@@ -1,3 +1,4 @@
+mod bundle;
 mod checker;
 mod edits;
 mod engine;
@@ -5,6 +6,7 @@ mod guest;
 mod problem;
 mod receipt;
 mod runtime;
+mod sink;
 mod source;
 mod store;
 mod ui;
@@ -20,10 +22,7 @@ use serde_json::json;
 use std::{
     path::PathBuf,
     process::ExitCode,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, atomic::AtomicBool},
 };
 use ui::Ui;
 
@@ -115,8 +114,12 @@ enum Commands {
         base: PathBuf,
         #[arg(long)]
         path: PathBuf,
-        #[arg(long)]
-        query: String,
+        /// Independent, case-sensitive literal. Repeat up to eight times.
+        #[arg(long, required = true)]
+        query: Vec<String>,
+        /// Maximum previews per query.
+        #[arg(long, default_value_t = 40)]
+        limit: usize,
     },
     /// Propose one private repair after the original failure is reproduced.
     Fix(Fix),
@@ -131,7 +134,11 @@ enum Commands {
     },
     /// Recheck the evidence, show the diff, and optionally record human feedback.
     Review {
-        id: String,
+        #[arg(required_unless_present = "bundle", conflicts_with = "bundle")]
+        id: Option<String>,
+        /// Inspect a portable export without executing or trusting its claim.
+        #[arg(long,conflicts_with_all=["record","revision","review_ms"])]
+        bundle: Option<PathBuf>,
         /// Record one human judgment. This grants no publication authority.
         #[arg(long,value_enum,requires_all=["revision","review_ms"])]
         record: Option<Judgment>,
@@ -189,6 +196,7 @@ fn main() -> ExitCode {
                         "Invalid arguments. Run bh --help for the supported commands and limits.",
                     ))
                 }
+                let _ = ui.flush();
             } else if info {
                 let _ = e.print();
             } else {
@@ -200,19 +208,31 @@ fn main() -> ExitCode {
     let mut ui = Ui::new(cli.json, cli.print);
     let cancel = Arc::new(AtomicBool::new(false));
     let clock = Clock::new(Limits::new(cli.timeout, cli.memory_mib), cancel.clone());
-    if ctrlc::set_handler(move || cancel.store(true, Ordering::SeqCst)).is_err() {
+    #[cfg(unix)]
+    let installed = [libc::SIGINT, libc::SIGTERM, libc::SIGHUP]
+        .into_iter()
+        .all(|signum| signal_hook::flag::register(signum, cancel.clone()).is_ok());
+    #[cfg(windows)]
+    let installed =
+        ctrlc::set_handler(move || cancel.store(true, std::sync::atomic::Ordering::SeqCst)).is_ok();
+    if !installed {
         ui.error(&Problem::blocked(
             "Unable to install the cancellation handler.",
         ));
+        let _ = ui.flush();
         return ExitCode::from(2);
     }
-    match execute(cli, &clock, &mut ui) {
-        Ok(status) => ExitCode::from(status.code()),
+    let status = match execute(cli, &clock, &mut ui) {
+        Ok(status) => status,
         Err(e) => {
             ui.error(&e);
-            ExitCode::from(e.status.code())
+            e.status
         }
+    };
+    if !ui.flush() && status.code() == 0 {
+        return ExitCode::from(Status::Partial.code());
     }
+    ExitCode::from(status.code())
 }
 
 fn execute(cli: Cli, clock: &Clock, ui: &mut Ui) -> Result<Status> {
@@ -250,9 +270,20 @@ fn execute(cli: Cli, clock: &Clock, ui: &mut Ui) -> Result<Status> {
             ui.answer("Created a fresh fixture, correct.patch and clear-all.patch.",json!({"language":language,"files":[language.file(),"correct.patch","clear-all.patch"]}));
             return Ok(Status::Answered);
         }
-        Commands::Ask { base, path, query } => {
+        Commands::Ask {
+            base,
+            path,
+            query,
+            limit,
+        } => {
             clock.guard()?;
-            let result = source::ask(&base, &path, &query)?;
+            if clock.limits.memory_mib < 4 {
+                return Err(Problem::exhausted(
+                    "A bounded source query requires a 4 MiB admission budget.",
+                ));
+            }
+            ui.inspection(&path, query.len())?;
+            let result = source::ask(&base, &path, &query, limit)?;
             clock.guard()?;
             ui.readout(&result);
             return Ok(Status::Answered);
@@ -288,10 +319,30 @@ fn execute(cli: Cli, clock: &Clock, ui: &mut Ui) -> Result<Status> {
                 json!({"id":id,"revision":r.candidate_id(),"files":["change.patch","base.json","receipt.json","COMPLETE"],"applied":false}));
             return Ok(Status::Answered);
         }
+        Commands::Review {
+            bundle: Some(dir), ..
+        } => {
+            let result = bundle::inspect(&dir)?;
+            let text = format!(
+                "Portable inspection   ·   {}\n  Recorded before   {}\n  Recorded after    {}\n  Patch and manifest agree. The original run is unauthenticated.\n  No checks were rerun and no live files were compared.\n\n{}",
+                result.task,
+                checker::show_links(&result.recorded_before.output),
+                checker::show_links(&result.recorded_after.output),
+                result
+                    .patch
+                    .lines()
+                    .map(|s| source::visible(s, 2048))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
+            ui.answer(&text, json!(result));
+            return Ok(Status::Answered);
+        }
         command @ (Commands::Review { .. } | Commands::Explain { .. }) => {
             let (id, explain, record) = match command {
                 Commands::Review {
-                    id,
+                    id: Some(id),
+                    bundle: None,
                     record,
                     revision,
                     review_ms,
@@ -327,3 +378,6 @@ fn execute(cli: Cli, clock: &Clock, ui: &mut Ui) -> Result<Status> {
     ui.report(&receipt, None, false, false, Some(clock.elapsed()));
     Ok(receipt.status)
 }
+
+#[cfg(test)]
+mod verification_tests;

@@ -155,6 +155,10 @@ impl Frozen {
                 include_bytes!("checker.rs"),
                 include_bytes!("edits.rs"),
                 include_bytes!("guest.rs"),
+                include_bytes!("receipt.rs"),
+                include_bytes!("engine.rs"),
+                include_bytes!("source.rs"),
+                include_bytes!("../Cargo.lock"),
                 &serde_json::to_vec(&(&cases, expected)).unwrap(),
             ],
         );

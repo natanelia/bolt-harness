@@ -9,7 +9,7 @@ use std::{
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
-pub const RESERVED_MIB: u64 = 512;
+pub const RESERVED_MIB: u64 = 640;
 pub const MARGIN_MIB: u64 = 128;
 pub const MIN_MIB: u64 = RESERVED_MIB + MARGIN_MIB;
 pub const GUEST_MIB: u64 = 256;
@@ -160,6 +160,7 @@ pub struct Memory {
     pub qemu_peak_rss_kib: Option<u64>,
     pub guest_worker_peak_rss_kib: Option<u64>,
     pub guest_limit_mib: u64,
+    pub emulator_address_limit_mib: u64,
     pub reserved_mib: u64,
     pub safety_margin_mib: u64,
     pub host_available_start_mib: Option<u64>,
@@ -172,11 +173,25 @@ fn biggest(a: Option<u64>, b: Option<u64>) -> Option<u64> {
 }
 impl Memory {
     pub fn new() -> Self {
-        Self{controller_pss_peak_sample_kib:None,controller_vmhwm_estimate_kib:None,
-            qemu_peak_rss_kib:None,guest_worker_peak_rss_kib:None,
-            guest_limit_mib:GUEST_MIB,reserved_mib:RESERVED_MIB,safety_margin_mib:MARGIN_MIB,
-            host_available_start_mib:headroom_mib(),workload_cgroup_peak_kib:None,aggregate_enforced:false,
-            notes:"Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.".into()}
+        Self {
+            controller_pss_peak_sample_kib: None,
+            controller_vmhwm_estimate_kib: None,
+            qemu_peak_rss_kib: None,
+            guest_worker_peak_rss_kib: None,
+            guest_limit_mib: GUEST_MIB,
+            emulator_address_limit_mib: 512,
+            reserved_mib: RESERVED_MIB,
+            safety_margin_mib: MARGIN_MIB,
+            host_available_start_mib: headroom_mib(),
+            workload_cgroup_peak_kib: None,
+            aggregate_enforced: false,
+            notes: concat!(
+                "Separate peaks. Guest pages are also in QEMU. ",
+                "No dedicated aggregate cgroup or Docker daemon attribution. ",
+                "Host memory is an admission budget."
+            )
+            .into(),
+        }
     }
     fn sample(&mut self, m: &Metrics) {
         self.controller_pss_peak_sample_kib = biggest(
@@ -205,6 +220,7 @@ pub struct Metrics {
     pub guest_driver_us: Option<u64>,
     pub worker_rss_kib: Option<u64>,
     pub command_exit: Option<i32>,
+    pub driver_exit: Option<i32>,
     pub truncated: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

@@ -293,9 +293,16 @@ pub fn apply_patch(lang: Language, base: &str, patch: &str) -> Result<String> {
         )
     };
     let conflict = || {
-        Problem::stale(
-            "A hunk does not match the exact base lines and offsets. Capture a fresh diff.",
-        )
+        // check_base guarantees this is a permitted fixture line.
+        let excerpt = base
+            .lines()
+            .find(|s| s.trim_start().starts_with("return "))
+            .unwrap_or("");
+        Problem::stale(format!(
+            "Hunk preimage or offset differs. Current {} line is \u{2018}{}\u{2019}. Capture a fresh diff.",
+            lang.file(),
+            excerpt.trim()
+        ))
     };
     if patch.len() > MAX_PATCH || !patch.ends_with('\n') || patch.contains('\0') {
         return Err(unsupported());

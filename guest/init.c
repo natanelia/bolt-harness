@@ -47,7 +47,7 @@ static void bound(int which, rlim_t n) {
 int main(void) {
     if (getpid()!=1) return 125;
     signal(SIGALRM, timeout);
-    alarm(18);
+    alarm(30);
     if (mount("proc","/proc","proc",MS_NOSUID|MS_NODEV|MS_NOEXEC|MS_RDONLY,NULL)) fail("proc");
     if (mount("tmpfs","/tmp","tmpfs",MS_NOSUID|MS_NODEV|MS_NOEXEC,"size=4m,mode=1777")) fail("tmpfs");
     if (mknod("/dev/null", S_IFCHR|0666,makedev(1,3)) && errno!=EEXIST) fail("null");

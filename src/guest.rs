@@ -5,14 +5,16 @@ use crate::checker::{Frozen, Language, Observation};
 use crate::problem::{Problem, Result, Status, valid_hex};
 use crate::runtime::{Clock, MAX_GUEST_S, Metrics};
 use serde::Serialize;
-use std::{fmt::Write as _, path::Path, time::Duration};
+use std::{fmt::Write as _, path::Path};
 
 pub const IMAGE: &str = match option_env!("BOLT_TRUSTED_GUEST") {
     Some(id) => id,
-    None => "sha256:9b1f3d2ea432a9cddc5d8137ceb0ee40bcef2f93483fe8a37ea773f60e15a5fc",
+    None => "sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75",
 };
-pub const PROFILE: &str = "linux-amd64/qemu-tcg/1";
+pub const PROFILE: &str = "linux-amd64/qemu-tcg/2";
+#[cfg(any(target_os = "linux", test))]
 const OUT_LIMIT: usize = 66 * 1024;
+#[cfg(any(target_os = "linux", test))]
 const ERR_LIMIT: usize = 4096;
 const SETUP_S: u64 = 8;
 
@@ -31,8 +33,54 @@ pub fn docker_path() -> Option<&'static str> {
         .into_iter()
         .find(|s| Path::new(s).is_file())
 }
+#[cfg(target_os = "linux")]
+fn socket() -> Option<&'static str> {
+    use std::{
+        os::unix::fs::{FileTypeExt, MetadataExt},
+        sync::OnceLock,
+    };
+    static SELECTED: OnceLock<Option<(String, u64, u64)>> = OnceLock::new();
+    let (path, dev, ino) = SELECTED
+        .get_or_init(|| {
+            // SAFETY: geteuid has no preconditions. Neither an environment
+            // variable nor a repository configuration can supply a destination.
+            let user = unsafe { libc::geteuid() };
+            let choices = [
+                "/var/run/docker.sock".to_owned(),
+                format!("/run/user/{user}/docker.sock"),
+            ];
+            for (i, path) in choices.into_iter().enumerate() {
+                if let Ok(m) = std::fs::metadata(&path)
+                    && m.file_type().is_socket()
+                    && m.mode() & 0o002 == 0
+                    && (i == 0 || m.uid() == user)
+                {
+                    return Some((path, m.dev(), m.ino()));
+                }
+            }
+            None
+        })
+        .as_ref()?;
+    let current = std::fs::metadata(path).ok()?;
+    if !current.file_type().is_socket()
+        || current.mode() & 0o002 != 0
+        || current.dev() != *dev
+        || current.ino() != *ino
+    {
+        return None;
+    }
+    Some(path)
+}
+
 pub fn socket_present() -> bool {
-    supported_host() && Path::new("/var/run/docker.sock").exists()
+    #[cfg(target_os = "linux")]
+    {
+        supported_host() && socket().is_some()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
 }
 
 fn append_newc(blob: &mut Vec<u8>, ino: usize, name: &str, content: &[u8]) {
@@ -94,6 +142,7 @@ struct Captured {
     first: Option<u64>,
 }
 impl Captured {
+    #[cfg(any(target_os = "linux", test))]
     fn accept(&mut self, chunk: &[u8], limit: usize, at: u64) {
         self.first.get_or_insert(at);
         self.bytes += chunk.len() as u64;
@@ -138,15 +187,15 @@ fn client(
     }
     let program =
         docker_path().ok_or_else(|| Problem::blocked("The local Docker CLI is unavailable."))?;
+    let endpoint = socket()
+        .ok_or_else(|| Problem::blocked("The pinned local Docker socket changed or is missing."))?;
     let mut child = Command::new(program)
         .env_clear()
         .env("PATH", "/usr/local/bin:/usr/bin:/bin")
         .env("LANG", "C")
         .current_dir("/")
-        .args([
-            "--host=unix:///var/run/docker.sock",
-            "--config=/var/empty/bolt-no-credentials",
-        ])
+        .arg(format!("--host=unix://{endpoint}"))
+        .arg("--config=/var/empty/bolt-no-credentials")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -191,7 +240,7 @@ fn client(
             if !cleanup {
                 clock.guard()?
             }
-            if start.elapsed() >= Duration::from_secs(seconds) {
+            if start.elapsed() >= std::time::Duration::from_secs(seconds) {
                 return Err(Problem::exhausted(
                     "The local guest operation exceeded its wall-time limit.",
                 ));
@@ -386,6 +435,11 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<V
             "The observation stream is incomplete or invalid. No result was certified.",
         )
     };
+    if response.code == Some(124) {
+        return Err(Problem::exhausted(
+            "The emulator reached its wall-time limit.",
+        ));
+    }
     if !response.complete() || response.sent != expected_sent {
         return Err(missing());
     }
@@ -409,7 +463,8 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<V
             "The guest exceeded an execution or output limit.",
         ));
     }
-    if metrics.starts_with("BOLT/1 EXIT ") {
+    if let Some(status) = metrics.strip_prefix("BOLT/1 EXIT ") {
+        m.driver_exit = status.parse().ok();
         return Err(Problem::partial(
             "The isolated driver exited before producing results. A startup error cannot demonstrate a fix.",
         ));
@@ -436,6 +491,7 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<V
     {
         return Err(missing());
     }
+    m.driver_exit = Some(0);
     serde_json::from_str(json).map_err(|_| missing())
 }
 
@@ -448,6 +504,7 @@ pub fn run(
     frozen: &Frozen,
     clock: &Clock,
     m: &mut Metrics,
+    created_notice: impl FnOnce(),
 ) -> Result<Vec<Observation>> {
     if !valid_hex(effect, 32) || frozen.runner != IMAGE {
         return Err(Problem::blocked("Invalid effect binding."));
@@ -469,6 +526,7 @@ pub fn run(
             "--network",
             "none",
             "--read-only",
+            "--ipc=none",
             "--user",
             "65534:65534",
             "--tmpfs",
@@ -483,6 +541,8 @@ pub fn run(
             "nofile=128:128",
             "--ulimit",
             "core=0:0",
+            "--ulimit",
+            "fsize=67108864:67108864",
             "-i",
             IMAGE,
             language.runtime(),
@@ -499,6 +559,7 @@ pub fn run(
             ));
         }
     };
+    created_notice();
     let result = client(
         &["container", "start", "--attach", "--interactive", &id],
         &body,
@@ -593,6 +654,7 @@ mod tests {
             &f,
             &clock,
             &mut metrics,
+            || {},
         )
         .unwrap();
         let grade = f.grade(Phase::Baseline, "synthetic", rows).unwrap();

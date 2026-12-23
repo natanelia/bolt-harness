@@ -10,7 +10,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::{
     fmt::Write as _,
-    io::{self, IsTerminal, Write},
+    io::{self, IsTerminal},
 };
 
 pub struct Ui {
@@ -19,7 +19,7 @@ pub struct Ui {
     color: bool,
     seq: u32,
     task: Option<String>,
-    broken: bool,
+    sink: crate::sink::Sink,
 }
 pub fn millis(us: u64) -> String {
     if us >= 1_000_000 {
@@ -50,7 +50,7 @@ impl Ui {
             color,
             seq: 0,
             task: None,
-            broken: false,
+            sink: crate::sink::Sink::stdout(),
         }
     }
     fn styled(&self, s: &str, style: &str) -> String {
@@ -60,14 +60,11 @@ impl Ui {
             s.into()
         }
     }
+    pub fn flush(&self) -> bool {
+        self.sink.sync()
+    }
     fn write(&mut self, text: &str) {
-        if self.broken {
-            return;
-        }
-        let mut out = io::stdout().lock();
-        if writeln!(out, "{text}").and_then(|_| out.flush()).is_err() {
-            self.broken = true;
-        }
+        self.sink.write(text, true);
     }
     fn event(&mut self, event: &str, mut value: Value) {
         self.seq += 1;
@@ -77,7 +74,8 @@ impl Ui {
         if let Some(task) = &self.task {
             value["task"] = task.clone().into();
         }
-        self.write(&value.to_string())
+        self.sink
+            .write(&value.to_string(), matches!(event, "plan" | "terminal"))
     }
     pub fn plan(&mut self, r: &Receipt) -> Result<()> {
         self.task = Some(r.task.clone());
@@ -91,7 +89,7 @@ impl Ui {
             self.write(&format!("{heading}   ·   {}\n  {}   ·   {}   ·   {} cases\n  Local only   ·   offline Linux VM   ·   no account   ·   $0.00\n  {} s   ·   {} MiB admission budget   ·   256 MiB guest cap   ·   private patch",
                 r.task,r.base.manifest.path,route_name(r.route),checker::TOTAL,r.limits.seconds,r.limits.memory_mib));
         }
-        if self.broken {
+        if !self.flush() {
             return Err(Problem::blocked("Could not deliver the execution plan."));
         }
         Ok(())
@@ -105,6 +103,11 @@ impl Ui {
                 "candidate" => self.write("  Testing the private patch in a second clean guest…"),
                 _ => {}
             }
+        }
+    }
+    pub fn guest_created(&mut self, phase: checker::Phase, effect: &str) {
+        if self.json {
+            self.event("guest_created", json!({"phase":phase,"effect":effect}))
         }
     }
     pub fn span(&mut self, span: &Span) {
@@ -148,22 +151,55 @@ impl Ui {
             self.write(summary)
         }
     }
+    pub fn inspection(&mut self, path: &std::path::Path, count: usize) -> Result<()> {
+        let path = path
+            .to_str()
+            .filter(|p| p.len() <= 1024 && !crate::source::is_sensitive(p))
+            .map(|s| visible(s, 1024))
+            .unwrap_or_else(|| "[withheld]".into());
+        if self.json {
+            self.event("plan",json!({"path":path,"queries":count,"account":"none","exposure":"local only","sandbox":"non-executing source reader","scope":"one file","max_bytes":crate::source::MAX_READ,"spend_ceiling_microusd":0}));
+        } else if !self.compact {
+            self.write(&format!(
+                "  Inspect    {path}   ·   one file   ·   no execution or account   ·   $0.00"
+            ));
+        }
+        if !self.flush() {
+            return Err(Problem::blocked("Could not deliver the read plan."));
+        }
+        Ok(())
+    }
     pub fn readout(&mut self, answer: &Answer) {
         let mut s = format!(
-            "{}   {}   ·   {} literal match{}",
+            "{}   {}",
             answer.manifest.path,
-            short(&answer.manifest.revision),
-            answer.matches,
-            if answer.matches == 1 { "" } else { "es" }
+            short(&answer.manifest.revision)
         );
-        for hit in &answer.hits {
-            let _ = write!(s, "\n  {:>5}   {}", hit.line, hit.preview);
-        }
-        if answer.truncated {
-            let _ = write!(s, "\n  Showing the first {} matches.", answer.hits.len());
+        for results in &answer.results {
+            let _ = write!(
+                s,
+                "\n  Query {}   {} literal match{}",
+                results.query_index + 1,
+                results.matches,
+                if results.matches == 1 { "" } else { "es" }
+            );
+            for hit in &results.hits {
+                let _ = write!(s, "\n  {:>5}   {}", hit.line, hit.preview);
+            }
+            if results.truncated {
+                let _ = write!(s, "\n  Showing the first {} matches.", results.hits.len());
+            }
         }
         s.push_str("\n  Rechecked this working file only. No repository code ran.");
-        self.answer(&s, json!(answer));
+        let data = if answer.results.len() == 1 {
+            let mut value = json!(answer.results[0]);
+            value["manifest"] = json!(answer.manifest);
+            value["scope"] = answer.scope.into();
+            value
+        } else {
+            json!(answer)
+        };
+        self.answer(&s, data);
     }
 
     pub fn report(

@@ -426,50 +426,93 @@ pub fn visible(s: &str, limit: usize) -> String {
 pub struct Hit {
     pub line: usize,
     pub offset: usize,
+    pub end: usize,
     pub preview: String,
+}
+#[derive(Serialize, Debug, Default)]
+pub struct Matches {
+    pub query_index: usize,
+    pub matches: usize,
+    pub hits: Vec<Hit>,
+    pub truncated: bool,
+    #[serde(skip)]
+    next: usize,
 }
 #[derive(Serialize, Debug)]
 pub struct Answer {
     pub manifest: Manifest,
-    pub matches: usize,
-    pub hits: Vec<Hit>,
-    pub truncated: bool,
+    pub results: Vec<Matches>,
     pub scope: &'static str,
 }
-pub fn ask(base: &Path, path: &Path, query: &str) -> Result<Answer> {
-    if query.is_empty()
-        || query.len() > 1024
-        || query.contains(['\n', '\r', '\0'])
-        || is_sensitive(query)
+
+fn search(source: &str, queries: &[String], limit: usize) -> Result<Vec<Matches>> {
+    use aho_corasick::{AhoCorasick, AhoCorasickKind};
+    let mut groups: Vec<_> = (0..queries.len())
+        .map(|query_index| Matches {
+            query_index,
+            ..Matches::default()
+        })
+        .collect();
+    let sensitive = is_sensitive(source);
+    let candidates = AhoCorasick::builder()
+        .kind(Some(AhoCorasickKind::ContiguousNFA))
+        .build(queries)
+        .map_err(|_| Problem::exhausted("These literals exceed the search budget."))?;
+    // Overlapping hits across patterns are allowed. Each pattern has its
+    // own cursor, so a search result equals an independent match_indices.
+    // Preview extraction is bounded even for a single 512 KiB line.
+    let mut base = 0;
+    for (line_no, line) in source.split_inclusive('\n').enumerate() {
+        for m in candidates.find_overlapping_iter(line) {
+            let group = &mut groups[m.pattern().as_usize()];
+            let offset = base + m.start();
+            if offset < group.next {
+                continue;
+            }
+            group.next = base + m.end();
+            group.matches += 1;
+            if group.hits.len() >= limit {
+                group.truncated = true;
+                continue;
+            }
+            let preview = if sensitive {
+                "[preview withheld]".into()
+            } else {
+                let start = line.floor_char_boundary(m.start().saturating_sub(64));
+                let stop = line.floor_char_boundary((start + 200).min(line.len()));
+                let mut value = visible(line[start..stop].trim_end(), 200);
+                if stop != line.len() && !value.ends_with('…') {
+                    value.push('…');
+                }
+                value
+            };
+            group.hits.push(Hit {
+                line: line_no + 1,
+                offset,
+                end: group.next,
+                preview,
+            });
+        }
+        base += line.len();
+    }
+    Ok(groups)
+}
+
+pub fn ask(base: &Path, path: &Path, queries: &[String], limit: usize) -> Result<Answer> {
+    if queries.is_empty()
+        || queries.len() > 8
+        || queries.iter().map(String::len).sum::<usize>() > 1024
+        || queries
+            .iter()
+            .any(|q| q.is_empty() || q.contains(['\n', '\r', '\0']) || is_sensitive(q))
+        || !(1..=MAX_HITS).contains(&limit)
     {
         return Err(Problem::blocked(
-            "Provide a non-sensitive, single-line literal of 1 to 1,024 bytes.",
+            "Provide up to eight non-sensitive single-line literals totaling at most 1,024 bytes and an individual limit of 1 to 40.",
         ));
     }
     let view = inspect_file(base, path)?;
-    let mut hits = Vec::new();
-    let mut matches = 0;
-    let mut at = 0;
-    let sensitive = is_sensitive(&view.source);
-    for (index, line) in view.source.split_inclusive('\n').enumerate() {
-        for (pos, _) in line.match_indices(query) {
-            matches += 1;
-            if hits.len() < MAX_HITS {
-                let preview = if sensitive {
-                    "[preview withheld]".into()
-                } else {
-                    let start = line.floor_char_boundary(pos.saturating_sub(64));
-                    visible(line[start..].trim_end(), 200)
-                };
-                hits.push(Hit {
-                    line: index + 1,
-                    offset: at + pos,
-                    preview,
-                });
-            }
-        }
-        at += line.len();
-    }
+    let results = search(&view.source, queries, limit)?;
     let now = inspect_file(base, path)?;
     if now.manifest != view.manifest || now.id != view.id {
         return Err(Problem::stale(
@@ -478,9 +521,7 @@ pub fn ask(base: &Path, path: &Path, query: &str) -> Result<Answer> {
     }
     Ok(Answer {
         manifest: view.manifest,
-        matches,
-        truncated: matches > hits.len(),
-        hits,
+        results,
         scope: "literal matches in one rechecked working file only",
     })
 }

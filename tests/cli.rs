@@ -267,3 +267,91 @@ fn directory_links_unsafe_permissions_and_fifos_rejected() {
     .unwrap();
     run(home.path(), &["fix", "--base", "work", "--timeout", "0"], 2);
 }
+
+#[test]
+fn requested_state_cannot_appear_inside_the_base() {
+    let home = fixture();
+    let result = Command::new(env!("CARGO_BIN_EXE_bh"))
+        .current_dir(home.path())
+        .args([
+            "--state",
+            "work/private",
+            "--json",
+            "fix",
+            "--base",
+            "work",
+            "--timeout",
+            "0",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(!home.path().join("work/private").exists());
+}
+
+#[test]
+fn batched_literals_equal_independent_searches_with_separate_limits() {
+    let home = fixture();
+    fs::write(
+        home.path().join("work/input.py"),
+        "banana\nananas\nλananaλ\n",
+    )
+    .unwrap();
+    let terms = ["ana", "na", "an", "λ", "ana", "absent"];
+    let mut args = vec![
+        "ask", "--base", "work", "--path", "input.py", "--limit", "2",
+    ];
+    for term in terms {
+        args.extend(["--query", term]);
+    }
+    let v = run(home.path(), &args, 0);
+    let batches = v["result"]["results"].as_array().unwrap();
+    assert_eq!(batches.len(), terms.len());
+    for (i, term) in terms.iter().enumerate() {
+        let result = run(
+            home.path(),
+            &[
+                "ask", "--base", "work", "--path", "input.py", "--query", term, "--limit", "2",
+            ],
+            0,
+        );
+        for key in ["matches", "hits", "truncated"] {
+            assert_eq!(batches[i][key], result["result"][key], "{term} {key}");
+        }
+    }
+    assert_eq!(batches[0]["matches"], 3);
+    assert_eq!(batches[3]["hits"][0]["offset"], 14);
+    assert_eq!(batches[3]["hits"][0]["end"], 16);
+    assert_eq!(batches[5]["matches"], 0);
+}
+
+#[test]
+fn memory_admission_is_independent_of_dollar_budget() {
+    let home = fixture();
+    let expected = if cfg!(all(target_os = "linux", target_arch = "x86_64"))
+        && !std::fs::read_to_string("/proc/sys/kernel/osrelease")
+            .unwrap_or_default()
+            .to_lowercase()
+            .contains("microsoft")
+    {
+        3
+    } else {
+        2
+    };
+    let v = run(
+        home.path(),
+        &[
+            "fix",
+            "--base",
+            "work",
+            "--memory-mib",
+            "32",
+            "--max-spend",
+            "0",
+            "--bare",
+        ],
+        expected,
+    );
+    assert_eq!(v["receipt"]["usage"]["guest_attempts"], 0);
+    assert_eq!(v["receipt"]["usage"]["amount_microusd"], 0);
+}

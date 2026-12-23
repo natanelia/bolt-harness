@@ -12,6 +12,7 @@ for lang in py js; do
     runtime=/usr/bin/python3
     cp -a /usr/lib/python3.12 "$root"/usr/lib/
     find "$root"/usr/lib/ -name '*.pyc' -delete
+    if [ "$PRECOMPILE" = 1 ]; then python3 -I -S -B /build/precompile.py "$root"; fi
     cp -L /usr/lib/libpython3.12.so.1.0 "$root"/usr/lib/
   else
     cp /build/driver.cjs "$root"/

@@ -186,7 +186,7 @@ impl Receipt {
             || self.usage.guest_attempts != 2
             || self.usage.guest_attempts > self.limits.max_guest_runs
             || self.usage.model_calls > self.limits.max_model_calls
-            || self.limits.max_changes != 1
+            || self.limits != Limits::new(self.limits.seconds, self.limits.memory_mib)
         {
             return Err(Problem::recovery(
                 "The usage ledger is inconsistent with the selected operation.",
@@ -202,6 +202,99 @@ impl Receipt {
             &candidate.manifest.revision,
             after,
         )?;
+        Ok(())
+    }
+
+    fn validate_path(&self) -> Result<()> {
+        let invalid = || {
+            Problem::recovery(
+                "The receipt lacks a complete, ordered execution trace for this route.",
+            )
+        };
+        let expected: &[&str] = match self.route {
+            Route::Recipe => &[
+                "setup",
+                "isolation",
+                "baseline",
+                "recipe",
+                "seal",
+                "candidate",
+                "acceptance",
+            ],
+            Route::Agent => &[
+                "setup",
+                "isolation",
+                "baseline",
+                "model_decision",
+                "seal",
+                "candidate",
+                "acceptance",
+            ],
+            Route::External => &[
+                "setup",
+                "import",
+                "isolation",
+                "baseline",
+                "external_diff",
+                "seal",
+                "candidate",
+                "acceptance",
+            ],
+        };
+        let spans = &self.trace.spans;
+        if spans.len() != expected.len() {
+            return Err(invalid());
+        }
+        let eligible = self.trace.first_valid_candidate_us.ok_or_else(invalid)?;
+        let acceptance = spans.last().ok_or_else(invalid)?;
+        if !(acceptance.start_us..=acceptance.finish_us).contains(&eligible)
+            || self.elapsed_us > self.limits.seconds.saturating_mul(1_000_000)
+            || self.limits.memory_mib < crate::runtime::MIN_MIB
+        {
+            return Err(invalid());
+        }
+        let mut largest_emulator = None;
+        let mut largest_worker = None;
+        for (span, &name) in spans.iter().zip(expected) {
+            let revision = match name {
+                "setup" => "working",
+                "candidate" | "acceptance" => self.candidate_id().ok_or_else(invalid)?,
+                _ => &self.base.manifest.revision,
+            };
+            if span.operation != name
+                || span.revision != revision
+                || span.outcome != "complete"
+                || span.metrics.truncated
+            {
+                return Err(invalid());
+            }
+            if matches!(name, "baseline" | "candidate") {
+                let m = &span.metrics;
+                if m.command_exit != Some(0)
+                    || m.driver_exit != Some(0)
+                    || m.bytes_in == 0
+                    || m.bytes_out == 0
+                    || m.first_byte_us
+                        .is_none_or(|t| t < span.start_us || t > span.finish_us)
+                    || m.qemu_cpu_us.is_none()
+                    || m.qemu_elapsed_us.is_none()
+                    || m.guest_uptime_at_driver_us.is_none()
+                    || m.guest_driver_us.is_none()
+                    || m.qemu_rss_kib.is_none_or(|n| n == 0 || n > 512 * 1024)
+                    || m.worker_rss_kib
+                        .is_none_or(|n| n == 0 || n > crate::runtime::GUEST_MIB * 1024)
+                {
+                    return Err(invalid());
+                }
+                largest_emulator = largest_emulator.max(m.qemu_rss_kib);
+                largest_worker = largest_worker.max(m.worker_rss_kib);
+            }
+        }
+        if self.trace.memory.qemu_peak_rss_kib != largest_emulator
+            || self.trace.memory.guest_worker_peak_rss_kib != largest_worker
+        {
+            return Err(invalid());
+        }
         Ok(())
     }
 
@@ -237,6 +330,10 @@ impl Receipt {
             ));
         }
         self.base.revalidate()?;
+        if self.status == Status::Verified {
+            self.proof(&frozen)?;
+            return self.validate_path();
+        }
         if let Some(candidate) = &self.candidate {
             candidate.validate(&self.base)?;
         }
@@ -248,43 +345,6 @@ impl Receipt {
                 .candidate_id()
                 .ok_or_else(|| Problem::recovery("Missing candidate body."))?;
             frozen.require_current(after, Phase::Candidate, rev)?;
-        }
-        if self.status == Status::Verified {
-            self.proof(&frozen)?;
-            if self
-                .trace
-                .first_valid_candidate_us
-                .is_none_or(|v| v > self.elapsed_us)
-                || self.elapsed_us > self.limits.seconds.saturating_mul(1_000_000)
-                || self.limits.memory_mib < crate::runtime::MIN_MIB
-            {
-                return Err(Problem::recovery(
-                    "Required timing or budget evidence is inconsistent.",
-                ));
-            }
-            for (name, id) in [
-                ("baseline", self.base.manifest.revision.as_str()),
-                ("candidate", self.candidate_id().unwrap()),
-            ] {
-                if self
-                    .trace
-                    .spans
-                    .iter()
-                    .filter(|s| {
-                        s.operation == name
-                            && s.revision == id
-                            && s.outcome == "complete"
-                            && s.metrics.command_exit == Some(0)
-                            && !s.metrics.truncated
-                    })
-                    .count()
-                    != 1
-                {
-                    return Err(Problem::recovery(
-                        "The receipt lacks an exact, completed guest measurement.",
-                    ));
-                }
-            }
         }
         Ok(())
     }

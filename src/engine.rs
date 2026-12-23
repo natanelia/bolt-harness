@@ -236,6 +236,7 @@ impl Executor<'_> {
             &self.frozen,
             self.clock,
             m,
+            || self.ui.guest_created(phase, &effect),
         )
         .and_then(|rows| self.frozen.grade(phase, revision, rows));
         if evidence

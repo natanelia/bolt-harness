@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!init.c
+!meter.c
+!driver.py
+!driver.cjs
+!precompile.py
+!pack.sh
+!boot.sh
