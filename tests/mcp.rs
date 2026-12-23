@@ -226,3 +226,72 @@ fn attaching_with_edit_access_still_supports_a_read_only_question() {
     assert!(run["rejected"].is_string());
     assert_eq!(c.close(), 0);
 }
+
+#[test]
+fn explicit_connection_can_fork_a_private_proposal_but_model_arguments_cannot() {
+    let repo = Repo::new();
+    let failed = repo.run(
+        &[FIX, &["--max-edits", "1"]].concat(),
+        &[inspect("src/view.ts"), change("r0", "s1", "Grey", "Blue")],
+    );
+    failed.expect("failed", 1);
+    let mut c = repo.duplex(&[
+        "mcp",
+        "--scope",
+        "src",
+        "--contract",
+        "cases.json",
+        "--from",
+        failed.task(),
+    ]);
+    let init = rpc(
+        &mut c,
+        1,
+        "initialize",
+        json!({"protocolVersion":"2025-06-18",
+        "capabilities":{},"clientInfo":{"name":"offline-tests","version":"1"}}),
+    );
+    assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
+    c.send(json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
+    let forged = rpc(
+        &mut c,
+        2,
+        "tools/call",
+        json!({"name":"bolt_start","arguments":{
+        "goal":"Fix it","mode":"fix","from":"00000000000000000000000000000000"}}),
+    );
+    assert_eq!(forged["error"]["code"], -32602);
+    let opened = call(
+        &mut c,
+        3,
+        "start",
+        json!({"goal":"Fix colour","mode":"fix"}),
+    );
+    assert_eq!(opened["events"][0]["parent"]["task"], failed.task());
+    assert_eq!(last(&opened)["base"], "r1");
+    let read = call(
+        &mut c,
+        4,
+        "inspect",
+        json!({"path":"src/view.ts","start":1,"end":0,"query":""}),
+    );
+    assert!(
+        read["events"][0]["result"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Blue")
+    );
+    let fixed = call(
+        &mut c,
+        5,
+        "change",
+        json!({"base":"r1","edits":[{
+            "span":read["events"][0]["result"]["span"],"old":"Blue","new":"Gray"
+        }]}),
+    );
+    assert_eq!(last(&fixed)["status"], "verified");
+    assert_eq!(last(&fixed)["receipt"]["usage"]["checks"], 3);
+    assert_eq!(last(&fixed)["receipt"]["usage"]["decisions"], 2);
+    assert_eq!(c.close(), 0);
+    assert_eq!(repo.source(), SRC);
+}

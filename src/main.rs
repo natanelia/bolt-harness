@@ -157,6 +157,13 @@ enum Command {
         #[arg(long, requires = "record")]
         review_ms: Option<u64>,
     },
+    /// Inspect a lost guest creation acknowledgement. Never retries a check or contacts Codex.
+    Reconcile {
+        id: String,
+        /// Remove only this exact, previously identified, never-started Bolt guest.
+        #[arg(long, value_name = "FULL_CONTAINER_ID")]
+        remove_unstarted: Option<String>,
+    },
     /// Inspect the task trace, check results, elapsed time and token provenance.
     Explain { id: String },
     /// Write an inert patch and receipt to a fresh directory outside the project.
@@ -257,6 +264,14 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
             revision,
             review_ms,
         } => review(ui, &id, state, false, record, revision, review_ms),
+        Command::Reconcile {
+            id,
+            remove_unstarted,
+        } => {
+            ui.bind(&id);
+            let db = store::Store::open(state, None, false)?;
+            db.reconcile(&id, remove_unstarted.as_deref(), clock, ui)
+        }
         Command::Explain { id } => review(ui, &id, state, true, None, None, None),
         Command::Export {
             id,

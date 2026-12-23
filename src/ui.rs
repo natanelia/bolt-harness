@@ -397,6 +397,12 @@ impl Ui {
         if !r.patch.is_empty() {
             msg.push_str(&format!("\n  Private   {} patch bytes · checkout untouched\n  Review    bh review {}\n  Revision  {}",r.patch.len(),r.task,r.revision));
         }
+        if r.pending.is_some() && r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
+            msg.push_str(&format!(
+                "\n  Recovery  bh reconcile {} · guest inspection only",
+                r.task
+            ));
+        }
         if let Some(ref v) = feedback {
             msg.push_str(&format!(
                 "\n  Review    {} · {} ms reported",

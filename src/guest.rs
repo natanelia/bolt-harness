@@ -18,6 +18,9 @@ const OUT_LIMIT: usize = 66 * 1024;
 #[cfg(any(target_os = "linux", test))]
 const ERR_LIMIT: usize = 4096;
 const SETUP_S: u64 = 8;
+// Creating the runtime can wait on the local storage driver during a build.
+// Keep the whole task deadline and the shorter control/cleanup probes.
+const CREATE_S: u64 = 24;
 
 pub fn supported_host() -> bool {
     cfg!(all(target_os = "linux", target_arch = "x86_64"))
@@ -373,7 +376,12 @@ fn client(_: &[&str], _: &[u8], _: &Clock, _: u64, _: bool) -> Result<Response> 
 }
 
 fn command(args: &[&str], clock: &Clock, cleanup: bool) -> Result<String> {
-    let r = client(args, &[], clock, SETUP_S, cleanup)?;
+    let seconds = if args.starts_with(&["container", "create"]) {
+        CREATE_S
+    } else {
+        SETUP_S
+    };
+    let r = client(args, &[], clock, seconds, cleanup)?;
     if !r.complete() {
         return Err(Problem::blocked(
             "Local runner request failed. Check the rootless Docker socket and the pinned guest image.",
@@ -439,7 +447,7 @@ pub fn ready(clock: &Clock) -> Result<()> {
     Ok(())
 }
 
-fn list(label: &str, clock: &Clock) -> Result<String> {
+pub(crate) fn list(label: &str, clock: &Clock) -> Result<String> {
     command(
         &[
             "container",
@@ -460,6 +468,52 @@ fn list(label: &str, clock: &Clock) -> Result<String> {
         )
     })
 }
+/// Only the explicitly named, never-started container can be removed by
+/// reconciliation. Never start, attach, follow mounts or trust an image tag.
+pub(crate) fn require_created(effect: &str, id: &str, clock: &Clock) -> Result<()> {
+    if !valid_hex(id, 64) || !valid_hex(effect, 32) || list(effect, clock)? != id {
+        return Err(Problem::recovery(
+            "An exact, unique guest identity is required.",
+        ));
+    }
+    let actual = command(
+        &[
+            "container",
+            "inspect",
+            "--format",
+            r#"{{.Id}} {{.Name}} {{.Image}} {{.State.Status}} {{.State.Running}} {{.State.StartedAt}} {{.RestartCount}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.Config.User}} {{index .Config.Labels "org.bolt.effect"}} {{len .Mounts}}"#,
+            id,
+        ],
+        clock,
+        false,
+    )?;
+    if !matches_created(&actual, effect, id) {
+        return Err(Problem::recovery(
+            "Guest settings differ or the guest may have started. No removal.",
+        ));
+    }
+    Ok(())
+}
+fn matches_created(actual: &str, effect: &str, id: &str) -> bool {
+    actual
+        == format!(
+            "{id} /bh-{effect} {IMAGE} created false 0001-01-01T00:00:00Z 0 none true 65534:65534 {effect} 0"
+        )
+}
+pub(crate) fn remove_created(effect: &str, id: &str, clock: &Clock) -> Result<()> {
+    require_created(effect, id, clock)?;
+    // No force, volumes, tags or broad name filters. A concurrent start must
+    // not turn an unused-guest cleanup into termination of a running guest.
+    if command(&["container", "rm", id], clock, false).as_deref() != Ok(id)
+        || !list(effect, clock)?.is_empty()
+    {
+        return Err(Problem::recovery(
+            "Local guest removal was not confirmed. Inspect the effect again.",
+        ));
+    }
+    Ok(())
+}
+
 fn settle(effect: &str, id: &str, clock: &Clock) -> Result<()> {
     let found = list(effect, clock)?;
     if found.is_empty() {
@@ -646,6 +700,37 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cleanup_requires_the_exact_unstarted_and_isolated_guest() {
+        let id = "3".repeat(64);
+        let effect = "9".repeat(32);
+        let actual = format!(
+            "{id} /bh-{effect} {IMAGE} created false 0001-01-01T00:00:00Z 0 none true 65534:65534 {effect} 0"
+        );
+        assert!(matches_created(&actual, &effect, &id));
+        for (old, replacement) in [
+            ("created", "running"),
+            ("created", "exited"),
+            ("false", "true"),
+            ("0001-01", "2026-12"),
+            ("0 none", "1 none"),
+            ("none true", "bridge true"),
+            ("none true", "none false"),
+            (IMAGE, "sha256:wrong"),
+            ("65534:65534", "0:0"),
+            ("/bh-", "/other-"),
+        ] {
+            assert!(!matches_created(
+                &actual.replace(old, replacement),
+                &effect,
+                &id
+            ));
+        }
+        assert!(!matches_created(&format!("{actual}0"), &effect, &id));
+        assert!(!matches_created(&actual, &"8".repeat(32), &id));
+        assert!(!matches_created(&actual, &effect, &"4".repeat(64)));
+    }
 
     #[test]
     fn only_complete_frames_are_decoded() {

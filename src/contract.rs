@@ -96,6 +96,7 @@ pub fn checker_id() -> String {
                 include_bytes!("provider.rs"),
                 include_bytes!("edit.rs"),
                 include_bytes!("store.rs"),
+                include_bytes!("store/recovery.rs"),
                 include_bytes!("runtime.rs"),
                 include_bytes!("problem.rs"),
                 include_bytes!("main.rs"),

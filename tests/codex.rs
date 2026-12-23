@@ -112,6 +112,17 @@ fn missing_or_ambiguous_acknowledgement_blocks_all_further_work() {
         let (cmd, log) = client(&repo, mode, false);
         let run = execute(cmd, &[]);
         run.expect("unresolved", 6);
+        let denied = repo.run(
+            &[
+                "reconcile",
+                run.task(),
+                "--remove-unstarted",
+                &"4".repeat(64),
+            ],
+            &[],
+        );
+        denied.expect("unresolved", 6);
+        assert!(denied.text.contains("provider"));
         assert_eq!(fs::read_to_string(log).unwrap(), "r0\n");
         assert_eq!(
             run.receipt()["unresolved_effects"]

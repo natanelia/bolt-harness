@@ -1,4 +1,5 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
+mod recovery;
 use crate::{
     contract::{self, Evidence, Frozen, Grade},
     edit,
@@ -323,6 +324,9 @@ impl Store {
         Ok(writer)
     }
     pub fn read(&self, task: &str) -> Result<Receipt> {
+        self.load(task).map(|(r, _)| r)
+    }
+    fn load(&self, task: &str) -> Result<(Receipt, Option<Dispatch>)> {
         if !valid_hex(task, 32) {
             return Err(Problem::blocked("Use the full task ID."));
         }
@@ -742,7 +746,12 @@ fn add_issues(r: &mut Receipt, elapsed_us: u64, issues: Vec<Problem>) -> Result<
     Ok(())
 }
 
-fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
+struct Dispatch {
+    operation: String,
+    request: String,
+}
+fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
+    let mut dispatch = None;
     let mut seq = 0;
     let mut previous = [0; 32];
     let mut binding = None;
@@ -775,7 +784,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
             {
                 add_issues(&mut released, elapsed_us, issues)?;
                 if hash_json("bolt.withheld/1", &released) == digest {
-                    return Ok(released);
+                    return Ok((released, dispatch));
                 }
             }
             return Err(damaged());
@@ -811,6 +820,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                 } else {
                     codex_attempts += 1;
                 }
+                dispatch = Some(Dispatch { operation, request });
                 pending = Some(effect)
             }
             Record::Settled { effect, outcome }
@@ -818,6 +828,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                     && pending.as_ref() == Some(&effect)
                     && !outcome.is_empty() =>
             {
+                dispatch = None;
                 pending = None
             }
             Record::Revision { revision, patch }
@@ -889,7 +900,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                     return Err(damaged());
                 }
                 if data.is_empty() {
-                    return Ok(r);
+                    return Ok((r, dispatch));
                 }
                 delivered = Some(r);
             }
