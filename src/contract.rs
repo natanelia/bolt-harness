@@ -80,34 +80,12 @@ pub fn checker_id() -> String {
     static ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     ID.get_or_init(|| {
         digest(
-            "bolt.checker/1",
+            "bolt.checker/2",
             &[
                 POLICY.as_bytes(),
                 guest::PROFILE.as_bytes(),
                 guest::IMAGE.as_bytes(),
-                include_bytes!("contract.rs"),
-                include_bytes!("contract/suite.rs"),
-                suite::PY.as_bytes(),
-                suite::JS.as_bytes(),
-                include_bytes!("source.rs"),
-                include_bytes!("source/selection.rs"),
-                include_bytes!("guest.rs"),
-                include_bytes!("agent.rs"),
-                include_bytes!("provider.rs"),
-                include_bytes!("edit.rs"),
-                include_bytes!("store.rs"),
-                include_bytes!("store/recovery.rs"),
-                include_bytes!("runtime.rs"),
-                include_bytes!("problem.rs"),
-                include_bytes!("main.rs"),
-                include_bytes!("mcp.rs"),
-                include_bytes!("ui.rs"),
-                include_bytes!("wire.rs"),
-                include_bytes!("sink.rs"),
-                include_bytes!("console.rs"),
-                include_bytes!("codex.txt"),
-                include_bytes!("../Cargo.lock"),
-                include_bytes!("../Cargo.toml"),
+                env!("BOLT_CHECKER_SOURCES").as_bytes(),
             ],
         )
     })

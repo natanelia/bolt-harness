@@ -320,3 +320,39 @@ fn fresh_repair_context_eliminates_a_second_read_after_failure() {
     assert_eq!(r.receipt()["usage"]["checks"], 3);
     assert_eq!(r.events.iter().filter(|v| v["op"] == "inspect").count(), 1);
 }
+
+#[test]
+fn an_attached_session_keeps_early_handles_after_many_large_reads() {
+    let repo = Repo::new();
+    let mut actions = vec![inspect("src/view.ts")];
+    for i in 0..9 {
+        let path = format!("src/table{i}.ts");
+        let mut source = String::new();
+        for line in 0..200 {
+            source.push_str(&format!(
+                "export const n{line:03} = (x: number) => x + {line:03} + {i}.5;\n"
+            ));
+        }
+        repo.write(&path, &source);
+        actions.push(json!({"op":"inspect","path":path,"start":1,"end":200}));
+    }
+    let mut answer = actions.clone();
+    answer.push(
+        json!({"op":"finish","answer":"The label and final offset table.","refs":["s1","s10"]}),
+    );
+    let asked = repo.run(ASK, &answer);
+    asked.expect("answered", 0);
+    let refs = &asked.receipt()["references"];
+    assert_eq!(refs[0]["path"], "src/view.ts");
+    assert_eq!(refs[1]["path"], "src/table8.ts");
+    assert_eq!(
+        refs[1]["to"],
+        fs::metadata(repo.work.join("src/table8.ts")).unwrap().len()
+    );
+    actions.push(change("r0", "s1", "Grey", "Gray"));
+    let fixed = repo.run(FIX, &actions);
+    fixed.expect("verified", 0);
+    assert_eq!(fixed.receipt()["usage"]["decisions"], 11);
+    assert_eq!(fixed.receipt()["usage"]["checks"], 2);
+    assert_eq!(repo.source(), SRC);
+}

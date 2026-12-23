@@ -242,10 +242,28 @@ def frozen_source():
     return result
 
 
+def check_fingerprint(source, image_id, checkpoint):
+    """Independently enumerate tracked controller inputs and derive the expected receipt ID."""
+    def bound(domain, parts):
+        digest = hashlib.sha256()
+        for item in [domain, *parts]:
+            digest.update(len(item).to_bytes(8,"little"))
+            digest.update(item)
+        return digest.hexdigest()
+    names = sorted(k for k in source if k.startswith("src/") or
+                   k in ("Cargo.toml","Cargo.lock","build.rs","guest/suite.py","guest/suite.mjs"))
+    require(re.findall(r'^\s*"([a-zA-Z0-9_./-]+)",$',source["build.rs"].decode(),re.M) == names,
+            "Checker fingerprint omits or reorders a tracked input")
+    identity = bound(b"bolt.checker.sources/1",[part for k in names for part in (k.encode(),source[k])])
+    profile = b"linux-amd64/qemu-checkpoint/1" if checkpoint else b"linux-amd64/qemu-project/1"
+    policy, = re.findall(rb'const POLICY: &str = "([^"]+)";', source["src/contract.rs"])
+    return identity, bound(b"bolt.checker/2", [policy,profile,image_id.encode("ascii"),identity.encode("ascii")])
+
+
 def checked_builds(capture, source, evidence, checkpoint):
     revision = (capture/"revision").read_text().strip()
     require(re.fullmatch("[0-9a-f]{40}", revision), "Invalid build revision")
-    expected = {k: data for k, data in source.items() if k in {"Cargo.toml", "Cargo.lock"}
+    expected = {k: data for k, data in source.items() if k in {"Cargo.toml", "Cargo.lock", "build.rs"}
                 or k.startswith(("src/", "guest/", "examples/"))}
     staged = {p.relative_to(capture/"src").as_posix(): p.read_bytes()
               for p in (capture/"src").rglob("*") if p.is_file() and not p.is_symlink()}
@@ -330,6 +348,9 @@ def main():
     image_id, = re.findall(rb'const '+profile+rb': &str =\s*"(sha256:[a-f0-9]{64})";',source["src/guest.rs"])
     require(image_id in builds["linux-x86_64"], "Controller missing the selected guest pin")
     image_id = image_id.decode("ascii")
+    identity, checker = check_fingerprint(source, image_id, args.checkpoint)
+    require(all(identity.encode("ascii") in data for data in builds.values()),
+            "Build contains an unexpected checker source identity")
     version = tomllib.loads(source["Cargo.toml"].decode())["package"]["version"]
     require(re.fullmatch("[0-9a-z.-]+", version), "Invalid package version")
     title = f"Bolt-{version}" + ("-preview" if args.checkpoint else "")
@@ -341,7 +362,7 @@ def main():
         "source_revision": command("git", "rev-parse", "HEAD"),
         "executables": {k: {"sha256": sha(v), "bytes": len(v)} for k, v in items.items()},
         "platform_evidence": evidence,
-        "checkpoint": args.checkpoint,
+        "checkpoint": args.checkpoint, "checker": checker, "checker_source": identity,
         "signing": "Developer build. No publisher signing or notarization.",
     }
     if args.guest:

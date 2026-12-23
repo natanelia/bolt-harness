@@ -644,7 +644,12 @@ impl Agent<'_> {
                 Err(p) => return Err(p),
             };
             self.no_progress = if progress { 0 } else { self.no_progress + 1 };
-            let text = if matches!(driver, Driver::Session(_)) {
+            // An attached client owns its history. Keep its edit handles and
+            // progress digests here, without retaining another copy of source.
+            let session = matches!(driver, Driver::Session(_));
+            let text = if self.ui.json {
+                String::new()
+            } else if session {
                 format!("  {op:<10} {payload}")
             } else if let Some(reason) = payload.get("rejected") {
                 format!("  {op:<10} {reason}")
@@ -655,17 +660,17 @@ impl Agent<'_> {
                     payload["span"].as_str().unwrap_or("")
                 )
             };
-            // Present exact source only on the explicitly attached client channel.
-            let observation = json!({"op":op,"base":self.workspace.alias(),"result":payload});
-            let display = if matches!(driver, Driver::Session(_)) {
-                observation.clone()
+            let mut observation = json!({"op":op,"base":self.workspace.alias()});
+            observation["result"] = payload;
+            if session {
+                self.ui.event("observation", observation, &text)?;
             } else {
-                json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":serde_json::to_vec(&observation).unwrap().len()})
-            };
-            self.ui.event("observation", display, &text)?;
-            self.recent.push_back(observation);
-            if self.recent.len() > 8 {
-                self.recent.pop_front();
+                let display = json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":serde_json::to_vec(&observation).unwrap().len()});
+                self.ui.event("observation", display, &text)?;
+                self.recent.push_back(observation);
+                if self.recent.len() > 8 {
+                    self.recent.pop_front();
+                }
             }
             if self.no_progress >= 2 || self.mistakes >= 2 {
                 return Err(Problem::partial(
