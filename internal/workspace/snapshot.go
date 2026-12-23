@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -50,21 +51,28 @@ func (s *Session) staged(ctx context.Context) (string, error) {
 	}
 	defer os.RemoveAll(dir)
 	g := s.privateIndex(dir)
-	entries, err := os.Create(filepath.Join(dir, "entries"))
-	if err != nil {
-		return "", err
-	}
-	defer entries.Close()
-	if err := s.source.run(ctx, nil, entries, "ls-files", "-s", "-z"); err != nil {
-		return "", err
-	}
-	if _, err := entries.Seek(0, 0); err != nil {
-		return "", err
-	}
-	if err := g.run(ctx, entries, nil, "update-index", "-z", "--index-info"); err != nil {
+	if err = s.loadIndex(ctx, dir, g); err != nil {
 		return "", err
 	}
 	return g.text(ctx, "write-tree")
+}
+
+func (s *Session) loadIndex(ctx context.Context, dir string, g git) error {
+	entries, err := os.Create(filepath.Join(dir, "entries"))
+	if err != nil {
+		return err
+	}
+	defer entries.Close()
+	if err := s.source.run(ctx, nil, entries, "ls-files", "-s", "-z"); err != nil {
+		return err
+	}
+	if _, err := entries.Seek(0, 0); err != nil {
+		return err
+	}
+	if err := g.run(ctx, entries, nil, "update-index", "-z", "--index-info"); err != nil {
+		return err
+	}
+	return nil
 }
 
 func validName(name string) error {
@@ -87,31 +95,30 @@ func validLink(name, target string) error {
 	return nil
 }
 
+// working uses Git to hash each selected file directly into a private object
+// store. The worktree is read-only to update-index. No project Git filters,
+// hooks or index writes are involved. The listing is NUL-delimited on disk.
 func (s *Session) working(ctx context.Context, trackedOnly bool) (string, error) {
 	dir, err := s.Dir()
 	if err != nil {
 		return "", err
 	}
 	defer os.RemoveAll(dir)
-	files := filepath.Join(dir, "files")
-	if err = os.Mkdir(files, 0700); err != nil {
-		return "", err
-	}
 	src, err := os.OpenRoot(s.Root)
 	if err != nil {
 		return "", err
 	}
 	defer src.Close()
-	dst, err := os.OpenRoot(files)
+	list, err := os.Create(filepath.Join(dir, "names"))
 	if err != nil {
 		return "", err
 	}
-	defer dst.Close()
-	args := []string{"ls-files", "-t", "--cached", "-z"}
+	defer list.Close()
+	writer := bufio.NewWriterSize(list, 32<<10)
+	args := []string{"ls-files", "-t", "--stage", "--cached", "-z"}
 	if !trackedOnly {
 		args = append(args, "--others", "--exclude-standard")
 	}
-	buf := make([]byte, 32<<10)
 	err = s.source.records(ctx, func(record string) error {
 		if len(record) < 3 {
 			return errors.New("malformed Git listing")
@@ -122,7 +129,20 @@ func (s *Session) working(ctx context.Context, trackedOnly bool) (string, error)
 			return fmt.Errorf("unresolved merge at %q", name)
 		case 'S':
 			return fmt.Errorf("sparse checkout at %q: use --staged, --rev or --patch", name)
-		case 'H', '?':
+		case 'H':
+			var meta string
+			var ok bool
+			meta, name, ok = strings.Cut(name, "\t")
+			if !ok {
+				return errors.New("malformed Git stage record")
+			}
+			if strings.HasPrefix(meta, "160000 ") {
+				return fmt.Errorf("submodule %q needs an explicit checkout policy", name)
+			}
+			if runtime.GOOS == "windows" && strings.HasPrefix(meta, "120000 ") {
+				return fmt.Errorf("Windows snapshots do not emulate symlinks (%q)", name)
+			}
+		case '?':
 		default:
 			return fmt.Errorf("unsupported index entry %q", record)
 		}
@@ -131,16 +151,14 @@ func (s *Session) working(ctx context.Context, trackedOnly bool) (string, error)
 		}
 		info, err := src.Lstat(name)
 		if errors.Is(err, os.ErrNotExist) {
-			return nil
+			_, err = writer.WriteString(name + "\x00")
+			return err
 		}
 		if err != nil {
 			return err
 		}
 		if info.IsDir() {
 			return fmt.Errorf("nested repository or file replaced by directory at %q: stage the change or use --patch", name)
-		}
-		if err = dst.MkdirAll(filepath.Dir(name), 0700); err != nil {
-			return err
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			link, err := src.Readlink(name)
@@ -150,41 +168,33 @@ func (s *Session) working(ctx context.Context, trackedOnly bool) (string, error)
 			if err = validLink(name, link); err != nil {
 				return err
 			}
-			return dst.Symlink(link, name)
-		}
-		if !info.Mode().IsRegular() {
+		} else if !info.Mode().IsRegular() {
 			return fmt.Errorf("unsupported special file %q", name)
 		}
-		r, err := src.Open(name)
-		if err != nil {
-			return err
-		}
-		defer r.Close()
-		perm := os.FileMode(0600)
-		if info.Mode()&0111 != 0 {
-			perm = 0700
-		}
-		w, err := dst.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
-		if err != nil {
-			return err
-		}
-		n, copyErr := io.CopyBuffer(w, r, buf)
-		closeErr := w.Close()
-		if copyErr != nil {
-			return copyErr
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-		if n != info.Size() {
-			return fmt.Errorf("file changed while capturing %q", name)
-		}
-		return nil
+		_, err = writer.WriteString(name + "\x00")
+		return err
 	}, args...)
 	if err != nil {
 		return "", err
 	}
-	return s.indexFiles(ctx, dir, files, s.BaseTree)
+	if err = writer.Flush(); err != nil {
+		return "", err
+	}
+	if _, err = list.Seek(0, 0); err != nil {
+		return "", err
+	}
+	g := s.privateIndex(dir).with("GIT_WORK_TREE=" + s.Root)
+	g.dir = s.Root
+	if !s.fileMode {
+		// Retain staged executable bits on filesystems without a POSIX mode.
+		if err = s.loadIndex(ctx, dir, g); err != nil {
+			return "", err
+		}
+	}
+	if err = g.run(ctx, list, nil, "-c", "core.autocrlf="+s.autoCRLF, "-c", fmt.Sprintf("core.filemode=%t", s.fileMode), "update-index", "--add", "--remove", "-z", "--stdin"); err != nil {
+		return "", err
+	}
+	return g.text(ctx, "write-tree")
 }
 
 // Capture records a generated directory, including any new files. The caller

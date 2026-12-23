@@ -65,6 +65,7 @@ func (c Command) Propose(ctx context.Context, s *workspace.Session, request Requ
 	child, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
 	cmd := exec.Command(c.Argv[0], c.Argv[1:]...)
+	cmd.WaitDelay = 500 * time.Millisecond
 	cmd.Dir = dir
 	cmd.Env = runner.Environment(dir, c.PassEnv)
 	cmd.Stdin = bytes.NewReader(append(input, '\n'))

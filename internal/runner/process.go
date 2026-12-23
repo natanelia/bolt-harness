@@ -19,7 +19,7 @@ func Run(ctx context.Context, cmd *exec.Cmd) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	cmd.WaitDelay = 500 * time.Millisecond // bound pipe draining if a child outlives its parent
+
 	stop, err := start(cmd)
 	if err != nil {
 		return err
@@ -77,6 +77,7 @@ func Check(ctx context.Context, dir string, argv, pass []string, timeout time.Du
 	defer cancel()
 	out, stderr := stream.New(tail), stream.New(tail)
 	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.WaitDelay = 500 * time.Millisecond // Limit pipe draining if a test child outlives its parent.
 	cmd.Dir = dir
 	cmd.Env = Environment(dir, pass)
 	cmd.Stdout, cmd.Stderr = out, stderr

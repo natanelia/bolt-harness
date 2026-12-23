@@ -43,7 +43,7 @@ func (g git) with(vars ...string) git {
 func (g git) run(ctx context.Context, stdin io.Reader, stdout io.Writer, args ...string) error {
 	opts := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
 		"-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "core.attributesFile=" + os.DevNull,
-		"-c", "core.excludesFile=" + os.DevNull, "-c", "color.ui=false", "-c", "core.whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol"}
+		"-c", "color.ui=false", "-c", "core.whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol"}
 	cmd := exec.Command("git", append(opts, args...)...)
 	cmd.Dir = g.dir
 	cmd.Env = g.env
@@ -114,6 +114,8 @@ func (g git) records(ctx context.Context, fn func(string) error, args ...string)
 
 // Session owns all scratch state. The caller must Close it once all checks finish.
 type Session struct {
+	fileMode             bool
+	autoCRLF             string
 	Root, Base, BaseTree string
 	baseRef              string
 	tmp                  string
@@ -131,6 +133,23 @@ func Open(ctx context.Context, dir, base string) (s *Session, err error) {
 	}
 	root = filepath.Clean(root)
 	src := newGit(root)
+	// Respect the developer's global excludes on source listings. Private
+	// object writes still use a separate store without user configuration.
+	env := src.env[:0]
+	for _, entry := range src.env {
+		if !strings.HasPrefix(entry, "GIT_CONFIG_GLOBAL=") {
+			env = append(env, entry)
+		}
+	}
+	src.env = env
+	fileMode, err := src.text(ctx, "config", "--type=bool", "--default=true", "--get", "core.filemode")
+	if err != nil {
+		return nil, err
+	}
+	autoCRLF, err := src.text(ctx, "config", "--default=false", "--get", "core.autocrlf")
+	if err != nil {
+		return nil, err
+	}
 	commit, err := src.resolve(ctx, base)
 	if err != nil {
 		return nil, fmt.Errorf("resolve base (a commit is required): %w", err)
@@ -172,7 +191,7 @@ func Open(ctx context.Context, dir, base string) (s *Session, err error) {
 	}
 	store = store.with("GIT_DIR="+filepath.Join(tmp, "objects.git"),
 		"GIT_ALTERNATE_OBJECT_DIRECTORIES="+strconv.Quote(filepath.ToSlash(objects)))
-	return &Session{Root: root, Base: commit, BaseTree: tree, baseRef: base, tmp: tmp, source: src, store: store}, nil
+	return &Session{fileMode: fileMode == "true", autoCRLF: autoCRLF, Root: root, Base: commit, BaseTree: tree, baseRef: base, tmp: tmp, source: src, store: store}, nil
 }
 
 func (s *Session) Close() error { return os.RemoveAll(s.tmp) }
