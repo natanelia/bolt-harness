@@ -89,6 +89,9 @@ func (a *app) render(r verify.Report) error {
 	if !a.quiet && !final {
 		fmt.Fprintln(w, "  No final test ran. Add -- followed by a trusted command to verify behavior.")
 	}
+	if r.Patch != nil {
+		fmt.Fprintf(w, "  Patch  %s  (%d bytes)\n", stream.Line(r.Patch.Path), r.Patch.Bytes)
+	}
 	color := "1;31"
 	if r.ExitCode() == 0 {
 		color = "1;36"

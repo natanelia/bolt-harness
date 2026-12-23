@@ -24,20 +24,21 @@ type Result struct {
 }
 
 type Report struct {
-	Violations []string           `json:"violations,omitempty"`
-	Version    int                `json:"version"`
-	Mode       string             `json:"mode"`
-	Base       string             `json:"base"`
-	BaseTree   string             `json:"base_tree"`
-	Tree       string             `json:"tree"`
-	PlanID     string             `json:"plan_id"`
-	Status     string             `json:"status"`
-	DurationMS int64              `json:"duration_ms"`
-	Changes    []workspace.Change `json:"changes"`
-	Hygiene    string             `json:"hygiene,omitempty"`
-	Checks     []Result           `json:"checks"`
-	Notices    []string           `json:"notices,omitempty"`
-	RecordID   string             `json:"record_id,omitempty"`
+	Patch      *workspace.Artifact `json:"patch,omitempty"`
+	Violations []string            `json:"violations,omitempty"`
+	Version    int                 `json:"version"`
+	Mode       string              `json:"mode"`
+	Base       string              `json:"base"`
+	BaseTree   string              `json:"base_tree"`
+	Tree       string              `json:"tree"`
+	PlanID     string              `json:"plan_id"`
+	Status     string              `json:"status"`
+	DurationMS int64               `json:"duration_ms"`
+	Changes    []workspace.Change  `json:"changes"`
+	Hygiene    string              `json:"hygiene,omitempty"`
+	Checks     []Result            `json:"checks"`
+	Notices    []string            `json:"notices,omitempty"`
+	RecordID   string              `json:"record_id,omitempty"`
 }
 
 func (r Report) ExitCode() int {
