@@ -1,18 +1,20 @@
 #!/bin/sh
 set -eu
-cc -Os -static -Wall -Wextra -Werror /build/init.c -o /build/init
+set -- -Os -static -Wall -Wextra -Werror
+if [ "${CHECKPOINT:-0}" = 1 ]; then set -- "$@" -DBOLT_CHECKPOINT; fi
+cc "$@" /build/init.c -o /work/init
 mkdir -p /out
 cc -Os -static -Wall -Wextra -Werror /build/meter.c -o /out/meter
 for lang in py js; do
-  root="/build/$lang"
+  root="/work/$lang"
   mkdir -p "$root"/src "$root"/dev "$root"/proc "$root"/tmp "$root"/usr/bin "$root"/usr/lib "$root"/lib
-  cp /build/init "$root"/init
+  cp /work/init "$root"/init
   if [ "$lang" = py ]; then
     cp /build/driver.py "$root"/
     runtime=/usr/bin/python3
     cp -a /usr/lib/python3.12 "$root"/usr/lib/
     find "$root"/usr/lib/ -name '*.pyc' -delete
-    if [ "$PRECOMPILE" = 1 ]; then python3 -I -S -B /build/precompile.py "$root"; fi
+    if [ "$PRECOMPILE" = 1 ]; then python3 -I -S -B /build/precompile.py "$root" "${CHECKPOINT:-0}"; fi
     cp -L /usr/lib/libpython3.12.so.1.0 "$root"/usr/lib/
   else
     cp /build/driver.cjs "$root"/

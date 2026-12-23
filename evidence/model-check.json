@@ -88,6 +88,92 @@
           }
         }
       },
+      "CleanBoot": {
+        "config": "d52d4f75850f03cc1b3bbc775917621129b28c6aa3551e0b2513d21b67293dad",
+        "counterexamples": {
+          "omit_grade": {
+            "steps": 11,
+            "violated": "CompleteEvidence"
+          },
+          "reuse_prior_instance": {
+            "steps": 9,
+            "violated": "FreshGuest"
+          },
+          "skip_final_read": {
+            "steps": 12,
+            "violated": "FreshDelivery"
+          },
+          "trust_metadata": {
+            "steps": 6,
+            "violated": "FreshAuthority"
+          },
+          "trust_unpinned_state": {
+            "steps": 5,
+            "violated": "NoContamination"
+          },
+          "unchecked_frame": {
+            "steps": 5,
+            "violated": "FullInput"
+          }
+        },
+        "depth": 12,
+        "generated": 408,
+        "model": "95e63fb82a72e4963f863ea2f72b31f538a6107c714e96f9d743b660625c1354",
+        "states": 227,
+        "witnesses": {
+          "LateChange": {
+            "steps": 12,
+            "violated": "UnreachableLateChange"
+          },
+          "TwoPristineChecks": {
+            "steps": 11,
+            "violated": "UnreachableTwoPristineChecks"
+          },
+          "Unseeded": {
+            "steps": 5,
+            "violated": "UnreachableUnseeded"
+          }
+        }
+      },
+      "Flush": {
+        "config": "fc1b768527736d3383faacf3934c6bca6248ff33f94e2e19570a346a1da7e573",
+        "counterexamples": {
+          "announce_before_sync": {
+            "steps": 7,
+            "violated": "DurableReceipt"
+          },
+          "coalesce_failure": {
+            "steps": 2,
+            "violated": "Protected"
+          },
+          "dispatch_before_sync": {
+            "steps": 4,
+            "violated": "DispatchAfterSync"
+          },
+          "ignore_journal_hole": {
+            "steps": 7,
+            "violated": "Intact"
+          }
+        },
+        "depth": 10,
+        "generated": 285,
+        "model": "1b7f4f5d5d98e7b5c126d22347801d6ed0f6dd9781d15609fd5ac6e9b4a1ab12",
+        "states": 156,
+        "witnesses": {
+          "Deferred": {
+            "steps": 3,
+            "violated": "UnreachableDeferred"
+          },
+          "LostCheck": {
+            "steps": 3,
+            "violated": "UnreachableLostCheck"
+          },
+          "Published": {
+            "steps": 9,
+            "violated": "UnreachablePublished"
+          }
+        }
+      },
       "PrivateFork": {
         "config": "e36c05cc641d1f2302a9e137f746550ccdab8271019a9ac33c2a26480f57be7e",
         "counterexamples": {
@@ -262,6 +348,92 @@
           "Repair": {
             "steps": 18,
             "violated": "UnreachableRepair"
+          }
+        }
+      },
+      "CleanBoot": {
+        "config": "d52d4f75850f03cc1b3bbc775917621129b28c6aa3551e0b2513d21b67293dad",
+        "counterexamples": {
+          "omit_grade": {
+            "steps": 11,
+            "violated": "CompleteEvidence"
+          },
+          "reuse_prior_instance": {
+            "steps": 9,
+            "violated": "FreshGuest"
+          },
+          "skip_final_read": {
+            "steps": 12,
+            "violated": "FreshDelivery"
+          },
+          "trust_metadata": {
+            "steps": 6,
+            "violated": "FreshAuthority"
+          },
+          "trust_unpinned_state": {
+            "steps": 5,
+            "violated": "NoContamination"
+          },
+          "unchecked_frame": {
+            "steps": 5,
+            "violated": "FullInput"
+          }
+        },
+        "depth": 12,
+        "generated": 408,
+        "model": "95e63fb82a72e4963f863ea2f72b31f538a6107c714e96f9d743b660625c1354",
+        "states": 227,
+        "witnesses": {
+          "LateChange": {
+            "steps": 12,
+            "violated": "UnreachableLateChange"
+          },
+          "TwoPristineChecks": {
+            "steps": 11,
+            "violated": "UnreachableTwoPristineChecks"
+          },
+          "Unseeded": {
+            "steps": 5,
+            "violated": "UnreachableUnseeded"
+          }
+        }
+      },
+      "Flush": {
+        "config": "fc1b768527736d3383faacf3934c6bca6248ff33f94e2e19570a346a1da7e573",
+        "counterexamples": {
+          "announce_before_sync": {
+            "steps": 7,
+            "violated": "DurableReceipt"
+          },
+          "coalesce_failure": {
+            "steps": 2,
+            "violated": "Protected"
+          },
+          "dispatch_before_sync": {
+            "steps": 4,
+            "violated": "DispatchAfterSync"
+          },
+          "ignore_journal_hole": {
+            "steps": 7,
+            "violated": "Intact"
+          }
+        },
+        "depth": 10,
+        "generated": 285,
+        "model": "1b7f4f5d5d98e7b5c126d22347801d6ed0f6dd9781d15609fd5ac6e9b4a1ab12",
+        "states": 156,
+        "witnesses": {
+          "Deferred": {
+            "steps": 3,
+            "violated": "UnreachableDeferred"
+          },
+          "LostCheck": {
+            "steps": 3,
+            "violated": "UnreachableLostCheck"
+          },
+          "Published": {
+            "steps": 9,
+            "violated": "UnreachablePublished"
           }
         }
       },

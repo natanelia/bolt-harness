@@ -7,3 +7,7 @@
 !precompile.py
 !pack.sh
 !boot.sh
+!archive.h
+!checkpoint.h
+!freeze.sh
+!restore.sh

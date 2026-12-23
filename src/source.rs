@@ -132,7 +132,7 @@ pub fn component_ok(part: &str) -> bool {
             && upper.as_bytes()[3].is_ascii_digit())
 }
 
-fn checked_leaf(dir: &Dir, name: &str, limit: usize) -> Result<cap_std::fs::File> {
+fn checked_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(cap_std::fs::File, Metadata)> {
     let meta = dir
         .symlink_metadata(name)
         .map_err(|e| Problem::io("Cannot inspect the selected file", e))?;
@@ -166,63 +166,82 @@ fn checked_leaf(dir: &Dir, name: &str, limit: usize) -> Result<cap_std::fs::File
         ));
     }
     #[cfg(unix)]
-    if identity(&meta) != identity(&actual) {
+    if meta.dev() != actual.dev() || meta.ino() != actual.ino() {
         return Err(Problem::stale("The file changed during opening."));
     }
-    Ok(file)
+    Ok((file, actual))
 }
 
-fn stamp(m: &Metadata) -> Result<(String, u64, u32, cap_std::time::SystemTime)> {
-    Ok((
-        identity(m),
-        m.len(),
-        mode(m),
-        m.modified()
+#[derive(PartialEq, Eq)]
+struct Stamp {
+    device: u64,
+    inode: u64,
+    length: u64,
+    mode: u32,
+    modified: cap_std::time::SystemTime,
+}
+fn stamp(m: &Metadata) -> Result<Stamp> {
+    Ok(Stamp {
+        device: m.dev(),
+        inode: m.ino(),
+        length: m.len(),
+        mode: mode(m),
+        modified: m
+            .modified()
             .map_err(|e| Problem::io("Cannot read the file timestamp", e))?,
-    ))
+    })
 }
 
 pub fn read_checked(dir: &Dir, name: &str, limit: usize) -> Result<Vec<u8>> {
     read_leaf(dir, name, limit).map(|(v, _, _)| v)
 }
-fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, String, u32)> {
+// Reopen the leaf after the read on both paths. A byte match never substitutes
+// for checking identity, mode, link count or a stable directory entry.
+fn stable_read<T>(
+    dir: &Dir,
+    name: &str,
+    limit: usize,
+    consume: impl FnOnce(&mut cap_std::fs::File, usize) -> std::io::Result<T>,
+) -> Result<(T, String, u32)> {
     if !component_ok(name) {
         return Err(Problem::blocked("Unsupported file name or path alias."));
     }
-    let mut file = checked_leaf(dir, name, limit)?;
+    let (mut file, meta) = checked_leaf(dir, name, limit)?;
     let inspect = |f: &cap_std::fs::File| -> Result<_> {
         stamp(
             &f.metadata()
                 .map_err(|e| Problem::io("Cannot identify the open file", e))?,
         )
     };
-    let before = inspect(&file)?;
-    let mut buf = Vec::with_capacity(before.1 as usize + 1);
-    (&mut file)
-        .take((limit + 1) as u64)
-        .read_to_end(&mut buf)
+    let before = stamp(&meta)?;
+    let read = consume(&mut file, before.length as usize)
         .map_err(|e| Problem::io("File read failed", e))?;
-    if buf.len() != before.1 as usize
+    if file
+        .read(&mut [0])
+        .map_err(|e| Problem::io("Cannot confirm end of file", e))?
+        != 0
         || before != inspect(&file)?
-        || before != inspect(&checked_leaf(dir, name, limit)?)?
+        || before != stamp(&checked_leaf(dir, name, limit)?.1)?
     {
         return Err(Problem::stale("The selected file changed while reading."));
     }
-    Ok((buf, before.0, before.2))
+    Ok((read, identity(&meta), before.mode))
 }
 
-pub fn file_view(dir: &Dir, name: &str, limit: usize) -> Result<FileView> {
+fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, String, u32)> {
+    stable_read(dir, name, limit, |file, length| {
+        let mut bytes = vec![0; length];
+        file.read_exact(&mut bytes)?;
+        Ok(bytes)
+    })
+}
+
+fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, String, u32)> {
     let (buf, id, mode) = read_leaf(dir, name, limit)?;
     let source =
         String::from_utf8(buf).map_err(|_| Problem::blocked("This path requires UTF-8 text."))?;
-    if source.contains('\0') {
-        return Err(Problem::blocked("Binary data is excluded."));
-    }
-    Ok(FileView {
-        manifest: Manifest::new(name, mode, &source),
-        source,
-        id,
-    })
+    safe_text(&source)?;
+    Ok((source, id, mode))
 }
 
 pub fn excludes(base: Option<&Path>, ancestor: &Path, handle: &Dir) -> Result<()> {
@@ -393,22 +412,27 @@ fn below(dir: &Dir, part: &str) -> Result<Dir> {
     Ok(next)
 }
 
-pub fn read_selected(dir: &Dir, path: &str) -> Result<FileView> {
+fn with_selected<T>(dir: &Dir, path: &str, f: impl FnOnce(&Dir, &str) -> Result<T>) -> Result<T> {
     valid_path(path)?;
-    let mut scope = dir
-        .try_clone()
-        .map_err(|e| Problem::io("Cannot hold source root", e))?;
-    let mut parts = path.split('/').peekable();
-    while let Some(part) = parts.next() {
-        if parts.peek().is_none() {
-            let mut file = file_view(&scope, part, FILE_CAP)?;
-            safe_text(&file.source)?;
-            file.manifest = Manifest::new(path, file.manifest.mode, &file.source);
-            return Ok(file);
-        }
+    let Some((parent, name)) = path.rsplit_once('/') else {
+        return f(dir, path);
+    };
+    let mut parts = parent.split('/');
+    let mut scope = below(dir, parts.next().unwrap())?;
+    for part in parts {
         scope = below(&scope, part)?;
     }
-    Err(Problem::blocked("Missing file name."))
+    f(&scope, name)
+}
+
+fn read_selected(dir: &Dir, path: &str) -> Result<FileView> {
+    let (source, id, mode) =
+        with_selected(dir, path, |parent, name| read_text(parent, name, FILE_CAP))?;
+    Ok(FileView {
+        manifest: Manifest::new(path, mode, &source),
+        source,
+        id,
+    })
 }
 
 pub fn external(path: &Path, limit: usize) -> Result<String> {
@@ -419,12 +443,12 @@ pub fn external(path: &Path, limit: usize) -> Result<String> {
         .filter(|s| !s.starts_with('.'))
         .ok_or_else(|| Problem::blocked("Select a visible contract or patch file."))?;
     let (_, parent) = root(abs.parent().unwrap())?;
-    let text = file_view(&parent, name, limit)?.source;
-    safe_text(&text)?;
-    Ok(text)
+    read_text(&parent, name, limit).map(|(text, _, _)| text)
 }
 
-pub type Files = BTreeMap<String, String>;
+// One immutable allocation per distinct file body in a task. Forking a
+// private revision or adding a guest adapter copies only names and handles.
+pub type Files = BTreeMap<String, std::sync::Arc<str>>;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Entry {
@@ -442,8 +466,26 @@ pub struct Scope {
     pub revision: String,
 }
 
+/// Bound to a freshly sealed working view. A deserialized receipt cannot
+/// supply these bytes or opt into live-task reuse.
+pub struct Original {
+    revision: String,
+    files: Files,
+}
+
+impl std::ops::Deref for Original {
+    type Target = Files;
+    fn deref(&self) -> &Self::Target {
+        &self.files
+    }
+}
+
+fn stale_source() -> Problem {
+    Problem::stale("Selected source, file identity or mode changed. Start a fresh task.")
+}
+
 impl Scope {
-    pub fn seal(base: &Path, grant: &Approval) -> Result<(Self, Files)> {
+    pub fn seal(base: &Path, grant: &Approval) -> Result<(Self, Original)> {
         let (root, dir) = root(base)?;
         let selected = grant.select(&dir)?;
         let root_id = identity(
@@ -481,7 +523,7 @@ impl Scope {
                     writable,
                 },
             );
-            current.insert(path.clone(), view.source);
+            current.insert(path.clone(), view.source.into());
         }
         let mut scope = Scope {
             root,
@@ -490,12 +532,31 @@ impl Scope {
             inventory: selected.inventory,
             revision: String::new(),
         };
-        scope.revision = scope.version(&current)?;
-        scope.revalidate()?;
-        Ok((scope, current))
+        // read_selected has already checked the contents and built each manifest.
+        let nodes: Vec<_> = scope
+            .entries
+            .values()
+            .map(|e| (&e.manifest, e.writable))
+            .collect();
+        scope.revision = hash_json("bolt.project/1", &nodes);
+        let original = Original {
+            revision: scope.revision.clone(),
+            files: current,
+        };
+        scope.guard(&original)?;
+        Ok((scope, original))
     }
 
     pub fn version(&self, files: &Files) -> Result<String> {
+        self.project_id(files, None)
+    }
+    pub fn private_id(&self, files: &Files, original: &Original) -> Result<String> {
+        if original.revision != self.revision {
+            return Err(stale_source());
+        }
+        self.project_id(files, Some(original))
+    }
+    fn project_id(&self, files: &Files, original: Option<&Original>) -> Result<String> {
         if files.len() != self.entries.len() {
             return Err(Problem::blocked("Cannot expand a sealed scope."));
         }
@@ -509,10 +570,12 @@ impl Scope {
             if text.len() > FILE_CAP || bytes > TREE_CAP {
                 return Err(Problem::exhausted("Private revision exceeds source limit."));
             }
-            safe_text(text)?;
-            let meta = if !entry.manifest.present && text.is_empty() {
+            let meta = if (!entry.manifest.present && text.is_empty())
+                || original.and_then(|o| o.get(path)) == Some(text)
+            {
                 entry.manifest.clone()
             } else {
+                safe_text(text)?;
                 Manifest::new(path, entry.manifest.mode, text)
             };
             if !entry.writable && meta != entry.manifest {
@@ -522,17 +585,59 @@ impl Scope {
         }
         Ok(hash_json("bolt.project/1", &nodes))
     }
-    pub fn revalidate(&self) -> Result<Files> {
-        let stale = || {
-            Problem::stale("Selected source, file identity or mode changed. Start a fresh task.")
-        };
-        let (location, dir) = root(&self.root).map_err(|_| stale())?;
+    fn current_root(&self) -> Result<Dir> {
+        let (location, dir) = root(&self.root).map_err(|_| stale_source())?;
         if location != self.root
-            || identity(&dir.dir_metadata().map_err(|_| stale())?) != self.root_id
+            || identity(&dir.dir_metadata().map_err(|_| stale_source())?) != self.root_id
             || !self.inventory.current(&dir)
         {
-            return Err(stale());
+            return Err(stale_source());
         }
+        Ok(dir)
+    }
+
+    /// Re-read every byte. Only equality with the previously approved bytes
+    /// allows reuse of their UTF-8, disclosure and content checks.
+    pub fn guard(&self, original: &Original) -> Result<()> {
+        if original.revision != self.revision || original.len() != self.entries.len() {
+            return Err(stale_source());
+        }
+        let dir = self.current_root()?;
+        let mut buf = [0u8; 16 * 1024];
+        for (path, entry) in &self.entries {
+            let expected = original.get(path).ok_or_else(stale_source)?;
+            if !entry.manifest.present {
+                let absent = selection::absent(&dir, path).map_err(|_| stale_source())?;
+                if absent.id != entry.id || absent.manifest != entry.manifest {
+                    return Err(stale_source());
+                }
+                continue;
+            }
+            let (same, id, mode) = with_selected(&dir, path, |parent, leaf| {
+                stable_read(parent, leaf, FILE_CAP, |file, len| {
+                    if len != expected.len() {
+                        return Ok(false);
+                    }
+                    for part in expected.as_bytes().chunks(buf.len()) {
+                        file.read_exact(&mut buf[..part.len()])?;
+                        if &buf[..part.len()] != part {
+                            return Ok(false);
+                        }
+                    }
+                    Ok(true)
+                })
+            })
+            .map_err(|_| stale_source())?;
+            if !same || entry.id != id || entry.manifest.mode != mode {
+                return Err(stale_source());
+            }
+        }
+        Ok(())
+    }
+
+    /// Recovery, review and export reconstruct and validate all inputs afresh.
+    pub fn revalidate(&self) -> Result<Files> {
+        let dir = self.current_root()?;
         let mut current = Files::new();
         for (path, entry) in &self.entries {
             let view = if entry.manifest.present {
@@ -540,20 +645,19 @@ impl Scope {
             } else {
                 selection::absent(&dir, path)
             }
-            .map_err(|_| stale())?;
+            .map_err(|_| stale_source())?;
             if view.manifest != entry.manifest || view.id != entry.id {
-                return Err(stale());
+                return Err(stale_source());
             }
-            current.insert(path.clone(), view.source);
+            current.insert(path.clone(), view.source.into());
         }
         if self.version(&current)? != self.revision {
-            return Err(stale());
+            return Err(stale_source());
         }
         Ok(current)
     }
     pub fn for_guest<'a>(&self, files: &'a Files) -> std::borrow::Cow<'a, Files> {
-        let missing =
-            |path: &String, s: &String| !self.entries[path].manifest.present && s.is_empty();
+        let missing = |path: &String, s: &str| !self.entries[path].manifest.present && s.is_empty();
         if files.iter().any(|(path, s)| missing(path, s)) {
             std::borrow::Cow::Owned(
                 files

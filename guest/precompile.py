@@ -4,6 +4,11 @@ import os
 import resource
 import sys
 
+if sys.argv[2] == "1":
+    # Compile the closed set of stdlib imports used by the protected adapter.
+    # This does not import unittest into a worker or change project resolution.
+    import unittest
+
 # Capture before importing build-only utilities. All paths belong to the
 # Python installation in the trusted image. Candidate source is never cached.
 paths = sorted(

@@ -21,7 +21,7 @@ def change(base, handle, old, new):
     return dict(op="change", base=base, edits=[dict(span=handle, old=old, new=new)])
 
 
-def trial(binary, project, state, condition):
+def trial(binary, project, state, condition, *, context=False):
     inspect = dict(op="inspect", path="label.ts")
     actions = [inspect, change("r0", "s1", "Grey", "Red")]
     if condition == "explicit_read":
@@ -30,6 +30,8 @@ def trial(binary, project, state, condition):
     body = b"".join(json.dumps(x).encode()+b"\n" for x in actions)
     cmd = [binary, "--state", state, "--json", "fix", "Use Gray", "--provider", "session",
            "--file", "label.ts", "--contract", "checks.json"]
+    if context:
+        cmd.extend(["--context", "support"])
     start = time.perf_counter_ns()
     p = subprocess.run(cmd, cwd=project, input=body, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
     elapsed = (time.perf_counter_ns()-start)//1000
@@ -42,13 +44,17 @@ def trial(binary, project, state, condition):
             r["usage"]["checks"] == 3 and not r["host_changes"] and not r["unresolved_effects"] and
             r["usage"]["codex_invocations"] == r["usage"]["guest_attempts"] == 0,
             f"Unexpected result in {condition}. Exit {p.returncode}. No benchmark claim.")
+    require(len(r["scope"]) == (61 if context else 1), "Incorrect selected path count")
     evidence = [x["data"] for x in events if x.get("operation") == "evidence"]
     require([g["passed"] for g in evidence] == [3, 2, 3] and
             [g["failures"] for g in evidence] == [[], ["new"], []], "Unexpected check outcome")
     return dict(condition=condition, process_us=elapsed, controller_us=r["elapsed_us"],
                 to_eligible_us=r["first_eligible_us"], input_bytes=len(body), events_bytes=len(p.stdout),
                 decisions=len(actions), revision=r["candidate"], checks=r["usage"]["checks"],
-                pss_sample_kib=r["memory"]["controller_pss_peak_sample_kib"])
+                pss_sample_kib=r["memory"]["controller_pss_peak_sample_kib"],
+                hwm_kib=r["memory"]["controller_vmhwm_estimate_kib"],
+                observable=[g["observed_digest"] for g in evidence],
+                base=r["base"], patch=r["patch_digest"])
 
 
 def summary(rows):
@@ -64,6 +70,24 @@ def pressure():
         if Path(path).exists():
             fields[Path(path).name] = Path(path).read_text().strip()
     return fields
+
+
+def fixture(project, *, context=False):
+    project.mkdir()
+    original = b'export const ink = "Grey";\nexport const mark = 42;\n'
+    (project/"label.ts").write_bytes(original)
+    cases = [dict(name=n, literal=q, path="label.ts", before=b, after=a)
+             for n,q,b,a in (("old","Grey",1,0), ("new","Gray",0,1), ("keep","mark = 42",1,1))]
+    (project/"checks.json").write_text(json.dumps(dict(kind="text", cases=cases)), encoding="utf-8")
+    if context:
+        folder = project/"support"
+        folder.mkdir()
+        # A realistic mix of letters, spaces, punctuation, digits and line endings.
+        for i in range(60):
+            name = folder/f"module{i:02}.ts"
+            name.write_bytes(b"".join(f"export const value{k:03} = (x: number) => x + {k:03} + {10+i}.5;\n".encode()
+                                     for k in range(112)))
+    return original
 
 
 def main():
@@ -93,12 +117,7 @@ def main():
             out.flush()
         emit(meta)
         project = Path(tmp)/"code"
-        project.mkdir()
-        original = b'export const ink = "Grey";\nexport const mark = 42;\n'
-        (project/"label.ts").write_bytes(original)
-        cases = [dict(name=n, literal=q, path="label.ts", before=b, after=a)
-                 for n,q,b,a in (("old","Grey",1,0), ("new","Gray",0,1), ("keep","mark = 42",1,1))]
-        (project/"checks.json").write_text(json.dumps(dict(kind="text", cases=cases)), encoding="utf-8")
+        original = fixture(project)
         for i in range(args.pairs+1):
             rng.shuffle(conditions)
             pair = []

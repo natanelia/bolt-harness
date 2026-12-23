@@ -315,9 +315,9 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 "not probed"
             };
             let host = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-            ui.answer(&format!("Bolt {}   ·   {host}\n  Codex CLI     {}\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  API keys      disabled\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),if found{"found"}else{"not found"}),
+            ui.answer(&format!("Bolt {}   ·   {host}\n  Codex CLI     {}\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  API keys      disabled\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),if found{"found"}else{"not found"},guest::PROFILE),
                 json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"codex_installed":found,"login":login,
-                    "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,
+                    "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,"guest_profile":guest::PROFILE,
                     "api_key_route":false,"host_apply":false,"inference":false}))
         }
     }

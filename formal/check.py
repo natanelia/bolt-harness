@@ -14,11 +14,29 @@ HERE = Path(__file__).resolve().parent
 TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
-COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10)}
+COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
+            "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Flush": {
+        "coalesce_failure": ('a.kind # "purePass"', 'a.kind = "vm"', "Protected"),
+        "dispatch_before_sync": ('!.written = 2, !.pc = "syncBarrier"',
+                                 '!.written = 2, !.pc = "proceed"', "DispatchAfterSync"),
+        "announce_before_sync": ('!.written = 3, !.pc = "syncDelivery"',
+                                 '!.written = 3, !.pc = "publish"', "DurableReceipt"),
+        "ignore_journal_hole": (r'prefix = 3 /\ last', 'last', "Intact"),
+    },
+    "CleanBoot": {
+        "trust_unpinned_state": ('Clean(a) == a.image = "clean"', 'Clean(a) == TRUE', "NoContamination"),
+        "reuse_prior_instance": ("FreshId(a) == a.round", "FreshId(a) == 1", "FreshGuest"),
+        "unchecked_frame": ('InputReady(a) == a.frame = "complete"', 'InputReady(a) == TRUE', "FullInput"),
+        "trust_metadata": ('Current(a) == a.change = "none"',
+                           'Current(a) == a.change \\in {"none", "bytesOnly"}', "FreshAuthority"),
+        "omit_grade": ('IF r # "correct" THEN Reject', 'IF FALSE THEN Reject', "CompleteEvidence"),
+        "skip_final_read": ("!.verified = Current(c)", "!.verified = TRUE", "FreshDelivery"),
+    },
     "BoltAgent": {
         "call_before_baseline": (r'!.pc = "prepare"] \* missing or mismatched baseline',
                                  r'!.pc = "ready"] \* missing or mismatched baseline', "BaselineFirst"),
@@ -51,6 +69,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Flush": {
+        "Deferred": r'j.pc = "syncBarrier" /\ j.durable = 0 /\ j.written = 2',
+        "LostCheck": r'j.pc = "done" /\ j.lost /\ j.written = 0 /\ j.kind = "purePass" /\ ~j.complete',
+        "Published": r'j.pc = "done" /\ j.announced /\ j.complete',
+    },
+    "CleanBoot": {
+        "TwoPristineChecks": r'c.pc = "done" /\ c.verified /\ c.checked = 2',
+        "Unseeded": r'c.pc = "done" /\ c.change = "none" /\ c.frame = "noReseed" /\ c.uses = 0',
+        "LateChange": r'c.pc = "done" /\ c.checked = 2 /\ c.change = "bytesOnly" /\ ~c.verified',
+    },
     "BoltAgent": {
         "DirectCorrection": r's.pc = "done" /\ s.mode = "fix" /\ s.rev = 2 /\ s.result = "verified" /\ s.sends = 3',
         "Repair": r's.pc = "done" /\ s.mode = "fix" /\ s.rev = 2 /\ s.result = "verified"',

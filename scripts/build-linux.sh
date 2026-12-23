@@ -6,12 +6,15 @@ case "$(uname -sm)" in
   "Linux x86_64") ;;
   *) echo "This guest profile requires Linux x86-64." >&2; exit 2 ;;
 esac
-case "$#" in
-  0) guest_only=0 ;;
-  1) [ "$1" = "--guest-only" ] || exit 2
-     guest_only=1 ;;
-  *) exit 2 ;;
-esac
+guest_only=0
+target=emulator
+for option in "$@"; do
+  case "$option" in
+    --guest-only) guest_only=1 ;;
+    --checkpoint) target=checkpoint ;;
+    *) echo "Usage: $0 [--guest-only] [--checkpoint]" >&2; exit 2 ;;
+  esac
+done
 
 socket=/var/run/docker.sock
 if [ ! -S "$socket" ]; then socket="/run/user/$(id -u)/docker.sock"; fi
@@ -31,7 +34,7 @@ esac
 case "$profile" in *name=seccomp*) ;; *) echo "Missing seccomp." >&2; exit 2 ;; esac
 temp=$(mktemp -d)
 trap 'rm -f "$temp/image-id"; rmdir "$temp"' EXIT
-set -- build --iidfile "$temp/image-id" --build-arg "PRECOMPILE=1"
+set -- build --target "$target" --iidfile "$temp/image-id" --build-arg "PRECOMPILE=1"
 if [ -n "${CODEX_PROXY_CERT:-}" ]; then
   set -- "$@" --secret "id=proxy_ca,src=$CODEX_PROXY_CERT"
 fi
@@ -41,5 +44,7 @@ printf '%s\n' "$image" | grep -Eq '^sha256:[a-f0-9]{64}$' || exit 2
 [ "$(local_engine image inspect --format '{{.Id}}' "$image")" = "$image" ] || exit 2
 if [ "$guest_only" = 1 ]; then echo "$image"; exit 0; fi
 echo "Pinning trusted guest $image in the Rust controller"
-BOLT_TRUSTED_GUEST="$image" cargo build --locked --release --bin bh
+set -- build --locked --release --bin bh
+if [ "$target" = checkpoint ]; then set -- "$@" --features checkpoint; fi
+BOLT_TRUSTED_GUEST="$image" cargo "$@"
 echo "Use the newly built bh binary for this local image. Run bh doctor --live to test it."

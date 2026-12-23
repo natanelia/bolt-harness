@@ -276,7 +276,7 @@ fn torn_and_modified_journals_cannot_restore_success() {
 }
 
 #[test]
-fn restart_at_each_durable_boundary_withholds_incomplete_results() {
+fn restart_at_each_frame_withholds_incomplete_results() {
     let repo = Repo::new();
     let run = repo.fix();
     let file = repo.state.join(format!("{}.bolt", run.task()));
@@ -294,6 +294,22 @@ fn restart_at_each_durable_boundary_withholds_incomplete_results() {
             let review = repo.run(&["review", run.task()], &[]);
             review.expect("unresolved", 6);
             assert!(review.last()["receipt"].is_null());
+        }
+        if payload["event"] == "check" {
+            // Model a lost provisional observation with later writes present.
+            // Neither a missing frame nor a zero-filled hole can authorize use.
+            let mut hole = raw.clone();
+            hole[offset..end].fill(0);
+            let missing = [&raw[..offset], &raw[end..]].concat();
+            for bytes in [hole, missing] {
+                fs::write(&file, bytes).unwrap();
+                repo.run(&["review", run.task()], &[])
+                    .expect("unresolved", 6);
+                let out = repo.outside("missing-observation");
+                repo.run(&["export", run.task(), "--out", out.to_str().unwrap()], &[])
+                    .expect("unresolved", 6);
+                assert!(!out.exists());
+            }
         }
         offset = end;
     }
@@ -345,4 +361,150 @@ fn private_history_does_not_rerun_tools_or_present_stale_results_as_current() {
     fs::write(repo.state.join(format!("{}.bolt", run.task())), "broken").unwrap();
     let now = repo.run(&["tasks"], &[]);
     assert_eq!(now.last()["result"]["tasks"][0]["recorded"], "unknown");
+}
+
+#[test]
+fn guard_rechecks_every_byte_even_when_length_and_timestamp_match() {
+    use std::io::{Seek, SeekFrom, Write};
+    // Exercise boundaries on both sides of the comparison buffer and EOF.
+    let input = "// reviewed helper\n".repeat(4000);
+    for offset in [0, 16_383, 16_384, input.len() - 1] {
+        let repo = Repo::new();
+        repo.write("src/other.ts", &input);
+        let path = repo.work.join("src/other.ts");
+        let timestamp = fs::metadata(&path).unwrap().modified().unwrap();
+        let mut c = repo.duplex(FIX);
+        c.wait_for("decision_required");
+        c.send(inspect("src/view.ts"));
+        c.wait_for("decision_required");
+        let mut f = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        f.seek(SeekFrom::Start(offset as u64)).unwrap();
+        f.write_all(b"!").unwrap();
+        f.set_modified(timestamp).unwrap();
+        drop(f);
+        assert_eq!(fs::metadata(&path).unwrap().len(), input.len() as u64);
+        assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), timestamp);
+        c.send(change("r0", "s1", "Grey", "Gray"));
+        let e = c.wait_for("terminal");
+        assert_eq!(e["status"], "stale", "{offset}: {e}");
+        assert_eq!(e["receipt"]["usage"]["edits"], 0);
+        assert_eq!(c.close(), 5);
+        assert_eq!(repo.source(), SRC);
+        assert_eq!(fs::read(&path).unwrap()[offset], b'!');
+    }
+}
+
+#[test]
+fn guard_rejects_a_new_identity_with_identical_bytes() {
+    let repo = Repo::new();
+    let mut c = repo.duplex(ASK);
+    c.wait_for("decision_required");
+    c.send(inspect("src/view.ts"));
+    c.wait_for("decision_required");
+    fs::rename(repo.work.join("src/view.ts"), repo.outside("previous")).unwrap();
+    repo.write("src/view.ts", SRC);
+    c.send(finish());
+    assert_eq!(c.wait_for("terminal")["status"], "stale");
+    assert_eq!(c.close(), 5);
+}
+
+#[cfg(unix)]
+#[test]
+fn guard_rejects_a_mode_change_or_an_added_link_between_turns() {
+    use std::os::unix::fs::PermissionsExt;
+    for hard_link in [false, true] {
+        let repo = Repo::new();
+        let path = repo.work.join("src/view.ts");
+        let mut c = repo.duplex(ASK);
+        c.wait_for("decision_required");
+        c.send(inspect("src/view.ts"));
+        c.wait_for("decision_required");
+        if hard_link {
+            fs::hard_link(&path, repo.outside("alias")).unwrap();
+        } else {
+            let mode = fs::metadata(&path).unwrap().permissions().mode();
+            fs::set_permissions(&path, fs::Permissions::from_mode(mode ^ 0o100)).unwrap();
+        }
+        c.send(finish());
+        assert_eq!(c.wait_for("terminal")["status"], "stale");
+        assert_eq!(c.close(), 5);
+    }
+}
+
+#[test]
+fn unordered_edits_are_applied_together_after_rejecting_an_overlap() {
+    let repo = Repo::new();
+    let text = "// header\nexport const label = \"Grey\";\nexport const saved = 42;\n// end\n";
+    repo.write("src/view.ts", text);
+    let run = repo.run(
+        FIX,
+        &[
+            inspect("src/view.ts"),
+            json!({"op":"change","base":"r0","edits":[
+            {"span":"s1","old":"Grey","new":"Gray"},
+            {"span":"s1","old":"rey","new":"abc"}]}),
+            json!({"op":"change","base":"r0","edits":[
+            {"span":"s1","old":"// end","new":"// end of label"},
+            {"span":"s1","old":"Grey","new":"Gray"},
+            {"span":"s1","old":"// header\n","new":""}]}),
+        ],
+    );
+    run.expect("verified", 0);
+    assert_eq!(run.receipt()["usage"]["invalid_actions"], 1);
+    assert_eq!(run.receipt()["usage"]["edits"], 1);
+    assert_eq!(run.receipt()["usage"]["checks"], 2);
+    assert_eq!(repo.source(), text);
+    let out = repo.outside("edits");
+    repo.run(&["export", run.task(), "--out", out.to_str().unwrap()], &[])
+        .expect("answered", 0);
+    repo.check(&out.join("change.patch"), Some(run.revision()))
+        .expect("verified", 0);
+}
+
+#[test]
+fn patch_cursor_checks_hunk_positions_and_untouched_gaps() {
+    let repo = Repo::new();
+    let mut text = SRC.to_string();
+    text.push_str(&"// unrelated\n".repeat(80));
+    text.push_str("// tail");
+    repo.write("src/view.ts", &text);
+    let patch = repo.outside("two.patch");
+    let body = "--- a/src/view.ts\n+++ b/src/view.ts\n@@ -1 +1 @@\n-export const label = \"Grey\";\n+export const label = \"Gray\";\n@@ -83 +83 @@\n-// tail\n\\ No newline at end of file\n+// new tail\n\\ No newline at end of file\n";
+    fs::write(&patch, body).unwrap();
+    let run = repo.check(&patch, None);
+    run.expect("verified", 0);
+    repo.run(&["review", run.task()], &[]).expect("verified", 0);
+    // A no-newline marker on an interior line is malformed. Offset
+    // mismatches and a nonexistent source line are preimage conflicts.
+    for (wrong, status, code) in [
+        ("-82 +82", "blocked", 2),
+        ("-83 +84", "stale", 5),
+        ("-84 +84", "stale", 5),
+    ] {
+        fs::write(&patch, body.replace("-83 +83", wrong)).unwrap();
+        let refused = repo.check(&patch, None);
+        refused.expect(status, code);
+        assert_eq!(refused.receipt()["usage"]["checks"], 0);
+    }
+    assert_eq!(repo.source(), text);
+}
+
+#[test]
+fn unchanged_neighbors_cannot_hide_a_credential_formed_by_joining_two_edits() {
+    let repo = Repo::new();
+    repo.write("src/view.ts", format!("{SRC}// firstsecond\n"));
+    let run = repo.run(
+        FIX,
+        &[
+            inspect("src/view.ts"),
+            json!({"op":"change","base":"r0","edits":[
+            {"span":"s1","old":"Grey","new":"Gray"},
+            {"span":"s1","old":"first","new":"api_"},
+            {"span":"s1","old":"second","new":"key="}]}),
+        ],
+    );
+    run.expect("blocked", 2);
+    assert_eq!(run.receipt()["usage"]["edits"], 0);
+    assert_eq!(run.receipt()["usage"]["checks"], 1);
+    assert_eq!(repo.source(), format!("{SRC}// firstsecond\n"));
 }

@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "bolt-harness"
-version = "5.0.0-alpha.3"
+version = "5.0.0-alpha.4"
 dependencies = [
  "aho-corasick",
  "cap-fs-ext",

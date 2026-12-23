@@ -2,7 +2,7 @@
 //! Every handle belongs to this task, tool instance, revision and byte range.
 use crate::{
     problem::{Problem, Result, digest},
-    source::{self, FILE_CAP, Files, PATCH_CAP, Scope},
+    source::{self, FILE_CAP, Files, Original, PATCH_CAP, Scope},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -30,7 +30,7 @@ struct Span {
 }
 pub struct Workspace {
     pub scope: Scope,
-    pub original: Files,
+    pub original: Original,
     pub files: Files,
     pub revision: String,
     pub generation: usize,
@@ -40,12 +40,12 @@ pub struct Workspace {
     pub patch: String,
 }
 impl Workspace {
-    pub fn new(scope: Scope, base: Files) -> Self {
+    pub fn new(scope: Scope, base: Original) -> Self {
         let revision = scope.revision.clone();
         Self {
             scope,
-            original: base.clone(),
-            files: base,
+            files: (*base).clone(),
+            original: base,
             seen: BTreeSet::from([revision.clone()]),
             revision,
             generation: 0,
@@ -74,7 +74,7 @@ impl Workspace {
             if path.is_empty() || path == p {
                 let mut line = 1;
                 let mut next = 0;
-                for m in pattern.find_iter(text) {
+                for m in pattern.find_iter(text.as_ref()) {
                     if hits.len() < 24 {
                         line += text[next..m.start()]
                             .bytes()
@@ -282,18 +282,30 @@ impl Workspace {
                 return Err(Problem::partial("Overlapping edits. No changes installed."));
             }
             let text = files.get_mut(*path).unwrap();
-            let crlf = text.contains("\r\n") && text.replace("\r\n", "").find('\n').is_none();
+            let crlf = text.contains("\r\n") && !bare_lf(text);
+            // Validate the same per-edit bound as a back-to-front application,
+            // then assemble the final file in a single forward pass.
+            let mut length = text.len();
             for &(start, end, next) in changes.iter().rev() {
-                if text.len() - (end - start) + next.len() > FILE_CAP {
+                length = length - (end - start) + next.len();
+                if length > FILE_CAP {
                     return Err(Problem::exhausted("Edited file would exceed 128 KiB."));
                 }
-                text.replace_range(start..end, next);
             }
-            if crlf && text.replace("\r\n", "").contains('\n') {
+            let mut changed = String::with_capacity(length);
+            let mut from = 0;
+            for &(start, end, next) in changes.iter() {
+                changed.push_str(&text[from..start]);
+                changed.push_str(next);
+                from = end;
+            }
+            changed.push_str(&text[from..]);
+            if crlf && bare_lf(&changed) {
                 return Err(Problem::partial(
                     "The source uses CRLF. Preserve the exact line endings.",
                 ));
             }
+            *text = changed.into();
         }
         let paths = by_path.keys().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         self.install(files)?;
@@ -308,7 +320,7 @@ impl Workspace {
         self.install(files)
     }
     fn install(&mut self, files: Files) -> Result<()> {
-        let revision = self.scope.version(&files)?;
+        let revision = self.scope.private_id(&files, &self.original)?;
         if self.seen.contains(&revision) {
             return Err(Problem::partial(
                 "Already tried that revision. No change or check was made.",
@@ -320,7 +332,7 @@ impl Workspace {
                 "The patch did not reproduce the exact private revision.",
             ));
         }
-        self.scope.revalidate()?;
+        self.scope.guard(&self.original)?;
         self.seen.insert(revision.clone());
         self.files = files;
         self.revision = revision;
@@ -330,6 +342,13 @@ impl Workspace {
         // Both change and reference check the full revision before resolving bytes.
         Ok(())
     }
+}
+
+fn bare_lf(text: &str) -> bool {
+    text.as_bytes()
+        .iter()
+        .enumerate()
+        .any(|(i, &byte)| byte == b'\n' && (i == 0 || text.as_bytes()[i - 1] != b'\r'))
 }
 
 fn diff(scope: &Scope, base: &Files, files: &Files) -> Result<String> {
@@ -346,7 +365,7 @@ fn diff(scope: &Scope, base: &Files, files: &Files) -> Result<String> {
         };
         let patch = similar::TextDiff::configure()
             .timeout(Duration::from_millis(120))
-            .diff_lines(old, new)
+            .diff_lines(old.as_ref(), new.as_ref())
             .unified_diff()
             .context_radius(3)
             .header(&from, &format!("b/{path}"))
@@ -390,6 +409,8 @@ fn header(s: &str) -> Option<(usize, usize, usize, usize)> {
     Some((at, del, dst, add))
 }
 
+/// Reconstruct exact bytes. Callers must validate the entire revision via
+/// Scope before installation or compare with an already validated candidate.
 pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
     let unsupported = || {
         Problem::blocked(
@@ -452,20 +473,19 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
             }
         }
         let text = base.get(old).ok_or_else(unsupported)?;
-        let src: Vec<_> = text.split_inclusive('\n').collect();
-        let mut next = String::new();
+        // A 128 KiB newline-only source would need a 2 MiB slice table.
+        // Hunks are monotonically ordered, so one cursor is enough.
+        let mut src = text.split_inclusive('\n');
+        let line_count = src.clone().count();
+        let mut next = String::with_capacity(text.len());
         let (mut taken, mut written) = (0, 0);
         while let Some(h) = lines.next_if(|s| s.starts_with("@@ ")) {
             let (at, del, dst, add) = header(h).ok_or_else(unsupported)?;
-            if at < taken
-                || at > src.len()
-                || at + del > src.len()
-                || written + at - taken != dst
-                || del + add == 0
+            if at < taken || at + del > line_count || written + at - taken != dst || del + add == 0
             {
                 return Err(conflict());
             }
-            for l in &src[taken..at] {
+            for l in src.by_ref().take(at - taken) {
                 next.push_str(l);
             }
             taken = at;
@@ -482,14 +502,14 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
                     .is_some()
                 {
                     v = v.strip_suffix('\n').ok_or_else(unsupported)?;
-                    if (kind != b'+' && taken + 1 != src.len())
+                    if (kind != b'+' && taken + 1 != line_count)
                         || (kind != b'-' && written + 1 != dst + add)
                     {
                         return Err(unsupported());
                     }
                 }
                 if kind != b'+' {
-                    if taken >= at + del || src.get(taken) != Some(&v) {
+                    if taken >= at + del || src.next() != Some(v) {
                         return Err(conflict());
                     }
                     taken += 1;
@@ -503,17 +523,16 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
                 }
             }
         }
-        for l in &src[taken..] {
+        for l in src {
             next.push_str(l);
         }
-        if &next == text {
+        if next == text.as_ref() {
             return Err(unsupported());
         }
-        result.insert(old.into(), next);
+        result.insert(old.into(), next.into());
     }
     if seen.is_empty() {
         return Err(unsupported());
     }
-    scope.version(&result)?;
     Ok(result)
 }

@@ -8,11 +8,19 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::{fmt::Write as _, path::Path};
 
+const COLD_IMAGE: &str = "sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3";
+const CHECKPOINT_IMAGE: &str =
+    "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f";
 pub const IMAGE: &str = match option_env!("BOLT_TRUSTED_GUEST") {
     Some(id) => id,
-    None => "sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3",
+    None if cfg!(feature = "checkpoint") => CHECKPOINT_IMAGE,
+    None => COLD_IMAGE,
 };
-pub const PROFILE: &str = "linux-amd64/qemu-project/1";
+pub const PROFILE: &str = if cfg!(feature = "checkpoint") {
+    "linux-amd64/qemu-checkpoint/1"
+} else {
+    "linux-amd64/qemu-project/1"
+};
 #[cfg(any(target_os = "linux", test))]
 const OUT_LIMIT: usize = 66 * 1024;
 #[cfg(any(target_os = "linux", test))]

@@ -73,7 +73,8 @@ fn plan(req: &Request, r: &Receipt) -> Value {
             None=>"none"
         },
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
-        "host_apply":false,"checker":r.checker,"parent":r.parent})
+        "host_apply":false,"checker":r.checker,"parent":r.parent,
+        "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)})
 }
 
 pub fn run(
@@ -235,12 +236,14 @@ pub fn run(
             "The current candidate contradicts a required check.",
         ));
     }
-    r.refresh(clock);
+    r.refresh(clock, &agent.workspace.original);
     if r.problems.is_empty() && !matches!(r.status, Status::Answered | Status::Verified) {
         r.issue(Problem::partial("No accepted result was produced."));
     }
     // Never announce success before the final receipt has crossed the durable barrier.
-    agent.log.commit(r, clock, &store)?;
+    agent
+        .log
+        .commit(r, clock, &store, &agent.workspace.original)?;
     if !r.patch.is_empty() && agent.ui.inline_patch(r.patch.len()) {
         agent.ui.diff(&r.patch)?;
     }
@@ -255,9 +258,9 @@ impl Agent<'_> {
                 "Resolve pending work before any new dispatch.",
             ));
         }
-        let inputs = self.r.scope.revalidate()?;
+        self.r.scope.guard(&self.workspace.original)?;
         if let Some(f) = &self.r.frozen {
-            f.current(&inputs)?;
+            f.current(&self.workspace.original)?;
         }
         self.clock.guard()
     }
@@ -332,7 +335,7 @@ impl Agent<'_> {
             self.r.usage.guest_attempts += 1;
             let mut files = self.r.scope.for_guest(&self.workspace.files);
             if let Some((name, src)) = adapter {
-                files.to_mut().insert(name.to_owned(), src.to_owned());
+                files.to_mut().insert(name.to_owned(), src.into());
             }
             let outcome = guest::run(&effect, &task, &files, self.clock, m, || {});
             self.settle(effect, &outcome)?;
@@ -357,10 +360,7 @@ impl Agent<'_> {
         let evidence = self.timed(key, |s, m| s.observe(m))?;
         let f = self.r.frozen.as_ref().unwrap();
         let grade = f.grade(&evidence, &self.r.revision, base, self.r.before.as_ref())?;
-        self.log.append(&Record::Check {
-            revision: self.r.revision.clone(),
-            evidence: hash_json("bolt.evidence/1", &evidence),
-        })?;
+        self.log.check(f, &evidence, &grade)?;
         if base {
             self.r.before = Some(evidence);
         } else {
@@ -421,7 +421,7 @@ impl Agent<'_> {
                 let patch = source::external(&path, source::PATCH_CAP)?;
                 m.bytes_in = patch.len() as u64;
                 let candidate = crate::edit::apply(&s.r.scope, &s.workspace.original, &patch)?;
-                let id = s.r.scope.version(&candidate)?;
+                let id = s.r.scope.private_id(&candidate, &s.workspace.original)?;
                 if req.expected_revision.as_ref().is_some_and(|v| *v != id) {
                     return Err(Problem::stale(
                         "Supplied patch differs from the reviewed revision.",

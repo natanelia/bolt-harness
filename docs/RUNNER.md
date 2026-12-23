@@ -11,11 +11,18 @@ The guest archive is a private Docker image backup. Verify its SHA-256 against t
 ```sh
 socket="/run/user/$(id -u)/docker.sock"
 docker --host="unix://$socket" info --format '{{json .SecurityOptions}}'
-docker --host="unix://$socket" image load -i Bolt-5.0.0-alpha.3-linux-guest.tar.gz
+docker --host="unix://$socket" image load -i Bolt-5.0.0-alpha.4-preview-linux-guest.tar.gz
 bh doctor --live
 ```
 
-The packaged image ID is `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3`. `bh doctor --live` checks the engine, image metadata and the reported Codex login locally. It never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
+Choose the image named by `bh doctor --json`. Image IDs are pinned at build time and checked before every task with project execution.
+
+| Profile | Image for the supplied builds |
+| --- | --- |
+| `linux-amd64/qemu-checkpoint/1` · alpha.4 preview | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
+| `linux-amd64/qemu-project/1` · default Cargo build and earlier release | `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3` |
+
+The preview requires the separate preview guest archive. The original image remains usable with its matching build. `bh doctor --live` checks the engine, image metadata and the reported Codex login locally. It never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
 
 To build your own guest, see [Build and validation](BUILD.md). The [Dockerfile](../guest/Dockerfile) pins the base image and principal packages. A rebuild may have a different ID. The controller and guest must match. The controller never pulls an image at task time.
 
@@ -33,19 +40,27 @@ The expected case `slash in data` changes from `/products/abc/def?sort=id` to `/
 
 ## Boundaries and costs
 
-Each baseline and candidate boots a fresh offline QEMU guest. A local Docker container runs the emulator as an unprivileged user, with a read-only root, no host mounts, no network, no IPC namespace sharing, dropped capabilities and no new privileges. The controller passes an archive over stdin. It contains selected source bytes, any frozen suite adapter and the public call inputs. Function expectations stay with the controller. Project code cannot select the host command or control the verdict.
+Each baseline and candidate gets a fresh offline QEMU process and private guest memory. The default profile boots Linux normally. The preview restores Linux from a pristine, read-only image. A local Docker container runs the emulator as an unprivileged user, with a read-only root, no host mounts, no network, no IPC namespace sharing, dropped capabilities and no new privileges. The controller passes an archive over stdin. It contains selected source bytes, any frozen suite adapter and the public call inputs. Function expectations stay with the controller. Project code cannot select the host command or control the verdict.
 
 | Layer | Limits in this profile |
 | --- | --- |
 | Admission | 640 MiB reservation plus 128 MiB margin. Host headroom must be known. No speculative checks. |
 | Carrier | No image pulls. 64 MiB temporary filesystem, 128 descriptors, zero core dump. The emulator supervisor bounds address space to 512 MiB, CPU time to 45 seconds and wall time to 50 seconds. |
-| VM | One emulated CPU, 256 MiB RAM, no network interface. Clean in-memory boot. The guest supervisor has a 30-second timer. |
+| VM | One emulated CPU, 256 MiB RAM, no network interface. Clean in-memory boot or restore. The guest supervisor has a 30-second timer. |
 | Project process | UID and GID 65534, clear environment, no new privileges, 4 MiB temporary filesystem, 16 processes, 64 descriptors, 128 KiB file limit, 14 CPU seconds. |
 | Transport | 512 KiB input archive, 64 KiB framed guest response. The host drains stdout and stderr with bounded buffers. Missing or truncated evidence cannot verify a result. |
 
 The profile uses CPU emulation for portability of the image. Guest boot and test startup can take tens of seconds. `bh explain TASK_ID` reports actual intervals. Controller memory samples, emulator peak RSS and in-guest counters describe different domains. They cannot simply be added together. The task's memory flag controls admission. It is not an aggregate operating-system memory limit for Codex, the Docker daemon and the whole host.
 
 This alpha trusts the controller binary, engine, local operator, guest image, emulator and host kernel. It has not undergone a production security audit. A hostile module could influence the interpreter collecting its own test results. Review changes and prefer additional external checks for sensitive work.
+
+## What the checkpoint contains
+
+A network-disabled image build starts the pinned emulator with an empty `/src`. Linux PID 1 prepares its mounts and devices and waits. The builder uses QMP to save the machine before it receives any task bytes, forks a worker or starts an interpreter. The final container image includes two read-only states, one for each runtime. The build monitor and checkpoint writer are absent during dispatch.
+
+At runtime the controller sends the same bounded archive. A fresh container passes it to QEMU through a private read-only `fw_cfg` entry with a new 64-byte random seed and the host epoch. Restored PID 1 reads the entry, revokes port access, sets the guest wall clock, reseeds Linux, validates the complete archive and creates only the expected new paths. The worker starts after those steps under the usual limits. Installation errors discard the VM. Nothing writes back to the checkpoint. A replayed result, writable guest or interpreter is never shared across checks.
+
+The sealed kernel state, including its initial address layout and boot identity, is common to guests created from one image. Do not rely on a unique boot ID, process ID, independent kernel layout or a freshly booted system clock in this profile. The guest's boot-time counter includes time from the image build. Use the host's QEMU elapsed metric and controller spans for timing. No subtraction across guest and host clocks is valid. The profile needs a separate security review before production use.
 
 ## Lost acknowledgement
 

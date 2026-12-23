@@ -40,6 +40,7 @@ def main():
     parser.add_argument("--revision", default="HEAD", help="Reviewed local Git revision")
     parser.add_argument("--out", required=True, type=Path, help="Fresh output folder")
     parser.add_argument("--target", choices=tuple(TARGETS), action="append", help="Select a platform. Default is all six.")
+    parser.add_argument("--checkpoint", action="store_true", help="Build the separately pinned checkpoint preview")
     args = parser.parse_args()
     revision = command("git", "rev-parse", "--verify", "--end-of-options", args.revision+"^{commit}")
     out = args.out.absolute()
@@ -57,7 +58,8 @@ def main():
         def log(row):
             trace.write(json.dumps(row, sort_keys=True)+"\n")
             trace.flush()
-        log(dict(schema="bolt.build/1", tools=tools, revision=revision))
+        features = ["--features", "checkpoint"] if args.checkpoint else []
+        log(dict(schema="bolt.build/1", tools=tools, revision=revision, checkpoint=args.checkpoint))
         for label, target in builds:
             name = "bh.exe" if "windows" in target else "bh"
             folder = target
@@ -70,7 +72,7 @@ def main():
             start = time.monotonic_ns()
             path = out/("build-"+folder+".log")
             with path.open("xb") as handle:
-                process = subprocess.run(["cargo", "zigbuild", "--offline", "--locked", "--release", "--target", target],
+                process = subprocess.run(["cargo", "zigbuild", "--offline", "--locked", "--release", "--target", target, *features],
                                          env=env, cwd=source, stdout=handle, stderr=subprocess.STDOUT, check=False)
             elapsed = (time.monotonic_ns()-start)//1000
             if process.returncode:

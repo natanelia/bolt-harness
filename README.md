@@ -1,8 +1,10 @@
 # Bolt
 
-**An agentic coding harness for Codex** · Rust CLI · `bh` · 5.0.0-alpha.3
+**An agentic coding harness for Codex** · Rust CLI · `bh` · 5.0.0-alpha.4
 
 Give Bolt a task, a set of files and a way to check the result. Codex inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
+
+The [performance preview](docs/OPTIMIZATION.md) shares unchanged source between private edits. On Linux x86-64 its optional offline runner starts each check from a clean boot checkpoint. Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code.
 
 ## Start with your Codex conversation
 

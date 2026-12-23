@@ -1,11 +1,11 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
 mod recovery;
 use crate::{
-    contract::{self, Evidence, Frozen, Grade},
+    contract::{self, Contract, Evidence, Frozen, Grade},
     edit,
     problem::{Problem, Result, Status, hash_json, valid_hex},
     runtime::{Clock, Limits, Trace, wall_ms},
-    source::{Scope, component_ok, excludes, read_checked, root},
+    source::{Files, Original, Scope, component_ok, excludes, read_checked, root},
 };
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::fs::{Dir, DirBuilder, File, OpenOptions};
@@ -194,13 +194,40 @@ fn decode_frame<'a>(data: &'a [u8], seq: u32, previous: &[u8; 32]) -> Result<Fra
 }
 impl Journal {
     pub fn append(&mut self, record: &Record) -> Result<()> {
+        self.write_record(record, true)
+    }
+
+    /// Write the observation immediately. A successful pure text lookup has
+    /// no effect to reconcile. Its digest can share the next durability barrier
+    /// with an intent, a private revision or the prepared receipt. A crash
+    /// before that barrier leaves no usable delivery or external dispatch.
+    pub fn check(&mut self, frozen: &Frozen, evidence: &Evidence, grade: &Grade) -> Result<()> {
+        if evidence.revision != grade.revision
+            || evidence.contract != frozen.id
+            || grade.contract != frozen.id
+        {
+            return Err(damaged());
+        }
+        let pure_pass = matches!(frozen.plan, Contract::Text { .. })
+            && grade.failures.is_empty()
+            && grade.skips == 0
+            && grade.total > 0
+            && grade.passed == grade.total;
+        let record = Record::Check {
+            revision: evidence.revision.clone(),
+            evidence: hash_json("bolt.evidence/1", evidence),
+        };
+        self.write_record(&record, !pure_pass)
+    }
+
+    fn write_record(&mut self, record: &Record, sync: bool) -> Result<()> {
         let frame = encode_frame(record, self.seq + 1, &self.previous)?;
         if self.written + frame.len() > LIMIT || self.seq >= 192 {
             return Err(Problem::exhausted("The task journal reached its quota."));
         }
         self.file
             .write_all(&frame)
-            .and_then(|_| self.file.sync_all())
+            .and_then(|_| if sync { self.file.sync_all() } else { Ok(()) })
             .map_err(|_| {
                 Problem::recovery("A required journal write or sync failed. Dispatch stopped.")
             })?;
@@ -508,12 +535,12 @@ impl Receipt {
             .min_by_key(|s| s.priority())
             .unwrap();
     }
-    pub fn refresh(&mut self, clock: &Clock) {
+    pub fn refresh(&mut self, clock: &Clock, original: &Original) {
         self.elapsed_us = clock.elapsed();
         if let Err(p) = clock.guard() {
             self.issue(p);
         }
-        if let Err(p) = self.current() {
+        if let Err(p) = self.current_with(Some(original)) {
             self.issue(p);
         }
         self.elapsed_us = clock.elapsed();
@@ -537,6 +564,10 @@ impl Receipt {
         )
     }
     pub fn current(&self) -> Result<()> {
+        self.current_with(None)
+    }
+
+    fn current_with(&self, live: Option<&Original>) -> Result<()> {
         if self.pending.is_some() {
             return Err(Problem::recovery(
                 "Unresolved external effect. No retry or export.",
@@ -551,21 +582,36 @@ impl Receipt {
                 "The build or seven-day evidence window changed.",
             ));
         }
-        let base = self.scope.revalidate()?;
+        // Each delivery barrier reopens every input. During a live task we
+        // can compare bytes directly. Recovery has no such trusted witness.
+        let rebuilt;
+        let base: &Files = match live {
+            Some(original) => {
+                self.scope.guard(original)?;
+                original
+            }
+            None => {
+                rebuilt = self.scope.revalidate()?;
+                &rebuilt
+            }
+        };
         if let Some(f) = &self.frozen {
-            f.current(&base)?;
+            f.current(base)?;
         }
         if !self.patch.is_empty() {
-            let files = edit::apply(&self.scope, &base, &self.patch)?;
-            if self.scope.version(&files)? != self.revision || self.revision == self.scope.revision
-            {
+            let files = edit::apply(&self.scope, base, &self.patch)?;
+            let id = match live {
+                Some(original) => self.scope.private_id(&files, original)?,
+                None => self.scope.version(&files)?,
+            };
+            if id != self.revision || self.revision == self.scope.revision {
                 return Err(damaged());
             }
             if let Some(f) = &self.frozen
                 && !f.plan.vm()
             {
                 if let Some(e) = &self.before
-                    && f.plan.observe_text(&base)? != e.observed
+                    && f.plan.observe_text(base)? != e.observed
                 {
                     return Err(damaged());
                 }
@@ -622,6 +668,10 @@ impl Receipt {
                 usage[key] = Value::Null;
             }
         }
+        // A stale receipt from another build cannot establish which image
+        // it used from this binary's constants.
+        let known_guest = self.frozen.as_ref().is_some_and(|f| f.plan.vm())
+            && self.checker == contract::checker_id();
         let billing = match self.provider.as_str() {
             "none" => "No provider.",
             "codex" => {
@@ -639,7 +689,8 @@ impl Receipt {
             "host_changes":false,"reasons":self.problems,"unresolved_effects":self.pending.iter().collect::<Vec<_>>(),
             "elapsed_us":self.elapsed_us,"first_eligible_us":self.trace.first_valid_candidate_us,
             "started_ms":self.started_ms,"limits":self.limits,"usage":usage,"billing":billing,
-            "runner":if self.frozen.as_ref().is_some_and(|f| f.plan.vm()){Some(crate::guest::IMAGE)}else{None},
+            "runner":known_guest.then_some(crate::guest::IMAGE),
+            "guest_profile":known_guest.then_some(crate::guest::PROFILE),
             "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
             "answer":self.answer,"references":self.refs,
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")})
@@ -688,13 +739,19 @@ pub enum Record {
 }
 
 impl Journal {
-    pub fn commit(&mut self, r: &mut Receipt, clock: &Clock, store: &Store) -> Result<()> {
+    pub fn commit(
+        &mut self,
+        r: &mut Receipt,
+        clock: &Clock,
+        store: &Store,
+        original: &Original,
+    ) -> Result<()> {
         // A crash before Delivery is never an authorization to use Prepared.
         self.append(&Record::Prepared {
             receipt: Box::new(r.clone()),
         })?;
         let prior = r.problems.len();
-        r.refresh(clock);
+        r.refresh(clock, original);
         self.append(&Record::Delivery {
             elapsed_us: r.elapsed_us,
             issues: r.problems[prior..].to_vec(),
@@ -705,7 +762,7 @@ impl Journal {
         }
         let prior = r.problems.len();
         let elapsed = r.elapsed_us;
-        r.refresh(clock);
+        r.refresh(clock, original);
         if r.problems.len() != prior {
             self.append(&Record::Withheld {
                 elapsed_us: r.elapsed_us,

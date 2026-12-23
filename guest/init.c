@@ -44,6 +44,10 @@ static void bound(int which, rlim_t n) {
     if (setrlimit(which,&r)) _exit(124);
 }
 
+#ifdef BOLT_CHECKPOINT
+#include "checkpoint.h"
+#endif
+
 int main(void) {
     if (getpid()!=1) return 125;
     signal(SIGALRM, timeout);
@@ -53,6 +57,9 @@ int main(void) {
     if (mknod("/dev/null", S_IFCHR|0666,makedev(1,3)) && errno!=EEXIST) fail("null");
     if (mknod("/dev/urandom", S_IFCHR|0444,makedev(1,9)) && errno!=EEXIST) fail("random");
     if (chmod("/dev/console",0600)) fail("console");
+#ifdef BOLT_CHECKPOINT
+    bring_up();
+#endif
     if (chmod("/task.json",0444)) fail("input");
     int pipefd[2];
     if (pipe2(pipefd,O_CLOEXEC)) fail("pipe");

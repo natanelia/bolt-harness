@@ -97,15 +97,25 @@ def main():
             and exhausted["after"] is None and not exhausted["unresolved_effects"], "Unexpected action after timeout")
     print("Guest timeout and lost acknowledgement both withheld the verdict")
 
-    ask = events("release/harness-ask.jsonl", "answered", 0)[-1]["receipt"]
-    allowed = {"src/guest.rs", "src/agent.rs", "src/store/recovery.rs"}
-    require(not ask["host_changes"] and ask["usage"]["guest_attempts"] == ask["usage"]["edits"] == 0
-            and {x["path"] for x in ask["references"]} == allowed, "Investigation scope mismatch")
-    for ref in ask["references"]:
-        data = (ROOT/ref["path"]).read_bytes()
-        require(ref["revision"] == ask["base"] and ref["content"] == digest("bolt.span/1", data[ref["from"]:ref["to"]])
-                and ref["line"] == data[:ref["from"]].count(b"\n")+1, "Citation mismatch")
-    print("All three Rust citations matched the packaged source bytes")
+    investigations = {}
+    for folder in ("release", "optimization"):
+        rows = events(folder+"/harness-ask.jsonl", "answered", 0)
+        ask = investigations[folder] = rows[-1]["receipt"]
+        allowed = {"src/guest.rs", "src/agent.rs", "src/store/recovery.rs"}
+        require(not ask["host_changes"] and ask["usage"]["guest_attempts"] == ask["usage"]["edits"] == 0
+                and {x["path"] for x in ask["references"]} == allowed, "Investigation scope mismatch")
+        spans = [r["result"] for r in rows if r["event"] == "observation" and r["op"] == "inspect"]
+        require(len(spans) == len(ask["references"]) == len(allowed), "Missing cited source")
+        for seen, ref in zip(spans, ask["references"]):
+            data = seen["text"].encode("utf-8")
+            require(ref["revision"] == ask["base"] and ref["content"] == digest("bolt.span/1", data)
+                    and ref["path"] == seen["path"] and ref["line"] == seen["start"]
+                    and ref["to"]-ref["from"] == len(data) and not seen["editable"], "Citation mismatch")
+            if folder == "optimization":
+                source = (ROOT/ref["path"]).read_bytes()
+                require(source[ref["from"]:ref["to"]] == data and
+                        source[:ref["from"]].count(b"\n")+1 == ref["line"], "Source drift")
+    print("Historical citations matched their captured spans and current citations matched the source")
 
     fix = verified("release/python-fix.jsonl", 3, 4)
     bundle("release/python-patch", fix)
@@ -120,7 +130,7 @@ def main():
     ts = verified("release/ts-check.jsonl", 0, 3)
     catalog = json.loads((EVIDENCE/"mcp-session/catalog-patch/receipt.json").read_bytes())
     require(js["candidate"] == web["candidate"] and ts["patch_digest"] == catalog["patch_digest"]
-            and all(x["checker"] == fix["checker"] for x in [reference, js, ts, ask]),
+            and all(x["checker"] == fix["checker"] for x in [reference, js, ts, investigations["release"]]),
             "Final release differs across routes")
     print("Release Python, JavaScript and TypeScript checks matched the selected patch bytes")
 

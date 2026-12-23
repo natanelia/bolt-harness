@@ -242,7 +242,7 @@ def frozen_source():
     return result
 
 
-def checked_builds(capture, source):
+def checked_builds(capture, source, evidence, checkpoint):
     revision = (capture/"revision").read_text().strip()
     require(re.fullmatch("[0-9a-f]{40}", revision), "Invalid build revision")
     expected = {k: data for k, data in source.items() if k in {"Cargo.toml", "Cargo.lock"}
@@ -251,9 +251,10 @@ def checked_builds(capture, source):
               for p in (capture/"src").rglob("*") if p.is_file() and not p.is_symlink()}
     require(expected == staged, "Build sources differ from the packaged code")
     builds = (capture/"builds.jsonl").read_bytes()
-    require(builds == source["evidence/platforms/builds.jsonl"], "Build evidence mismatch")
+    require(builds == source[evidence+"builds.jsonl"], "Build evidence mismatch")
     header, *logs = map(json.loads, builds.splitlines())
-    require(header["schema"] == "bolt.build/1" and header["revision"] == revision, "Wrong build ID")
+    require(header["schema"] == "bolt.build/1" and header["revision"] == revision and
+            header.get("checkpoint", False) is checkpoint, "Wrong build ID or profile")
     require(len(logs) == len(TARGETS), "Incomplete platform capture")
     binaries = {}
     for row in logs:
@@ -266,7 +267,7 @@ def checked_builds(capture, source):
         for key, value in inspect_native(label, data).items():
             require(row[key] == value, "Binary metadata mismatch for "+label)
         if not label.startswith("macos"):
-            smoke = source[f"evidence/platforms/{label}.txt"].decode()
+            smoke = source[evidence+label+".txt"].decode()
             require(sha(data) in smoke and "BOLT-PORTABLE-PASS" in smoke and
                     "Private continuation under fresh grants and checks passed" in smoke,
                     "No matching portable smoke test for "+label)
@@ -281,7 +282,7 @@ def stream_digest(stream):
     return h.hexdigest()
 
 
-def check_guest(image, guest_code):
+def check_guest(image, expected_id):
     """Check the private Docker save archive without starting it or unpacking layers."""
     entries, small = {}, {}
     with tarfile.open(image, "r|gz") as t:
@@ -303,7 +304,7 @@ def check_guest(image, guest_code):
     row, = json.loads(small["manifest.json"])
     cfg = json.loads(small[row["Config"]])
     image_id = "sha256:"+entries[row["Config"]]
-    require(f'None => "{image_id}"'.encode() in guest_code and not row["RepoTags"] and
+    require(expected_id == image_id and not row["RepoTags"] and
             cfg["architecture"] == "amd64" and cfg["os"] == "linux" and
             cfg["config"]["User"] == "65534:65534" and cfg["config"]["Entrypoint"] == ["/vm/boot"],
             "Guest identity mismatch")
@@ -318,14 +319,20 @@ def main():
     parser.add_argument("--zig", required=True, type=Path, help="Zig distribution with license files")
     parser.add_argument("--out", type=Path, default=ROOT/"dist", help="New output directory")
     parser.add_argument("--guest", type=Path, help="Optional untagged docker save archive, gzip format")
+    parser.add_argument("--checkpoint", action="store_true", help="Verify the separately pinned checkpoint preview")
     args = parser.parse_args()
     require(not command("git", "status", "--porcelain", "--untracked-files=no"),
             "Commit the intended source, tests and release evidence before packaging")
     source = frozen_source()
-    revision, builds = checked_builds(args.capture, source)
+    evidence = "evidence/optimization/platforms/" if args.checkpoint else "evidence/platforms/"
+    revision, builds = checked_builds(args.capture, source, evidence, args.checkpoint)
+    profile = b"CHECKPOINT_IMAGE" if args.checkpoint else b"COLD_IMAGE"
+    image_id, = re.findall(rb'const '+profile+rb': &str =\s*"(sha256:[a-f0-9]{64})";',source["src/guest.rs"])
+    require(image_id in builds["linux-x86_64"], "Controller missing the selected guest pin")
+    image_id = image_id.decode("ascii")
     version = tomllib.loads(source["Cargo.toml"].decode())["package"]["version"]
     require(re.fullmatch("[0-9a-z.-]+", version), "Invalid package version")
-    title = f"Bolt-{version}"
+    title = f"Bolt-{version}" + ("-preview" if args.checkpoint else "")
     epoch = int(command("git", "log", "-1", "--format=%ct"))
     items = {k: v for k, v in builds.items() if not k.startswith("macos")}
     items["macos-universal"] = universal(builds)
@@ -333,11 +340,12 @@ def main():
         "schema": "bolt.distribution/1", "version": version, "build_revision": revision,
         "source_revision": command("git", "rev-parse", "HEAD"),
         "executables": {k: {"sha256": sha(v), "bytes": len(v)} for k, v in items.items()},
-        "platform_evidence": "evidence/platforms/",
+        "platform_evidence": evidence,
+        "checkpoint": args.checkpoint,
         "signing": "Developer build. No publisher signing or notarization.",
     }
     if args.guest:
-        metadata["guest_image"] = check_guest(args.guest, source["src/guest.rs"])
+        metadata["guest_image"] = check_guest(args.guest, image_id)
     common = {**source, **notices(args.zig),
               "BUILD.json": (json.dumps(metadata, sort_keys=True, indent=2)+"\n").encode()}
     out = args.out
@@ -353,7 +361,7 @@ def main():
     if args.guest:
         guest = out/(title+"-linux-guest.tar.gz")
         shutil.copyfile(args.guest, guest)
-        require(check_guest(guest, source["src/guest.rs"]) == metadata["guest_image"], "Guest copy failed")
+        require(check_guest(guest, image_id) == metadata["guest_image"], "Guest copy failed")
         artifacts.append(guest)
         print(guest.name, guest.stat().st_size, flush=True)
     with (out/"SHA256SUMS").open("x", encoding="ascii", newline="\n") as sums:

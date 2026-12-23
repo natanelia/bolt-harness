@@ -1,6 +1,6 @@
 [package]
 name = "bolt-harness"
-version = "5.0.0-alpha.3"
+version = "5.0.0-alpha.4"
 edition = "2024"
 rust-version = "1.91"
 publish = false
@@ -9,6 +9,10 @@ description = "An agentic coding harness for Codex"
 [[bin]]
 name = "bh"
 path = "src/main.rs"
+
+[features]
+# Build only with the matching reviewed checkpoint image.
+checkpoint = []
 
 [dependencies]
 aho-corasick = "1.1"
