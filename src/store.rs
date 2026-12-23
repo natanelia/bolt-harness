@@ -1,0 +1,662 @@
+//! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
+use crate::{
+    contract::{self, Evidence, Frozen, Grade},
+    edit,
+    problem::{Problem, Result, Status, hash_json, valid_hex},
+    runtime::{Limits, Trace, wall_ms},
+    source::{Scope, component_ok, excludes, read_checked, root},
+};
+use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
+use cap_std::fs::{Dir, DirBuilder, File, OpenOptions};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    env,
+    io::Write,
+    path::{Component, Path, PathBuf},
+};
+
+const LIMIT: usize = 4 * 1024 * 1024;
+const FRAME_LIMIT: usize = 768 * 1024;
+const HEADER: usize = 4 + 4 + 4 + 32;
+const MAGIC: &[u8; 4] = b"BH3\0";
+
+pub fn id() -> Result<String> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes)
+        .map_err(|_| Problem::blocked("No secure task identifier available."))?;
+    Ok(hex::encode(bytes))
+}
+
+pub fn default_root() -> Result<PathBuf> {
+    let variable = |name| {
+        env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    };
+    let location = if cfg!(target_os = "windows") {
+        variable("LOCALAPPDATA")
+    } else if cfg!(target_os = "macos") {
+        variable("HOME").map(|h| h.join("Library/Application Support"))
+    } else {
+        variable("XDG_STATE_HOME").or_else(|| variable("HOME").map(|h| h.join(".local/state")))
+    };
+    Ok(location
+        .ok_or_else(|| Problem::blocked("Specify --state outside the project."))?
+        .join("bolt-harness"))
+}
+
+fn sync_dir(dir: &Dir) -> Result<()> {
+    #[cfg(unix)]
+    {
+        // cap-std may use an O_PATH descriptor. Reopen '.' for directory sync.
+        dir.open(".")
+            .and_then(|f| f.sync_all())
+            .map_err(|e| Problem::io("Cannot sync the private directory", e))?;
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
+    Ok(())
+}
+fn private(dir: &Dir) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use cap_std::fs::MetadataExt;
+        let m = dir
+            .dir_metadata()
+            .map_err(|e| Problem::io("Cannot inspect private storage", e))?;
+        // SAFETY: geteuid has no preconditions.
+        if m.uid() != unsafe { libc::geteuid() } || m.mode() & 0o077 != 0 {
+            return Err(Problem::blocked(
+                "Private state must be owned by you and inaccessible to other users (mode 0700).",
+            ));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
+    Ok(())
+}
+
+fn create_directory(dir: &Dir, name: &str) -> Result<Dir> {
+    if !component_ok(name) {
+        return Err(Problem::blocked("Unsupported destination name."));
+    }
+    let mut builder = DirBuilder::new();
+    #[cfg(unix)]
+    cap_std::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    #[cfg(not(unix))]
+    let _ = &mut builder;
+    dir.create_dir_with(name, &builder)
+        .map_err(|e| Problem::io("Cannot create a fresh private directory", e))?;
+    let new = dir
+        .open_dir_nofollow(name)
+        .map_err(|e| Problem::io("Cannot reopen the private directory", e))?;
+    private(&new)?;
+    sync_dir(dir)?;
+    Ok(new)
+}
+
+fn destination(path: &Path) -> Result<PathBuf> {
+    let abs = std::path::absolute(path).map_err(|e| Problem::io("Invalid storage location", e))?;
+    if abs.components().any(|c| matches!(c, Component::ParentDir)) || abs.file_name().is_none() {
+        return Err(Problem::blocked(
+            "Choose an unambiguous named destination without parent traversal.",
+        ));
+    }
+    Ok(abs)
+}
+
+fn fresh(path: &Path, source: Option<&Path>) -> Result<Dir> {
+    let path = destination(path)?;
+    let (location, parent) = root(path.parent().unwrap())?;
+    excludes(source, &location, &parent)?;
+    let name = path
+        .file_name()
+        .unwrap()
+        .to_str()
+        .ok_or_else(|| Problem::blocked("Unsupported directory name."))?;
+    create_directory(&parent, name)
+}
+
+fn create_file(dir: &Dir, name: &str) -> Result<File> {
+    if !component_ok(name) {
+        return Err(Problem::blocked("Invalid storage file name."));
+    }
+    let mut opts = OpenOptions::new();
+    opts.write(true).create_new(true).follow(FollowSymlinks::No);
+    #[cfg(unix)]
+    cap_std::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+    dir.open_with(name, &opts)
+        .map_err(|e| Problem::io("Cannot create a new private file", e))
+}
+
+fn put(dir: &Dir, name: &str, data: &[u8]) -> Result<()> {
+    let mut f = create_file(dir, name)?;
+    f.write_all(data)
+        .and_then(|_| f.sync_all())
+        .map_err(|e| Problem::io("Failed to persist a private artifact", e))?;
+    sync_dir(dir)
+}
+
+pub struct Journal {
+    file: File,
+    seq: u32,
+    previous: [u8; 32],
+    written: usize,
+}
+fn damaged() -> Problem {
+    Problem::recovery("Journal integrity or sequence check failed. No automatic replay or export.")
+}
+fn chain(data: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(data).into()
+}
+
+fn encode_frame(record: &impl Serialize, seq: u32, previous: &[u8; 32]) -> Result<Vec<u8>> {
+    let payload = serde_json::to_vec(record).map_err(|_| damaged())?;
+    if payload.len() > FRAME_LIMIT {
+        return Err(Problem::exhausted("Journal frame exceeds its quota."));
+    }
+    let mut frame = Vec::with_capacity(HEADER + payload.len() + 4);
+    frame.extend_from_slice(MAGIC);
+    frame.extend_from_slice(&seq.to_le_bytes());
+    frame.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    frame.extend_from_slice(previous);
+    frame.extend_from_slice(&payload);
+    frame.extend_from_slice(&crc32fast::hash(&frame).to_le_bytes());
+    Ok(frame)
+}
+struct Frame<'a> {
+    body: &'a [u8],
+    end: usize,
+}
+fn decode_frame<'a>(data: &'a [u8], seq: u32, previous: &[u8; 32]) -> Result<Frame<'a>> {
+    if data.len() < HEADER + 4
+        || &data[..4] != MAGIC
+        || data[4..8] != seq.to_le_bytes()
+        || data[12..HEADER] != *previous
+    {
+        return Err(damaged());
+    }
+    let size = u32::from_le_bytes(data[8..12].try_into().unwrap()) as usize;
+    let end = HEADER + size;
+    if size > FRAME_LIMIT
+        || end + 4 > data.len()
+        || crc32fast::hash(&data[..end]).to_le_bytes() != data[end..end + 4]
+    {
+        return Err(damaged());
+    }
+    Ok(Frame {
+        body: &data[HEADER..end],
+        end: end + 4,
+    })
+}
+impl Journal {
+    pub fn append(&mut self, record: &Record) -> Result<()> {
+        let frame = encode_frame(record, self.seq + 1, &self.previous)?;
+        if self.written + frame.len() > LIMIT || self.seq >= 192 {
+            return Err(Problem::exhausted("The task journal reached its quota."));
+        }
+        self.file
+            .write_all(&frame)
+            .and_then(|_| self.file.sync_all())
+            .map_err(|_| {
+                Problem::recovery("A required journal write or sync failed. Dispatch stopped.")
+            })?;
+        self.seq += 1;
+        self.previous = chain(&frame);
+        self.written += frame.len();
+        Ok(())
+    }
+}
+
+pub struct Store {
+    dir: Dir,
+}
+impl Store {
+    pub fn open(location: Option<&Path>, source: Option<&Path>, create: bool) -> Result<Self> {
+        let path = match location {
+            Some(path) => path.to_path_buf(),
+            None => default_root()?,
+        };
+        let full = destination(&path)?;
+        let mut parent = full.as_path();
+        let mut needed = vec![];
+        while create
+            && !parent
+                .try_exists()
+                .map_err(|e| Problem::io("Cannot inspect the state directory", e))?
+        {
+            if needed.len() > 12 {
+                return Err(Problem::blocked("Too many missing state directories."));
+            }
+            needed.push(
+                parent
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .ok_or_else(|| Problem::blocked("Invalid state path."))?,
+            );
+            parent = parent.parent().unwrap();
+        }
+        let (location, mut dir) = root(parent)?;
+        excludes(source, &location, &dir)?;
+        for name in needed.iter().rev() {
+            dir = create_directory(&dir, name)?;
+        }
+        private(&dir)?;
+        Ok(Self { dir })
+    }
+    pub fn begin(&self, r: &Receipt) -> Result<Journal> {
+        if !valid_hex(&r.task, 32) {
+            return Err(damaged());
+        }
+        let file = create_file(&self.dir, &format!("{}.bolt", r.task))?;
+        let mut writer = Journal {
+            file,
+            seq: 0,
+            previous: [0; 32],
+            written: 0,
+        };
+        writer.append(&Record::Start {
+            task: r.task.clone(),
+            binding: r.binding(),
+            base: r.scope.revision.clone(),
+        })?;
+        sync_dir(&self.dir)?;
+        Ok(writer)
+    }
+    pub fn read(&self, task: &str) -> Result<Receipt> {
+        if !valid_hex(task, 32) {
+            return Err(Problem::blocked("Use the full task ID."));
+        }
+        let body = read_checked(&self.dir, &format!("{task}.bolt"), LIMIT)?;
+        replay(task, &body)
+    }
+    pub fn note(&self, r: &Receipt, action: &str, revision: &str, review_ms: u64) -> Result<()> {
+        r.current()?;
+        if r.revision != revision
+            || r.patch.is_empty()
+            || !matches!(action, "accept" | "reject" | "revise")
+        {
+            return Err(Problem::blocked(
+                "Record accept, reject or revise for the exact reviewed candidate.",
+            ));
+        }
+        let note = json!({"action":action,"task":r.task,"revision":revision,"review_ms":review_ms,"recorded_ms":wall_ms()});
+        put(
+            &self.dir,
+            &format!("{}.review", r.task),
+            &serde_json::to_vec(&note).unwrap(),
+        )
+    }
+    pub fn feedback(&self, r: &Receipt) -> Result<Option<Value>> {
+        let file = format!("{}.review", r.task);
+        if let Err(e) = self.dir.symlink_metadata(&file) {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                return Ok(None);
+            }
+            return Err(Problem::io("Cannot inspect feedback", e));
+        }
+        let v: Value = serde_json::from_slice(&read_checked(&self.dir, &file, 2048)?)
+            .map_err(|_| damaged())?;
+        if v["task"] != r.task
+            || v["revision"] != r.revision
+            || !matches!(v["action"].as_str(), Some("accept" | "reject" | "revise"))
+            || !v["review_ms"].is_u64()
+        {
+            return Err(damaged());
+        }
+        Ok(Some(v))
+    }
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Usage {
+    pub decisions: u8,
+    pub codex_invocations: u8,
+    pub reported_turns: u8,
+    pub input_tokens: u64,
+    pub cached_input_tokens: u64,
+    pub output_tokens: u64,
+    pub guest_attempts: u8,
+    pub checks: u8,
+    pub edits: u8,
+    pub invalid_actions: u8,
+    pub repeated_reads: u8,
+    pub api_key_calls: u8,
+    pub billed_microusd: Option<u64>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Receipt {
+    pub task: String,
+    pub goal_digest: String,
+    pub intent: String,
+    pub provider: String,
+    pub checker: String,
+    pub scope: Scope,
+    pub frozen: Option<Frozen>,
+    pub started_ms: u64,
+    pub elapsed_us: u64,
+    pub limits: Limits,
+    pub revision: String,
+    pub patch: String,
+    pub before: Option<Evidence>,
+    pub after: Option<Evidence>,
+    pub usage: Usage,
+    pub trace: Trace,
+    pub status: Status,
+    pub problems: Vec<Problem>,
+    pub answer: String,
+    pub refs: Vec<Value>,
+    pub pending: Option<String>,
+}
+impl Receipt {
+    fn binding(&self) -> String {
+        hash_json(
+            "bolt.authorized-task/1",
+            &(
+                &self.task,
+                &self.goal_digest,
+                &self.intent,
+                &self.provider,
+                &self.checker,
+                &self.scope,
+                &self.frozen,
+                &self.limits,
+                self.started_ms,
+            ),
+        )
+    }
+    pub fn issue(&mut self, p: Problem) {
+        if !self.problems.contains(&p) {
+            self.problems.push(p);
+        }
+        self.status = self
+            .problems
+            .iter()
+            .map(|p| p.status)
+            .min_by_key(|s| s.priority())
+            .unwrap();
+    }
+    pub fn grade(&self, base: bool) -> Result<Grade> {
+        let missing = || Problem::partial("No complete observations for this revision.");
+        let contract = self.frozen.as_ref().ok_or_else(missing)?;
+        let (e, rev) = if base {
+            (&self.before, &self.scope.revision)
+        } else {
+            (&self.after, &self.revision)
+        };
+        contract.grade(e.as_ref().ok_or_else(missing)?, rev, base)
+    }
+    pub fn current(&self) -> Result<()> {
+        if self.pending.is_some() {
+            return Err(Problem::recovery(
+                "Unresolved external effect. No retry or export.",
+            ));
+        }
+        let now = wall_ms();
+        if now < self.started_ms
+            || now - self.started_ms >= 7 * 86400 * 1000
+            || self.checker != contract::checker_id()
+        {
+            return Err(Problem::stale(
+                "The build or seven-day evidence window changed.",
+            ));
+        }
+        let base = self.scope.revalidate()?;
+        if let Some(f) = &self.frozen {
+            f.current(&base)?;
+        }
+        if !self.patch.is_empty() {
+            let files = edit::apply(&self.scope, &base, &self.patch)?;
+            if self.scope.version(&files)? != self.revision || self.revision == self.scope.revision
+            {
+                return Err(damaged());
+            }
+            if let Some(f) = &self.frozen
+                && !f.plan.vm()
+            {
+                if let Some(e) = &self.before
+                    && f.plan.observe_text(&base)? != e.observed
+                {
+                    return Err(damaged());
+                }
+                if let Some(e) = &self.after
+                    && f.plan.observe_text(&files)? != e.observed
+                {
+                    return Err(damaged());
+                }
+            }
+        } else if self.revision != self.scope.revision {
+            return Err(damaged());
+        }
+        if self.status == Status::Verified {
+            if self.patch.is_empty()
+                || self.intent == "ask"
+                || !self.problems.is_empty()
+                || self.usage.checks < 2
+                || self.usage.edits == 0
+                || self.trace.first_valid_candidate_us.is_none()
+                || self.elapsed_us >= self.limits.seconds.saturating_mul(1_000_000)
+                || self.usage.decisions > self.limits.max_model_calls
+                || self.usage.edits > self.limits.max_changes
+                || self.usage.guest_attempts > self.limits.max_guest_runs
+                || self.usage.api_key_calls != 0
+                || self
+                    .frozen
+                    .as_ref()
+                    .is_some_and(|f| f.plan.vm() && self.usage.guest_attempts < 2)
+            {
+                return Err(damaged());
+            }
+            for base in [true, false] {
+                let grade = self.grade(base)?;
+                if !grade.failures.is_empty() || grade.passed != grade.total || grade.skips != 0 {
+                    return Err(damaged());
+                }
+            }
+        }
+        if self.status == Status::Answered
+            && (self.intent != "ask"
+                || self.refs.is_empty()
+                || self.answer.is_empty()
+                || !self.patch.is_empty())
+        {
+            return Err(damaged());
+        }
+        self.trace.validate(&self.task, self.elapsed_us)?;
+        Ok(())
+    }
+    pub fn public(&self) -> Value {
+        json!({"schema":"bolt.receipt/1","task":self.task,"intent":self.intent,"provider":self.provider,
+            "policy":contract::POLICY,"checker":self.checker,"contract":self.frozen.as_ref().map(|f|&f.id),
+            "scope":self.scope.paths(),"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
+            "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
+            "before":self.grade(true).ok(),"after":self.grade(false).ok(),"status":self.status,"exit":self.status.code(),
+            "host_changes":false,"reasons":self.problems,"unresolved_effects":self.pending.iter().collect::<Vec<_>>(),
+            "elapsed_us":self.elapsed_us,"first_eligible_us":self.trace.first_valid_candidate_us,
+            "started_ms":self.started_ms,"limits":self.limits,"usage":self.usage,
+            "billing":if self.provider=="none"{"no provider"}else{"Codex subscription. Actual charge unavailable. No API key route."},
+            "runner":if self.frozen.as_ref().is_some_and(|f| f.plan.vm()){Some(crate::guest::IMAGE)}else{None},
+            "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
+            "answer":self.answer,"references":self.refs,
+            "scope_limit":self.frozen.as_ref().map(|f|if f.plan.vm(){"Supplied examples only. Calls share a guest process. Host compares typed outputs. No general project suite."}else{"Literal counts only. No project code executed."}).unwrap_or("No executable acceptance contract.")})
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Record {
+    Start {
+        task: String,
+        binding: String,
+        base: String,
+    },
+    Intent {
+        effect: String,
+        operation: String,
+        revision: String,
+        request: String,
+    },
+    Settled {
+        effect: String,
+        outcome: String,
+    },
+    Revision {
+        revision: String,
+        patch: String,
+    },
+    Check {
+        revision: String,
+        evidence: String,
+    },
+    Prepared {
+        receipt: Box<Receipt>,
+    },
+    Delivery {
+        digest: String,
+    },
+}
+
+impl Journal {
+    pub fn commit(&mut self, r: &Receipt) -> Result<()> {
+        self.append(&Record::Prepared {
+            receipt: Box::new(r.clone()),
+        })?;
+        self.append(&Record::Delivery {
+            digest: hash_json("bolt.delivery/1", r),
+        })?;
+        Ok(())
+    }
+}
+
+fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
+    let mut seq = 0;
+    let mut previous = [0; 32];
+    let mut binding = None;
+    let mut current = String::new();
+    let mut pending = None;
+    let mut candidate = None;
+    let mut checked = std::collections::BTreeMap::new();
+    let mut prepared = None;
+    let mut effects = std::collections::BTreeSet::new();
+    let mut edits = 0;
+    while !data.is_empty() && seq < 192 {
+        seq += 1;
+        let frame = decode_frame(data, seq, &previous)?;
+        let record: Record = serde_json::from_slice(frame.body).map_err(|_| damaged())?;
+        previous = chain(&data[..frame.end]);
+        data = &data[frame.end..];
+        match record {
+            Record::Start {
+                task: name,
+                binding: key,
+                base,
+            } if seq == 1 && task == name => {
+                binding = Some(key);
+                current = base;
+            }
+            Record::Intent {
+                effect,
+                revision,
+                operation,
+                request,
+            } if binding.is_some()
+                && current == revision
+                && pending.is_none()
+                && prepared.is_none()
+                && valid_hex(&request, 64)
+                && valid_hex(&effect, 32)
+                && matches!(operation.as_str(), "codex" | "guest")
+                && effects.insert(effect.clone()) =>
+            {
+                pending = Some(effect)
+            }
+            Record::Settled { effect, .. } if pending.as_ref() == Some(&effect) => pending = None,
+            Record::Revision { revision, patch }
+                if binding.is_some()
+                    && pending.is_none()
+                    && prepared.is_none()
+                    && current != revision
+                    && valid_hex(&revision, 64) =>
+            {
+                current = revision;
+                candidate = Some(patch);
+                edits += 1;
+            }
+            Record::Check { revision, evidence }
+                if binding.is_some()
+                    && pending.is_none()
+                    && prepared.is_none()
+                    && revision == current
+                    && valid_hex(&evidence, 64) =>
+            {
+                if checked.insert(revision, evidence).is_some() {
+                    return Err(damaged());
+                }
+            }
+            Record::Prepared { receipt: r }
+                if prepared.is_none()
+                    && pending.is_none()
+                    && r.pending.is_none()
+                    && r.task == task
+                    && Some(r.binding()) == binding
+                    && r.revision == current
+                    && edits == r.usage.edits as u32
+                    && candidate.as_deref().unwrap_or("") == r.patch =>
+            {
+                for e in [r.before.as_ref(), r.after.as_ref()].into_iter().flatten() {
+                    if checked.get(&e.revision) != Some(&hash_json("bolt.evidence/1", e)) {
+                        return Err(damaged());
+                    }
+                }
+                prepared = Some(*r);
+            }
+            Record::Delivery { digest } if data.is_empty() && prepared.is_some() => {
+                let r = prepared.take().unwrap();
+                if hash_json("bolt.delivery/1", &r) != digest {
+                    return Err(damaged());
+                }
+                return Ok(r);
+            }
+            _ => return Err(damaged()),
+        }
+    }
+    Err(if let Some(effect) = pending {
+        Problem::recovery(format!("Unconfirmed effect {effect}. No automatic retry."))
+    } else {
+        damaged()
+    })
+}
+
+pub fn export(r: &Receipt, path: &Path, unverified: bool) -> Result<()> {
+    r.current()?;
+    if r.patch.is_empty()
+        || !(r.status == Status::Verified || (r.status == Status::Partial && unverified))
+    {
+        return Err(Problem::blocked(
+            "Export requires a current verified patch, or explicit --unverified for an incomplete private patch.",
+        ));
+    }
+    let dir = fresh(path, Some(&r.scope.root))?;
+    let base = serde_json::to_vec_pretty(
+        &r.scope
+            .entries
+            .values()
+            .map(|e| &e.manifest)
+            .collect::<Vec<_>>(),
+    )
+    .unwrap();
+    let proof = serde_json::to_vec_pretty(&r.public()).unwrap();
+    let patch = r.patch.as_bytes();
+    put(&dir, "base.json", &base)?;
+    put(&dir, "change.patch", patch)?;
+    put(&dir, "receipt.json", &proof)?;
+    r.current()?;
+    put(
+        &dir,
+        "COMPLETE",
+        crate::problem::digest("bolt.export/1", &[&base, patch, &proof]).as_bytes(),
+    )?;
+    Ok(())
+}

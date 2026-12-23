@@ -1,0 +1,12 @@
+{
+  "kind": "function",
+  "entry": "shop/pricing.py",
+  "function": "invoice_total",
+  "cases": [
+    { "name": "voucher does not pay shipping", "args": [[{"quantity": 2, "unit_cents": 1200}], 3000], "before": 0, "after": 550 },
+    { "name": "ordinary voucher", "args": [[{"quantity": 1, "unit_cents": 900}], 100], "before": 1350, "after": 1350 },
+    { "name": "free shipping uses original subtotal", "args": [[{"quantity": 5, "unit_cents": 1000}], 3000], "before": 2000, "after": 2000 },
+    { "name": "empty cart", "args": [[], 0], "before": 0, "after": 0 },
+    { "name": "exact redemption", "args": [[{"quantity": 1, "unit_cents": 850}], 850], "before": 550, "after": 550 }
+  ]
+}

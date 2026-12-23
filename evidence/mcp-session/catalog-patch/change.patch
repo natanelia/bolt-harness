@@ -1,0 +1,19 @@
+--- a/src/search.ts
++++ b/src/search.ts
+@@ -3,7 +3,7 @@
+ type Product = { sku: string; name: string; active: boolean };
+ 
+ export function search(products: Product[], query: string): string[] {
+-  const term = query.toLowerCase();
++  const term = key(query.trim());
+   if (!term) return [];
+   return products
+     .filter(product => product.active && key(product.name).includes(term))
+--- a/src/terms.ts
++++ b/src/terms.ts
+@@ -1,4 +1,4 @@
+ // Comparison keys are separate from display names and product codes.
+ export function key(text: string): string {
+-  return text.toLowerCase();
++  return text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+ }

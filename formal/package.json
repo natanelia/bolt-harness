@@ -1,0 +1,13 @@
+{
+  "name": "bolt-formal",
+  "private": true,
+  "description": "Development-only model checks of Bolt's offline repair protocol",
+  "devDependencies": {
+    "tla-ts": "0.0.24"
+  },
+  "type": "module",
+  "scripts": {
+    "check": "python3 check.py",
+    "quick": "python3 check.py --quick"
+  }
+}

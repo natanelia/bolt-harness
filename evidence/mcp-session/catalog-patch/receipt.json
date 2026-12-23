@@ -1,0 +1,211 @@
+{
+  "after": {
+    "baseline": false,
+    "check": "function examples · offline guest · host comparison",
+    "contract": "c6c3832778a5f9fc8e285c7835a22a870f8439df710426f2a866ab65bdfc4a48",
+    "example": {
+      "actual": [
+        "K1",
+        "K3"
+      ],
+      "arguments_unchanged": true,
+      "before": [
+        "K3"
+      ],
+      "expected": [
+        "K1",
+        "K3"
+      ],
+      "input": [
+        [
+          {
+            "active": true,
+            "name": "Café noir",
+            "sku": "K1"
+          },
+          {
+            "active": false,
+            "name": "Café latte",
+            "sku": "K2"
+          },
+          {
+            "active": true,
+            "name": "Ice CAFE",
+            "sku": "K3"
+          },
+          {
+            "active": true,
+            "name": "Oat milk",
+            "sku": "K4"
+          }
+        ],
+        "cafe"
+      ],
+      "name": "unaccented search"
+    },
+    "failures": [],
+    "observed_digest": "c9671f288e9b463737bace28418d487c091d29932c90d42e339c4469db7187e5",
+    "passed": 7,
+    "revision": "025a534f5f3627ac269833c97fcd885220ae6d01fcf618d0594b9bd0022f7ea7",
+    "skips": 0,
+    "total": 7
+  },
+  "answer": "",
+  "base": "951962430b6199b020128155fe5c1022c0d32f83d87e3302d5a3d9a253f35136",
+  "before": {
+    "baseline": true,
+    "check": "function examples · offline guest · host comparison",
+    "contract": "c6c3832778a5f9fc8e285c7835a22a870f8439df710426f2a866ab65bdfc4a48",
+    "example": {
+      "actual": [
+        "K3"
+      ],
+      "arguments_unchanged": true,
+      "before": [
+        "K3"
+      ],
+      "expected": [
+        "K1",
+        "K3"
+      ],
+      "input": [
+        [
+          {
+            "active": true,
+            "name": "Café noir",
+            "sku": "K1"
+          },
+          {
+            "active": false,
+            "name": "Café latte",
+            "sku": "K2"
+          },
+          {
+            "active": true,
+            "name": "Ice CAFE",
+            "sku": "K3"
+          },
+          {
+            "active": true,
+            "name": "Oat milk",
+            "sku": "K4"
+          }
+        ],
+        "cafe"
+      ],
+      "name": "unaccented search"
+    },
+    "failures": [],
+    "observed_digest": "e12110b37859f5f9d44865bc1438275f1c153ed1a98740dd52ecf9563fcf9b7f",
+    "passed": 7,
+    "revision": "951962430b6199b020128155fe5c1022c0d32f83d87e3302d5a3d9a253f35136",
+    "skips": 0,
+    "total": 7
+  },
+  "billing": "Codex subscription. Actual charge unavailable. No API key route.",
+  "candidate": "025a534f5f3627ac269833c97fcd885220ae6d01fcf618d0594b9bd0022f7ea7",
+  "checker": "afca3fdcec115ed8b64739b63dfe84299baa753012420a0acbe4bc7280c2b0bb",
+  "contract": "c6c3832778a5f9fc8e285c7835a22a870f8439df710426f2a866ab65bdfc4a48",
+  "elapsed_us": 135654797,
+  "exit": 0,
+  "first_eligible_us": 135654048,
+  "host_changes": false,
+  "intent": "fix",
+  "limits": {
+    "max_changes": 4,
+    "max_guest_runs": 5,
+    "max_model_calls": 12,
+    "memory_mib": 1024,
+    "paid_api_limit_microusd": 0,
+    "seconds": 600
+  },
+  "longest": {
+    "cache": "none",
+    "charge_microusd": 0,
+    "controller_cpu_us": 264647,
+    "decision_gap_us": 11073,
+    "finish_us": 135616278,
+    "gap_class": "controller",
+    "memory_scope": "controller, QEMU and worker measured separately",
+    "metrics": {
+      "bytes_err": 32,
+      "bytes_in": 3072,
+      "bytes_out": 1824,
+      "command_exit": 0,
+      "driver_exit": 0,
+      "first_byte_us": 134951092,
+      "guest_driver_us": 16937925,
+      "guest_uptime_at_driver_us": 6216648,
+      "qemu_cpu_us": 26931703,
+      "qemu_elapsed_us": 25711793,
+      "qemu_rss_kib": 306240,
+      "truncated": false,
+      "worker_rss_kib": 60716
+    },
+    "operation": "candidate",
+    "outcome": "complete",
+    "parents": [
+      14
+    ],
+    "queue_us": 106193798,
+    "revision": "025a534f5f3627ac269833c97fcd885220ae6d01fcf618d0594b9bd0022f7ea7",
+    "seq": 15,
+    "start_us": 106204871,
+    "task": "13455d213cd06786635d2b1490095c6b"
+  },
+  "memory": {
+    "aggregate_enforced": false,
+    "controller_pss_peak_sample_kib": 6669,
+    "controller_vmhwm_estimate_kib": 7396,
+    "emulator_address_limit_mib": 512,
+    "guest_limit_mib": 256,
+    "guest_worker_peak_rss_kib": 60716,
+    "host_available_start_mib": 6017,
+    "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.",
+    "qemu_peak_rss_kib": 306288,
+    "reserved_mib": 640,
+    "safety_margin_mib": 128,
+    "workload_cgroup_peak_kib": null
+  },
+  "patch_bytes": 660,
+  "patch_digest": "52dce5495e45c8d90ca70b5c02c982598a7d1b6481faa5656650b4870123bb8d",
+  "policy": "bolt.explicit-scope/1",
+  "provider": "session",
+  "reasons": [],
+  "references": [],
+  "review": "pending",
+  "runner": "sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3",
+  "schema": "bolt.receipt/1",
+  "scope": [
+    {
+      "bytes": 359,
+      "editable": true,
+      "path": "src/search.ts"
+    },
+    {
+      "bytes": 145,
+      "editable": true,
+      "path": "src/terms.ts"
+    }
+  ],
+  "scope_limit": "Supplied examples only. Calls share a guest process. Host compares typed outputs. No general project suite.",
+  "started_ms": 1798026888296,
+  "status": "verified",
+  "task": "13455d213cd06786635d2b1490095c6b",
+  "unresolved_effects": [],
+  "usage": {
+    "api_key_calls": 0,
+    "billed_microusd": null,
+    "cached_input_tokens": 0,
+    "checks": 3,
+    "codex_invocations": 0,
+    "decisions": 5,
+    "edits": 2,
+    "guest_attempts": 3,
+    "input_tokens": 0,
+    "invalid_actions": 0,
+    "output_tokens": 0,
+    "repeated_reads": 0,
+    "reported_turns": 0
+  }
+}

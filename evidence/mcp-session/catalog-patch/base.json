@@ -1,0 +1,16 @@
+[
+  {
+    "path": "src/search.ts",
+    "bytes": 359,
+    "mode": 384,
+    "content": "905ffe3079569dcd6170e8d16212bce121789a7a0daa0b87bec62a8631e620cb",
+    "revision": "73bd20bfa4e94db6afabe19c76e89be71ba607800a34745dac7265c8f1363d9f"
+  },
+  {
+    "path": "src/terms.ts",
+    "bytes": 145,
+    "mode": 384,
+    "content": "930f04aab95e0920436361f6b6f79b6432e98bda34476119b633f5c25f9f81ae",
+    "revision": "8c80982b6b99951b8fdde84d8728ca583d656f0fd1a9639738de405ad88d06cd"
+  }
+]

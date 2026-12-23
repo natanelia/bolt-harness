@@ -1,0 +1,66 @@
+{
+  "kind": "function",
+  "entry": "src/route.mjs",
+  "function": "buildUrl",
+  "cases": [
+    {
+      "name": "slash in data",
+      "args": [
+        "/products/",
+        [
+          "abc/def"
+        ],
+        "sort=id"
+      ],
+      "before": "/products/abc/def?sort=id",
+      "after": "/products/abc%2Fdef?sort=id"
+    },
+    {
+      "name": "ordinary segments",
+      "args": [
+        "/products",
+        [
+          "new",
+          45
+        ],
+        ""
+      ],
+      "before": "/products/new/45",
+      "after": "/products/new/45"
+    },
+    {
+      "name": "query and fragment",
+      "args": [
+        "/search",
+        [
+          "a?b #c"
+        ],
+        "dir=asc"
+      ],
+      "before": "/search/a?b #c?dir=asc",
+      "after": "/search/a%3Fb%20%23c?dir=asc"
+    },
+    {
+      "name": "literal percent",
+      "args": [
+        "/search",
+        [
+          "100%"
+        ],
+        ""
+      ],
+      "before": "/search/100%",
+      "after": "/search/100%25"
+    },
+    {
+      "name": "empty path",
+      "args": [
+        "",
+        [],
+        ""
+      ],
+      "before": "/",
+      "after": "/"
+    }
+  ]
+}

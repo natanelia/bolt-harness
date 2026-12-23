@@ -1,0 +1,697 @@
+//! One owner for the bounded coding loop. Tool data and model proposals are
+//! untrusted. Only a fresh grade of the delivered revision can close a fix.
+use crate::{
+    contract::{self, Evidence, Frozen, Grade, REQUIRED},
+    edit::Workspace,
+    guest,
+    problem::{Problem, Result, Status, digest, hash_json, short},
+    provider::{self, Action, Codex, Route, Session},
+    runtime::{Clock, Metrics, Trace},
+    source::{self, Scope},
+    store::{self, Journal, Receipt, Record, Store, Usage},
+    ui::Ui,
+};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    path::{Path, PathBuf},
+};
+
+pub struct Request {
+    pub intent: &'static str,
+    pub goal: String,
+    pub base: PathBuf,
+    pub files: Vec<String>,
+    pub read: Vec<String>,
+    pub contract: Option<PathBuf>,
+    pub patch: Option<PathBuf>,
+    pub provider: Option<Route>,
+    pub codex: Option<PathBuf>,
+    pub model: Option<String>,
+    pub expected_revision: Option<String>,
+}
+enum Driver {
+    Codex(Codex),
+    Session(Session),
+}
+struct Agent<'a> {
+    workspace: Workspace,
+    r: Receipt,
+    log: Journal,
+    ui: &'a mut Ui,
+    clock: &'a Clock,
+    recent: VecDeque<Value>,
+    results: BTreeSet<String>,
+    no_progress: u8,
+    mistakes: u8,
+}
+
+fn plan(req: &Request, r: &Receipt) -> Value {
+    let (account, exposure) = match req.provider {
+        Some(Route::Codex) => (
+            "Codex CLI · ChatGPT sign-in required · no API keys",
+            "goal, selected paths, check summaries and requested excerpts to Codex",
+        ),
+        Some(Route::Session) => (
+            "connected session · client controls its account",
+            "approved observations to the attached client over stdio",
+        ),
+        None => ("none", "local only"),
+    };
+    let sandbox = match &r.frozen {
+        Some(f) if f.plan.vm() => "isolated offline Linux guest · no host project execution",
+        Some(_) => "exact text counts · no code execution",
+        None => "private text only · no execution or verification",
+    };
+    json!({"intent":req.intent,"selection":r.scope.paths(),"base":r.scope.revision,
+        "account":account,"model":req.model,"exposure":exposure,"sandbox":sandbox,"limits":r.limits,
+        "billing":if req.provider.is_none(){"none"}else{"no metered API route. Subscription usage is controlled by the client."},
+        "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
+        "host_apply":false,"checker":r.checker})
+}
+
+pub fn run(
+    mut req: Request,
+    location: Option<&Path>,
+    clock: &Clock,
+    ui: &mut Ui,
+) -> Result<Status> {
+    clock.guard()?;
+    if req.goal.trim().is_empty() || req.goal.len() > 4096 {
+        return Err(Problem::blocked("Provide one task up to 4096 bytes."));
+    }
+    source::safe_text(&req.goal)?;
+    if req.intent == "ask" {
+        req.read.append(&mut req.files);
+    }
+    if req.intent != "ask" && req.files.is_empty() {
+        return Err(Problem::blocked(
+            "Select at least one editable path with --file.",
+        ));
+    }
+    if req.intent == "ask" && req.contract.is_some() {
+        return Err(Problem::blocked(
+            "An investigation cannot run project code.",
+        ));
+    }
+    if (req.model.is_some() || req.codex.is_some()) && !matches!(req.provider, Some(Route::Codex)) {
+        return Err(Problem::blocked(
+            "A Codex executable or model requires the codex provider.",
+        ));
+    }
+    let task = store::id()?;
+    let mut trace = Trace::new();
+    let start = trace.start(clock, "snapshot", "working");
+    let (scope, base) = Scope::seal(&req.base, &req.files, &req.read)?;
+    let frozen = req
+        .contract
+        .as_ref()
+        .map(|p| Frozen::load(p, &base))
+        .transpose()?;
+    if let Some(f) = &frozen {
+        let contract_path = f
+            .path
+            .canonicalize()
+            .map_err(|e| Problem::io("Cannot identify check contract", e))?;
+        if scope
+            .entries
+            .keys()
+            .any(|path| scope.root.join(path) == contract_path)
+        {
+            return Err(Problem::blocked(
+                "A frozen contract cannot also be a project input.",
+            ));
+        }
+    }
+    let store = Store::open(location, Some(&scope.root), true)?;
+    let bytes = base.values().map(|s| s.len() as u64).sum();
+    trace.finish(
+        clock,
+        &task,
+        start,
+        Metrics {
+            bytes_in: bytes,
+            ..Default::default()
+        },
+        None,
+    );
+    let r = Receipt {
+        task: task.clone(),
+        goal_digest: digest("bolt.goal/1", &[req.goal.as_bytes()]),
+        intent: req.intent.into(),
+        provider: req.provider.map(Route::name).unwrap_or("none").into(),
+        checker: contract::checker_id(),
+        revision: scope.revision.clone(),
+        scope: scope.clone(),
+        frozen,
+        started_ms: clock.wall_ms,
+        elapsed_us: 0,
+        limits: clock.limits.clone(),
+        patch: String::new(),
+        before: None,
+        after: None,
+        usage: Usage::default(),
+        trace,
+        status: Status::Partial,
+        problems: vec![],
+        answer: String::new(),
+        refs: vec![],
+        pending: None,
+    };
+    ui.bind(&task);
+    ui.plan(&r, &req.goal, &plan(&req, &r))?;
+    let log = store.begin(&r)?;
+    let mut agent = Agent {
+        workspace: Workspace::new(scope, base),
+        r,
+        log,
+        ui,
+        clock,
+        recent: VecDeque::new(),
+        results: BTreeSet::new(),
+        no_progress: 0,
+        mistakes: 0,
+    };
+    if let Err(p) = agent.execute(req) {
+        agent.r.issue(p);
+    }
+    let r = &mut agent.r;
+    if let Some(effect) = &r.pending {
+        let id = effect.clone();
+        r.issue(Problem::recovery(format!(
+            "Unconfirmed effect {id}. No automatic retry or delivery."
+        )));
+        r.elapsed_us = clock.elapsed();
+        // Preserve the open intent. Never invent a settlement in order to write a receipt.
+        return agent.ui.result(r, None, false);
+    }
+    if let Ok(after) = r.grade(false)
+        && !after.failures.is_empty()
+    {
+        r.issue(Problem::new(
+            Status::Failed,
+            "The current candidate contradicts a required check.",
+        ));
+    }
+    if let Err(p) = clock.guard() {
+        r.issue(p);
+    }
+    r.elapsed_us = clock.elapsed();
+    if let Err(p) = r.current() {
+        r.issue(p);
+    }
+    if r.problems.is_empty() && !matches!(r.status, Status::Answered | Status::Verified) {
+        r.issue(Problem::partial("No accepted result was produced."));
+    }
+    // Never announce success before the final receipt has crossed the durable barrier.
+    agent.log.commit(r)?;
+    let persisted = store.read(&task)?;
+    if persisted != *r {
+        return Err(Problem::recovery(
+            "The committed task did not replay exactly.",
+        ));
+    }
+    if let Err(p) = clock.guard() {
+        r.issue(p);
+    }
+    if let Err(p) = r.current() {
+        r.issue(p);
+    }
+    if !r.patch.is_empty() && agent.ui.inline_patch(r.patch.len()) {
+        agent.ui.diff(&r.patch)?;
+    }
+    agent.ui.result(r, None, false)
+}
+
+impl Agent<'_> {
+    fn guard(&self) -> Result<()> {
+        self.clock.guard()?;
+        if self.r.pending.is_some() {
+            return Err(Problem::recovery(
+                "Resolve pending work before any new dispatch.",
+            ));
+        }
+        let inputs = self.r.scope.revalidate()?;
+        if let Some(f) = &self.r.frozen {
+            f.current(&inputs)?;
+        }
+        self.clock.guard()
+    }
+    fn timed<T>(
+        &mut self,
+        name: &'static str,
+        work: impl FnOnce(&mut Self, &mut Metrics) -> Result<T>,
+    ) -> Result<T> {
+        let mark = self.r.trace.start(self.clock, name, &self.r.revision);
+        let mut metrics = Metrics::default();
+        let outcome = work(self, &mut metrics);
+        self.r.trace.finish(
+            self.clock,
+            &self.r.task,
+            mark,
+            metrics,
+            outcome.as_ref().err(),
+        );
+        outcome
+    }
+    fn intent(&mut self, name: &str, request: String) -> Result<String> {
+        self.guard()?;
+        let effect = store::id()?;
+        self.log.append(&Record::Intent {
+            effect: effect.clone(),
+            operation: name.into(),
+            revision: self.r.revision.clone(),
+            request,
+        })?;
+        self.r.pending = Some(effect.clone());
+        Ok(effect)
+    }
+    fn settle<T>(&mut self, effect: String, outcome: &Result<T>) -> Result<()> {
+        if self.r.pending.as_ref() != Some(&effect) {
+            return Err(Problem::recovery("Unrecognized pending effect."));
+        }
+        if let Err(error) = outcome
+            && error.status == Status::Unresolved
+        {
+            return Err(error.clone());
+        }
+        self.log.append(&Record::Settled {
+            effect,
+            outcome: outcome
+                .as_ref()
+                .err()
+                .map(|p| p.status.title())
+                .unwrap_or("observed")
+                .into(),
+        })?;
+        self.r.pending = None;
+        Ok(())
+    }
+    fn observe(&mut self, m: &mut Metrics) -> Result<Evidence> {
+        self.guard()?;
+        let f = self
+            .r
+            .frozen
+            .as_ref()
+            .ok_or_else(|| Problem::partial("No independent check registered."))?;
+        let body = if let Some(task) = f.plan.request() {
+            self.clock.admit()?;
+            if self.r.usage.guest_attempts >= self.r.limits.max_guest_runs {
+                return Err(Problem::exhausted("Guest run allowance exhausted."));
+            }
+            let request = hash_json(
+                "bolt.guest/1",
+                &(&task, &self.r.revision, &f.id, guest::IMAGE),
+            );
+            let effect = self.intent("guest", request)?;
+            self.r.usage.guest_attempts += 1;
+            let outcome = guest::run(&effect, &task, &self.workspace.files, self.clock, m, || {});
+            self.settle(effect, &outcome)?;
+            outcome?
+        } else {
+            f.plan.observe_text(&self.workspace.files)?
+        };
+        self.r
+            .frozen
+            .as_ref()
+            .unwrap()
+            .evidence(&self.r.revision, body)
+    }
+    fn check(&mut self, base: bool) -> Result<Grade> {
+        let key = if base { "baseline" } else { "candidate" };
+        self.ui.progress(
+            key,
+            json!({"revision":self.r.revision}),
+            &format!("{} · checking required examples", short(&self.r.revision)),
+        )?;
+        self.r.usage.checks += 1;
+        let evidence = self.timed(key, |s, m| s.observe(m))?;
+        let f = self.r.frozen.as_ref().unwrap();
+        let grade = f.grade(&evidence, &self.r.revision, base)?;
+        self.log.append(&Record::Check {
+            revision: self.r.revision.clone(),
+            evidence: hash_json("bolt.evidence/1", &evidence),
+        })?;
+        if base {
+            self.r.before = Some(evidence);
+        } else {
+            self.r.after = Some(evidence);
+        }
+        self.guard()?;
+        let message = if base {
+            format!(
+                "{} / {} original observations matched · {}",
+                grade.passed, grade.total, grade.example
+            )
+        } else {
+            format!(
+                "{} / {} passed · {}",
+                grade.passed, grade.total, grade.example
+            )
+        };
+        self.ui.progress("evidence", json!(&grade), &message)?;
+        Ok(grade)
+    }
+    fn seal(&mut self) -> Result<()> {
+        self.guard()?;
+        self.log.append(&Record::Revision {
+            revision: self.workspace.revision.clone(),
+            patch: self.workspace.patch.clone(),
+        })?;
+        self.r.usage.edits += 1;
+        self.r.revision = self.workspace.revision.clone();
+        self.r.patch = self.workspace.patch.clone();
+        self.r.after = None;
+        self.ui.progress("change",json!({"base":self.workspace.alias(),"revision":self.r.revision,"patch_bytes":self.r.patch.len()}),
+            &format!("{} · {} · private patch {} bytes",self.workspace.alias(),short(&self.r.revision),self.r.patch.len()))
+    }
+    fn accept(&mut self) -> Result<()> {
+        self.guard()?;
+        let before = self.r.grade(true)?;
+        let after = self.r.grade(false)?;
+        if !before.failures.is_empty()
+            || !after.failures.is_empty()
+            || before.total != after.total
+            || self.r.revision == self.r.scope.revision
+        {
+            return Err(Problem::partial(
+                "Required baseline and candidate evidence is incomplete.",
+            ));
+        }
+        self.r.trace.first_valid_candidate_us = Some(self.clock.elapsed());
+        self.r.status = Status::Verified;
+        Ok(())
+    }
+
+    fn execute(&mut self, req: Request) -> Result<()> {
+        self.guard()?;
+        let mut external = None;
+        if let Some(path) = req.patch {
+            external = Some(self.timed("import", |s, m| {
+                let patch = source::external(&path, source::PATCH_CAP)?;
+                m.bytes_in = patch.len() as u64;
+                let candidate = crate::edit::apply(&s.r.scope, &s.workspace.original, &patch)?;
+                let id = s.r.scope.version(&candidate)?;
+                if req.expected_revision.as_ref().is_some_and(|v| *v != id) {
+                    return Err(Problem::stale(
+                        "Supplied patch differs from the reviewed revision.",
+                    ));
+                }
+                Ok(patch)
+            })?);
+        }
+        if self.r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
+            self.timed("isolation", |s, _| {
+                s.clock.admit()?;
+                guest::ready(s.clock)
+            })?;
+        }
+        if self.r.frozen.is_some() {
+            let first = self.check(true)?;
+            if !first.failures.is_empty() {
+                return Err(Problem::partial(
+                    "The observed behavior did not reproduce the agreed baseline. No edit or model request was made.",
+                ));
+            }
+        }
+        if let Some(patch) = external {
+            self.timed("external_diff", |s, _| s.workspace.import(&patch))?;
+            self.seal()?;
+            if self.r.frozen.is_none() {
+                return Err(Problem::partial(
+                    "Patch checked for exact application only. No acceptance contract.",
+                ));
+            }
+            let grade = self.check(false)?;
+            if grade.failures.is_empty() {
+                self.accept()?;
+            }
+            return Ok(());
+        }
+        let mut driver = match req
+            .provider
+            .ok_or_else(|| Problem::blocked("Select a decision source."))?
+        {
+            Route::Session => Driver::Session(self.ui.session()?),
+            Route::Codex => {
+                let client = self.timed("account", |s, _| {
+                    let bin = provider::find_cli(req.codex.as_deref(), Some(&s.r.scope.root))?;
+                    Codex::open(
+                        bin,
+                        req.model,
+                        s.r.intent == "ask",
+                        s.clock,
+                        Some(&s.r.scope.root),
+                    )
+                })?;
+                self.ui.progress(
+                    "codex",
+                    json!({"version":client.version,"account":"chatgpt"}),
+                    &format!("{} · ChatGPT sign-in confirmed locally", client.version),
+                )?;
+                Driver::Codex(client)
+            }
+        };
+        self.agent_loop(&req.goal, &mut driver)
+    }
+
+    fn describe(&self, name: &str) -> Result<Value> {
+        match name {
+            "workspace" => Ok(
+                json!({"paths":self.r.scope.paths(),"revision":self.r.revision,"base":self.workspace.alias()}),
+            ),
+            "checks" => Ok(
+                json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
+                "baseline":self.r.grade(true).ok(),"candidate":self.r.grade(false).ok()}),
+            ),
+            "tools" => Ok(provider::schema(self.r.intent == "ask")),
+            _ => Err(Problem::partial(
+                "Discover one of workspace, tools or checks.",
+            )),
+        }
+    }
+    fn context(&mut self, goal: &str) -> Result<Value> {
+        let mut context = json!({
+            "goal":goal,"mode":self.r.intent,"files":self.r.scope.paths(),"base":self.workspace.alias(),
+            "remaining_decisions":self.r.limits.max_model_calls-self.r.usage.decisions,
+            "remaining_edits":self.r.limits.max_changes-self.r.usage.edits,
+            "checks":self.describe("checks")?,
+        });
+        loop {
+            context["recent"] = json!(self.recent);
+            if serde_json::to_vec(&context).unwrap().len() <= 54 * 1024 {
+                return Ok(context);
+            }
+            if self.recent.len() <= 1 {
+                return Err(Problem::exhausted(
+                    "The active observation cannot fit the model context.",
+                ));
+            }
+            self.recent.pop_front();
+        }
+    }
+
+    fn request(&mut self, driver: &mut Driver, goal: &str) -> Result<String> {
+        self.guard()?;
+        let context = self.context(goal)?;
+        let turn = self.r.usage.decisions + 1;
+        let alias = self.workspace.alias();
+        match driver {
+            Driver::Session(session) => {
+                let msg = json!({"turn":turn,"base":alias,"revision":self.r.revision,
+                    "decisions_left":self.r.limits.max_model_calls-turn+1,"edits_left":self.r.limits.max_changes-self.r.usage.edits,
+                    "allowed":if self.r.intent=="ask"{vec!["inspect","discover","finish"]}else{vec!["inspect","discover","change","run","finish"]}});
+                self.ui.event(
+                    "decision_required",
+                    msg,
+                    &format!("  Codex      turn {turn} · {alias} · waiting for one JSON action"),
+                )?;
+                self.r.usage.decisions = turn;
+                self.timed("session", |s, m| session.decide(s.clock, m))
+            }
+            Driver::Codex(codex) => {
+                let input = provider::prompt(&context)?;
+                self.ui.progress(
+                    "decision",
+                    json!({"turn":turn,"bytes":input.len()}),
+                    &format!("{turn} · {} bytes to Codex", input.len()),
+                )?;
+                if turn > 1 {
+                    codex.check_login(self.clock)?;
+                }
+                let effect = self.intent("codex", provider::action_digest(&input))?;
+                self.r.usage.decisions = turn;
+                let result = self.timed("codex", |s, m| {
+                    codex.decide(input, s.clock, m, &mut s.r.usage)
+                });
+                self.settle(effect, &result)?;
+                result
+            }
+        }
+    }
+
+    fn agent_loop(&mut self, goal: &str, driver: &mut Driver) -> Result<()> {
+        while self.r.usage.decisions < self.r.limits.max_model_calls {
+            let action = Action::parse(&self.request(driver, goal)?);
+            self.guard()?;
+            let mut op = "decision";
+            let result = match action {
+                Ok(action) => {
+                    op = action.name();
+                    self.act(action)
+                }
+                Err(p) => Err(p),
+            };
+            let (payload, progress) = match result {
+                Ok(None) => return Ok(()),
+                Ok(Some(v)) => {
+                    self.mistakes = 0;
+                    let new = self
+                        .results
+                        .insert(hash_json("bolt.observation/1", &(&self.r.revision, op, &v)));
+                    if !new && op == "inspect" {
+                        self.r.usage.repeated_reads += 1;
+                    }
+                    (v, new)
+                }
+                Err(p)
+                    if matches!(p.status, Status::Partial | Status::Stale)
+                        && self.r.pending.is_none() =>
+                {
+                    self.guard()?;
+                    self.r.usage.invalid_actions += 1;
+                    self.mistakes += 1;
+                    let hint = if op == "change" {
+                        "Inspect the current preimage. Use its new handle and a unique old substring."
+                    } else {
+                        "Send one complete action. Discover tools to see the schema."
+                    };
+                    (
+                        json!({"rejected":p.reason,"hint":hint,"base":self.workspace.alias()}),
+                        false,
+                    )
+                }
+                Err(p) => return Err(p),
+            };
+            self.no_progress = if progress { 0 } else { self.no_progress + 1 };
+            let text = if matches!(driver, Driver::Session(_)) {
+                format!("  {op:<10} {payload}")
+            } else if let Some(reason) = payload.get("rejected") {
+                format!("  {op:<10} {reason}")
+            } else {
+                format!(
+                    "  {op:<10} {} {}",
+                    payload["path"].as_str().unwrap_or(""),
+                    payload["span"].as_str().unwrap_or("")
+                )
+            };
+            // Present exact source only on the explicitly attached client channel.
+            let observation = json!({"op":op,"base":self.workspace.alias(),"result":payload});
+            let display = if matches!(driver, Driver::Session(_)) {
+                observation.clone()
+            } else {
+                json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":serde_json::to_vec(&observation).unwrap().len()})
+            };
+            self.ui.event("observation", display, &text)?;
+            self.recent.push_back(observation);
+            if self.recent.len() > 8 {
+                self.recent.pop_front();
+            }
+            if self.no_progress >= 2 || self.mistakes >= 2 {
+                return Err(Problem::partial(
+                    "Two decisions produced no new information. Stopped without another provider call.",
+                ));
+            }
+        }
+        Err(Problem::exhausted(
+            "The decision limit was reached. Review the last private result.",
+        ))
+    }
+
+    fn act(&mut self, action: Action) -> Result<Option<Value>> {
+        let readonly = self.r.intent == "ask";
+        let op = action.name();
+        match action {
+            Action::Inspect {
+                path,
+                start,
+                end,
+                query,
+            } => self.timed(op, |s, m| {
+                let value = s.workspace.inspect(&path, start, end, &query)?;
+                m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
+                Ok(Some(value))
+            }),
+            Action::Discover { name } => self.timed(op, |s, _| s.describe(&name).map(Some)),
+            Action::Run { .. } | Action::Change { .. } if readonly => Err(Problem::blocked(
+                "A read-only investigation cannot change or execute code.",
+            )),
+            Action::Run { name } => {
+                if name != REQUIRED {
+                    return Err(Problem::blocked(
+                        "Only the frozen required check is authorized. No arbitrary commands.",
+                    ));
+                }
+                let grade = self.r.grade(self.r.patch.is_empty())?;
+                Ok(Some(
+                    json!({"check":grade,"source":"current task observation","new_guest":false}),
+                ))
+            }
+            Action::Change { base, edits } => {
+                if self.r.usage.edits >= self.r.limits.max_changes {
+                    return Err(Problem::exhausted("Edit allowance exhausted."));
+                }
+                let mut value = self.timed(op, |s, m| {
+                    let result = s.workspace.change(&base, &edits)?;
+                    m.bytes_out = s.workspace.patch.len() as u64;
+                    Ok(result)
+                })?;
+                self.seal()?;
+                if self.r.frozen.is_some() {
+                    match self.check(false) {
+                        Ok(grade) if grade.failures.is_empty() => {
+                            self.accept()?;
+                            return Ok(None);
+                        }
+                        Ok(grade) => value["check"] = json!(grade),
+                        Err(p) if p.status == Status::Partial => {
+                            value["incomplete"] = json!(p.reason)
+                        }
+                        Err(p) => return Err(p),
+                    }
+                    if self.r.usage.edits == self.r.limits.max_changes {
+                        return Err(Problem::exhausted(
+                            "Last edit failed the required check. No more edits allowed.",
+                        ));
+                    }
+                } else {
+                    value["verification"] =
+                        json!("No contract. Inspect the private result and finish with a summary.");
+                }
+                Ok(Some(value))
+            }
+            Action::Finish { answer, refs } => {
+                if answer.trim().is_empty() {
+                    return Err(Problem::partial("Provide a brief conclusion."));
+                }
+                let refs = refs
+                    .iter()
+                    .map(|r| self.workspace.reference(r))
+                    .collect::<Result<Vec<_>>>()?;
+                if readonly && refs.is_empty() {
+                    return Err(Problem::partial("Cite a current inspected span in refs."));
+                }
+                self.r.answer = answer;
+                self.r.refs = refs;
+                if readonly {
+                    self.r.status = Status::Answered;
+                } else {
+                    self.r.issue(Problem::partial(
+                        "The model stopped without a complete accepted contract.",
+                    ));
+                }
+                Ok(None)
+            }
+        }
+    }
+}

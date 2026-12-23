@@ -1,0 +1,361 @@
+use crate::problem::{Problem, Result, Status};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
+
+pub const RESERVED_MIB: u64 = 640;
+pub const MARGIN_MIB: u64 = 128;
+pub const MIN_MIB: u64 = RESERVED_MIB + MARGIN_MIB;
+pub const GUEST_MIB: u64 = 256;
+pub const MAX_GUEST_S: u64 = 50;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Limits {
+    pub seconds: u64,
+    pub memory_mib: u64,
+    pub paid_api_limit_microusd: u64,
+    pub max_model_calls: u8,
+    pub max_changes: u8,
+    pub max_guest_runs: u8,
+}
+impl Limits {
+    pub fn new(seconds: u64, memory_mib: u64) -> Self {
+        Self {
+            seconds,
+            memory_mib,
+            paid_api_limit_microusd: 0,
+            max_model_calls: 12,
+            max_changes: 4,
+            max_guest_runs: 5,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Clock {
+    start: Instant,
+    boot_start: Option<u64>,
+    pub wall_ms: u64,
+    pub limits: Limits,
+    cancel: Arc<AtomicBool>,
+}
+fn boot_us() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        let mut t = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: a valid writable timespec, kernel-owned suspend-aware clock.
+        if unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut t) } == 0 {
+            return Some(t.tv_sec as u64 * 1_000_000 + t.tv_nsec as u64 / 1000);
+        }
+    }
+    None
+}
+pub fn wall_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+impl Clock {
+    pub fn new(limits: Limits, cancel: Arc<AtomicBool>) -> Self {
+        Self {
+            start: Instant::now(),
+            boot_start: boot_us(),
+            wall_ms: wall_ms(),
+            limits,
+            cancel,
+        }
+    }
+    pub fn elapsed(&self) -> u64 {
+        self.start.elapsed().as_micros() as u64
+    }
+    pub fn guard(&self) -> Result<()> {
+        if self.cancel.load(Ordering::SeqCst) {
+            return Err(Problem::new(
+                Status::Cancelled,
+                "Cancelled. No new work will start.",
+            ));
+        }
+        let elapsed = match (self.boot_start, boot_us()) {
+            (Some(start), Some(now)) if now >= start => (now - start).max(self.elapsed()),
+            (Some(_), _) => return Err(Problem::exhausted("The deadline clock changed.")),
+            _ => self
+                .elapsed()
+                .max(wall_ms().saturating_sub(self.wall_ms).saturating_mul(1000)),
+        };
+        if elapsed >= self.limits.seconds.saturating_mul(1_000_000) {
+            return Err(Problem::exhausted("Elapsed time reached the task ceiling."));
+        }
+        Ok(())
+    }
+    pub fn admit(&self) -> Result<()> {
+        self.guard()?;
+        if self.limits.memory_mib < MIN_MIB {
+            return Err(Problem::exhausted(format!(
+                "One isolated check reserves {RESERVED_MIB} MiB plus {MARGIN_MIB} MiB of headroom."
+            )));
+        }
+        let headroom = headroom_mib().ok_or_else(|| {
+            Problem::blocked(
+                "Host memory headroom is unknown. The runner is unavailable on this profile.",
+            )
+        })?;
+        if headroom < MIN_MIB {
+            return Err(Problem::exhausted(
+                "Insufficient available memory for an isolated check.",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn field(path: &str, key: &str) -> Option<u64> {
+    fs::read_to_string(path)
+        .ok()?
+        .lines()
+        .find(|line| line.starts_with(key))?
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
+}
+fn scalar(path: &str) -> Option<u64> {
+    fs::read_to_string(path).ok()?.trim().parse().ok()
+}
+pub fn headroom_mib() -> Option<u64> {
+    let mut available = field("/proc/meminfo", "MemAvailable:")? / 1024;
+    if let Some(max) = scalar("/sys/fs/cgroup/memory.max") {
+        available =
+            available.min(max.saturating_sub(scalar("/sys/fs/cgroup/memory.current")?) / 1_048_576);
+    }
+    Some(available)
+}
+fn controller_cpu() -> Option<u64> {
+    #[cfg(unix)]
+    {
+        let mut t = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: writes a single timespec to a valid stack variable.
+        if unsafe { libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut t) } == 0 {
+            return Some(t.tv_sec as u64 * 1_000_000 + t.tv_nsec as u64 / 1000);
+        }
+    }
+    None
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Memory {
+    pub controller_pss_peak_sample_kib: Option<u64>,
+    pub controller_vmhwm_estimate_kib: Option<u64>,
+    pub qemu_peak_rss_kib: Option<u64>,
+    pub guest_worker_peak_rss_kib: Option<u64>,
+    pub guest_limit_mib: u64,
+    pub emulator_address_limit_mib: u64,
+    pub reserved_mib: u64,
+    pub safety_margin_mib: u64,
+    pub host_available_start_mib: Option<u64>,
+    pub workload_cgroup_peak_kib: Option<u64>,
+    pub aggregate_enforced: bool,
+    pub notes: String,
+}
+fn biggest(a: Option<u64>, b: Option<u64>) -> Option<u64> {
+    a.max(b)
+}
+impl Memory {
+    pub fn new() -> Self {
+        Self {
+            controller_pss_peak_sample_kib: None,
+            controller_vmhwm_estimate_kib: None,
+            qemu_peak_rss_kib: None,
+            guest_worker_peak_rss_kib: None,
+            guest_limit_mib: GUEST_MIB,
+            emulator_address_limit_mib: 512,
+            reserved_mib: RESERVED_MIB,
+            safety_margin_mib: MARGIN_MIB,
+            host_available_start_mib: headroom_mib(),
+            workload_cgroup_peak_kib: None,
+            aggregate_enforced: false,
+            notes: concat!(
+                "Separate peaks. Guest pages are also in QEMU. ",
+                "No dedicated aggregate cgroup or Docker daemon attribution. ",
+                "Host memory is an admission budget."
+            )
+            .into(),
+        }
+    }
+    fn sample(&mut self, m: &Metrics) {
+        self.controller_pss_peak_sample_kib = biggest(
+            self.controller_pss_peak_sample_kib,
+            field("/proc/self/smaps_rollup", "Pss:"),
+        );
+        self.controller_vmhwm_estimate_kib = biggest(
+            self.controller_vmhwm_estimate_kib,
+            field("/proc/self/status", "VmHWM:"),
+        );
+        self.qemu_peak_rss_kib = biggest(self.qemu_peak_rss_kib, m.qemu_rss_kib);
+        self.guest_worker_peak_rss_kib = biggest(self.guest_worker_peak_rss_kib, m.worker_rss_kib);
+    }
+}
+
+#[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Metrics {
+    pub bytes_in: u64,
+    pub bytes_out: u64,
+    pub bytes_err: u64,
+    pub first_byte_us: Option<u64>,
+    pub qemu_elapsed_us: Option<u64>,
+    pub qemu_cpu_us: Option<u64>,
+    pub qemu_rss_kib: Option<u64>,
+    pub guest_uptime_at_driver_us: Option<u64>,
+    pub guest_driver_us: Option<u64>,
+    pub worker_rss_kib: Option<u64>,
+    pub command_exit: Option<i32>,
+    pub driver_exit: Option<i32>,
+    pub truncated: bool,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Span {
+    pub task: String,
+    pub seq: usize,
+    pub parents: Vec<usize>,
+    pub operation: String,
+    pub revision: String,
+    pub queue_us: u64,
+    pub start_us: u64,
+    pub finish_us: u64,
+    pub decision_gap_us: u64,
+    pub gap_class: String,
+    pub controller_cpu_us: Option<u64>,
+    pub metrics: Metrics,
+    pub outcome: String,
+    pub cache: String,
+    pub charge_microusd: u64,
+    pub memory_scope: String,
+}
+impl Span {
+    pub fn duration(&self) -> u64 {
+        self.finish_us.saturating_sub(self.start_us)
+    }
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Trace {
+    pub spans: Vec<Span>,
+    pub memory: Memory,
+    pub first_valid_candidate_us: Option<u64>,
+}
+pub struct Mark {
+    op: &'static str,
+    revision: String,
+    start: u64,
+    cpu: Option<u64>,
+}
+impl Trace {
+    pub fn new() -> Self {
+        Self {
+            spans: Vec::new(),
+            memory: Memory::new(),
+            first_valid_candidate_us: None,
+        }
+    }
+    pub fn start(&self, clock: &Clock, op: &'static str, revision: &str) -> Mark {
+        Mark {
+            op,
+            revision: revision.into(),
+            start: clock.elapsed(),
+            cpu: controller_cpu(),
+        }
+    }
+    pub fn finish(
+        &mut self,
+        clock: &Clock,
+        task: &str,
+        mark: Mark,
+        metrics: Metrics,
+        problem: Option<&Problem>,
+    ) {
+        let finish_us = clock.elapsed();
+        let cpu = controller_cpu()
+            .zip(mark.cpu)
+            .map(|(end, start)| end.saturating_sub(start));
+        let seq = self.spans.len() + 1;
+        let mut parents = Vec::with_capacity(1);
+        if seq > 1 {
+            parents.push(seq - 1)
+        }
+        let ready = self.spans.last().map(|s| s.finish_us).unwrap_or(0);
+        self.memory.sample(&metrics);
+        let memory_scope = if metrics.qemu_elapsed_us.is_some() {
+            "controller, QEMU and worker measured separately"
+        } else {
+            "controller"
+        };
+        self.spans.push(Span {
+            task: task.into(),
+            seq,
+            parents,
+            operation: mark.op.into(),
+            revision: mark.revision,
+            queue_us: ready,
+            start_us: mark.start,
+            finish_us,
+            decision_gap_us: mark.start.saturating_sub(ready),
+            gap_class: "controller".into(),
+            controller_cpu_us: cpu,
+            metrics,
+            outcome: problem
+                .map(|e| e.status.title())
+                .unwrap_or("complete")
+                .into(),
+            cache: "none".into(),
+            charge_microusd: 0,
+            memory_scope: memory_scope.into(),
+        });
+    }
+    pub fn longest(&self) -> Option<&Span> {
+        self.spans.iter().max_by_key(|s| s.duration())
+    }
+    pub fn validate(&self, task: &str, elapsed: u64) -> Result<()> {
+        let mut ready = 0;
+        for (i, s) in self.spans.iter().enumerate() {
+            if s.seq != i + 1
+                || s.task != task
+                || s.parents != if i == 0 { vec![] } else { vec![i] }
+                || s.queue_us != ready
+                || s.start_us < ready
+                || s.finish_us < s.start_us
+                || s.finish_us > elapsed
+                || s.decision_gap_us != s.start_us - ready
+                || s.charge_microusd != 0
+            {
+                return Err(Problem::recovery(
+                    "Inconsistent operation timing or sequence.",
+                ));
+            }
+            ready = s.finish_us;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cancellation_takes_priority() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let c = Clock::new(Limits::new(0, 0), stop.clone());
+        assert_eq!(c.admit().unwrap_err().status, Status::Exhausted);
+        stop.store(true, Ordering::SeqCst);
+        assert_eq!(c.admit().unwrap_err().status, Status::Cancelled);
+    }
+}

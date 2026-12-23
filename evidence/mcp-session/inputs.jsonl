@@ -1,0 +1,12 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"Codex","version":"active-session"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}
+{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"bolt_start","arguments":{"mode":"fix","goal":"Make catalog search insensitive to case, accents and surrounding whitespace. Preserve original product codes, active filtering, order and empty query behavior."}}}
+{"jsonrpc":"2.0","id":4,"method":"ping","params":{}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"bolt_inspect","arguments":{"path":"src/search.ts","start":1,"end":0,"query":""}}}
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"bolt_inspect","arguments":{"path":"src/terms.ts","start":1,"end":0,"query":""}}}
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"bolt_change","arguments":{"base":"r0","edits":[{"span":"s1","old":"query.toLowerCase()","new":"key(query.trim())"},{"span":"s2","old":"text.toLowerCase()","new":"text.normalize(\"NFD\").toLowerCase()"}]}}}
+{"jsonrpc":"2.0","id":8,"method":"ping","params":{}}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"bolt_inspect","arguments":{"path":"src/terms.ts","start":2,"end":4,"query":""}}}
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"bolt_change","arguments":{"base":"r1","edits":[{"span":"s3","old":"text.normalize(\"NFD\").toLowerCase()","new":"text.normalize(\"NFD\").replace(/\\p{M}+/gu, \"\").toLowerCase()"}]}}}
+{"jsonrpc":"2.0","id":11,"method":"ping","params":{}}

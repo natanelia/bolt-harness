@@ -1,0 +1,16 @@
+[
+  {
+    "path": "shop/pricing.py",
+    "bytes": 314,
+    "mode": 384,
+    "content": "ee98830da9534db8f4d2612eff136e797ff53247b7c519062c2f4cba5732a4b6",
+    "revision": "ab9ad47e8e85fe36231f68eb196817c9e1e880b64eb5589b7fc819030274c7f8"
+  },
+  {
+    "path": "shop/shipping.py",
+    "bytes": 134,
+    "mode": 384,
+    "content": "21b3c1ceca073794e636d105c57a26e473c7fd37b6332f089b415d4e24fe1f79",
+    "revision": "6040ea384362d5c4513c329bee5755119100d366cad5808df2d869cc3b527b41"
+  }
+]

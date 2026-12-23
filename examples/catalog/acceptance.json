@@ -1,0 +1,232 @@
+{
+  "kind": "function",
+  "entry": "src/search.ts",
+  "function": "search",
+  "cases": [
+    {
+      "name": "unaccented search",
+      "args": [
+        [
+          {
+            "sku": "K1",
+            "name": "Café noir",
+            "active": true
+          },
+          {
+            "sku": "K2",
+            "name": "Café latte",
+            "active": false
+          },
+          {
+            "sku": "K3",
+            "name": "Ice CAFE",
+            "active": true
+          },
+          {
+            "sku": "K4",
+            "name": "Oat milk",
+            "active": true
+          }
+        ],
+        "cafe"
+      ],
+      "before": [
+        "K3"
+      ],
+      "after": [
+        "K1",
+        "K3"
+      ]
+    },
+    {
+      "name": "mixed case and padding",
+      "args": [
+        [
+          {
+            "sku": "K1",
+            "name": "Café noir",
+            "active": true
+          },
+          {
+            "sku": "K2",
+            "name": "Café latte",
+            "active": false
+          },
+          {
+            "sku": "K3",
+            "name": "Ice CAFE",
+            "active": true
+          },
+          {
+            "sku": "K4",
+            "name": "Oat milk",
+            "active": true
+          }
+        ],
+        " CAFÉ "
+      ],
+      "before": [],
+      "after": [
+        "K1",
+        "K3"
+      ]
+    },
+    {
+      "name": "active item",
+      "args": [
+        [
+          {
+            "sku": "K1",
+            "name": "Café noir",
+            "active": true
+          },
+          {
+            "sku": "K2",
+            "name": "Café latte",
+            "active": false
+          },
+          {
+            "sku": "K3",
+            "name": "Ice CAFE",
+            "active": true
+          },
+          {
+            "sku": "K4",
+            "name": "Oat milk",
+            "active": true
+          }
+        ],
+        "mIlK"
+      ],
+      "before": [
+        "K4"
+      ],
+      "after": [
+        "K4"
+      ]
+    },
+    {
+      "name": "blank",
+      "args": [
+        [
+          {
+            "sku": "K1",
+            "name": "Café noir",
+            "active": true
+          },
+          {
+            "sku": "K2",
+            "name": "Café latte",
+            "active": false
+          },
+          {
+            "sku": "K3",
+            "name": "Ice CAFE",
+            "active": true
+          },
+          {
+            "sku": "K4",
+            "name": "Oat milk",
+            "active": true
+          }
+        ],
+        "  "
+      ],
+      "before": [],
+      "after": []
+    },
+    {
+      "name": "decomposed accent",
+      "args": [
+        [
+          {
+            "sku": "K1",
+            "name": "Café noir",
+            "active": true
+          },
+          {
+            "sku": "K2",
+            "name": "Café latte",
+            "active": false
+          },
+          {
+            "sku": "K3",
+            "name": "Ice CAFE",
+            "active": true
+          },
+          {
+            "sku": "K4",
+            "name": "Oat milk",
+            "active": true
+          }
+        ],
+        "Café"
+      ],
+      "before": [],
+      "after": [
+        "K1",
+        "K3"
+      ]
+    },
+    {
+      "name": "nothing matches",
+      "args": [
+        [
+          {
+            "sku": "K1",
+            "name": "Café noir",
+            "active": true
+          },
+          {
+            "sku": "K2",
+            "name": "Café latte",
+            "active": false
+          },
+          {
+            "sku": "K3",
+            "name": "Ice CAFE",
+            "active": true
+          },
+          {
+            "sku": "K4",
+            "name": "Oat milk",
+            "active": true
+          }
+        ],
+        "water"
+      ],
+      "before": [],
+      "after": []
+    },
+    {
+      "name": "empty term",
+      "args": [
+        [
+          {
+            "sku": "K1",
+            "name": "Café noir",
+            "active": true
+          },
+          {
+            "sku": "K2",
+            "name": "Café latte",
+            "active": false
+          },
+          {
+            "sku": "K3",
+            "name": "Ice CAFE",
+            "active": true
+          },
+          {
+            "sku": "K4",
+            "name": "Oat milk",
+            "active": true
+          }
+        ],
+        ""
+      ],
+      "before": [],
+      "after": []
+    }
+  ]
+}

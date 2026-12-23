@@ -1,0 +1,11 @@
+
+running 1 test
+Starting py • 9635e16eefb3610234b0a9c8b9569413
+py • two exact observations • Some(9484454) μs
+Starting js • 94eb78b9912c52704ba8b823c81c3b53
+js • two exact observations • Some(11460778) μs
+Starting ts • 66e891e5547d8c4749a17824f838d09b
+ts • two exact observations • Some(19537233) μs
+test guest::profile::multi_file_profiles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 45.46s
