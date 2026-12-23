@@ -1,0 +1,606 @@
+//! A fixed, offline Linux guest. Docker packages QEMU. No repository command
+//! or local language interpreter is ever a fallback. The only payload is a
+//! bounded file with a constant name and two typed fields plus a codec.
+use crate::checker::{Frozen, Language, Observation};
+use crate::problem::{Problem, Result, Status, valid_hex};
+use crate::runtime::{Clock, MAX_GUEST_S, Metrics};
+use serde::Serialize;
+use std::{fmt::Write as _, path::Path, time::Duration};
+
+pub const IMAGE: &str = match option_env!("BOLT_TRUSTED_GUEST") {
+    Some(id) => id,
+    None => "sha256:9b1f3d2ea432a9cddc5d8137ceb0ee40bcef2f93483fe8a37ea773f60e15a5fc",
+};
+pub const PROFILE: &str = "linux-amd64/qemu-tcg/1";
+const OUT_LIMIT: usize = 66 * 1024;
+const ERR_LIMIT: usize = 4096;
+const SETUP_S: u64 = 8;
+
+pub fn supported_host() -> bool {
+    cfg!(all(target_os = "linux", target_arch = "x86_64"))
+        && !std::fs::read_to_string("/proc/sys/kernel/osrelease")
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .contains("microsoft")
+}
+pub fn docker_path() -> Option<&'static str> {
+    if !supported_host() {
+        return None;
+    }
+    ["/usr/local/bin/docker", "/usr/bin/docker"]
+        .into_iter()
+        .find(|s| Path::new(s).is_file())
+}
+pub fn socket_present() -> bool {
+    supported_host() && Path::new("/var/run/docker.sock").exists()
+}
+
+fn append_newc(blob: &mut Vec<u8>, ino: usize, name: &str, content: &[u8]) {
+    let mut header = String::from("070701");
+    for field in [
+        ino,
+        0o100444,
+        0,
+        0,
+        1,
+        0,
+        content.len(),
+        0,
+        0,
+        0,
+        0,
+        name.len() + 1,
+        0,
+    ] {
+        write!(&mut header, "{field:08x}").unwrap();
+    }
+    blob.extend_from_slice(header.as_bytes());
+    blob.extend_from_slice(name.as_bytes());
+    blob.push(0);
+    blob.resize(blob.len().next_multiple_of(4), 0);
+    blob.extend_from_slice(content);
+    blob.resize(blob.len().next_multiple_of(4), 0);
+}
+
+fn input(language: Language, source: &str, contract: &Frozen) -> Result<Vec<u8>> {
+    #[derive(Serialize)]
+    struct Payload<'a> {
+        language: &'a str,
+        source: &'a str,
+        cases: &'a [crate::checker::Case],
+    }
+    let json = serde_json::to_vec(&Payload {
+        language: language.codec(),
+        source,
+        cases: &contract.cases,
+    })
+    .unwrap();
+    if json.len() > 16 * 1024 {
+        return Err(Problem::exhausted(
+            "The guest payload exceeds the sealed-input limit.",
+        ));
+    }
+    let mut body = Vec::with_capacity(json.len() + 1024);
+    append_newc(&mut body, 55555, "task.json", &json);
+    append_newc(&mut body, 0, "TRAILER!!!", &[]);
+    body.resize(body.len().next_multiple_of(512), 0);
+    Ok(body)
+}
+
+#[derive(Default)]
+struct Captured {
+    data: Vec<u8>,
+    bytes: u64,
+    first: Option<u64>,
+}
+impl Captured {
+    fn accept(&mut self, chunk: &[u8], limit: usize, at: u64) {
+        self.first.get_or_insert(at);
+        self.bytes += chunk.len() as u64;
+        let keep = limit.saturating_sub(self.data.len()).min(chunk.len());
+        self.data.extend_from_slice(&chunk[..keep]);
+    }
+    fn truncated(&self) -> bool {
+        self.bytes != self.data.len() as u64
+    }
+}
+
+struct Response {
+    out: Captured,
+    err: Captured,
+    code: Option<i32>,
+    sent: usize,
+}
+impl Response {
+    fn complete(&self) -> bool {
+        self.code == Some(0) && !self.out.truncated() && !self.err.truncated()
+    }
+}
+
+// All host processes on this path are the trusted local Docker CLI, with
+// fixed arguments. Pipe handling never waits for a newline or a renderer.
+#[cfg(target_os = "linux")]
+fn client(
+    args: &[&str],
+    body: &[u8],
+    clock: &Clock,
+    seconds: u64,
+    cleanup: bool,
+) -> Result<Response> {
+    use std::{
+        io::{ErrorKind, Read, Write},
+        os::fd::AsRawFd,
+        process::{Command, Stdio},
+        time::Instant,
+    };
+    if !cleanup {
+        clock.guard()?
+    }
+    let program =
+        docker_path().ok_or_else(|| Problem::blocked("The local Docker CLI is unavailable."))?;
+    let mut child = Command::new(program)
+        .env_clear()
+        .env("PATH", "/usr/local/bin:/usr/bin:/bin")
+        .env("LANG", "C")
+        .current_dir("/")
+        .args([
+            "--host=unix:///var/run/docker.sock",
+            "--config=/var/empty/bolt-no-credentials",
+        ])
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| Problem::io("Cannot start the trusted local Docker client", e))?;
+    let mut stdin = child.stdin.take();
+    let mut stdout = child.stdout.take().unwrap();
+    let mut stderr = child.stderr.take().unwrap();
+    let start = Instant::now();
+    let result = (|| {
+        let mut out = Captured::default();
+        let mut err = Captured::default();
+        let mut sent = 0;
+        let mut pipes = [
+            libc::pollfd {
+                fd: stdout.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            },
+            libc::pollfd {
+                fd: stderr.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            },
+            libc::pollfd {
+                fd: stdin.as_ref().unwrap().as_raw_fd(),
+                events: libc::POLLOUT,
+                revents: 0,
+            },
+        ];
+        for p in &pipes {
+            // SAFETY: these descriptors are the owned child pipes above.
+            if unsafe { libc::fcntl(p.fd, libc::F_SETFL, libc::O_NONBLOCK) } < 0 {
+                return Err(Problem::blocked(
+                    "Cannot enforce nonblocking pipe handling.",
+                ));
+            }
+        }
+        let mut buf = [0u8; 8192];
+        loop {
+            if !cleanup {
+                clock.guard()?
+            }
+            if start.elapsed() >= Duration::from_secs(seconds) {
+                return Err(Problem::exhausted(
+                    "The local guest operation exceeded its wall-time limit.",
+                ));
+            }
+            if sent == body.len() {
+                stdin.take();
+                pipes[2].fd = -1
+            }
+            if pipes[0].fd < 0
+                && pipes[1].fd < 0
+                && let Some(status) = child
+                    .try_wait()
+                    .map_err(|e| Problem::io("Cannot collect client status", e))?
+            {
+                return Ok(Response {
+                    out,
+                    err,
+                    code: status.code(),
+                    sent,
+                });
+            }
+            // SAFETY: poll receives the exact size of a live mutable array.
+            let ready = unsafe { libc::poll(pipes.as_mut_ptr(), pipes.len() as libc::nfds_t, 20) };
+            if ready < 0 {
+                let e = std::io::Error::last_os_error();
+                if e.kind() == ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(Problem::io("Pipe monitoring failed", e));
+            }
+            for (i, pipe) in pipes.iter_mut().enumerate() {
+                if pipe.fd < 0 || pipe.revents == 0 {
+                    continue;
+                }
+                let n = match i {
+                    0 => stdout.read(&mut buf),
+                    1 => stderr.read(&mut buf),
+                    _ => stdin.as_mut().unwrap().write(&body[sent..]),
+                };
+                match n {
+                    Ok(0) => pipe.fd = -1,
+                    Ok(n) => match i {
+                        0 => out.accept(&buf[..n], OUT_LIMIT, clock.elapsed()),
+                        1 => err.accept(&buf[..n], ERR_LIMIT, clock.elapsed()),
+                        _ => sent += n,
+                    },
+                    Err(e)
+                        if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) => {}
+                    Err(e) if i == 2 && e.kind() == ErrorKind::BrokenPipe => pipe.fd = -1,
+                    Err(e) => return Err(Problem::io("Guest transport failed", e)),
+                }
+            }
+        }
+    })();
+    if result.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    result
+}
+#[cfg(not(target_os = "linux"))]
+fn client(_: &[&str], _: &[u8], _: &Clock, _: u64, _: bool) -> Result<Response> {
+    Err(Problem::blocked("No validated guest runtime on this host."))
+}
+
+fn command(args: &[&str], clock: &Clock, cleanup: bool) -> Result<String> {
+    let r = client(args, &[], clock, SETUP_S, cleanup)?;
+    if !r.complete() {
+        return Err(Problem::blocked(
+            "Local runner request failed. Check the rootless Docker socket and the pinned guest image.",
+        ));
+    }
+    let text = String::from_utf8(r.out.data)
+        .map_err(|_| Problem::blocked("Unrecognized local runner response."))?;
+    Ok(text.trim().to_owned())
+}
+
+pub fn ready(clock: &Clock) -> Result<()> {
+    if !supported_host() {
+        return Err(Problem::blocked(
+            "This build enables execution only on the validated Linux x86-64 host profile. Read-only inspection remains available.",
+        ));
+    }
+    if !socket_present() || docker_path().is_none() {
+        return Err(Problem::blocked(
+            "Required rootless Docker socket or trusted CLI missing. There is no host fallback.",
+        ));
+    }
+    if !IMAGE
+        .strip_prefix("sha256:")
+        .is_some_and(|id| valid_hex(id, 64))
+    {
+        return Err(Problem::blocked(
+            "Invalid compile-time guest image identity.",
+        ));
+    }
+    let info = command(
+        &[
+            "info",
+            "--format",
+            "{{.OSType}} {{.Architecture}} {{range .SecurityOptions}}{{println .}}{{end}}",
+        ],
+        clock,
+        false,
+    )?;
+    if !info.starts_with("linux x86_64 ")
+        || !info.contains("name=rootless")
+        || !info.contains("name=seccomp")
+    {
+        return Err(Problem::blocked(
+            "The guest host requires a rootless Linux x86-64 daemon with seccomp.",
+        ));
+    }
+    let actual = command(
+        &[
+            "image",
+            "inspect",
+            "--format",
+            "{{.Id}} {{.Os}} {{.Architecture}} {{.Config.User}}",
+            IMAGE,
+        ],
+        clock,
+        false,
+    )?;
+    if actual != format!("{IMAGE} linux amd64 65534:65534") {
+        return Err(Problem::blocked(
+            "The guest image does not match the compiled profile.",
+        ));
+    }
+    Ok(())
+}
+
+fn list(label: &str, clock: &Clock) -> Result<String> {
+    command(
+        &[
+            "container",
+            "ls",
+            "--no-trunc",
+            "--all",
+            "--filter",
+            &format!("label=org.bolt.effect={label}"),
+            "--format",
+            "{{.ID}}",
+        ],
+        clock,
+        true,
+    )
+    .map_err(|_| {
+        Problem::recovery(
+            "The runner cannot confirm guest teardown. Preserve this task for reconciliation.",
+        )
+    })
+}
+fn settle(effect: &str, id: &str, clock: &Clock) -> Result<()> {
+    let found = list(effect, clock)?;
+    if found.is_empty() {
+        return Ok(());
+    }
+    if found != id || !valid_hex(id, 64) {
+        return Err(Problem::recovery(
+            "Guest identity conflict. No container was removed.",
+        ));
+    }
+    // Only remove the exact container ID returned by our own create call.
+    let _ = command(&["container", "rm", "--force", id], clock, true);
+    if !list(effect, clock)?.is_empty() {
+        return Err(Problem::recovery(
+            "The guest has not stopped. No further execution is allowed.",
+        ));
+    }
+    Ok(())
+}
+
+fn numbers(s: &str, prefix: &str) -> Option<[u64; 3]> {
+    let mut fields = s.strip_prefix(prefix)?.split(' ');
+    let mut ret = [0; 3];
+    for v in &mut ret {
+        *v = fields.next()?.parse().ok()?;
+    }
+    (fields.next().is_none()).then_some(ret)
+}
+
+fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<Vec<Observation>> {
+    m.bytes_in = response.sent as u64;
+    m.bytes_out = response.out.bytes;
+    m.bytes_err = response.err.bytes;
+    m.command_exit = response.code;
+    m.first_byte_us = response.out.first;
+    m.truncated = response.out.truncated() || response.err.truncated();
+    let missing = || {
+        Problem::partial(
+            "The observation stream is incomplete or invalid. No result was certified.",
+        )
+    };
+    if !response.complete() || response.sent != expected_sent {
+        return Err(missing());
+    }
+    let meters = std::str::from_utf8(&response.err.data).map_err(|_| missing())?;
+    let [elapsed, cpu, rss] =
+        numbers(meters.strip_suffix('\n').ok_or_else(missing)?, "BOLT/M ").ok_or_else(missing)?;
+    m.qemu_elapsed_us = Some(elapsed);
+    m.qemu_cpu_us = Some(cpu);
+    m.qemu_rss_kib = Some(rss);
+    let raw = std::str::from_utf8(&response.out.data).map_err(|_| missing())?;
+    if !raw.ends_with('\n') {
+        return Err(missing());
+    }
+    let mut lines = raw.lines();
+    if lines.next() != Some("") {
+        return Err(missing());
+    }
+    let metrics = lines.next().ok_or_else(missing)?;
+    if matches!(metrics, "BOLT/1 ERROR wall" | "BOLT/1 ERROR output-limit") {
+        return Err(Problem::exhausted(
+            "The guest exceeded an execution or output limit.",
+        ));
+    }
+    if metrics.starts_with("BOLT/1 EXIT ") {
+        return Err(Problem::partial(
+            "The isolated driver exited before producing results. A startup error cannot demonstrate a fix.",
+        ));
+    }
+    if metrics.starts_with("BOLT/1 ERROR ") {
+        return Err(Problem::blocked(
+            "The isolated supervisor could not establish a valid run.",
+        ));
+    }
+    let [boot, driver, worker] = numbers(metrics, "BOLT/1 METRICS ").ok_or_else(missing)?;
+    m.guest_uptime_at_driver_us = Some(boot);
+    m.guest_driver_us = Some(driver);
+    m.worker_rss_kib = Some(worker);
+    let count: usize = lines
+        .next()
+        .and_then(|l| l.strip_prefix("BOLT/1 OK "))
+        .and_then(|n| n.parse().ok())
+        .ok_or_else(missing)?;
+    let json = lines.next().ok_or_else(missing)?;
+    if count != json.len()
+        || count > 65536
+        || lines.next() != Some("BOLT/1 END")
+        || lines.next().is_some()
+    {
+        return Err(missing());
+    }
+    serde_json::from_str(json).map_err(|_| missing())
+}
+
+/// Callers must sync the effect intent before entry and store settlement
+/// before dispatching a subsequent guest.
+pub fn run(
+    effect: &str,
+    language: Language,
+    source: &str,
+    frozen: &Frozen,
+    clock: &Clock,
+    m: &mut Metrics,
+) -> Result<Vec<Observation>> {
+    if !valid_hex(effect, 32) || frozen.runner != IMAGE {
+        return Err(Problem::blocked("Invalid effect binding."));
+    }
+    let body = input(language, source, frozen)?;
+    clock.admit()?;
+    let name = format!("bh-{effect}");
+    let label = format!("org.bolt.effect={effect}");
+    let created = command(
+        &[
+            "container",
+            "create",
+            "--rm",
+            "--pull=never",
+            "--name",
+            &name,
+            "--label",
+            &label,
+            "--network",
+            "none",
+            "--read-only",
+            "--user",
+            "65534:65534",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--log-driver",
+            "none",
+            "--ulimit",
+            "nofile=128:128",
+            "--ulimit",
+            "core=0:0",
+            "-i",
+            IMAGE,
+            language.runtime(),
+        ],
+        clock,
+        false,
+    );
+    let id = match created {
+        Ok(id) if valid_hex(&id, 64) => id,
+        Err(e) if e.status == Status::Blocked && list(effect, clock)?.is_empty() => return Err(e),
+        _ => {
+            return Err(Problem::recovery(
+                "Guest creation was not acknowledged. The task must be reconciled.",
+            ));
+        }
+    };
+    let result = client(
+        &["container", "start", "--attach", "--interactive", &id],
+        &body,
+        clock,
+        MAX_GUEST_S,
+        false,
+    );
+    settle(effect, &id, clock)?;
+    let rows = decode(result?, body.len(), m)?;
+    clock.guard()?;
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{checker::Phase, runtime::Limits};
+    #[test]
+    fn only_complete_frames_are_decoded() {
+        let response = |s: &str| {
+            let mut out = Captured::default();
+            let mut err = Captured::default();
+            for piece in s.as_bytes().chunks(3) {
+                out.accept(piece, OUT_LIMIT, 3)
+            }
+            err.accept(b"BOLT/M 100 82 4\n", ERR_LIMIT, 8);
+            Response {
+                out,
+                err,
+                code: Some(0),
+                sent: 512,
+            }
+        };
+        let full = "\r\nBOLT/1 METRICS 10 40 5\r\nBOLT/1 OK 2\r\n[]\r\nBOLT/1 END\r\n";
+        assert!(decode(response(full), 512, &mut Metrics::default()).is_ok());
+        for i in 0..full.len() {
+            assert!(decode(response(&full[..i]), 512, &mut Metrics::default()).is_err());
+        }
+        assert!(
+            decode(
+                response(&full.replace("OK 2", "OK 1")),
+                512,
+                &mut Metrics::default()
+            )
+            .is_err()
+        );
+        assert!(
+            decode(
+                response(&format!("{full}{full}")),
+                512,
+                &mut Metrics::default()
+            )
+            .is_err()
+        );
+        assert!(decode(response(full), 511, &mut Metrics::default()).is_err());
+    }
+    #[test]
+    fn stream_stays_bounded() {
+        let mut c = Captured::default();
+        let chunk = [b'A'; 65536];
+        for _ in 0..8000 {
+            c.accept(&chunk, OUT_LIMIT, 0)
+        }
+        assert!(c.truncated());
+        assert_eq!(c.bytes, 500 * 1024 * 1024);
+        assert_eq!(c.data.len(), OUT_LIMIT);
+    }
+    #[test]
+    fn payload_contains_no_oracle_or_executable_path() {
+        let f = Frozen::new(IMAGE);
+        let blob = input(Language::Python, Language::Python.source(), &f).unwrap();
+        assert_eq!(blob.len() % 512, 0);
+        let s = String::from_utf8(blob).unwrap();
+        assert_eq!(s.matches("task.json").count(), 1);
+        assert!(!s.contains("expected"));
+        assert!(!s.contains("verdict"));
+    }
+    #[test]
+    #[ignore = "requires the offline rootless QEMU profile"]
+    fn live_probe() {
+        let f = Frozen::new(IMAGE);
+        let language = Language::Python;
+        let clock = Clock::new(Limits::new(90, 1024), Default::default());
+        ready(&clock).unwrap();
+        let mut metrics = Metrics::default();
+        let mut id = [0; 16];
+        getrandom::fill(&mut id).unwrap();
+        let rows = run(
+            &hex::encode(id),
+            language,
+            language.source(),
+            &f,
+            &clock,
+            &mut metrics,
+        )
+        .unwrap();
+        let grade = f.grade(Phase::Baseline, "synthetic", rows).unwrap();
+        eprintln!(
+            "reproduced={} inventory={} measurements={metrics:?}",
+            grade.reproduced,
+            grade.rows.len()
+        );
+        assert!(grade.reproduced);
+    }
+}

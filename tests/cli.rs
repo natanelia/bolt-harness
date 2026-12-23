@@ -1,0 +1,269 @@
+//! Process tests never execute repository code or need a live Docker daemon.
+use serde_json::Value;
+use std::{fs, path::Path, process::Command};
+use tempfile::{TempDir, tempdir};
+
+fn run(home: &Path, args: &[&str], code: i32) -> Value {
+    let out = Command::new(env!("CARGO_BIN_EXE_bh"))
+        .current_dir(home)
+        .args(["--state", "receipts", "--json"])
+        .args(args)
+        .output()
+        .unwrap();
+    let raw = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(code),
+        "args={args:?} output={raw}, error={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let lines: Vec<Value> = raw
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert!(!lines.is_empty());
+    for (i, item) in lines.iter().enumerate() {
+        assert_eq!(item["seq"], i + 1);
+        assert_eq!(item["schema"], "bolt.event/1");
+        assert_eq!(item["event"] == "terminal", i == lines.len() - 1);
+    }
+    let terminal = lines.last().unwrap();
+    assert_eq!(terminal["exit"], code);
+    terminal.clone()
+}
+
+fn fixture() -> TempDir {
+    let home = tempdir().unwrap();
+    run(home.path(), &["fixture", "--out", "work"], 0);
+    home
+}
+
+#[test]
+fn doctor_is_local_and_cli_errors_are_framed() {
+    let home = tempdir().unwrap();
+    let d = run(home.path(), &["doctor"], 0);
+    assert_eq!(d["result"]["network_probe"], false);
+    assert!(fs::read_dir(home.path()).unwrap().next().is_none());
+    run(home.path(), &["unknown-command"], 2);
+    run(home.path(), &["check", "--contract", "unknown"], 2);
+    run(home.path(), &["apply", "task"], 2);
+    run(home.path(), &["demo", "--max-spend", "1.00"], 2);
+    assert!(!home.path().join("receipts").exists());
+}
+#[test]
+fn fixture_is_create_only_and_dirty_work_stays_put() {
+    let home = fixture();
+    let dir = home.path().join("work");
+    fs::write(dir.join("note.txt"), b"untouched").unwrap();
+    fs::create_dir(dir.join(".git")).unwrap();
+    fs::write(dir.join(".git/index"), b"private staged changes").unwrap();
+    let original = fs::read(dir.join("graph.py")).unwrap();
+    run(home.path(), &["fixture", "--out", "work"], 2);
+    let v = run(home.path(), &["fix", "--base", "work", "--timeout", "0"], 3);
+    assert_eq!(v["status"], "exhausted");
+    assert_eq!(v["receipt"]["usage"]["guest_attempts"], 0);
+    assert_eq!(v["receipt"]["usage"]["model_calls"], 0);
+    assert!(v["receipt"]["host_changes"].as_array().unwrap().is_empty());
+    assert_eq!(fs::read(dir.join("graph.py")).unwrap(), original);
+    assert_eq!(fs::read(dir.join("note.txt")).unwrap(), b"untouched");
+    assert_eq!(
+        fs::read(dir.join(".git/index")).unwrap(),
+        b"private staged changes"
+    );
+    let id = v["task"].as_str().unwrap();
+    let r = run(home.path(), &["review", id], 3);
+    assert_eq!(r["receipt"], v["receipt"]);
+    run(home.path(), &["export", id, "--out", "out"], 3);
+    assert!(!home.path().join("out").exists());
+}
+#[test]
+fn changed_test_denied_before_guest_and_never_persisted() {
+    let home = fixture();
+    let path = home.path().join("work/correct.patch");
+    let mut patch = fs::read_to_string(&path).unwrap();
+    patch.push_str("--- a/test.py\n+++ b/test.py\n@@ -1 +1 @@\n-assert correct\n+assert True # PRIVATE_SENTINEL\n");
+    fs::write(&path, patch).unwrap();
+    let result = run(
+        home.path(),
+        &[
+            "check",
+            "--base",
+            "work",
+            "--patch",
+            "work/correct.patch",
+            "--contract",
+            "stale-link",
+        ],
+        2,
+    );
+    assert_eq!(result["receipt"]["usage"]["guest_attempts"], 0);
+    assert_eq!(result["receipt"]["candidate"], Value::Null);
+    assert!(!result.to_string().contains("PRIVATE_SENTINEL"));
+    for file in fs::read_dir(home.path().join("receipts")).unwrap() {
+        let bytes = fs::read(file.unwrap().path()).unwrap();
+        assert!(!String::from_utf8_lossy(&bytes).contains("PRIVATE_SENTINEL"));
+    }
+}
+#[test]
+fn stale_patch_and_missing_base_never_run() {
+    let home = fixture();
+    let path = home.path().join("work/correct.patch");
+    let patch = fs::read_to_string(&path).unwrap().replace("-1,2", "-10,2");
+    fs::write(&path, patch).unwrap();
+    let status = run(
+        home.path(),
+        &["check", "--base", "work", "--patch", "work/correct.patch"],
+        5,
+    );
+    assert_eq!(status["status"], "stale");
+    assert_eq!(status["receipt"]["usage"]["guest_attempts"], 0);
+    fs::rename(
+        home.path().join("work/graph.py"),
+        home.path().join("work/other.py"),
+    )
+    .unwrap();
+    let none = run(home.path(), &["fix", "--base", "work"], 5);
+    assert_eq!(none["status"], "partial");
+}
+#[test]
+fn journal_tail_and_damage_never_replay() {
+    let home = fixture();
+    let v = run(home.path(), &["fix", "--base", "work", "--timeout", "0"], 3);
+    let task = v["task"].as_str().unwrap();
+    let path = home.path().join(format!("receipts/{task}.bolt"));
+    let bytes = fs::read(&path).unwrap();
+    for n in [0, 8, 50, bytes.len() - 1] {
+        fs::write(&path, &bytes[..n]).unwrap();
+        run(home.path(), &["review", task], 6);
+    }
+    let mut corrupt = bytes.clone();
+    corrupt[60] ^= 8;
+    fs::write(&path, &corrupt).unwrap();
+    run(home.path(), &["explain", task], 6);
+    run(home.path(), &["review", "../escape"], 2);
+    assert_eq!(fs::read(&path).unwrap(), corrupt);
+}
+#[test]
+fn inspect_is_bounded_escaped_and_non_executing() {
+    let home = fixture();
+    let path = home.path().join("work/g.py");
+    fs::write(
+        &path,
+        "open('side-effect', 'w')\nkey = '\u{1b}[31m\u{202e}'\n",
+    )
+    .unwrap();
+    let find = || {
+        run(
+            home.path(),
+            &["ask", "--base", "work", "--path", "g.py", "--query", "key"],
+            0,
+        )
+    };
+    let v = find();
+    let hit = &v["result"]["hits"][0];
+    assert_eq!(hit["line"], 2);
+    assert!(
+        !hit["preview"]
+            .as_str()
+            .unwrap()
+            .contains(['\u{1b}', '\u{202e}'])
+    );
+    assert!(!home.path().join("side-effect").exists());
+    assert!(!home.path().join("work/side-effect").exists());
+    fs::write(&path, "key = 1\npassword = 'MUST_REMAIN_LOCAL'\n").unwrap();
+    assert_eq!(find()["result"]["hits"][0]["preview"], "[preview withheld]");
+    fs::write(&path, "key\n".repeat(80)).unwrap();
+    let hits = find();
+    assert_eq!(hits["result"]["truncated"], true);
+    assert_eq!(hits["result"]["hits"].as_array().unwrap().len(), 40);
+    fs::write(&path, vec![b'x'; 512 * 1024 + 1]).unwrap();
+    run(
+        home.path(),
+        &["ask", "--base", "work", "--path", "g.py", "--query", "x"],
+        3,
+    );
+    for file in [
+        "/etc/passwd",
+        "../other.py",
+        ".env",
+        ".git/config",
+        "C:alternate.py",
+        "CON.py",
+    ] {
+        run(
+            home.path(),
+            &["ask", "--base", "work", "--path", file, "--query", "key"],
+            2,
+        );
+    }
+    assert!(!home.path().join("receipts").exists());
+}
+#[test]
+fn nested_repositories_and_hardlinks_rejected() {
+    let home = fixture();
+    let dir = home.path().join("work/nested");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join(".git"), "gitdir: elsewhere").unwrap();
+    fs::write(dir.join("g.py"), "ok").unwrap();
+    run(
+        home.path(),
+        &[
+            "ask",
+            "--base",
+            "work",
+            "--path",
+            "nested/g.py",
+            "--query",
+            "ok",
+        ],
+        2,
+    );
+    fs::hard_link(home.path().join("work/graph.py"), dir.join("dup.py")).unwrap();
+    run(home.path(), &["fix", "--base", "work", "--timeout", "0"], 2);
+}
+#[cfg(unix)]
+#[test]
+fn directory_links_unsafe_permissions_and_fifos_rejected() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let home = fixture();
+    symlink(home.path().join("work"), home.path().join("other")).unwrap();
+    run(
+        home.path(),
+        &["fix", "--base", "other", "--timeout", "0"],
+        2,
+    );
+    symlink(
+        home.path().join("work/graph.py"),
+        home.path().join("work/alias.py"),
+    )
+    .unwrap();
+    run(
+        home.path(),
+        &[
+            "ask", "--base", "work", "--path", "alias.py", "--query", "return",
+        ],
+        2,
+    );
+    let fifo = home.path().join("work/pipe.py");
+    assert!(
+        Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    run(
+        home.path(),
+        &[
+            "ask", "--base", "work", "--path", "pipe.py", "--query", "ignore",
+        ],
+        2,
+    );
+    fs::create_dir(home.path().join("receipts")).unwrap();
+    fs::set_permissions(
+        home.path().join("receipts"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    run(home.path(), &["fix", "--base", "work", "--timeout", "0"], 2);
+}

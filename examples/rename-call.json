@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "operation": "go.rename-call",
-  "paths": ["**/*.go"],
-  "import": "strings",
-  "from": "ToLower",
-  "to": "ToUpper",
-  "expect": 2
-}

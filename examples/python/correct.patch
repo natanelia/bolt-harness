@@ -1,0 +1,6 @@
+--- a/graph.py
++++ b/graph.py
+@@ -1,2 +1,2 @@
+ def remove_links(links, gone):
+-    return [(src, dst) for src, dst in links if src not in gone]
++    return [(src, dst) for src, dst in links if src not in gone and dst not in gone]
