@@ -11,6 +11,8 @@ cargo build --release --locked --offline
 python3 scripts/check_host.py ./target/release/bh
 ```
 
+The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.4 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [performance report](OPTIMIZATION.md) covers the preview build.
+
 For a Windows PowerShell session with an installed Rust toolchain and C++ build tools, use the native executable name.
 
 ```powershell
@@ -28,21 +30,35 @@ The self-test uses a temporary directory, a synthetic TypeScript file with CRLF 
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --locked --offline --all-targets -- -D warnings
+cargo clippy --locked --offline --all-targets --all-features -- -D warnings
 cargo test --locked --offline
+cargo test --locked --offline --features checkpoint
 ```
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
+
+The [paired trial audit](../scripts/check_performance.py) and its negative controls use only the bundled evidence. Run `python3 scripts/check_performance.py` and `python3 scripts/test_performance.py`. The second command damages copies in memory to check whether the audit rejects lost trials, stale identities, skipped cases and misreported timings.
 
 The recorded Rust suite ran on Linux. The provider integration tests substitute a local CLI peer. They cover quota provenance, refusal, interrupted responses, unexpected tools, sign-in revocation and ambiguous completion. No subscription credentials are used for those tests. The [formal checks](../formal/README.md) use `tla-ts` with an optional second run on TLC.
 
 One ignored integration test requires a [working Linux guest profile](RUNNER.md). With the packaged image installed, run it separately.
 
 ```sh
-cargo test --locked --offline --bin bh -- --ignored --nocapture guest::profile::multi_file_profiles
+cargo test --locked --offline --features checkpoint --bin bh -- --ignored --nocapture guest::profile::multi_file_profiles
 ```
 
-This starts three offline VMs to check local imports. Use a quiet host. Concurrent compiler or emulation workloads can consume the time needed for a guest to finish. Preserve failed runs and classify timeouts separately from failed assertions.
+For the default guest omit `--features checkpoint`. This starts three offline VMs to check local imports. Use a quiet host. Concurrent compiler or emulation workloads can consume the time needed for a guest to finish. Preserve failed runs and classify timeouts separately from failed assertions.
+
+To exercise the preview's input parser independently on Linux, use a fresh output path. Its fixtures include oversized records, malformed paths, unsupported metadata and a simulated write failure.
+
+```sh
+cc -std=c11 -O1 -g -fno-omit-frame-pointer -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-sanitize-recover=all tests/archive.c -o archive-test
+./archive-test
+python3 scripts/check_checkpoint.py ./target/release/bh --out guest-probes.json
+```
+
+Only the last command needs the matching execution profile. It runs six offline VMs on synthetic inputs. The negative controls require a broken neighbor to fail and an unexpected baseline to stop the task. It also compares two random samples without writing their bytes to the report. These checks do not certify isolation or random number quality.
 
 ### Measure a local turn
 
@@ -61,6 +77,8 @@ sh scripts/build-linux.sh
 ./target/release/bh doctor --live
 ```
 
+For a separate local checkpoint build use `sh scripts/build-linux.sh --checkpoint`. That build boots two input-free VMs with networking disabled. It saves a distinct state for Python and for Node. Its image ID can change on every build. To test that image include `--features checkpoint` in the test compilation too.
+
 The script embeds the locally built image ID in that Rust build. For the ignored integration test against the same locally built image, set the printed image ID for the test compilation.
 
 ```sh
@@ -72,7 +90,7 @@ A different image or controller changes the checker ID. Old receipts remain hist
 
 ## Reproduce the cross-build
 
-A Git checkout is required by the build and packaging scripts. The source zip can be built directly with Cargo. For a new release, freeze reviewed inputs in a local Git commit. Install the Rust standard libraries for all six targets, cargo-zigbuild 0.25.1 and Zig 0.14.1. The captured [build records](../evidence/platforms/builds.jsonl) contain exact targets, tools, lengths, digests and structural checks.
+A Git checkout is required by the build and packaging scripts. The source zip can be built directly with Cargo. For a new release, freeze reviewed inputs in a local Git commit. Install the Rust standard libraries for all six targets, cargo-zigbuild 0.25.1 and Zig 0.14.1. The [original release](../evidence/platforms/builds.jsonl) and [checkpoint preview](../evidence/optimization/platforms/builds.jsonl) have separate build records with targets, tools, lengths, digests and structural checks.
 
 ```sh
 rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
@@ -82,6 +100,8 @@ cargo fetch --locked
 python3 scripts/build_matrix.py --out /absolute/new-capture
 ```
 
+For the preview, add `--checkpoint` to both `build_matrix.py` and `package.py`. A new preview capture needs its own directory. Store the reviewed preview reports under `evidence/optimization/platforms/`. The archive names include `-preview`.
+
 The process reads tracked build inputs directly from the named Git revision into a fresh directory, clears any guest image override and runs Cargo offline. Select one lane with `--target linux-x86_64`, for example. The platform metadata check parses Linux ELF headers, Windows PE imports and macOS Mach-O slices, load commands and ARM64 ad-hoc page digests. The universal archive combines both unmodified macOS slices on 16 KiB boundaries.
 
 The macOS build used Zig's bundled definitions without a native Apple SDK. It emitted a missing-SDK warning. Test natively with the Apple toolchain before distributing or signing. The Windows artifacts use the GNU and GNU LLVM targets. Wine smoke tests cannot verify a real Windows console, ACLs, native authentication or system integration.
@@ -90,7 +110,7 @@ The macOS build used Zig's bundled definitions without a native Apple SDK. It em
 
 `scripts/smoke.sh` is the portable protocol test used inside a fresh directory with a `bh` shell function bound to the exact target executable. `scripts/compat.py` uses the three specific local offline test images recorded in the reports. The carriers are development fixtures and are separate from the product guest. Their IDs are host-local and are not published or fetched by these scripts. Use the native Python self-test on a new machine.
 
-The packaging script checks current tracked sources against the frozen capture, validates executable metadata, matches each runtime smoke report against the binary digest and includes toolchain and dependency notices. It expects the corresponding `builds.jsonl` and `<platform>.txt` reports under `evidence/platforms` in the committed source. Use a fresh destination. The optional guest input is the gzip-compressed output of saving the exact untagged image ID using `docker image save`.
+The packaging script checks current tracked sources against the frozen capture, validates executable metadata, matches each runtime smoke report against the binary digest and includes toolchain and dependency notices. For a standard build it expects the corresponding `builds.jsonl` and `<platform>.txt` reports under `evidence/platforms` in the committed source. Use a fresh destination. The optional guest input is the gzip-compressed output of saving the exact untagged image ID using `docker image save`.
 
 ```sh
 python3 scripts/package.py --capture /absolute/new-capture \

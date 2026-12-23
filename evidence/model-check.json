@@ -254,11 +254,14 @@
         "release/python-fix.jsonl",
         "release/python-recheck.jsonl",
         "release/js-check.jsonl",
-        "release/ts-check.jsonl"
+        "release/ts-check.jsonl",
+        "optimization/harness-ask.jsonl",
+        "optimization/syncs/control.jsonl",
+        "optimization/syncs/candidate.jsonl"
       ],
-      "generated": 169,
-      "projection": "5a05f6a9996555db68cd00ca303620fa444a6ac36d14794399523814a73bdb31",
-      "states": 143
+      "generated": 229,
+      "projection": "685dd3a0771e08bd8bdd79e6fe37c23451dea8a712b8189d6a15b1c9c40eb7fb",
+      "states": 198
     },
     "version": "0.0.24"
   },
@@ -517,11 +520,14 @@
         "release/python-fix.jsonl",
         "release/python-recheck.jsonl",
         "release/js-check.jsonl",
-        "release/ts-check.jsonl"
+        "release/ts-check.jsonl",
+        "optimization/harness-ask.jsonl",
+        "optimization/syncs/control.jsonl",
+        "optimization/syncs/candidate.jsonl"
       ],
-      "generated": 169,
-      "projection": "5a05f6a9996555db68cd00ca303620fa444a6ac36d14794399523814a73bdb31",
-      "states": 143
+      "generated": 229,
+      "projection": "685dd3a0771e08bd8bdd79e6fe37c23451dea8a712b8189d6a15b1c9c40eb7fb",
+      "states": 198
     },
     "version": "1.8.0"
   }

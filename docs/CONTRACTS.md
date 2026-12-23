@@ -112,4 +112,6 @@ State is under `$XDG_STATE_HOME/bolt-harness` or `~/.local/state/bolt-harness` o
 
 Journals retain private patches, path identities, frozen cases, check observations, answer text, timing and effect records. The controller retains a goal digest in the journal. Attached clients and providers can have independent histories. Logs, receipts and exported patches may contain sensitive material. Credential-pattern screening is fallible. Review every export before sharing. Freshness expires after seven days. There is no automatic purge, encryption at rest or remote deletion. Keep any evidence needed for unresolved work.
 
+A successful exact-text observation is written immediately. Its digest shares the next sync with an intent, private revision or prepared receipt. A power loss before that sync may discard the provisional observation. Failed checks and guest results have their own sync. The controller syncs an external intent before dispatch and a complete delivery before reporting success. Missing or corrupt frames cannot restore a verified patch.
+
 The local journal is bounded, chained and checked for accidental corruption. It does not authenticate the operating-system user against another process with the same rights. Bolt withholds incomplete deliveries and never restarts arbitrary commands from the journal.

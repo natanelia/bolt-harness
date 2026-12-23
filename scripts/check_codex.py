@@ -69,7 +69,7 @@ class Peer:
         return data["events"]
 
 
-def exercise(peer, base):
+def exercise(peer, base, sample=None):
     peer.rpc("initialize", clientInfo={"name":"bolt_local_test", "version":"1.0.0"},
              capabilities={"experimentalApi":True})
     peer.send({"jsonrpc":"2.0","method":"initialized"})
@@ -78,13 +78,23 @@ def exercise(peer, base):
     tools = sorted(entry["tools"])
     required = ["bolt_change", "bolt_discover", "bolt_finish", "bolt_inspect", "bolt_run", "bolt_start"]
     require(tools == required, "Unexpected Bolt tool inventory")
-    print("Codex discovered all six Bolt MCP tools.", flush=True)
+    if sample is None:
+        print("Codex discovered all six Bolt MCP tools.", flush=True)
+    else:
+        sample["discovered_ns"] = time.monotonic_ns()
     session = peer.rpc("thread/start", cwd=str(base), ephemeral=True, sandbox="read-only", approvalPolicy="never")
     thread = session["thread"]["id"]
+    if sample is not None:
+        sample["ready_ns"] = time.monotonic_ns()
+        sample["roundtrips_us"] = []
     calls = []
 
     def call(name, **args):
+        sent = time.monotonic_ns()
         events = peer.tool(thread,name,**args)
+        if sample is not None:
+            sample["finish_ns"] = time.monotonic_ns()
+            sample["roundtrips_us"].append((sample["finish_ns"]-sent)//1000)
         calls.append((name,events))
         return events
 
@@ -103,6 +113,25 @@ def exercise(peer, base):
     require(receipt["usage"]["decisions"]==3 and receipt["usage"]["edits"]==2
             and receipt["usage"]["checks"]==3 and receipt["usage"]["codex_invocations"]==0
             and not receipt["host_changes"] and not receipt["unresolved_effects"],"Unexpected effects")
+    observations = [e["data"] for _,batch in calls for e in batch if e.get("operation") == "evidence"]
+    require([x["failures"] for x in observations] == [[],["unit"],[]]
+            and all(not x["skips"] and x["total"] == 3 for x in observations)
+            and observations[-1] == receipt["after"] and observations[0] == receipt["before"]
+            and not receipt["usage"]["api_key_calls"], "Changed or missing evidence")
+    if sample is not None:
+        sample["observable"] = [x["observed_digest"] for x in observations]
+        sample["receipt"] = receipt
+        # Read the client counter after the terminal event. It describes one
+        # process, excluding Bolt and other descendants. It can be unavailable.
+        sample["client_hwm_kib"] = None
+        if os.name == "posix" and Path("/proc/self/status").exists():
+            try:
+                fields = Path(f"/proc/{peer.p.pid}/status").read_text().splitlines()
+                marked = next((line for line in fields if line.startswith("VmHWM:")), None)
+                if marked and marked.split()[-1] == "kB":
+                    sample["client_hwm_kib"] = int(marked.split()[1])
+            except (OSError, ValueError):
+                pass
     return {"schema":"bolt.codex-client/1","tools":tools, "sequence":[name for name,_ in calls],
             "provider":"session","inference_requested":False,"credentials_supplied":False,
             "task_status":receipt["status"],"case_count":receipt["after"]["total"],
@@ -111,14 +140,8 @@ def exercise(peer, base):
             "checkout_changed":False,"checker":receipt["checker"]}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary",type=Path,help="Trusted path to bh")
-    parser.add_argument("--codex",type=Path,default=shutil.which("codex"),help="Trusted path to the native Codex CLI")
-    parser.add_argument("--out",type=Path)
-    args = parser.parse_args()
-    require(args.codex, "Codex is unavailable")
-    exe, binary = Path(args.codex).resolve(strict=True), args.binary.resolve(strict=True)
+def probe(exe, binary, sample=None):
+    """Start a private, disposable client. No method to initiate inference is permitted."""
     with tempfile.TemporaryDirectory(prefix="bolt-codex-") as tmp:
         base = Path(tmp).resolve()
         project = base/"code"
@@ -142,9 +165,11 @@ def main():
         cmd = [exe,"--no-daemon","app-server","--stdio","-c",server,"-c","analytics.enabled=false",
                "-c","feedback.enabled=false","--disable","apps","--disable","plugins","--disable","hooks",
                "--disable","multi_agent","--enable","skip_host_skill_discovery"]
+        if sample is not None:
+            sample["start_ns"] = time.monotonic_ns()
         p = subprocess.Popen(cmd,cwd=base,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
         try:
-            report = exercise(Peer(p),base)
+            report = exercise(Peer(p),base,sample)
         finally:
             p.stdin.close()
             try:
@@ -152,9 +177,24 @@ def main():
             except subprocess.TimeoutExpired:
                 p.kill()
                 p.wait()
+        if sample is not None:
+            sample["exit_ns"] = time.monotonic_ns()
+            require(p.returncode == 0, "Client did not exit cleanly")
         require((project/"units.ts").read_bytes()==original and list(project.iterdir())==[project/"units.ts"],
                 "Unexpected source change")
         report.update(codex=version,binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest())
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary",type=Path,help="Trusted path to bh")
+    parser.add_argument("--codex",type=Path,default=shutil.which("codex"),help="Trusted path to the native Codex CLI")
+    parser.add_argument("--out",type=Path)
+    args = parser.parse_args()
+    require(args.codex, "Codex is unavailable")
+    exe, binary = Path(args.codex).resolve(strict=True), args.binary.resolve(strict=True)
+    report = probe(exe,binary)
     data=json.dumps(report,indent=2,sort_keys=True)
     print(data)
     if args.out:

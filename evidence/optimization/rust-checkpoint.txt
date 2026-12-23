@@ -1,0 +1,99 @@
+   Compiling bolt-harness v5.0.0-alpha.4 (.)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.37s
+     Running unittests src/main.rs (target/debug/build/bolt-harness/bd57a395ef32b60e/out/bh-bd57a395ef32b60e)
+
+running 14 tests
+test contract::suite::tests::bad_setup_and_missing_observations_are_incomplete ... ok
+test guest::profile::multi_file_profiles ... ignored, requires the pinned offline QEMU guest
+test guest::tests::cleanup_requires_the_exact_unstarted_and_isolated_guest ... ok
+test contract::suite::tests::passing_or_ambiguous_baselines_require_operator_input ... ok
+test contract::suite::tests::only_the_same_full_inventory_may_succeed ... ok
+test guest::descriptor_test::client_does_not_inherit_extra_descriptors ... ok
+test guest::tests::payload_has_only_approved_sources_and_arguments ... ok
+test guest::tests::only_complete_frames_are_decoded ... ok
+test runtime::tests::cancellation_takes_priority ... ok
+test guest::tests::stream_stays_bounded ... ok
+test sink::tests::no_failed_or_oversized_submission_is_reported_as_delivered ... ok
+test sink::tests::shutdown_joins_a_drained_worker_and_detaches_a_stalled_writer ... ok
+test wire::tests::duplicate_names_escape_equivalence_and_nested_objects ... ok
+test store::recovery::tests::cleanup_is_create_only_bound_to_task_and_damaged_records_fail_closed ... ok
+
+test result: ok. 13 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/agent_cli.rs (target/debug/build/bolt-harness/945db441e0e6da7f/out/agent_cli-945db441e0e6da7f)
+
+running 11 tests
+test fresh_repair_context_eliminates_a_second_read_after_failure ... ok
+test human_feedback_is_bound_to_the_exact_revision ... ok
+test checks_do_not_run_again_and_repeated_unchanged_reads_stop ... ok
+test invalid_batches_are_atomic_and_handles_expire ... ok
+test malformed_and_incomplete_requests_make_no_extra_dispatch ... ok
+test mismatched_baseline_blocks_model_work_and_guard_limits_apply ... ok
+test connected_agent_repairs_and_independent_checker_agrees ... ok
+test investigations_need_a_live_citation_and_forbid_execution ... ok
+test no_person_or_model_can_override_a_failed_assertion ... ok
+test revision_identity_rejects_unchanged_retries ... ok
+test unchecked_work_requires_explicit_export_and_never_verifies ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+
+     Running tests/codex.rs (target/debug/build/bolt-harness/1292428314440147/out/codex-1292428314440147)
+
+running 7 tests
+test no_subscription_dispatch_in_continuous_integration ... ok
+test codex_route_runs_from_an_empty_staging_directory_and_tracks_reported_tokens ... ok
+test login_is_checked_again_and_failure_never_selects_another_account ... ok
+test one_invalid_proposal_can_be_corrected_but_repetition_stops ... ok
+test project_cannot_supply_credentials_launch_program_or_temp_space ... ok
+test oversized_diagnostics_do_not_deadlock_a_model_turn ... ok
+test missing_or_ambiguous_acknowledgement_blocks_all_further_work ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.72s
+
+     Running tests/continuation.rs (target/debug/build/bolt-harness/c5985da5425fd887/out/continuation-c5985da5425fd887)
+
+running 5 tests
+test attach_a_frozen_contract_to_an_unverified_proposal_for_zero_decisions ... ok
+test identity_scope_and_checks_are_revalidated_before_any_dispatch ... ok
+test continue_fresh_task_after_a_failed_change_without_replaying_the_parent ... ok
+test continuation_cannot_weaken_checks_change_grants_or_resume_after_a_rejection ... ok
+test restored_revision_uses_budget_and_never_restores_old_handles ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/mcp.rs (target/debug/build/bolt-harness/12a1f248e40d63c2/out/mcp-12a1f248e40d63c2)
+
+running 6 tests
+test malformed_calls_are_framed_and_never_start_an_effect ... ok
+test attaching_with_edit_access_still_supports_a_read_only_question ... ok
+test disconnect_cancels_the_agent_instead_of_dispatching_an_invented_action ... ok
+test read_only_clients_cannot_widen_scope_or_call_unoffered_tools ... ok
+test stdio_client_can_revise_the_patch_and_receive_a_sealed_result ... ok
+test explicit_connection_can_fork_a_private_proposal_but_model_arguments_cannot ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/workspace.rs (target/debug/build/bolt-harness/2589089acadb4d4e/out/workspace-2589089acadb4d4e)
+
+running 19 tests
+test directory_changes_invalidate_absence_claims_before_the_next_action ... ok
+test contract_input_is_frozen_before_decisions ... ok
+test crlf_utf8_missing_final_newline_and_ambiguous_edits ... ok
+test absence_bound_new_file_round_trips_without_a_host_write ... ok
+test directory_contents_and_modes_are_rechecked_during_review_and_export ... ok
+test guard_rejects_a_mode_change_or_an_added_link_between_turns ... ok
+test failed_or_replaced_preimages_do_not_allow_a_patch ... ok
+test guard_rejects_a_new_identity_with_identical_bytes ... ok
+test links_aliases_and_nested_repositories_are_denied ... ok
+test interrupt_at_a_decision_has_a_recoverable_cancelled_result ... ok
+test guard_rechecks_every_byte_even_when_length_and_timestamp_match ... ok
+test private_history_does_not_rerun_tools_or_present_stale_results_as_current ... ok
+test patch_cursor_checks_hunk_positions_and_untouched_gaps ... ok
+test unchanged_neighbors_cannot_hide_a_credential_formed_by_joining_two_edits ... ok
+test tests_and_read_only_overrides_are_never_edit_targets ... ok
+test torn_and_modified_journals_cannot_restore_success ... ok
+test unordered_edits_are_applied_together_after_rejecting_an_overlap ... ok
+test unsafe_selections_fail_before_approval_or_egress ... ok
+test restart_at_each_frame_withholds_incomplete_results ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.36s

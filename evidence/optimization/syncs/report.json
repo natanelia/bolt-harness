@@ -1,0 +1,40 @@
+{
+  "candidate": {
+    "base": "fe6dd6bd3f39f89cb4c3227b8b44acc788bcd3929d33c0b44162b60f68d57c43",
+    "binary": "c5d91efa93fdda7afb3edc809f4cad6862b10ff12a00efc0f0788018540d8623",
+    "calls": [
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync"
+    ],
+    "patch": "e222632bb88cedaaf8419817efa148a50e0c6fbe7edf385f9ac54d626f7c3e51",
+    "revision": "a4752ac0e6e6ad3142c5d6593f1ec8ac9b944276ec7d22dcd070635895759c41",
+    "task": "be4ad0848f4b582218b95763758590ab"
+  },
+  "control": {
+    "base": "fe6dd6bd3f39f89cb4c3227b8b44acc788bcd3929d33c0b44162b60f68d57c43",
+    "binary": "d050323385746872b1e98c09cbd5f2961fd33ba56b6954817fe0577074fc5161",
+    "calls": [
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync",
+      "fsync"
+    ],
+    "patch": "e222632bb88cedaaf8419817efa148a50e0c6fbe7edf385f9ac54d626f7c3e51",
+    "revision": "a4752ac0e6e6ad3142c5d6593f1ec8ac9b944276ec7d22dcd070635895759c41",
+    "task": "2aa05056da0d851463a2a8e66d24e354"
+  },
+  "schema": "bolt.sync-count/1",
+  "script": "a2e8bf300a1e0da877e4887e2ed20dba1e030c96cab0c9996aa1c3aa50ac5457"
+}
