@@ -1,0 +1,88 @@
+{
+  "architecture": "x86_64",
+  "binary_sha256": "8ee068d03c4adbd5bfaa67a8dd8bc9ebeb40a0c062367e23a37fb546092e39a1",
+  "cli_processes": 143,
+  "host": "Linux",
+  "live_guest": false,
+  "results": {
+    "batched_search": {
+      "files": 100,
+      "independently_compared": 800,
+      "max_line": 524288,
+      "max_line_preview": "withheld",
+      "observed_matches": 164814,
+      "over_max": "exhausted",
+      "seed": 20261220,
+      "source_bytes": 262262
+    },
+    "git": {
+      "changed_mode": "stale",
+      "distinct_versions": 3,
+      "eol": "crlf",
+      "git": "git version 2.56.1",
+      "manifest_entries": 30,
+      "mode": "0o640",
+      "preserved": [
+        "commit",
+        "index",
+        "refs",
+        "working file",
+        "modes",
+        "timestamps",
+        "untracked files"
+      ],
+      "same_bytes_new_file": "stale",
+      "terminal_status": "exhausted"
+    },
+    "output_stall": {
+      "exit": 5,
+      "pipe_bytes": 4096,
+      "received_bytes": 2654,
+      "terminal": "missing or incomplete"
+    },
+    "portable_review": {
+      "fresh_checksum_on_each_inconsistent_bundle": true,
+      "inconsistent_bundles_denied": 12,
+      "short_files_denied": 4
+    },
+    "short_write": [
+      {
+        "exit": 6,
+        "export": "denied",
+        "limit_bytes": 0,
+        "replay": "unresolved"
+      },
+      {
+        "exit": 6,
+        "export": "denied",
+        "limit_bytes": 1,
+        "replay": "unresolved"
+      },
+      {
+        "exit": 6,
+        "export": "denied",
+        "limit_bytes": 44,
+        "replay": "unresolved"
+      },
+      {
+        "exit": 6,
+        "export": "denied",
+        "limit_bytes": 128,
+        "replay": "unresolved"
+      },
+      {
+        "exit": 6,
+        "export": "denied",
+        "limit_bytes": 1024,
+        "replay": "unresolved"
+      },
+      {
+        "exit": 6,
+        "export": "denied",
+        "limit_bytes": 2048,
+        "replay": "unresolved"
+      }
+    ]
+  },
+  "schema": "bolt.guard-tests/1"
+}
