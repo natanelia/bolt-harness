@@ -82,6 +82,16 @@ The default `--provider codex` starts a fresh ephemeral Codex process per decisi
 
 Use `--codex /absolute/path/to/codex` for a trusted executable outside the checkout. An explicit `--model ID` pins the requested model. Otherwise your CLI chooses its default. Version and sign-in checks are local observations. They cannot establish live entitlement, quota or the final invoice. Use the standalone route only for your own authorized interactive tasks. Do not use a consumer sign-in in unattended evaluation or CI. `bh check` can run independently without a model.
 
+## Test the local connection
+
+With a trusted native Codex CLI installed, test tool discovery and a complete local MCP round trip from the package directory. The interoperability test is experimental and follows the app-server protocol exposed by `codex-cli 0.172.0-alpha.2`.
+
+```sh
+python3 scripts/check_codex.py /absolute/path/to/bh
+```
+
+The script runs the official CLI in a temporary profile and uses an ephemeral thread. It sends a scripted inspection and two edits against an isolated synthetic text fixture. The first edit must fail its check and the correction must pass. It does not call `turn/start`, request login or load your normal Codex home. This checks the client and server protocol. It cannot establish subscription access.
+
 ## Local development evidence
 
 The current Codex conversation drove Python and JavaScript repairs using JSON Lines, a two-attempt TypeScript repair using MCP and a read-only investigation of Bolt’s Rust source. See [session evidence](../evidence/README.md). A separate minimal standalone CLI probe was rejected with HTTP 401. The successful CLI-protocol tests use an offline stand-in. No live standalone model success or subscription charge is claimed.

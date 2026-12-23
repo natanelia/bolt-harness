@@ -164,11 +164,15 @@
         "test-files/ts.jsonl",
         "release/web-session.jsonl",
         "release/web-recheck.jsonl",
-        "release/harness-ask.jsonl"
+        "release/harness-ask.jsonl",
+        "release/python-fix.jsonl",
+        "release/python-recheck.jsonl",
+        "release/js-check.jsonl",
+        "release/ts-check.jsonl"
       ],
-      "generated": 129,
-      "projection": "e1daab43a31a11ec8ac633ce0a5513e1511b138e882e86fc8e2c1e1d0106234e",
-      "states": 111
+      "generated": 169,
+      "projection": "5a05f6a9996555db68cd00ca303620fa444a6ac36d14794399523814a73bdb31",
+      "states": 143
     },
     "version": "0.0.24"
   },
@@ -337,11 +341,15 @@
         "test-files/ts.jsonl",
         "release/web-session.jsonl",
         "release/web-recheck.jsonl",
-        "release/harness-ask.jsonl"
+        "release/harness-ask.jsonl",
+        "release/python-fix.jsonl",
+        "release/python-recheck.jsonl",
+        "release/js-check.jsonl",
+        "release/ts-check.jsonl"
       ],
-      "generated": 129,
-      "projection": "e1daab43a31a11ec8ac633ce0a5513e1511b138e882e86fc8e2c1e1d0106234e",
-      "states": 111
+      "generated": 169,
+      "projection": "5a05f6a9996555db68cd00ca303620fa444a6ac36d14794399523814a73bdb31",
+      "states": 143
     },
     "version": "1.8.0"
   }

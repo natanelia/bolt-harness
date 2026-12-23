@@ -12,6 +12,8 @@ SAMPLES = (
     "mcp-session/responses.jsonl",
     "test-files/py.jsonl", "test-files/js.jsonl", "test-files/ts.jsonl",
     "release/web-session.jsonl", "release/web-recheck.jsonl", "release/harness-ask.jsonl",
+    "release/python-fix.jsonl", "release/python-recheck.jsonl",
+    "release/js-check.jsonl", "release/ts-check.jsonl",
 )
 
 def require(value, message):

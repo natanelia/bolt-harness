@@ -26,7 +26,7 @@ The checked-in [report](../evidence/model-check.json) includes engine versions, 
 | --- | --- | --- |
 | [BoltAgent](BoltAgent.tla) | Investigation, private edits and independent verification. Covers an intent before dispatch, a pending or unknown response, stale sources, revocation, exhausted allowances, failed checks, fresh handles and a durable delivery step. | One serial task with at most five decisions and two candidate revisions. 5,616 distinct states at depth 27. |
 | [PrivateFork](PrivateFork.tla) | Starting a new task from inert bytes. Checks authorization, checks re-established on the new task, budget charged for import, no revived handles, no acceptance of a previously failing revision on a green rerun. | Five parent states, five grant and input conditions, one or two edits. 322 distinct states at depth 10. |
-| [AgentReplay](AgentReplay.tla) | Compares selected successful JSON Lines and MCP sessions with the modeled transitions, verdict and counts. | Ten recorded cases in [recorded.py](recorded.py) with 111 distinct replay states. |
+| [AgentReplay](AgentReplay.tla) | Compares selected successful JSON Lines and MCP sessions with the modeled transitions, verdict and counts. | Fourteen recorded cases in [recorded.py](recorded.py) with 143 distinct replay states. |
 
 The first two models check that the controller reaches a terminal state under weak fairness of its next transition. Waiting for a service is abstracted as a response or a failure. These runs do not prove that an operating system or provider will respond.
 

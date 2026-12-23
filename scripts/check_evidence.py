@@ -107,6 +107,53 @@ def main():
                 and ref["line"] == data[:ref["from"]].count(b"\n")+1, "Citation mismatch")
     print("All three Rust citations matched the packaged source bytes")
 
+    fix = verified("release/python-fix.jsonl", 3, 4)
+    bundle("release/python-patch", fix)
+    reference = verified("release/python-recheck.jsonl", 0, 5)
+    trace = events("release/python-trace.jsonl", "verified", 0)
+    require(trace[-1]["receipt"] == fix and fix["contract"] != reference["contract"]
+            and fix["base"] == reference["base"] and fix["candidate"] == reference["candidate"]
+            and fix["patch_digest"] == reference["patch_digest"]
+            and all(fix[k] == exhausted[k] for k in ["base","checker","contract","limits","scope"]),
+            "Python delivery or setup mismatch")
+    js = verified("release/js-check.jsonl", 0, 3)
+    ts = verified("release/ts-check.jsonl", 0, 3)
+    catalog = json.loads((EVIDENCE/"mcp-session/catalog-patch/receipt.json").read_bytes())
+    require(js["candidate"] == web["candidate"] and ts["patch_digest"] == catalog["patch_digest"]
+            and all(x["checker"] == fix["checker"] for x in [reference, js, ts, ask]),
+            "Final release differs across routes")
+    print("Release Python, JavaScript and TypeScript checks matched the selected patch bytes")
+
+    records = list(map(json.loads,(EVIDENCE/"platforms/builds.jsonl").read_text().splitlines()))[1:]
+    builds = {x["label"]:x["sha256"] for x in records}
+    require(len(builds)==len(records)==6, "Missing target")
+    for label, sha in builds.items():
+        if label.startswith("macos-"):
+            continue
+        data=(EVIDENCE/"platforms"/(label+".txt")).read_text(encoding="utf-8")
+        require(sha in data and "BOLT-PORTABLE-PASS" in data, "Unmatched smoke report "+label)
+    native=json.loads((EVIDENCE/"platforms/native-linux.json").read_bytes())
+    raw=list(map(json.loads,(EVIDENCE/"release/cli-runs.jsonl").read_text().splitlines()))
+    require(raw[0]["sha256"] == native["binary_sha256"] == builds["linux-x86_64"]
+            and len(raw)==204 and len(native["passed"])==11, "Wrong host report")
+    for pair in range(101):
+        first, second=raw[2*pair+1:2*pair+3]
+        require(first["pair"]==second["pair"]==pair and first["revision"]==second["revision"]
+                and first["checks"]==second["checks"]==3 and
+                {r["condition"]:r["decisions"] for r in (first,second)}=={"explicit_read":4,"fresh_handle":3},
+                "Damaged pair")
+    for condition, stat in raw[-1]["summary"].items():
+        values=sorted(r["process_us"] for r in raw[1:-1] if r["condition"]==condition and not r["warmup"])
+        require(len(values)==stat["n"]==100 and values[49]==stat["p50_us"] and values[94]==stat["p95_us"],
+                "Incorrect timing summary")
+    interop=json.loads((EVIDENCE/"release/codex-client.json").read_bytes())
+    require(interop["binary_sha256"] == builds["linux-x86_64"] and interop["checker"] == fix["checker"]
+            and not interop["inference_requested"] and not interop["credentials_supplied"]
+            and interop["sequence"] == ["bolt_start","bolt_inspect","bolt_change","bolt_change"]
+            and interop["first_failure"] == ["unit"] and interop["task_status"] == "verified"
+            and not interop["checkout_changed"], "Unexpected Codex session")
+    print("All four runtime reports, Codex client and 100 timed pairs matched the build capture")
+
 
 if __name__ == "__main__":
     main()

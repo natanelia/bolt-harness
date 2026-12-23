@@ -1,11 +1,55 @@
-# Early Codex sessions
+# What was exercised
 
-These are historical development runs against synthetic, deliberately broken small projects. Their checker IDs and live paths belong to those builds. A new binary must recheck a patch before claiming fresh evidence. The timings include waits for decisions from this Codex chat. They are individual observations during other development work, unsuitable for a speed claim.
+All example projects and case definitions in this folder are development fixtures. The attached Codex conversation supplied coding decisions through the same local tools exposed to another client. The examples are visible. They are not a blind evaluation, an external code review or evidence of a production success rate.
 
-- `first-session/` holds an investigation, a two-decision Python repair and an independent `bh check`. The checkout example reproduced the shipping bug and passed all five examples after the change. The standalone checker received the exported diff and the reviewed candidate ID without calling a model.
-- `mcp-session/` holds the local JSON-RPC responses and a reconstruction of the corresponding requests to the stdio server. The first TypeScript edit deliberately normalized strings without removing combining marks. It passed five of seven cases. A fresh inspection and another decision produced a second private revision that passed all seven. Each revision ran in a fresh guest. The three guest intervals dominated this trial. Human review is pending.
-- `guest-imports.txt` records the initial Python, JavaScript and TypeScript import checks.
+## Release build
 
-The active Codex conversation supplied the actions over JSON Lines and local MCP stdio. The account, token usage and billing are external to these transports. Zero reported tokens in these early files means no usage report was available. No API key or second Codex invocation was used for these sessions. A separate synthetic probe of the installed standalone CLI returned HTTP 401. No project source was sent in that probe.
+[Six target records](platforms/builds.jsonl) identify the build inputs, compiler, flags implied by each target, image format checks and executable digests for Rust revision `9e518a648ca96c5874dd8f06c24062dbbf4131e1`. The later source commits add documentation, packaging, model checks, tests and evidence. The packaging tool compares every tracked Rust, Cargo, guest and example input to the frozen build.
 
-`COMPLETE` binds the three files of an export. It does not establish authorship or guarantee that the frozen cases capture every behavior. The exported code is for review and has never been installed into the source projects.
+- [55 Rust tests](release/rust-tests.txt) ran offline. The separate [guest integration test](release/guest-imports.txt) exercised three real multi-module profiles. Source formatting and Clippy with warnings denied also passed. The Cargo target path in the test log is shortened.
+- The [native Linux report](platforms/native-linux.json) and the four portable transcripts cover [native x86-64 Linux](platforms/linux-x86_64.txt), [emulated ARM64 Linux](platforms/linux-arm64.txt), [Windows x64 via Wine](platforms/windows-x86_64.txt) and [Windows ARM64 via Wine in QEMU](platforms/windows-arm64.txt). Wine initialization diagnostics are retained. These are compatibility checks on synthetic files. Neither Windows build ran on native Windows.
+- Both Mac slices were cross-compiled without the Apple SDK. The metadata check validated the minimum OS, loader, imports and all 601 ARM64 ad-hoc code pages. No macOS program was launched.
+- The official [Codex app-server interoperability test](release/codex-client.json) found all six MCP tools. An ephemeral client submitted a scripted wrong edit and a correction. The first failed the named assertion. The second passed all three literal checks. No sign-in or inference was requested.
+- The release checker also imported the previously exported [JavaScript](release/js-check.jsonl) and [TypeScript](release/ts-check.jsonl) diffs. Each reproduced the original assertion and passed all three existing tests on the candidate with zero skips and zero model decisions.
+- On the release executable, with the other heavy workloads stopped, the [new Python coding task](release/python-fix.jsonl) used the same source selection, limits and test file as the timed-out baseline. This Codex conversation inspected two modules, then edited one exact expression. The same four tests passed with zero skips, including the delivery charge assertion that previously observed 0 instead of 550 cents. The [export](release/python-patch/change.patch) passed [five separate examples](release/python-recheck.jsonl) with zero model decisions.
+- The [Python trace](release/python-trace.jsonl) reports 77.276 seconds to the coding receipt, including 24.485 seconds for the baseline, 22.451 for the candidate, and 29.932 waiting for client decisions. Session waits include client orchestration and model time. The independent check took 23.149 seconds. A sampled controller PSS peak of 2,796 KiB and an emulator RSS peak of 222,312 KiB describe different processes. Neither is an aggregate workload measurement.
+
+## Connected sessions
+
+| Run | Observed result | Record |
+| --- | --- | --- |
+| Python checkout | The existing voucher calculation absorbed the delivery charge. The attached session inspected the selected source and proposed a private edit. The function checker required all five observations, including the original shipping threshold and the empty order. A later independent check reproduced the candidate without a model. | [Investigation](first-session/session-ask-1.jsonl) · [fix](first-session/session-fix-1.jsonl) · [recheck](first-session/recheck.jsonl) |
+| TypeScript catalog via MCP | The first attempt deliberately normalized text without removing combining marks. It passed 5 of 7 examples. After inspecting a helper the client revised the patch. The second candidate passed all 7. The three guest intervals dominated this trial. | [Responses](mcp-session/responses.jsonl) · [reconstructed requests](mcp-session/inputs.jsonl) · [patch](mcp-session/catalog-patch/change.patch) |
+| JavaScript URL builder | One existing assertion failed on `abc/def`. Two decisions produced a private one-line edit. The same three Node tests then passed. A separate host-side comparison checked the exact exported patch against five different function examples. | [Session](release/web-session.jsonl) · [patch](release/web-patch/change.patch) · [independent comparison](release/web-recheck.jsonl) |
+| Bolt’s own Rust source | A read-only investigation of guest reconciliation returned three current source references and did not execute a check. The packaged evidence test verifies each referenced byte span. | [Investigation](release/harness-ask.jsonl) |
+
+`test-files/` contains additional earlier checks on existing [Python](test-files/py.jsonl), [JavaScript](test-files/js.jsonl) and [TypeScript](test-files/ts.jsonl) test files. The recorded suites passed 4, 3 and 3 tests respectively with zero skips. `guest-imports.txt` records initial multi-module import checks.
+
+The standalone CLI reported ChatGPT sign-in locally, but a separate minimal live probe returned HTTP 401. No project source was passed to that probe. The tests against the standalone CLI protocol use an offline stand-in. The connected sessions used this Codex conversation directly. They did not authenticate a second Codex client. Bolt cannot observe the outer client's actual tokens or subscription charges. Zero token counters in early records with no usage report mean unknown.
+
+## Preserve the failures
+
+While other compilation and emulation jobs were running, the independent JavaScript check timed out waiting for Docker to acknowledge one guest creation. The [original task](recovery/create-timeout.jsonl) withheld a result with exit 6 after about 44.6 seconds. Inspection found an exact matching container that Docker had created but never started. There had been no candidate test execution on that guest.
+
+The [preview](recovery/preview.jsonl) and a [wrong ID](recovery/wrong.jsonl) left it alone. Explicit approval of the full ID allowed guarded [removal and confirmation](recovery/applied.jsonl). Reading the [resolution](recovery/replay.jsonl) repeated no write. The final release executable read the same resolution without Docker access. The original journal remains unresolved as historical evidence. A separate, fresh verification used the original patch and reviewed revision. It took about 32.8 seconds. The original coding session took about 95.8 seconds including waits. These intervals belong to different tasks and all count toward the cost of this experiment.
+
+A subsequent [Python baseline](recovery/python-wall-limit.jsonl) hit the guest time limit under concurrent load. It ended with exit 3 after about 54 seconds. No authorization was expanded, no decisions were requested, no candidate was produced and the guest was accounted for.
+
+## How to read the evidence
+
+These files span multiple development builds. The JavaScript session and its recheck used the build immediately preceding the recovery command. The Rust investigation and release tests use the final controller. The source inputs for each claim are the exact bytes and modes selected at the time. An extracted copy on another filesystem can have a different revision. Historical receipts do not certify your checkout.
+
+An export's `COMPLETE` marker binds the three associated files. Local digests detect accidental corruption. They establish neither authorship nor the completeness of the agreed examples. The human review state remains pending. No product command applied a fix to the example projects.
+
+Run `python3 scripts/check_evidence.py` from the source root to check the included records without executing a project. See the [TLA+ report](model-check.json), [model scope](../formal/README.md) and [build instructions](../docs/BUILD.md).
+
+## Portable controller timing
+
+[Raw paired trials](release/cli-runs.jsonl) exercised the final static Linux x86-64 executable with a scripted session over stdin. Every pair began with an identical wrong change and ended with the same checked candidate. One client inspected the edited lines again. The other reused the revision-bound handle attached to the failure response. The input actions were prewritten. There was no inference, real model wait, human review, runtime test or VM startup. Each invocation used a fresh private state directory.
+
+| Client behavior | Measured runs | Decisions | Checks | Process p50 | Process p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Another inspection | 100 | 4 | 3 | 27.279 ms | 48.492 ms |
+| Use the supplied handle | 100 | 3 | 3 | 25.511 ms | 50.891 ms |
+
+One warm-up pair was excluded. Runs were serial and order was randomized within pairs. The raw header records the CPU model, host kernel, CPU quota, ambient pressure and artifact digest. These are complete CLI subprocess intervals on one small text-only task. One decision was removed. The p95 did not improve. No model latency, end-to-end savings or general speed claim follows from these timings.

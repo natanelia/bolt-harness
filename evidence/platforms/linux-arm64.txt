@@ -1,0 +1,22 @@
+Profile  linux-arm64  compatibility only
+Executable SHA-256  bd1361ea451a209563413cda20cc8b7ede8d78ada4e55303a26de8c342d8ef49
+Carrier  sha256:e43bb54d7965c11dad37e0185c3fa5e151defe6bd75535495d06b672f41025c3
+
+Linux 6.12.123-0-virt aarch64
+bh 5.0.0-alpha.3
+Bolt 5.0.0-alpha.3   ·   linux-aarch64
+  Codex CLI     not found
+  ChatGPT       not probed
+  Session       JSON Lines · local MCP stdio
+  Source        private edits and inspection
+  Text checks   available
+  Linux guest   unsupported host profile
+  API keys      disabled
+  Host apply    disabled
+  No inference or project code ran.
+Investigation and versioned citation passed
+Two private revisions and three checks passed
+Private continuation under fresh grants and checks passed
+Review, export, independent check and preserved working bytes passed
+Denied traversal and stale directory checks passed
+BOLT-PORTABLE-PASS

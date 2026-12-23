@@ -1,0 +1,18 @@
+d050323385746872b1e98c09cbd5f2961fd33ba56b6954817fe0577074fc5161
+bh 5.0.0-alpha.3
+Bolt 5.0.0-alpha.3   ·   linux-x86_64
+  Codex CLI     found
+  ChatGPT       not probed
+  Session       JSON Lines · local MCP stdio
+  Source        private edits and inspection
+  Text checks   available
+  Linux guest   not probed
+  API keys      disabled
+  Host apply    disabled
+  No inference or project code ran.
+Investigation and versioned citation passed
+Two private revisions and three checks passed
+Private continuation under fresh grants and checks passed
+Review, export, independent check and preserved working bytes passed
+Denied traversal and stale directory checks passed
+BOLT-PORTABLE-PASS
