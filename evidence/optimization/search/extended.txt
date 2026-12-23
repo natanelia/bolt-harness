@@ -1,0 +1,34 @@
+single · cycle 25/100
+single · cycle 50/100
+single · cycle 75/100
+single · cycle 100/100
+single    preview  n=100 median 7.354 ms
+single    ordinary n=100 median 6.981 ms
+single    inline   n=100 median 3.780 ms
+single    codex    n=100 median 58.056 ms
+reads · cycle 25/100
+reads · cycle 50/100
+reads · cycle 75/100
+reads · cycle 100/100
+reads     preview  n=100 median 14.493 ms
+reads     inline   n=100 median 15.020 ms
+reads     codex    n=100 median 11.487 ms
+large · cycle 25/100
+large · cycle 50/100
+large · cycle 75/100
+large · cycle 100/100
+large     preview  n=100 median 15.992 ms
+large     ordinary n=100 median 16.918 ms
+large     inline   n=100 median 7.739 ms
+large     codex    n=100 median 3.631 ms
+multiple · cycle 25/100
+multiple · cycle 50/100
+multiple · cycle 75/100
+multiple · cycle 100/100
+multiple  preview  n=100 median 7.946 ms
+multiple  ordinary n=100 median 8.030 ms
+multiple  inline   n=100 median 7.752 ms
+client    preview  n=3 median 16.396 ms
+client    ordinary n=3 median 18.400 ms
+client    inline   n=3 median 15.752 ms
+Completed in 98.96 s. No model or project code ran.

@@ -88,6 +88,53 @@
           }
         }
       },
+      "Citation": {
+        "config": "35af3b1b5b3e72563b20f2cf145ff7eac30db8a6a58c0f46663d09748c8fd912",
+        "counterexamples": {
+          "accept_late_change": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "first_match_wins": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_line_limit": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_overlap_check": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_second_file": {
+            "steps": 4,
+            "violated": "Available"
+          },
+          "skip_explicit_request": {
+            "steps": 4,
+            "violated": "Explicit"
+          }
+        },
+        "depth": 6,
+        "generated": 1600,
+        "model": "3b2c686d63a463c171dea0d2f22d365024383b0c75c975e7982f0a966f0f0ca9",
+        "states": 1200,
+        "witnesses": {
+          "NewPeer": {
+            "steps": 6,
+            "violated": "UnreachableNewPeer"
+          },
+          "OneLine": {
+            "steps": 6,
+            "violated": "UnreachableOneLine"
+          },
+          "Overlapping": {
+            "steps": 4,
+            "violated": "UnreachableOverlapping"
+          }
+        }
+      },
       "CleanBoot": {
         "config": "d52d4f75850f03cc1b3bbc775917621129b28c6aa3551e0b2513d21b67293dad",
         "counterexamples": {
@@ -257,11 +304,14 @@
         "release/ts-check.jsonl",
         "optimization/harness-ask.jsonl",
         "optimization/syncs/control.jsonl",
-        "optimization/syncs/candidate.jsonl"
+        "optimization/syncs/candidate.jsonl",
+        "optimization/lanes/agent.jsonl",
+        "optimization/lanes/checks/scripted.jsonl",
+        "optimization/lanes/checks/correct.jsonl"
       ],
-      "generated": 229,
-      "projection": "685dd3a0771e08bd8bdd79e6fe37c23451dea8a712b8189d6a15b1c9c40eb7fb",
-      "states": 198
+      "generated": 271,
+      "projection": "2a1d7675f975a9496e9a0e62635e2146b8af5f6ac01e023bde7cfebbe13c38b1",
+      "states": 234
     },
     "version": "0.0.24"
   },
@@ -354,6 +404,53 @@
           }
         }
       },
+      "Citation": {
+        "config": "35af3b1b5b3e72563b20f2cf145ff7eac30db8a6a58c0f46663d09748c8fd912",
+        "counterexamples": {
+          "accept_late_change": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "first_match_wins": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_line_limit": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_overlap_check": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_second_file": {
+            "steps": 4,
+            "violated": "Available"
+          },
+          "skip_explicit_request": {
+            "steps": 4,
+            "violated": "Explicit"
+          }
+        },
+        "depth": 6,
+        "generated": 1600,
+        "model": "3b2c686d63a463c171dea0d2f22d365024383b0c75c975e7982f0a966f0f0ca9",
+        "states": 1200,
+        "witnesses": {
+          "NewPeer": {
+            "steps": 6,
+            "violated": "UnreachableNewPeer"
+          },
+          "OneLine": {
+            "steps": 6,
+            "violated": "UnreachableOneLine"
+          },
+          "Overlapping": {
+            "steps": 4,
+            "violated": "UnreachableOverlapping"
+          }
+        }
+      },
       "CleanBoot": {
         "config": "d52d4f75850f03cc1b3bbc775917621129b28c6aa3551e0b2513d21b67293dad",
         "counterexamples": {
@@ -523,11 +620,14 @@
         "release/ts-check.jsonl",
         "optimization/harness-ask.jsonl",
         "optimization/syncs/control.jsonl",
-        "optimization/syncs/candidate.jsonl"
+        "optimization/syncs/candidate.jsonl",
+        "optimization/lanes/agent.jsonl",
+        "optimization/lanes/checks/scripted.jsonl",
+        "optimization/lanes/checks/correct.jsonl"
       ],
-      "generated": 229,
-      "projection": "685dd3a0771e08bd8bdd79e6fe37c23451dea8a712b8189d6a15b1c9c40eb7fb",
-      "states": 198
+      "generated": 271,
+      "projection": "2a1d7675f975a9496e9a0e62635e2146b8af5f6ac01e023bde7cfebbe13c38b1",
+      "states": 234
     },
     "version": "1.8.0"
   }

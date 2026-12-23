@@ -1,0 +1,201 @@
+--- a/src/agent.rs
++++ b/src/agent.rs
+@@ -693,7 +693,10 @@
+                 end,
+                 query,
+             } => self.timed(op, |s, m| {
+-                let value = s.workspace.inspect(&path, start, end, &query)?;
++                let attached_read = readonly && s.ui.json && s.r.provider == "session";
++                let value = s
++                    .workspace
++                    .inspect_window(&path, start, end, &query, attached_read)?;
+                 m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
+                 Ok(Some(value))
+             }),
+--- a/src/edit.rs
++++ b/src/edit.rs
+@@ -100,6 +100,17 @@
+     }
+ 
+     pub fn inspect(&mut self, path: &str, start: usize, end: usize, query: &str) -> Result<Value> {
++        self.inspect_window(path, start, end, query, false)
++    }
++
++    pub fn inspect_window(
++        &mut self,
++        path: &str,
++        start: usize,
++        end: usize,
++        query: &str,
++        attached_read: bool,
++    ) -> Result<Value> {
+         if !query.is_empty() {
+             return self.search(path, query);
+         }
+@@ -112,11 +123,18 @@
+         } else {
+             end
+         };
+-        if to < from || to.saturating_sub(from) > 199 {
+-            return Err(Problem::blocked(
+-                "Choose an inclusive range of 1–200 lines.",
+-            ));
++        // Only a deliberately larger read in an attached investigation opts in.
++        // Keep ordinary snippets, edits, model prompts and refreshes at 12 KiB.
++        // Approved control characters need at most 2x expansion in JSON and
++        // 4x when quoted again by MCP, below the 95/150 KiB frame limits.
++        let wide = attached_read && !self.scope.entries[path].writable;
++        let max_lines = if wide { 512 } else { 200 };
++        if to < from || to - from >= max_lines {
++            return Err(Problem::blocked(format!(
++                "Choose an inclusive range of 1–{max_lines} lines."
++            )));
+         }
++        let kib = if wide && to - from >= 200 { 32 } else { 12 };
+         let mut bytes = 0;
+         let mut range = None;
+         let mut last = 0;
+@@ -126,7 +144,7 @@
+             }
+             if i + 1 >= from {
+                 let begin = *range.get_or_insert(bytes);
+-                if bytes + line.len() - begin > 12 * 1024 {
++                if bytes + line.len() - begin > kib * 1024 {
+                     break;
+                 }
+                 last = i + 1;
+@@ -138,7 +156,9 @@
+             last = 1;
+         }
+         let begin = range.filter(|_| last > 0).ok_or_else(|| {
+-            Problem::partial("No complete line fit the requested range or 12 KiB span allowance.")
++            Problem::partial(format!(
++                "No complete line fit the requested range or {kib} KiB span allowance."
++            ))
+         })?;
+         let body = &text[begin..bytes];
+         let name = if let Some((id, _)) = self.spans.iter().find(|(_, s)| {
+--- a/src/mcp.rs
++++ b/src/mcp.rs
+@@ -46,7 +46,7 @@
+             .retain(|key| key != "op");
+         let description = match op {
+             "inspect" => {
+-                "Read exact source lines (1-based inclusive, end 0 for a page, query empty) and obtain a span handle. For literal search provide query and use empty path across the selection."
++                "Read exact source lines (1-based inclusive, end 0 for a page, query empty) and obtain a span handle. During ask, explicitly request 201–512 lines for a read of up to 32 KiB. Otherwise use up to 200 lines and 12 KiB. For literal search provide query and use empty path across the selection."
+             }
+             "change" => {
+                 "On the latest base alias, replace exact unique old text inside freshly inspected span handles. Submit all edits together. Frozen checks run automatically. Respond to failures on the new base."
+--- a/tests/agent_cli.rs
++++ b/tests/agent_cli.rs
+@@ -356,3 +356,77 @@
+     assert_eq!(fixed.receipt()["usage"]["checks"], 2);
+     assert_eq!(repo.source(), SRC);
+ }
++
++fn read_page(start: u32, end: u32) -> Value {
++    json!({"op":"inspect","path":"src/book.ts","start":start,"end":end})
++}
++
++#[test]
++fn an_explicit_long_read_does_not_widen_edits_or_ordinary_pages() {
++    let repo = Repo::new();
++    let body = format!("{}\n", "a".repeat(63)).repeat(2048);
++    repo.write("src/book.ts", &body);
++    for (end, lines) in [(0, 100), (200, 192), (201, 201), (512, 512)] {
++        let run = repo.run(ASK, &[read_page(1, end), finish()]);
++        run.expect("answered", 0);
++        let page = &run
++            .events
++            .iter()
++            .find(|e| e["event"] == "observation")
++            .unwrap()["result"];
++        assert_eq!(page["editable"], false);
++        assert_eq!(page["end"], lines);
++        assert_eq!(page["more"], true);
++        assert_eq!(page["text"], &body[..lines * 64]);
++        assert_eq!(run.receipt()["references"][0]["to"], lines * 64);
++    }
++    repo.run(ASK, &[read_page(1, 513)]).expect("blocked", 2);
++    repo.run(FIX, &[read_page(1, 201)]).expect("blocked", 2);
++}
++
++#[test]
++fn wide_pages_preserve_exact_bytes_and_end_of_file() {
++    let repo = Repo::new();
++    let prefix = format!("{}\r\n", "é".repeat(31)).repeat(512);
++    let source = format!("{prefix}last line");
++    repo.write("src/book.ts", &source);
++    let run = repo.run(
++        ASK,
++        &[
++            read_page(1, 512),
++            read_page(513, 1024),
++            json!({"op":"finish","answer":"covered both spans","refs":["s1","s2"]}),
++        ],
++    );
++    run.expect("answered", 0);
++    let pages: Vec<_> = run
++        .events
++        .iter()
++        .filter(|e| e["event"] == "observation")
++        .map(|e| &e["result"])
++        .collect();
++    assert_eq!(pages[0]["text"], prefix);
++    assert_eq!(pages[1]["text"], "last line");
++    assert_eq!(pages[1]["more"], false);
++    let refs = &run.receipt()["references"];
++    assert_eq!(refs[0]["to"], 32768);
++    assert_eq!(refs[1]["from"], 32768);
++    assert_eq!(refs[1]["to"], source.len());
++}
++
++#[test]
++fn wide_reads_still_check_the_unread_tail_before_returning_more() {
++    let repo = Repo::new();
++    let data = format!("{}\n", "a".repeat(63)).repeat(1024);
++    repo.write("src/book.ts", &data);
++    let mut client = repo.duplex(ASK);
++    client.wait_for("decision_required");
++    client.send(read_page(1, 512));
++    client.wait_for("decision_required");
++    let mut changed = data.into_bytes();
++    changed[65534] = b'b';
++    repo.write("src/book.ts", &changed);
++    client.send(read_page(513, 1024));
++    assert_eq!(client.wait_for("terminal")["status"], "stale");
++    assert_eq!(client.close(), 5);
++}
+--- a/tests/mcp.rs
++++ b/tests/mcp.rs
+@@ -295,3 +295,30 @@
+     assert_eq!(c.close(), 0);
+     assert_eq!(repo.source(), SRC);
+ }
++
++#[test]
++fn a_fully_escaped_attached_read_fits_both_transport_frames() {
++    let repo = Repo::new();
++    let source = format!("{}\n", "\\".repeat(63)).repeat(512);
++    repo.write("src/book.ts", &source);
++    let mut c = start(&repo, "--scope", "2025-11-25");
++    let opened = call(&mut c, 2, "start", json!({"mode":"ask","goal":"Q"}));
++    assert_eq!(last(&opened)["event"], "decision_required");
++    let response = call(
++        &mut c,
++        3,
++        "inspect",
++        json!({"path":"src/book.ts","start":1,"end":512,"query":""}),
++    );
++    assert_eq!(response["events"][0]["result"]["text"], source);
++    assert_eq!(response["events"][0]["result"]["editable"], false);
++    let finished = call(
++        &mut c,
++        4,
++        "finish",
++        json!({"answer":"Full excerpt.","refs":["s1"]}),
++    );
++    assert_eq!(last(&finished)["status"], "answered");
++    assert_eq!(last(&finished)["receipt"]["references"][0]["to"], 32768);
++    assert_eq!(c.close(), 0);
++}

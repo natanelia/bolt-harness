@@ -1,0 +1,359 @@
+--- a/src/agent.rs
++++ b/src/agent.rs
+@@ -526,6 +526,7 @@
+                 json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
+                 "baseline":self.r.grade(true).ok(),"candidate":self.r.grade(false).ok()}),
+             ),
++            "tools" if self.attached_read() => Ok(provider::session_schema(true)),
+             "tools" => Ok(provider::schema(self.r.intent == "ask")),
+             _ => Err(Problem::partial(
+                 "Discover one of workspace, tools or checks.",
+@@ -683,6 +684,10 @@
+         ))
+     }
+ 
++    fn attached_read(&self) -> bool {
++        self.r.intent == "ask" && self.ui.json && self.r.provider == "session"
++    }
++
+     fn act(&mut self, action: Action) -> Result<Option<Value>> {
+         let readonly = self.r.intent == "ask";
+         let op = action.name();
+@@ -692,11 +697,19 @@
+                 start,
+                 end,
+                 query,
++                include_line,
+             } => self.timed(op, |s, m| {
+-                let attached_read = readonly && s.ui.json && s.r.provider == "session";
+-                let value = s
+-                    .workspace
+-                    .inspect_window(&path, start, end, &query, attached_read)?;
++                let attached = s.attached_read();
++                let value = if include_line {
++                    if !attached || query.is_empty() || start != 0 || end != 0 {
++                        return Err(Problem::blocked(
++                            "include_line needs an attached ask, a literal query and start = end = 0.",
++                        ));
++                    }
++                    s.workspace.search(&path, &query, true)?
++                } else {
++                    s.workspace.inspect_window(&path, start, end, &query, attached)?
++                };
+                 m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
+                 Ok(Some(value))
+             }),
+--- a/src/edit.rs
++++ b/src/edit.rs
+@@ -57,7 +57,7 @@
+     pub fn alias(&self) -> String {
+         format!("r{}", self.generation)
+     }
+-    pub fn search(&self, path: &str, query: &str) -> Result<Value> {
++    pub fn search(&mut self, path: &str, query: &str, include_line: bool) -> Result<Value> {
+         if query.is_empty() || query.contains(['\n', '\r']) || query.len() > 160 {
+             return Err(Problem::blocked(
+                 "Search for one nonempty literal up to 160 bytes.",
+@@ -70,6 +70,7 @@
+             .map_err(|_| Problem::blocked("Cannot compile the literal."))?;
+         let mut hits = vec![];
+         let mut total = 0;
++        let mut candidate = None;
+         for (p, text) in &self.files {
+             if path.is_empty() || path == p {
+                 let mut line = 1;
+@@ -81,6 +82,16 @@
+                             .filter(|&b| b == b'\n')
+                             .count();
+                         next = m.start();
++                        if include_line && total == 0 && !self.scope.entries[p].writable {
++                            // Normal search counts non-overlapping hits. Withhold the shortcut
++                            // even for an overlapping second occurrence, e.g. "aba" in "ababa".
++                            let from = text[..next].rfind('\n').map_or(0, |i| i + 1);
++                            let to = text[next..].find('\n').map_or(text.len(), |i| next + i + 1);
++                            if to - from <= 1024 && text[from..to].rfind(query) == Some(next - from)
++                            {
++                                candidate = Some((p.clone(), line));
++                            }
++                        }
+                         let sample: String = text[next..]
+                             .split('\n')
+                             .next()
+@@ -94,9 +105,15 @@
+                 }
+             }
+         }
+-        Ok(
+-            json!({"matches":total,"truncated":total>hits.len(),"hits":hits,"scope":"selected files only","edit":"inspect the exact lines to obtain a span"}),
+-        )
++        let mut answer = json!({"matches":total,"truncated":total>hits.len(),"hits":hits,"scope":"selected files only","edit":"inspect the exact lines to obtain a span"});
++        if total == 1
++            && let Some((path, line)) = candidate
++        {
++            // Reuse the ordinary inspection code, including handle reuse and byte bounds.
++            answer["citation"] = self.inspect(&path, line, line, "")?;
++            answer["edit"] = json!("read only");
++        }
++        Ok(answer)
+     }
+ 
+     pub fn inspect(&mut self, path: &str, start: usize, end: usize, query: &str) -> Result<Value> {
+@@ -112,7 +129,7 @@
+         attached_read: bool,
+     ) -> Result<Value> {
+         if !query.is_empty() {
+-            return self.search(path, query);
++            return self.search(path, query, false);
+         }
+         let text = self.files.get(path).ok_or_else(|| {
+             Problem::blocked("Specify one approved path or search for a literal.")
+--- a/src/mcp.rs
++++ b/src/mcp.rs
+@@ -35,7 +35,7 @@
+         "name":"bolt_start","description":"Start one coding task with the operator's preselected files, checks and limits. An ask is read only. Return plan, baseline if applicable and next decision.",
+         "inputSchema":{"type":"object","properties":{"goal":{"type":"string"},"mode":{"type":"string","enum":modes}},"required":["goal","mode"],"additionalProperties":false}
+     })];
+-    let schema = provider::schema(readonly);
++    let schema = provider::session_schema(readonly);
+     for item in schema["properties"]["action"]["anyOf"].as_array().unwrap() {
+         let mut input = item.clone();
+         let op = item["properties"]["op"]["enum"][0].as_str().unwrap();
+--- a/src/provider.rs
++++ b/src/provider.rs
+@@ -50,6 +50,8 @@
+         end: usize,
+         #[serde(default)]
+         query: String,
++        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
++        include_line: bool,
+     },
+     Change {
+         base: String,
+@@ -119,11 +121,25 @@
+     json!({"type":"object","additionalProperties":false,"properties":fields,"required":required})
+ }
+ pub fn schema(read_only: bool) -> Value {
++    action_schema(read_only, false)
++}
++
++pub fn session_schema(read_only: bool) -> Value {
++    action_schema(read_only, true)
++}
++
++fn action_schema(read_only: bool, session: bool) -> Value {
+     let text = json!({"type":"string"});
+     let number = json!({"type":"integer"});
+     let op = |name: &str| json!({"type":"string","enum":[name]});
++    let mut inspect =
++        object(json!({"op":op("inspect"),"path":text,"start":number,"end":number,"query":text}));
++    if session {
++        // Optional on the attached transport. Keep the provider's strict schema unchanged.
++        inspect["properties"]["include_line"] = json!({"type":"boolean","description":"During ask only, set start and end to 0 with a literal query. If exactly one occurrence matches and its line fits 1 KiB, citation contains its exact text and span. Otherwise inspect a location separately."});
++    }
+     let mut actions = vec![
+-        object(json!({"op":op("inspect"),"path":text,"start":number,"end":number,"query":text})),
++        inspect,
+         object(
+             json!({"op":op("discover"),"name":{"type":"string","enum":["workspace","tools","checks"]}}),
+         ),
+--- a/tests/agent_cli.rs
++++ b/tests/agent_cli.rs
+@@ -430,3 +430,147 @@
+     assert_eq!(client.wait_for("terminal")["status"], "stale");
+     assert_eq!(client.close(), 5);
+ }
++
++fn locate(path: &str, query: &str) -> Value {
++    json!({"op":"inspect","path":path,"start":0,"end":0,"query":query,"include_line":true})
++}
++
++fn observation(run: &Run) -> &Value {
++    &run.events
++        .iter()
++        .find(|v| v["event"] == "observation")
++        .unwrap()["result"]
++}
++
++#[test]
++fn a_unique_literal_can_supply_the_same_citation_as_a_separate_inspection() {
++    let repo = Repo::new();
++    for (body, text) in [
++        (
++            "one\n  let café = \"天\";\r\nlast",
++            "  let café = \"天\";\r\n",
++        ),
++        ("µ\nlet café = \"天\";", "let café = \"天\";"),
++    ] {
++        repo.write("src/view.ts", body);
++        let ordinary = repo.run(
++            ASK,
++            &[
++                json!({"op":"inspect","path":"","query":"天"}),
++                json!({"op":"inspect","path":"src/view.ts","start":2,"end":2}),
++                finish(),
++            ],
++        );
++        let one = repo.run(ASK, &[locate("", "天"), finish()]);
++        ordinary.expect("answered", 0);
++        one.expect("answered", 0);
++        assert_eq!(ordinary.receipt()["usage"]["decisions"], 3);
++        assert_eq!(one.receipt()["usage"]["decisions"], 2);
++        assert_eq!(
++            one.receipt()["references"],
++            ordinary.receipt()["references"]
++        );
++        assert_eq!(one.receipt()["references"][0]["line"], 2);
++        assert_eq!(one.receipt()["usage"]["checks"], 0);
++        assert_eq!(one.receipt()["host_changes"], false);
++        assert!(observation(&ordinary).get("citation").is_none());
++        assert_eq!(observation(&one)["hits"], observation(&ordinary)["hits"]);
++        let line = &observation(&one)["citation"];
++        assert_eq!(line["span"], "s1");
++        assert_eq!(line["text"], text);
++        assert_eq!(line["editable"], false);
++        assert_eq!(repo.source(), body);
++        let reviewed = repo.run(&["review", one.task()], &[]);
++        reviewed.expect("answered", 0);
++        assert_eq!(
++            reviewed.receipt()["references"],
++            one.receipt()["references"]
++        );
++    }
++}
++
++#[test]
++fn uncertain_or_large_hits_create_no_implicit_handles() {
++    let repo = Repo::new();
++    let cases = [
++        ("no match".to_owned(), 0),
++        ("ababa\n".to_owned(), 1), // one non-overlapping hit, two possible sites
++        ("aba aba\n".to_owned(), 2),
++        ("aba\n".repeat(30), 30),
++        (format!("{}aba\n", "a".repeat(1021)), 1),
++    ];
++    for (body, count) in cases {
++        repo.write("src/view.ts", body);
++        let run = repo.run(ASK, &[locate("", "aba"), finish()]);
++        // The client tried to use s1 without having received a handle.
++        run.expect("blocked", 2);
++        assert!(run.receipt()["references"].as_array().unwrap().is_empty());
++        let result = observation(&run);
++        assert_eq!(result["matches"], count);
++        assert_eq!(result["truncated"], count > 24);
++        assert!(result.get("citation").is_none());
++    }
++    repo.write("src/view.ts", format!("{}aba\n", "a".repeat(1020)));
++    let at_limit = repo.run(ASK, &[locate("", "aba"), finish()]);
++    at_limit.expect("answered", 0);
++    assert_eq!(at_limit.receipt()["references"][0]["to"], 1024);
++}
++
++#[test]
++fn literal_citations_are_scoped_and_optional() {
++    let repo = Repo::new();
++    repo.write("src/second.ts", "const other = 'Grey';\n");
++    let many = repo.run(ASK, &[locate("", "Grey"), inspect("src/view.ts"), finish()]);
++    many.expect("answered", 0);
++    assert_eq!(observation(&many)["matches"], 2);
++    assert!(observation(&many).get("citation").is_none());
++    let one = repo.run(ASK, &[locate("src/second.ts", "Grey"), finish()]);
++    one.expect("answered", 0);
++    assert_eq!(one.receipt()["references"][0]["path"], "src/second.ts");
++    let repeat = repo.run(
++        ASK,
++        &[
++            locate("src/second.ts", "Grey"),
++            inspect("src/second.ts"),
++            finish(),
++        ],
++    );
++    repeat.expect("answered", 0);
++    assert!(
++        repeat
++            .events
++            .iter()
++            .filter(|v| v["event"] == "observation")
++            .all(|v| {
++                let hit = &v["result"];
++                hit["span"] == "s1" || hit["citation"]["span"] == "s1"
++            })
++    );
++    repo.run(ASK, &[locate("../outside.ts", "secret")])
++        .expect("blocked", 2);
++    repo.run(ASK, &[locate("src/view.ts", "")])
++        .expect("blocked", 2);
++    let mut mixed = locate("src/view.ts", "Grey");
++    mixed["end"] = json!(1);
++    repo.run(ASK, &[mixed]).expect("blocked", 2);
++    repo.run(FIX, &[locate("src/view.ts", "Grey")])
++        .expect("blocked", 2);
++    assert_eq!(repo.source(), SRC);
++}
++
++#[test]
++fn a_change_elsewhere_invalidates_a_unique_match_before_delivery() {
++    let repo = Repo::new();
++    repo.write("src/other.ts", "// Gray\n");
++    let mut client = repo.duplex(ASK);
++    client.wait_for("decision_required");
++    client.send(locate("", "Grey"));
++    let hit = client.wait_for("observation");
++    assert_eq!(hit["result"]["citation"]["span"], "s1");
++    client.wait_for("decision_required");
++    repo.write("src/other.ts", "// Grey\n");
++    client.send(finish());
++    let end = client.wait_for("terminal");
++    assert_eq!(end["status"], "stale");
++    assert_eq!(client.close(), 5);
++}
+--- a/tests/mcp.rs
++++ b/tests/mcp.rs
+@@ -322,3 +322,48 @@
+     assert_eq!(last(&finished)["receipt"]["references"][0]["to"], 32768);
+     assert_eq!(c.close(), 0);
+ }
++
++#[test]
++fn ask_offers_a_single_line_citation_without_changing_required_fields() {
++    let repo = Repo::new();
++    let mut c = start(&repo, "--context", "2025-11-25");
++    let tools = rpc(&mut c, 2, "tools/list", json!({}));
++    let schema = &tools["result"]["tools"]
++        .as_array()
++        .unwrap()
++        .iter()
++        .find(|t| t["name"] == "bolt_inspect")
++        .unwrap()["inputSchema"];
++    assert_eq!(schema["properties"]["include_line"]["type"], "boolean");
++    assert!(
++        !schema["required"]
++            .as_array()
++            .unwrap()
++            .contains(&json!("include_line"))
++    );
++    let opened = call(
++        &mut c,
++        3,
++        "start",
++        json!({"mode":"ask","goal":"Find the colour"}),
++    );
++    assert_eq!(last(&opened)["event"], "decision_required");
++    let found = call(
++        &mut c,
++        4,
++        "inspect",
++        json!({"path":"","start":0,"end":0,"query":"Grey","include_line":true}),
++    );
++    let hit = &found["events"][0]["result"]["citation"];
++    assert_eq!(hit["span"], "s1");
++    assert_eq!(hit["text"], "export const label = \"Grey\";\n");
++    let done = call(
++        &mut c,
++        5,
++        "finish",
++        json!({"answer":"See the label.","refs":["s1"]}),
++    );
++    assert_eq!(last(&done)["status"], "answered");
++    assert_eq!(last(&done)["receipt"]["usage"]["decisions"], 2);
++    assert_eq!(c.close(), 0);
++}

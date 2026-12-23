@@ -22,7 +22,7 @@ Choose the image named by `bh doctor --json`. Image IDs are pinned at build time
 | `linux-amd64/qemu-checkpoint/1` · alpha.4 preview | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
 | `linux-amd64/qemu-project/1` · default Cargo build and earlier release | `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3` |
 
-The preview requires the separate preview guest archive. The original image remains usable with its matching build. `bh doctor --live` checks the engine, image metadata and the reported Codex login locally. It never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
+The preview requires the separate preview guest archive. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `bh doctor --live` checks the engine, image metadata and the reported Codex login locally. It never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
 
 To build your own guest, see [Build and validation](BUILD.md). The [Dockerfile](../guest/Dockerfile) pins the base image and principal packages. A rebuild may have a different ID. The controller and guest must match. The controller never pulls an image at task time.
 

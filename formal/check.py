@@ -15,11 +15,21 @@ TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
 COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
-            "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10)}
+            "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
+            "Citation": (1600, 1200, 6)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Citation": {
+        "skip_explicit_request": ('Allowed(a) == a.mode = "requested"', 'Allowed(a) == TRUE', "Explicit"),
+        "omit_line_limit": ('Fits(s) == s # "long"', 'Fits(s) == TRUE', "Exact"),
+        "omit_overlap_check": ('Unambiguous(s) == s # "overlap"', 'Unambiguous(s) == TRUE', "Exact"),
+        "first_match_wins": ('c.count = 1 THEN c.choice', 'c.count >= 1 THEN c.choice', "Exact"),
+        "omit_second_file": ('THEN Choose(c.two, 2)', 'THEN 0', "Available"),
+        "accept_late_change": ('Current(a) == a.change = "stable"',
+                                'Current(a) == a.change # "first"', "Fresh"),
+    },
     "Flush": {
         "coalesce_failure": ('a.kind # "purePass"', 'a.kind = "vm"', "Protected"),
         "dispatch_before_sync": ('!.written = 2, !.pc = "syncBarrier"',
@@ -69,6 +79,11 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Citation": {
+        "OneLine": r'c.pc = "done" /\ c.delivered = 2',
+        "Overlapping": r'c.pc = "wait" /\ c.mode = "requested" /\ c.one = "overlap" /\ c.count = 1 /\ c.disclosed = 0',
+        "NewPeer": r'c.pc = "done" /\ c.disclosed = 1 /\ c.change = "second" /\ c.delivered = 0',
+    },
     "Flush": {
         "Deferred": r'j.pc = "syncBarrier" /\ j.durable = 0 /\ j.written = 2',
         "LostCheck": r'j.pc = "done" /\ j.lost /\ j.written = 0 /\ j.kind = "purePass" /\ ~j.complete',

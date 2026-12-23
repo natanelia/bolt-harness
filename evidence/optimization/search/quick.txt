@@ -1,0 +1,8 @@
+Quick diagnostic · executable metadata only · no release claim
+single    preview  n=3 median 6.399 ms
+single    codex    n=3 median 61.663 ms
+reads     preview  n=3 median 18.239 ms
+reads     codex    n=3 median 17.085 ms
+large     preview  n=3 median 20.026 ms
+large     codex    n=3 median 4.093 ms
+Completed in 2.18 s. No model or project code ran.

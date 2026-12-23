@@ -1,5 +1,5 @@
 Profile  windows-x86_64  compatibility only
-Executable SHA-256  01bcb94737c0943a5ecc47a303eb97c8754625cb956494c7d71a5be5c74654d7
+Executable SHA-256  e0c15963ea35bf48896e820bd913be115556f3dfb45f1a2e0c4bf6e59cd55063
 Carrier  sha256:9c06bd75343661978b8ae5ffed3a26ca7c7399f519555a326a9407c27de4c124
 
 wine-10.7

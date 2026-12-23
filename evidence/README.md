@@ -2,7 +2,18 @@
 
 All example projects and case definitions in this folder are development fixtures. The attached Codex conversation supplied coding decisions through the same local tools exposed to another client. The examples are visible. They are not a blind evaluation, an external code review or evidence of a production success rate.
 
-## Release build
+## Performance preview · alpha.4
+
+Read the [measurements](optimization/RESULTS.md) alongside the [methods and limitations](../docs/OPTIMIZATION.md). Separate [pilot records](optimization/pilot/) show the intermediate changes and unsuccessful attempts. The [preview platform records](optimization/platforms/builds.jsonl) are for the compiled inputs in revision `38e38eb2bb5ca0f1533c2595ea1add780e27e1a2`.
+
+- [Default](optimization/rust-default.txt) and [checkpoint](optimization/rust-checkpoint.txt) configurations each passed 62 offline Rust tests. The [multi-module guest test](optimization/guest-imports.txt) and [isolation probes](optimization/guest-probes.json) ran separately.
+- The [Codex protocol test](optimization/codex-client.json) and [native host test](optimization/platforms/native-linux.json) refer to the current preview executable. [Current source references](optimization/harness-ask.jsonl) and both [sync count trials](optimization/syncs/report.json) are included in the bounded TLA+ replay.
+- The [lane fixture](../tests/fixtures/lanes/) captures the PRD's example of an incoming link that survives removal. The [private export](optimization/lanes/patch/change.patch) preserves the adjacent link. The negative controls challenge the same checker with a missing valid link, an input mutation and an old revision.
+- [Search and read timings](optimization/SEARCH.md) compare the preview and an optional pilot against the official Codex app-server. The [method and quick command](../docs/SEARCH.md) describe the coverage, process boundaries and memory trials.
+- The [interrupted TypeScript control](optimization/interruption/) retained a pending guest intent without a final receipt. The recorded guest was destroyed. We kept the unknown result and its deadline charge. No repeat replaced it.
+- Use `python3 scripts/check_performance.py` for offline consistency checks on the preview. `python3 scripts/test_performance.py` checks that damaged evidence is rejected.
+
+## Historical release build · alpha.3
 
 [Six target records](platforms/builds.jsonl) identify the build inputs, compiler, flags implied by each target, image format checks and executable digests for Rust revision `9e518a648ca96c5874dd8f06c24062dbbf4131e1`. The later source commits add documentation, packaging, model checks, tests and evidence. The packaging tool compares every tracked Rust, Cargo, guest and example input to the frozen build.
 
@@ -14,14 +25,14 @@ All example projects and case definitions in this folder are development fixture
 - On the release executable, with the other heavy workloads stopped, the [new Python coding task](release/python-fix.jsonl) used the same source selection, limits and test file as the timed-out baseline. This Codex conversation inspected two modules, then edited one exact expression. The same four tests passed with zero skips, including the delivery charge assertion that previously observed 0 instead of 550 cents. The [export](release/python-patch/change.patch) passed [five separate examples](release/python-recheck.jsonl) with zero model decisions.
 - The [Python trace](release/python-trace.jsonl) reports 77.276 seconds to the coding receipt, including 24.485 seconds for the baseline, 22.451 for the candidate, and 29.932 waiting for client decisions. Session waits include client orchestration and model time. The independent check took 23.149 seconds. A sampled controller PSS peak of 2,796 KiB and an emulator RSS peak of 222,312 KiB describe different processes. Neither is an aggregate workload measurement.
 
-## Connected sessions
+## Earlier connected sessions
 
 | Run | Observed result | Record |
 | --- | --- | --- |
 | Python checkout | The existing voucher calculation absorbed the delivery charge. The attached session inspected the selected source and proposed a private edit. The function checker required all five observations, including the original shipping threshold and the empty order. A later independent check reproduced the candidate without a model. | [Investigation](first-session/session-ask-1.jsonl) · [fix](first-session/session-fix-1.jsonl) · [recheck](first-session/recheck.jsonl) |
 | TypeScript catalog via MCP | The first attempt deliberately normalized text without removing combining marks. It passed 5 of 7 examples. After inspecting a helper the client revised the patch. The second candidate passed all 7. The three guest intervals dominated this trial. | [Responses](mcp-session/responses.jsonl) · [reconstructed requests](mcp-session/inputs.jsonl) · [patch](mcp-session/catalog-patch/change.patch) |
 | JavaScript URL builder | One existing assertion failed on `abc/def`. Two decisions produced a private one-line edit. The same three Node tests then passed. A separate host-side comparison checked the exact exported patch against five different function examples. | [Session](release/web-session.jsonl) · [patch](release/web-patch/change.patch) · [independent comparison](release/web-recheck.jsonl) |
-| Bolt’s own Rust source | A read-only investigation of guest reconciliation returned three current source references and did not execute a check. The packaged evidence test verifies each referenced byte span. | [Investigation](release/harness-ask.jsonl) |
+| Bolt’s own Rust source | A read-only investigation of guest reconciliation returned three references for that build without executing a check. The evidence test compares these with the saved excerpts and the new investigation with the current source. | [Investigation](release/harness-ask.jsonl) |
 
 `test-files/` contains additional earlier checks on existing [Python](test-files/py.jsonl), [JavaScript](test-files/js.jsonl) and [TypeScript](test-files/ts.jsonl) test files. The recorded suites passed 4, 3 and 3 tests respectively with zero skips. `guest-imports.txt` records initial multi-module import checks.
 
@@ -43,7 +54,7 @@ An export's `COMPLETE` marker binds the three associated files. Local digests de
 
 Run `python3 scripts/check_evidence.py` from the source root to check the included records without executing a project. See the [TLA+ report](model-check.json), [model scope](../formal/README.md) and [build instructions](../docs/BUILD.md).
 
-## Portable controller timing
+## Historical portable controller timing · alpha.3
 
 [Raw paired trials](release/cli-runs.jsonl) exercised the final static Linux x86-64 executable with a scripted session over stdin. Every pair began with an identical wrong change and ended with the same checked candidate. One client inspected the edited lines again. The other reused the revision-bound handle attached to the failure response. The input actions were prewritten. There was no inference, real model wait, human review, runtime test or VM startup. Each invocation used a fresh private state directory.
 

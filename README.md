@@ -4,7 +4,7 @@
 
 Give Bolt a task, a set of files and a way to check the result. Codex inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
 
-The [performance preview](docs/OPTIMIZATION.md) shares unchanged source between private edits. On Linux x86-64 its optional offline runner starts each check from a clean boot checkpoint. Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code.
+The [performance preview](docs/OPTIMIZATION.md) shares unchanged source between private edits. [Paired measurements](evidence/optimization/RESULTS.md) cover the controller, the local Codex connection and project tests. On Linux x86-64 its optional offline runner starts each check from a clean boot checkpoint. Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code.
 
 ## Start with your Codex conversation
 
@@ -72,7 +72,7 @@ In the all-platform archive, executables are under `bin/`. A single-platform pac
 
 Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-FileHash`. On macOS use `shasum -a 256`. These are unsigned developer builds without publisher identity or Apple notarization. Follow your platform's trust settings. [Build and validation](docs/BUILD.md) includes a portable offline self-test.
 
-**Execution boundary.** Only the Linux x86-64 profile can run project code in this alpha. It requires the separate pinned offline guest. WSL, native macOS, Windows and Linux ARM execution profiles are unavailable. On those hosts use inspection, private proposals, review, export and exact text contracts. Unsupported execution is blocked.
+**Execution boundary.** Bolt runs as a native Rust process. The guest runs the Python, JavaScript or TypeScript code and tests from the project you selected. Reading source, proposing a patch and checking literal counts need no guest. Only the Linux x86-64 profile can run project code in this alpha. It requires the separate pinned offline guest. WSL, native macOS, Windows and Linux ARM execution profiles are unavailable. On those hosts use inspection, private proposals, review, export and exact text contracts. Unsupported execution is blocked.
 
 ## Select only the necessary code
 
@@ -95,6 +95,8 @@ Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a 
 - [Codex connection and account boundaries](docs/CODEX.md)
 - [Acceptance criteria, revisions and exit codes](docs/CONTRACTS.md)
 - [Guest installation, isolation and recovery](docs/RUNNER.md)
+- [File search and large reads against the Codex client](evidence/optimization/SEARCH.md)
+- [Quick Codex benchmark and optional read-only pilot](docs/SEARCH.md)
 - [Source builds and validation](docs/BUILD.md)
 - [TLA+ models checked with tla-ts and TLC](formal/README.md)
 - [Recorded sessions, release checks and limitations](evidence/README.md)

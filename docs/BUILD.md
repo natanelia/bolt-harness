@@ -60,7 +60,15 @@ python3 scripts/check_checkpoint.py ./target/release/bh --out guest-probes.json
 
 Only the last command needs the matching execution profile. It runs six offline VMs on synthetic inputs. The negative controls require a broken neighbor to fail and an unexpected baseline to stop the task. It also compares two random samples without writing their bytes to the report. These checks do not certify isolation or random number quality.
 
+To reproduce the stale-link comparison, run the following against an installed preview from a trusted source directory. It performs nine isolated guest checks and one revision conflict. The report directory must be new. The interactive agent trace is a separate observation.
+
+```sh
+python3 scripts/check_lanes.py ./target/release/bh --out lanes
+```
+
 ### Measure a local turn
+
+For a short read-only comparison with the official Codex app-server, see [Quick local check](SEARCH.md). The default is three measured cycles with one shared, disposable file client. It starts no guest or inference. Use the separate text-repair driver below for the larger trial.
 
 ```sh
 python3 scripts/measure_cli.py ./target/release/bh --pairs 100 --out cli-runs.jsonl
@@ -102,7 +110,7 @@ python3 scripts/build_matrix.py --out /absolute/new-capture
 
 For the preview, add `--checkpoint` to both `build_matrix.py` and `package.py`. A new preview capture needs its own directory. Store the reviewed preview reports under `evidence/optimization/platforms/`. The archive names include `-preview`.
 
-The process reads tracked build inputs directly from the named Git revision into a fresh directory, clears any guest image override and runs Cargo offline. Select one lane with `--target linux-x86_64`, for example. The platform metadata check parses Linux ELF headers, Windows PE imports and macOS Mach-O slices, load commands and ARM64 ad-hoc page digests. The universal archive combines both unmodified macOS slices on 16 KiB boundaries.
+The process reads tracked build inputs directly from the named Git revision into a fresh directory, clears any guest image override and runs Cargo offline. Keep `build.rs` with Cargo.toml and the lockfile. It binds the trusted source bytes at compile time. When adding a controller source file, include its name in the sorted list. The packager independently enumerates the tracked source set and checks that all binaries contain its identity. Select one lane with `--target linux-x86_64`, for example. The platform metadata check parses Linux ELF headers, Windows PE imports and macOS Mach-O slices, load commands and ARM64 ad-hoc page digests. The universal archive combines both unmodified macOS slices on 16 KiB boundaries.
 
 The macOS build used Zig's bundled definitions without a native Apple SDK. It emitted a missing-SDK warning. Test natively with the Apple toolchain before distributing or signing. The Windows artifacts use the GNU and GNU LLVM targets. Wine smoke tests cannot verify a real Windows console, ACLs, native authentication or system integration.
 
@@ -118,4 +126,4 @@ python3 scripts/package.py --capture /absolute/new-capture \
   --guest /absolute/bolt-guest.tar.gz
 ```
 
-The resulting ZIP and TAR archives use a fixed timestamp derived from the source commit. Every member is read back and compared. The separate guest archive is checked against the compiled image ID and all uncompressed layer digests. `SHA256SUMS` is an integrity list. It is not a publisher signature.
+`BUILD.json` records the checker ID, source identity and exact source and build revisions. The resulting ZIP and TAR archives use a fixed timestamp derived from the source commit. Every member is read back and compared. The separate guest archive is checked against the compiled image ID and all uncompressed layer digests. `SHA256SUMS` is an integrity list. It is not a publisher signature.

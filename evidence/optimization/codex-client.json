@@ -1,7 +1,7 @@
 {
-  "binary_sha256": "c5d91efa93fdda7afb3edc809f4cad6862b10ff12a00efc0f0788018540d8623",
+  "binary_sha256": "e262848fc3facb4d00f9e929d59550ec6da7bb39c6e56604fe10f4c8cada75ba",
   "case_count": 3,
-  "checker": "da30e5c7e57b0c4ce445396b864a38cd090b302653fee0ac3205d14edd9380c9",
+  "checker": "c33a7621974511fff6513645078b78a582cbf64930a511b2ff9139cdb3362dc6",
   "checkout_changed": false,
   "checks": 3,
   "codex": "codex-cli 0.172.0-alpha.2",

@@ -1,0 +1,43 @@
+{
+  "kind": "function",
+  "entry": "graph.py",
+  "function": "remove_lanes",
+  "cases": [
+    {
+      "name": "remove B and preserve AC",
+      "args": [[["A","B"],["A","C"],["B","A"]],["B"]],
+      "before": [["A","B"],["A","C"]],
+      "after": [["A","C"]]
+    },
+    {
+      "name": "remove nothing",
+      "args": [[["A","B"],["A","C"],["B","A"]],[]],
+      "before": [["A","B"],["A","C"],["B","A"]],
+      "after": [["A","B"],["A","C"],["B","A"]]
+    },
+    {
+      "name": "outgoing link and self loop",
+      "args": [[["B","B"],["B","C"]],["B"]],
+      "before": [],
+      "after": []
+    },
+    {
+      "name": "several lanes including a destination",
+      "args": [[["west","east"],["north","west"],["south","north"],["south","south"]],["west","east"]],
+      "before": [["north","west"],["south","north"],["south","south"]],
+      "after": [["south","north"],["south","south"]]
+    },
+    {
+      "name": "order and multiplicity",
+      "args": [[["C","A"],["A","C"],["A","B"],["C","A"]],["B","B"]],
+      "before": [["C","A"],["A","C"],["A","B"],["C","A"]],
+      "after": [["C","A"],["A","C"],["C","A"]]
+    },
+    {
+      "name": "no connections",
+      "args": [[],["B"]],
+      "before": [],
+      "after": []
+    }
+  ]
+}
