@@ -1,0 +1,5 @@
+/bin/
+/dist/
+/.coverage*
+*.test
+.DS_Store
