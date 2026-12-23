@@ -205,6 +205,32 @@ fn demo(language: Language, via: DemoRoute) -> Request {
     }
 }
 
+#[cfg(windows)]
+fn install_console(cancel: Arc<AtomicBool>) -> bool {
+    use std::sync::{OnceLock, atomic::Ordering};
+    use windows_sys::Win32::System::Console::{
+        CTRL_BREAK_EVENT, CTRL_C_EVENT, SetConsoleCtrlHandler,
+    };
+
+    static FLAG: OnceLock<Arc<AtomicBool>> = OnceLock::new();
+    unsafe extern "system" fn handle(signal: u32) -> i32 {
+        if matches!(signal, CTRL_C_EVENT | CTRL_BREAK_EVENT)
+            && let Some(flag) = FLAG.get()
+        {
+            flag.store(true, Ordering::SeqCst);
+            return 1;
+        }
+        0 // Let the system handle close, logoff and shutdown.
+    }
+
+    if FLAG.set(cancel).is_err() {
+        return false;
+    }
+    // SAFETY: The callback has the Win32 handler ABI and accesses only
+    // process-lifetime atomic state initialized before registration.
+    unsafe { SetConsoleCtrlHandler(Some(handle), 1) != 0 }
+}
+
 fn main() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
@@ -236,8 +262,7 @@ fn main() -> ExitCode {
         .into_iter()
         .all(|signum| signal_hook::flag::register(signum, cancel.clone()).is_ok());
     #[cfg(windows)]
-    let installed =
-        ctrlc::set_handler(move || cancel.store(true, std::sync::atomic::Ordering::SeqCst)).is_ok();
+    let installed = install_console(cancel);
     if !installed {
         ui.error(&Problem::blocked(
             "Unable to install the cancellation handler.",

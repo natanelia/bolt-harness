@@ -17,11 +17,13 @@ const CONTROL: usize = 96 * 1024;
 enum Message {
     Text(String),
     Barrier(SyncSender<()>),
+    Stop,
 }
 pub struct Sink {
     pending: Arc<AtomicUsize>,
     tx: SyncSender<Message>,
     broken: Arc<AtomicBool>,
+    worker: Option<thread::JoinHandle<()>>,
 }
 
 impl Sink {
@@ -31,6 +33,18 @@ impl Sink {
             use std::os::fd::AsFd;
             if let Ok(fd) = io::stdout().as_fd().try_clone_to_owned() {
                 return Self::new(std::fs::File::from(fd));
+            }
+        }
+        #[cfg(windows)]
+        {
+            use std::{io::IsTerminal, os::windows::io::AsHandle};
+            // Keep the console's UTF-16 adapter, but avoid holding the global
+            // stdout lock at process shutdown if a redirected pipe stalls.
+            let stdout = io::stdout();
+            if !stdout.is_terminal()
+                && let Ok(handle) = stdout.as_handle().try_clone_to_owned()
+            {
+                return Self::new(std::fs::File::from(handle));
             }
         }
         Self::new(io::stdout())
@@ -55,6 +69,7 @@ impl Sink {
                                 break;
                             }
                         }
+                        Message::Stop => break,
                         Message::Barrier(done) => {
                             let _ = done.try_send(());
                         }
@@ -68,6 +83,7 @@ impl Sink {
             tx,
             pending,
             broken,
+            worker: worker.ok(),
         }
     }
     pub fn write(&self, text: &str, control: bool) {
@@ -109,9 +125,71 @@ impl Sink {
     }
 }
 
+impl Drop for Sink {
+    fn drop(&mut self) {
+        // There are no more producers. The worker only decrements pending
+        // after flushing. Never wait for a writer stuck on a full pipe.
+        if self.pending.load(Ordering::Acquire) == 0
+            && let Some(worker) = self.worker.take()
+            && !matches!(
+                self.tx.try_send(Message::Stop),
+                Err(mpsc::TrySendError::Full(_))
+            )
+        {
+            let _ = worker.join();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shutdown_joins_a_drained_worker_and_detaches_a_stalled_writer() {
+        struct Writer {
+            started: mpsc::Sender<()>,
+            release: mpsc::Receiver<()>,
+            done: mpsc::Sender<()>,
+        }
+        impl Write for Writer {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.started.send(()).unwrap();
+                self.release.recv_timeout(Duration::from_secs(5)).unwrap();
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        impl Drop for Writer {
+            fn drop(&mut self) {
+                let _ = self.done.send(());
+            }
+        }
+        for stalled in [false, true] {
+            let (start, started) = mpsc::channel();
+            let (release, wait) = mpsc::channel();
+            let (end, done) = mpsc::channel();
+            let sink = Sink::new(Writer {
+                started: start,
+                release: wait,
+                done: end,
+            });
+            sink.write("last frame", true);
+            started.recv_timeout(Duration::from_secs(5)).unwrap();
+            if stalled {
+                drop(sink);
+                release.send(()).unwrap();
+                done.recv_timeout(Duration::from_secs(5)).unwrap();
+            } else {
+                release.send(()).unwrap();
+                assert!(sink.sync());
+                drop(sink);
+                done.try_recv().unwrap();
+            }
+        }
+    }
+
     #[test]
     fn no_failed_or_oversized_submission_is_reported_as_delivered() {
         struct Closed;
