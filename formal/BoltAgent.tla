@@ -74,7 +74,7 @@ Receive ==
 Act ==
     /\ s.pc = "action"
     /\ \/ s' = [s EXCEPT !.pc = "ready", !.handle = s.rev + 1,
-                         !.misses = IF Fresh(s) THEN @ + 1 ELSE 0]
+                         !.misses = 0] \* new information in this span
        \/ s' = [s EXCEPT !.pc = "ready", !.misses = @ + 1] \* malformed, repeated or conflicting
        \/ s' = [s EXCEPT !.pc = "prepare", !.seen = Fresh(s)] \* finish, even with unsupported claims
        \/ \E t \in {"writable", "readonly", "expired"} :
@@ -83,11 +83,15 @@ Act ==
                      !.obs = "none", !.misses = 0,
                      !.badEdit = s.handle # s.rev + 1 \/ t # "writable" \/ s.mode # "fix"]
 
+\* Automatic reinspection is a read of an already approved new revision.
+\* Size limits can omit the range. An omitted range needs an explicit read.
 Check ==
     /\ s.pc = "check"
-    /\ \/ \E o \in {"good", "bad", "missing", "old"} :
+    /\ \/ \E o \in {"good", "bad", "missing", "old"}, included \in BOOLEAN :
              s' = [s EXCEPT !.pc = IF o = "good" \/ s.mode = "check" \/ s.rev = MaxEdits
                                    THEN "prepare" ELSE "ready",
+                         !.handle = IF included /\ o # "good" /\ s.mode = "fix" /\ s.rev < MaxEdits
+                                    THEN s.rev + 1 ELSE 0,
                          !.obs = o, !.first = IF o = "good" THEN s.rev ELSE 0]
        \/ s' = [s EXCEPT !.pc = "prepare", !.unknown = TRUE]
 

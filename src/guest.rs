@@ -558,7 +558,7 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
         return Err(missing());
     }
     m.driver_exit = Some(0);
-    serde_json::from_str(json).map_err(|_| missing())
+    crate::wire::parse(json.as_bytes()).map_err(|_| missing())
 }
 
 /// Callers must sync the effect intent before entry and store settlement

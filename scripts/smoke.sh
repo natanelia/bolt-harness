@@ -1,0 +1,61 @@
+#!/bin/sh
+# Invoked by compat.py with a fresh private directory and a bh shell function.
+# Exercise portable behavior without credentials, inference or repository code.
+set -eu
+mkdir -p checkout/src
+printf '%s\n' 'export const label = "Grey";' 'export const saved = 42;' > checkout/src/view.ts
+cp checkout/src/view.ts original
+cat > cases.json <<'CASES'
+{"kind":"text","cases":[
+ {"name":"old","path":"src/view.ts","literal":"Grey","before":1,"after":0},
+ {"name":"new","path":"src/view.ts","literal":"Gray","before":0,"after":1},
+ {"name":"preserve","path":"src/view.ts","literal":"saved = 42","before":1,"after":1}
+]}
+CASES
+cat > inspect <<'ACTIONS'
+{"op":"inspect","path":"src/view.ts"}
+{"op":"finish","answer":"Declared in view.ts.","refs":["s1"]}
+ACTIONS
+cat > actions <<'ACTIONS'
+{"op":"inspect","path":"src/view.ts"}
+{"op":"change","base":"r0","edits":[{"span":"s1","old":"Grey","new":"Blue"}]}
+{"op":"inspect","path":"src/view.ts"}
+{"op":"change","base":"r1","edits":[{"span":"s2","old":"Blue","new":"Gray"}]}
+ACTIONS
+check_result() {
+  if ! grep -q '"status":"'"$1"'"' "$2" || [ "$(grep -c '"event":"terminal"' "$2")" != 1 ]; then
+    tail -c 700 "$2"
+    exit 1
+  fi
+}
+bh --version
+bh doctor
+bh --state state --json ask 'Find the label' --provider session --base checkout --context src < inspect > ask.jsonl || { tail -c 650 ask.jsonl; exit 1; }
+check_result answered ask.jsonl
+grep -q '"line":1' ask.jsonl
+echo 'Investigation and versioned citation passed'
+bh --state state --json fix 'Correct label' --provider session --base checkout --scope src --contract cases.json < actions > fix.jsonl || { tail -c 650 fix.jsonl; exit 1; }
+check_result verified fix.jsonl
+grep -q '"edits":2' fix.jsonl
+grep -q '"checks":3' fix.jsonl
+task=$(sed -n '1s/.*"task":"\([a-f0-9]*\)".*/\1/p' fix.jsonl)
+test "${#task}" -eq 32
+echo 'Two private revisions and three checks passed'
+bh --state state --json review "$task" > review.jsonl
+check_result verified review.jsonl
+grep -q '"event":"patch"' review.jsonl
+bh --state state --json export "$task" --out bundle > export.jsonl
+check_result answered export.jsonl
+test -s bundle/COMPLETE
+bh --state state --json check --base checkout --scope src --patch bundle/change.patch --contract cases.json > verify.jsonl
+check_result verified verify.jsonl
+grep -q '"decisions":0' verify.jsonl
+cmp original checkout/src/view.ts
+echo 'Review, export, independent check and preserved working bytes passed'
+if bh --state state --json ask 'Deny' --base checkout --file ../cases.json --provider session < inspect > denied.jsonl; then exit 1; else test "$?" -eq 2; fi
+check_result blocked denied.jsonl
+printf '%s\n' 'let later = 1;' >checkout/src/extra.ts
+if bh --state state --json review "$task" > stale.jsonl; then exit 1; else test "$?" -eq 5; fi
+check_result stale stale.jsonl
+echo 'Denied traversal and stale directory checks passed'
+echo BOLT-PORTABLE-PASS

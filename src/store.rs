@@ -246,6 +246,63 @@ impl Store {
         private(&dir)?;
         Ok(Self { dir })
     }
+    /// A directory scan keeps only the newest N IDs. Replay one journal at
+    /// a time and never read projects or rerun tools just to show history.
+    pub fn recent(location: Option<&Path>, limit: usize, clock: &Clock) -> Result<Vec<Value>> {
+        let location = match location {
+            Some(p) => p.to_owned(),
+            None => default_root()?,
+        };
+        let path = destination(&location)?;
+        if !path
+            .try_exists()
+            .map_err(|e| Problem::io("Cannot inspect task history", e))?
+        {
+            return Ok(vec![]);
+        }
+        let store = Self::open(Some(&path), None, false)?;
+        let mut latest = std::collections::BTreeSet::new();
+        let io = |e| Problem::io("Cannot read task history", e);
+        for (i, entry) in store.dir.entries().map_err(io)?.enumerate() {
+            if i % 64 == 0 {
+                clock.guard()?;
+            }
+            let entry = entry.map_err(io)?;
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            let Some(id) = name.strip_suffix(".bolt").filter(|v| valid_hex(v, 32)) else {
+                continue;
+            };
+            if !entry.file_type().map_err(io)?.is_file() {
+                continue;
+            }
+            let meta = store.dir.symlink_metadata(&name).map_err(io)?;
+            if !meta.is_file() || meta.is_symlink() {
+                continue;
+            }
+            latest.insert((meta.modified().map_err(io)?, id.to_owned()));
+            if latest.len() > limit {
+                latest.pop_first();
+            }
+        }
+        let mut result = Vec::with_capacity(latest.len());
+        for (_, id) in latest.into_iter().rev() {
+            clock.guard()?;
+            let item = match store.read(&id) {
+                Ok(r) => json!({"task":id,"intent":r.intent,"provider":r.provider,
+                    "recorded":r.status,"started_ms":r.started_ms,"patch_bytes":r.patch.len(),
+                    "files":r.scope.entries.len(),"first_path":r.scope.entries.keys().next(),
+                    "pending":r.pending.is_some(),"same_build":r.checker==contract::checker_id()}),
+                Err(_) => {
+                    json!({"task":id,"recorded":"unknown","note":"Running, incomplete or unreadable journal. Inspect with bh review."})
+                }
+            };
+            result.push(item);
+        }
+        Ok(result)
+    }
+
     pub fn begin(&self, r: &Receipt) -> Result<Journal> {
         if !valid_hex(&r.task, 32) {
             return Err(damaged());

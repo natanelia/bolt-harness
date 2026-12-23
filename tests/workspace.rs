@@ -326,3 +326,23 @@ fn interrupt_at_a_decision_has_a_recoverable_cancelled_result() {
     assert_eq!(r.receipt()["usage"]["decisions"], 0);
     assert_eq!(repo.source(), SRC);
 }
+
+#[test]
+fn private_history_does_not_rerun_tools_or_present_stale_results_as_current() {
+    let repo = Repo::new();
+    let empty = repo.run(&["tasks"], &[]);
+    empty.expect("answered", 0);
+    assert_eq!(empty.last()["result"]["tasks"], json!([]));
+    assert!(!repo.state.exists());
+    let run = repo.fix();
+    repo.write("src/view.ts", "changed by the developer");
+    let one = repo.run(&["list", "--limit", "1"], &[]);
+    assert_eq!(one.last()["result"]["tasks"][0]["task"], run.task());
+    assert_eq!(one.last()["result"]["freshness"], "historical");
+    assert_eq!(one.last()["result"]["project_access"], false);
+    assert!(!one.text.contains("changed by the developer"));
+    repo.run(&["review", run.task()], &[]).expect("stale", 5);
+    fs::write(repo.state.join(format!("{}.bolt", run.task())), "broken").unwrap();
+    let now = repo.run(&["tasks"], &[]);
+    assert_eq!(now.last()["result"]["tasks"][0]["recorded"], "unknown");
+}

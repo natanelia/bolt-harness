@@ -8,11 +8,13 @@ import re
 import subprocess
 import tempfile
 
+from recorded import recorded, SAMPLES
+
 HERE = Path(__file__).resolve().parent
 TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
-COVERAGE = {"BoltAgent": (6006, 4206, 27)}
+COVERAGE = {"BoltAgent": (8069, 5616, 27)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
@@ -39,6 +41,7 @@ MUTANTS = {
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
     "BoltAgent": {
+        "DirectCorrection": r's.pc = "done" /\ s.mode = "fix" /\ s.rev = 2 /\ s.result = "verified" /\ s.sends = 3',
         "Repair": r's.pc = "done" /\ s.mode = "fix" /\ s.rev = 2 /\ s.result = "verified"',
         "DeniedAfterPrepare": r's.pc = "delivery" /\ s.signal = "revoked" /\ s.result = "verified"',
         "AmbiguousCharge": r's.pc = "done" /\ s.pending /\ s.result = "unresolved"',
@@ -64,9 +67,12 @@ def engines(jar):
         yield "tlc", ["java", "-XX:ActiveProcessorCount=1", "-XX:+UseParallelGC", "-Xmx512m",
                       "-cp", str(jar), "tlc2.TLC"], "1.8.0"
 
-def run(command, model, text, config, violation=None):
+def run(command, model, text, config, violation=None, trace=None):
     with tempfile.TemporaryDirectory(prefix="bolt-spec-") as name:
         path = Path(name) / (model + ".tla")
+        if trace is not None:
+            (path.parent / "Recorded.tla").write_text(trace, encoding="utf-8")
+            (path.parent / "BoltAgent.tla").write_bytes((HERE / "BoltAgent.tla").read_bytes())
         path.write_text(text, encoding="utf-8")
         path.with_suffix(".cfg").write_text(config, encoding="utf-8")
         p = subprocess.run([*command, "-workers", "1", "-noGenerateSpecTE", path.name],
@@ -109,6 +115,21 @@ def verify(engine, command, model, quick):
         print(f"  reached {label}", flush=True)
     return report
 
+def replay(engine, command, quick):
+    text = (HERE / "AgentReplay.tla").read_text()
+    config = (HERE / "AgentReplay.cfg").read_text()
+    trace = recorded()
+    stats = run(command, "AgentReplay", text, config, trace=trace)
+    print(f"{engine} · replayed {len(SAMPLES)} recorded runs · {stats[1]} states", flush=True)
+    report = dict(files=SAMPLES, generated=stats[0], states=stats[1], depth=stats[2],
+                  projection=hashlib.sha256(trace.encode()).hexdigest())
+    if not quick:
+        damaged = trace.replace('steps |-> <<"baseline"', 'steps |-> <<"baseline", "baseline"', 1)
+        report["duplicate_baseline"] = run(command, "AgentReplay", text, config, "ValidStep", trace=damaged)
+        forged = trace.replace('verdict |-> "verified"', 'verdict |-> "answered"', 1)
+        report["false_verdict"] = run(command, "AgentReplay", text, config, "MatchesRun", trace=forged)
+    return report
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tlc-jar", type=Path)
@@ -117,7 +138,7 @@ def main():
     args = parser.parse_args()
     reports = {}
     for engine, command, version in engines(args.tlc_jar):
-        reports[engine] = {"version": version, "models": {
+        reports[engine] = {"version": version, "replay": replay(engine, command, args.quick), "models": {
             model: verify(engine, command, model, args.quick) for model in COVERAGE
         }}
     if args.out:

@@ -25,6 +25,7 @@ struct Span {
     start: usize,
     end: usize,
     line: usize,
+    last: usize,
     hash: String,
 }
 pub struct Workspace {
@@ -155,6 +156,7 @@ impl Workspace {
                     start: begin,
                     end: bytes,
                     line: from,
+                    last,
                     hash: digest("bolt.span/1", &[body.as_bytes()]),
                 },
             );
@@ -180,6 +182,46 @@ impl Workspace {
             json!({"path":span.path,"line":span.line,"from":span.start,"to":span.end,
             "revision":span.revision,"content":span.hash}),
         )
+    }
+
+    /// A retry gets only bounded, explicitly inspected ranges. An old handle
+    /// supplies a location for this read. It never authorizes another write.
+    pub fn refresh_edited(&mut self, edits: &[Edit]) -> Vec<Value> {
+        let mut seen = BTreeSet::new();
+        let mut refreshed = Vec::new();
+        let mut remaining = 12 * 1024;
+        for edit in edits {
+            if refreshed.len() == 4 || remaining == 0 {
+                break;
+            }
+            if !seen.insert(&edit.span) {
+                continue;
+            }
+            let Some(old) = self.spans.get(&edit.span) else {
+                continue;
+            };
+            let (path, start, end) = (old.path.clone(), old.line, old.last);
+            if !self.scope.entries[&path].writable {
+                continue;
+            }
+            let extra = if old.revision != self.revision {
+                edit.new
+                    .lines()
+                    .count()
+                    .saturating_sub(edit.old.lines().count())
+            } else {
+                0
+            };
+            let end = (end + extra).min(start + 199);
+            if let Ok(value) = self.inspect(&path, start, end, "") {
+                let bytes = serde_json::to_vec(&value).unwrap().len();
+                if bytes <= remaining {
+                    remaining -= bytes;
+                    refreshed.push(value);
+                }
+            }
+        }
+        refreshed
     }
 
     pub fn change(&mut self, base: &str, edits: &[Edit]) -> Result<Value> {
@@ -257,7 +299,7 @@ impl Workspace {
         self.install(files)?;
         Ok(
             json!({"base":self.alias(),"revision":self.revision,"changed":paths,"patch_bytes":self.patch.len(),
-            "note":"Whole batch installed privately. Inspect any new ranges before another edit."}),
+            "note":"Whole batch installed privately. Use fresh handles for the current revision."}),
         )
     }
 
@@ -284,7 +326,8 @@ impl Workspace {
         self.revision = revision;
         self.generation += 1;
         self.patch = patch;
-        self.spans.clear();
+        // Retain only immutable descriptors, bounded by the task decision limit.
+        // Both change and reference check the full revision before resolving bytes.
         Ok(())
     }
 }

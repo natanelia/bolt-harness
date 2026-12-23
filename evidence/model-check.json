@@ -37,7 +37,7 @@
             "violated": "Authorized"
           },
           "extra_call": {
-            "steps": 25,
+            "steps": 23,
             "violated": "WithinBudget"
           },
           "forget_failed_candidate": {
@@ -53,14 +53,14 @@
             "violated": "Current"
           },
           "trust_finish": {
-            "steps": 21,
+            "steps": 17,
             "violated": "NoFalseGreen"
           }
         },
         "depth": 27,
-        "generated": 6006,
-        "model": "1f581cda57282f2d304ee1af96dfd75e04eb63bfbf6181a503392fdfa8726ba4",
-        "states": 4206,
+        "generated": 8069,
+        "model": "66c9c11098b885c5abc2d81da2d049b1f334e978cf3f66eaec3daf342ea4a8d7",
+        "states": 5616,
         "witnesses": {
           "AmbiguousCharge": {
             "steps": 6,
@@ -78,12 +78,39 @@
             "steps": 5,
             "violated": "UnreachableDeniedAfterPrepare"
           },
+          "DirectCorrection": {
+            "steps": 18,
+            "violated": "UnreachableDirectCorrection"
+          },
           "Repair": {
-            "steps": 22,
+            "steps": 18,
             "violated": "UnreachableRepair"
           }
         }
       }
+    },
+    "replay": {
+      "depth": 26,
+      "duplicate_baseline": {
+        "steps": 2,
+        "violated": "ValidStep"
+      },
+      "false_verdict": {
+        "steps": 13,
+        "violated": "MatchesRun"
+      },
+      "files": [
+        "first-session/session-ask-1.jsonl",
+        "first-session/session-fix-1.jsonl",
+        "first-session/recheck.jsonl",
+        "mcp-session/responses.jsonl",
+        "test-files/py.jsonl",
+        "test-files/js.jsonl",
+        "test-files/ts.jsonl"
+      ],
+      "generated": 87,
+      "projection": "3ccf85d9aa26134719f2595243eed0c93282cca1e581a2c8510647df114da992",
+      "states": 74
     },
     "version": "0.0.24"
   },
@@ -125,7 +152,7 @@
             "violated": "Authorized"
           },
           "extra_call": {
-            "steps": 25,
+            "steps": 23,
             "violated": "WithinBudget"
           },
           "forget_failed_candidate": {
@@ -141,14 +168,14 @@
             "violated": "Current"
           },
           "trust_finish": {
-            "steps": 21,
+            "steps": 17,
             "violated": "NoFalseGreen"
           }
         },
         "depth": 27,
-        "generated": 6006,
-        "model": "1f581cda57282f2d304ee1af96dfd75e04eb63bfbf6181a503392fdfa8726ba4",
-        "states": 4206,
+        "generated": 8069,
+        "model": "66c9c11098b885c5abc2d81da2d049b1f334e978cf3f66eaec3daf342ea4a8d7",
+        "states": 5616,
         "witnesses": {
           "AmbiguousCharge": {
             "steps": 6,
@@ -166,12 +193,39 @@
             "steps": 5,
             "violated": "UnreachableDeniedAfterPrepare"
           },
+          "DirectCorrection": {
+            "steps": 18,
+            "violated": "UnreachableDirectCorrection"
+          },
           "Repair": {
-            "steps": 22,
+            "steps": 18,
             "violated": "UnreachableRepair"
           }
         }
       }
+    },
+    "replay": {
+      "depth": 26,
+      "duplicate_baseline": {
+        "steps": 2,
+        "violated": "ValidStep"
+      },
+      "false_verdict": {
+        "steps": 13,
+        "violated": "MatchesRun"
+      },
+      "files": [
+        "first-session/session-ask-1.jsonl",
+        "first-session/session-fix-1.jsonl",
+        "first-session/recheck.jsonl",
+        "mcp-session/responses.jsonl",
+        "test-files/py.jsonl",
+        "test-files/js.jsonl",
+        "test-files/ts.jsonl"
+      ],
+      "generated": 87,
+      "projection": "3ccf85d9aa26134719f2595243eed0c93282cca1e581a2c8510647df114da992",
+      "states": 74
     },
     "version": "1.8.0"
   }

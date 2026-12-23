@@ -12,6 +12,7 @@ mod sink;
 mod source;
 mod store;
 mod ui;
+mod wire;
 
 use agent::Request;
 use clap::{Args, Parser, Subcommand, ValueEnum, error::ErrorKind};
@@ -32,7 +33,7 @@ use ui::Ui;
     version,
     about = "Bolt · agentic coding harness for Codex",
     long_about = "Run a coding task through Codex with a sealed source selection, bounded actions and a private diff. Choose --provider session to connect your current coding client over JSON Lines. The checkout stays untouched.",
-    after_help = "Examples\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh review TASK_ID\n  bh export TASK_ID --out ../review-copy"
+    after_help = "Examples\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -136,6 +137,12 @@ enum Command {
         #[arg(long)]
         expected_revision: Option<String>,
     },
+    /// List recent private tasks. Historical outcomes are rechecked by review.
+    #[command(visible_alias = "list")]
+    Tasks {
+        #[arg(long,default_value_t=10,value_parser=clap::value_parser!(u8).range(1..=50))]
+        limit: u8,
+    },
     /// Show behavior, verdict and private diff. Record optional human feedback.
     Review {
         id: String,
@@ -201,6 +208,44 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
             clock,
             ui,
         ),
+        Command::Tasks { limit } => {
+            let tasks = store::Store::recent(state, limit.into(), clock)?;
+            let mut text = if tasks.is_empty() {
+                String::from("No private tasks yet.")
+            } else {
+                format!(
+                    "{}\n  {:32}  {:6}  {:12}  {}",
+                    ui.style("Recent tasks · historical results", "1;35"),
+                    "TASK",
+                    "MODE",
+                    "RECORDED",
+                    "FIRST FILE"
+                )
+            };
+            for item in &tasks {
+                text.push_str(&format!(
+                    "\n  {:32}  {:6}  {:12}  {}{}",
+                    item["task"].as_str().unwrap_or(""),
+                    item["intent"].as_str().unwrap_or("-"),
+                    item["recorded"].as_str().unwrap_or("unknown"),
+                    item["first_path"].as_str().unwrap_or("-"),
+                    if item["same_build"] == false {
+                        "  · different build"
+                    } else {
+                        ""
+                    }
+                ));
+            }
+            if !tasks.is_empty() {
+                text.push_str(
+                    "\n\n  Use bh review TASK_ID to recheck freshness and view the patch.",
+                );
+            }
+            ui.answer(
+                &text,
+                json!({"tasks":tasks,"freshness":"historical","project_access":false}),
+            )
+        }
         Command::Review {
             id,
             record,
@@ -228,7 +273,9 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
         Command::Doctor { live, codex } => {
             let binary = provider::find_cli(codex.as_deref(), None);
             let found = binary.is_ok();
-            let login = if live {
+            let login = if provider::in_ci() {
+                "subscription sign-in disabled in CI"
+            } else if live {
                 match binary.and_then(|b| provider::Codex::open(b, None, true, clock, None)) {
                     Ok(_) => "ChatGPT sign-in reported · entitlement untested",
                     Err(_) => "unknown · no ChatGPT login confirmed",
@@ -248,9 +295,9 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 "not probed"
             };
             let host = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-            ui.answer(&format!("Bolt {}   ·   {host}\n  Codex CLI     {}\n  ChatGPT       {login}\n  Session       JSON Lines · available\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  API keys      disabled\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),if found{"found"}else{"not found"}),
+            ui.answer(&format!("Bolt {}   ·   {host}\n  Codex CLI     {}\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  API keys      disabled\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),if found{"found"}else{"not found"}),
                 json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"codex_installed":found,"login":login,
-                    "entitlement":"unknown","session":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,
+                    "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,
                     "api_key_route":false,"host_apply":false,"inference":false}))
         }
     }

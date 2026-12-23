@@ -85,21 +85,22 @@ fn stdio_client_can_revise_the_patch_and_receive_a_sealed_result() {
             .iter()
             .any(|e| e["data"]["failures"] == json!(["new label"]))
     );
-    let second = call(
-        &mut c,
-        6,
-        "inspect",
-        json!({"path":"src/view.ts","start":1,"end":1,"query":""}),
-    );
-    assert_eq!(second["events"][0]["result"]["span"], "s2");
+    let focus = attempt["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["op"] == "change")
+        .unwrap();
+    let handle = &focus["result"]["fresh"][0]["span"];
+    assert_eq!(handle, "s2");
     let r = call(
         &mut c,
         7,
         "change",
-        json!({"base":"r1","edits":[{"span":"s2","old":"Blue","new":"Gray"}]}),
+        json!({"base":"r1","edits":[{"span":handle,"old":"Blue","new":"Gray"}]}),
     );
     assert_eq!(last(&r)["status"], "verified");
-    assert_eq!(last(&r)["receipt"]["usage"]["decisions"], 4);
+    assert_eq!(last(&r)["receipt"]["usage"]["decisions"], 3);
     assert!(last(&r)["receipt"]["usage"]["input_tokens"].is_null());
     assert!(
         r["events"]

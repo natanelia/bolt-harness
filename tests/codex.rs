@@ -8,6 +8,18 @@ fn client(repo: &Repo, name: &str, ask: bool) -> (Command, PathBuf) {
     fs::write(&path, include_bytes!("fixtures/codex_cli.py")).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
     let mut cmd = repo.command();
+    // Only the test peer is exercised here. No real Codex CLI is involved.
+    for key in [
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITLAB_CI",
+        "BUILDKITE",
+        "CIRCLECI",
+        "JENKINS_URL",
+        "TF_BUILD",
+    ] {
+        cmd.env_remove(key);
+    }
     cmd.args([
         if ask { "ask" } else { "fix" },
         "Use Gray in the label",
@@ -139,4 +151,15 @@ fn project_cannot_supply_credentials_launch_program_or_temp_space() {
     cmd.args(["--memory-mib", "12"]);
     execute(cmd, &[]).expect("exhausted", 3);
     assert!(!audit.exists());
+}
+
+#[test]
+fn no_subscription_dispatch_in_continuous_integration() {
+    let repo = Repo::new();
+    let (mut cmd, log) = client(&repo, "eligible", true);
+    cmd.env("CI", "true");
+    execute(cmd, &[]).expect("blocked", 2);
+    assert!(!log.exists());
+    assert!(!repo.state.exists());
+    repo.fix().expect("verified", 0);
 }

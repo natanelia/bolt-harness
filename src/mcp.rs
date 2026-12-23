@@ -342,7 +342,7 @@ impl Server {
             let timeout = if self.active.is_some() { 5 } else { 80 };
             match input.recv_timeout(Duration::from_millis(timeout)) {
                 Ok(bytes) => {
-                    let message = match serde_json::from_slice::<Value>(&bytes) {
+                    let message = match crate::wire::parse::<Value>(&bytes) {
                         Ok(v) => self.dispatch(&v),
                         Err(_) => Some(error(&Value::Null, -32700, "Invalid JSON.")),
                     };

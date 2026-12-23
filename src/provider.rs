@@ -81,7 +81,7 @@ impl Action {
         if raw.len() > ACTION_BYTES {
             return Err(Problem::exhausted("Decision exceeds 32 KiB."));
         }
-        let action:Self=serde_json::from_str(raw).map_err(|e|{
+        let action:Self=crate::wire::parse(raw.as_bytes()).map_err(|e|{
             let class=match e.classify(){
                 serde_json::error::Category::Data=>"wrong fields, operation or argument type",
                 serde_json::error::Category::Eof=>"incomplete JSON",
@@ -151,6 +151,28 @@ pub fn prompt(input: &Value) -> Result<String> {
     // serialized projection again before dispatching a Codex request.
     source::safe_text(&text)?;
     Ok(text)
+}
+
+/// Keep personal subscription credentials out of detected CI environments.
+/// These conventional markers are a guardrail, not a reliable attestation.
+pub fn in_ci() -> bool {
+    [
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITLAB_CI",
+        "BUILDKITE",
+        "CIRCLECI",
+        "JENKINS_URL",
+        "TF_BUILD",
+    ]
+    .iter()
+    .filter_map(std::env::var_os)
+    .any(|v| {
+        !matches!(
+            v.to_string_lossy().trim().to_ascii_lowercase().as_str(),
+            "" | "false" | "0" | "no"
+        )
+    })
 }
 
 pub fn find_cli(selected: Option<&Path>, root: Option<&Path>) -> Result<PathBuf> {
@@ -592,7 +614,7 @@ fn parse_output(output: &Output, usage: &mut Usage) -> Result<String> {
         if i >= 512 || line.len() > 96 * 1024 || settled {
             return Err(incomplete());
         }
-        let v: Value = serde_json::from_slice(line).map_err(|_| incomplete())?;
+        let v: Value = crate::wire::parse(line).map_err(|_| incomplete())?;
         match v["type"].as_str() {
             Some("thread.started")
                 if !started
@@ -660,8 +682,8 @@ fn parse_output(output: &Output, usage: &mut Usage) -> Result<String> {
     struct Envelope {
         action: Action,
     }
-    let envelope: Envelope =
-        serde_json::from_str(&result.ok_or_else(incomplete)?).map_err(|_| {
+    let envelope: Envelope = crate::wire::parse(result.ok_or_else(incomplete)?.as_bytes())
+        .map_err(|_| {
             Problem::partial(
                 "Invalid Codex response. Return one action matching the supplied schema.",
             )

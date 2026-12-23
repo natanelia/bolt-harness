@@ -44,6 +44,7 @@ struct Agent<'a> {
     results: BTreeSet<String>,
     no_progress: u8,
     mistakes: u8,
+    conflict: Vec<Value>,
 }
 
 fn plan(req: &Request, r: &Receipt) -> Value {
@@ -81,6 +82,11 @@ pub fn run(
     ui: &mut Ui,
 ) -> Result<Status> {
     clock.admit_controller(matches!(req.provider, Some(Route::Codex)))?;
+    if matches!(req.provider, Some(Route::Codex)) && provider::in_ci() {
+        return Err(Problem::blocked(
+            "ChatGPT subscription dispatch is disabled in CI. Use bh check for independent verification.",
+        ));
+    }
     if req.goal.trim().is_empty() || req.goal.len() > 4096 {
         return Err(Problem::blocked("Provide one task up to 4096 bytes."));
     }
@@ -183,6 +189,7 @@ pub fn run(
         results: BTreeSet::new(),
         no_progress: 0,
         mistakes: 0,
+        conflict: Vec::new(),
     };
     if let Err(p) = agent.execute(req) {
         agent.r.issue(p);
@@ -568,12 +575,12 @@ impl Agent<'_> {
                     self.r.usage.invalid_actions += 1;
                     self.mistakes += 1;
                     let hint = if op == "change" {
-                        "Inspect the current preimage. Use its new handle and a unique old substring."
+                        "Use a fresh handle and a unique exact preimage, or inspect a narrower span."
                     } else {
                         "Send one complete action. Discover tools to see the schema."
                     };
                     (
-                        json!({"rejected":p.reason,"hint":hint,"base":self.workspace.alias()}),
+                        json!({"rejected":p.reason,"hint":hint,"base":self.workspace.alias(),"fresh":std::mem::take(&mut self.conflict)}),
                         false,
                     )
                 }
@@ -648,7 +655,15 @@ impl Agent<'_> {
                     return Err(Problem::exhausted("Edit allowance exhausted."));
                 }
                 let mut value = self.timed(op, |s, m| {
-                    let result = s.workspace.change(&base, &edits)?;
+                    let result = match s.workspace.change(&base, &edits) {
+                        Ok(result) => result,
+                        Err(p) => {
+                            if matches!(p.status, Status::Partial | Status::Stale) {
+                                s.conflict = s.workspace.refresh_edited(&edits);
+                            }
+                            return Err(p);
+                        }
+                    };
                     m.bytes_out = s.workspace.patch.len() as u64;
                     Ok(result)
                 })?;
@@ -674,6 +689,8 @@ impl Agent<'_> {
                     value["verification"] =
                         json!("No contract. Inspect the private result and finish with a summary.");
                 }
+                self.guard()?;
+                value["fresh"] = json!(self.workspace.refresh_edited(&edits));
                 Ok(Some(value))
             }
             Action::Finish { answer, refs } => {

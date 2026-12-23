@@ -175,7 +175,7 @@ fn invalid_batches_are_atomic_and_handles_expire() {
     assert_eq!(run.receipt()["usage"]["edits"], 2);
     assert_eq!(run.receipt()["usage"]["invalid_actions"], 2);
     assert!(run.text.contains("Ambiguous preimage"));
-    assert!(run.text.contains("Unknown span"));
+    assert!(run.text.contains("old revision"));
     assert_eq!(repo.source(), SRC);
 }
 
@@ -297,4 +297,26 @@ fn human_feedback_is_bound_to_the_exact_revision() {
     assert_eq!(r.receipt()["review"]["action"], "accept");
     assert_eq!(r.receipt()["review"]["review_ms"], 1240);
     assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn fresh_repair_context_eliminates_a_second_read_after_failure() {
+    let repo = Repo::new();
+    let r = repo.run(
+        &[FIX, &["--max-decisions", "3"]].concat(),
+        &[
+            inspect("src/view.ts"),
+            change("r0", "s1", "Grey", "Blue"),
+            change("r1", "s2", "Blue", "Gray"),
+        ],
+    );
+    r.expect("verified", 0);
+    let correction = r.events.iter().find(|v| v["op"] == "change").unwrap();
+    let fresh = &correction["result"]["fresh"][0];
+    assert_eq!(fresh["span"], "s2");
+    assert_eq!(fresh["base"], "r1");
+    assert!(fresh["text"].as_str().unwrap().contains("Blue"));
+    assert_eq!(r.receipt()["usage"]["decisions"], 3);
+    assert_eq!(r.receipt()["usage"]["checks"], 3);
+    assert_eq!(r.events.iter().filter(|v| v["op"] == "inspect").count(), 1);
 }
