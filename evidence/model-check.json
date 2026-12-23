@@ -87,6 +87,61 @@
             "violated": "UnreachableRepair"
           }
         }
+      },
+      "PrivateFork": {
+        "config": "e36c05cc641d1f2302a9e137f746550ccdab8271019a9ac33c2a26480f57be7e",
+        "counterexamples": {
+          "carry_evidence": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "different_scope": {
+            "steps": 3,
+            "violated": "Selected"
+          },
+          "ignore_pending": {
+            "steps": 2,
+            "violated": "PendingBlocks"
+          },
+          "missing_baseline": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "old_handle": {
+            "steps": 7,
+            "violated": "FreshEdit"
+          },
+          "promote_flake": {
+            "steps": 6,
+            "violated": "NoRetryToGreen"
+          },
+          "restore_for_free": {
+            "steps": 4,
+            "violated": "Charged"
+          },
+          "revoked_delivery": {
+            "steps": 8,
+            "violated": "FreshResult"
+          }
+        },
+        "depth": 10,
+        "generated": 478,
+        "model": "48540587876d966e5d5132e2de9066bf29ad13ebfb5ed3e50640b4c25d0c4e2d",
+        "states": 322,
+        "witnesses": {
+          "DraftChecked": {
+            "steps": 7,
+            "violated": "UnreachableDraftChecked"
+          },
+          "FlakeBlocked": {
+            "steps": 7,
+            "violated": "UnreachableFlakeBlocked"
+          },
+          "RepairedChild": {
+            "steps": 10,
+            "violated": "UnreachableRepairedChild"
+          }
+        }
       }
     },
     "replay": {
@@ -106,11 +161,14 @@
         "mcp-session/responses.jsonl",
         "test-files/py.jsonl",
         "test-files/js.jsonl",
-        "test-files/ts.jsonl"
+        "test-files/ts.jsonl",
+        "release/web-session.jsonl",
+        "release/web-recheck.jsonl",
+        "release/harness-ask.jsonl"
       ],
-      "generated": 87,
-      "projection": "3ccf85d9aa26134719f2595243eed0c93282cca1e581a2c8510647df114da992",
-      "states": 74
+      "generated": 129,
+      "projection": "e1daab43a31a11ec8ac633ce0a5513e1511b138e882e86fc8e2c1e1d0106234e",
+      "states": 111
     },
     "version": "0.0.24"
   },
@@ -202,6 +260,61 @@
             "violated": "UnreachableRepair"
           }
         }
+      },
+      "PrivateFork": {
+        "config": "e36c05cc641d1f2302a9e137f746550ccdab8271019a9ac33c2a26480f57be7e",
+        "counterexamples": {
+          "carry_evidence": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "different_scope": {
+            "steps": 3,
+            "violated": "Selected"
+          },
+          "ignore_pending": {
+            "steps": 2,
+            "violated": "PendingBlocks"
+          },
+          "missing_baseline": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "old_handle": {
+            "steps": 7,
+            "violated": "FreshEdit"
+          },
+          "promote_flake": {
+            "steps": 6,
+            "violated": "NoRetryToGreen"
+          },
+          "restore_for_free": {
+            "steps": 4,
+            "violated": "Charged"
+          },
+          "revoked_delivery": {
+            "steps": 8,
+            "violated": "FreshResult"
+          }
+        },
+        "depth": 10,
+        "generated": 478,
+        "model": "48540587876d966e5d5132e2de9066bf29ad13ebfb5ed3e50640b4c25d0c4e2d",
+        "states": 322,
+        "witnesses": {
+          "DraftChecked": {
+            "steps": 7,
+            "violated": "UnreachableDraftChecked"
+          },
+          "FlakeBlocked": {
+            "steps": 7,
+            "violated": "UnreachableFlakeBlocked"
+          },
+          "RepairedChild": {
+            "steps": 10,
+            "violated": "UnreachableRepairedChild"
+          }
+        }
       }
     },
     "replay": {
@@ -221,11 +334,14 @@
         "mcp-session/responses.jsonl",
         "test-files/py.jsonl",
         "test-files/js.jsonl",
-        "test-files/ts.jsonl"
+        "test-files/ts.jsonl",
+        "release/web-session.jsonl",
+        "release/web-recheck.jsonl",
+        "release/harness-ask.jsonl"
       ],
-      "generated": 87,
-      "projection": "3ccf85d9aa26134719f2595243eed0c93282cca1e581a2c8510647df114da992",
-      "states": 74
+      "generated": 129,
+      "projection": "e1daab43a31a11ec8ac633ce0a5513e1511b138e882e86fc8e2c1e1d0106234e",
+      "states": 111
     },
     "version": "1.8.0"
   }

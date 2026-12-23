@@ -1,0 +1,101 @@
+# Bolt
+
+**An agentic coding harness for Codex** · Rust CLI · `bh` · 5.0.0-alpha.3
+
+Give Bolt a task, a set of files and a way to check the result. Codex inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
+
+## Start with your Codex conversation
+
+1. Choose the executable for your platform below. Run `bh doctor` to see what works locally. No sign-in probe, inference or project code runs.
+2. Point Codex at [the Bolt skill](integrations/codex/bolt/SKILL.md) and the trusted executable. Use your project’s actual paths in a request like this.
+
+> Use the Bolt skill in this conversation. In my store project, fix vouchers incorrectly discounting shipping. You can edit shop/pricing.py privately and read shop/shipping.py. Run tests/test_checkout.py. Show me the failing case, the diff and anything still uncertain. Leave the checkout alone.
+
+The current conversation can provide decisions through local MCP tools or the JSON Lines session protocol. You do not need to copy credentials into Bolt. [Connect Codex](docs/CODEX.md) covers both methods and the separate standalone CLI option.
+
+## From a terminal
+
+With an independently working ChatGPT login in the official Codex CLI, run these inside your own project. Each standalone model decision may use subscription quota. The examples assume a `shop` package and a Python test file.
+
+```sh
+bh ask "Where do we calculate the shipping charge?" --context shop
+
+bh fix "Apply vouchers to merchandise only" \
+  --file shop/pricing.py --read shop/shipping.py \
+  --test tests/test_checkout.py --max-decisions 8 --max-edits 3
+
+bh tasks
+bh review TASK_ID
+bh explain TASK_ID
+bh export TASK_ID --out /absolute/path/to/new-review-folder
+```
+
+Replace `TASK_ID` with the 32-character ID from the result. The export destination must be new and outside the project. It contains `change.patch`, `base.json`, `receipt.json` and a final `COMPLETE` marker. A missing marker means incomplete. Bolt has no command to apply a patch to your working files, commit or push.
+
+If the required test fails, Codex receives the exact assertion and bounded fresh excerpts for the changed files. If no test or contract is supplied, the result is an **unverified proposal**. Use `bh export TASK_ID --unverified --out ABSOLUTE_NEW_DIR` only after reviewing a partial patch. Confirmed failures cannot be exported.
+
+### Continue an unfinished proposal
+
+```sh
+bh fix "Keep vouchers separate from shipping, including an oversized voucher" \
+  --from TASK_ID --file shop/pricing.py --read shop/shipping.py \
+  --test tests/test_checkout.py
+```
+
+Repeat the original scope, provider and checks. This creates a child task with its own goal and budget. Restoring the patch takes one edit. Bolt reruns the baseline and candidate checks. It carries no old handles, prompts, grants or check results forward. You can add a contract to an unchecked proposal if its selected inputs remain identical. A previously failed revision that now passes unchanged is treated as inconsistent evidence. The original task remains available.
+
+### Check an existing diff without a model
+
+With the [Linux execution profile](docs/RUNNER.md) installed, try the included Python project from the package directory.
+
+```sh
+bh check --base examples/checkout --scope shop \
+  --test tests/test_checkout.py \
+  --patch evidence/first-session/checkout-patch/change.patch
+```
+
+Use `--expected-revision FULL_CANDIDATE_ID` to require the reviewed candidate. A change to the selected sources or the acceptance contract invalidates the previous claim. Use [acceptance contracts](docs/CONTRACTS.md) for independent input/output examples or portable literal checks.
+
+## Choose a build
+
+In the all-platform archive, executables are under `bin/`. A single-platform package has `bh` or `bh.exe` at its root. Use `./bh` on Unix or `.\bh.exe` in PowerShell when the folder is outside your PATH. Keep the executable and private state outside the checkout you are inspecting. The source archive contains no executable build.
+
+| Platform | All-platform archive | Evidence for this alpha |
+| --- | --- | --- |
+| Linux x86-64 | `linux-x86_64/bh` | Native CLI and isolated Python, JavaScript and TypeScript checks |
+| Linux ARM64 | `linux-arm64/bh` | CLI exercised in emulated ARM Linux |
+| macOS 13+ on Apple Silicon or Intel | `macos-universal/bh` | Both slices cross-compiled. Mach-O metadata and ARM code pages inspected. No native Mac run |
+| Windows x64 | `windows-x86_64/bh.exe` | CLI exercised under Wine |
+| Windows ARM64 | `windows-arm64/bh.exe` | CLI exercised under ARM Wine in an emulated Linux guest |
+
+Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-FileHash`. On macOS use `shasum -a 256`. These are unsigned developer builds without publisher identity or Apple notarization. Follow your platform's trust settings. [Build and validation](docs/BUILD.md) includes a portable offline self-test.
+
+**Execution boundary.** Only the Linux x86-64 profile can run project code in this alpha. It requires the separate pinned offline guest. WSL, native macOS, Windows and Linux ARM execution profiles are unavailable. On those hosts use inspection, private proposals, review, export and exact text contracts. Unsupported execution is blocked.
+
+## Select only the necessary code
+
+| Option | Access |
+| --- | --- |
+| `--base DIR` | Working directory to inspect. Defaults to the current directory. |
+| `--file PATH` | One source file that may change privately. |
+| `--scope DIR` | Recursively select supported code files. Recognized tests and control files stay read-only. |
+| `--read PATH` or `--context DIR` | Read-only file or code tree. `--read` wins over an edit grant. |
+| `--create PATH` | New private file at one exact absent path under an existing parent. |
+| `--test PATH` | One immutable unittest or node:test file under `--base`. |
+| `--contract FILE` | Frozen examples supplied by the operator. Choose this or `--test`. |
+
+Selection includes working bytes, even local edits or untracked code in an approved directory. It does not evaluate ignore rules. Use exact files for sensitive projects. Scope is bounded to 64 files, 128 KiB each and 384 KiB total. No package installation, free-form shell, general build system or hosted worker is enabled.
+
+Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a task. Memory limits on the foreground client are admission checks. Guest limits are separate. Bolt cannot measure or cap an external client’s subscription bill. It has no API-key billing route.
+
+## Technical guide
+
+- [Codex connection and account boundaries](docs/CODEX.md)
+- [Acceptance criteria, revisions and exit codes](docs/CONTRACTS.md)
+- [Guest installation, isolation and recovery](docs/RUNNER.md)
+- [Source builds and validation](docs/BUILD.md)
+- [TLA+ models checked with tla-ts and TLC](formal/README.md)
+- [Recorded sessions, release checks and limitations](evidence/README.md)
+- [Bolt 5.0 product requirements, Revision 2](docs/PRD.md)
+
+This is an implementation of the first coding loop and selected safety and recovery features. The PRD also describes future work. Live standalone subscription inference, broad project compatibility, native validation on all platforms and the proposed performance targets have yet to be established.

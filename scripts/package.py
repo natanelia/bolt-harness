@@ -5,13 +5,15 @@ import gzip
 import hashlib
 import io
 import json
+import re
+import shutil
+import tomllib
 from pathlib import Path
 import struct
 import subprocess
 import tarfile
 import time
 import zipfile
-
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +69,7 @@ def notices(zig):
             files["licenses/rust/licenses/"+f.name] = f.read_bytes()
     files["licenses/toolchain/Zig-LICENSE"] = (zig/"LICENSE").read_bytes()
     files["licenses/toolchain/musl-COPYRIGHT"] = (zig/"lib/libc/musl/COPYRIGHT").read_bytes()
+    files["licenses/toolchain/mingw-COPYING"] = (zig/"lib/libc/mingw/COPYING").read_bytes()
     summary += ["", "The licenses directory includes the source notices and Rust standard library notices.",
                 "Linux uses musl. Windows uses the MinGW-w64 ABI. Apple binaries link system libraries.",
                 "The external Linux guest is built separately. See docs/RUNNER.md before distributing it.", ""]
@@ -75,9 +78,8 @@ def notices(zig):
 
 
 def pe_imports(data, offset):
-    allowed = {"ntdll.dll", "kernel32.dll", "bcryptprimitives.dll", "ws2_32.dll", "userenv.dll"}
-
     """Read imported DLL names without loading a Windows executable."""
+    allowed = {"ntdll.dll", "kernel32.dll", "bcryptprimitives.dll", "ws2_32.dll", "userenv.dll"}
     count, = struct.unpack_from("<H", data, offset+6)
     width, = struct.unpack_from("<H", data, offset+20)
     require(struct.unpack_from("<H", data, offset+24)[0] == 0x20B, "Expect PE32+")
@@ -223,3 +225,143 @@ def make_archive(out, label, files, epoch, windows=False):
                 require(t.extractfile(prefix+name).read() == data, "TAR member mismatch")
     print(path.name, path.stat().st_size, flush=True)
     return path
+
+
+def frozen_source():
+    """Read only tracked blobs. No build cache, state, credentials or local Git directory."""
+    result = {}
+    archive = subprocess.check_output(["git", "archive", "--format=tar", "HEAD"], cwd=ROOT)
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as t:
+        for item in t:
+            if item.isdir():
+                continue
+            require(item.isreg() and re.fullmatch(r"[a-zA-Z0-9_./-]+", item.name)
+                    and not item.name.startswith("/") and ".." not in Path(item.name).parts
+                    and item.name not in result, "Unsupported source archive entry")
+            result[item.name] = t.extractfile(item).read()
+    return result
+
+
+def checked_builds(capture, source):
+    revision = (capture/"revision").read_text().strip()
+    require(re.fullmatch("[0-9a-f]{40}", revision), "Invalid build revision")
+    expected = {k: data for k, data in source.items() if k in {"Cargo.toml", "Cargo.lock"}
+                or k.startswith(("src/", "guest/", "examples/"))}
+    staged = {p.relative_to(capture/"src").as_posix(): p.read_bytes()
+              for p in (capture/"src").rglob("*") if p.is_file() and not p.is_symlink()}
+    require(expected == staged, "Build sources differ from the packaged code")
+    builds = (capture/"builds.jsonl").read_bytes()
+    require(builds == source["evidence/platforms/builds.jsonl"], "Build evidence mismatch")
+    header, *logs = map(json.loads, builds.splitlines())
+    require(header["schema"] == "bolt.build/1" and header["revision"] == revision, "Wrong build ID")
+    require(len(logs) == len(TARGETS), "Incomplete platform capture")
+    binaries = {}
+    for row in logs:
+        label = row["label"]
+        target = TARGETS[label]
+        data = (capture/"bin"/target/("bh.exe" if "windows" in target else "bh")).read_bytes()
+        require(label not in binaries and row["target"] == target and row["sha256"] == sha(data)
+                and row["bytes"] == len(data) and row["exit"] == 0 and row["image_override"] is None,
+                "Unexpected build output for "+label)
+        for key, value in inspect_native(label, data).items():
+            require(row[key] == value, "Binary metadata mismatch for "+label)
+        if not label.startswith("macos"):
+            smoke = source[f"evidence/platforms/{label}.txt"].decode()
+            require(sha(data) in smoke and "BOLT-PORTABLE-PASS" in smoke and
+                    "Private continuation under fresh grants and checks passed" in smoke,
+                    "No matching portable smoke test for "+label)
+        binaries[label] = data
+    return revision, binaries
+
+
+def stream_digest(stream):
+    h = hashlib.sha256()
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        h.update(chunk)
+    return h.hexdigest()
+
+
+def check_guest(image, guest_code):
+    """Check the private Docker save archive without starting it or unpacking layers."""
+    entries, small = {}, {}
+    with tarfile.open(image, "r|gz") as t:
+        for item in t:
+            if item.isdir():
+                continue
+            require(item.isreg() and item.name not in entries and
+                    (item.name in {"manifest.json", "index.json", "oci-layout", "repositories"} or
+                     re.fullmatch("blobs/sha256/[0-9a-f]{64}", item.name)),
+                    "Unexpected guest archive entry")
+            reader = t.extractfile(item)
+            if item.size <= 256 * 1024:
+                small[item.name] = reader.read()
+                entries[item.name] = sha(small[item.name])
+            else:
+                entries[item.name] = stream_digest(reader)
+            if item.name.startswith("blobs/"):
+                require(entries[item.name] == item.name.split("/")[-1], "Invalid guest blob digest")
+    row, = json.loads(small["manifest.json"])
+    cfg = json.loads(small[row["Config"]])
+    image_id = "sha256:"+entries[row["Config"]]
+    require(f'None => "{image_id}"'.encode() in guest_code and not row["RepoTags"] and
+            cfg["architecture"] == "amd64" and cfg["os"] == "linux" and
+            cfg["config"]["User"] == "65534:65534" and cfg["config"]["Entrypoint"] == ["/vm/boot"],
+            "Guest identity mismatch")
+    layers = ["sha256:"+entries[p] for p in row["Layers"]]
+    require(layers == cfg["rootfs"]["diff_ids"], "Guest layers mismatch")
+    return image_id
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--capture", required=True, type=Path, help="Complete build_matrix.py capture")
+    parser.add_argument("--zig", required=True, type=Path, help="Zig distribution with license files")
+    parser.add_argument("--out", type=Path, default=ROOT/"dist", help="New output directory")
+    parser.add_argument("--guest", type=Path, help="Optional untagged docker save archive, gzip format")
+    args = parser.parse_args()
+    require(not command("git", "status", "--porcelain", "--untracked-files=no"),
+            "Commit the intended source, tests and release evidence before packaging")
+    source = frozen_source()
+    revision, builds = checked_builds(args.capture, source)
+    version = tomllib.loads(source["Cargo.toml"].decode())["package"]["version"]
+    require(re.fullmatch("[0-9a-z.-]+", version), "Invalid package version")
+    title = f"Bolt-{version}"
+    epoch = int(command("git", "log", "-1", "--format=%ct"))
+    items = {k: v for k, v in builds.items() if not k.startswith("macos")}
+    items["macos-universal"] = universal(builds)
+    metadata = {
+        "schema": "bolt.distribution/1", "version": version, "build_revision": revision,
+        "source_revision": command("git", "rev-parse", "HEAD"),
+        "executables": {k: {"sha256": sha(v), "bytes": len(v)} for k, v in items.items()},
+        "platform_evidence": "evidence/platforms/",
+        "signing": "Developer build. No publisher signing or notarization.",
+    }
+    if args.guest:
+        metadata["guest_image"] = check_guest(args.guest, source["src/guest.rs"])
+    common = {**source, **notices(args.zig),
+              "BUILD.json": (json.dumps(metadata, sort_keys=True, indent=2)+"\n").encode()}
+    out = args.out
+    out.mkdir(mode=0o700, exist_ok=False, parents=True)
+    artifacts = [make_archive(out, title+"-source", common, epoch, True)]
+    all_files = dict(common)
+    for profile, data in items.items():
+        windows = profile.startswith("windows")
+        name = "bh.exe" if windows else "bh"
+        all_files[f"bin/{profile}/{name}"] = data
+        artifacts.append(make_archive(out, f"{title}-{profile}", {**common, name: data}, epoch, windows))
+    artifacts.append(make_archive(out, title+"-all", all_files, epoch, True))
+    if args.guest:
+        guest = out/(title+"-linux-guest.tar.gz")
+        shutil.copyfile(args.guest, guest)
+        require(check_guest(guest, source["src/guest.rs"]) == metadata["guest_image"], "Guest copy failed")
+        artifacts.append(guest)
+        print(guest.name, guest.stat().st_size, flush=True)
+    with (out/"SHA256SUMS").open("x", encoding="ascii", newline="\n") as sums:
+        for path in sorted(artifacts):
+            with path.open("rb") as stream:
+                sums.write(f"{stream_digest(stream)}  {path.name}\n")
+    print(f"Validated {len(artifacts)} archives against build {revision}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

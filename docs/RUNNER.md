@@ -1,0 +1,71 @@
+# Offline execution and recovery
+
+The controller can inspect and edit selected text without a guest. `--test` and function contracts execute project code, so both require the Linux x86-64 profile. If an isolation requirement is missing the task stops. There is no execution fallback on the host.
+
+## Install the separate guest
+
+Use a trusted Linux x86-64 host with a **local rootless Docker engine** with seccomp. The packaged controller looks for `/usr/local/bin/docker` or `/usr/bin/docker`. It checks `/var/run/docker.sock` first, then `/run/user/<uid>/docker.sock`. A world-writable socket is rejected. A selected system socket pointing to a rootful engine will fail the profile check. Bolt ignores remote Docker contexts and network endpoints. The runner needs Linux support for `close_range` with close-on-exec.
+
+The guest archive is a private Docker image backup. Verify its SHA-256 against the supplied checksums. Load it with the local rootless engine's own socket. If it uses the system path, substitute `/var/run/docker.sock` below.
+
+```sh
+socket="/run/user/$(id -u)/docker.sock"
+docker --host="unix://$socket" info --format '{{json .SecurityOptions}}'
+docker --host="unix://$socket" image load -i Bolt-5.0.0-alpha.3-linux-guest.tar.gz
+bh doctor --live
+```
+
+The packaged image ID is `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3`. `bh doctor --live` checks the engine, image metadata and the reported Codex login locally. It never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
+
+To build your own guest, see [Build and validation](BUILD.md). The [Dockerfile](../guest/Dockerfile) pins the base image and principal packages. A rebuild may have a different ID. The controller and guest must match. The controller never pulls an image at task time.
+
+## Verify the installation
+
+From the extracted package directory, run the included JavaScript patch against the supplied function examples. The named test file is included read-only so the selection matches the original task.
+
+```sh
+bh check --base examples/web --scope src --read tests/routes.test.mjs \
+  --patch evidence/release/web-patch/change.patch \
+  --contract examples/web/acceptance.json
+```
+
+The expected case `slash in data` changes from `/products/abc/def?sort=id` to `/products/abc%2Fdef?sort=id`. All five examples must match. For another local check, substitute `--test tests/routes.test.mjs` for both `--read` and `--contract`. This independently requires the original three tests to run, with a single failing assertion on the base and three passes on the patch. Neither command contacts Codex.
+
+## Boundaries and costs
+
+Each baseline and candidate boots a fresh offline QEMU guest. A local Docker container runs the emulator as an unprivileged user, with a read-only root, no host mounts, no network, no IPC namespace sharing, dropped capabilities and no new privileges. The controller passes an archive over stdin. It contains selected source bytes, any frozen suite adapter and the public call inputs. Function expectations stay with the controller. Project code cannot select the host command or control the verdict.
+
+| Layer | Limits in this profile |
+| --- | --- |
+| Admission | 640 MiB reservation plus 128 MiB margin. Host headroom must be known. No speculative checks. |
+| Carrier | No image pulls. 64 MiB temporary filesystem, 128 descriptors, zero core dump. The emulator supervisor bounds address space to 512 MiB, CPU time to 45 seconds and wall time to 50 seconds. |
+| VM | One emulated CPU, 256 MiB RAM, no network interface. Clean in-memory boot. The guest supervisor has a 30-second timer. |
+| Project process | UID and GID 65534, clear environment, no new privileges, 4 MiB temporary filesystem, 16 processes, 64 descriptors, 128 KiB file limit, 14 CPU seconds. |
+| Transport | 512 KiB input archive, 64 KiB framed guest response. The host drains stdout and stderr with bounded buffers. Missing or truncated evidence cannot verify a result. |
+
+The profile uses CPU emulation for portability of the image. Guest boot and test startup can take tens of seconds. `bh explain TASK_ID` reports actual intervals. Controller memory samples, emulator peak RSS and in-guest counters describe different domains. They cannot simply be added together. The task's memory flag controls admission. It is not an aggregate operating-system memory limit for Codex, the Docker daemon and the whole host.
+
+This alpha trusts the controller binary, engine, local operator, guest image, emulator and host kernel. It has not undergone a production security audit. A hostile module could influence the interpreter collecting its own test results. Review changes and prefer additional external checks for sensitive work.
+
+## Lost acknowledgement
+
+An unresolved task exits 6. Bolt records the effect ID and stops. Review with the original state directory. For a lost **local guest creation** reply, use the read-only inspection first.
+
+```sh
+bh reconcile TASK_ID
+```
+
+If the matching container exists, has never started and has the expected owner, image, task label, name, state, read-only filesystem, isolation settings and zero mounts, Bolt reports its full ID. An inspection alone leaves the operation unresolved. To clean up that exact unused container, deliberately supply the full ID it showed.
+
+```sh
+bh reconcile TASK_ID --remove-unstarted FULL_CONTAINER_ID
+bh reconcile TASK_ID
+```
+
+The controller writes a durable cleanup intent, rechecks the pending request and container identity, removes only that ID without force, confirms absence and saves a separate resolution. A repeated inspection can read that resolution without a new removal. A changed ID, a running guest, an unavailable engine or a lone observation of absence without an earlier confirmed identity cannot authorize deletion. A torn or damaged journal needs separate investigation.
+
+A cleanup receipt is an answer about the unused guest. The original check remains unverified. Start a fresh check only when the previous effect has been accounted for. No source, test, model request or publication is automatically replayed. This command cannot resolve a provider's billing or lost response. For a provider effect, consult the account's usage history before deciding what to do.
+
+## Image provenance
+
+The included image is provided separately for this private development workspace. It contains Alpine packages, Linux, QEMU, Python, Node.js and their dependencies under their respective licenses. Build inputs are in [guest](../guest/). Before redistributing a guest, review package licenses, preserve required notices and supply corresponding source for copyleft components as required. The source archive includes Bolt's build recipes and drivers. It does not bundle upstream source distributions.

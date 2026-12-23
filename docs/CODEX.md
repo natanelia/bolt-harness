@@ -18,6 +18,19 @@ bh --json fix "Vouchers should discount merchandise only" \
 
 The command waits for structured decisions on stdin. The connected Codex conversation supplies them. Running this command in a plain terminal leaves the controller waiting for input. Use the standalone route below for a terminal that has no controlling client.
 
+### Pick up a private patch
+
+Give the client the earlier task ID and the same paths, provider and checks. The new task ID, allowance and handles belong to the new invocation. Tell the client if your goal has changed. For example, an earlier draft may now have an acceptance contract.
+
+```sh
+bh --json fix "Keep delivery charges separate from vouchers" \
+  --provider session --base examples/checkout --from TASK_ID \
+  --file shop/pricing.py --read shop/shipping.py \
+  --contract examples/checkout/acceptance.json
+```
+
+This works when the earlier task used those exact files and either had no contract or had the same contract. A task using `--test` must continue with that exact `--test` selection. A client must inspect the restored private revision for new handles. Bolt's `--from` never reruns old decisions.
+
 ## MCP tools
 
 To start a Codex conversation with the local tools in scope, substitute absolute paths and use the CLI's session-only configuration. The example uses a shell with POSIX quoting.
@@ -38,7 +51,7 @@ A client that accepts a standard MCP server definition can use this executable a
 }
 ```
 
-The grant is scoped to one task per server connection. Start a new connection to handle a different task. A static server entry persists those file permissions across launches, so keep its paths narrow. This project does not install an entry into your account.
+The grant is scoped to one task per server connection. Start a new connection to handle a different task. For a continuation, include `--from` and the task ID in the server launch arguments. The `bolt_start` tool cannot supply an arbitrary parent ID. A static server entry persists those file permissions across launches, so keep its paths narrow. This project does not install an entry into your account.
 
 | Tool | What it can do |
 | --- | --- |
@@ -71,4 +84,4 @@ Use `--codex /absolute/path/to/codex` for a trusted executable outside the check
 
 ## Local development evidence
 
-The current Codex conversation drove a Python repair using JSON Lines and a two-attempt TypeScript repair using MCP. See [session evidence](../evidence/README.md). A separate minimal standalone CLI probe was rejected with HTTP 401. The successful CLI-protocol tests use an offline stand-in. No live standalone model success or subscription charge is claimed.
+The current Codex conversation drove Python and JavaScript repairs using JSON Lines, a two-attempt TypeScript repair using MCP and a read-only investigation of Bolt’s Rust source. See [session evidence](../evidence/README.md). A separate minimal standalone CLI probe was rejected with HTTP 401. The successful CLI-protocol tests use an offline stand-in. No live standalone model success or subscription charge is claimed.

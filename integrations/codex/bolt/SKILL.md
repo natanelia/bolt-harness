@@ -16,6 +16,10 @@ Use the model already attached to this conversation. Keep decisions in this sess
 7. Required checks run automatically. `run` with `required` returns the current observation. Use `finish` with current source handles in `refs` to answer an investigation. Use it to disclose missing evidence if a task cannot be completed.
 8. Stop immediately at `terminal`. For a change only `verified` counts as checked, and only for the named acceptance scope. If the stream ends early, the result is unknown. If an effect is unresolved, preserve the task ID and never retry it automatically. Report what changed, the checks and their limitations, the task ID and how to review. Use `bh review ID` with the same private state location for a complete diff. Export only to an approved fresh location outside the checkout. Do not apply, commit or publish.
 
+## Continue an existing proposal
+
+Use `--from TASK_ID` only when the operator asks for continuation. Reconfirm the project, paths, checks, provider and new limits in the launch command. On MCP the launcher controls these arguments. Inspect the returned private revision for fresh handles. The previous task's reference IDs and grants are invalid here. Preserve the parent ID in your summary. If the previous effect is unresolved, report it for reconciliation and stop.
+
 ## JSON Lines examples
 
 ```json

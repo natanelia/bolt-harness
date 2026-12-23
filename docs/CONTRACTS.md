@@ -1,0 +1,115 @@
+# What a result means
+
+A Bolt check is tied to selected working bytes, an exact candidate, the checker build and a fixed expectation. The agent can propose edits and explain uncertainty. Only the controller assigns a result.
+
+## Choose the check
+
+### An existing failing test
+
+Use `--test relative/path` with an existing `unittest` or `node:test` file under `--base`. Include its project dependencies using `--read`, `--context`, `--file` or `--scope`. The designated test is automatically added as read-only. No project package manager runs. Imports use only selected sources and the standard libraries in the [guest profile](RUNNER.md).
+
+```sh
+bh fix "Escape slashes inside URL segments" --base examples/web \
+  --scope src --test tests/routes.test.mjs
+
+bh check --base examples/catalog --scope src --test src/search.test.ts \
+  --patch evidence/mcp-session/catalog-patch/change.patch
+```
+
+The baseline must expose 2–64 distinct tests, one assertion failure located in the selected test file and at least one pass. The candidate must produce the same ordered inventory, all passing. No new skips, startup failures, timeouts, missing results or renaming tests can satisfy the check. The baseline grade counts matches with the required **before** behavior, including the failing assertion. The diagnostic shows the assertion itself.
+
+- Python uses `unittest.TestLoader` on one module. Custom `load_tests`, subtests, expected failures, setup errors and skips are unsupported.
+- Node uses flat `node:test` tests with standard assertion failures. Nested suites, skips, todo cases and unrecognized error shapes are unsupported. TypeScript uses Node's type stripping. No type checking, transpiler plugins or dependency downloads.
+- These are **in-process observations**. Project code can influence the runtime and test reporter. Preserving inventory and test bytes improves evidence but cannot prove absence of test interference. No other test files are implicitly executed.
+
+### Typed function examples
+
+Use `--contract FILE` for an explicit JSON file supplied or reviewed by the developer. The contract path is interpreted from the invoking directory. Paths inside it use the project root. Keep it separate from selected source inputs. For example, this subset of the [checkout contract](../examples/checkout/acceptance.json) exercises an oversized voucher and one ordinary order.
+
+```json
+{
+  "kind": "function",
+  "entry": "shop/pricing.py",
+  "function": "invoice_total",
+  "cases": [
+    {
+      "name": "voucher does not pay shipping",
+      "args": [[{"quantity": 2, "unit_cents": 1200}], 3000],
+      "before": 0,
+      "after": 550
+    },
+    {
+      "name": "ordinary voucher",
+      "args": [[{"quantity": 1, "unit_cents": 900}], 100],
+      "before": 1350,
+      "after": 1350
+    }
+  ]
+}
+```
+
+The file must provide 2–32 named cases with distinct argument lists, at least one intended change and one preserved result. Up to 16 positional parameters per case. Use JSON values and a reserved `{"$throws":"ValueError"}` shape for an expected exception type. Keep each value within 2 KiB and the complete contract within 32 KiB. Use unique case names made of letters, digits, spaces, periods, underscores or hyphens.
+
+The selected entry module must provide the named function. The guest returns typed observations and the arguments after each call. The Rust controller compares both with the frozen contract. Non-matching inputs, changed arguments, missing results, malformed frames or different revision IDs fail the comparison or make the evidence incomplete. Calls within a revision share a guest process. A new revision boots a fresh guest.
+
+Function expectations remain on the host during guest execution. A reported example can appear in the attached client's evidence. These development cases are visible. Keep independent hidden grading outside the session.
+
+### Exact text checks on any platform
+
+Text contracts count non-overlapping, case-sensitive literal matches in selected UTF-8 files. They can verify a requested spelling change and a neighboring constant. They give no assurance about runtime behavior, syntax or the meaning of a match inside a comment.
+
+```json
+{
+  "kind": "text",
+  "cases": [
+    {"name":"old", "path":"src/view.ts", "literal":"Grey", "before":1, "after":0},
+    {"name":"new", "path":"src/view.ts", "literal":"Gray", "before":0, "after":1},
+    {"name":"preserve", "path":"src/view.ts", "literal":"saved = 42", "before":1, "after":1}
+  ]
+}
+```
+
+The same size and changed/preserved case rules apply. Each path and literal pair must be unique. Literals are 1–256 bytes. A positive result certifies exactly the stated counts.
+
+## Source and edits
+
+Use forward slashes and project-relative paths. Paths support ASCII letters, numbers, periods, hyphens, underscores and internal spaces. Select at most 16 disjoint directories. The walk stops at 128 directories, 2,048 entries, 64 approved files, 128 KiB per file or 384 KiB total. It skips hidden names, dependency directories and non-code entries. Literal search covers only selected inputs and reports truncation. Exact file selection additionally allows plain text, Markdown, TOML, YAML and JSON. See [path validation](../src/source.rs) and [directory selection](../src/source/selection.rs).
+
+File reads reject links, special files, case collisions, hard-linked inputs and nested repositories below a selected root. Bolt seals a manifest, reopens selected inputs and checks for changes at action and delivery boundaries. This is a consistency check under a stable working view. It does not provide a filesystem-wide point-in-time snapshot or protection from a malicious local administrator.
+
+An inspect handle identifies the task's current revision, path, byte range and content. A private edit can contain up to 16 non-overlapping exact replacements. Each old substring must occur once in its referenced span. A conflict produces no write. Installing a revision expires old handles. No implicit formatting occurs. Diffs are canonicalized, reapplied locally and compared with the candidate. A reviewed external patch must use exact unified hunks and `a/` and `b/` paths. New files require `--create` and `--- /dev/null`. Non-text patches, deletion, renames, permission changes, extra paths and offsets requiring fuzzy matching are unsupported. The patch size limit is 160 KiB.
+
+## Receipt, review and cost
+
+`bh review TASK_ID` checks whether the result still refers to the same sources, contract, build and seven-day freshness window. It displays observed behavior, the patch, scope and reasons. `bh explain TASK_ID` adds the trace. `bh tasks` lists historical outcomes without reopening projects. To bind your human decision to a reviewed candidate, supply its full 64-character ID and the actual time spent reviewing.
+
+```sh
+bh review TASK_ID --record revise --revision FULL_CANDIDATE_ID --review-ms 42000
+```
+
+The feedback is a single local note. The values `accept`, `reject` and `revise` record human judgment only. They grant no execution or publication rights. `--from` opens a new task under fresh permissions for a current partial, failed or exhausted proposal. It refuses a closed decision, conflicting checks, changed permissions, unresolved effects, changed inputs or a different provider. It cannot recover a torn journal. [Guest reconciliation](RUNNER.md) handles one narrow lost-acknowledgement case.
+
+The default task allowance is 600 seconds, 12 decisions, 4 private changes and 1,024 MiB of admission capacity. Each model request or client action is counted, including a rejected choice. The checker runs the full registered set on the baseline and on each installed candidate. `run` returns existing evidence for that revision. There is no rerun-until-green option. A child task displays its parent's elapsed time and decisions separately. Add attempts and review time when comparing end-to-end cost.
+
+`--json` emits `bolt.event/1` JSON Lines with increasing sequence numbers and one `terminal` event on normal completion. A missing terminal event means **unknown**. The task receipt uses `bolt.receipt/1`. An attached session provides no usage or billing data to the controller. Unobserved values are unknown. A count of zero Bolt API calls says nothing about the external client's cost.
+
+| Exit | Interpretation |
+| --- | --- |
+| 6 | Unresolved effect or inconsistent recovery. Withhold delivery. |
+| 130 | Cancelled. |
+| 1 | Required candidate behavior failed. |
+| 2 | Blocked by scope, policy, isolation or unsupported input. |
+| 3 | Time, memory, action or output allowance exhausted. |
+| 4 | Provider unavailable or access denied. |
+| 5 | Partial work or stale evidence. |
+| 0 | Verified for the named contract, or answered for an investigation or utility command. |
+
+For change jobs require both exit 0 and `status == "verified"` on the single terminal result. A successful doctor, export or cleanup cannot certify a patch.
+
+## Local data
+
+State is under `$XDG_STATE_HOME/bolt-harness` or `~/.local/state/bolt-harness` on Linux, `~/Library/Application Support/bolt-harness` on macOS and `%LOCALAPPDATA%\bolt-harness` on Windows. `--state DIR` overrides it. Use the same location for subsequent review, reconciliation and export. Keep it private, outside your checkout. Unix requires the state directory to be owned by you with no group or other access. On Windows use a user-private location. The alpha does not independently audit the Windows ACL.
+
+Journals retain private patches, path identities, frozen cases, check observations, answer text, timing and effect records. The controller retains a goal digest in the journal. Attached clients and providers can have independent histories. Logs, receipts and exported patches may contain sensitive material. Credential-pattern screening is fallible. Review every export before sharing. Freshness expires after seven days. There is no automatic purge, encryption at rest or remote deletion. Keep any evidence needed for unresolved work.
+
+The local journal is bounded, chained and checked for accidental corruption. It does not authenticate the operating-system user against another process with the same rights. Bolt withholds incomplete deliveries and never restarts arbitrary commands from the journal.

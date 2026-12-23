@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
-COVERAGE = {"BoltAgent": (8069, 5616, 27)}
+COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
@@ -35,6 +35,17 @@ MUTANTS = {
         "forget_failed_candidate": ('a.obs = "bad" THEN "failed"', 'a.obs = "bad" THEN "partial"', "RequiredFailure"),
         "continue_after_success": (r'IF o = "good" \/ s.mode', 'IF s.mode', "FirstRetained"),
         "stale_delivery": ("AtDelivery(a) == Decision(a)", "AtDelivery(a) == a.result", "Current"),
+    },
+    "PrivateFork": {
+        "different_scope": ('a.change = "none"', 'TRUE', "Selected"),
+        "ignore_pending": ('IF f.kind = "pending" THEN "unresolved" ELSE "blocked"]\n\nBaseline',
+                           '"blocked"]\n\nBaseline', "PendingBlocks"),
+        "missing_baseline": ('CanImport(a) == a.base', 'CanImport(a) == TRUE', "NewBasis"),
+        "carry_evidence": ('!.inherited = FALSE', '!.inherited = TRUE', "NewBasis"),
+        "restore_for_free": ('!.revision = 1, !.used = @ + 1', '!.revision = 1, !.used = @', "Charged"),
+        "old_handle": ('a.handle = "fresh"', 'TRUE', "FreshEdit"),
+        "promote_flake": ('IF Conflicting(f) THEN', 'IF FALSE THEN', "NoRetryToGreen"),
+        "revoked_delivery": ('IF f.active THEN f.result', 'IF TRUE THEN f.result', "FreshResult"),
     }
 }
 
@@ -47,6 +58,11 @@ WITNESSES = {
         "AmbiguousCharge": r's.pc = "done" /\ s.pending /\ s.result = "unresolved"',
         "Cancelled": r's.pc = "done" /\ s.signal = "cancelled" /\ s.result = "cancelled"',
         "CertifiedExternal": r's.pc = "done" /\ s.mode = "check" /\ s.result = "verified" /\ s.sends = 0',
+    },
+    "PrivateFork": {
+        "DraftChecked": r'f.pc = "done" /\ f.kind = "draft" /\ f.result = "verified" /\ f.revision = 1',
+        "RepairedChild": r'f.pc = "done" /\ f.kind = "failed" /\ f.result = "verified" /\ f.revision = 2',
+        "FlakeBlocked": r'f.pc = "done" /\ f.active /\ f.kind = "failed" /\ f.result = "blocked" /\ f.checked = 1',
     }
 }
 
