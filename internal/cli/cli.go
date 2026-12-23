@@ -24,6 +24,7 @@ const usage = `Bolt Harness  ·  bh ` + Version + `
 
 Verify coding-agent patches in disposable Git snapshots.
 
+  bh demo                                    Try two fixes offline
   bh check [options] [-- command arg...]    Check a candidate
   bh run --task TEXT --plan FILE --out PATCH Generate and verify a patch
   bh edit --recipe FILE --out PATCH          Expand a reviewed operation
@@ -69,6 +70,10 @@ func Main(ctx context.Context, args []string, in io.Reader, out, errOut io.Write
 	case "version", "--version", "-v":
 		fmt.Fprintf(out, "bh %s  %s/%s\n", Version, runtime.GOOS, runtime.GOARCH)
 		return 0
+	case "demo":
+		code, err = a.demo(ctx, args[1:])
+	case "_demo":
+		code, err = a.demoProbe(args[1:])
 	case "check":
 		code, err = a.check(ctx, args[1:])
 	case "run":
