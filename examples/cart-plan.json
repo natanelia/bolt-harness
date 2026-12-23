@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "policy": {
+    "allow": ["cart.py"],
+    "protect": ["tests/**", "**/test_*.py"],
+    "max_files": 1,
+    "max_lines": 8,
+    "no_binary": true,
+    "no_delete": true
+  },
+  "checks": [
+    {
+      "name": "floor",
+      "kind": "witness",
+      "argv": ["python", "-c", "from cart import net; assert net(3, 5) == 0, 'negative total'"],
+      "failure_exit": 1,
+      "failure_contains": "AssertionError: negative total"
+    },
+    {
+      "name": "suite",
+      "kind": "final",
+      "argv": ["python", "-c", "from cart import net; assert [net(3,5), net(8,2), net(0,0)] == [0,6,0]"]
+    }
+  ]
+}

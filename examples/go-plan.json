@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "policy": {
+    "protect": [".github/**"],
+    "max_files": 100,
+    "no_binary": true
+  },
+  "checks": [
+    {
+      "name": "compile",
+      "kind": "quick",
+      "argv": ["go", "test", "-run", "^$", "./..."],
+      "paths": ["**/*.go", "go.mod", "go.sum"],
+      "inputs": ["**/*.go", "go.mod", "go.sum", "**/*.s", "**/*.h", "**/*.c"],
+      "memory_mib": 512,
+      "timeout": "90s"
+    },
+    {
+      "name": "suite",
+      "kind": "final",
+      "argv": ["go", "test", "-count=1", "./..."],
+      "memory_mib": 768,
+      "timeout": "5m"
+    }
+  ]
+}

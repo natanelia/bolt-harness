@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "operation": "json.set-string",
+  "paths": ["packages/*/package.json"],
+  "pointer": "/dependencies/example",
+  "from": "1.0.0",
+  "to": "1.1.0",
+  "expect": 3
+}
