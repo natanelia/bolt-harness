@@ -15,13 +15,14 @@ import (
 )
 
 type Request struct {
-	Version  int           `json:"version"`
-	Task     string        `json:"task"`
-	Base     string        `json:"base"`
-	Attempt  int           `json:"attempt"`
-	Limit    int           `json:"limit"`
-	Policy   verify.Policy `json:"policy"`
-	Feedback string        `json:"feedback,omitempty"`
+	PreviousEdits []replacement `json:"previous_rejected_edits,omitempty"`
+	Version       int           `json:"version"`
+	Task          string        `json:"task"`
+	Base          string        `json:"base"`
+	Attempt       int           `json:"attempt"`
+	Limit         int           `json:"limit"`
+	Policy        verify.Policy `json:"policy"`
+	Feedback      string        `json:"feedback,omitempty"`
 }
 
 type Usage struct {
@@ -31,9 +32,11 @@ type Usage struct {
 }
 
 type Proposal struct {
-	Tree    string
-	Problem string // a candidate rejection the proposer can fix
-	Usage   *Usage
+	Edits     []replacement
+	DisplayUS *int64
+	Tree      string
+	Problem   string // a candidate rejection the proposer can fix
+	Usage     *Usage
 }
 
 type Proposer interface {
@@ -41,6 +44,7 @@ type Proposer interface {
 }
 
 type Attempt struct {
+	DisplayUS *int64 `json:"first_chunk_write_us,omitempty"`
 	Number    int    `json:"number"`
 	Tree      string `json:"tree,omitempty"`
 	Status    string `json:"status"`
@@ -51,6 +55,7 @@ type Attempt struct {
 }
 
 type Result struct {
+	Usage           *Usage         `json:"total_usage,omitempty"`
 	Version         int            `json:"version"`
 	Status          string         `json:"status"`
 	Base            string         `json:"base"`
@@ -112,6 +117,18 @@ func (l Loop) Run(ctx context.Context) (result Result, err error) {
 	defer cancel()
 	defer func() {
 		result.DurationMS = time.Since(start).Milliseconds()
+		if len(result.Attempts) > 0 {
+			result.Usage = &Usage{}
+			for _, attempt := range result.Attempts {
+				if attempt.Usage == nil {
+					result.Usage = nil
+					break
+				}
+				result.Usage.InputTokens += attempt.Usage.InputTokens
+				result.Usage.CachedTokens += attempt.Usage.CachedTokens
+				result.Usage.OutputTokens += attempt.Usage.OutputTokens
+			}
+		}
 		if err != nil {
 			result.Problem = err.Error()
 			result.Status = "error"
@@ -143,7 +160,7 @@ func (l Loop) Run(ctx context.Context) (result Result, err error) {
 		request.Attempt = i
 		t := time.Now()
 		p, e := l.Proposer.Propose(ctx, s, request)
-		a := Attempt{Number: i, Tree: p.Tree, ProposeMS: time.Since(t).Milliseconds(), Usage: p.Usage}
+		a := Attempt{DisplayUS: p.DisplayUS, Number: i, Tree: p.Tree, ProposeMS: time.Since(t).Milliseconds(), Usage: p.Usage}
 		result.Report = nil
 		switch {
 		case e != nil:
@@ -195,6 +212,7 @@ func (l Loop) Run(ctx context.Context) (result Result, err error) {
 			return result, nil
 		}
 		request.Feedback = a.Detail
+		request.PreviousEdits = p.Edits
 	}
 	return result, nil
 }

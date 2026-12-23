@@ -36,6 +36,7 @@ func (a *app) run(ctx context.Context, args []string) (int, error) {
 	f.IntVar(&loop.Attempts, "attempts", 3, "maximum proposal attempts (1–10)")
 	f.DurationVar(&loop.Deadline, "deadline", 15*time.Minute, "maximum time for the proposal loop")
 	f.BoolVar(&loop.IncludeLogs, "share-logs", false, "include bounded failed check output in proposer feedback")
+	live := f.Bool("stream", false, "show model edit fragments on stderr as they arrive")
 	mode := f.String("agent-mode", "patch", "command mode: patch or files")
 	f.Func("agent-env", "additional environment variable for the proposer only", func(key string) error { cmd.PassEnv = append(cmd.PassEnv, key); return nil })
 	f.StringVar(&model.Name, "model", "", "Chat Completions model identifier")
@@ -56,13 +57,19 @@ func (a *app) run(ctx context.Context, args []string) (int, error) {
 		if len(argv) > 0 || len(cmd.PassEnv) > 0 || *mode != "patch" {
 			return 2, errors.New("choose either --model or a proposer command")
 		}
+		if *live {
+			if a.quiet {
+				return 2, errors.New("choose --stream or --quiet")
+			}
+			model.Display = func(part string) { fmt.Fprint(a.err, stream.Clean(part)) }
+		}
 		model.Timeout = c.opts.Timeout
 		if err = model.Validate(); err != nil {
 			return 2, err
 		}
 		loop.Proposer = model
 	} else {
-		if len(argv) == 0 || len(model.Files) > 0 || model.KeyEnv != "" {
+		if *live || len(argv) == 0 || len(model.Files) > 0 || model.KeyEnv != "" {
 			return 2, errors.New("expected a proposer after -- or a model with --file")
 		}
 		if *mode != "files" && *mode != "patch" {

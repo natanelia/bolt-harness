@@ -35,7 +35,7 @@ type Check struct {
 
 // Decode rejects duplicate keys as well as unknown fields. A reviewer and the
 // runner should never see two different commands in the same object.
-func Decode(r io.Reader, dst any) error {
+func Decode(r io.Reader, dst any, required ...string) error {
 	const limit = 1 << 20
 	b, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil {
@@ -51,6 +51,17 @@ func Decode(r io.Reader, dst any) error {
 	if _, err := d.Token(); err != io.EOF {
 		return errors.New("expected one JSON value")
 	}
+	if len(required) > 0 {
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(b, &obj); err != nil {
+			return err
+		}
+		for _, field := range required {
+			if obj[field] == nil {
+				return fmt.Errorf("missing field %q", field)
+			}
+		}
+	}
 	d = json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
 	return d.Decode(dst)
@@ -65,6 +76,8 @@ func uniqueKeys(d *json.Decoder, depth int) error {
 		return err
 	}
 	switch token {
+	case nil:
+		return errors.New("JSON null is not a configuration value")
 	case json.Delim('{'):
 		seen := map[string]bool{}
 		for d.More() {

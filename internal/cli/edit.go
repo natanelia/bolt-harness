@@ -45,7 +45,7 @@ func (a *app) edit(ctx context.Context, args []string) (int, error) {
 	}
 	defer file.Close()
 	var op edit.Recipe
-	if err = verify.Decode(file, &op); err != nil {
+	if err = verify.Decode(file, &op, "from", "to"); err != nil {
 		return 2, fmt.Errorf("read recipe: %w", err)
 	}
 	started := time.Now()

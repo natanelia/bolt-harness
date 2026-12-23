@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -123,4 +125,55 @@ func (s *Session) Walk(ctx context.Context, tree string, visit func(name, entry 
 		visit(name, line)
 		return nil
 	}, "ls-tree", "-r", "-z", tree)
+}
+
+// Subset reconstructs an exact subset of changes from existing Git objects.
+// Deletions are applied first to support file/directory type changes. A
+// conflicting subset is rejected instead of silently removing another path.
+func (s *Session) Subset(ctx context.Context, base string, changes []Change) (string, error) {
+	dir, err := s.Dir()
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	g := s.privateIndex(dir)
+	if err := g.run(ctx, nil, nil, "read-tree", base); err != nil {
+		return "", err
+	}
+	entries, err := os.CreateTemp(dir, "entries-")
+	if err != nil {
+		return "", err
+	}
+	defer entries.Close()
+	for _, deletions := range []bool{true, false} {
+		for _, c := range changes {
+			if (c.Kind == "D") != deletions {
+				continue
+			}
+			if err := validName(c.Path); err != nil {
+				return "", err
+			}
+			if _, err := fmt.Fprintf(entries, "%s %s\t%s\x00", c.NewMode, c.After, c.Path); err != nil {
+				return "", err
+			}
+		}
+	}
+	if _, err = entries.Seek(0, 0); err != nil {
+		return "", err
+	}
+	if err = g.run(ctx, entries, nil, "update-index", "-z", "--index-info"); err != nil {
+		return "", err
+	}
+	tree, err := g.text(ctx, "write-tree")
+	if err != nil {
+		return "", err
+	}
+	actual, err := s.Changes(ctx, base, tree)
+	if err != nil {
+		return "", err
+	}
+	if !slices.Equal(changes, actual) {
+		return "", errors.New("subset would change additional paths")
+	}
+	return tree, nil
 }

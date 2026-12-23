@@ -44,7 +44,7 @@ func TestModelLoop(t *testing.T) {
 		if err != nil || strings.Contains(string(b), "DO NOT SEND") || strings.Contains(string(b), "example-test-secret") || strings.Contains(string(b), "BUG: original flag") {
 			t.Error("unexpected request data")
 		}
-		if n == 2 && !strings.Contains(string(b), "suite fail") {
+		if n == 2 && (!strings.Contains(string(b), "suite fail") || !strings.Contains(string(b), "previous_rejected_edits")) {
 			t.Error("second request missing feedback")
 		}
 		after := "wrong"
@@ -67,7 +67,7 @@ func TestModelLoop(t *testing.T) {
 	args := append(runArgs(t, dir, out), "--endpoint", endpoint, "--model", "fixture", "--api-key-env", "BH_EXAMPLE_KEY", "--file", "flag.txt")
 	code, text, stderr := invoke(args...)
 	var result agent.Result
-	if err := json.Unmarshal([]byte(text), &result); code != 0 || err != nil || stderr != "" || result.Status != "verified" || result.FirstVerifiedMS == nil || len(result.Attempts) != 2 || result.Attempts[0].Status != "failed" || result.Attempts[1].Usage.CachedTokens != 6 || attempts.Load() != 2 {
+	if err := json.Unmarshal([]byte(text), &result); code != 0 || err != nil || stderr != "" || result.Status != "verified" || result.FirstVerifiedMS == nil || len(result.Attempts) != 2 || result.Attempts[0].Status != "failed" || result.Attempts[1].Usage.CachedTokens != 6 || result.Usage.InputTokens != 64 || result.Usage.CachedTokens != 12 || attempts.Load() != 2 {
 		t.Fatal(code, err, text, stderr)
 	}
 	if bytes, err := os.ReadFile(out); err != nil || !strings.Contains(string(bytes), "+fixed") {
@@ -127,6 +127,45 @@ func TestLocalLoop(t *testing.T) {
 			}
 			if data, _ := os.ReadFile(filepath.Join(dir, "flag.txt")); string(data) != "local dirty data\n" {
 				t.Fatal("live file changed")
+			}
+		})
+	}
+}
+
+func TestStreamStopsBeforeUnsafeOutput(t *testing.T) {
+	dir := repo(t)
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	for _, mode := range []string{"truncated", "missing-after", "valid"} {
+		t.Run(mode, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "stream.patch")
+			http.DefaultTransport = fixtureTransport{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				if !strings.Contains(string(b), `"stream":true`) {
+					t.Error("missing stream flag")
+				}
+				content := `{"edits":[{"path":"flag.txt","before":"bug","after":"fixed"}]}`
+				if mode == "missing-after" {
+					content = `{"edits":[{"path":"flag.txt","before":"bug"}]}`
+				}
+				fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":%q},\"finish_reason\":\"stop\"}]}\n\n", content)
+				if mode != "truncated" {
+					fmt.Fprint(w, "data: [DONE]\n\n")
+				}
+			})}
+			args := append(runArgs(t, dir, out), "--model", "fixture", "--file", "flag.txt", "--stream", "--attempts", "1")
+			code, stdout, stderr := invoke(args...)
+			var r agent.Result
+			if err := json.Unmarshal([]byte(stdout), &r); err != nil || !strings.Contains(stderr, "edits") {
+				t.Fatal(err, stdout, stderr)
+			}
+			_, err := os.Stat(out)
+			if mode == "valid" {
+				if code != 0 || err != nil || r.Attempts[0].DisplayUS == nil {
+					t.Fatal(code, err, stdout)
+				}
+			} else if code == 0 || !os.IsNotExist(err) || r.Report != nil {
+				t.Fatalf("unverified output: %d %v %s", code, err, stdout)
 			}
 		})
 	}

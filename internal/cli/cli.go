@@ -29,6 +29,8 @@ Verify coding-agent patches in disposable Git snapshots.
   bh watch [options] [-- command arg...]    Recheck as files change
   bh run --task TEXT --plan FILE --out PATCH Generate and verify a patch
   bh edit --recipe FILE --out PATCH          Expand a reviewed operation
+  bh reduce --patch FILE --plan FILE --out PATCH
+                                             Remove unrelated file changes
   bh history --state DIR [--limit N]        Inspect compact run receipts
   bh version                                 Print the build target
 
@@ -83,6 +85,8 @@ func Main(ctx context.Context, args []string, in io.Reader, out, errOut io.Write
 		code, err = a.run(ctx, args[1:])
 	case "edit":
 		code, err = a.edit(ctx, args[1:])
+	case "reduce":
+		code, err = a.reduce(ctx, args[1:])
 	case "history":
 		code, err = a.history(args[1:])
 	default:

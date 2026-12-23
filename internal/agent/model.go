@@ -24,6 +24,7 @@ import (
 // Model is an opt-in Chat Completions client. Only specifically named files
 // are included. The wire format gives the model no command or tool execution.
 type Model struct {
+	Display                func(string)
 	Endpoint, Name, KeyEnv string
 	Files                  []string
 	MaxTokens              int
@@ -41,14 +42,26 @@ type replacement struct {
 	Before string `json:"before"`
 	After  string `json:"after"`
 }
+
+func (e *replacement) UnmarshalJSON(data []byte) error {
+	type wire replacement
+	return verify.Decode(bytes.NewReader(data), (*wire)(e), "path", "before", "after")
+}
+
+type message struct {
+	Content string `json:"content"`
+}
+type choice struct {
+	Index   int     `json:"index"`
+	Message message `json:"message"`
+	Delta   message `json:"delta"`
+	Finish  string  `json:"finish_reason"`
+}
 type response struct {
-	Choices []struct {
-		Message struct {
-			Content string `json:"content"`
-		} `json:"message"`
-		Finish string `json:"finish_reason"`
-	} `json:"choices"`
-	Usage *struct {
+	DisplayUS *int64          `json:"-"`
+	Choices   []choice        `json:"choices"`
+	Error     json.RawMessage `json:"error"`
+	Usage     *struct {
 		Prompt     int64 `json:"prompt_tokens"`
 		Completion int64 `json:"completion_tokens"`
 		Details    struct {
@@ -120,10 +133,15 @@ func (m Model) complete(ctx context.Context, request Request, files []source) (r
 	if err != nil {
 		return result, err
 	}
-	payload, err := json.Marshal(map[string]any{
+	body := map[string]any{
 		"model": m.Name, "max_tokens": m.MaxTokens,
 		"messages": []map[string]string{{"role": "system", "content": instruction}, {"role": "user", "content": string(prompt)}},
-	})
+	}
+	if m.Display != nil {
+		body["stream"] = true
+		body["stream_options"] = map[string]bool{"include_usage": true}
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return result, err
 	}
@@ -145,11 +163,15 @@ func (m Model) complete(ctx context.Context, request Request, files []source) (r
 	if res.StatusCode != http.StatusOK {
 		return result, fmt.Errorf("model returned HTTP %d", res.StatusCode)
 	}
+	if m.Display != nil {
+		defer m.Display("\n")
+		return streamResponse(res.Body, m.Display)
+	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, (1<<20)+1))
 	if err != nil {
 		return result, err
 	}
-	if len(data) > 1<<20 || !utf8.Valid(data) || json.Unmarshal(data, &result) != nil || len(result.Choices) != 1 {
+	if len(data) > 1<<20 || !utf8.Valid(data) || json.Unmarshal(data, &result) != nil || len(result.Choices) != 1 || result.Error != nil {
 		return result, errors.New("invalid or oversized Chat Completions response")
 	}
 	return result, nil
@@ -178,11 +200,15 @@ func (m Model) Propose(ctx context.Context, s *workspace.Session, request Reques
 	if err != nil {
 		return p, err
 	}
+	p.DisplayUS = answer.DisplayUS
 	if usage := answer.Usage; usage != nil {
+		if usage.Prompt < 0 || usage.Completion < 0 || usage.Details.Cached < 0 || usage.Details.Cached > usage.Prompt || usage.Prompt > 1<<40 || usage.Completion > 1<<40 {
+			return p, errors.New("invalid model token counts")
+		}
 		p.Usage = &Usage{InputTokens: usage.Prompt, OutputTokens: usage.Completion, CachedTokens: usage.Details.Cached}
 	}
 	choice := answer.Choices[0]
-	if choice.Finish != "" && choice.Finish != "stop" {
+	if choice.Finish != "stop" || choice.Index != 0 {
 		return p, errors.New("provider did not finish the proposed edits")
 	}
 	var body struct {
@@ -191,6 +217,9 @@ func (m Model) Propose(ctx context.Context, s *workspace.Session, request Reques
 	if err = verify.Decode(strings.NewReader(choice.Message.Content), &body); err != nil {
 		p.Problem = "return one complete JSON edits object with no other text"
 		return p, nil
+	}
+	if len(choice.Message.Content) <= 8192 {
+		p.Edits = body.Edits
 	}
 	changes, err := expand(files, body.Edits)
 	if err != nil {
