@@ -1,0 +1,42 @@
+/usr/bin/wine64
+wine-10.7
+wine: created the configuration directory '/tmp/home/prefix'
+bh 5.0.0-alpha.1
+Bolt 5.0.0-alpha.1   ·   windows-x86_64
+  Read-only inspection   available
+  Rootless Docker CLI    false
+  Local socket           false
+  Linux guest            unsupported host profile
+  Image                  sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75
+  Providers              offline fake only   ·   $0.00
+  Host publication       unavailable
+  No network or guest was started. Use bh doctor --live for a synthetic check.
+Created a fresh fixture, correct.patch and clear-all.patch.
+  Inspect    graph.py   ·   one file   ·   no execution or account   ·   $0.00
+graph.py   48fc77ab372e
+  Query 1   1 literal match
+      2       return [(src, dst) for src, dst in links if src not in gone]
+  Rechecked this working file only. No repository code ran.
+Bolt 5.0   Stale links   ·   3def0242b05f0d4321e4e0bd29066db1
+  graph.py   ·   local fake agent   ·   44 cases
+  Local only   ·   offline Linux VM   ·   no account   ·   $0.00
+  120 s   ·   1024 MiB admission budget   ·   256 MiB guest cap   ·   private patch
+
+Blocked   ·   stale-link/1
+  Reason     This build enables execution only on the validated Linux x86-64 host profile. Read-only inspection remains available.
+  Cost       $0.00   ·   0 fake model calls   ·   107.00 ms elapsed   ·   human review pending
+
+  bh review 3def0242b05f0d4321e4e0bd29066db1
+Portable inspection   ·   0de7a125bc649b313647153d28c10e13
+  Recorded before   AB AC
+  Recorded after    AC
+  Patch and manifest agree. The original run is unauthenticated.
+  No checks were rerun and no live files were compared.
+
+--- a/graph.py
++++ b/graph.py
+@@ -1,2 +1,2 @@
+ def remove_links(links, gone):
+-    return [(src, dst) for src, dst in links if src not in gone]
++    return [(src, dst) for src, dst in links if src not in gone and dst not in gone]
+WIN-COMPAT-PASS

@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Bolt 5.0 · Stale-link repair</title>
+<style>
+:root{
+  color-scheme:light;--ink:#1b2431;--muted:#566376;--line:#dce2ec;--bg:#f6f7fb;--paper:white;
+  --accent:#4c44be;--tint:#f0efff;--deep:#30278d;--pass:#08654e;--mint:#e2f7ef;--miss:#ac3629;
+  --peach:#ffebe7;--shade:#f7f8fc;--blue:#394f70;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,h4,p,dl,dt,dd,figure,fieldset,pre{margin:0}
+body{color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,a,input,summary{-webkit-tap-highlight-color:transparent}
+button,summary,input{cursor:pointer}
+button{font:inherit;color:inherit}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+[hidden]{display:none!important}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.skip:focus{position:absolute;width:auto;height:auto;clip-path:none;background:white;padding:.5em;z-index:5}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+.wrap,main,footer{width:min(1120px,91vw);margin-inline:auto}
+.wrap,.row,.brand,.actions,.panel-top,.chip,.metric,.section-title,.legend,.fig-top,summary{display:flex;align-items:center}
+.wrap,.row,.panel-top,.section-title,.fig-top{justify-content:space-between;gap:16px}
+.wrap{min-height:68px}
+.brand{gap:10px;font-size:22px;font-weight:750;letter-spacing:-.05em}
+.brand svg{display:block}
+.version,.caps,.mono,.chip,.hash,code,pre{font-family:var(--mono)}
+.version{font-size:12px;letter-spacing:0;font-weight:500;background:var(--shade);padding:4px 8px;border-radius:5px;color:var(--muted)}
+.actions{gap:10px}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:9px;
+  font-size:14px;line-height:1.2;font-weight:590;background:var(--paper);padding:11px 15px;text-decoration:none;box-shadow:0 1px 2px #1421490b}
+.button:hover{border-color:#9ba8c2;background:var(--shade)}
+.button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+.button.primary:hover{background:var(--deep)}
+main{padding:40px 0 0}
+.caps{display:block;font-size:12px;font-weight:600;letter-spacing:.095em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(32px,4vw,44px);line-height:1.13;letter-spacing:-.045em;font-weight:700}
+h2{font-size:22px;line-height:1.25;font-weight:675;letter-spacing:-.03em}
+h3{font-size:16px;line-height:1.35;font-weight:630;letter-spacing:-.015em}
+p,dd{color:var(--muted)}
+.sub{font-size:14px}
+.intro{display:grid;gap:10px}
+.intro p{font-size:17px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 4px #20335a04}
+nav{margin:28px 0 16px}
+fieldset{display:grid;grid-template-columns:repeat(6,1fr);padding:4px;border:1px solid var(--line);gap:3px;
+  border-radius:12px;background:#e9edf5;min-width:0}
+label{min-width:0}
+label span{display:block;text-align:center;padding:10px 4px;font-size:14px;font-weight:560;border-radius:8px;cursor:pointer;color:#44536a}
+label span:hover{background:#ffffff9e}
+label input:checked+span{background:white;color:var(--deep);box-shadow:0 1px 5px #283a641c;font-weight:650}
+label input:focus-visible+span{outline:3px solid var(--accent);outline-offset:1px}
+label.reject span{color:var(--miss)}
+label.reject input:checked+span{background:var(--peach);color:var(--miss)}
+.panel-top{padding:22px 26px;flex-wrap:wrap}
+#verdict{display:flex;align-items:center;gap:10px;font-weight:670;font-size:21px;letter-spacing:-.03em;line-height:1.32}
+.status-icon{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-weight:800;
+  color:var(--pass);background:var(--mint);font-size:16px;flex-shrink:0}
+.bad .status-icon{color:var(--miss);background:var(--peach)}
+.chip{background:var(--shade);color:var(--muted);font-size:12px;letter-spacing:0;padding:6px 9px;border-radius:6px;gap:5px}
+.dot{display:inline-block;border-radius:50%;width:7px;height:7px;background:var(--accent)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+figure{padding:20px 25px;background:linear-gradient(180deg,#fff,#fcfdff)}
+figure+figure{border-left:1px solid var(--line)}
+.fig-top{gap:4px}
+.fig-top small,.subtle{color:var(--muted);font-size:13px}
+.diagram{display:block;width:100%;height:148px;margin:6px auto;overflow:visible}
+figcaption{font-size:14px;text-align:center;min-height:48px;color:var(--muted)}
+figcaption strong{display:block;font:600 15px/1.6 var(--mono);color:var(--ink);letter-spacing:.02em}
+.good{color:var(--pass)}
+.bad{color:var(--miss)}
+aside{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:20px 26px;gap:16px}
+.metric{gap:10px;align-items:flex-start}
+.metric+.metric{border-left:1px solid var(--line);padding-left:22px}
+.metric span{font-size:13px;display:block;color:var(--muted)}
+.metric b{display:block;font-size:19px;line-height:1.4;font-weight:650;letter-spacing:-.03em}
+.metric small{font-size:13px;color:var(--muted);font-weight:450;letter-spacing:0}
+.banner{padding:12px 26px;border-radius:0 0 16px 16px;background:var(--mint);font-size:14px;color:var(--pass);font-weight:510}
+.banner.bad{background:var(--peach);color:var(--miss)}
+.section-title{margin:34px 0 14px;flex-wrap:wrap}
+.section-title p{font-size:14px}
+.diff{overflow:hidden}
+.diff .row{padding:13px 22px;border-bottom:1px solid var(--line);background:var(--shade);flex-wrap:wrap;gap:6px}
+.diff .row strong{font:600 14px var(--mono)}
+.hash{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+pre{font-size:14px;line-height:1.72;tab-size:2;color:#253148}
+#patch{overflow:auto;max-width:100%;padding:10px 0 12px}
+#patch code{display:block;min-width:max-content}
+#patch span{display:block;padding-inline:22px}
+.added{color:#03563c;background:#e6f8ed}
+.removed{color:#8d2c26;background:#ffeeec}
+.meta{color:var(--muted);font-size:12px}
+.notes{padding:14px 22px;border-top:1px solid var(--line);font-size:14px}
+.notes strong{color:var(--ink);font-weight:600}
+.timing{padding:24px 26px 6px}
+.timing-top{display:grid;grid-template-columns:1.6fr 1fr;gap:44px;padding-bottom:22px}
+.rail{height:18px;display:flex;border-radius:6px;overflow:hidden;margin:19px 0 14px;background:#e3e9f5}
+.rail div{height:100%}
+.base{background:var(--blue)}
+.proposal{background:#6d5dd5}
+.other{background:#d2dbee}
+.legend{gap:9px 16px;flex-wrap:wrap}
+.legend span{display:inline-flex;gap:7px;align-items:center;font-size:13px;color:var(--muted)}
+.legend b{color:var(--ink);font-weight:600}
+.swatch{width:11px;height:11px;border-radius:3px;display:inline-block;flex-shrink:0}
+.memory{display:grid;grid-template-columns:auto auto;gap:6px 10px;font-size:14px}
+.memory dd{text-align:right;color:var(--ink);font-weight:600}
+.memory dt{color:var(--muted)}
+details{border-top:1px solid var(--line)}
+summary{font-size:14px;min-height:49px;line-height:1.3;font-weight:620;list-style-type:none;gap:10px;padding:12px 0;color:var(--blue)}
+summary::-webkit-details-marker{display:none}
+summary:before{content:"";display:block;width:7px;height:7px;transform:rotate(-45deg);border:solid currentColor;border-width:0 2px 2px 0;flex-shrink:0;margin:0 3px 0 2px}
+details[open]>summary:before{transform:rotate(45deg);margin-bottom:3px}
+.scroller{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;text-align:left;font-size:14px;width:100%}
+th,td{padding:12px 15px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:#48566b;font-weight:630;background:var(--shade)}
+tbody th{font-size:14px;font-weight:560;background:none;color:var(--ink)}
+tbody tr:last-child>*{border:0}
+tr:hover td,tr:hover th[scope=row]{background:var(--shade)}
+.num{text-align:right;white-space:nowrap}
+.note{font-size:13px;padding:12px 0 16px}
+#timings{min-width:630px}
+.box-table{overflow:hidden}
+.box-table .scroller{border-radius:15px}
+.box-table table{min-width:535px}
+.box-table th:first-child,.box-table td:first-child{padding-left:23px}
+.box-table th:last-child,.box-table td:last-child{padding-right:23px}
+.guard-table{min-width:710px!important}
+.guard-table td:last-child{color:var(--muted)}
+.guard-table th[scope=row]{width:31%}
+.guards .result{font-size:13px;font-weight:620;color:var(--blue)}
+.guards .result.good{color:var(--pass)}
+#paired{padding:18px 23px 6px;border-top:1px solid var(--line)}
+#paired h3{margin-bottom:7px}
+#paired details{margin-top:15px}
+.plot{display:block;max-width:100%;width:100%;min-width:600px}
+.evidence{padding:4px 24px}
+.evidence details:first-child{border:none}
+.evidence pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:480px;overflow:auto;background:var(--shade);padding:16px;border-radius:8px;margin-bottom:18px}
+.evidence li{margin:.3em 0;font-size:14px}
+.evidence dl{display:grid;grid-template-columns:155px 1fr;gap:10px;font-size:14px;margin:14px 0 16px}
+.evidence dd{overflow-wrap:anywhere}
+.evidence dd.mono{font-size:12px}
+footer{display:flex;align-items:flex-start;gap:24px;justify-content:space-between;padding:24px 0 40px;color:var(--muted);font-size:13px}
+footer p{max-width:75ch}
+footer b{font-weight:640;white-space:nowrap}
+@media(max-width:960px){
+  label span{font-size:13px}
+  .panel-top,figure,aside{padding:18px}
+  .metric+.metric{padding-left:14px}
+  .metric b{font-size:17px}
+  .timing-top{gap:18px;grid-template-columns:1.25fr 1fr}
+  .diagram{height:128px}
+}
+@media(max-width:790px){
+  main{padding-top:26px}
+  fieldset{grid-template-columns:repeat(3,1fr)}
+  aside{grid-template-columns:1fr 1fr}
+  .metric:nth-child(3){padding-left:0;border-left:0}
+  .timing-top{grid-template-columns:1fr}
+  .diagram{height:105px}
+  figure{padding:15px 11px}
+  figcaption{font-size:13px}
+  .fig-top small{display:none}
+  .version{display:none}
+  .section-title{gap:6px;margin-top:26px}
+  .banner{padding:12px 18px}
+}
+@media(max-width:590px){
+  .wrap,main,footer{width:93vw}
+  .wrap{min-height:60px;gap:6px}
+  .brand{font-size:19px;gap:6px}
+  .brand svg{width:23px}
+  .button{font-size:13px;padding:10px 12px;gap:5px}
+  .actions{gap:6px}
+  .intro p{font-size:15px}
+  .intro{gap:7px}
+  .caps{font-size:11px}
+  nav{margin:19px 0 12px}
+  h1{font-size:32px}
+  h2{font-size:20px}
+  .figs{grid-template-columns:minmax(0,1fr)}
+  figure{display:grid;grid-template-columns:40% 1fr;grid-template-rows:auto auto;column-gap:16px;padding:9px 16px;align-items:center}
+  figure+figure{border-left:0;border-top:1px solid var(--line)}
+  .diagram{height:88px;grid-column:1;grid-row:1/3;margin:0}
+  .fig-top{align-self:end;grid-column:2;grid-row:1}
+  figcaption{align-self:start;grid-column:2;grid-row:2;text-align:left;min-height:auto}
+  figcaption strong{font-size:14px}
+  .panel-top{gap:8px;padding:14px 16px}
+  #verdict{font-size:18px}
+  #contract-label{font-size:11px}
+  aside{padding:14px 16px;gap:12px}
+  .metric b{font-size:16px}
+  .metric small,.metric span{font-size:12px}
+  label span{font-size:12px;padding:10px 1px}
+  .metric+.metric{padding-left:9px}
+  .metric:nth-child(3){padding-left:0}
+  .timing{padding:17px 16px 5px}
+  .legend{gap:6px 12px}
+  .diff .row,.notes{padding:11px 15px}
+  #patch span{padding-inline:14px}
+  .notes,pre{font-size:13px}
+  .evidence{padding:4px 16px}
+  .evidence dl{grid-template-columns:1fr;gap:5px}
+  .evidence dd{margin-bottom:7px}
+  #paired{padding:16px 16px 4px}
+  footer{flex-wrap:wrap;gap:12px}
+}
+@media(max-width:385px){
+  fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .button svg{display:none}
+  .metric small{display:block}
+  .wrap{min-height:55px}
+}
+@media print{
+  :root{font-size:12px;--bg:white}
+  header .actions,nav,button{display:none}
+  main,.wrap,footer{width:100%}
+  main{padding-top:18px}
+  h1{font-size:28px}
+  h2{font-size:17px}
+  .card,figure{break-inside:avoid}
+  .diagram{height:100px}
+  .figs{grid-template-columns:repeat(3,1fr)}
+  figure{display:block;padding:12px}
+  figcaption{text-align:center}
+  .diff pre,.diff pre span{font-size:10px;white-space:pre-wrap}
+  #patch code{min-width:0}
+  .scroller{overflow:visible}
+  table,th,td,tbody th{font-size:11px;min-width:0!important;padding:6px}
+  .guard-table,.box-table table,#timings{min-width:0!important}
+  .evidence details:last-child{display:none}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<a class="visually-hidden skip" href="#report">Skip to evidence</a>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg width="29" height="32" viewBox="0 0 29 32" aria-hidden="true">
+        <path fill="#4c44be" d="M13 1.5H27L17.5 13H28L7 31.5l5.4-13H1.6z"/>
+      </svg>
+      Bolt <span class="version">5.0 alpha.1</span>
+    </div>
+    <div class="actions">
+      <button id="save-receipt" class="button" type="button" title="Save the recorded receipt as JSON">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h8l4 4v12H4z M12 2v5h4 M7 10h6 M7 13h6"/></svg>Receipt
+      </button>
+      <button id="save-patch" class="button primary" type="button" title="Download the selected inert patch">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4 M3 12v5h14v-5"/></svg>Save patch
+      </button>
+    </div>
+  </div>
+</header>
+<main id="report">
+  <div class="intro">
+    <span class="caps" id="dateline">Gate A · Recorded run · Linux x86-64</span>
+    <h1>The stale-link repair</h1>
+    <p>Remove lane B and all its connections. Keep A→C and leave the original map intact.</p>
+  </div>
+  <noscript><p>This offline report needs JavaScript to draw the recorded comparisons. Individual JSON receipts and text patches are in the accompanying archive.</p></noscript>
+  <nav aria-label="Recorded attempts">
+    <fieldset id="attempts"><legend class="visually-hidden">Select a recorded patch</legend></fieldset>
+  </nav>
+  <section aria-labelledby="verdict-text" class="card">
+    <div class="panel-top">
+      <div id="verdict" role="status"><span id="status-icon" aria-hidden="true" class="status-icon"></span><span id="verdict-text"></span></div>
+      <span class="chip" id="contract-label"></span>
+    </div>
+    <div class="figs">
+      <figure>
+        <div class="fig-top"><h3>Original map</h3><small>Input</small></div>
+        <svg class="diagram" id="input" viewBox="0 0 250 142" role="img"></svg>
+        <figcaption><strong id="links-input"></strong>Three directed links</figcaption>
+      </figure>
+      <figure>
+        <div class="fig-top"><h3>Before repair</h3><small>Remove B</small></div>
+        <svg class="diagram" id="before" viewBox="0 0 250 142" role="img"></svg>
+        <figcaption><strong id="links-before"></strong><span class="bad">A→B points to a deleted lane</span></figcaption>
+      </figure>
+      <figure>
+        <div class="fig-top"><h3>After patch</h3><small>Remove B</small></div>
+        <svg class="diagram" id="after" viewBox="0 0 250 142" role="img"></svg>
+        <figcaption><strong id="links-after"></strong><span id="outcome"></span></figcaption>
+      </figure>
+    </div>
+    <aside aria-label="Recorded task metrics">
+      <div class="metric"><div><span>Required checks</span><b id="checks"></b></div></div>
+      <div class="metric"><div><span>Process time</span><b id="wall"></b></div></div>
+      <div class="metric"><div><span>Provider spend</span><b id="spend"></b></div></div>
+      <div class="metric"><div><span>Human review</span><b id="review"></b></div></div>
+    </aside>
+    <p class="banner" id="banner"></p>
+  </section>
+  <section aria-labelledby="diff-heading">
+    <div class="section-title"><h2 id="diff-heading">Proposed change</h2><p id="attribution"></p></div>
+    <div class="card diff">
+      <div class="row"><strong id="file"></strong><span class="hash" id="hashes"></span></div>
+      <pre id="patch" tabindex="0" aria-label="Exact unified diff"><code id="lines"></code></pre>
+      <p class="notes" id="scope"></p>
+    </div>
+  </section>
+  <section aria-labelledby="time-heading">
+    <div class="section-title"><h2 id="time-heading">Where the time went</h2><p id="first"></p></div>
+    <div class="card timing">
+      <div class="timing-top">
+        <div>
+          <h3 id="dominant"></h3>
+          <div id="rail" class="rail" aria-hidden="true"></div>
+          <div id="legend" class="legend"></div>
+        </div>
+        <dl class="memory">
+          <dt>Controller PSS sample</dt><dd id="pss"></dd>
+          <dt>Emulator peak RSS</dt><dd id="rss"></dd>
+          <dt>Guest worker peak RSS</dt><dd id="worker"></dd>
+          <dt>Guest RAM limit</dt><dd id="limit"></dd>
+        </dl>
+      </div>
+      <details id="span-detail">
+        <summary>Operation timings and decision gaps</summary>
+        <div class="scroller" tabindex="0" role="region" aria-label="Operation timings">
+          <table id="timings">
+            <thead><tr><th scope="col">Operation</th><th class="num" scope="col">Started</th><th class="num" scope="col">Gap</th><th class="num" scope="col">Duration</th><th scope="col">Result</th></tr></thead>
+            <tbody id="spans"></tbody>
+          </table>
+        </div>
+        <p class="note" id="clock-note"></p>
+        <p class="note">Each run used two fresh offline Linux virtual machines. Guest worker memory is already included in the emulator. The host has no dedicated aggregate cgroup for this task. Human review time is unknown.</p>
+      </details>
+    </div>
+    <p class="note">The acceptance suite ran alongside other builds. Each time above describes one recorded attempt. The trials below were run separately.</p>
+  </section>
+  <section aria-labelledby="measure-heading">
+    <div class="section-title" style="margin-top:14px"><h2 id="measure-heading">Repeated measurements</h2><p>100 trials per condition · One warm-up excluded</p></div>
+    <div class="card box-table">
+      <div class="scroller" tabindex="0" role="region" aria-label="Latency trials">
+        <table><thead><tr><th scope="col">Workload</th><th scope="col" class="num">Successes</th><th scope="col" class="num">Median</th><th scope="col" class="num">95th percentile</th></tr></thead>
+          <tbody id="benchmarks"></tbody>
+        </table>
+      </div>
+      <div hidden id="paired">
+        <h3 id="paired-title"></h3>
+        <p id="paired-copy" class="sub"></p>
+        <details>
+          <summary>Compare every pair</summary>
+          <div class="legend"><span><i class="swatch base"></i>Control</span><span><i class="swatch proposal"></i>Precompiled imports</span></div>
+          <div class="scroller" role="region" aria-label="Paired trial chart" tabindex="0"><svg class="plot" id="plot" role="img" viewBox="0 0 990 230"></svg></div>
+          <div class="scroller" role="region" aria-label="Paired trial values" tabindex="0" style="max-height:245px"><table>
+            <thead><tr><th scope="col">Pair</th><th scope="col" class="num">Control</th><th scope="col" class="num">Precompiled</th><th scope="col">Outcome</th></tr></thead>
+            <tbody id="raw-pairs"></tbody></table>
+          </div>
+          <p class="note">The chart shows observed wall time. The comparison charges the full 120-second budget for a failed attempt. Builds and human review are excluded.</p>
+        </details>
+      </div>
+    </div>
+    <p id="trial-note" class="note"></p>
+  </section>
+  <section aria-labelledby="guard-heading">
+    <div class="section-title" style="margin-top:14px"><h2 id="guard-heading">Safety and recovery</h2><p>Outcomes from the same Linux binary</p></div>
+    <div class="card box-table">
+      <div class="scroller" role="region" tabindex="0" aria-label="Safety and recovery cases">
+        <table class="guard-table">
+          <thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col" class="num">Exit</th><th scope="col">Observed result</th></tr></thead>
+          <tbody class="guards" id="guards"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <section aria-labelledby="audit-heading">
+    <div class="section-title"><h2 id="audit-heading">Evidence details</h2><p>Historical record · No live files checked here</p></div>
+    <div class="card evidence">
+      <details>
+        <summary>Contract, limits and fingerprints</summary>
+        <ul id="obligations"></ul>
+        <dl id="ids"></dl>
+        <p class="note">The independent Rust oracle examined the original ordered links and the returned links for each input. It required an exact reproduction of the original defect. The regression inputs are public development cases. No other project suite or type checker ran.</p>
+      </details>
+      <details>
+        <summary>Selected receipt in JSON</summary>
+        <pre id="json" tabindex="0" aria-label="Public receipt"></pre>
+      </details>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>This standalone report uses synthetic fixtures and recorded receipts. It cannot authenticate another machine’s run, update a checkout, or certify the current state of your files. Recheck the exact diff on the intended source before use.</p>
+  <b>Bolt 5.0 · Gate A</b>
+</footer>
+<script id="report-data" type="application/json">__BOLT_DATA__</script>
+<script>
+"use strict";
+const report=JSON.parse(document.getElementById("report-data").textContent);
+const $=id=>document.getElementById(id);
+const say=(id,value)=>{$(id).textContent=value};
+const node=(name,value="",cls="")=>{
+  const el=document.createElement(name);el.textContent=value;if(cls)el.className=cls;return el;
+};
+const vector=(name,attrs,value="")=>{
+  const el=document.createElementNS("http://www.w3.org/2000/svg",name);
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+  el.textContent=value;return el;
+};
+const duration=us=>us==null?"Unavailable":us<1000?us+" µs":us<1e6?(us/1e3).toFixed(2)+" ms":(us/1e6).toFixed(2)+" s";
+const mib=kib=>kib==null?"Unavailable":(kib/1024).toFixed(2)+" MiB";
+const arrows=list=>list.map(e=>e.join("→")).join("  ·  ")||"No links";
+const colors={good:"#087259",dark:"#475b79",bad:"#bc402f",fade:"#77849a",tint:"#f1f2f7"};
+const vertices={A:[42,110],B:[125,30],C:[208,110]};
+const lang={python:"Python",javascript:"JavaScript",typescript:"TypeScript"};
+const paths={
+  setup:"Source setup",isolation:"Isolation checks",import:"Read external diff",baseline:"Baseline guest",
+  candidate:"Candidate guest",model_decision:"Fake model decision",seal:"Seal private revision",recipe:"Apply recipe",
+  external_diff:"Apply external diff",acceptance:"Check evidence"
+};
+let selected=report.runs[0];
+
+function draw(id,links){
+  const svg=$(id),isInput=id==="input",hasBA=links.some(e=>e.join("")==="BA");
+  svg.replaceChildren();
+  svg.setAttribute("aria-label",arrows(links)+(isInput?"":". Lane B removed."));
+  const defs=vector("defs",{});svg.append(defs);
+  for(const k of ["good","dark","bad"]){
+    const marker=vector("marker",{id:id+k,viewBox:"0 0 10 10",refX:8.5,refY:5,markerWidth:4,markerHeight:4,orient:"auto-start-reverse"});
+    marker.append(vector("path",{d:"M0 0 L10 5 L0 10 Z",fill:colors[k]}));defs.append(marker);
+  }
+  for(const [from,to] of links){
+    const [x,y]=vertices[from],[xx,yy]=vertices[to];
+    const d=Math.hypot(xx-x,yy-y),dx=(xx-x)/d,dy=(yy-y)/d;
+    const offset=hasBA&&to+from!=="CA"?6:0;
+    const style=to==="C"?"good":isInput?"dark":"bad";
+    svg.append(vector("line",{x1:x+dx*22-dy*offset,y1:y+dy*22+dx*offset,x2:xx-dx*26-dy*offset,y2:yy-dy*26+dx*offset,
+      stroke:colors[style],"stroke-width":3.1,"stroke-linecap":"round","stroke-dasharray":style==="bad"?"6 6":"none",
+      "marker-end":"url(#"+id+style+")"}));
+  }
+  for(const [v,[x,y]] of Object.entries(vertices)){
+    const ghost=!isInput&&v==="B",edge=v==="B"?colors.dark:colors.good;
+    svg.append(vector("circle",{cx:x,cy:y,r:21,fill:ghost?colors.tint:"#fff",stroke:ghost?"#b5bfcd":edge,
+      "stroke-width":2,"stroke-dasharray":ghost?"4 4":"none"}));
+    svg.append(vector("text",{x,y:y+6,"text-anchor":"middle","font-size":18,"font-weight":650,fill:ghost?colors.fade:edge},v));
+    if(ghost){
+      svg.append(vector("line",{x1:x-12,y1:y+12,x2:x+12,y2:y-12,stroke:colors.fade,"stroke-width":1.8}));
+    }
+  }
+  say("links-"+id,arrows(links));
+}
+
+function addRow(parent,values){
+  const row=node("tr");
+  values.forEach((value,i)=>{
+    const [v,k]=Array.isArray(value)?value:[value,""];
+    const el=node(i?"td":"th",v,k);
+    if(!i)el.scope="row";
+    row.append(el);
+  });
+  $(parent).append(row);
+}
+function metric(id,value,extra){
+  const host=$(id);host.replaceChildren(document.createTextNode(value+" "),node("small",extra));
+}
+function timing(run){
+  const {receipt:r,wall,delivery}=run,trace=r.trace,mem=trace.memory;
+  const first=trace.first_valid_candidate_us;
+  say("first",first==null?"No eligible candidate":"First eligible candidate at "+duration(first));
+  const spanTime=op=>{const s=trace.spans.find(v=>v.operation===op);return s.finish_us-s.start_us};
+  const b=spanTime("baseline"),c=spanTime("candidate");
+  say("dominant","Guest checks took "+((b+c)*100/wall).toFixed(1)+"% of wall time");
+  $("rail").replaceChildren();$("legend").replaceChildren();
+  for(const [name,cls,us] of [["Baseline","base",b],["Candidate","proposal",c],["Other","other",wall-b-c]]){
+    const bar=node("div","",cls);bar.style.width=(100*us/wall)+"%";$("rail").append(bar);
+    const key=node("span");key.append(node("i","","swatch "+cls),document.createTextNode(name),node("b",duration(us)));
+    $("legend").append(key);
+  }
+  say("pss",mib(mem.controller_pss_peak_sample_kib));say("rss",mib(mem.qemu_peak_rss_kib));
+  say("worker",mib(mem.guest_worker_peak_rss_kib));say("limit",mem.guest_limit_mib+" MiB");
+  $("spans").replaceChildren();
+  for(const s of trace.spans){
+    addRow("spans",[paths[s.operation]||s.operation,[duration(s.start_us),"num"],[duration(s.decision_gap_us),"num"],
+                    [duration(s.finish_us-s.start_us),"num"],s.outcome]);
+  }
+  say("clock-note","Gaps are measured from the preceding blocking input. The receipt was ready at "+duration(r.elapsed_us)+
+    ". Durable readback finished at "+duration(delivery)+". The parent clock measured "+duration(wall)+
+    " including launch and exit. Other time covers the rest of the process.");
+}
+
+function show(run){
+  selected=run;
+  const r=run.receipt,after=r.after,ok=r.status==="verified";
+  const langName=lang[r.environment.language];
+  say("dateline","Gate A · Linux x86-64 · "+new Date(r.started_ms).toISOString().slice(0,10)+" UTC");
+  say("verdict-text",ok?"Passed the recorded contract":"Rejected by the checker");
+  say("status-icon",ok?"✓":"×");$("verdict").classList.toggle("bad",!ok);
+  say("contract-label",r.contract.id+"  ·  "+langName);
+  draw("input",r.before.witness.previous);draw("before",r.before.witness.output);draw("after",after.witness.output);
+  say("outcome",ok?"Only the valid link remains":"The valid link is missing");
+  $("outcome").className=ok?"good":"bad";
+  metric("checks",after.passed+" / "+after.inventory,after.skips+" skipped");
+  $("checks").className=ok?"good":"bad";
+  metric("wall",duration(run.wall),"of "+r.limits.seconds+" s");
+  metric("spend","$"+(r.usage.amount_microusd/1e6).toFixed(2),r.usage.model_calls?"1 fake call":"0 calls");
+  metric("review",r.review.decision==="pending"?"Pending":r.review.decision,"");
+  say("banner",ok?"The original map stayed intact in all 44 cases. Removing nothing kept all three links. The checkout was untouched.":
+    "Clearing all links lost A→C. With no lanes removed, it returned an empty map. "+after.failed+" required checks failed.");
+  $("banner").classList.toggle("bad",!ok);
+  say("attribution",r.route==="agent"?"One local, deterministic model decision":r.route==="recipe"?"Registered recipe · No model calls":"External unified diff · No model calls");
+  say("file",r.base.path);
+  say("hashes",r.base.revision.slice(0,12)+" → "+r.candidate.revision.slice(0,12));
+  $("lines").replaceChildren();
+  run.patch.slice(0,-1).split("\n").forEach((line,i)=>{
+    const cls=i<3?"meta":line[0]==="-"?"removed":line[0]==="+"?"added":"";
+    $("lines").append(node("span",line,cls));
+  });
+  say("scope",ok?"The new filter checks both endpoints of each link. It preserves the order and number of surviving links.":
+      "An empty list satisfies a weak check that only asks whether B disappeared. Requiring A→C to survive catches the error.");
+  $("save-patch").hidden=!ok;
+  timing(run);
+  $("obligations").replaceChildren(...r.obligations.map(o=>node("li",o.criterion+" · "+o.state)));
+  $("ids").replaceChildren();
+  for(const [key,value] of [
+    ["Task",r.task],["Policy",r.policy],["Contract",r.contract.digest],["Base",r.base.revision],["Candidate",r.candidate.revision],
+    ["Observations",r.after.digest],["Runner image",r.environment.runner],["Linux executable",report.sha256],
+    ["Started",new Date(r.started_ms).toISOString()],["Freshness cutoff",new Date(r.valid_until_ms).toISOString()],
+    ["Network",r.environment.network],["Memory allowance",r.limits.memory_mib+" MiB at admission"],
+    ["Unresolved effects",r.unresolved_effects.length],["Checkout changes",r.host_changes.length]]){
+    $("ids").append(node("dt",key),node("dd",value,"mono"));
+  }
+  say("json",JSON.stringify(r,null,2));
+}
+
+function benchmarks(){
+  function bench(label,t){
+    addRow("benchmarks",[label,[t.qualified+" / "+t.n,"num"],[duration(t.elapsed_p50_us),"num"],[duration(t.elapsed_p95_us),"num"]]);
+  }
+  const trials=report.trials,host=trials.ask.hardware;
+  bench("Local readiness · doctor",trials.doctor.summary.release);
+  bench("One literal · ask",trials.ask.summary.release);
+  say("trial-note",host.cpu+" · Linux "+host.kernel+". Each sample includes CLI launch and exit. The read case searches a single 96-byte Python file. Each trial starts a new process with fresh private state. Host caches were uncontrolled.");
+  const paired=trials["release-paired"];
+  if(!paired)return;
+  const summary=paired.summary;
+  bench("Python repair · control",summary.control);
+  bench("Python repair · precompiled imports",summary.bytecode);
+  $("paired").hidden=false;
+  const diff=(1-paired.ratio)*100;
+  say("paired-title","Python import experiment");
+  say("paired-copy","Precompiling the trusted driver’s dependencies "+(diff>=0?"reduced":"increased")+" mean time loss by "+
+      Math.abs(diff).toFixed(1)+"% and finished with lower time loss in "+paired.wins+" of "+paired.pairs.length+
+      " pairs. The order was randomized. This single synthetic task cannot establish a cross-project improvement. The release keeps the control image.");
+  const plot=$("plot"),data=paired.pairs;
+  plot.setAttribute("aria-label","Repair time in seconds for every pair. Values appear in the following table.");
+  const ceiling=10*Math.ceil(Math.max(...data.flatMap(p=>[p.bytecode.wall,p.control.wall]))/1e7);
+  const x=i=>54+917*i/(data.length-1),y=t=>196-168*t/ceiling;
+  const label=(value,a,b,anchor="middle")=>plot.append(vector("text",{x:a,y:b,fill:"#566376","font-size":12,"text-anchor":anchor},value));
+  for(let i=0;i<=4;i++){
+    const time=ceiling*i/4;
+    plot.append(vector("line",{x1:51,y1:y(time),x2:974,y2:y(time),stroke:"#dce2eb"}));label(time+" s",45,y(time)+4,"end");
+  }
+  for(const i of [0,24,49,74,99])label(i+1,x(i),218);
+  for(const [arm,color] of [["control","#394f70"],["bytecode","#6d5dd5"]]){
+    const points=data.map((p,i)=>[x(i),y(p[arm].wall/1e6)]);
+    plot.append(vector("polyline",{fill:"none",points:points.map(p=>p.join(",")).join(" "),stroke:color,"stroke-width":1.6}));
+    points.forEach(([cx,cy],i)=>{
+      const mark=vector("circle",{cx,cy,r:2.5,fill:color});
+      mark.append(vector("title",{},"Pair "+(i+1)+" · "+arm+" · "+duration(data[i][arm].wall)));plot.append(mark);
+    });
+  }
+  data.forEach((p,i)=>addRow("raw-pairs",[i+1,[duration(p.control.wall),"num"],[duration(p.bytecode.wall),"num"],
+    p.bytecode.qualified&&p.control.qualified?"Both passed":!p.bytecode.qualified&&!p.control.qualified?"Neither passed":p.control.qualified?"Control only":"Precompiled only"]));
+}
+function save(name,data,type){
+  const link=node("a"),url=URL.createObjectURL(new Blob([data],{type}));
+  link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+$("save-receipt").addEventListener("click",()=>save(selected.key+"-receipt.json",JSON.stringify(selected.receipt,null,2)+"\n","application/json"));
+$("save-patch").addEventListener("click",()=>{if(selected.receipt.status==="verified")save(selected.key+".patch",selected.patch,"text/plain")});
+for(const run of report.runs){
+  const label=node("label"),button=node("input","","visually-hidden");
+  button.type="radio";button.name="patch";button.value=run.key;button.checked=run===selected;
+  button.addEventListener("change",()=>{if(button.checked)show(run)});
+  if(run.key==="clear-all")label.className="reject";
+  label.append(button,node("span",run.label));$("attempts").append(label);
+}
+for(const g of report.guards){
+  addRow("guards",[g.label,[g.status,g.status==="verified"?"result good":"result"],[g.code,"num"],g.detail]);
+}
+show(selected);
+benchmarks();
+</script>
+</body>
+</html>

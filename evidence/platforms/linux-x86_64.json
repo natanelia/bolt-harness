@@ -1,0 +1,15 @@
+{
+  "version": "5.0.0-alpha.1",
+  "host": "linux-x86_64",
+  "os": "Linux",
+  "release": "6.18.64",
+  "arch": "x86_64",
+  "fixture_languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "portable_review": true,
+  "guest_exercised": false,
+  "passed": true
+}

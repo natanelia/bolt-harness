@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Bolt 5.0 · Stale-link repair</title>
+<style>
+:root{
+  color-scheme:light;--ink:#1b2431;--muted:#566376;--line:#dce2ec;--bg:#f6f7fb;--paper:white;
+  --accent:#4c44be;--tint:#f0efff;--deep:#30278d;--pass:#08654e;--mint:#e2f7ef;--miss:#ac3629;
+  --peach:#ffebe7;--shade:#f7f8fc;--blue:#394f70;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,h4,p,dl,dt,dd,figure,fieldset,pre{margin:0}
+body{color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,a,input,summary{-webkit-tap-highlight-color:transparent}
+button,summary,input{cursor:pointer}
+button{font:inherit;color:inherit}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+[hidden]{display:none!important}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.skip:focus{position:absolute;width:auto;height:auto;clip-path:none;background:white;padding:.5em;z-index:5}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+.wrap,main,footer{width:min(1120px,91vw);margin-inline:auto}
+.wrap,.row,.brand,.actions,.panel-top,.chip,.metric,.section-title,.legend,.fig-top,summary{display:flex;align-items:center}
+.wrap,.row,.panel-top,.section-title,.fig-top{justify-content:space-between;gap:16px}
+.wrap{min-height:68px}
+.brand{gap:10px;font-size:22px;font-weight:750;letter-spacing:-.05em}
+.brand svg{display:block}
+.version,.caps,.mono,.chip,.hash,code,pre{font-family:var(--mono)}
+.version{font-size:12px;letter-spacing:0;font-weight:500;background:var(--shade);padding:4px 8px;border-radius:5px;color:var(--muted)}
+.actions{gap:10px}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:9px;
+  font-size:14px;line-height:1.2;font-weight:590;background:var(--paper);padding:11px 15px;text-decoration:none;box-shadow:0 1px 2px #1421490b}
+.button:hover{border-color:#9ba8c2;background:var(--shade)}
+.button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+.button.primary:hover{background:var(--deep)}
+main{padding:40px 0 0}
+.caps{display:block;font-size:12px;font-weight:600;letter-spacing:.095em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(32px,4vw,44px);line-height:1.13;letter-spacing:-.045em;font-weight:700}
+h2{font-size:22px;line-height:1.25;font-weight:675;letter-spacing:-.03em}
+h3{font-size:16px;line-height:1.35;font-weight:630;letter-spacing:-.015em}
+p,dd{color:var(--muted)}
+.sub{font-size:14px}
+.intro{display:grid;gap:10px}
+.intro p{font-size:17px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 4px #20335a04}
+nav{margin:28px 0 16px}
+fieldset{display:grid;grid-template-columns:repeat(6,1fr);padding:4px;border:1px solid var(--line);gap:3px;
+  border-radius:12px;background:#e9edf5;min-width:0}
+label{min-width:0}
+label span{display:block;text-align:center;padding:10px 4px;font-size:14px;font-weight:560;border-radius:8px;cursor:pointer;color:#44536a}
+label span:hover{background:#ffffff9e}
+label input:checked+span{background:white;color:var(--deep);box-shadow:0 1px 5px #283a641c;font-weight:650}
+label input:focus-visible+span{outline:3px solid var(--accent);outline-offset:1px}
+label.reject span{color:var(--miss)}
+label.reject input:checked+span{background:var(--peach);color:var(--miss)}
+.panel-top{padding:22px 26px;flex-wrap:wrap}
+#verdict{display:flex;align-items:center;gap:10px;font-weight:670;font-size:21px;letter-spacing:-.03em;line-height:1.32}
+.status-icon{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-weight:800;
+  color:var(--pass);background:var(--mint);font-size:16px;flex-shrink:0}
+.bad .status-icon{color:var(--miss);background:var(--peach)}
+.chip{background:var(--shade);color:var(--muted);font-size:12px;letter-spacing:0;padding:6px 9px;border-radius:6px;gap:5px}
+.dot{display:inline-block;border-radius:50%;width:7px;height:7px;background:var(--accent)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+figure{padding:20px 25px;background:linear-gradient(180deg,#fff,#fcfdff)}
+figure+figure{border-left:1px solid var(--line)}
+.fig-top{gap:4px}
+.fig-top small,.subtle{color:var(--muted);font-size:13px}
+.diagram{display:block;width:100%;height:148px;margin:6px auto;overflow:visible}
+figcaption{font-size:14px;text-align:center;min-height:48px;color:var(--muted)}
+figcaption strong{display:block;font:600 15px/1.6 var(--mono);color:var(--ink);letter-spacing:.02em}
+.good{color:var(--pass)}
+.bad{color:var(--miss)}
+aside{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:20px 26px;gap:16px}
+.metric{gap:10px;align-items:flex-start}
+.metric+.metric{border-left:1px solid var(--line);padding-left:22px}
+.metric span{font-size:13px;display:block;color:var(--muted)}
+.metric b{display:block;font-size:19px;line-height:1.4;font-weight:650;letter-spacing:-.03em}
+.metric small{font-size:13px;color:var(--muted);font-weight:450;letter-spacing:0}
+.banner{padding:12px 26px;border-radius:0 0 16px 16px;background:var(--mint);font-size:14px;color:var(--pass);font-weight:510}
+.banner.bad{background:var(--peach);color:var(--miss)}
+.section-title{margin:34px 0 14px;flex-wrap:wrap}
+.section-title p{font-size:14px}
+.diff{overflow:hidden}
+.diff .row{padding:13px 22px;border-bottom:1px solid var(--line);background:var(--shade);flex-wrap:wrap;gap:6px}
+.diff .row strong{font:600 14px var(--mono)}
+.hash{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+pre{font-size:14px;line-height:1.72;tab-size:2;color:#253148}
+#patch{overflow:auto;max-width:100%;padding:10px 0 12px}
+#patch code{display:block;min-width:max-content}
+#patch span{display:block;padding-inline:22px}
+.added{color:#03563c;background:#e6f8ed}
+.removed{color:#8d2c26;background:#ffeeec}
+.meta{color:var(--muted);font-size:12px}
+.notes{padding:14px 22px;border-top:1px solid var(--line);font-size:14px}
+.notes strong{color:var(--ink);font-weight:600}
+.timing{padding:24px 26px 6px}
+.timing-top{display:grid;grid-template-columns:1.6fr 1fr;gap:44px;padding-bottom:22px}
+.rail{height:18px;display:flex;border-radius:6px;overflow:hidden;margin:19px 0 14px;background:#e3e9f5}
+.rail div{height:100%}
+.base{background:var(--blue)}
+.proposal{background:#6d5dd5}
+.other{background:#d2dbee}
+.legend{gap:9px 16px;flex-wrap:wrap}
+.legend span{display:inline-flex;gap:7px;align-items:center;font-size:13px;color:var(--muted)}
+.legend b{color:var(--ink);font-weight:600}
+.swatch{width:11px;height:11px;border-radius:3px;display:inline-block;flex-shrink:0}
+.memory{display:grid;grid-template-columns:auto auto;gap:6px 10px;font-size:14px}
+.memory dd{text-align:right;color:var(--ink);font-weight:600}
+.memory dt{color:var(--muted)}
+details{border-top:1px solid var(--line)}
+summary{font-size:14px;min-height:49px;line-height:1.3;font-weight:620;list-style-type:none;gap:10px;padding:12px 0;color:var(--blue)}
+summary::-webkit-details-marker{display:none}
+summary:before{content:"";display:block;width:7px;height:7px;transform:rotate(-45deg);border:solid currentColor;border-width:0 2px 2px 0;flex-shrink:0;margin:0 3px 0 2px}
+details[open]>summary:before{transform:rotate(45deg);margin-bottom:3px}
+.scroller{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;text-align:left;font-size:14px;width:100%}
+th,td{padding:12px 15px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:#48566b;font-weight:630;background:var(--shade)}
+tbody th{font-size:14px;font-weight:560;background:none;color:var(--ink)}
+tbody tr:last-child>*{border:0}
+tr:hover td,tr:hover th[scope=row]{background:var(--shade)}
+.num{text-align:right;white-space:nowrap}
+.note{font-size:13px;padding:12px 0 16px}
+#timings{min-width:630px}
+.box-table{overflow:hidden}
+.box-table .scroller{border-radius:15px}
+.box-table table{min-width:535px}
+.box-table th:first-child,.box-table td:first-child{padding-left:23px}
+.box-table th:last-child,.box-table td:last-child{padding-right:23px}
+.guard-table{min-width:710px!important}
+.guard-table td:last-child{color:var(--muted)}
+.guard-table th[scope=row]{width:31%}
+.guards .result{font-size:13px;font-weight:620;color:var(--blue)}
+.guards .result.good{color:var(--pass)}
+#paired{padding:18px 23px 6px;border-top:1px solid var(--line)}
+#paired h3{margin-bottom:7px}
+#paired details{margin-top:15px}
+.plot{display:block;max-width:100%;width:100%;min-width:600px}
+.evidence{padding:4px 24px}
+.evidence details:first-child{border:none}
+.evidence pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:480px;overflow:auto;background:var(--shade);padding:16px;border-radius:8px;margin-bottom:18px}
+.evidence li{margin:.3em 0;font-size:14px}
+.evidence dl{display:grid;grid-template-columns:155px 1fr;gap:10px;font-size:14px;margin:14px 0 16px}
+.evidence dd{overflow-wrap:anywhere}
+.evidence dd.mono{font-size:12px}
+footer{display:flex;align-items:flex-start;gap:24px;justify-content:space-between;padding:24px 0 40px;color:var(--muted);font-size:13px}
+footer p{max-width:75ch}
+footer b{font-weight:640;white-space:nowrap}
+@media(max-width:960px){
+  label span{font-size:13px}
+  .panel-top,figure,aside{padding:18px}
+  .metric+.metric{padding-left:14px}
+  .metric b{font-size:17px}
+  .timing-top{gap:18px;grid-template-columns:1.25fr 1fr}
+  .diagram{height:128px}
+}
+@media(max-width:790px){
+  main{padding-top:26px}
+  fieldset{grid-template-columns:repeat(3,1fr)}
+  aside{grid-template-columns:1fr 1fr}
+  .metric:nth-child(3){padding-left:0;border-left:0}
+  .timing-top{grid-template-columns:1fr}
+  .diagram{height:105px}
+  figure{padding:15px 11px}
+  figcaption{font-size:13px}
+  .fig-top small{display:none}
+  .version{display:none}
+  .section-title{gap:6px;margin-top:26px}
+  .banner{padding:12px 18px}
+}
+@media(max-width:590px){
+  .wrap,main,footer{width:93vw}
+  .wrap{min-height:60px;gap:6px}
+  .brand{font-size:19px;gap:6px}
+  .brand svg{width:23px}
+  .button{font-size:13px;padding:10px 12px;gap:5px}
+  .actions{gap:6px}
+  .intro p{font-size:15px}
+  .intro{gap:7px}
+  .caps{font-size:11px}
+  nav{margin:19px 0 12px}
+  h1{font-size:32px}
+  h2{font-size:20px}
+  .figs{grid-template-columns:minmax(0,1fr)}
+  figure{display:grid;grid-template-columns:40% 1fr;grid-template-rows:auto auto;column-gap:16px;padding:9px 16px;align-items:center}
+  figure+figure{border-left:0;border-top:1px solid var(--line)}
+  .diagram{height:88px;grid-column:1;grid-row:1/3;margin:0}
+  .fig-top{align-self:end;grid-column:2;grid-row:1}
+  figcaption{align-self:start;grid-column:2;grid-row:2;text-align:left;min-height:auto}
+  figcaption strong{font-size:14px}
+  .panel-top{gap:8px;padding:14px 16px}
+  #verdict{font-size:18px}
+  #contract-label{font-size:11px}
+  aside{padding:14px 16px;gap:12px}
+  .metric b{font-size:16px}
+  .metric small,.metric span{font-size:12px}
+  label span{font-size:12px;padding:10px 1px}
+  .metric+.metric{padding-left:9px}
+  .metric:nth-child(3){padding-left:0}
+  .timing{padding:17px 16px 5px}
+  .legend{gap:6px 12px}
+  .diff .row,.notes{padding:11px 15px}
+  #patch span{padding-inline:14px}
+  .notes,pre{font-size:13px}
+  .evidence{padding:4px 16px}
+  .evidence dl{grid-template-columns:1fr;gap:5px}
+  .evidence dd{margin-bottom:7px}
+  #paired{padding:16px 16px 4px}
+  footer{flex-wrap:wrap;gap:12px}
+}
+@media(max-width:385px){
+  fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .button svg{display:none}
+  .metric small{display:block}
+  .wrap{min-height:55px}
+}
+@media print{
+  :root{font-size:12px;--bg:white}
+  header .actions,nav,button{display:none}
+  main,.wrap,footer{width:100%}
+  main{padding-top:18px}
+  h1{font-size:28px}
+  h2{font-size:17px}
+  .card,figure{break-inside:avoid}
+  .diagram{height:100px}
+  .figs{grid-template-columns:repeat(3,1fr)}
+  figure{display:block;padding:12px}
+  figcaption{text-align:center}
+  .diff pre,.diff pre span{font-size:10px;white-space:pre-wrap}
+  #patch code{min-width:0}
+  .scroller{overflow:visible}
+  table,th,td,tbody th{font-size:11px;min-width:0!important;padding:6px}
+  .guard-table,.box-table table,#timings{min-width:0!important}
+  .evidence details:last-child{display:none}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<a class="visually-hidden skip" href="#report">Skip to evidence</a>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg width="29" height="32" viewBox="0 0 29 32" aria-hidden="true">
+        <path fill="#4c44be" d="M13 1.5H27L17.5 13H28L7 31.5l5.4-13H1.6z"/>
+      </svg>
+      Bolt <span class="version">5.0 alpha.1</span>
+    </div>
+    <div class="actions">
+      <button id="save-receipt" class="button" type="button" title="Save the recorded receipt as JSON">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h8l4 4v12H4z M12 2v5h4 M7 10h6 M7 13h6"/></svg>Receipt
+      </button>
+      <button id="save-patch" class="button primary" type="button" title="Download the selected inert patch">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4 M3 12v5h14v-5"/></svg>Save patch
+      </button>
+    </div>
+  </div>
+</header>
+<main id="report">
+  <div class="intro">
+    <span class="caps" id="dateline">Gate A · Recorded run · Linux x86-64</span>
+    <h1>The stale-link repair</h1>
+    <p>Remove lane B and all its connections. Keep A→C and leave the original map intact.</p>
+  </div>
+  <noscript><p>This offline report needs JavaScript to draw the recorded comparisons. Individual JSON receipts and text patches are in the accompanying archive.</p></noscript>
+  <nav aria-label="Recorded attempts">
+    <fieldset id="attempts"><legend class="visually-hidden">Select a recorded patch</legend></fieldset>
+  </nav>
+  <section aria-labelledby="verdict-text" class="card">
+    <div class="panel-top">
+      <div id="verdict" role="status"><span id="status-icon" aria-hidden="true" class="status-icon"></span><span id="verdict-text"></span></div>
+      <span class="chip" id="contract-label"></span>
+    </div>
+    <div class="figs">
+      <figure>
+        <div class="fig-top"><h3>Original map</h3><small>Input</small></div>
+        <svg class="diagram" id="input" viewBox="0 0 250 142" role="img"></svg>
+        <figcaption><strong id="links-input"></strong>Three directed links</figcaption>
+      </figure>
+      <figure>
+        <div class="fig-top"><h3>Before repair</h3><small>Remove B</small></div>
+        <svg class="diagram" id="before" viewBox="0 0 250 142" role="img"></svg>
+        <figcaption><strong id="links-before"></strong><span class="bad">A→B points to a deleted lane</span></figcaption>
+      </figure>
+      <figure>
+        <div class="fig-top"><h3>After patch</h3><small>Remove B</small></div>
+        <svg class="diagram" id="after" viewBox="0 0 250 142" role="img"></svg>
+        <figcaption><strong id="links-after"></strong><span id="outcome"></span></figcaption>
+      </figure>
+    </div>
+    <aside aria-label="Recorded task metrics">
+      <div class="metric"><div><span>Required checks</span><b id="checks"></b></div></div>
+      <div class="metric"><div><span>Process time</span><b id="wall"></b></div></div>
+      <div class="metric"><div><span>Provider spend</span><b id="spend"></b></div></div>
+      <div class="metric"><div><span>Human review</span><b id="review"></b></div></div>
+    </aside>
+    <p class="banner" id="banner"></p>
+  </section>
+  <section aria-labelledby="diff-heading">
+    <div class="section-title"><h2 id="diff-heading">Proposed change</h2><p id="attribution"></p></div>
+    <div class="card diff">
+      <div class="row"><strong id="file"></strong><span class="hash" id="hashes"></span></div>
+      <pre id="patch" tabindex="0" aria-label="Exact unified diff"><code id="lines"></code></pre>
+      <p class="notes" id="scope"></p>
+    </div>
+  </section>
+  <section aria-labelledby="time-heading">
+    <div class="section-title"><h2 id="time-heading">Where the time went</h2><p id="first"></p></div>
+    <div class="card timing">
+      <div class="timing-top">
+        <div>
+          <h3 id="dominant"></h3>
+          <div id="rail" class="rail" aria-hidden="true"></div>
+          <div id="legend" class="legend"></div>
+        </div>
+        <dl class="memory">
+          <dt>Controller PSS sample</dt><dd id="pss"></dd>
+          <dt>Emulator peak RSS</dt><dd id="rss"></dd>
+          <dt>Guest worker peak RSS</dt><dd id="worker"></dd>
+          <dt>Guest RAM limit</dt><dd id="limit"></dd>
+        </dl>
+      </div>
+      <details id="span-detail">
+        <summary>Operation timings and decision gaps</summary>
+        <div class="scroller" tabindex="0" role="region" aria-label="Operation timings">
+          <table id="timings">
+            <thead><tr><th scope="col">Operation</th><th class="num" scope="col">Started</th><th class="num" scope="col">Gap</th><th class="num" scope="col">Duration</th><th scope="col">Result</th></tr></thead>
+            <tbody id="spans"></tbody>
+          </table>
+        </div>
+        <p class="note" id="clock-note"></p>
+        <p class="note">Each run used two fresh offline Linux virtual machines. Guest worker memory is already included in the emulator. The host has no dedicated aggregate cgroup for this task. Human review time is unknown.</p>
+      </details>
+    </div>
+    <p class="note">The acceptance suite ran alongside other builds. Each time above describes one recorded attempt. The trials below were run separately.</p>
+  </section>
+  <section aria-labelledby="measure-heading">
+    <div class="section-title" style="margin-top:14px"><h2 id="measure-heading">Repeated measurements</h2><p>100 trials per condition · One warm-up excluded</p></div>
+    <div class="card box-table">
+      <div class="scroller" tabindex="0" role="region" aria-label="Latency trials">
+        <table><thead><tr><th scope="col">Workload</th><th scope="col" class="num">Successes</th><th scope="col" class="num">Median</th><th scope="col" class="num">95th percentile</th></tr></thead>
+          <tbody id="benchmarks"></tbody>
+        </table>
+      </div>
+      <div hidden id="paired">
+        <h3 id="paired-title"></h3>
+        <p id="paired-copy" class="sub"></p>
+        <details>
+          <summary>Compare every pair</summary>
+          <div class="legend"><span><i class="swatch base"></i>Control</span><span><i class="swatch proposal"></i>Precompiled imports</span></div>
+          <div class="scroller" role="region" aria-label="Paired trial chart" tabindex="0"><svg class="plot" id="plot" role="img" viewBox="0 0 990 230"></svg></div>
+          <div class="scroller" role="region" aria-label="Paired trial values" tabindex="0" style="max-height:245px"><table>
+            <thead><tr><th scope="col">Pair</th><th scope="col" class="num">Control</th><th scope="col" class="num">Precompiled</th><th scope="col">Outcome</th></tr></thead>
+            <tbody id="raw-pairs"></tbody></table>
+          </div>
+          <p class="note">The chart shows observed wall time. The comparison charges the full 120-second budget for a failed attempt. Builds and human review are excluded.</p>
+        </details>
+      </div>
+    </div>
+    <p id="trial-note" class="note"></p>
+  </section>
+  <section aria-labelledby="guard-heading">
+    <div class="section-title" style="margin-top:14px"><h2 id="guard-heading">Safety and recovery</h2><p>Outcomes from the same Linux binary</p></div>
+    <div class="card box-table">
+      <div class="scroller" role="region" tabindex="0" aria-label="Safety and recovery cases">
+        <table class="guard-table">
+          <thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col" class="num">Exit</th><th scope="col">Observed result</th></tr></thead>
+          <tbody class="guards" id="guards"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <section aria-labelledby="audit-heading">
+    <div class="section-title"><h2 id="audit-heading">Evidence details</h2><p>Historical record · No live files checked here</p></div>
+    <div class="card evidence">
+      <details>
+        <summary>Contract, limits and fingerprints</summary>
+        <ul id="obligations"></ul>
+        <dl id="ids"></dl>
+        <p class="note">The independent Rust oracle examined the original ordered links and the returned links for each input. It required an exact reproduction of the original defect. The regression inputs are public development cases. No other project suite or type checker ran.</p>
+      </details>
+      <details>
+        <summary>Selected receipt in JSON</summary>
+        <pre id="json" tabindex="0" aria-label="Public receipt"></pre>
+      </details>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>This standalone report uses synthetic fixtures and recorded receipts. It cannot authenticate another machine’s run, update a checkout, or certify the current state of your files. Recheck the exact diff on the intended source before use.</p>
+  <b>Bolt 5.0 · Gate A</b>
+</footer>
+<script id="report-data" type="application/json">{"guards":[{"code":2,"detail":"Rejected before the guest started.","label":"Second file changes a test","status":"blocked"},{"code":3,"detail":"No guest started under a 128 MiB allowance.","label":"Insufficient memory","status":"exhausted"},{"code":3,"detail":"No guest or model call started.","label":"Zero seconds available","status":"exhausted"},{"code":130,"detail":"The guest was reconciled. No edit followed.","label":"Interrupt during baseline","status":"cancelled"},{"code":5,"detail":"The later edit survived. The candidate check did not run.","label":"Source changed mid-run","status":"stale"},{"code":5,"detail":"Re-review invalidated the original result and blocked a new export.","label":"Source changed after export","status":"stale"},{"code":6,"detail":"The reader refused automatic replay or export.","label":"Final journal byte removed","status":"unresolved"},{"code":0,"detail":"Both isolated runs were repeated on the sealed base.","label":"Fresh check of exported diff","status":"verified"}],"hardware":{"cgroup_limit":"17179869184","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","cpu_quota":"400000 100000","cpus":5,"kernel":"6.18.64","machine":"x86_64","os":"Linux","python":"3.12.14","ram":"MemTotal:       18440076 kB"},"review_commands_us":16375,"runs":[{"delivery":47270710,"key":"python-agent","label":"Python \u00b7 Agent","patch":"--- a/graph.py\n+++ b/graph.py\n@@ -1,2 +1,2 @@\n def remove_links(links, gone):\n-    return [(src, dst) for src, dst in links if src not in gone]\n+    return [(src, dst) for src, dst in links if src not in gone and dst not in gone]\n","receipt":{"after":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251","failed":0,"first_failure":null,"inventory":44,"passed":44,"phase":"candidate","previous_unchanged":true,"regressions_passed":43,"reproduced":false,"revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6","skips":0,"witness":{"id":0,"output":[["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"base":{"bytes":96,"content":"5a2655325b80c09677469ba0819dfd625e746bf5fed0a22442566b4c379fa37d","mode":384,"path":"graph.py","revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"},"before":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac","failed":16,"first_failure":{"actual":[["A","B"],["A","C"]],"criterion":"preserve exactly the surviving directed links","expected":[["A","C"]],"id":0},"inventory":44,"passed":28,"phase":"baseline","previous_unchanged":true,"regressions_passed":28,"reproduced":true,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","skips":0,"witness":{"id":0,"output":[["A","B"],["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"candidate":{"bytes":116,"content":"db576deffff9b9082fc1cd836f506b41fddce96efdced5c5eec22006b2c1b152","mode":384,"path":"graph.py","revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"},"contract":{"digest":"f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","id":"stale-link/1","origin":"Revision 2 witness and independent Rust graph oracle","required":44},"elapsed_us":47259935,"environment":{"host":"linux-x86_64","language":"python","network":"off","profile":"linux-amd64/qemu-tcg/2","runner":"sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75","storage":"ephemeral","vcpus":1},"exit":0,"host_changes":[],"limits":{"max_changes":1,"max_guest_runs":2,"max_model_calls":1,"memory_mib":1024,"seconds":120,"spend_ceiling_microusd":0},"longest_operation":{"elapsed_us":24520145,"operation":"candidate"},"obligations":[{"criterion":"On the base, removing B leaves the stale AB link","evidence_refs":["411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac"],"id":"repro","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing B preserves exactly AC","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"survivor","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"The input map is unchanged in every case","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"previous","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing nothing keeps every link","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"boundary","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"All frozen regressions pass with no skips","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"required","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"}],"omissions":["Only the selected graph function is covered.","No project-wide suite, type checking, live inference, publication or claim of general correctness."],"policy":"bolt.local-fixture/1","reasons":[],"review":{"decision":"pending","review_ms":null},"route":"agent","schema":"bolt.receipt/1","started_ms":1798012427236,"status":"verified","task":"0de7a125bc649b313647153d28c10e13","trace":{"first_valid_candidate_us":47259757,"memory":{"aggregate_enforced":false,"controller_pss_peak_sample_kib":2016,"controller_vmhwm_estimate_kib":2024,"emulator_address_limit_mib":512,"guest_limit_mib":256,"guest_worker_peak_rss_kib":12520,"host_available_start_mib":6797,"notes":"Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.","qemu_peak_rss_kib":218440,"reserved_mib":640,"safety_margin_mib":128,"workload_cgroup_peak_kib":null},"spans":[{"cache":"none","charge_microusd":0,"controller_cpu_us":995,"decision_gap_us":3250,"finish_us":9328,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":96,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"setup","outcome":"complete","parents":[],"queue_us":0,"revision":"working","seq":1,"start_us":3250,"task":"0de7a125bc649b313647153d28c10e13"},{"cache":"none","charge_microusd":0,"controller_cpu_us":1649,"decision_gap_us":336,"finish_us":363331,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"isolation","outcome":"complete","parents":[1],"queue_us":9328,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":2,"start_us":9664,"task":"0de7a125bc649b313647153d28c10e13"},{"cache":"none","charge_microusd":0,"controller_cpu_us":54264,"decision_gap_us":179,"finish_us":22734749,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4331,"command_exit":0,"driver_exit":0,"first_byte_us":22101493,"guest_driver_us":8746674,"guest_uptime_at_driver_us":6128509,"qemu_cpu_us":19286437,"qemu_elapsed_us":18655754,"qemu_rss_kib":218440,"truncated":false,"worker_rss_kib":12520},"operation":"baseline","outcome":"complete","parents":[2],"queue_us":363331,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":3,"start_us":363510,"task":"0de7a125bc649b313647153d28c10e13"},{"cache":"none","charge_microusd":0,"controller_cpu_us":33,"decision_gap_us":387,"finish_us":22735170,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":116,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"model_decision","outcome":"complete","parents":[3],"queue_us":22734749,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":4,"start_us":22735136,"task":"0de7a125bc649b313647153d28c10e13"},{"cache":"none","charge_microusd":0,"controller_cpu_us":137,"decision_gap_us":105,"finish_us":22737736,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":230,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"seal","outcome":"complete","parents":[4],"queue_us":22735170,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":5,"start_us":22735275,"task":"0de7a125bc649b313647153d28c10e13"},{"cache":"none","charge_microusd":0,"controller_cpu_us":51020,"decision_gap_us":269,"finish_us":47258150,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4101,"command_exit":0,"driver_exit":0,"first_byte_us":46545059,"guest_driver_us":9621232,"guest_uptime_at_driver_us":7026754,"qemu_cpu_us":20597142,"qemu_elapsed_us":19796905,"qemu_rss_kib":217736,"truncated":false,"worker_rss_kib":12400},"operation":"candidate","outcome":"complete","parents":[5],"queue_us":22737736,"revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6","seq":6,"start_us":22738005,"task":"0de7a125bc649b313647153d28c10e13"},{"cache":"none","charge_microusd":0,"controller_cpu_us":328,"decision_gap_us":1279,"finish_us":47259757,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"acceptance","outcome":"complete","parents":[6],"queue_us":47258150,"revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6","seq":7,"start_us":47259429,"task":"0de7a125bc649b313647153d28c10e13"}]},"unresolved_effects":[],"usage":{"amount_microusd":0,"guest_attempts":2,"metered_calls":0,"model_calls":1,"outstanding_microusd":0,"provenance":"Offline. No metered provider or token billing. Local compute is timed separately."},"valid_until_ms":1798617227236},"wall":47276152},{"delivery":50887970,"key":"python-recipe","label":"Python \u00b7 Recipe","patch":"--- a/graph.py\n+++ b/graph.py\n@@ -1,2 +1,2 @@\n def remove_links(links, gone):\n-    return [(src, dst) for src, dst in links if src not in gone]\n+    return [(src, dst) for src, dst in links if src not in gone and dst not in gone]\n","receipt":{"after":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251","failed":0,"first_failure":null,"inventory":44,"passed":44,"phase":"candidate","previous_unchanged":true,"regressions_passed":43,"reproduced":false,"revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6","skips":0,"witness":{"id":0,"output":[["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"base":{"bytes":96,"content":"5a2655325b80c09677469ba0819dfd625e746bf5fed0a22442566b4c379fa37d","mode":384,"path":"graph.py","revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"},"before":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac","failed":16,"first_failure":{"actual":[["A","B"],["A","C"]],"criterion":"preserve exactly the surviving directed links","expected":[["A","C"]],"id":0},"inventory":44,"passed":28,"phase":"baseline","previous_unchanged":true,"regressions_passed":28,"reproduced":true,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","skips":0,"witness":{"id":0,"output":[["A","B"],["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"candidate":{"bytes":116,"content":"db576deffff9b9082fc1cd836f506b41fddce96efdced5c5eec22006b2c1b152","mode":384,"path":"graph.py","revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"},"contract":{"digest":"f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","id":"stale-link/1","origin":"Revision 2 witness and independent Rust graph oracle","required":44},"elapsed_us":50882981,"environment":{"host":"linux-x86_64","language":"python","network":"off","profile":"linux-amd64/qemu-tcg/2","runner":"sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75","storage":"ephemeral","vcpus":1},"exit":0,"host_changes":[],"limits":{"max_changes":1,"max_guest_runs":2,"max_model_calls":1,"memory_mib":1024,"seconds":120,"spend_ceiling_microusd":0},"longest_operation":{"elapsed_us":27984881,"operation":"baseline"},"obligations":[{"criterion":"On the base, removing B leaves the stale AB link","evidence_refs":["411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac"],"id":"repro","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing B preserves exactly AC","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"survivor","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"The input map is unchanged in every case","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"previous","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing nothing keeps every link","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"boundary","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"All frozen regressions pass with no skips","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"required","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"}],"omissions":["Only the selected graph function is covered.","No project-wide suite, type checking, live inference, publication or claim of general correctness."],"policy":"bolt.local-fixture/1","reasons":[],"review":{"decision":"pending","review_ms":null},"route":"recipe","schema":"bolt.receipt/1","started_ms":1798012376325,"status":"verified","task":"4b2f590a553790edba279ce772da061b","trace":{"first_valid_candidate_us":50882882,"memory":{"aggregate_enforced":false,"controller_pss_peak_sample_kib":2024,"controller_vmhwm_estimate_kib":2032,"emulator_address_limit_mib":512,"guest_limit_mib":256,"guest_worker_peak_rss_kib":12500,"host_available_start_mib":6737,"notes":"Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.","qemu_peak_rss_kib":218532,"reserved_mib":640,"safety_margin_mib":128,"workload_cgroup_peak_kib":null},"spans":[{"cache":"none","charge_microusd":0,"controller_cpu_us":1818,"decision_gap_us":1236,"finish_us":10487,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":96,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"setup","outcome":"complete","parents":[],"queue_us":0,"revision":"working","seq":1,"start_us":1236,"task":"4b2f590a553790edba279ce772da061b"},{"cache":"none","charge_microusd":0,"controller_cpu_us":964,"decision_gap_us":149,"finish_us":381083,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"isolation","outcome":"complete","parents":[1],"queue_us":10487,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":2,"start_us":10636,"task":"4b2f590a553790edba279ce772da061b"},{"cache":"none","charge_microusd":0,"controller_cpu_us":80692,"decision_gap_us":227,"finish_us":28366191,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4332,"command_exit":0,"driver_exit":0,"first_byte_us":27724208,"guest_driver_us":15207814,"guest_uptime_at_driver_us":5214669,"qemu_cpu_us":23887566,"qemu_elapsed_us":23542184,"qemu_rss_kib":218532,"truncated":false,"worker_rss_kib":12500},"operation":"baseline","outcome":"complete","parents":[2],"queue_us":381083,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":3,"start_us":381310,"task":"4b2f590a553790edba279ce772da061b"},{"cache":"none","charge_microusd":0,"controller_cpu_us":6,"decision_gap_us":232,"finish_us":28366429,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":116,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"recipe","outcome":"complete","parents":[3],"queue_us":28366191,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":4,"start_us":28366423,"task":"4b2f590a553790edba279ce772da061b"},{"cache":"none","charge_microusd":0,"controller_cpu_us":182,"decision_gap_us":57,"finish_us":28367204,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":230,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"seal","outcome":"complete","parents":[4],"queue_us":28366429,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":5,"start_us":28366486,"task":"4b2f590a553790edba279ce772da061b"},{"cache":"none","charge_microusd":0,"controller_cpu_us":73597,"decision_gap_us":148,"finish_us":50881421,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4101,"command_exit":0,"driver_exit":0,"first_byte_us":50293380,"guest_driver_us":9720750,"guest_uptime_at_driver_us":5065905,"qemu_cpu_us":18386793,"qemu_elapsed_us":17671222,"qemu_rss_kib":218012,"truncated":false,"worker_rss_kib":12352},"operation":"candidate","outcome":"complete","parents":[5],"queue_us":28367204,"revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6","seq":6,"start_us":28367352,"task":"4b2f590a553790edba279ce772da061b"},{"cache":"none","charge_microusd":0,"controller_cpu_us":503,"decision_gap_us":958,"finish_us":50882882,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"acceptance","outcome":"complete","parents":[6],"queue_us":50881421,"revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6","seq":7,"start_us":50882379,"task":"4b2f590a553790edba279ce772da061b"}]},"unresolved_effects":[],"usage":{"amount_microusd":0,"guest_attempts":2,"metered_calls":0,"model_calls":0,"outstanding_microusd":0,"provenance":"Offline. No metered provider or token billing. Local compute is timed separately."},"valid_until_ms":1798617176325},"wall":50896764},{"delivery":43831701,"key":"python-external","label":"Python \u00b7 Diff","patch":"--- a/graph.py\n+++ b/graph.py\n@@ -1,2 +1,2 @@\n def remove_links(links, gone):\n-    return [(src, dst) for src, dst in links if src not in gone]\n+    return [(src, dst) for src, dst in links if not (src in gone or dst in gone)]\n","receipt":{"after":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251","failed":0,"first_failure":null,"inventory":44,"passed":44,"phase":"candidate","previous_unchanged":true,"regressions_passed":43,"reproduced":false,"revision":"61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411","skips":0,"witness":{"id":0,"output":[["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"base":{"bytes":96,"content":"5a2655325b80c09677469ba0819dfd625e746bf5fed0a22442566b4c379fa37d","mode":384,"path":"graph.py","revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"},"before":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac","failed":16,"first_failure":{"actual":[["A","B"],["A","C"]],"criterion":"preserve exactly the surviving directed links","expected":[["A","C"]],"id":0},"inventory":44,"passed":28,"phase":"baseline","previous_unchanged":true,"regressions_passed":28,"reproduced":true,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","skips":0,"witness":{"id":0,"output":[["A","B"],["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"candidate":{"bytes":113,"content":"846a046c2dbb15bc07414baf045929f5470e26f4af530a6251eb294cba4e6eae","mode":384,"path":"graph.py","revision":"61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411"},"contract":{"digest":"f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","id":"stale-link/1","origin":"Revision 2 witness and independent Rust graph oracle","required":44},"elapsed_us":43823582,"environment":{"host":"linux-x86_64","language":"python","network":"off","profile":"linux-amd64/qemu-tcg/2","runner":"sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75","storage":"ephemeral","vcpus":1},"exit":0,"host_changes":[],"limits":{"max_changes":1,"max_guest_runs":2,"max_model_calls":1,"memory_mib":1024,"seconds":120,"spend_ceiling_microusd":0},"longest_operation":{"elapsed_us":23079989,"operation":"candidate"},"obligations":[{"criterion":"On the base, removing B leaves the stale AB link","evidence_refs":["411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac"],"id":"repro","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing B preserves exactly AC","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"survivor","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"The input map is unchanged in every case","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"previous","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing nothing keeps every link","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"boundary","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"All frozen regressions pass with no skips","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"required","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"}],"omissions":["Only the selected graph function is covered.","No project-wide suite, type checking, live inference, publication or claim of general correctness."],"policy":"bolt.local-fixture/1","reasons":[],"review":{"decision":"pending","review_ms":null},"route":"external","schema":"bolt.receipt/1","started_ms":1798012474527,"status":"verified","task":"35b739a30cb25c3b9c834bb19e1aa738","trace":{"first_valid_candidate_us":43823348,"memory":{"aggregate_enforced":false,"controller_pss_peak_sample_kib":2016,"controller_vmhwm_estimate_kib":2024,"emulator_address_limit_mib":512,"guest_limit_mib":256,"guest_worker_peak_rss_kib":12548,"host_available_start_mib":6680,"notes":"Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.","qemu_peak_rss_kib":220512,"reserved_mib":640,"safety_margin_mib":128,"workload_cgroup_peak_kib":null},"spans":[{"cache":"none","charge_microusd":0,"controller_cpu_us":668,"decision_gap_us":96,"finish_us":4102,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":96,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"setup","outcome":"complete","parents":[],"queue_us":0,"revision":"working","seq":1,"start_us":96,"task":"35b739a30cb25c3b9c834bb19e1aa738"},{"cache":"none","charge_microusd":0,"controller_cpu_us":613,"decision_gap_us":195,"finish_us":4845,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":227,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"import","outcome":"complete","parents":[1],"queue_us":4102,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":2,"start_us":4297,"task":"35b739a30cb25c3b9c834bb19e1aa738"},{"cache":"none","charge_microusd":0,"controller_cpu_us":719,"decision_gap_us":91,"finish_us":308639,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"isolation","outcome":"complete","parents":[2],"queue_us":4845,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":3,"start_us":4936,"task":"35b739a30cb25c3b9c834bb19e1aa738"},{"cache":"none","charge_microusd":0,"controller_cpu_us":44083,"decision_gap_us":184,"finish_us":20739581,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4331,"command_exit":0,"driver_exit":0,"first_byte_us":20393690,"guest_driver_us":8085462,"guest_uptime_at_driver_us":5075992,"qemu_cpu_us":17179271,"qemu_elapsed_us":16591721,"qemu_rss_kib":218140,"truncated":false,"worker_rss_kib":12384},"operation":"baseline","outcome":"complete","parents":[3],"queue_us":308639,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":4,"start_us":308823,"task":"35b739a30cb25c3b9c834bb19e1aa738"},{"cache":"none","charge_microusd":0,"controller_cpu_us":0,"decision_gap_us":313,"finish_us":20739895,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":113,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"external_diff","outcome":"complete","parents":[4],"queue_us":20739581,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":5,"start_us":20739894,"task":"35b739a30cb25c3b9c834bb19e1aa738"},{"cache":"none","charge_microusd":0,"controller_cpu_us":156,"decision_gap_us":157,"finish_us":20742534,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":227,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"seal","outcome":"complete","parents":[5],"queue_us":20739895,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":6,"start_us":20740052,"task":"35b739a30cb25c3b9c834bb19e1aa738"},{"cache":"none","charge_microusd":0,"controller_cpu_us":53259,"decision_gap_us":121,"finish_us":43822644,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4102,"command_exit":0,"driver_exit":0,"first_byte_us":43345490,"guest_driver_us":12663736,"guest_uptime_at_driver_us":4223558,"qemu_cpu_us":20496768,"qemu_elapsed_us":19800983,"qemu_rss_kib":220512,"truncated":false,"worker_rss_kib":12548},"operation":"candidate","outcome":"complete","parents":[6],"queue_us":20742534,"revision":"61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411","seq":7,"start_us":20742655,"task":"35b739a30cb25c3b9c834bb19e1aa738"},{"cache":"none","charge_microusd":0,"controller_cpu_us":737,"decision_gap_us":228,"finish_us":43823348,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"acceptance","outcome":"complete","parents":[7],"queue_us":43822644,"revision":"61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411","seq":8,"start_us":43822872,"task":"35b739a30cb25c3b9c834bb19e1aa738"}]},"unresolved_effects":[],"usage":{"amount_microusd":0,"guest_attempts":2,"metered_calls":0,"model_calls":0,"outstanding_microusd":0,"provenance":"Offline. No metered provider or token billing. Local compute is timed separately."},"valid_until_ms":1798617274527},"wall":43838859},{"delivery":50996143,"key":"clear-all","label":"Clear all","patch":"--- a/graph.py\n+++ b/graph.py\n@@ -1,2 +1,2 @@\n def remove_links(links, gone):\n-    return [(src, dst) for src, dst in links if src not in gone]\n+    return []\n","receipt":{"after":{"boundary":{"id":1,"output":[],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"058ac65e8196f62186f81aa7e5af141bd98d79c583367e753dd6d9b33175a27c","failed":42,"first_failure":{"actual":[],"criterion":"preserve exactly the surviving directed links","expected":[["A","C"]],"id":0},"inventory":44,"passed":2,"phase":"candidate","previous_unchanged":true,"regressions_passed":2,"reproduced":false,"revision":"63e6acb6b9595e559962736aaf677e927330ee2fd85ec71ed5cd62ca7ec92b9e","skips":0,"witness":{"id":0,"output":[],"previous":[["A","B"],["A","C"],["B","A"]]}},"base":{"bytes":96,"content":"5a2655325b80c09677469ba0819dfd625e746bf5fed0a22442566b4c379fa37d","mode":384,"path":"graph.py","revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"},"before":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac","failed":16,"first_failure":{"actual":[["A","B"],["A","C"]],"criterion":"preserve exactly the surviving directed links","expected":[["A","C"]],"id":0},"inventory":44,"passed":28,"phase":"baseline","previous_unchanged":true,"regressions_passed":28,"reproduced":true,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","skips":0,"witness":{"id":0,"output":[["A","B"],["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"candidate":{"bytes":45,"content":"3aa17518e51bb5de3fc42d0dfaa35a6d94862620abeb92ad3f15d9e10c0e06ac","mode":384,"path":"graph.py","revision":"63e6acb6b9595e559962736aaf677e927330ee2fd85ec71ed5cd62ca7ec92b9e"},"contract":{"digest":"f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","id":"stale-link/1","origin":"Revision 2 witness and independent Rust graph oracle","required":44},"elapsed_us":50991602,"environment":{"host":"linux-x86_64","language":"python","network":"off","profile":"linux-amd64/qemu-tcg/2","runner":"sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75","storage":"ephemeral","vcpus":1},"exit":1,"host_changes":[],"limits":{"max_changes":1,"max_guest_runs":2,"max_model_calls":1,"memory_mib":1024,"seconds":120,"spend_ceiling_microusd":0},"longest_operation":{"elapsed_us":28492298,"operation":"candidate"},"obligations":[{"criterion":"On the base, removing B leaves the stale AB link","evidence_refs":["411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac"],"id":"repro","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing B preserves exactly AC","evidence_refs":["058ac65e8196f62186f81aa7e5af141bd98d79c583367e753dd6d9b33175a27c"],"id":"survivor","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","63e6acb6b9595e559962736aaf677e927330ee2fd85ec71ed5cd62ca7ec92b9e"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"contradicted","verifier":"stale-link/1"},{"criterion":"The input map is unchanged in every case","evidence_refs":["058ac65e8196f62186f81aa7e5af141bd98d79c583367e753dd6d9b33175a27c"],"id":"previous","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","63e6acb6b9595e559962736aaf677e927330ee2fd85ec71ed5cd62ca7ec92b9e"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing nothing keeps every link","evidence_refs":["058ac65e8196f62186f81aa7e5af141bd98d79c583367e753dd6d9b33175a27c"],"id":"boundary","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","63e6acb6b9595e559962736aaf677e927330ee2fd85ec71ed5cd62ca7ec92b9e"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"contradicted","verifier":"stale-link/1"},{"criterion":"All frozen regressions pass with no skips","evidence_refs":["058ac65e8196f62186f81aa7e5af141bd98d79c583367e753dd6d9b33175a27c"],"id":"required","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","63e6acb6b9595e559962736aaf677e927330ee2fd85ec71ed5cd62ca7ec92b9e"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.py","state":"contradicted","verifier":"stale-link/1"}],"omissions":["Only the selected graph function is covered.","No project-wide suite, type checking, live inference, publication or claim of general correctness."],"policy":"bolt.local-fixture/1","reasons":[{"reason":"A required witness contradicted the patch.","status":"failed"}],"review":{"decision":"pending","review_ms":null},"route":"external","schema":"bolt.receipt/1","started_ms":1798012518367,"status":"failed","task":"d0627f22f6d71c761826c8a365beaec5","trace":{"first_valid_candidate_us":null,"memory":{"aggregate_enforced":false,"controller_pss_peak_sample_kib":2024,"controller_vmhwm_estimate_kib":2032,"emulator_address_limit_mib":512,"guest_limit_mib":256,"guest_worker_peak_rss_kib":12496,"host_available_start_mib":6787,"notes":"Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.","qemu_peak_rss_kib":218508,"reserved_mib":640,"safety_margin_mib":128,"workload_cgroup_peak_kib":null},"spans":[{"cache":"none","charge_microusd":0,"controller_cpu_us":804,"decision_gap_us":83,"finish_us":2048,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":96,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"setup","outcome":"complete","parents":[],"queue_us":0,"revision":"working","seq":1,"start_us":83,"task":"d0627f22f6d71c761826c8a365beaec5"},{"cache":"none","charge_microusd":0,"controller_cpu_us":33,"decision_gap_us":163,"finish_us":2243,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":159,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"import","outcome":"complete","parents":[1],"queue_us":2048,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":2,"start_us":2211,"task":"d0627f22f6d71c761826c8a365beaec5"},{"cache":"none","charge_microusd":0,"controller_cpu_us":6138,"decision_gap_us":91,"finish_us":479849,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"isolation","outcome":"complete","parents":[2],"queue_us":2243,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":3,"start_us":2334,"task":"d0627f22f6d71c761826c8a365beaec5"},{"cache":"none","charge_microusd":0,"controller_cpu_us":37247,"decision_gap_us":282,"finish_us":22493679,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4331,"command_exit":0,"driver_exit":0,"first_byte_us":22007043,"guest_driver_us":9742426,"guest_uptime_at_driver_us":5415117,"qemu_cpu_us":18870047,"qemu_elapsed_us":18040043,"qemu_rss_kib":218508,"truncated":false,"worker_rss_kib":12496},"operation":"baseline","outcome":"complete","parents":[3],"queue_us":479849,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":4,"start_us":480131,"task":"d0627f22f6d71c761826c8a365beaec5"},{"cache":"none","charge_microusd":0,"controller_cpu_us":1,"decision_gap_us":988,"finish_us":22494669,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":45,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"external_diff","outcome":"complete","parents":[4],"queue_us":22493679,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":5,"start_us":22494667,"task":"d0627f22f6d71c761826c8a365beaec5"},{"cache":"none","charge_microusd":0,"controller_cpu_us":196,"decision_gap_us":185,"finish_us":22497771,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":159,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"seal","outcome":"complete","parents":[5],"queue_us":22494669,"revision":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","seq":6,"start_us":22494854,"task":"d0627f22f6d71c761826c8a365beaec5"},{"cache":"none","charge_microusd":0,"controller_cpu_us":82271,"decision_gap_us":124,"finish_us":50990193,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":3284,"command_exit":0,"driver_exit":0,"first_byte_us":50317875,"guest_driver_us":11127756,"guest_uptime_at_driver_us":7950062,"qemu_cpu_us":25512838,"qemu_elapsed_us":24510700,"qemu_rss_kib":218020,"truncated":false,"worker_rss_kib":12496},"operation":"candidate","outcome":"complete","parents":[6],"queue_us":22497771,"revision":"63e6acb6b9595e559962736aaf677e927330ee2fd85ec71ed5cd62ca7ec92b9e","seq":7,"start_us":22497895,"task":"d0627f22f6d71c761826c8a365beaec5"},{"cache":"none","charge_microusd":0,"controller_cpu_us":123,"decision_gap_us":479,"finish_us":50990796,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"acceptance","outcome":"Required assertion failed","parents":[7],"queue_us":50990193,"revision":"63e6acb6b9595e559962736aaf677e927330ee2fd85ec71ed5cd62ca7ec92b9e","seq":8,"start_us":50990672,"task":"d0627f22f6d71c761826c8a365beaec5"}]},"unresolved_effects":[],"usage":{"amount_microusd":0,"guest_attempts":2,"metered_calls":0,"model_calls":0,"outstanding_microusd":0,"provenance":"Offline. No metered provider or token billing. Local compute is timed separately."},"valid_until_ms":1798617318367},"wall":51001913},{"delivery":50501246,"key":"javascript-recipe","label":"JS \u00b7 Recipe","patch":"--- a/graph.js\n+++ b/graph.js\n@@ -1,3 +1,3 @@\n function removeLinks(links, gone) {\n-  return links.filter(([from, to]) => !gone.has(from));\n+  return links.filter(([from, to]) => !gone.has(from) && !gone.has(to));\n }\n","receipt":{"after":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251","failed":0,"first_failure":null,"inventory":44,"passed":44,"phase":"candidate","previous_unchanged":true,"regressions_passed":43,"reproduced":false,"revision":"3a6c78ff4cd80b856f5916df51f207cdfef81e2bfc0eb08fb751a4b928f7f662","skips":0,"witness":{"id":0,"output":[["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"base":{"bytes":94,"content":"1426dc9fb7ff56a0101d138e8c02fd7d14cb11a3a130474c150f665174b9f933","mode":384,"path":"graph.js","revision":"cc0f8e4549d69d312fdc332ff377e8d4ef25aa103971c5b42f0dff59421e45b6"},"before":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac","failed":16,"first_failure":{"actual":[["A","B"],["A","C"]],"criterion":"preserve exactly the surviving directed links","expected":[["A","C"]],"id":0},"inventory":44,"passed":28,"phase":"baseline","previous_unchanged":true,"regressions_passed":28,"reproduced":true,"revision":"cc0f8e4549d69d312fdc332ff377e8d4ef25aa103971c5b42f0dff59421e45b6","skips":0,"witness":{"id":0,"output":[["A","B"],["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"candidate":{"bytes":111,"content":"ff9db4def49cd67218638a19bee2a436caf80f84e093db46b1fb67bbd41c57fd","mode":384,"path":"graph.js","revision":"3a6c78ff4cd80b856f5916df51f207cdfef81e2bfc0eb08fb751a4b928f7f662"},"contract":{"digest":"f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","id":"stale-link/1","origin":"Revision 2 witness and independent Rust graph oracle","required":44},"elapsed_us":50496024,"environment":{"host":"linux-x86_64","language":"javascript","network":"off","profile":"linux-amd64/qemu-tcg/2","runner":"sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75","storage":"ephemeral","vcpus":1},"exit":0,"host_changes":[],"limits":{"max_changes":1,"max_guest_runs":2,"max_model_calls":1,"memory_mib":1024,"seconds":120,"spend_ceiling_microusd":0},"longest_operation":{"elapsed_us":27415832,"operation":"baseline"},"obligations":[{"criterion":"On the base, removing B leaves the stale AB link","evidence_refs":["411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac"],"id":"repro","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","cc0f8e4549d69d312fdc332ff377e8d4ef25aa103971c5b42f0dff59421e45b6"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.js","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing B preserves exactly AC","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"survivor","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","3a6c78ff4cd80b856f5916df51f207cdfef81e2bfc0eb08fb751a4b928f7f662"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.js","state":"supported","verifier":"stale-link/1"},{"criterion":"The input map is unchanged in every case","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"previous","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","3a6c78ff4cd80b856f5916df51f207cdfef81e2bfc0eb08fb751a4b928f7f662"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.js","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing nothing keeps every link","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"boundary","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","3a6c78ff4cd80b856f5916df51f207cdfef81e2bfc0eb08fb751a4b928f7f662"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.js","state":"supported","verifier":"stale-link/1"},{"criterion":"All frozen regressions pass with no skips","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"required","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","3a6c78ff4cd80b856f5916df51f207cdfef81e2bfc0eb08fb751a4b928f7f662"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.js","state":"supported","verifier":"stale-link/1"}],"omissions":["Only the selected graph function is covered.","No project-wide suite, type checking, live inference, publication or claim of general correctness."],"policy":"bolt.local-fixture/1","reasons":[],"review":{"decision":"pending","review_ms":null},"route":"recipe","schema":"bolt.receipt/1","started_ms":1798012569380,"status":"verified","task":"0890cfd691c664922d3e0d6df2611cc0","trace":{"first_valid_candidate_us":50495900,"memory":{"aggregate_enforced":false,"controller_pss_peak_sample_kib":2016,"controller_vmhwm_estimate_kib":2024,"emulator_address_limit_mib":512,"guest_limit_mib":256,"guest_worker_peak_rss_kib":46084,"host_available_start_mib":6806,"notes":"Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.","qemu_peak_rss_kib":306092,"reserved_mib":640,"safety_margin_mib":128,"workload_cgroup_peak_kib":null},"spans":[{"cache":"none","charge_microusd":0,"controller_cpu_us":920,"decision_gap_us":182,"finish_us":5254,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":94,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"setup","outcome":"complete","parents":[],"queue_us":0,"revision":"working","seq":1,"start_us":182,"task":"0890cfd691c664922d3e0d6df2611cc0"},{"cache":"none","charge_microusd":0,"controller_cpu_us":1965,"decision_gap_us":203,"finish_us":658750,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"isolation","outcome":"complete","parents":[1],"queue_us":5254,"revision":"cc0f8e4549d69d312fdc332ff377e8d4ef25aa103971c5b42f0dff59421e45b6","seq":2,"start_us":5457,"task":"0890cfd691c664922d3e0d6df2611cc0"},{"cache":"none","charge_microusd":0,"controller_cpu_us":74062,"decision_gap_us":239,"finish_us":28074821,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4332,"command_exit":0,"driver_exit":0,"first_byte_us":27532316,"guest_driver_us":8988517,"guest_uptime_at_driver_us":10167985,"qemu_cpu_us":23616407,"qemu_elapsed_us":22625856,"qemu_rss_kib":305944,"truncated":false,"worker_rss_kib":46000},"operation":"baseline","outcome":"complete","parents":[2],"queue_us":658750,"revision":"cc0f8e4549d69d312fdc332ff377e8d4ef25aa103971c5b42f0dff59421e45b6","seq":3,"start_us":658989,"task":"0890cfd691c664922d3e0d6df2611cc0"},{"cache":"none","charge_microusd":0,"controller_cpu_us":20,"decision_gap_us":428,"finish_us":28075268,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":111,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"recipe","outcome":"complete","parents":[3],"queue_us":28074821,"revision":"cc0f8e4549d69d312fdc332ff377e8d4ef25aa103971c5b42f0dff59421e45b6","seq":4,"start_us":28075249,"task":"0890cfd691c664922d3e0d6df2611cc0"},{"cache":"none","charge_microusd":0,"controller_cpu_us":1909,"decision_gap_us":55,"finish_us":28077117,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":217,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"seal","outcome":"complete","parents":[4],"queue_us":28075268,"revision":"cc0f8e4549d69d312fdc332ff377e8d4ef25aa103971c5b42f0dff59421e45b6","seq":5,"start_us":28075323,"task":"0890cfd691c664922d3e0d6df2611cc0"},{"cache":"none","charge_microusd":0,"controller_cpu_us":65048,"decision_gap_us":144,"finish_us":50495119,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4101,"command_exit":0,"driver_exit":0,"first_byte_us":49936596,"guest_driver_us":5698485,"guest_uptime_at_driver_us":7758484,"qemu_cpu_us":18830781,"qemu_elapsed_us":18145538,"qemu_rss_kib":306092,"truncated":false,"worker_rss_kib":46084},"operation":"candidate","outcome":"complete","parents":[5],"queue_us":28077117,"revision":"3a6c78ff4cd80b856f5916df51f207cdfef81e2bfc0eb08fb751a4b928f7f662","seq":6,"start_us":28077261,"task":"0890cfd691c664922d3e0d6df2611cc0"},{"cache":"none","charge_microusd":0,"controller_cpu_us":407,"decision_gap_us":374,"finish_us":50495900,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"acceptance","outcome":"complete","parents":[6],"queue_us":50495119,"revision":"3a6c78ff4cd80b856f5916df51f207cdfef81e2bfc0eb08fb751a4b928f7f662","seq":7,"start_us":50495493,"task":"0890cfd691c664922d3e0d6df2611cc0"}]},"unresolved_effects":[],"usage":{"amount_microusd":0,"guest_attempts":2,"metered_calls":0,"model_calls":0,"outstanding_microusd":0,"provenance":"Offline. No metered provider or token billing. Local compute is timed separately."},"valid_until_ms":1798617369380},"wall":50513677},{"delivery":48196571,"key":"typescript-external","label":"TS \u00b7 Diff","patch":"--- a/graph.ts\n+++ b/graph.ts\n@@ -1,4 +1,4 @@\n type Link = readonly [string, string];\n function removeLinks(links: readonly Link[], gone: ReadonlySet\u003cstring>): Link[] {\n-  return links.filter(([from, to]) => !gone.has(from));\n+  return links.filter(([from, to]) => !gone.has(from) && !gone.has(to));\n }\n","receipt":{"after":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251","failed":0,"first_failure":null,"inventory":44,"passed":44,"phase":"candidate","previous_unchanged":true,"regressions_passed":43,"reproduced":false,"revision":"045019c1e5c02faa124652c0d826ddd61260a4abf7aeee13bab682618ad6ecf9","skips":0,"witness":{"id":0,"output":[["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"base":{"bytes":179,"content":"3b458bc173de287303be44394cb838d30d58c795ca912c712bc0f4df20290e04","mode":384,"path":"graph.ts","revision":"a1d19fb3ad2fd793501c1d343b8e8f72f72912fe707b42aa50b1c0b55bc9ed07"},"before":{"boundary":{"id":1,"output":[["A","B"],["A","C"],["B","A"]],"previous":[["A","B"],["A","C"],["B","A"]]},"digest":"411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac","failed":16,"first_failure":{"actual":[["A","B"],["A","C"]],"criterion":"preserve exactly the surviving directed links","expected":[["A","C"]],"id":0},"inventory":44,"passed":28,"phase":"baseline","previous_unchanged":true,"regressions_passed":28,"reproduced":true,"revision":"a1d19fb3ad2fd793501c1d343b8e8f72f72912fe707b42aa50b1c0b55bc9ed07","skips":0,"witness":{"id":0,"output":[["A","B"],["A","C"]],"previous":[["A","B"],["A","C"],["B","A"]]}},"candidate":{"bytes":196,"content":"dfb6d10c7327921d8def16e89d0bd08934abdb060e0e0a636da6aa9723358f12","mode":384,"path":"graph.ts","revision":"045019c1e5c02faa124652c0d826ddd61260a4abf7aeee13bab682618ad6ecf9"},"contract":{"digest":"f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","id":"stale-link/1","origin":"Revision 2 witness and independent Rust graph oracle","required":44},"elapsed_us":48188799,"environment":{"host":"linux-x86_64","language":"typescript","network":"off","profile":"linux-amd64/qemu-tcg/2","runner":"sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75","storage":"ephemeral","vcpus":1},"exit":0,"host_changes":[],"limits":{"max_changes":1,"max_guest_runs":2,"max_model_calls":1,"memory_mib":1024,"seconds":120,"spend_ceiling_microusd":0},"longest_operation":{"elapsed_us":25934806,"operation":"baseline"},"obligations":[{"criterion":"On the base, removing B leaves the stale AB link","evidence_refs":["411511afd98604cc669a65c183f4c070e1aaaa84037974bbcd59245ceb6446ac"],"id":"repro","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","a1d19fb3ad2fd793501c1d343b8e8f72f72912fe707b42aa50b1c0b55bc9ed07"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.ts","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing B preserves exactly AC","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"survivor","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","045019c1e5c02faa124652c0d826ddd61260a4abf7aeee13bab682618ad6ecf9"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.ts","state":"supported","verifier":"stale-link/1"},{"criterion":"The input map is unchanged in every case","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"previous","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","045019c1e5c02faa124652c0d826ddd61260a4abf7aeee13bab682618ad6ecf9"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.ts","state":"supported","verifier":"stale-link/1"},{"criterion":"Removing nothing keeps every link","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"boundary","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","045019c1e5c02faa124652c0d826ddd61260a4abf7aeee13bab682618ad6ecf9"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.ts","state":"supported","verifier":"stale-link/1"},{"criterion":"All frozen regressions pass with no skips","evidence_refs":["de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251"],"id":"required","inputs":["f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138","045019c1e5c02faa124652c0d826ddd61260a4abf7aeee13bab682618ad6ecf9"],"origin":"Revision 2 witness and independent Rust graph oracle","scope":"graph.ts","state":"supported","verifier":"stale-link/1"}],"omissions":["Only the selected graph function is covered.","No project-wide suite, type checking, live inference, publication or claim of general correctness."],"policy":"bolt.local-fixture/1","reasons":[],"review":{"decision":"pending","review_ms":null},"route":"external","schema":"bolt.receipt/1","started_ms":1798012619914,"status":"verified","task":"ae3cd75546e11ffe1371aefa4c07dade","trace":{"first_valid_candidate_us":48188703,"memory":{"aggregate_enforced":false,"controller_pss_peak_sample_kib":2016,"controller_vmhwm_estimate_kib":2024,"emulator_address_limit_mib":512,"guest_limit_mib":256,"guest_worker_peak_rss_kib":61716,"host_available_start_mib":6907,"notes":"Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.","qemu_peak_rss_kib":306668,"reserved_mib":640,"safety_margin_mib":128,"workload_cgroup_peak_kib":null},"spans":[{"cache":"none","charge_microusd":0,"controller_cpu_us":2275,"decision_gap_us":153,"finish_us":5942,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":179,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"setup","outcome":"complete","parents":[],"queue_us":0,"revision":"working","seq":1,"start_us":153,"task":"ae3cd75546e11ffe1371aefa4c07dade"},{"cache":"none","charge_microusd":0,"controller_cpu_us":75,"decision_gap_us":169,"finish_us":6156,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":303,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"import","outcome":"complete","parents":[1],"queue_us":5942,"revision":"a1d19fb3ad2fd793501c1d343b8e8f72f72912fe707b42aa50b1c0b55bc9ed07","seq":2,"start_us":6111,"task":"ae3cd75546e11ffe1371aefa4c07dade"},{"cache":"none","charge_microusd":0,"controller_cpu_us":1925,"decision_gap_us":80,"finish_us":325141,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"isolation","outcome":"complete","parents":[2],"queue_us":6156,"revision":"a1d19fb3ad2fd793501c1d343b8e8f72f72912fe707b42aa50b1c0b55bc9ed07","seq":3,"start_us":6236,"task":"ae3cd75546e11ffe1371aefa4c07dade"},{"cache":"none","charge_microusd":0,"controller_cpu_us":65365,"decision_gap_us":175,"finish_us":26260122,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4332,"command_exit":0,"driver_exit":0,"first_byte_us":25755389,"guest_driver_us":10477640,"guest_uptime_at_driver_us":8664826,"qemu_cpu_us":23394442,"qemu_elapsed_us":22495768,"qemu_rss_kib":306608,"truncated":false,"worker_rss_kib":61676},"operation":"baseline","outcome":"complete","parents":[3],"queue_us":325141,"revision":"a1d19fb3ad2fd793501c1d343b8e8f72f72912fe707b42aa50b1c0b55bc9ed07","seq":4,"start_us":325316,"task":"ae3cd75546e11ffe1371aefa4c07dade"},{"cache":"none","charge_microusd":0,"controller_cpu_us":1,"decision_gap_us":251,"finish_us":26260374,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":196,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"external_diff","outcome":"complete","parents":[4],"queue_us":26260122,"revision":"a1d19fb3ad2fd793501c1d343b8e8f72f72912fe707b42aa50b1c0b55bc9ed07","seq":5,"start_us":26260373,"task":"ae3cd75546e11ffe1371aefa4c07dade"},{"cache":"none","charge_microusd":0,"controller_cpu_us":170,"decision_gap_us":905,"finish_us":26261867,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":303,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"seal","outcome":"complete","parents":[5],"queue_us":26260374,"revision":"a1d19fb3ad2fd793501c1d343b8e8f72f72912fe707b42aa50b1c0b55bc9ed07","seq":6,"start_us":26261279,"task":"ae3cd75546e11ffe1371aefa4c07dade"},{"cache":"none","charge_microusd":0,"controller_cpu_us":51256,"decision_gap_us":166,"finish_us":48187596,"gap_class":"controller","memory_scope":"controller, QEMU and worker measured separately","metrics":{"bytes_err":32,"bytes_in":4096,"bytes_out":4102,"command_exit":0,"driver_exit":0,"first_byte_us":47748804,"guest_driver_us":11734895,"guest_uptime_at_driver_us":5745052,"qemu_cpu_us":20389365,"qemu_elapsed_us":19593171,"qemu_rss_kib":306668,"truncated":false,"worker_rss_kib":61716},"operation":"candidate","outcome":"complete","parents":[6],"queue_us":26261867,"revision":"045019c1e5c02faa124652c0d826ddd61260a4abf7aeee13bab682618ad6ecf9","seq":7,"start_us":26262033,"task":"ae3cd75546e11ffe1371aefa4c07dade"},{"cache":"none","charge_microusd":0,"controller_cpu_us":763,"decision_gap_us":545,"finish_us":48188703,"gap_class":"controller","memory_scope":"controller","metrics":{"bytes_err":0,"bytes_in":0,"bytes_out":0,"command_exit":null,"driver_exit":null,"first_byte_us":null,"guest_driver_us":null,"guest_uptime_at_driver_us":null,"qemu_cpu_us":null,"qemu_elapsed_us":null,"qemu_rss_kib":null,"truncated":false,"worker_rss_kib":null},"operation":"acceptance","outcome":"complete","parents":[7],"queue_us":48187596,"revision":"045019c1e5c02faa124652c0d826ddd61260a4abf7aeee13bab682618ad6ecf9","seq":8,"start_us":48188141,"task":"ae3cd75546e11ffe1371aefa4c07dade"}]},"unresolved_effects":[],"usage":{"amount_microusd":0,"guest_attempts":2,"metered_calls":0,"model_calls":0,"outstanding_microusd":0,"provenance":"Offline. No metered provider or token billing. Local compute is timed separately."},"valid_until_ms":1798617419914},"wall":48201849}],"sha256":"8ee068d03c4adbd5bfaa67a8dd8bc9ebeb40a0c062367e23a37fb546092e39a1","trials":{"ask":{"binaries":{"release":{"runner":"sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75","sha256":"8ee068d03c4adbd5bfaa67a8dd8bc9ebeb40a0c062367e23a37fb546092e39a1","version":"5.0.0-alpha.1"}},"hardware":{"cgroup_limit":"17179869184","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","cpu_quota":"400000 100000","cpus":5,"kernel":"6.18.64","machine":"x86_64","os":"Linux","python":"3.12.14","ram":"MemTotal:       18440076 kB"},"scenario":"ask","summary":{"release":{"elapsed_p50_us":3909,"elapsed_p95_us":9847,"loss_p50_us":3909,"loss_p95_us":9847,"mean_loss_us":4923.38,"n":100,"qualified":100}}},"doctor":{"binaries":{"release":{"runner":"sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75","sha256":"8ee068d03c4adbd5bfaa67a8dd8bc9ebeb40a0c062367e23a37fb546092e39a1","version":"5.0.0-alpha.1"}},"hardware":{"cgroup_limit":"17179869184","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","cpu_quota":"400000 100000","cpus":5,"kernel":"6.18.64","machine":"x86_64","os":"Linux","python":"3.12.14","ram":"MemTotal:       18440076 kB"},"scenario":"doctor","summary":{"release":{"elapsed_p50_us":3195,"elapsed_p95_us":6596,"loss_p50_us":3195,"loss_p95_us":6596,"mean_loss_us":3440.35,"n":100,"qualified":100}}}}}</script>
+<script>
+"use strict";
+const report=JSON.parse(document.getElementById("report-data").textContent);
+const $=id=>document.getElementById(id);
+const say=(id,value)=>{$(id).textContent=value};
+const node=(name,value="",cls="")=>{
+  const el=document.createElement(name);el.textContent=value;if(cls)el.className=cls;return el;
+};
+const vector=(name,attrs,value="")=>{
+  const el=document.createElementNS("http://www.w3.org/2000/svg",name);
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+  el.textContent=value;return el;
+};
+const duration=us=>us==null?"Unavailable":us<1000?us+" µs":us<1e6?(us/1e3).toFixed(2)+" ms":(us/1e6).toFixed(2)+" s";
+const mib=kib=>kib==null?"Unavailable":(kib/1024).toFixed(2)+" MiB";
+const arrows=list=>list.map(e=>e.join("→")).join("  ·  ")||"No links";
+const colors={good:"#087259",dark:"#475b79",bad:"#bc402f",fade:"#77849a",tint:"#f1f2f7"};
+const vertices={A:[42,110],B:[125,30],C:[208,110]};
+const lang={python:"Python",javascript:"JavaScript",typescript:"TypeScript"};
+const paths={
+  setup:"Source setup",isolation:"Isolation checks",import:"Read external diff",baseline:"Baseline guest",
+  candidate:"Candidate guest",model_decision:"Fake model decision",seal:"Seal private revision",recipe:"Apply recipe",
+  external_diff:"Apply external diff",acceptance:"Check evidence"
+};
+let selected=report.runs[0];
+
+function draw(id,links){
+  const svg=$(id),isInput=id==="input",hasBA=links.some(e=>e.join("")==="BA");
+  svg.replaceChildren();
+  svg.setAttribute("aria-label",arrows(links)+(isInput?"":". Lane B removed."));
+  const defs=vector("defs",{});svg.append(defs);
+  for(const k of ["good","dark","bad"]){
+    const marker=vector("marker",{id:id+k,viewBox:"0 0 10 10",refX:8.5,refY:5,markerWidth:4,markerHeight:4,orient:"auto-start-reverse"});
+    marker.append(vector("path",{d:"M0 0 L10 5 L0 10 Z",fill:colors[k]}));defs.append(marker);
+  }
+  for(const [from,to] of links){
+    const [x,y]=vertices[from],[xx,yy]=vertices[to];
+    const d=Math.hypot(xx-x,yy-y),dx=(xx-x)/d,dy=(yy-y)/d;
+    const offset=hasBA&&to+from!=="CA"?6:0;
+    const style=to==="C"?"good":isInput?"dark":"bad";
+    svg.append(vector("line",{x1:x+dx*22-dy*offset,y1:y+dy*22+dx*offset,x2:xx-dx*26-dy*offset,y2:yy-dy*26+dx*offset,
+      stroke:colors[style],"stroke-width":3.1,"stroke-linecap":"round","stroke-dasharray":style==="bad"?"6 6":"none",
+      "marker-end":"url(#"+id+style+")"}));
+  }
+  for(const [v,[x,y]] of Object.entries(vertices)){
+    const ghost=!isInput&&v==="B",edge=v==="B"?colors.dark:colors.good;
+    svg.append(vector("circle",{cx:x,cy:y,r:21,fill:ghost?colors.tint:"#fff",stroke:ghost?"#b5bfcd":edge,
+      "stroke-width":2,"stroke-dasharray":ghost?"4 4":"none"}));
+    svg.append(vector("text",{x,y:y+6,"text-anchor":"middle","font-size":18,"font-weight":650,fill:ghost?colors.fade:edge},v));
+    if(ghost){
+      svg.append(vector("line",{x1:x-12,y1:y+12,x2:x+12,y2:y-12,stroke:colors.fade,"stroke-width":1.8}));
+    }
+  }
+  say("links-"+id,arrows(links));
+}
+
+function addRow(parent,values){
+  const row=node("tr");
+  values.forEach((value,i)=>{
+    const [v,k]=Array.isArray(value)?value:[value,""];
+    const el=node(i?"td":"th",v,k);
+    if(!i)el.scope="row";
+    row.append(el);
+  });
+  $(parent).append(row);
+}
+function metric(id,value,extra){
+  const host=$(id);host.replaceChildren(document.createTextNode(value+" "),node("small",extra));
+}
+function timing(run){
+  const {receipt:r,wall,delivery}=run,trace=r.trace,mem=trace.memory;
+  const first=trace.first_valid_candidate_us;
+  say("first",first==null?"No eligible candidate":"First eligible candidate at "+duration(first));
+  const spanTime=op=>{const s=trace.spans.find(v=>v.operation===op);return s.finish_us-s.start_us};
+  const b=spanTime("baseline"),c=spanTime("candidate");
+  say("dominant","Guest checks took "+((b+c)*100/wall).toFixed(1)+"% of wall time");
+  $("rail").replaceChildren();$("legend").replaceChildren();
+  for(const [name,cls,us] of [["Baseline","base",b],["Candidate","proposal",c],["Other","other",wall-b-c]]){
+    const bar=node("div","",cls);bar.style.width=(100*us/wall)+"%";$("rail").append(bar);
+    const key=node("span");key.append(node("i","","swatch "+cls),document.createTextNode(name),node("b",duration(us)));
+    $("legend").append(key);
+  }
+  say("pss",mib(mem.controller_pss_peak_sample_kib));say("rss",mib(mem.qemu_peak_rss_kib));
+  say("worker",mib(mem.guest_worker_peak_rss_kib));say("limit",mem.guest_limit_mib+" MiB");
+  $("spans").replaceChildren();
+  for(const s of trace.spans){
+    addRow("spans",[paths[s.operation]||s.operation,[duration(s.start_us),"num"],[duration(s.decision_gap_us),"num"],
+                    [duration(s.finish_us-s.start_us),"num"],s.outcome]);
+  }
+  say("clock-note","Gaps are measured from the preceding blocking input. The receipt was ready at "+duration(r.elapsed_us)+
+    ". Durable readback finished at "+duration(delivery)+". The parent clock measured "+duration(wall)+
+    " including launch and exit. Other time covers the rest of the process.");
+}
+
+function show(run){
+  selected=run;
+  const r=run.receipt,after=r.after,ok=r.status==="verified";
+  const langName=lang[r.environment.language];
+  say("dateline","Gate A · Linux x86-64 · "+new Date(r.started_ms).toISOString().slice(0,10)+" UTC");
+  say("verdict-text",ok?"Passed the recorded contract":"Rejected by the checker");
+  say("status-icon",ok?"✓":"×");$("verdict").classList.toggle("bad",!ok);
+  say("contract-label",r.contract.id+"  ·  "+langName);
+  draw("input",r.before.witness.previous);draw("before",r.before.witness.output);draw("after",after.witness.output);
+  say("outcome",ok?"Only the valid link remains":"The valid link is missing");
+  $("outcome").className=ok?"good":"bad";
+  metric("checks",after.passed+" / "+after.inventory,after.skips+" skipped");
+  $("checks").className=ok?"good":"bad";
+  metric("wall",duration(run.wall),"of "+r.limits.seconds+" s");
+  metric("spend","$"+(r.usage.amount_microusd/1e6).toFixed(2),r.usage.model_calls?"1 fake call":"0 calls");
+  metric("review",r.review.decision==="pending"?"Pending":r.review.decision,"");
+  say("banner",ok?"The original map stayed intact in all 44 cases. Removing nothing kept all three links. The checkout was untouched.":
+    "Clearing all links lost A→C. With no lanes removed, it returned an empty map. "+after.failed+" required checks failed.");
+  $("banner").classList.toggle("bad",!ok);
+  say("attribution",r.route==="agent"?"One local, deterministic model decision":r.route==="recipe"?"Registered recipe · No model calls":"External unified diff · No model calls");
+  say("file",r.base.path);
+  say("hashes",r.base.revision.slice(0,12)+" → "+r.candidate.revision.slice(0,12));
+  $("lines").replaceChildren();
+  run.patch.slice(0,-1).split("\n").forEach((line,i)=>{
+    const cls=i<3?"meta":line[0]==="-"?"removed":line[0]==="+"?"added":"";
+    $("lines").append(node("span",line,cls));
+  });
+  say("scope",ok?"The new filter checks both endpoints of each link. It preserves the order and number of surviving links.":
+      "An empty list satisfies a weak check that only asks whether B disappeared. Requiring A→C to survive catches the error.");
+  $("save-patch").hidden=!ok;
+  timing(run);
+  $("obligations").replaceChildren(...r.obligations.map(o=>node("li",o.criterion+" · "+o.state)));
+  $("ids").replaceChildren();
+  for(const [key,value] of [
+    ["Task",r.task],["Policy",r.policy],["Contract",r.contract.digest],["Base",r.base.revision],["Candidate",r.candidate.revision],
+    ["Observations",r.after.digest],["Runner image",r.environment.runner],["Linux executable",report.sha256],
+    ["Started",new Date(r.started_ms).toISOString()],["Freshness cutoff",new Date(r.valid_until_ms).toISOString()],
+    ["Network",r.environment.network],["Memory allowance",r.limits.memory_mib+" MiB at admission"],
+    ["Unresolved effects",r.unresolved_effects.length],["Checkout changes",r.host_changes.length]]){
+    $("ids").append(node("dt",key),node("dd",value,"mono"));
+  }
+  say("json",JSON.stringify(r,null,2));
+}
+
+function benchmarks(){
+  function bench(label,t){
+    addRow("benchmarks",[label,[t.qualified+" / "+t.n,"num"],[duration(t.elapsed_p50_us),"num"],[duration(t.elapsed_p95_us),"num"]]);
+  }
+  const trials=report.trials,host=trials.ask.hardware;
+  bench("Local readiness · doctor",trials.doctor.summary.release);
+  bench("One literal · ask",trials.ask.summary.release);
+  say("trial-note",host.cpu+" · Linux "+host.kernel+". Each sample includes CLI launch and exit. The read case searches a single 96-byte Python file. Each trial starts a new process with fresh private state. Host caches were uncontrolled.");
+  const paired=trials["release-paired"];
+  if(!paired)return;
+  const summary=paired.summary;
+  bench("Python repair · control",summary.control);
+  bench("Python repair · precompiled imports",summary.bytecode);
+  $("paired").hidden=false;
+  const diff=(1-paired.ratio)*100;
+  say("paired-title","Python import experiment");
+  say("paired-copy","Precompiling the trusted driver’s dependencies "+(diff>=0?"reduced":"increased")+" mean time loss by "+
+      Math.abs(diff).toFixed(1)+"% and finished with lower time loss in "+paired.wins+" of "+paired.pairs.length+
+      " pairs. The order was randomized. This single synthetic task cannot establish a cross-project improvement. The release keeps the control image.");
+  const plot=$("plot"),data=paired.pairs;
+  plot.setAttribute("aria-label","Repair time in seconds for every pair. Values appear in the following table.");
+  const ceiling=10*Math.ceil(Math.max(...data.flatMap(p=>[p.bytecode.wall,p.control.wall]))/1e7);
+  const x=i=>54+917*i/(data.length-1),y=t=>196-168*t/ceiling;
+  const label=(value,a,b,anchor="middle")=>plot.append(vector("text",{x:a,y:b,fill:"#566376","font-size":12,"text-anchor":anchor},value));
+  for(let i=0;i<=4;i++){
+    const time=ceiling*i/4;
+    plot.append(vector("line",{x1:51,y1:y(time),x2:974,y2:y(time),stroke:"#dce2eb"}));label(time+" s",45,y(time)+4,"end");
+  }
+  for(const i of [0,24,49,74,99])label(i+1,x(i),218);
+  for(const [arm,color] of [["control","#394f70"],["bytecode","#6d5dd5"]]){
+    const points=data.map((p,i)=>[x(i),y(p[arm].wall/1e6)]);
+    plot.append(vector("polyline",{fill:"none",points:points.map(p=>p.join(",")).join(" "),stroke:color,"stroke-width":1.6}));
+    points.forEach(([cx,cy],i)=>{
+      const mark=vector("circle",{cx,cy,r:2.5,fill:color});
+      mark.append(vector("title",{},"Pair "+(i+1)+" · "+arm+" · "+duration(data[i][arm].wall)));plot.append(mark);
+    });
+  }
+  data.forEach((p,i)=>addRow("raw-pairs",[i+1,[duration(p.control.wall),"num"],[duration(p.bytecode.wall),"num"],
+    p.bytecode.qualified&&p.control.qualified?"Both passed":!p.bytecode.qualified&&!p.control.qualified?"Neither passed":p.control.qualified?"Control only":"Precompiled only"]));
+}
+function save(name,data,type){
+  const link=node("a"),url=URL.createObjectURL(new Blob([data],{type}));
+  link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+$("save-receipt").addEventListener("click",()=>save(selected.key+"-receipt.json",JSON.stringify(selected.receipt,null,2)+"\n","application/json"));
+$("save-patch").addEventListener("click",()=>{if(selected.receipt.status==="verified")save(selected.key+".patch",selected.patch,"text/plain")});
+for(const run of report.runs){
+  const label=node("label"),button=node("input","","visually-hidden");
+  button.type="radio";button.name="patch";button.value=run.key;button.checked=run===selected;
+  button.addEventListener("change",()=>{if(button.checked)show(run)});
+  if(run.key==="clear-all")label.className="reject";
+  label.append(button,node("span",run.label));$("attempts").append(label);
+}
+for(const g of report.guards){
+  addRow("guards",[g.label,[g.status,g.status==="verified"?"result good":"result"],[g.code,"num"],g.detail]);
+}
+show(selected);
+benchmarks();
+</script>
+</body>
+</html>

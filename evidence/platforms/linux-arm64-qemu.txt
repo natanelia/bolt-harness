@@ -1,0 +1,30 @@
+Linux 6.12.123-0-virt aarch64
+bh 5.0.0-alpha.1
+Bolt 5.0.0-alpha.1   ·   linux-aarch64
+  Read-only inspection   available
+  Rootless Docker CLI    false
+  Local socket           false
+  Linux guest            unsupported host profile
+  Image                  sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75
+  Providers              offline fake only   ·   $0.00
+  Host publication       unavailable
+  No network or guest was started. Use bh doctor --live for a synthetic check.
+Created a fresh fixture, correct.patch and clear-all.patch.
+  Inspect    graph.py   ·   one file   ·   no execution or account   ·   $0.00
+graph.py   ce4b5e4d6700
+  Query 1   1 literal match
+      2       return [(src, dst) for src, dst in links if src not in gone]
+  Rechecked this working file only. No repository code ran.
+Bolt 5.0   Stale links   ·   1a48d1b2b98fac0cb0784f05878b0919
+  graph.py   ·   local fake agent   ·   44 cases
+  Local only   ·   offline Linux VM   ·   no account   ·   $0.00
+  120 s   ·   1024 MiB admission budget   ·   256 MiB guest cap   ·   private patch
+
+Blocked   ·   stale-link/1
+  Reason     This build enables execution only on the validated Linux x86-64 host profile. Read-only inspection remains available.
+  Cost       $0.00   ·   0 fake model calls   ·   275.43 ms elapsed   ·   human review pending
+
+  bh review 1a48d1b2b98fac0cb0784f05878b0919
+  Inspect    alias.py   ·   one file   ·   no execution or account   ·   $0.00
+Blocked   Only regular, non-link files can be read.
+ARM-COMPAT-PASS
