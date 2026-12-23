@@ -1,0 +1,8 @@
+--- a/src/route.mjs
++++ b/src/route.mjs
+@@ -1,4 +1,4 @@
+ export function buildUrl(base, segments, query) {
+-  const path = segments.map(String).join("/");
++  const path = segments.map(segment => encodeURIComponent(String(segment))).join("/");
+   return base.replace(/\/$/, "") + "/" + path + (query ? "?" + query : "");
+ }

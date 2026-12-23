@@ -399,7 +399,12 @@ impl Receipt {
         } else {
             (&self.after, &self.revision)
         };
-        contract.grade(e.as_ref().ok_or_else(missing)?, rev, base)
+        contract.grade(
+            e.as_ref().ok_or_else(missing)?,
+            rev,
+            base,
+            self.before.as_ref(),
+        )
     }
     pub fn current(&self) -> Result<()> {
         if self.pending.is_some() {
@@ -507,7 +512,7 @@ impl Receipt {
             "runner":if self.frozen.as_ref().is_some_and(|f| f.plan.vm()){Some(crate::guest::IMAGE)}else{None},
             "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
             "answer":self.answer,"references":self.refs,
-            "scope_limit":self.frozen.as_ref().map(|f|if f.plan.vm(){"Supplied examples only. Calls share a guest process. Host compares typed outputs. No general project suite."}else{"Literal counts only. No project code executed."}).unwrap_or("No executable acceptance contract.")})
+            "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")})
     }
 }
 

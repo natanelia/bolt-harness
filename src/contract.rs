@@ -1,5 +1,6 @@
 //! Frozen acceptance examples supplied by the operator. Only the input
 //! arguments travel to a VM. A model may not register a new check or verdict.
+mod suite;
 use crate::{
     guest::{self, Request, ResponseBody, Row},
     problem::{Problem, Result, digest, hash_json},
@@ -24,6 +25,9 @@ pub enum Contract {
         function: String,
         cases: Vec<Call>,
     },
+    Suite {
+        entry: String,
+    },
     Text {
         cases: Vec<Count>,
     },
@@ -47,7 +51,7 @@ pub struct Count {
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Frozen {
-    pub path: PathBuf,
+    pub path: Option<PathBuf>,
     pub identity: String,
     pub id: String,
     pub plan: Contract,
@@ -82,6 +86,9 @@ pub fn checker_id() -> String {
                 guest::PROFILE.as_bytes(),
                 guest::IMAGE.as_bytes(),
                 include_bytes!("contract.rs"),
+                include_bytes!("contract/suite.rs"),
+                suite::PY.as_bytes(),
+                suite::JS.as_bytes(),
                 include_bytes!("source.rs"),
                 include_bytes!("source/selection.rs"),
                 include_bytes!("guest.rs"),
@@ -125,11 +132,15 @@ fn compact(v: &Value) -> Result<()> {
 }
 impl Contract {
     pub fn vm(&self) -> bool {
-        matches!(self, Self::Function { .. })
+        !matches!(self, Self::Text { .. })
     }
     pub fn label(&self) -> &'static str {
         match self {
             Self::Function { .. } => "function examples · offline guest · host comparison",
+            Self::Suite { entry } if entry.ends_with(".py") => {
+                "Python unittest · in-process evidence · frozen inventory"
+            }
+            Self::Suite { .. } => "Node test · in-process evidence · frozen inventory",
             Self::Text { .. } => "exact literal counts only · no code execution",
         }
     }
@@ -141,6 +152,9 @@ impl Contract {
                 cases,
             } => json!({"kind":"function","entry":entry,"function":function,
                 "cases":cases.iter().map(|c|&c.name).collect::<Vec<_>>(),"arguments_must_survive":true}),
+            Self::Suite { entry } => {
+                json!({"kind":"suite","entry":entry,"expected":"one existing assertion fails initially, all tests pass after, identical inventory, no skips","evidence":"in-process"})
+            }
             Self::Text { cases } => json!({"kind":"text","cases":cases}),
         }
     }
@@ -192,6 +206,7 @@ impl Contract {
                     register(&c.name, c.before == c.after)?;
                 }
             }
+            Self::Suite { entry } => return suite::validate(entry, files),
             Self::Text { cases } => {
                 let mut sites = BTreeSet::new();
                 for c in cases {
@@ -214,6 +229,24 @@ impl Contract {
         }
         Ok(())
     }
+    pub fn adapter(&self) -> Option<(&'static str, &'static str)> {
+        if let Self::Suite { entry } = self {
+            Some(suite::adapter(entry))
+        } else {
+            None
+        }
+    }
+    pub fn limitation(&self) -> &'static str {
+        match self {
+            Self::Suite { .. } => {
+                "Selected test file only. In-process observations can be influenced by project code. No other project tests were run."
+            }
+            Self::Function { .. } => {
+                "Supplied examples only. Calls share a guest process. Host compares typed outputs. No general project suite."
+            }
+            Self::Text { .. } => "Literal counts only. No project code executed.",
+        }
+    }
     pub fn request(&self) -> Option<Request> {
         match self {
             Self::Function {
@@ -224,6 +257,11 @@ impl Contract {
                 entry: entry.clone(),
                 function: function.clone(),
                 inputs: cases.iter().map(|c| c.args.clone()).collect(),
+            }),
+            Self::Suite { entry } => Some(Request {
+                entry: suite::adapter(entry).0.into(),
+                function: "run_suite".into(),
+                inputs: vec![vec![json!(entry)]],
             }),
             Self::Text { .. } => None,
         }
@@ -262,18 +300,26 @@ impl Frozen {
                 "Invalid contract. Use a function or text contract with before and after values.",
             )
         })?;
+        if matches!(plan, Contract::Suite { .. }) {
+            return Err(Problem::blocked("Use --test for a selected suite."));
+        }
         plan.validate(files)?;
         let identity = digest("bolt.contract-file/1", &[text.as_bytes()]);
         let id = hash_json("bolt.contract/1", &(&identity, checker_id(), &plan));
         Ok(Self {
-            path,
+            path: Some(path),
             identity,
             id,
             plan,
         })
     }
     pub fn current(&self, files: &Files) -> Result<()> {
-        if Self::load(&self.path, files).as_ref().ok() != Some(self) {
+        let actual = match (&self.path, &self.plan) {
+            (Some(path), _) => Self::load(path, files),
+            (None, Contract::Suite { entry }) => Self::suite(entry, files),
+            _ => return Err(Problem::stale("Unsupported source of check definitions.")),
+        };
+        if actual.as_ref().ok() != Some(self) {
             return Err(Problem::stale(
                 "Contract or checker changed. Use a fresh run.",
             ));
@@ -301,7 +347,11 @@ impl Frozen {
             ));
         }
         for row in &body.rows {
-            compact(&row.value)?;
+            if matches!(self.plan, Contract::Suite { .. }) {
+                source::safe_text(&row.value.to_string())?;
+            } else {
+                compact(&row.value)?;
+            }
             compact(&json!(row.after))?;
         }
         Ok(Evidence {
@@ -311,7 +361,13 @@ impl Frozen {
         })
     }
 
-    pub fn grade(&self, ev: &Evidence, revision: &str, baseline: bool) -> Result<Grade> {
+    pub fn grade(
+        &self,
+        ev: &Evidence,
+        revision: &str,
+        baseline: bool,
+        previous: Option<&Evidence>,
+    ) -> Result<Grade> {
         if ev.revision != revision || ev.contract != self.id {
             return Err(Problem::stale(
                 "Evidence was collected for another contract or revision.",
@@ -320,6 +376,9 @@ impl Frozen {
         let total = match &self.plan {
             Contract::Function { cases, .. } => cases.len(),
             Contract::Text { cases } => cases.len(),
+            Contract::Suite { entry } => {
+                return suite::grade(entry, ev, baseline, previous, self.plan.label());
+            }
         };
         let body = &ev.observed;
         let missing = || {
@@ -359,6 +418,7 @@ impl Frozen {
                         row.after == c.args,
                     )
                 }
+                Contract::Suite { .. } => unreachable!(),
                 Contract::Text { cases } => {
                     let c = &cases[i];
                     (

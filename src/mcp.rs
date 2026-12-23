@@ -93,6 +93,7 @@ impl Worker {
         let (tx, events) = mpsc::sync_channel(16);
         let mode = if start.mode == "ask" {
             selection.contract = None;
+            selection.test = None;
             "ask"
         } else {
             "fix"

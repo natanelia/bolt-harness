@@ -23,6 +23,7 @@ pub struct Request {
     pub base: PathBuf,
     pub grant: source::Approval,
     pub contract: Option<PathBuf>,
+    pub test: Option<String>,
     pub patch: Option<PathBuf>,
     pub provider: Option<Route>,
     pub codex: Option<PathBuf>,
@@ -92,7 +93,7 @@ pub fn run(
             "Select editable code with --file, --scope or --create.",
         ));
     }
-    if req.intent == "ask" && req.contract.is_some() {
+    if req.intent == "ask" && (req.contract.is_some() || req.test.is_some()) {
         return Err(Problem::blocked(
             "An investigation cannot run project code.",
         ));
@@ -101,6 +102,9 @@ pub fn run(
         return Err(Problem::blocked(
             "A Codex executable or model requires the codex provider.",
         ));
+    }
+    if let Some(path) = &req.test {
+        req.grant.pin_test(path)?;
     }
     let task = store::id()?;
     let mut trace = Trace::new();
@@ -111,14 +115,14 @@ pub fn run(
             "The selection contains no editable paths.",
         ));
     }
-    let frozen = req
-        .contract
-        .as_ref()
-        .map(|p| Frozen::load(p, &base))
-        .transpose()?;
-    if let Some(f) = &frozen {
-        let contract_path = f
-            .path
+    let frozen = match (&req.contract, &req.test) {
+        (Some(p), None) => Some(Frozen::load(p, &base)?),
+        (None, Some(p)) => Some(Frozen::suite(p, &base)?),
+        (None, None) => None,
+        _ => return Err(Problem::blocked("Select one acceptance source.")),
+    };
+    if let Some(path) = frozen.as_ref().and_then(|f| f.path.as_ref()) {
+        let contract_path = path
             .canonicalize()
             .map_err(|e| Problem::io("Cannot identify check contract", e))?;
         if scope
@@ -291,9 +295,13 @@ impl Agent<'_> {
                 "bolt.guest/1",
                 &(&task, &self.r.revision, &f.id, guest::IMAGE),
             );
+            let adapter = f.plan.adapter();
             let effect = self.intent("guest", request)?;
             self.r.usage.guest_attempts += 1;
-            let files = self.r.scope.for_guest(&self.workspace.files);
+            let mut files = self.r.scope.for_guest(&self.workspace.files);
+            if let Some((name, src)) = adapter {
+                files.to_mut().insert(name.to_owned(), src.to_owned());
+            }
             let outcome = guest::run(&effect, &task, &files, self.clock, m, || {});
             self.settle(effect, &outcome)?;
             outcome?
@@ -316,7 +324,7 @@ impl Agent<'_> {
         self.r.usage.checks += 1;
         let evidence = self.timed(key, |s, m| s.observe(m))?;
         let f = self.r.frozen.as_ref().unwrap();
-        let grade = f.grade(&evidence, &self.r.revision, base)?;
+        let grade = f.grade(&evidence, &self.r.revision, base, self.r.before.as_ref())?;
         self.log.append(&Record::Check {
             revision: self.r.revision.clone(),
             evidence: hash_json("bolt.evidence/1", &evidence),
@@ -328,14 +336,15 @@ impl Agent<'_> {
         }
         self.guard()?;
         let message = if base {
-            format!(
-                "{} / {} original observations matched · {}",
-                grade.passed, grade.total, grade.example
-            )
+            format!("{} cases · {}", grade.total, crate::ui::witness(&grade))
+        } else if grade.failures.is_empty() {
+            format!("{} of {} passed · no skips", grade.passed, grade.total)
         } else {
             format!(
-                "{} / {} passed · {}",
-                grade.passed, grade.total, grade.example
+                "{} of {} passed · {}",
+                grade.passed,
+                grade.total,
+                crate::ui::witness(&grade)
             )
         };
         self.ui.progress("evidence", json!(&grade), &message)?;

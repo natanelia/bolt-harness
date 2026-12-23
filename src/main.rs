@@ -70,6 +70,9 @@ struct Selection {
     /// User-selected JSON acceptance examples. Omit for an explicitly unverified patch.
     #[arg(long, value_name = "FILE")]
     contract: Option<PathBuf>,
+    /// Existing unittest or node:test file beneath --base. One assertion must fail initially.
+    #[arg(long, value_name = "PATH", conflicts_with = "contract")]
+    test: Option<String>,
 }
 
 #[derive(Args)]
@@ -97,6 +100,7 @@ impl Task {
             base: self.scope.base,
             grant: self.scope.grant,
             contract: self.scope.contract,
+            test: self.scope.test,
             provider: Some(self.provider),
             codex: self.codex,
             model: self.model,
@@ -186,6 +190,7 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 base: scope.base,
                 grant: scope.grant,
                 contract: scope.contract,
+                test: scope.test,
                 provider: None,
                 codex: None,
                 model: None,
@@ -276,7 +281,7 @@ fn review(
     }
     let feedback = store.feedback(&r)?;
     if let Ok(grade) = r.grade(false) {
-        ui.progress("behavior", json!(&grade), &grade.example.to_string())?;
+        ui.progress("behavior", json!(&grade), &ui::witness(&grade))?;
     }
     ui.diff(&r.patch)?;
     ui.result(&r, feedback, explain)

@@ -1,0 +1,268 @@
+//! A single, explicitly selected read-only test file. Observe a single
+//! assertion failure and at least one adjacent pass, then require the exact
+//! same inventory to pass. This is weaker than an external output oracle.
+use super::*;
+pub const PY: &str = include_str!("../../guest/suite.py");
+pub const JS: &str = include_str!("../../guest/suite.mjs");
+
+pub fn adapter(entry: &str) -> (&'static str, &'static str) {
+    if entry.ends_with(".py") {
+        ("_bolt_frozen_suite.py", PY)
+    } else {
+        ("_bolt_frozen_suite.mjs", JS)
+    }
+}
+impl Frozen {
+    pub fn suite(entry: &str, files: &Files) -> Result<Self> {
+        let plan = Contract::Suite {
+            entry: entry.to_string(),
+        };
+        plan.validate(files)?;
+        let identity = digest(
+            "bolt.test-file/1",
+            &[entry.as_bytes(), files[entry].as_bytes()],
+        );
+        let id = hash_json("bolt.contract/1", &(&identity, checker_id(), &plan));
+        Ok(Self {
+            path: None,
+            identity,
+            id,
+            plan,
+        })
+    }
+}
+pub fn validate(entry: &str, files: &Files) -> Result<()> {
+    if !matches!(
+        entry.rsplit_once('.').map(|pair| pair.1),
+        Some("py" | "mjs" | "cjs" | "js" | "ts" | "mts" | "cts")
+    ) || !files.contains_key(entry)
+    {
+        return Err(Problem::blocked(
+            "--test requires an existing Python unittest or Node test file.",
+        ));
+    }
+    let (reserved, _) = adapter(entry);
+    if files.keys().any(|path| path.eq_ignore_ascii_case(reserved)) {
+        return Err(Problem::blocked(
+            "A source path conflicts with the frozen test adapter.",
+        ));
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Test {
+    name: String,
+    state: String,
+    line: Option<u32>,
+    detail: Option<String>,
+}
+
+fn incomplete() -> Problem {
+    Problem::partial(
+        "Test file did not yield 2–64 distinct complete tests. Skips, subtests, setup failures and unexpected errors are unsupported.",
+    )
+}
+fn read(body: &ResponseBody, entry: &str) -> Result<Vec<Test>> {
+    let [row] = body.rows.as_slice() else {
+        return Err(incomplete());
+    };
+    if body.error.is_some()
+        || body.line.is_some()
+        || row.id != 0
+        || row.kind != "return"
+        || row.after != [json!(entry)]
+    {
+        return Err(incomplete());
+    }
+    let rows: Vec<Test> = serde_json::from_value(row.value.clone()).map_err(|_| incomplete())?;
+    if !(2..=64).contains(&rows.len()) {
+        return Err(incomplete());
+    }
+    let mut seen = BTreeSet::new();
+    for test in &rows {
+        if test.name.trim().is_empty()
+            || test.name.len() > 160
+            || test.name.chars().any(char::is_control)
+            || !seen.insert(&test.name)
+        {
+            return Err(incomplete());
+        }
+        source::safe_text(&test.name)?;
+        match test.state.as_str() {
+            "pass" if test.line.is_none() && test.detail.is_none() => (),
+            "assertion"
+                if test.line.is_some_and(|v| v > 0)
+                    && test.detail.as_ref().is_some_and(|d| d.len() <= 1024) =>
+            {
+                source::safe_text(test.detail.as_ref().unwrap())?;
+            }
+            _ => return Err(incomplete()),
+        }
+    }
+    Ok(rows)
+}
+
+pub fn grade(
+    entry: &str,
+    ev: &Evidence,
+    baseline: bool,
+    previous: Option<&Evidence>,
+    label: &str,
+) -> Result<Grade> {
+    let original = if baseline {
+        ev
+    } else {
+        previous
+            .filter(|e| e.contract == ev.contract && e.revision != ev.revision)
+            .ok_or_else(incomplete)?
+    };
+    let before = read(&original.observed, entry)?;
+    let rows = read(&ev.observed, entry)?;
+    let names: Vec<&str> = before.iter().map(|t| t.name.as_str()).collect();
+    if !rows
+        .iter()
+        .map(|t| t.name.as_str())
+        .eq(names.iter().copied())
+    {
+        return Err(Problem::partial(
+            "Test inventory or order changed between the base and candidate. No success claim.",
+        ));
+    }
+    let witnesses = before
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.state == "assertion")
+        .map(|(i, _)| i)
+        .collect::<Vec<_>>();
+    let [witness] = witnesses.as_slice() else {
+        return Err(Problem::partial(
+            "Expected exactly one reproducible assertion and at least one adjacent passing test. No change was attempted.",
+        ));
+    };
+    let mut example = *witness;
+    let mut failures = vec![];
+    if !baseline {
+        for (i, t) in rows.iter().enumerate() {
+            if t.state != "pass" {
+                if failures.is_empty() {
+                    example = i;
+                }
+                failures.push(t.name.clone());
+            }
+        }
+    }
+    let test = &rows[example];
+    let prior = &before[example];
+    Ok(Grade {
+        revision: ev.revision.clone(),
+        contract: ev.contract.clone(),
+        check: label.into(),
+        baseline,
+        observed_digest: hash_json("bolt.observations/1", &ev.observed),
+        total: rows.len(),
+        passed: rows.len() - failures.len(),
+        failures,
+        skips: 0,
+        example: json!({"name":test.name,"path":entry,"line":test.line.or(prior.line),"before":prior.state,"expected":"pass",
+            "actual":test.state,"diagnostic":test.detail,"inventory":hash_json("bolt.tests/1",&names)}),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn row(id: &str, passes: bool) -> Value {
+        if passes {
+            json!({"name":id,"state":"pass"})
+        } else {
+            json!({"name":id,"state":"assertion","line":3,"detail":"42 != 12"})
+        }
+    }
+    fn body(tests: Vec<Value>) -> ResponseBody {
+        ResponseBody {
+            error: None,
+            line: None,
+            rows: vec![Row {
+                id: 0,
+                kind: "return".into(),
+                value: json!(tests),
+                after: vec![json!("tests/test_app.py")],
+            }],
+        }
+    }
+    fn ev(tests: Vec<Value>, rev: &str) -> Evidence {
+        Evidence {
+            revision: rev.to_owned(),
+            contract: "frozen".into(),
+            observed: body(tests),
+        }
+    }
+    fn original() -> Evidence {
+        ev(vec![row("fix", false), row("keep", true)], "base")
+    }
+    fn grade_after(rows: Vec<Value>) -> Result<Grade> {
+        grade(
+            "tests/test_app.py",
+            &ev(rows, "child"),
+            false,
+            Some(&original()),
+            "unit",
+        )
+    }
+    #[test]
+    fn only_the_same_full_inventory_may_succeed() {
+        assert_eq!(
+            grade_after(vec![row("fix", true), row("keep", true)])
+                .unwrap()
+                .passed,
+            2
+        );
+        let bad = grade_after(vec![row("fix", true), row("keep", false)]).unwrap();
+        assert_eq!(bad.failures, vec!["keep"]);
+        for rows in [
+            vec![row("fix", true)],
+            vec![row("fix", true), row("new", true)],
+            vec![row("keep", true), row("fix", true)],
+            vec![row("fix", true), row("fix", true)],
+            vec![row("fix", true), json!({"name":"keep","state":"skip"})],
+            vec![
+                row("fix", true),
+                json!({"name":"keep","state":"pass","ignored":true}),
+            ],
+            vec![row("fix", true), json!({"name":"keep","state":"error"})],
+        ] {
+            assert!(grade_after(rows).is_err());
+        }
+    }
+    #[test]
+    fn passing_or_ambiguous_baselines_require_operator_input() {
+        for rows in [
+            vec![row("fix", true), row("keep", true)],
+            vec![row("fix", false), row("keep", false)],
+            vec![
+                row("fix", true),
+                json!({"name":"keep","state":"assertion","detail":"no source line"}),
+            ],
+        ] {
+            assert!(grade("tests/test_app.py", &ev(rows, "base"), true, None, "unit").is_err());
+        }
+    }
+    #[test]
+    fn bad_setup_and_missing_observations_are_incomplete() {
+        let entries = vec![row("fix", true), row("keep", true)];
+        for i in 0..6 {
+            let mut e = ev(entries.clone(), "child");
+            match i {
+                0 => e.observed.rows.clear(),
+                1 => e.observed.error = Some("ImportError".into()),
+                2 => e.observed.rows[0].after.clear(),
+                3 => e.observed.rows[0].kind = "throw".into(),
+                4 => e.contract = "new".into(),
+                _ => e.revision = "base".into(),
+            }
+            assert!(grade("tests/test_app.py", &e, false, Some(&original()), "unit").is_err());
+        }
+    }
+}

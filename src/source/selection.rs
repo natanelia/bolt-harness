@@ -21,6 +21,22 @@ pub struct Approval {
     create: Vec<String>,
 }
 impl Approval {
+    pub fn pin_test(&mut self, path: &str) -> Result<()> {
+        if self
+            .files
+            .iter()
+            .chain(self.create.iter())
+            .any(|p| p.eq_ignore_ascii_case(path))
+        {
+            return Err(Problem::blocked(
+                "The selected test file must stay read-only.",
+            ));
+        }
+        if !self.read.iter().any(|p| p == path) {
+            self.read.push(path.to_owned());
+        }
+        Ok(())
+    }
     pub fn readonly(&self) -> bool {
         self.files.is_empty() && self.scopes.is_empty() && self.create.is_empty()
     }

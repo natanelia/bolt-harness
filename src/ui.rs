@@ -40,6 +40,61 @@ fn printable(data: &str) -> String {
     out
 }
 
+fn compact(v: &Value) -> String {
+    let encoded = v.to_string();
+    let mut preview = encoded.chars().take(140).collect::<String>();
+    if preview.len() < encoded.len() {
+        preview.push('…');
+    }
+    printable(&preview)
+}
+
+/// A case summary for the terminal. Keep full typed observations in JSON.
+pub fn witness(grade: &crate::contract::Grade) -> String {
+    let e = &grade.example;
+    let name = e["name"].as_str().unwrap_or("example");
+    if let (Some(path), Some(line)) = (e["path"].as_str(), e["line"].as_u64()) {
+        let detail = e["diagnostic"]
+            .as_str()
+            .map(|v| {
+                v.lines()
+                    .filter(|s| !s.is_empty())
+                    .take(5)
+                    .map(|s| format!("\n              {}", printable(s)))
+                    .collect::<String>()
+            })
+            .unwrap_or_default();
+        return format!(
+            "{} · {} · {} line {}{}",
+            printable(name),
+            if e["actual"] == "pass" {
+                "passed"
+            } else {
+                "assertion failed"
+            },
+            printable(path),
+            line,
+            detail
+        );
+    }
+    let target = if grade.baseline && !grade.failures.is_empty() {
+        &e["before"]
+    } else {
+        &e["expected"]
+    };
+    format!(
+        "{} · observed {} · expected {}{}",
+        printable(name),
+        compact(&e["actual"]),
+        compact(target),
+        if e["arguments_unchanged"] == false {
+            " · input changed"
+        } else {
+            ""
+        }
+    )
+}
+
 impl Ui {
     pub fn new(json: bool, plain: bool) -> Self {
         Self {
@@ -212,12 +267,27 @@ impl Ui {
                 r.scope.inventory.omitted
             ));
         }
-        if let Some(contract) = selection["contract"].as_object() {
+        if let Some(f) = &r.frozen {
+            let subject = match &f.plan {
+                crate::contract::Contract::Function {
+                    entry,
+                    function,
+                    cases,
+                } => format!("{entry} · {function} · {} examples", cases.len()),
+                crate::contract::Contract::Text { cases } => {
+                    format!("{} literal counts · no code execution", cases.len())
+                }
+                crate::contract::Contract::Suite { entry } => {
+                    format!("{entry} · one failing assertion · all tests required · no skips")
+                }
+            };
             text.push_str(&format!(
                 "\n  Contract  {} · {}",
-                short(contract["id"].as_str().unwrap_or("")),
-                printable(&contract["scope"].to_string())
+                short(&f.id),
+                printable(&subject)
             ));
+        } else if r.intent != "ask" {
+            text.push_str("\n  Contract  none · the patch will need independent checks");
         }
         text.push_str("\n  Checkout  untouched · no host apply");
         self.event("plan", selection.clone(), &text)
@@ -265,13 +335,7 @@ impl Ui {
             ));
         }
         if let Ok(before) = r.grade(true) {
-            let example = &before.example;
-            msg.push_str(&format!(
-                "\n  Witness   {} · original {} · expected {}",
-                example["name"].as_str().unwrap_or("case"),
-                printable(&example["actual"].to_string()),
-                printable(&example["expected"].to_string())
-            ));
+            msg.push_str(&format!("\n  Before    {}", witness(&before)));
         }
         if let Ok(after) = r.grade(false) {
             msg.push_str(&format!(
@@ -279,11 +343,11 @@ impl Ui {
                 after.passed, after.total, after.check
             ));
             if !after.failures.is_empty() {
-                msg.push_str(&format!(
-                    "\n  Mismatch  {}",
-                    printable(&after.example.to_string())
-                ));
+                msg.push_str(&format!("\n  Mismatch  {}", witness(&after)));
             }
+        }
+        if let Some(f) = &r.frozen {
+            msg.push_str(&format!("\n  Scope     {}", f.plan.limitation()));
         }
         for p in &r.problems {
             msg.push_str(&format!(
@@ -293,12 +357,14 @@ impl Ui {
             ));
         }
         msg.push_str(&format!(
-            "\n  Usage     {:.3} s · {} decisions · {} edit{} · {} guest runs",
+            "\n  Usage     {:.3} s · {} decision{} · {} edit{} · {} guest run{}",
             r.elapsed_us as f64 / 1e6,
             r.usage.decisions,
+            if r.usage.decisions == 1 { "" } else { "s" },
             r.usage.edits,
             if r.usage.edits == 1 { "" } else { "s" },
-            r.usage.guest_attempts
+            r.usage.guest_attempts,
+            if r.usage.guest_attempts == 1 { "" } else { "s" }
         ));
         if r.provider != "none" {
             msg.push_str(if r.provider == "session" {
