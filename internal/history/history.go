@@ -148,6 +148,11 @@ func (s Store) atomic(name string, b []byte) error {
 }
 
 func (s Store) Recent(limit int) ([]Record, error) {
+	if limit == 1 {
+		if last, err := s.Latest(); err == nil {
+			return []Record{last}, nil
+		}
+	}
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		return nil, err
