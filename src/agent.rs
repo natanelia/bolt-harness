@@ -24,6 +24,7 @@ pub struct Request {
     pub grant: source::Approval,
     pub contract: Option<PathBuf>,
     pub test: Option<String>,
+    pub from: Option<String>,
     pub patch: Option<PathBuf>,
     pub provider: Option<Route>,
     pub codex: Option<PathBuf>,
@@ -72,7 +73,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
             None=>"none"
         },
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
-        "host_apply":false,"checker":r.checker})
+        "host_apply":false,"checker":r.checker,"parent":r.parent})
 }
 
 pub fn run(
@@ -91,6 +92,11 @@ pub fn run(
         return Err(Problem::blocked("Provide one task up to 4096 bytes."));
     }
     source::safe_text(&req.goal)?;
+    if req.from.is_some() && !matches!(req.intent, "fix" | "run") {
+        return Err(Problem::blocked(
+            "Use --from only for a private fix or run.",
+        ));
+    }
     if req.intent == "ask" {
         req.grant.restrict();
     }
@@ -153,8 +159,9 @@ pub fn run(
         },
         None,
     );
-    let r = Receipt {
+    let mut r = Receipt {
         task: task.clone(),
+        parent: None,
         goal_digest: digest("bolt.goal/1", &[req.goal.as_bytes()]),
         intent: req.intent.into(),
         provider: req.provider.map(Route::name).unwrap_or("none").into(),
@@ -176,6 +183,24 @@ pub fn run(
         refs: vec![],
         pending: None,
     };
+    let seed = if let Some(id) = &req.from {
+        let mark = r.trace.start(clock, "restore", &r.revision);
+        let (parent, patch) = store.continuation(id, &r)?;
+        r.parent = Some(parent);
+        r.trace.finish(
+            clock,
+            &task,
+            mark,
+            Metrics {
+                bytes_in: patch.len() as u64,
+                ..Default::default()
+            },
+            None,
+        );
+        Some(patch)
+    } else {
+        None
+    };
     ui.bind(&task);
     ui.plan(&r, &req.goal, &plan(&req, &r))?;
     let log = store.begin(&r)?;
@@ -191,7 +216,7 @@ pub fn run(
         mistakes: 0,
         conflict: Vec::new(),
     };
-    if let Err(p) = agent.execute(req) {
+    if let Err(p) = agent.execute(req, seed) {
         agent.r.issue(p);
     }
     let r = &mut agent.r;
@@ -388,7 +413,7 @@ impl Agent<'_> {
         Ok(())
     }
 
-    fn execute(&mut self, req: Request) -> Result<()> {
+    fn execute(&mut self, req: Request, seed: Option<String>) -> Result<()> {
         self.guard()?;
         let mut external = None;
         if let Some(path) = req.patch {
@@ -432,6 +457,38 @@ impl Agent<'_> {
                 self.accept()?;
             }
             return Ok(());
+        }
+        if let Some(patch) = seed {
+            // Install a private copy under this task's budget. A failure or
+            // cancellation never changes the original receipt or patch.
+            let origin = self
+                .r
+                .parent
+                .clone()
+                .ok_or_else(|| Problem::recovery("Missing parent binding."))?;
+            self.timed("continue", |s, _| s.workspace.import(&patch))?;
+            if self.workspace.revision != origin.revision {
+                return Err(Problem::stale(
+                    "The previous private revision could not be reconstructed.",
+                ));
+            }
+            self.seal()?;
+            if self.r.frozen.is_some() {
+                let grade = self.check(false)?;
+                if grade.failures.is_empty() {
+                    if origin.status == Status::Failed {
+                        return Err(Problem::blocked(
+                            "The same candidate now passes a check it previously failed. Investigate inconsistent evidence.",
+                        ));
+                    }
+                    return self.accept();
+                }
+            }
+            if self.r.usage.edits >= self.r.limits.max_changes {
+                return Err(Problem::exhausted(
+                    "The restored revision consumed the edit allowance.",
+                ));
+            }
         }
         let mut driver = match req
             .provider
@@ -477,7 +534,7 @@ impl Agent<'_> {
     }
     fn context(&mut self, goal: &str) -> Result<Value> {
         let mut context = json!({
-            "goal":goal,"mode":self.r.intent,"files":self.r.scope.paths(),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
+            "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":self.r.scope.paths(),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
             "remaining_decisions":self.r.limits.max_model_calls-self.r.usage.decisions,
             "remaining_edits":self.r.limits.max_changes-self.r.usage.edits,
             "checks":self.describe("checks")?,

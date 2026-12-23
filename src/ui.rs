@@ -249,6 +249,13 @@ impl Ui {
             r.limits.max_model_calls,
             r.limits.max_changes
         );
+        if let Some(origin) = &r.parent {
+            text.push_str(&format!(
+                "\n  From      {} · {} · fresh limits and checks · restore uses one edit",
+                origin.task,
+                short(&origin.revision)
+            ));
+        }
         for (path, entry) in &r.scope.entries {
             text.push_str(&format!(
                 "\n  {:9} {path}",
@@ -323,6 +330,14 @@ impl Ui {
             short(&r.revision),
             r.task
         );
+        if let Some(origin) = &r.parent {
+            msg.push_str(&format!(
+                "\n  From      {} · previous {:.3} s and {} decisions counted separately",
+                origin.task,
+                origin.elapsed_us as f64 / 1e6,
+                origin.decisions
+            ));
+        }
         if !r.answer.is_empty() {
             msg.push_str(&format!("\n\n{}\n", printable(&r.answer)));
         }

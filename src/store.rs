@@ -329,6 +329,60 @@ impl Store {
         let body = read_checked(&self.dir, &format!("{task}.bolt"), LIMIT)?;
         replay(task, &body)
     }
+    /// A task ID identifies private bytes, never permission. Check the newly
+    /// authorized selection before accessing any original paths. Do not carry
+    /// over old model messages, approvals, check observations or tool handles.
+    pub fn continuation(&self, id: &str, child: &Receipt) -> Result<(Parent, String)> {
+        let parent = self.read(id)?;
+        if parent.pending.is_some() || parent.status == Status::Unresolved {
+            return Err(Problem::recovery(
+                "Resolve the previous task before continuing.",
+            ));
+        }
+        if !matches!(
+            parent.status,
+            Status::Failed | Status::Partial | Status::Exhausted
+        ) || parent.patch.is_empty()
+            || !matches!(parent.intent.as_str(), "fix" | "run")
+            || parent.provider != child.provider
+            || parent.problems.iter().any(|p| {
+                !matches!(
+                    p.status,
+                    Status::Failed | Status::Partial | Status::Exhausted
+                )
+            })
+        {
+            return Err(Problem::blocked(
+                "Continue an incomplete private coding task with the same provider and no pending effects.",
+            ));
+        }
+        if parent.scope != child.scope {
+            return Err(Problem::stale(
+                "Reconfirm the unchanged project, selected paths and permissions to continue.",
+            ));
+        }
+        if parent.frozen.is_some() && parent.frozen != child.frozen {
+            return Err(Problem::blocked(
+                "Keep the original checks and their exact inputs when continuing a task.",
+            ));
+        }
+        if let Some(note) = self.feedback(&parent)?
+            && note["action"] != "revise"
+        {
+            return Err(Problem::blocked(
+                "A completed accept or reject decision closes this proposal.",
+            ));
+        }
+        parent.current()?;
+        let origin = Parent {
+            task: parent.task,
+            revision: parent.revision,
+            status: parent.status,
+            elapsed_us: parent.elapsed_us,
+            decisions: parent.usage.decisions,
+        };
+        Ok((origin, parent.patch))
+    }
     pub fn note(&self, r: &Receipt, action: &str, revision: &str, review_ms: u64) -> Result<()> {
         r.current()?;
         if r.revision != revision
@@ -384,8 +438,19 @@ pub struct Usage {
     pub billed_microusd: Option<u64>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Parent {
+    pub task: String,
+    pub revision: String,
+    pub status: Status,
+    pub elapsed_us: u64,
+    pub decisions: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Receipt {
     pub task: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<Parent>,
     pub goal_digest: String,
     pub intent: String,
     pub provider: String,
@@ -409,7 +474,7 @@ pub struct Receipt {
 }
 impl Receipt {
     fn binding(&self) -> String {
-        hash_json(
+        let base = hash_json(
             "bolt.authorized-task/1",
             &(
                 &self.task,
@@ -422,7 +487,11 @@ impl Receipt {
                 &self.limits,
                 self.started_ms,
             ),
-        )
+        );
+        match &self.parent {
+            Some(origin) => hash_json("bolt.fork/1", &(&base, origin)),
+            None => base,
+        }
     }
     pub fn issue(&mut self, p: Problem) {
         if !self.problems.contains(&p) {
@@ -558,7 +627,7 @@ impl Receipt {
                 "Client controls the account. Client inference, tokens and billing are unobserved by Bolt."
             }
         };
-        json!({"schema":"bolt.receipt/1","task":self.task,"intent":self.intent,"provider":self.provider,
+        json!({"schema":"bolt.receipt/1","task":self.task,"parent":self.parent,"intent":self.intent,"provider":self.provider,
             "policy":contract::POLICY,"checker":self.checker,"contract":self.frozen.as_ref().map(|f|&f.id),
             "scope":self.scope.paths(),"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
             "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
@@ -688,6 +757,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
     let mut guest_attempts = std::collections::BTreeSet::new();
     let mut codex_attempts = 0usize;
     let mut edits = 0;
+    let mut first_revision = None;
     while !data.is_empty() && seq < 192 {
         seq += 1;
         let frame = decode_frame(data, seq, &previous)?;
@@ -758,6 +828,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                     && !patch.is_empty()
                     && valid_hex(&revision, 64) =>
             {
+                first_revision.get_or_insert_with(|| revision.clone());
                 current = revision;
                 candidate = Some(patch);
                 edits += 1;
@@ -788,6 +859,18 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                     && edits == r.usage.edits as u32
                     && candidate.as_deref().unwrap_or("") == r.patch =>
             {
+                if let Some(origin) = &r.parent
+                    && (!valid_hex(&origin.task, 32)
+                        || origin.task == task
+                        || !valid_hex(&origin.revision, 64)
+                        || first_revision
+                            .as_ref()
+                            .is_some_and(|id| *id != origin.revision)
+                        || (first_revision.is_none()
+                            && matches!(r.status, Status::Verified | Status::Answered)))
+                {
+                    return Err(damaged());
+                }
                 for e in [r.before.as_ref(), r.after.as_ref()].into_iter().flatten() {
                     if checked.get(&e.revision) != Some(&hash_json("bolt.evidence/1", e)) {
                         return Err(damaged());

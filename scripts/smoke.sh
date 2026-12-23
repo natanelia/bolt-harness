@@ -41,6 +41,18 @@ grep -q '"checks":3' fix.jsonl
 task=$(sed -n '1s/.*"task":"\([a-f0-9]*\)".*/\1/p' fix.jsonl)
 test "${#task}" -eq 32
 echo 'Two private revisions and three checks passed'
+head -n 2 actions > first
+if bh --state state --json fix 'Correct label' --provider session --base checkout --scope src --contract cases.json --max-edits 1 < first > failed.jsonl; then exit 1; else test "$?" -eq 1; fi
+check_result failed failed.jsonl
+prior=$(sed -n '1s/.*"task":"\([a-f0-9]*\)".*/\1/p' failed.jsonl)
+test "$(printf '%s' "$prior" | wc -c)" -eq 32
+tail -n 2 actions | sed 's/"s2"/"s1"/g' > continued
+bh --state state --json fix 'Correct label' --provider session --base checkout --scope src --contract cases.json --from "$prior" < continued > child.jsonl || { tail -c 650 child.jsonl; exit 1; }
+check_result verified child.jsonl
+grep -q "$prior" child.jsonl
+grep -q '"checks":3' child.jsonl
+grep -q '"decisions":2' child.jsonl
+echo 'Private continuation under fresh grants and checks passed'
 bh --state state --json review "$task" > review.jsonl
 check_result verified review.jsonl
 grep -q '"event":"patch"' review.jsonl

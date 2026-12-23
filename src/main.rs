@@ -74,6 +74,9 @@ struct Selection {
     /// Existing unittest or node:test file beneath --base. One assertion must fail initially.
     #[arg(long, value_name = "PATH", conflicts_with = "contract")]
     test: Option<String>,
+    /// Start fix or run from a previous private proposal. Reconfirm scope and checks.
+    #[arg(long, value_name = "TASK_ID")]
+    from: Option<String>,
 }
 
 #[derive(Args)]
@@ -102,6 +105,7 @@ impl Task {
             grant: self.scope.grant,
             contract: self.scope.contract,
             test: self.scope.test,
+            from: self.scope.from,
             provider: Some(self.provider),
             codex: self.codex,
             model: self.model,
@@ -198,6 +202,7 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 grant: scope.grant,
                 contract: scope.contract,
                 test: scope.test,
+                from: scope.from,
                 provider: None,
                 codex: None,
                 model: None,
