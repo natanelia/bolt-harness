@@ -3,7 +3,7 @@ use crate::{
     contract::{self, Evidence, Frozen, Grade},
     edit,
     problem::{Problem, Result, Status, hash_json, valid_hex},
-    runtime::{Limits, Trace, wall_ms},
+    runtime::{Clock, Limits, Trace, wall_ms},
     source::{Scope, component_ok, excludes, read_checked, root},
 };
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
@@ -378,6 +378,19 @@ impl Receipt {
             .min_by_key(|s| s.priority())
             .unwrap();
     }
+    pub fn refresh(&mut self, clock: &Clock) {
+        self.elapsed_us = clock.elapsed();
+        if let Err(p) = clock.guard() {
+            self.issue(p);
+        }
+        if let Err(p) = self.current() {
+            self.issue(p);
+        }
+        self.elapsed_us = clock.elapsed();
+        if let Err(p) = clock.guard() {
+            self.issue(p);
+        }
+    }
     pub fn grade(&self, base: bool) -> Result<Grade> {
         let missing = || Problem::partial("No complete observations for this revision.");
         let contract = self.frozen.as_ref().ok_or_else(missing)?;
@@ -468,15 +481,29 @@ impl Receipt {
         Ok(())
     }
     pub fn public(&self) -> Value {
+        let mut usage = json!(self.usage);
+        if self.provider != "none" && self.usage.reported_turns == 0 {
+            for key in ["input_tokens", "cached_input_tokens", "output_tokens"] {
+                usage[key] = Value::Null;
+            }
+        }
+        let billing = match self.provider.as_str() {
+            "none" => "No provider.",
+            "codex" => {
+                "ChatGPT login required. CLI reports usage separately. Account charges and remaining quota unknown."
+            }
+            _ => {
+                "Client controls the account. Client inference, tokens and billing are unobserved by Bolt."
+            }
+        };
         json!({"schema":"bolt.receipt/1","task":self.task,"intent":self.intent,"provider":self.provider,
             "policy":contract::POLICY,"checker":self.checker,"contract":self.frozen.as_ref().map(|f|&f.id),
-            "scope":self.scope.paths(),"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
+            "scope":self.scope.paths(),"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
             "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
             "before":self.grade(true).ok(),"after":self.grade(false).ok(),"status":self.status,"exit":self.status.code(),
             "host_changes":false,"reasons":self.problems,"unresolved_effects":self.pending.iter().collect::<Vec<_>>(),
             "elapsed_us":self.elapsed_us,"first_eligible_us":self.trace.first_valid_candidate_us,
-            "started_ms":self.started_ms,"limits":self.limits,"usage":self.usage,
-            "billing":if self.provider=="none"{"no provider"}else{"Codex subscription. Actual charge unavailable. No API key route."},
+            "started_ms":self.started_ms,"limits":self.limits,"usage":usage,"billing":billing,
             "runner":if self.frozen.as_ref().is_some_and(|f| f.plan.vm()){Some(crate::guest::IMAGE)}else{None},
             "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
             "answer":self.answer,"references":self.refs,
@@ -514,20 +541,74 @@ pub enum Record {
         receipt: Box<Receipt>,
     },
     Delivery {
+        elapsed_us: u64,
+        issues: Vec<Problem>,
+        digest: String,
+    },
+    Withheld {
+        elapsed_us: u64,
+        issues: Vec<Problem>,
         digest: String,
     },
 }
 
 impl Journal {
-    pub fn commit(&mut self, r: &Receipt) -> Result<()> {
+    pub fn commit(&mut self, r: &mut Receipt, clock: &Clock, store: &Store) -> Result<()> {
+        // A crash before Delivery is never an authorization to use Prepared.
         self.append(&Record::Prepared {
             receipt: Box::new(r.clone()),
         })?;
+        let prior = r.problems.len();
+        r.refresh(clock);
         self.append(&Record::Delivery {
+            elapsed_us: r.elapsed_us,
+            issues: r.problems[prior..].to_vec(),
             digest: hash_json("bolt.delivery/1", r),
         })?;
+        if store.read(&r.task)? != *r {
+            return Err(damaged());
+        }
+        let prior = r.problems.len();
+        let elapsed = r.elapsed_us;
+        r.refresh(clock);
+        if r.problems.len() != prior {
+            self.append(&Record::Withheld {
+                elapsed_us: r.elapsed_us,
+                issues: r.problems[prior..].to_vec(),
+                digest: hash_json("bolt.withheld/1", r),
+            })?;
+            if store.read(&r.task)? != *r {
+                return Err(damaged());
+            }
+        } else {
+            // Keep exactly the elapsed value sealed into the delivered receipt.
+            r.elapsed_us = elapsed;
+        }
         Ok(())
     }
+}
+
+fn add_issues(r: &mut Receipt, elapsed_us: u64, issues: Vec<Problem>) -> Result<()> {
+    if elapsed_us < r.elapsed_us || issues.len() > 8 {
+        return Err(damaged());
+    }
+    r.elapsed_us = elapsed_us;
+    for issue in issues {
+        if matches!(issue.status, Status::Answered | Status::Verified)
+            || r.problems.contains(&issue)
+        {
+            return Err(damaged());
+        }
+        r.issue(issue);
+    }
+    if matches!(r.status, Status::Verified | Status::Answered)
+        && (r.pending.is_some()
+            || !r.problems.is_empty()
+            || r.elapsed_us >= r.limits.seconds.saturating_mul(1_000_000))
+    {
+        return Err(damaged());
+    }
+    Ok(())
 }
 
 fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
@@ -540,6 +621,10 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
     let mut checked = std::collections::BTreeMap::new();
     let mut prepared = None;
     let mut effects = std::collections::BTreeSet::new();
+    let mut delivered = None;
+    let mut revisions = std::collections::BTreeSet::new();
+    let mut guest_attempts = std::collections::BTreeSet::new();
+    let mut codex_attempts = 0usize;
     let mut edits = 0;
     while !data.is_empty() && seq < 192 {
         seq += 1;
@@ -547,12 +632,29 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
         let record: Record = serde_json::from_slice(frame.body).map_err(|_| damaged())?;
         previous = chain(&data[..frame.end]);
         data = &data[frame.end..];
+        if let Some(mut released) = delivered.take() {
+            if let Record::Withheld {
+                elapsed_us,
+                issues,
+                digest,
+            } = record
+                && !issues.is_empty()
+                && data.is_empty()
+            {
+                add_issues(&mut released, elapsed_us, issues)?;
+                if hash_json("bolt.withheld/1", &released) == digest {
+                    return Ok(released);
+                }
+            }
+            return Err(damaged());
+        }
         match record {
             Record::Start {
                 task: name,
                 binding: key,
                 base,
-            } if seq == 1 && task == name => {
+            } if seq == 1 && task == name && valid_hex(&key, 64) && valid_hex(&base, 64) => {
+                revisions.insert(base.clone());
                 binding = Some(key);
                 current = base;
             }
@@ -570,14 +672,28 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                 && matches!(operation.as_str(), "codex" | "guest")
                 && effects.insert(effect.clone()) =>
             {
+                if operation == "guest" {
+                    if !guest_attempts.insert(revision) {
+                        return Err(damaged());
+                    }
+                } else {
+                    codex_attempts += 1;
+                }
                 pending = Some(effect)
             }
-            Record::Settled { effect, .. } if pending.as_ref() == Some(&effect) => pending = None,
+            Record::Settled { effect, outcome }
+                if prepared.is_none()
+                    && pending.as_ref() == Some(&effect)
+                    && !outcome.is_empty() =>
+            {
+                pending = None
+            }
             Record::Revision { revision, patch }
                 if binding.is_some()
                     && pending.is_none()
                     && prepared.is_none()
-                    && current != revision
+                    && revisions.insert(revision.clone())
+                    && !patch.is_empty()
                     && valid_hex(&revision, 64) =>
             {
                 current = revision;
@@ -597,8 +713,13 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
             }
             Record::Prepared { receipt: r }
                 if prepared.is_none()
-                    && pending.is_none()
-                    && r.pending.is_none()
+                    && r.pending == pending
+                    && (pending.is_none() || r.status == Status::Unresolved)
+                    && guest_attempts.len() == usize::from(r.usage.guest_attempts)
+                    && codex_attempts == usize::from(r.usage.codex_invocations)
+                    && r.usage.reported_turns <= r.usage.codex_invocations
+                    && checked.len() <= usize::from(r.usage.checks)
+                    && (r.provider == "codex" || codex_attempts == 0)
                     && r.task == task
                     && Some(r.binding()) == binding
                     && r.revision == current
@@ -612,12 +733,20 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                 }
                 prepared = Some(*r);
             }
-            Record::Delivery { digest } if data.is_empty() && prepared.is_some() => {
-                let r = prepared.take().unwrap();
+            Record::Delivery {
+                elapsed_us,
+                issues,
+                digest,
+            } if prepared.is_some() => {
+                let mut r = prepared.take().unwrap();
+                add_issues(&mut r, elapsed_us, issues)?;
                 if hash_json("bolt.delivery/1", &r) != digest {
                     return Err(damaged());
                 }
-                return Ok(r);
+                if data.is_empty() {
+                    return Ok(r);
+                }
+                delivered = Some(r);
             }
             _ => return Err(damaged()),
         }

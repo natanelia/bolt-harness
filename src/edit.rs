@@ -162,7 +162,7 @@ impl Workspace {
         };
         Ok(
             json!({"path":path,"start":from,"end":last,"more":bytes<text.len(),"span":name,"base":self.alias(),
-            "editable":self.scope.entries[path].writable,"text":body}),
+            "editable":self.scope.entries[path].writable,"new_file":!self.scope.entries[path].manifest.present,"text":body}),
         )
     }
 
@@ -272,7 +272,7 @@ impl Workspace {
                 "Already tried that revision. No change or check was made.",
             ));
         }
-        let patch = diff(&self.original, &files)?;
+        let patch = diff(&self.scope, &self.original, &files)?;
         if apply(&self.scope, &self.original, &patch)? != files {
             return Err(Problem::recovery(
                 "The patch did not reproduce the exact private revision.",
@@ -289,19 +289,24 @@ impl Workspace {
     }
 }
 
-fn diff(base: &Files, files: &Files) -> Result<String> {
+fn diff(scope: &Scope, base: &Files, files: &Files) -> Result<String> {
     let mut out = String::new();
     for (path, old) in base {
         let new = &files[path];
         if new == old {
             continue;
         }
+        let from = if scope.entries[path].manifest.present {
+            format!("a/{path}")
+        } else {
+            "/dev/null".to_owned()
+        };
         let patch = similar::TextDiff::configure()
             .timeout(Duration::from_millis(120))
             .diff_lines(old, new)
             .unified_diff()
             .context_radius(3)
-            .header(&format!("a/{path}"), &format!("b/{path}"))
+            .header(&from, &format!("b/{path}"))
             .to_string();
         if out.len() + patch.len() > PATCH_CAP {
             return Err(Problem::exhausted("Unified patch exceeds 160 KiB."));
@@ -358,19 +363,25 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
     let mut result = base.clone();
     while lines.peek().is_some() {
         let git = lines.next_if(|s| s.starts_with("diff --git "));
+        let creating = git.is_some() && lines.next_if_eq(&"new file mode 100644\n").is_some();
         let index = if git.is_some() {
             lines.next_if(|s| s.starts_with("index "))
         } else {
             None
         };
+        let from = lines.next().ok_or_else(unsupported)?;
         let old = lines
             .next()
-            .and_then(|s| s.strip_prefix("--- a/"))
+            .and_then(|s| s.strip_prefix("+++ b/"))
             .and_then(|s| s.strip_suffix('\n'))
             .ok_or_else(unsupported)?;
+        let entry = scope.entries.get(old).ok_or_else(unsupported)?;
+        let absent = !entry.manifest.present;
         if !seen.insert(old)
-            || !scope.entries.get(old).is_some_and(|entry| entry.writable)
-            || lines.next() != Some(format!("+++ b/{old}\n").as_str())
+            || !entry.writable
+            || (absent && from != "--- /dev/null\n")
+            || (!absent && from != format!("--- a/{old}\n"))
+            || (git.is_some() && creating != absent)
             || git.is_some_and(|v| v != format!("diff --git a/{old} b/{old}\n"))
         {
             return Err(unsupported());
@@ -381,9 +392,10 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
                 .next()
                 .and_then(|s| s.split_once(".."))
                 .ok_or_else(unsupported)?;
-            if [x, y]
-                .iter()
-                .any(|s| !(4..=64).contains(&s.len()) || !s.bytes().all(|b| b.is_ascii_hexdigit()))
+            if creating && !x.bytes().all(|b| b == b'0')
+                || [x, y].iter().any(|s| {
+                    !(4..=64).contains(&s.len()) || !s.bytes().all(|b| b.is_ascii_hexdigit())
+                })
                 || f.next().is_some_and(|v| {
                     v != if scope.entries[old].manifest.mode & 0o111 != 0 {
                         "100755"

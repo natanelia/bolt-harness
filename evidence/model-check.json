@@ -1,0 +1,178 @@
+{
+  "tla-ts": {
+    "models": {
+      "BoltAgent": {
+        "config": "6ac44e1d6484676edae99cfc8cad5591a28eaddcae6c74b4500a943a510d4c04",
+        "counterexamples": {
+          "accept_old_check": {
+            "steps": 5,
+            "violated": "NoFalseGreen"
+          },
+          "accept_uncited_answer": {
+            "steps": 7,
+            "violated": "Cited"
+          },
+          "call_before_baseline": {
+            "steps": 4,
+            "violated": "BaselineFirst"
+          },
+          "call_without_intent": {
+            "steps": 2,
+            "violated": "IntentFirst"
+          },
+          "continue_after_success": {
+            "steps": 11,
+            "violated": "FirstRetained"
+          },
+          "drop_unresolved": {
+            "steps": 4,
+            "violated": "UncertainStops"
+          },
+          "edit_read_only": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "edit_without_inspection": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "extra_call": {
+            "steps": 25,
+            "violated": "WithinBudget"
+          },
+          "forget_failed_candidate": {
+            "steps": 5,
+            "violated": "RequiredFailure"
+          },
+          "ignore_cancel": {
+            "steps": 3,
+            "violated": "NothingAfterStop"
+          },
+          "stale_delivery": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "trust_finish": {
+            "steps": 21,
+            "violated": "NoFalseGreen"
+          }
+        },
+        "depth": 27,
+        "generated": 6006,
+        "model": "1f581cda57282f2d304ee1af96dfd75e04eb63bfbf6181a503392fdfa8726ba4",
+        "states": 4206,
+        "witnesses": {
+          "AmbiguousCharge": {
+            "steps": 6,
+            "violated": "UnreachableAmbiguousCharge"
+          },
+          "Cancelled": {
+            "steps": 5,
+            "violated": "UnreachableCancelled"
+          },
+          "CertifiedExternal": {
+            "steps": 5,
+            "violated": "UnreachableCertifiedExternal"
+          },
+          "DeniedAfterPrepare": {
+            "steps": 5,
+            "violated": "UnreachableDeniedAfterPrepare"
+          },
+          "Repair": {
+            "steps": 22,
+            "violated": "UnreachableRepair"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "BoltAgent": {
+        "config": "6ac44e1d6484676edae99cfc8cad5591a28eaddcae6c74b4500a943a510d4c04",
+        "counterexamples": {
+          "accept_old_check": {
+            "steps": 5,
+            "violated": "NoFalseGreen"
+          },
+          "accept_uncited_answer": {
+            "steps": 7,
+            "violated": "Cited"
+          },
+          "call_before_baseline": {
+            "steps": 4,
+            "violated": "BaselineFirst"
+          },
+          "call_without_intent": {
+            "steps": 2,
+            "violated": "IntentFirst"
+          },
+          "continue_after_success": {
+            "steps": 11,
+            "violated": "FirstRetained"
+          },
+          "drop_unresolved": {
+            "steps": 4,
+            "violated": "UncertainStops"
+          },
+          "edit_read_only": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "edit_without_inspection": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "extra_call": {
+            "steps": 25,
+            "violated": "WithinBudget"
+          },
+          "forget_failed_candidate": {
+            "steps": 5,
+            "violated": "RequiredFailure"
+          },
+          "ignore_cancel": {
+            "steps": 3,
+            "violated": "NothingAfterStop"
+          },
+          "stale_delivery": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "trust_finish": {
+            "steps": 21,
+            "violated": "NoFalseGreen"
+          }
+        },
+        "depth": 27,
+        "generated": 6006,
+        "model": "1f581cda57282f2d304ee1af96dfd75e04eb63bfbf6181a503392fdfa8726ba4",
+        "states": 4206,
+        "witnesses": {
+          "AmbiguousCharge": {
+            "steps": 6,
+            "violated": "UnreachableAmbiguousCharge"
+          },
+          "Cancelled": {
+            "steps": 5,
+            "violated": "UnreachableCancelled"
+          },
+          "CertifiedExternal": {
+            "steps": 5,
+            "violated": "UnreachableCertifiedExternal"
+          },
+          "DeniedAfterPrepare": {
+            "steps": 5,
+            "violated": "UnreachableDeniedAfterPrepare"
+          },
+          "Repair": {
+            "steps": 22,
+            "violated": "UnreachableRepair"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

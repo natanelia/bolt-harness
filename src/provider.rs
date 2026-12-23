@@ -378,6 +378,34 @@ pub struct Codex {
     pub version: String,
 }
 
+/// Validate all locations used by the approved CLI before creating a
+/// staging directory. Neither CWD nor a project path may supply its account.
+fn outside_project(root: Option<&Path>, path: &Path) -> Result<()> {
+    let Some(root) = root else { return Ok(()) };
+    let problem = || {
+        Problem::blocked(
+            "Select trusted Codex home, temporary and executable locations outside the project.",
+        )
+    };
+    if !path.is_absolute()
+        || path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(problem());
+    }
+    let mut existing = path;
+    while !existing.try_exists().map_err(|_| problem())? {
+        existing = existing.parent().ok_or_else(problem)?;
+    }
+    let resolved = existing.canonicalize().map_err(|_| problem())?;
+    let project = root.canonicalize().map_err(|_| problem())?;
+    if resolved.starts_with(&project) || path.starts_with(root) {
+        return Err(problem());
+    }
+    Ok(())
+}
+
 impl Codex {
     pub fn open(
         binary: PathBuf,
@@ -395,15 +423,29 @@ impl Codex {
         }) {
             return Err(Problem::blocked("Unsupported Codex model ID."));
         }
+        outside_project(root, &binary)?;
+        outside_project(root, &std::env::temp_dir())?;
+        for key in [
+            "HOME",
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "CODEX_HOME",
+            "TMPDIR",
+            "TEMP",
+            "TMP",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+        ] {
+            if let Some(value) = std::env::var_os(key).filter(|v| !v.is_empty()) {
+                outside_project(root, Path::new(&value))?;
+            }
+        }
         let directory = tempfile::Builder::new()
             .prefix("bolt-codex-")
             .tempdir()
             .map_err(|e| Problem::io("Cannot create private Codex staging directory", e))?;
-        if root.is_some_and(|p| directory.path().starts_with(p)) {
-            return Err(Problem::blocked(
-                "Select a temporary directory outside this project.",
-            ));
-        }
+        outside_project(root, directory.path())?;
         let mut version = command(&binary, directory.path());
         version.arg("--version");
         let out = exchange(
@@ -553,12 +595,15 @@ fn parse_output(output: &Output, usage: &mut Usage) -> Result<String> {
         let v: Value = serde_json::from_slice(line).map_err(|_| incomplete())?;
         match v["type"].as_str() {
             Some("thread.started")
-                if !started && v["thread_id"].as_str().is_some_and(|s| !s.is_empty()) =>
+                if !started
+                    && v["thread_id"].as_str().is_some_and(|s| {
+                        !s.is_empty() && s.len() <= 128 && !s.chars().any(char::is_control)
+                    }) =>
             {
                 started = true
             }
             Some("turn.started") if started && !active => active = true,
-            Some("item.started" | "item.completed" | "item.updated") if started => {
+            Some("item.started" | "item.completed" | "item.updated") if active => {
                 let item = &v["item"];
                 match item["type"].as_str() {
                     Some("reasoning" | "error") => (),
@@ -590,7 +635,7 @@ fn parse_output(output: &Output, usage: &mut Usage) -> Result<String> {
                     "Codex declined or failed the turn. No automatic retry or model switch.",
                 ));
             }
-            Some("turn.completed") if active && result.is_some() => {
+            Some("turn.completed") if active && result.is_some() && !auth_problem => {
                 let u = &v["usage"];
                 let input = u["input_tokens"].as_u64().ok_or_else(incomplete)?;
                 let cached = u["cached_input_tokens"].as_u64().unwrap_or(0);

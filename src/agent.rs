@@ -21,8 +21,7 @@ pub struct Request {
     pub intent: &'static str,
     pub goal: String,
     pub base: PathBuf,
-    pub files: Vec<String>,
-    pub read: Vec<String>,
+    pub grant: source::Approval,
     pub contract: Option<PathBuf>,
     pub patch: Option<PathBuf>,
     pub provider: Option<Route>,
@@ -63,9 +62,13 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         Some(_) => "exact text counts · no code execution",
         None => "private text only · no execution or verification",
     };
-    json!({"intent":req.intent,"selection":r.scope.paths(),"base":r.scope.revision,
+    json!({"intent":req.intent,"selection":r.scope.paths(),"inventory":r.scope.inventory,"base":r.scope.revision,
         "account":account,"model":req.model,"exposure":exposure,"sandbox":sandbox,"limits":r.limits,
-        "billing":if req.provider.is_none(){"none"}else{"no metered API route. Subscription usage is controlled by the client."},
+        "billing":match req.provider{
+            Some(Route::Codex)=>"Codex subscription. No API key. Quota and actual charges depend on the account.",
+            Some(Route::Session)=>"Client controls billing. Bolt makes no inference requests and cannot observe client charges.",
+            None=>"none"
+        },
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
         "host_apply":false,"checker":r.checker})
 }
@@ -76,17 +79,17 @@ pub fn run(
     clock: &Clock,
     ui: &mut Ui,
 ) -> Result<Status> {
-    clock.guard()?;
+    clock.admit_controller(matches!(req.provider, Some(Route::Codex)))?;
     if req.goal.trim().is_empty() || req.goal.len() > 4096 {
         return Err(Problem::blocked("Provide one task up to 4096 bytes."));
     }
     source::safe_text(&req.goal)?;
     if req.intent == "ask" {
-        req.read.append(&mut req.files);
+        req.grant.restrict();
     }
-    if req.intent != "ask" && req.files.is_empty() {
+    if req.intent != "ask" && req.grant.readonly() {
         return Err(Problem::blocked(
-            "Select at least one editable path with --file.",
+            "Select editable code with --file, --scope or --create.",
         ));
     }
     if req.intent == "ask" && req.contract.is_some() {
@@ -102,7 +105,12 @@ pub fn run(
     let task = store::id()?;
     let mut trace = Trace::new();
     let start = trace.start(clock, "snapshot", "working");
-    let (scope, base) = Scope::seal(&req.base, &req.files, &req.read)?;
+    let (scope, base) = Scope::seal(&req.base, &req.grant)?;
+    if req.intent != "ask" && !scope.entries.values().any(|e| e.writable) {
+        return Err(Problem::blocked(
+            "The selection contains no editable paths.",
+        ));
+    }
     let frozen = req
         .contract
         .as_ref()
@@ -181,9 +189,7 @@ pub fn run(
         r.issue(Problem::recovery(format!(
             "Unconfirmed effect {id}. No automatic retry or delivery."
         )));
-        r.elapsed_us = clock.elapsed();
-        // Preserve the open intent. Never invent a settlement in order to write a receipt.
-        return agent.ui.result(r, None, false);
+        // Preserve the open intent in the receipt. Recovery cannot invent a settlement.
     }
     if let Ok(after) = r.grade(false)
         && !after.failures.is_empty()
@@ -193,30 +199,12 @@ pub fn run(
             "The current candidate contradicts a required check.",
         ));
     }
-    if let Err(p) = clock.guard() {
-        r.issue(p);
-    }
-    r.elapsed_us = clock.elapsed();
-    if let Err(p) = r.current() {
-        r.issue(p);
-    }
+    r.refresh(clock);
     if r.problems.is_empty() && !matches!(r.status, Status::Answered | Status::Verified) {
         r.issue(Problem::partial("No accepted result was produced."));
     }
     // Never announce success before the final receipt has crossed the durable barrier.
-    agent.log.commit(r)?;
-    let persisted = store.read(&task)?;
-    if persisted != *r {
-        return Err(Problem::recovery(
-            "The committed task did not replay exactly.",
-        ));
-    }
-    if let Err(p) = clock.guard() {
-        r.issue(p);
-    }
-    if let Err(p) = r.current() {
-        r.issue(p);
-    }
+    agent.log.commit(r, clock, &store)?;
     if !r.patch.is_empty() && agent.ui.inline_patch(r.patch.len()) {
         agent.ui.diff(&r.patch)?;
     }
@@ -305,7 +293,8 @@ impl Agent<'_> {
             );
             let effect = self.intent("guest", request)?;
             self.r.usage.guest_attempts += 1;
-            let outcome = guest::run(&effect, &task, &self.workspace.files, self.clock, m, || {});
+            let files = self.r.scope.for_guest(&self.workspace.files);
+            let outcome = guest::run(&effect, &task, &files, self.clock, m, || {});
             self.settle(effect, &outcome)?;
             outcome?
         } else {
@@ -458,7 +447,7 @@ impl Agent<'_> {
     fn describe(&self, name: &str) -> Result<Value> {
         match name {
             "workspace" => Ok(
-                json!({"paths":self.r.scope.paths(),"revision":self.r.revision,"base":self.workspace.alias()}),
+                json!({"paths":self.r.scope.paths(),"inventory":self.r.scope.inventory,"revision":self.r.revision,"base":self.workspace.alias()}),
             ),
             "checks" => Ok(
                 json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
@@ -472,7 +461,7 @@ impl Agent<'_> {
     }
     fn context(&mut self, goal: &str) -> Result<Value> {
         let mut context = json!({
-            "goal":goal,"mode":self.r.intent,"files":self.r.scope.paths(),"base":self.workspace.alias(),
+            "goal":goal,"mode":self.r.intent,"files":self.r.scope.paths(),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
             "remaining_decisions":self.r.limits.max_model_calls-self.r.usage.decisions,
             "remaining_edits":self.r.limits.max_changes-self.r.usage.edits,
             "checks":self.describe("checks")?,
@@ -493,7 +482,6 @@ impl Agent<'_> {
 
     fn request(&mut self, driver: &mut Driver, goal: &str) -> Result<String> {
         self.guard()?;
-        let context = self.context(goal)?;
         let turn = self.r.usage.decisions + 1;
         let alias = self.workspace.alias();
         match driver {
@@ -506,11 +494,13 @@ impl Agent<'_> {
                     msg,
                     &format!("  Codex      turn {turn} · {alias} · waiting for one JSON action"),
                 )?;
+                let action = self.timed("session", |s, m| session.decide(s.clock, m))?;
                 self.r.usage.decisions = turn;
-                self.timed("session", |s, m| session.decide(s.clock, m))
+                Ok(action)
             }
             Driver::Codex(codex) => {
-                let input = provider::prompt(&context)?;
+                self.clock.admit_controller(true)?;
+                let input = provider::prompt(&self.context(goal)?)?;
                 self.ui.progress(
                     "decision",
                     json!({"turn":turn,"bytes":input.len()}),
@@ -532,7 +522,14 @@ impl Agent<'_> {
 
     fn agent_loop(&mut self, goal: &str, driver: &mut Driver) -> Result<()> {
         while self.r.usage.decisions < self.r.limits.max_model_calls {
-            let action = Action::parse(&self.request(driver, goal)?);
+            let prior = self.r.usage.reported_turns;
+            let action = match self.request(driver, goal) {
+                Ok(raw) => Action::parse(&raw),
+                Err(p) if p.status == Status::Partial && self.r.usage.reported_turns > prior => {
+                    Err(p)
+                }
+                Err(p) => return Err(p),
+            };
             self.guard()?;
             let mut op = "decision";
             let result = match action {

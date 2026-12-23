@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Synthetic Codex protocol peer for local integration tests. No network or auth."""
+import json
+import os
+from pathlib import Path
+import sys
+
+program = Path(__file__)
+mode = program.name
+audit = program.with_suffix(".audit")
+args = sys.argv[1:]
+assert not any(k in os.environ for k in ("OPENAI_API_KEY", "CODEX_API_KEY", "BOLT_TEST_SENTINEL", "HTTPS_PROXY"))
+assert Path.cwd().name.startswith("bolt-codex-")
+if args == ["--version"]:
+    print("codex-cli 0.0.0-fixture")
+    sys.exit()
+if args == ["login", "status"]:
+    eligible = mode != "wrong-login" and not (mode == "revoked" and audit.exists())
+    print("Logged in using ChatGPT" if eligible else "Logged in using an API key", file=sys.stderr)
+    sys.exit()
+
+for needed in ["--no-daemon","never","exec","--ignore-user-config","--ephemeral","--skip-git-repo-check",
+               "read-only","--json",'forced_login_method="chatgpt"','web_search="disabled"',
+               'shell_environment_policy.inherit="none"', "skip_host_skill_discovery"]:
+    assert needed in args, needed
+assert args[args.index("--model")+1] == "test-coding"
+for feature in ["shell_tool","hooks","plugins","apps","multi_agent","image_generation","unified_exec"]:
+    assert args[args.index(feature)-1] == "--disable"
+schema = json.loads(Path(args[args.index("--output-schema")+1]).read_text())
+operations = {item["properties"]["op"]["enum"][0] for item in schema["properties"]["action"]["anyOf"]}
+assert args[-1] == "-"
+data = sys.stdin.read()
+assert "never-share-this" not in data
+ctx = json.loads(data.strip().splitlines()[-1])
+assert set(p["path"] for p in ctx["files"]) == {"src/view.ts"}
+assert ("change" in operations) == (ctx["mode"] != "ask")
+with audit.open("a") as f:
+    f.write(f"{ctx['base']}\n")
+
+def report(event, **data):
+    print(json.dumps({"type": event, **data}))
+
+report("thread.started", thread_id="fixture-thread")
+report("turn.started")
+if mode == "auth":
+    report("error",message="unauthorized HTTP 401 withheld-message")
+    report("turn.failed",error={"message":"access token invalid"})
+    sys.exit(1)
+if mode == "unexpected":
+    report("item.completed",item={"id":"a","type":"tool_call"})
+if mode == "oversize":
+    print("x" * 280000)
+if mode == "flood":
+    sys.stderr.write("x" * 1600000)
+
+recent = ctx["recent"]
+if mode == "invalid" or (mode == "corrected" and not recent):
+    action = {"op":"bad_operation"}
+elif not recent or recent[-1]["op"] != "inspect":
+    action = {"op":"inspect","path":"src/view.ts","start":1,"end":0,"query":""}
+elif ctx["mode"] == "ask":
+    action = {"op":"finish","refs":[recent[-1]["result"]["span"]],"answer":"Look at label."}
+else:
+    span = recent[-1]["result"]
+    before = "Grey" if ctx["base"] == "r0" else "Blue"
+    assert before in span["text"]
+    if ctx["base"] != "r0":
+        assert ctx["checks"]["candidate"]["failures"]
+    after = "Blue" if mode == "retry" and ctx["base"]=="r0" else "Gray"
+    action = {"op":"change","base":ctx["base"],"edits":[{"span":span["span"],"old":before,"new":after}]}
+
+item = {"id":"m1", "type":"agent_message", "text":json.dumps({"action":action})}
+report("item.completed",item=item)
+if mode == "lost":
+    sys.exit()
+if mode == "duplicate":
+    report("item.completed",item=item)
+report("turn.completed",usage={"input_tokens":120,"cached_input_tokens":60,"output_tokens":24})
+if mode == "tail":
+    print("{}")

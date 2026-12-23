@@ -1,0 +1,339 @@
+//! Opt-in directory selection. This is a bounded, deterministic walk of
+//! named source trees. No ignore files, build configs or hooks are evaluated.
+use super::*;
+
+#[derive(clap::Args, Default)]
+pub struct Approval {
+    /// Approve a named source for inspection and private edits. Repeat as needed.
+    #[arg(long = "file", visible_alias = "include", value_name = "PATH")]
+    files: Vec<String>,
+    /// Read-only input. This restriction also wins over a directory grant.
+    #[arg(long = "read", value_name = "PATH")]
+    read: Vec<String>,
+    /// Approve a source directory recursively. Code files only. Tests stay read-only.
+    #[arg(long = "scope", value_name = "DIR")]
+    scopes: Vec<String>,
+    /// Read-only code directory. Use . for the selected root.
+    #[arg(long = "context", value_name = "DIR")]
+    contexts: Vec<String>,
+    /// Allow a new private file at this exact absent path. Its parent must exist.
+    #[arg(long = "create", value_name = "PATH")]
+    create: Vec<String>,
+}
+impl Approval {
+    pub fn readonly(&self) -> bool {
+        self.files.is_empty() && self.scopes.is_empty() && self.create.is_empty()
+    }
+    pub fn restrict(&mut self) {
+        self.read.append(&mut self.files);
+        self.contexts.append(&mut self.scopes);
+        self.create.clear();
+    }
+}
+
+#[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Inventory {
+    pub directories: Vec<(String, bool)>,
+    pub omitted: usize,
+    pub membership: String,
+}
+
+#[derive(Default)]
+struct Walk {
+    entries: usize,
+    omitted: usize,
+    paths: BTreeMap<String, bool>,
+    dirs: BTreeMap<String, String>,
+}
+
+fn code(path: &str) -> bool {
+    matches!(
+        path.rsplit_once('.').map(|v| v.1),
+        Some(
+            "py" | "pyi"
+                | "js"
+                | "mjs"
+                | "cjs"
+                | "ts"
+                | "mts"
+                | "cts"
+                | "tsx"
+                | "jsx"
+                | "html"
+                | "css"
+                | "rs"
+                | "go"
+                | "java"
+                | "swift"
+                | "cpp"
+                | "c"
+                | "h"
+        )
+    )
+}
+
+fn protected(path: &str) -> bool {
+    path.to_ascii_lowercase().split('/').any(|name| {
+        matches!(
+            name,
+            "tests"
+                | "test"
+                | "__tests__"
+                | "fixtures"
+                | "spec"
+                | "__snapshots__"
+                | "generated"
+                | "conftest.py"
+                | "setup.py"
+                | "build.rs"
+                | "package.json"
+                | "pyproject.toml"
+                | "cargo.toml"
+                | "tsconfig.json"
+                | "deno.json"
+                | "package-lock.json"
+                | "pnpm-lock.yaml"
+        ) || name.contains(".test.")
+            || name.contains(".spec.")
+            || name.starts_with("test_")
+            || name.contains("_test.")
+            || name.contains(".generated.")
+            || name.contains(".config.")
+    })
+}
+
+fn select_dir(root: &Dir, path: &str) -> Result<Dir> {
+    let mut selected = root
+        .try_clone()
+        .map_err(|e| Problem::io("Cannot open source root", e))?;
+    if path != "." {
+        valid_path(&format!("{path}/file.py"))?;
+        safe_text(path)?;
+        for part in path.split('/') {
+            selected = below(&selected, part)?;
+        }
+    }
+    Ok(selected)
+}
+
+impl Walk {
+    fn visit(&mut self, dir: &Dir, prefix: &str, allow: bool) -> Result<()> {
+        let id = identity(
+            &dir.dir_metadata()
+                .map_err(|e| Problem::io("Cannot identify the source directory", e))?,
+        );
+        if self.dirs.insert(prefix.to_owned(), id).is_some() {
+            return Err(Problem::blocked(
+                "Directory grants overlap. Select disjoint directories and use --read for individual exceptions.",
+            ));
+        }
+        if self.dirs.len() > 128 {
+            return Err(Problem::exhausted(
+                "Directory selection exceeds 128 folders. Narrow the scope.",
+            ));
+        }
+        for item in dir
+            .entries()
+            .map_err(|e| Problem::io("Cannot list source directory", e))?
+        {
+            self.entries += 1;
+            if self.entries > 2048 {
+                return Err(Problem::exhausted(
+                    "Directory selection exceeds 2048 entries. Narrow the scope.",
+                ));
+            }
+            let item = item.map_err(|e| Problem::io("Cannot read a directory entry", e))?;
+            let name = item
+                .file_name()
+                .into_string()
+                .map_err(|_| Problem::blocked("An unsupported path requires narrower grants."))?;
+            let path = if prefix == "." {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            if name.starts_with('.')
+                || matches!(
+                    name.to_ascii_lowercase().as_str(),
+                    "node_modules"
+                        | "vendor"
+                        | "__pycache__"
+                        | "target"
+                        | "secrets"
+                        | "credentials"
+                        | "venv"
+                )
+            {
+                self.omitted += 1;
+                continue;
+            }
+            let kind = item
+                .file_type()
+                .map_err(|e| Problem::io("Cannot inspect a directory entry", e))?;
+            if kind.is_symlink() || (!kind.is_dir() && !kind.is_file()) {
+                return Err(Problem::blocked(
+                    "Directory contains links or special files. Name the intended regular files explicitly.",
+                ));
+            }
+            if kind.is_dir() {
+                valid_path(&format!("{path}/file.py"))?;
+                self.visit(&below(dir, &name)?, &path, allow)?;
+            } else if code(&path) {
+                valid_path(&path)?;
+                safe_text(&path)?;
+                if self
+                    .paths
+                    .insert(path.clone(), allow && !protected(&path))
+                    .is_some()
+                {
+                    return Err(Problem::blocked("Duplicate directory entry."));
+                }
+                if self.paths.len() > PATH_CAP {
+                    return Err(Problem::exhausted(
+                        "Directory selection exceeds 64 source files. Narrow the scope.",
+                    ));
+                }
+            } else {
+                self.omitted += 1;
+            }
+        }
+        Ok(())
+    }
+}
+impl Inventory {
+    fn walk(&self, dir: &Dir) -> Result<(Walk, String)> {
+        let mut walk = Walk::default();
+        for (path, allow) in &self.directories {
+            walk.visit(&select_dir(dir, path)?, path, *allow)?;
+        }
+        let id = hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted));
+        Ok((walk, id))
+    }
+    pub(super) fn current(&self, dir: &Dir) -> bool {
+        self.walk(dir).is_ok_and(|(_, id)| id == self.membership)
+    }
+}
+
+pub(super) struct Selected {
+    pub paths: BTreeMap<String, bool>,
+    pub new_files: BTreeSet<String>,
+    pub inventory: Inventory,
+}
+
+impl Approval {
+    pub(super) fn select(&self, dir: &Dir) -> Result<Selected> {
+        if self.scopes.len() + self.contexts.len() > 16
+            || self.files.len() + self.read.len() + self.create.len() > PATH_CAP
+        {
+            return Err(Problem::exhausted(
+                "Select up to 16 disjoint directories and 64 total files.",
+            ));
+        }
+        let mut inventory = Inventory {
+            directories: self
+                .scopes
+                .iter()
+                .map(|p| (p.clone(), true))
+                .chain(self.contexts.iter().map(|p| (p.clone(), false)))
+                .collect(),
+            ..Default::default()
+        };
+        inventory.directories.sort();
+        let (walk, membership) = inventory.walk(dir)?;
+        inventory.membership = membership;
+        inventory.omitted = walk.omitted;
+        let mut paths = walk.paths;
+        let mut new_files = BTreeSet::new();
+        let mut explicit = BTreeSet::new();
+        for (p, writable, new) in self
+            .files
+            .iter()
+            .map(|p| (p, true, false))
+            .chain(self.read.iter().map(|p| (p, false, false)))
+            .chain(self.create.iter().map(|p| (p, true, true)))
+        {
+            valid_path(p)?;
+            safe_text(p)?;
+            if !explicit.insert(p) {
+                return Err(Problem::blocked("Duplicate explicit path grant."));
+            }
+            if writable && protected(p) {
+                return Err(Problem::blocked(
+                    "Tests and project controls require a read-only grant.",
+                ));
+            }
+            if new {
+                if paths.contains_key(p) {
+                    return Err(Problem::blocked("--create requires an absent path."));
+                }
+                new_files.insert(p.clone());
+            }
+            paths
+                .entry(p.clone())
+                .and_modify(|allow| *allow &= writable)
+                .or_insert(writable);
+        }
+        if paths.is_empty() {
+            return Err(Problem::blocked(
+                "No source files selected. Use --scope, --file, --context or --read.",
+            ));
+        }
+        if paths.len() > PATH_CAP {
+            return Err(Problem::exhausted("A task can include up to 64 files."));
+        }
+        Ok(Selected {
+            paths,
+            new_files,
+            inventory,
+        })
+    }
+}
+
+/// Bind a requested new file to its parent identity and absence. Empty text is
+/// an editing placeholder only and is excluded from the baseline VM.
+pub(super) fn absent(dir: &Dir, path: &str) -> Result<FileView> {
+    valid_path(path)?;
+    let (d, name) = path.rsplit_once('/').unwrap_or((".", path));
+    let parent = select_dir(dir, d)?;
+    if !matches!(parent.symlink_metadata(name), Err(e) if e.kind()==std::io::ErrorKind::NotFound) {
+        return Err(Problem::blocked(
+            "--create requires an absent file with an existing parent.",
+        ));
+    }
+    let mut found = 0;
+    for entry in parent
+        .entries()
+        .map_err(|e| Problem::io("Cannot establish file absence", e))?
+    {
+        found += 1;
+        if found > 2048 {
+            return Err(Problem::exhausted(
+                "Cannot establish absence in a directory of more than 2048 entries.",
+            ));
+        }
+        if entry
+            .map_err(|e| Problem::io("Cannot check file absence", e))?
+            .file_name()
+            .to_string_lossy()
+            .eq_ignore_ascii_case(name)
+        {
+            return Err(Problem::blocked(
+                "A case alias exists for the requested new file.",
+            ));
+        }
+    }
+    let parent_id = identity(
+        &parent
+            .dir_metadata()
+            .map_err(|e| Problem::io("Cannot identify the new file's parent", e))?,
+    );
+    let id = hash_json("bolt.absent/1", &(&parent_id, path));
+    let mut manifest = Manifest::new(path, 0o644, "");
+    manifest.revision = digest("bolt.absence/1", &[path.as_bytes()]);
+    manifest.present = false;
+    Ok(FileView {
+        manifest,
+        id,
+        source: String::new(),
+    })
+}

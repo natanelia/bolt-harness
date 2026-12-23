@@ -388,7 +388,7 @@ pub fn serve(
         return ExitCode::from(2);
     }
     let mut server = Server {
-        readonly: selection.files.is_empty(),
+        readonly: selection.grant.readonly(),
         selection: Some(selection),
         state,
         limits,

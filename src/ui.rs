@@ -197,7 +197,19 @@ impl Ui {
         for (path, entry) in &r.scope.entries {
             text.push_str(&format!(
                 "\n  {:9} {path}",
-                if entry.writable { "Edit" } else { "Read" }
+                if !entry.manifest.present {
+                    "Create"
+                } else if entry.writable {
+                    "Edit"
+                } else {
+                    "Read"
+                }
+            ));
+        }
+        if !r.scope.inventory.directories.is_empty() {
+            text.push_str(&format!(
+                "\n  Omitted   {} non-code or excluded entries from selected directories",
+                r.scope.inventory.omitted
             ));
         }
         if let Some(contract) = selection["contract"].as_object() {

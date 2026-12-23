@@ -65,12 +65,8 @@ struct Selection {
     /// Project root. Relative file paths are resolved beneath it.
     #[arg(long, default_value = ".")]
     base: PathBuf,
-    /// Approve a source path for inspection and private edits. Repeat to add files.
-    #[arg(long = "file", visible_alias = "include", value_name = "PATH")]
-    files: Vec<String>,
-    /// Additional context or helper modules. Changes to these files are denied.
-    #[arg(long = "read", value_name = "PATH")]
-    read: Vec<String>,
+    #[command(flatten)]
+    grant: source::Approval,
     /// User-selected JSON acceptance examples. Omit for an explicitly unverified patch.
     #[arg(long, value_name = "FILE")]
     contract: Option<PathBuf>,
@@ -99,8 +95,7 @@ impl Task {
             intent,
             goal: self.goal,
             base: self.scope.base,
-            files: self.scope.files,
-            read: self.scope.read,
+            grant: self.scope.grant,
             contract: self.scope.contract,
             provider: Some(self.provider),
             codex: self.codex,
@@ -189,8 +184,7 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 intent: "check",
                 goal: "Check a supplied patch independently".into(),
                 base: scope.base,
-                files: scope.files,
-                read: scope.read,
+                grant: scope.grant,
                 contract: scope.contract,
                 provider: None,
                 codex: None,

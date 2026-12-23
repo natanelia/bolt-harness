@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Offline bounded checks and counterexample tests. Each model runs in a fresh directory."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+TS = HERE / "node_modules/tla-ts"
+TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
+SUCCESS = "Model checking completed. No error has been found."
+COVERAGE = {"BoltAgent": (6006, 4206, 27)}
+
+# Mutate exactly one guard and require the named property to catch the error.
+# A parse error, deadlock or incomplete search never passes a control.
+MUTANTS = {
+    "BoltAgent": {
+        "call_before_baseline": (r'!.pc = "prepare"] \* missing or mismatched baseline',
+                                 r'!.pc = "ready"] \* missing or mismatched baseline', "BaselineFirst"),
+        "call_without_intent": ('!.pc = "intent", !.intents = @ + 1',
+                                '!.pc = "waiting", !.pending = TRUE, !.sends = @ + 1', "IntentFirst"),
+        "edit_without_inspection": (r'Fresh(a) /\ target = "writable"', 'target = "writable"', "Authorized"),
+        "edit_read_only": (r'Fresh(a) /\ target = "writable"', 'Fresh(a)', "Authorized"),
+        "extra_call": ("a.sends < MaxTurns", "a.sends <= MaxTurns", "WithinBudget"),
+        "ignore_cancel": ('Permitted(a) == a.signal = "none"', 'Permitted(a) == TRUE', "NothingAfterStop"),
+        "accept_old_check": ('a.obs = "good"', r'(a.obs = "good" \/ a.obs = "old")', "NoFalseGreen"),
+        "trust_finish": ('a.obs = "good"', r'(a.obs = "good" \/ a.seen)', "NoFalseGreen"),
+        "accept_uncited_answer": (r'a.mode = "ask" /\ a.seen', 'a.mode = "ask"', "Cited"),
+        "drop_unresolved": (r"IF a.pending \/ a.unknown THEN", "IF FALSE THEN", "UncertainStops"),
+        "forget_failed_candidate": ('a.obs = "bad" THEN "failed"', 'a.obs = "bad" THEN "partial"', "RequiredFailure"),
+        "continue_after_success": (r'IF o = "good" \/ s.mode', 'IF s.mode', "FirstRetained"),
+        "stale_delivery": ("AtDelivery(a) == Decision(a)", "AtDelivery(a) == a.result", "Current"),
+    }
+}
+
+# A property deliberately denying a reachable state is a test for vacuity.
+WITNESSES = {
+    "BoltAgent": {
+        "Repair": r's.pc = "done" /\ s.mode = "fix" /\ s.rev = 2 /\ s.result = "verified"',
+        "DeniedAfterPrepare": r's.pc = "delivery" /\ s.signal = "revoked" /\ s.result = "verified"',
+        "AmbiguousCharge": r's.pc = "done" /\ s.pending /\ s.result = "unresolved"',
+        "Cancelled": r's.pc = "done" /\ s.signal = "cancelled" /\ s.result = "cancelled"',
+        "CertifiedExternal": r's.pc = "done" /\ s.mode = "check" /\ s.result = "verified" /\ s.sends = 0',
+    }
+}
+
+def require(value, message):
+    if not value:
+        raise RuntimeError(message)
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def engines(jar):
+    version = json.loads((TS / "package.json").read_text())["version"]
+    require(version == "0.0.24", "Unexpected tla-ts version. Use npm ci in formal.")
+    yield "tla-ts", ["node", "--max-old-space-size=768", str(TS / "dist/cli.js")], version
+    if jar is not None:
+        jar = jar.resolve(strict=True)
+        require(sha(jar) == TLC_SHA, "Expected TLC 1.8.0 with the pinned digest.")
+        yield "tlc", ["java", "-XX:ActiveProcessorCount=1", "-XX:+UseParallelGC", "-Xmx512m",
+                      "-cp", str(jar), "tlc2.TLC"], "1.8.0"
+
+def run(command, model, text, config, violation=None):
+    with tempfile.TemporaryDirectory(prefix="bolt-spec-") as name:
+        path = Path(name) / (model + ".tla")
+        path.write_text(text, encoding="utf-8")
+        path.with_suffix(".cfg").write_text(config, encoding="utf-8")
+        p = subprocess.run([*command, "-workers", "1", "-noGenerateSpecTE", path.name],
+                           cwd=name, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True, encoding="utf-8", timeout=150)
+    output = p.stdout
+    if violation:
+        require(p.returncode == 12 and f"Invariant {violation} is violated" in output and SUCCESS not in output,
+                f"Expected {violation}. Got exit {p.returncode}.\n{output[-1400:]}")
+        states = re.findall(r"(?m)^State (\d+): ", output)
+        require(states, f"Missing counterexample for {violation}.")
+        return {"violated": violation, "steps": int(states[-1])}
+    require(p.returncode == 0 and SUCCESS in output and "Error:" not in output, output[-1400:])
+    if "PROPERTY" in config:
+        require("Finished checking temporal properties" in output, "Temporal properties were skipped.")
+    size = re.search(r"([\d,]+) states generated, ([\d,]+) distinct states found, 0 states left on queue\.", output)
+    depth = re.search(r"depth of the complete state graph search is (\d+)", output)
+    require(size and depth, "Search did not finish.")
+    return tuple(int(n.replace(",", "")) for n in [*size.groups(), depth[1]])
+
+def verify(engine, command, model, quick):
+    path = HERE / (model + ".tla")
+    cfg = path.with_suffix(".cfg")
+    text, config = path.read_text(), cfg.read_text()
+    stats = run(command, model, text, config)
+    require(stats == COVERAGE[model], f"Coverage drift in {model}. Got {stats}.")
+    print(f"{engine} · {model} · {stats[1]} states at depth {stats[2]}", flush=True)
+    report = {"model": sha(path), "config": sha(cfg), "generated": stats[0], "states": stats[1],
+              "depth": stats[2], "counterexamples": {}, "witnesses": {}}
+    if quick:
+        return report
+    for label, (site, value, rule) in MUTANTS[model].items():
+        require(text.count(site) == 1, f"Ambiguous mutation {label}")
+        report["counterexamples"][label] = run(command, model, text.replace(site, value), config, rule)
+        print(f"  rejected {label} · {rule}", flush=True)
+    for label, state in WITNESSES[model].items():
+        probe = "Unreachable" + label
+        changed = text.rsplit("====", 1)[0].rstrip("=").rstrip() + f"\n{probe} == ~({state})\n====\n"
+        report["witnesses"][label] = run(command, model, changed, config + f"\nINVARIANT {probe}\n", probe)
+        print(f"  reached {label}", flush=True)
+    return report
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tlc-jar", type=Path)
+    parser.add_argument("--quick", action="store_true", help="Skip counterexamples and coverage witnesses")
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
+    reports = {}
+    for engine, command, version in engines(args.tlc_jar):
+        reports[engine] = {"version": version, "models": {
+            model: verify(engine, command, model, args.quick) for model in COVERAGE
+        }}
+    if args.out:
+        args.out.write_text(json.dumps(reports, indent=2, sort_keys=True) + "\n")
+
+if __name__ == "__main__":
+    main()

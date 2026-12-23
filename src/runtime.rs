@@ -97,6 +97,17 @@ impl Clock {
         }
         Ok(())
     }
+    /// An admission floor, not an OS-level cap on the operator's client.
+    pub fn admit_controller(&self, codex: bool) -> Result<()> {
+        self.guard()?;
+        let needed = if codex { 384 } else { 32 };
+        if self.limits.memory_mib < needed || headroom_mib().is_some_and(|n| n < needed) {
+            return Err(Problem::exhausted(format!(
+                "This route needs at least {needed} MiB of admission capacity."
+            )));
+        }
+        Ok(())
+    }
     pub fn admit(&self) -> Result<()> {
         self.guard()?;
         if self.limits.memory_mib < MIN_MIB {

@@ -1,11 +1,13 @@
 //! Bounded, non-executing workspace reads. Directory handles confine each
 //! operation. There is no repository discovery or evaluation on this path.
+mod selection;
 use crate::problem::{Problem, Result, digest};
 use cap_fs_ext::{DirExt, FollowSymlinks, MetadataExt, OpenOptionsFollowExt};
 use cap_std::{
     ambient_authority,
     fs::{Dir, Metadata, OpenOptions},
 };
+pub use selection::{Approval, Inventory};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -15,6 +17,7 @@ use std::{
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Manifest {
+    pub present: bool,
     pub path: String,
     pub bytes: usize,
     pub mode: u32,
@@ -35,6 +38,7 @@ impl Manifest {
             ],
         );
         Self {
+            present: true,
             path: path.into(),
             bytes: source.len(),
             mode,
@@ -434,20 +438,14 @@ pub struct Scope {
     pub root: PathBuf,
     root_id: String,
     pub entries: BTreeMap<String, Entry>,
+    pub inventory: Inventory,
     pub revision: String,
 }
 
 impl Scope {
-    pub fn seal(base: &Path, files: &[String], read_only: &[String]) -> Result<(Self, Files)> {
-        if files.is_empty() && read_only.is_empty() {
-            return Err(Problem::blocked(
-                "Select files with --file or --read. No automatic project upload.",
-            ));
-        }
-        if files.len() + read_only.len() > PATH_CAP {
-            return Err(Problem::exhausted("A task can include up to 64 files."));
-        }
+    pub fn seal(base: &Path, grant: &Approval) -> Result<(Self, Files)> {
         let (root, dir) = root(base)?;
+        let selected = grant.select(&dir)?;
         let root_id = identity(
             &dir.dir_metadata()
                 .map_err(|e| Problem::io("Cannot identify root", e))?,
@@ -457,17 +455,17 @@ impl Scope {
         let mut paths = BTreeSet::new();
         let mut ids = BTreeSet::new();
         let mut total = 0;
-        for (path, writable) in files
-            .iter()
-            .map(|p| (p, true))
-            .chain(read_only.iter().map(|p| (p, false)))
-        {
+        for (path, &writable) in &selected.paths {
             if !paths.insert(path.to_ascii_lowercase()) {
                 return Err(Problem::blocked(
                     "Duplicate or case-aliased path in the selected scope.",
                 ));
             }
-            let view = read_selected(&dir, path)?;
+            let view = if selected.new_files.contains(path) {
+                selection::absent(&dir, path)?
+            } else {
+                read_selected(&dir, path)?
+            };
             if !ids.insert(view.id.clone()) {
                 return Err(Problem::blocked("Aliased file in the selected scope."));
             }
@@ -489,6 +487,7 @@ impl Scope {
             root,
             root_id,
             entries,
+            inventory: selected.inventory,
             revision: String::new(),
         };
         scope.revision = scope.version(&current)?;
@@ -511,7 +510,11 @@ impl Scope {
                 return Err(Problem::exhausted("Private revision exceeds source limit."));
             }
             safe_text(text)?;
-            let meta = Manifest::new(path, entry.manifest.mode, text);
+            let meta = if !entry.manifest.present && text.is_empty() {
+                entry.manifest.clone()
+            } else {
+                Manifest::new(path, entry.manifest.mode, text)
+            };
             if !entry.writable && meta != entry.manifest {
                 return Err(Problem::blocked("Read-only input cannot change."));
             }
@@ -526,12 +529,18 @@ impl Scope {
         let (location, dir) = root(&self.root).map_err(|_| stale())?;
         if location != self.root
             || identity(&dir.dir_metadata().map_err(|_| stale())?) != self.root_id
+            || !self.inventory.current(&dir)
         {
             return Err(stale());
         }
         let mut current = Files::new();
         for (path, entry) in &self.entries {
-            let view = read_selected(&dir, path).map_err(|_| stale())?;
+            let view = if entry.manifest.present {
+                read_selected(&dir, path)
+            } else {
+                selection::absent(&dir, path)
+            }
+            .map_err(|_| stale())?;
             if view.manifest != entry.manifest || view.id != entry.id {
                 return Err(stale());
             }
@@ -542,7 +551,22 @@ impl Scope {
         }
         Ok(current)
     }
+    pub fn for_guest<'a>(&self, files: &'a Files) -> std::borrow::Cow<'a, Files> {
+        let missing =
+            |path: &String, s: &String| !self.entries[path].manifest.present && s.is_empty();
+        if files.iter().any(|(path, s)| missing(path, s)) {
+            std::borrow::Cow::Owned(
+                files
+                    .iter()
+                    .filter(|(p, s)| !missing(p, s))
+                    .map(|(p, s)| (p.clone(), s.clone()))
+                    .collect(),
+            )
+        } else {
+            std::borrow::Cow::Borrowed(files)
+        }
+    }
     pub fn paths(&self) -> Vec<serde_json::Value> {
-        self.entries.iter().map(|(p,e)|serde_json::json!({"path":p,"editable":e.writable,"bytes":e.manifest.bytes})).collect()
+        self.entries.iter().map(|(p,e)|serde_json::json!({"path":p,"editable":e.writable,"bytes":e.manifest.bytes,"create":!e.manifest.present})).collect()
     }
 }
