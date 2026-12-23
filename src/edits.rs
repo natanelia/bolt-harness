@@ -145,6 +145,31 @@ fn validate_decision(frame: &[u8], revision: &str, span: &str) -> Result<String>
 /// the observation arrays, or branch on a check ID. This parser never grades
 /// outcomes. Every admitted expression still runs in a fresh Linux guest.
 pub fn check_candidate(lang: Language, src: &str) -> Result<()> {
+    inspect_predicate(lang, src).map(|_| ())
+}
+
+/// A truth table for a predicate on two set membership flags. The parser
+/// computes it entirely with bit operations on four bits. It never evaluates
+/// guest code or contributes to a check's success. The checker compares the
+/// results of running the original text in isolation, even for familiar rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PredicateTable(u8);
+impl PredicateTable {
+    const NEVER: Self = Self(0b0000);
+    const ALWAYS: Self = Self(0b1111);
+    const FROM_GONE: Self = Self(0b1100);
+    const TO_GONE: Self = Self(0b1010);
+
+    pub fn keeps(self, from_removed: bool, to_removed: bool) -> bool {
+        let index = (u8::from(from_removed) << 1) | u8::from(to_removed);
+        self.0 & (1 << index) != 0
+    }
+    fn negate(self) -> Self {
+        Self(self.0 ^ Self::ALWAYS.0)
+    }
+}
+
+pub fn inspect_predicate(lang: Language, src: &str) -> Result<PredicateTable> {
     let unsupported = || {
         Problem::blocked(
             "Unsupported edit. Only the return predicate of the frozen graph function, a direct empty result, or an unchanged result is eligible.",
@@ -166,8 +191,11 @@ pub fn check_candidate(lang: Language, src: &str) -> Result<()> {
         .and_then(|s| s.strip_prefix("return "))
         .and_then(|s| s.strip_suffix(&suffix))
         .ok_or_else(unsupported)?;
-    if matches!(expr, "[]" | "links") {
-        return Ok(());
+    if expr == "[]" {
+        return Ok(PredicateTable::NEVER);
+    }
+    if expr == "links" {
+        return Ok(PredicateTable::ALWAYS);
     }
     let (start, finish) = match lang {
         Language::Python => ("[(src, dst) for src, dst in links if ", "]"),
@@ -184,10 +212,11 @@ pub fn check_candidate(lang: Language, src: &str) -> Result<()> {
         s: predicate,
         py: lang == Language::Python,
     };
-    if !p.expression(0) || !p.s.trim_matches([' ', '\t']).is_empty() {
+    let rule = p.expression(0).ok_or_else(unsupported)?;
+    if !p.s.trim_matches([' ', '\t']).is_empty() {
         return Err(unsupported());
     }
-    Ok(())
+    Ok(rule)
 }
 struct Predicate<'a> {
     s: &'a str,
@@ -208,47 +237,53 @@ impl Predicate<'_> {
             false
         }
     }
-    fn expression(&mut self, depth: u8) -> bool {
-        if depth >= 16 || !self.term(depth) {
-            return false;
+    fn expression(&mut self, depth: u8) -> Option<PredicateTable> {
+        if depth >= 16 {
+            return None;
         }
-        loop {
-            let more = if self.py {
-                self.eat("and") || self.eat("or")
-            } else {
-                self.eat("&&") || self.eat("||")
-            };
-            if !more {
-                return true;
-            }
-            if !self.term(depth) {
-                return false;
-            }
+        let mut result = self.conjunction(depth)?;
+        while self.eat(if self.py { "or" } else { "||" }) {
+            result.0 |= self.conjunction(depth)?.0;
         }
+        Some(result)
     }
-    fn term(&mut self, depth: u8) -> bool {
-        while self.eat(if self.py { "not" } else { "!" }) {}
-        if self.eat("(") {
-            return self.expression(depth + 1) && self.eat(")");
+    fn conjunction(&mut self, depth: u8) -> Option<PredicateTable> {
+        let mut result = self.term(depth)?;
+        while self.eat(if self.py { "and" } else { "&&" }) {
+            result.0 &= self.term(depth)?.0;
         }
-        if self.py {
-            if self.eat("True") || self.eat("False") {
-                return true;
-            }
-            if !(self.eat("src") || self.eat("dst")) {
-                return false;
-            }
-            self.eat("not");
-            self.eat("in") && self.eat("gone")
+        Some(result)
+    }
+    fn term(&mut self, depth: u8) -> Option<PredicateTable> {
+        let mut invert = false;
+        while self.eat(if self.py { "not" } else { "!" }) {
+            invert = !invert;
+        }
+        let value = if self.eat("(") {
+            let inner = self.expression(depth + 1)?;
+            self.eat(")").then_some(inner)?
+        } else if self.eat(if self.py { "True" } else { "true" }) {
+            PredicateTable::ALWAYS
+        } else if self.eat(if self.py { "False" } else { "false" }) {
+            PredicateTable::NEVER
+        } else if self.py {
+            let flag = self.endpoint()?;
+            invert ^= self.eat("not");
+            (self.eat("in") && self.eat("gone")).then_some(flag)?
         } else {
-            self.eat("true")
-                || self.eat("false")
-                || (self.eat("gone")
-                    && self.eat(".")
-                    && self.eat("has")
-                    && self.eat("(")
-                    && (self.eat("from") || self.eat("to"))
-                    && self.eat(")"))
+            (self.eat("gone") && self.eat(".") && self.eat("has") && self.eat("(")).then_some(())?;
+            let flag = self.endpoint()?;
+            self.eat(")").then_some(flag)?
+        };
+        Some(if invert { value.negate() } else { value })
+    }
+    fn endpoint(&mut self) -> Option<PredicateTable> {
+        if self.eat(if self.py { "src" } else { "from" }) {
+            Some(PredicateTable::FROM_GONE)
+        } else if self.eat(if self.py { "dst" } else { "to" }) {
+            Some(PredicateTable::TO_GONE)
+        } else {
+            None
         }
     }
 }
@@ -450,5 +485,118 @@ mod tests {
         assert!(validate_decision(&wire, "other", "span").is_err());
         assert!(validate_decision(&wire, "before", "else").is_err());
         assert!(validate_decision(&wire[..10], "before", "span").is_err());
+    }
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    fn rule(lang: Language, expression: &str) -> PredicateTable {
+        let source = lang.source().replace(expressions(lang).0, expression);
+        inspect_predicate(lang, &source).expect("admitted predicate")
+    }
+
+    #[test]
+    fn all_sixteen_binary_rules_in_each_language() {
+        for lang in Language::ALL {
+            let (terms, separator, never) = if lang == Language::Python {
+                (
+                    [
+                        "src not in gone and dst not in gone",
+                        "src not in gone and dst in gone",
+                        "src in gone and dst not in gone",
+                        "src in gone and dst in gone",
+                    ],
+                    " or ",
+                    "False",
+                )
+            } else {
+                (
+                    [
+                        "!gone.has(from) && !gone.has(to)",
+                        "!gone.has(from) && gone.has(to)",
+                        "gone.has(from) && !gone.has(to)",
+                        "gone.has(from) && gone.has(to)",
+                    ],
+                    " || ",
+                    "false",
+                )
+            };
+            for mask in 0..16 {
+                // Deliberately omit parentheses. Membership and conjunction
+                // must bind more tightly than disjunction in these languages.
+                let expr = terms
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, term)| (mask & (1 << i) != 0).then_some(*term))
+                    .collect::<Vec<_>>()
+                    .join(separator);
+                let predicted = rule(lang, if mask == 0 { never } else { &expr });
+                for (i, (from, to)) in [(false, false), (false, true), (true, false), (true, true)]
+                    .into_iter()
+                    .enumerate()
+                {
+                    assert_eq!(
+                        predicted.keeps(from, to),
+                        mask & (1 << i) != 0,
+                        "{lang:?} {expr}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn grouping_negation_and_boolean_constants() {
+        for lang in Language::ALL {
+            let good = rule(lang, expressions(lang).1);
+            let forms = if lang == Language::Python {
+                [
+                    "not (src in gone or dst in gone)",
+                    "not not (src not in gone and not dst in gone)",
+                    "(not dst in gone) and src not in gone and True or False",
+                    "not (not (src not in gone) or not (dst not in gone))",
+                ]
+            } else {
+                [
+                    "!(gone.has(from) || gone.has(to))",
+                    "!!(!gone.has(from) && !gone.has(to))",
+                    "(!gone.has(to)) && !gone.has(from) && true || false",
+                    "! ( gone . has ( from ) || ! ! gone.has (to) )",
+                ]
+            };
+            for form in forms {
+                assert_eq!(rule(lang, form), good, "{lang:?} {form}");
+            }
+            for term in [
+                "",
+                "0",
+                "1",
+                "True or",
+                "true ||",
+                "false || true &&",
+                "gone.has(other)",
+                "src in other",
+                "((true)",
+            ] {
+                let source = lang.source().replace(expressions(lang).0, term);
+                assert!(inspect_predicate(lang, &source).is_err(), "{lang:?} {term}");
+            }
+        }
+    }
+
+    #[test]
+    fn parser_bounds_nesting_and_predicate_bytes() {
+        for lang in Language::ALL {
+            let term = expressions(lang).0;
+            for (depth, ok) in [(15, true), (16, false), (100, false)] {
+                let modified = format!("{}{}{}", "(".repeat(depth), term, ")".repeat(depth));
+                let src = lang.source().replace(term, &modified);
+                assert_eq!(inspect_predicate(lang, &src).is_ok(), ok);
+            }
+            let oversized = lang.source().replace(term, &format!("{term:257}"));
+            assert!(inspect_predicate(lang, &oversized).is_err());
+        }
     }
 }

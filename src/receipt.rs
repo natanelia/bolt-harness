@@ -147,12 +147,51 @@ impl Receipt {
         {
             self.add_problem(Problem::recovery("Guest dispatch has not been reconciled."));
         }
+        // A deadline can arrive between a graded observation and acceptance.
+        // Keep the confirmed contradiction as well as the late stop reason.
+        if self
+            .after
+            .as_ref()
+            .is_some_and(|v| !v.contradicted.is_empty())
+            && !self.problems.iter().any(|p| p.status == Status::Failed)
+        {
+            self.add_problem(Problem::new(
+                Status::Failed,
+                "A required witness contradicted the patch.",
+            ));
+        }
         self.status = self
             .problems
             .iter()
             .map(|p| p.status)
             .min_by_key(|s| s.priority())
             .unwrap_or(Status::Verified);
+    }
+    /// The last frame commits the delivery decision. A late event may only
+    /// downgrade an existing result, and silence is not a decision.
+    pub fn deliver(&mut self, reasons: &[Problem], elapsed_us: u64) -> Result<()> {
+        if elapsed_us < self.elapsed_us
+            || reasons.len() > 2
+            || (self.status == Status::Verified
+                && reasons.is_empty()
+                && elapsed_us >= self.limits.seconds.saturating_mul(1_000_000))
+            || reasons.iter().any(|reason| {
+                !matches!(
+                    reason.status,
+                    Status::Stale | Status::Cancelled | Status::Exhausted | Status::Unresolved
+                )
+            })
+        {
+            return Err(Problem::recovery("Invalid delivery decision."));
+        }
+        self.elapsed_us = elapsed_us;
+        for problem in reasons {
+            self.add_problem(problem.clone());
+        }
+        if !reasons.is_empty() {
+            self.decide();
+        }
+        Ok(())
     }
     pub fn candidate_id(&self) -> Option<&str> {
         self.candidate

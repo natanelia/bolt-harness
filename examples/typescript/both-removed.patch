@@ -1,0 +1,8 @@
+--- a/graph.ts
++++ b/graph.ts
+@@ -1,4 +1,4 @@
+ type Link = readonly [string, string];
+ function removeLinks(links: readonly Link[], gone: ReadonlySet<string>): Link[] {
+-  return links.filter(([from, to]) => !gone.has(from));
++  return links.filter(([from, to]) => (!gone.has(from) && !gone.has(to)) || (gone.has(from) && gone.has(to)));
+ }

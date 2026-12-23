@@ -1,0 +1,7 @@
+--- a/graph.js
++++ b/graph.js
+@@ -1,3 +1,3 @@
+ function removeLinks(links, gone) {
+-  return links.filter(([from, to]) => !gone.has(from));
++  return links.filter(([from, to]) => (!gone.has(from) && !gone.has(to)) || (gone.has(from) && gone.has(to)));
+ }

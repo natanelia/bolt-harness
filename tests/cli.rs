@@ -355,3 +355,173 @@ fn memory_admission_is_independent_of_dollar_budget() {
     assert_eq!(v["receipt"]["usage"]["guest_attempts"], 0);
     assert_eq!(v["receipt"]["usage"]["amount_microusd"], 0);
 }
+
+#[test]
+fn static_preview_is_portable_and_never_verifies_or_persists() {
+    let home = tempdir().unwrap();
+    for lang in ["python", "javascript", "typescript"] {
+        for (example, disagree, outcome) in [
+            ("correct", 0, vec!["AC"]),
+            ("clear-all", 1, vec![]),
+            ("both-removed", 1, vec!["AC"]),
+        ] {
+            let frame = run(
+                home.path(),
+                &["preview", "--language", lang, "--example", example],
+                0,
+            );
+            let r = &frame["result"];
+            assert_eq!(frame["status"], "answered");
+            assert!(frame.get("receipt").is_none() && frame.get("task").is_none());
+            assert_eq!(r["schema"], "bolt.preview/1");
+            assert_eq!(r["checks_run"], 0);
+            assert_eq!(r["model_calls"], 0);
+            assert_eq!(r["verification"], "not_run");
+            assert_eq!(r["disagreements"], disagree);
+            assert_eq!(r["after_removing_b"], serde_json::json!(outcome));
+            assert!(r["host_changes"].as_array().unwrap().is_empty());
+            assert_eq!(r["rows"].as_array().unwrap().len(), 4);
+            assert_eq!(
+                r["rows"][3]["predicted"],
+                if example == "both-removed" {
+                    "keep"
+                } else {
+                    "remove"
+                }
+            );
+        }
+    }
+    run(
+        home.path(),
+        &["preview", "--example", "correct", "--patch", "p.patch"],
+        2,
+    );
+    run(home.path(), &["preview", "--timeout", "0"], 3);
+    run(home.path(), &["preview", "--memory-mib", "1"], 3);
+    assert!(fs::read_dir(home.path()).unwrap().next().is_none());
+}
+
+#[test]
+fn preview_id_guards_checker_before_dispatch() {
+    let home = fixture();
+    let base = home.path().join("work/graph.py");
+    let old = fs::read(&base).unwrap();
+    let reviewed = run(
+        home.path(),
+        &["preview", "--base", "work", "--patch", "work/correct.patch"],
+        0,
+    );
+    let id = reviewed["result"]["candidate"]["revision"]
+        .as_str()
+        .unwrap();
+    assert_eq!(id.len(), 64);
+    assert_eq!(
+        reviewed["result"]["patch"],
+        fs::read_to_string(home.path().join("work/correct.patch")).unwrap()
+    );
+    assert!(!home.path().join("receipts").exists());
+    let cmd = |patch: &str, hash: &str, timeout: &str, exit: i32| {
+        run(
+            home.path(),
+            &[
+                "check",
+                "--base",
+                "work",
+                "--patch",
+                patch,
+                "--expected-revision",
+                hash,
+                "--timeout",
+                timeout,
+                "--memory-mib",
+                "128",
+            ],
+            exit,
+        )
+    };
+    let changed = cmd("work/both-removed.patch", id, "10", 5);
+    assert_eq!(changed["receipt"]["usage"]["guest_attempts"], 0);
+    assert_eq!(changed["status"], "stale");
+    assert!(
+        !changed["receipt"]["trace"]["spans"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["operation"] == "isolation")
+    );
+    let allowed = cmd("work/correct.patch", id, "0", 3);
+    assert_eq!(allowed["receipt"]["usage"]["guest_attempts"], 0);
+    assert_eq!(allowed["status"], "exhausted");
+    cmd("work/correct.patch", &id[..12], "0", 2);
+    assert_eq!(old, fs::read(base).unwrap());
+}
+
+#[test]
+fn preview_preserves_line_endings_and_rejects_unapproved_diffs() {
+    let home = fixture();
+    let base = home.path().join("work/graph.py");
+    let crlf = fs::read_to_string(&base).unwrap().replace('\n', "\r\n");
+    fs::write(&base, &crlf).unwrap();
+    let sample = run(home.path(), &["preview", "--base", "work"], 0);
+    let diff = sample["result"]["patch"].as_str().unwrap();
+    assert!(diff.contains("\r\n"));
+    assert_eq!(sample["result"]["line_endings"], "CRLF");
+    let path = home.path().join("change.patch");
+    fs::write(&path, diff).unwrap();
+    let show = |p: &str, code: i32| {
+        run(
+            home.path(),
+            &["preview", "--base", "work", "--patch", p],
+            code,
+        )
+    };
+    let checked = show("change.patch", 0);
+    assert_eq!(
+        checked["result"]["candidate"],
+        sample["result"]["candidate"]
+    );
+    show("work/correct.patch", 5);
+    fs::write(&path, diff.replace("dst not in gone", "unapproved()")).unwrap();
+    show("change.patch", 2);
+    fs::write(
+        &path,
+        format!("{diff}--- a/test.py\n+++ b/test.py\n@@ -1 +1 @@\n-x\n+y\n"),
+    )
+    .unwrap();
+    show("change.patch", 2);
+    assert_eq!(crlf, fs::read_to_string(base).unwrap());
+    assert!(!home.path().join("receipts").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn state_directory_aliases_cannot_enter_the_working_tree() {
+    use std::os::unix::fs::symlink;
+    let home = fixture();
+    let project = home.path().join("work");
+    fs::create_dir(project.join("nested")).unwrap();
+    symlink(&project, home.path().join("alias")).unwrap();
+    for dest in ["alias/nested/inside", "work/nested/new/more/state"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_bh"))
+            .current_dir(home.path())
+            .args([
+                "--state",
+                dest,
+                "--json",
+                "fix",
+                "--base",
+                "work",
+                "--timeout",
+                "0",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+    }
+    assert!(
+        fs::read_dir(project.join("nested"))
+            .unwrap()
+            .next()
+            .is_none()
+    );
+}

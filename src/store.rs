@@ -96,20 +96,20 @@ fn create_directory(dir: &Dir, name: &str) -> Result<Dir> {
     Ok(new)
 }
 
-fn destination(path: &Path, source: Option<&Path>) -> Result<PathBuf> {
+fn destination(path: &Path) -> Result<PathBuf> {
     let abs = std::path::absolute(path).map_err(|e| Problem::io("Invalid storage location", e))?;
     if abs.components().any(|c| matches!(c, Component::ParentDir)) || abs.file_name().is_none() {
         return Err(Problem::blocked(
             "Choose an unambiguous named destination without parent traversal.",
         ));
     }
-    excludes(source, &abs)?;
     Ok(abs)
 }
 
 fn fresh(path: &Path, source: Option<&Path>) -> Result<Dir> {
-    let path = destination(path, source)?;
-    let (_, parent) = root(path.parent().unwrap())?;
+    let path = destination(path)?;
+    let (location, parent) = root(path.parent().unwrap())?;
+    excludes(source, &location, &parent)?;
     let name = path
         .file_name()
         .unwrap()
@@ -143,6 +143,11 @@ pub fn fixture(out: &Path, language: Language) -> Result<()> {
     put(&dir, language.file(), language.source().as_bytes())?;
     put(&dir, "correct.patch", language.correct_patch().as_bytes())?;
     put(&dir, "clear-all.patch", language.wrong_patch().as_bytes())?;
+    put(
+        &dir,
+        "both-removed.patch",
+        language.both_removed_patch().as_bytes(),
+    )?;
     Ok(())
 }
 pub fn export(out: &Path, receipt: &Receipt, review: Option<&Review>) -> Result<()> {
@@ -162,7 +167,7 @@ pub fn export(out: &Path, receipt: &Receipt, review: Option<&Review>) -> Result<
     put(&dir, "change.patch", candidate.patch.as_bytes())?;
     put(&dir, "base.json", &base)?;
     put(&dir, "receipt.json", &proof)?;
-    receipt.base.revalidate()?;
+    receipt.current(crate::runtime::wall_ms())?;
     let mark = digest(
         "bolt.export/1",
         &[candidate.patch.as_bytes(), &base, &proof],
@@ -179,7 +184,7 @@ impl Store {
             Some(path) => path.to_path_buf(),
             None => default_root()?,
         };
-        let full = destination(&path, source)?;
+        let full = destination(&path)?;
         let mut parent = full.as_path();
         let mut needed = vec![];
         while create
@@ -198,7 +203,8 @@ impl Store {
             );
             parent = parent.parent().unwrap();
         }
-        let (_, mut dir) = root(parent)?;
+        let (location, mut dir) = root(parent)?;
+        excludes(source, &location, &dir)?;
         for name in needed.iter().rev() {
             dir = create_directory(&dir, name)?;
         }
@@ -226,13 +232,16 @@ impl Store {
         Ok(journal)
     }
     pub fn load(&self, task: &str) -> Result<Receipt> {
+        self.read(task, ReadView::Delivered)
+    }
+    fn read(&self, task: &str, view: ReadView) -> Result<Receipt> {
         if !valid_hex(task, 32) {
             return Err(Problem::blocked("Use the full 32-character task ID."));
         }
         let data = read_checked(&self.dir, &format!("{task}.bolt"), LIMIT).map_err(|_| {
             Problem::recovery("The task journal is unavailable or cannot be opened safely.")
         })?;
-        replay(task, &data)
+        replay(task, &data, view)
     }
     pub fn review(&self, receipt: &Receipt) -> Result<Option<Review>> {
         let file = format!("{}.review", receipt.task);
@@ -286,8 +295,12 @@ pub enum Record {
     Sealed {
         candidate: Candidate,
     },
-    Final {
+    Prepared {
         receipt: Box<Receipt>,
+    },
+    Delivery {
+        reasons: Vec<Problem>,
+        elapsed_us: u64,
     },
 }
 pub struct Journal {
@@ -344,6 +357,20 @@ fn decode_frame<'a>(data: &'a [u8], seq: u32, previous: &[u8; 32]) -> Result<Fra
     })
 }
 impl Journal {
+    /// A prepared receipt is private to this writer. Public readers always
+    /// require the following delivery record, even on an exact frame boundary.
+    pub fn prepare(&mut self, store: &Store, receipt: &Receipt) -> Result<Receipt> {
+        self.append(&Record::Prepared {
+            receipt: Box::new(receipt.clone()),
+        })?;
+        let saved = store.read(&receipt.task, ReadView::Prepared)?;
+        if saved != *receipt {
+            return Err(Problem::recovery(
+                "Durable receipt replay did not match the completed task.",
+            ));
+        }
+        Ok(saved)
+    }
     pub fn append(&mut self, record: &Record) -> Result<()> {
         let frame = encode_frame(record, self.seq + 1, &self.previous)?;
         if self.written + frame.len() > LIMIT || self.seq >= 12 {
@@ -362,7 +389,12 @@ impl Journal {
     }
 }
 
-fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
+enum ReadView {
+    Prepared,
+    Delivered,
+}
+
+fn replay(task: &str, mut data: &[u8], view: ReadView) -> Result<Receipt> {
     let mut previous = [0; 32];
     let mut seq = 0;
     let mut start = None;
@@ -418,7 +450,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                 observations[seen.len() - 1] = observation_digest;
                 pending = None;
             }
-            Record::Final { receipt: r } if data.is_empty() => {
+            Record::Prepared { receipt: mut r } => {
                 let (base, route, contract) = start.ok_or_else(damaged)?;
                 if r.base.manifest != base
                     || r.task != task
@@ -432,6 +464,33 @@ fn replay(task: &str, mut data: &[u8]) -> Result<Receipt> {
                 {
                     return Err(damaged());
                 }
+                if matches!(view, ReadView::Prepared) {
+                    return if data.is_empty() {
+                        Ok(*r)
+                    } else {
+                        Err(damaged())
+                    };
+                }
+                if data.is_empty() {
+                    return Err(Problem::recovery(
+                        "Missing delivery decision. No result can be verified or exported.",
+                    ));
+                }
+                if seq >= 12 {
+                    return Err(damaged());
+                }
+                let last = decode_frame(data, seq + 1, &previous)?;
+                if last.end != data.len() {
+                    return Err(damaged());
+                }
+                let Record::Delivery {
+                    reasons,
+                    elapsed_us,
+                } = serde_json::from_slice(last.body).map_err(|_| damaged())?
+                else {
+                    return Err(damaged());
+                };
+                r.deliver(&reasons, elapsed_us)?;
                 return Ok(*r);
             }
             _ => return Err(damaged()),

@@ -3,6 +3,7 @@ mod checker;
 mod edits;
 mod engine;
 mod guest;
+mod preview;
 mod problem;
 mod receipt;
 mod runtime;
@@ -31,7 +32,7 @@ use ui::Ui;
     name = "bh",
     version,
     about = "Bolt · bounded local repair and independent patch verification",
-    after_help = "Start with 'bh demo' or 'bh doctor'. The preview accepts the stale-link contract only. No live model, networked guest or host publication."
+    after_help = "Start with 'bh preview' on any platform or 'bh demo' on the Linux runner. The preview accepts the stale-link contract only. No live model, networked guest or host publication."
 )]
 struct Cli {
     /// Emit versioned JSON Lines with one terminal event.
@@ -80,10 +81,23 @@ struct Fix {
 }
 #[derive(ValueEnum, Clone, Copy)]
 enum DemoRoute {
+    /// Apply a registered operation (zero model calls).
     Recipe,
+    /// Use one offline, deterministic model decision.
     Agent,
+    /// Check a bundled, correct unified diff.
     External,
+    /// Reject a repair that loses the surviving AC link.
     ClearAll,
+    /// Reject a repair that passes the report but keeps BB.
+    BothRemoved,
+}
+fn full_revision(input: &str) -> std::result::Result<String, String> {
+    if problem::valid_hex(input, 64) {
+        Ok(input.to_owned())
+    } else {
+        Err("Use the full lowercase candidate revision printed by preview.".into())
+    }
 }
 #[derive(Subcommand)]
 enum Commands {
@@ -101,7 +115,9 @@ enum Commands {
         #[arg(long, value_enum, default_value = "agent")]
         via: DemoRoute,
     },
-    /// Create a fresh fixture directory with a broken function and two patches.
+    /// Inspect one patch's filter and exact diff without executing any code.
+    Preview(preview::Request),
+    /// Create a fresh fixture directory with a broken function and three patches.
     Fixture {
         #[arg(long, value_enum, default_value = "python")]
         language: Language,
@@ -131,6 +147,9 @@ enum Commands {
         selection: Selection,
         #[arg(long)]
         patch: PathBuf,
+        /// Require the full candidate revision from preview before starting any guest.
+        #[arg(long, value_parser = full_revision)]
+        expected_revision: Option<String>,
     },
     /// Recheck the evidence, show the diff, and optionally record human feedback.
     Review {
@@ -173,6 +192,10 @@ fn demo(language: Language, via: DemoRoute) -> Request {
             Route::External,
             Some(Patch::Builtin(language.wrong_patch())),
         ),
+        DemoRoute::BothRemoved => (
+            Route::External,
+            Some(Patch::Builtin(language.both_removed_patch())),
+        ),
     };
     Request {
         base: Input::Bundled(language),
@@ -188,7 +211,7 @@ fn main() -> ExitCode {
         Err(e) => {
             let info = matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion);
             if std::env::args_os().any(|arg| arg == "--json") {
-                let mut ui = Ui::new(true, false);
+                let mut ui = Ui::new(true, false, false);
                 if info {
                     ui.answer("", json!({"text":e.to_string()}))
                 } else {
@@ -205,7 +228,7 @@ fn main() -> ExitCode {
             return ExitCode::from(if info { 0 } else { 2 });
         }
     };
-    let mut ui = Ui::new(cli.json, cli.print);
+    let mut ui = Ui::new(cli.json, cli.print, cli.state.is_some());
     let cancel = Arc::new(AtomicBool::new(false));
     let clock = Clock::new(Limits::new(cli.timeout, cli.memory_mib), cancel.clone());
     #[cfg(unix)]
@@ -250,12 +273,17 @@ fn execute(cli: Cli, clock: &Clock, ui: &mut Ui) -> Result<Status> {
             } else {
                 "local prerequisites missing"
             };
+            let hint = if supported && docker && socket {
+                "Use bh doctor --live for a synthetic check."
+            } else {
+                "Use bh preview for a read-only example without a guest."
+            };
             let text = format!(
-                "Bolt {}   ·   {host}\n  Read-only inspection   available\n  Rootless Docker CLI    {docker}\n  Local socket           {socket}\n  Linux guest            {readiness}\n  Image                  {}\n  Providers              offline fake only   ·   $0.00\n  Host publication       unavailable\n  No network or guest was started. Use bh doctor --live for a synthetic check.",
+                "Bolt {}   ·   {host}\n  Read-only inspection   available\n  Patch preview          available\n  Rootless Docker CLI    {docker}\n  Local socket           {socket}\n  Linux guest            {readiness}\n  Image                  {}\n  Providers              offline fake only   ·   $0.00\n  Host publication       unavailable\n  No network or guest was started. {hint}",
                 env!("CARGO_PKG_VERSION"),
                 guest::IMAGE
             );
-            ui.answer(&text,json!({"host":host,"version":env!("CARGO_PKG_VERSION"),"read_only":true,
+            ui.answer(&text,json!({"host":host,"version":env!("CARGO_PKG_VERSION"),"read_only":true,"static_preview":true,
                 "docker_cli":docker,"socket_present":socket,"runner":guest::IMAGE,"guest":readiness,
                 "provider":"offline fake only","network_probe":false,"host_apply":false,"dedicated_cgroup":false}));
             return Ok(Status::Answered);
@@ -265,9 +293,22 @@ fn execute(cli: Cli, clock: &Clock, ui: &mut Ui) -> Result<Status> {
             language,
         } => demo(language, DemoRoute::Recipe),
         Commands::Demo { language, via } => demo(language, via),
+        Commands::Preview(req) => {
+            clock.guard()?;
+            if clock.limits.memory_mib < 4 {
+                return Err(Problem::exhausted(
+                    "A static preview requires a 4 MiB admission budget.",
+                ));
+            }
+            ui.preview_plan(&req)?;
+            let result = preview::inspect(&req)?;
+            clock.guard()?;
+            ui.preview(&result);
+            return Ok(Status::Answered);
+        }
         Commands::Fixture { language, out } => {
             store::fixture(&out, language)?;
-            ui.answer("Created a fresh fixture, correct.patch and clear-all.patch.",json!({"language":language,"files":[language.file(),"correct.patch","clear-all.patch"]}));
+            ui.answer("Created a fresh fixture, correct.patch, clear-all.patch and both-removed.patch.",json!({"language":language,"files":[language.file(),"correct.patch","clear-all.patch","both-removed.patch"]}));
             return Ok(Status::Answered);
         }
         Commands::Ask {
@@ -294,11 +335,18 @@ fn execute(cli: Cli, clock: &Clock, ui: &mut Ui) -> Result<Status> {
             route: f.via,
             patch: None,
         },
-        Commands::Check { selection, patch } => Request {
+        Commands::Check {
+            selection,
+            patch,
+            expected_revision,
+        } => Request {
             base: Input::Working(selection.base),
             language: selection.language,
             route: Route::External,
-            patch: Some(Patch::File(patch)),
+            patch: Some(Patch::File {
+                path: patch,
+                expected_revision,
+            }),
         },
         Commands::Apply { .. } => {
             return Err(Problem::blocked(

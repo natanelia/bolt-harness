@@ -16,6 +16,7 @@ use std::{
 pub struct Ui {
     json: bool,
     compact: bool,
+    custom_state: bool,
     color: bool,
     seq: u32,
     task: Option<String>,
@@ -39,7 +40,7 @@ fn route_name(route: Route) -> &'static str {
 }
 
 impl Ui {
-    pub fn new(json: bool, compact: bool) -> Self {
+    pub fn new(json: bool, compact: bool, custom_state: bool) -> Self {
         let color = !json
             && io::stdout().is_terminal()
             && std::env::var_os("NO_COLOR").is_none()
@@ -47,6 +48,7 @@ impl Ui {
         Self {
             json,
             compact,
+            custom_state,
             color,
             seq: 0,
             task: None,
@@ -169,6 +171,95 @@ impl Ui {
         }
         Ok(())
     }
+    pub fn preview_plan(&mut self, req: &crate::preview::Request) -> Result<()> {
+        let base = if req.base.is_some() {
+            "working fixture"
+        } else {
+            "embedded fixture"
+        };
+        let change = if req.patch.is_some() {
+            "selected diff"
+        } else {
+            "example diff"
+        };
+        if self.json {
+            self.event("plan", json!({"account":"none","exposure":"local only",
+                "sandbox":"non-executing predicate parser","scope":checker::VERSION,
+                "base":base,"language":req.language,"change":change,"checks":0,
+                "max_source_bytes":crate::edits::MAX_SOURCE,"max_patch_bytes":crate::edits::MAX_PATCH,
+                "spend_ceiling_microusd":0,"host_publication":false}));
+        } else {
+            let title = self.styled("Bolt 5.0   Patch preview", "1");
+            self.write(&format!("{title}   ·   {base}   ·   {change}\n  Read only   ·   no execution, model or account   ·   $0.00"));
+        }
+        if !self.flush() {
+            return Err(Problem::blocked("Could not deliver the preview plan."));
+        }
+        Ok(())
+    }
+    pub fn preview(&mut self, result: &crate::preview::Preview) {
+        if self.json {
+            self.answer("", json!(result));
+            return;
+        }
+        let links = |v: &[&str]| {
+            if v.is_empty() {
+                "∅".to_owned()
+            } else {
+                v.join(" ")
+            }
+        };
+        let mut text = format!(
+            "\n  {}   ·   {}   ·   static prediction\n  Remove B      AB AC BA   →   {}\n  Remove none   AB AC BA   →   {}\n",
+            result.base.path,
+            result.line_endings,
+            links(&result.after_removing_b),
+            links(&result.if_nothing_removed)
+        );
+        if !self.compact {
+            text.push_str("\n  Link    Endpoint removed   Expected   Predicted\n");
+            for row in &result.rows {
+                let flag = if row.predicted == row.expected {
+                    String::new()
+                } else {
+                    self.styled("  mismatch", "1;33")
+                };
+                let _ = writeln!(
+                    text,
+                    "  {:<7} {:<18} {:<10} {}{}",
+                    row.edge, row.removed, row.expected, row.predicted, flag
+                );
+            }
+        }
+        let summary = match result.disagreements {
+            0 => "The filter matches all four endpoint rules.".to_owned(),
+            1 => "The filter disagrees with one endpoint rule.".to_owned(),
+            n => format!("The filter disagrees with {n} endpoint rules."),
+        };
+        let _ = writeln!(text, "\n  {summary} No checks ran.");
+        if !self.compact {
+            text.push('\n');
+            self.diff(&mut text, &result.patch);
+        }
+        let _ = writeln!(text, "\n  Candidate   {}", result.candidate.revision);
+        let _ = writeln!(text, "  {}", result.scope);
+        text.push_str("  Use bh check on the Linux runner for verification.");
+        self.write(&text)
+    }
+    fn diff(&self, text: &mut String, patch: &str) {
+        for line in patch.lines() {
+            let style = if line.starts_with('+') {
+                "32"
+            } else if line.starts_with('-') {
+                "31"
+            } else if line.starts_with("@@") {
+                "36"
+            } else {
+                "0"
+            };
+            let _ = writeln!(text, "  {}", self.styled(&visible(line, 2048), style));
+        }
+    }
     pub fn readout(&mut self, answer: &Answer) {
         let mut s = format!(
             "{}   {}",
@@ -243,13 +334,24 @@ impl Ui {
         }
         if let Some(after) = &r.after {
             if let Some(f) = &after.first_failure {
+                let removed = if f.removed.is_empty() {
+                    "nothing".to_owned()
+                } else {
+                    f.removed
+                        .iter()
+                        .map(|v| format!("{v:?}"))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                };
                 let _ = writeln!(
                     text,
-                    "  Case {:<6}{} · expected {} · observed {}",
+                    "  Case {:<6}{}   − {}\n  Expected   {}   ·   observed {}\n  Rule       {}",
                     f.id,
-                    f.criterion,
+                    show_links(&f.links),
+                    removed,
                     show_links(&f.expected),
-                    show_links(&f.actual)
+                    show_links(&f.actual),
+                    f.criterion
                 );
             }
             let previous = if after.previous_unchanged {
@@ -279,18 +381,7 @@ impl Ui {
             );
             if show_diff {
                 let _ = writeln!(text, "  Revision   {}\n", c.manifest.revision);
-                for line in c.patch.lines() {
-                    let style = if line.starts_with('+') {
-                        "32"
-                    } else if line.starts_with('-') {
-                        "31"
-                    } else if line.starts_with("@@") {
-                        "36"
-                    } else {
-                        "0"
-                    };
-                    let _ = writeln!(text, "  {}", self.styled(&visible(line, 2048), style));
-                }
+                self.diff(&mut text, &c.patch);
                 text.push('\n');
             }
         }
@@ -358,7 +449,7 @@ impl Ui {
             if let Some(valid) = r.trace.first_valid_candidate_us {
                 let _ = writeln!(
                     text,
-                    "  Eligible   first accepted candidate after {}",
+                    "  Recorded   first eligible candidate after {}",
                     millis(valid)
                 );
             }
@@ -383,7 +474,15 @@ impl Ui {
             let _ = write!(text, "\n  bh explain {}", r.task);
         }
         if r.status == Status::Verified {
-            let _ = write!(text, "\n  bh export {} --out <new-directory>", r.task);
+            let _ = write!(
+                text,
+                "\n  bh export {} --out bolt-patch-{}",
+                r.task,
+                short(&r.task)
+            );
+        }
+        if self.custom_state && (!explain || r.status == Status::Verified) {
+            text.push_str("\n  Include the same --state directory with these commands.");
         }
         self.write(text.trim_end())
     }

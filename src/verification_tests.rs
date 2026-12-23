@@ -3,7 +3,7 @@ use crate::{
     checker::{Frozen, Language, Observation, Phase},
     edits::{Route, apply_patch},
     guest::IMAGE,
-    problem::Status,
+    problem::{Problem, Status},
     receipt::{Candidate, Judgment, Receipt, Review},
     runtime::{Clock, Limits, Metrics, wall_ms},
     source::Snapshot,
@@ -149,6 +149,7 @@ fn losing_any_durability_barrier_never_makes_a_terminal_receipt() {
                 candidate: r.candidate.clone().unwrap(),
             })
             .unwrap();
+            lengths.push(fs::metadata(&file).unwrap().len());
         }
         let effect = store::id().unwrap();
         j.append(&Record::Intent {
@@ -169,20 +170,65 @@ fn losing_any_durability_barrier_never_makes_a_terminal_receipt() {
         assert_eq!(db.load(&r.task).unwrap_err().status, Status::Unresolved);
         lengths.push(fs::metadata(&file).unwrap().len());
     }
-    j.append(&Record::Final {
-        receipt: Box::new(r.clone()),
+    assert_eq!(j.prepare(&db, &r).unwrap(), r);
+    let missing = db.load(&r.task).unwrap_err();
+    assert_eq!(missing.status, Status::Unresolved);
+    assert!(missing.reason.contains("delivery"));
+    lengths.push(fs::metadata(&file).unwrap().len());
+    j.append(&Record::Delivery {
+        reasons: vec![Problem::new(
+            Status::Cancelled,
+            "Stopped during durable close.",
+        )],
+        elapsed_us: r.elapsed_us + 10_000,
     })
     .unwrap();
     drop(j);
-    assert_eq!(db.load(&r.task).unwrap(), r);
+    let withheld = db.load(&r.task).unwrap();
+    assert_eq!(withheld.status, Status::Cancelled);
+    assert_eq!(withheld.candidate, r.candidate);
+    assert!(store::export(&dir.path().join("late"), &withheld, None).is_err());
+    assert!(!dir.path().join("late").exists());
     let bytes = fs::read(&file).unwrap();
+    for &boundary in &lengths {
+        fs::write(&file, &bytes[..boundary as usize]).unwrap();
+        assert_eq!(db.load(&r.task).unwrap_err().status, Status::Unresolved);
+    }
     lengths.push(bytes.len() as u64);
+    assert_eq!(lengths.len(), 8);
     for boundary in lengths {
         let mut damaged = bytes.clone();
         damaged[boundary as usize - 1] ^= 0x80;
         fs::write(&file, &damaged).unwrap();
         assert_eq!(db.load(&r.task).unwrap_err().status, Status::Unresolved);
     }
+}
+
+#[test]
+fn interrupted_delivery_keeps_failures_and_cannot_grant_a_verdict() {
+    let mut r = synthetic();
+    let earlier = r.elapsed_us.saturating_sub(1);
+    let now = r.elapsed_us + 1;
+    assert!(
+        r.deliver(&[Problem::new(Status::Verified, "No")], now)
+            .is_err()
+    );
+    assert!(r.deliver(&[], r.limits.seconds * 1_000_000).is_err());
+    assert!(r.deliver(&[Problem::exhausted("Late")], earlier).is_err());
+    assert_eq!(r.status, Status::Verified);
+    r.deliver(&[Problem::exhausted("Late")], now).unwrap();
+    assert_eq!(r.status, Status::Exhausted);
+    r.after.as_mut().unwrap().contradicted.push(5);
+    r.decide();
+    assert_eq!(r.status, Status::Failed);
+    r.deliver(&[Problem::new(Status::Cancelled, "Interrupted")], now + 5)
+        .unwrap();
+    assert_eq!(r.status, Status::Cancelled);
+    assert_eq!(r.problems.len(), 3);
+    r.unresolved_effects.push("lost acknowledgement".into());
+    r.decide();
+    assert_eq!(r.status, Status::Unresolved);
+    assert_eq!(r.problems.len(), 4);
 }
 
 #[test]

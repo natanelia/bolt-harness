@@ -2,7 +2,7 @@
 //! or local language interpreter is ever a fallback. The only payload is a
 //! bounded file with a constant name and two typed fields plus a codec.
 use crate::checker::{Frozen, Language, Observation};
-use crate::problem::{Problem, Result, Status, valid_hex};
+use crate::problem::{Problem, Result, valid_hex};
 use crate::runtime::{Clock, MAX_GUEST_S, Metrics};
 use serde::Serialize;
 use std::{fmt::Write as _, path::Path};
@@ -20,10 +20,8 @@ const SETUP_S: u64 = 8;
 
 pub fn supported_host() -> bool {
     cfg!(all(target_os = "linux", target_arch = "x86_64"))
-        && !std::fs::read_to_string("/proc/sys/kernel/osrelease")
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .contains("microsoft")
+        && std::fs::read_to_string("/proc/sys/kernel/osrelease")
+            .is_ok_and(|v| !v.trim().is_empty() && !v.to_ascii_lowercase().contains("microsoft"))
 }
 pub fn docker_path() -> Option<&'static str> {
     if !supported_host() {
@@ -143,6 +141,13 @@ struct Captured {
 }
 impl Captured {
     #[cfg(any(target_os = "linux", test))]
+    fn bounded(limit: usize) -> Self {
+        Self {
+            data: Vec::with_capacity(limit),
+            ..Self::default()
+        }
+    }
+    #[cfg(any(target_os = "linux", test))]
     fn accept(&mut self, chunk: &[u8], limit: usize, at: u64) {
         self.first.get_or_insert(at);
         self.bytes += chunk.len() as u64;
@@ -163,6 +168,28 @@ struct Response {
 impl Response {
     fn complete(&self) -> bool {
         self.code == Some(0) && !self.out.truncated() && !self.err.truncated()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn restrict_handles(cmd: &mut std::process::Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: this pre-exec hook only marks descriptors for closure with
+    // one Linux syscall. It neither allocates nor locks in the forked child.
+    // The spawn error pipe must remain open until exec succeeds or fails.
+    unsafe {
+        cmd.pre_exec(|| {
+            let rc = libc::syscall(
+                libc::SYS_close_range,
+                3u32,
+                u32::MAX,
+                libc::CLOSE_RANGE_CLOEXEC,
+            );
+            if rc != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
     }
 }
 
@@ -189,7 +216,9 @@ fn client(
         docker_path().ok_or_else(|| Problem::blocked("The local Docker CLI is unavailable."))?;
     let endpoint = socket()
         .ok_or_else(|| Problem::blocked("The pinned local Docker socket changed or is missing."))?;
-    let mut child = Command::new(program)
+    let mut cmd = Command::new(program);
+    restrict_handles(&mut cmd);
+    let mut child = cmd
         .env_clear()
         .env("PATH", "/usr/local/bin:/usr/bin:/bin")
         .env("LANG", "C")
@@ -207,8 +236,8 @@ fn client(
     let mut stderr = child.stderr.take().unwrap();
     let start = Instant::now();
     let result = (|| {
-        let mut out = Captured::default();
-        let mut err = Captured::default();
+        let mut out = Captured::bounded(OUT_LIMIT);
+        let mut err = Captured::bounded(ERR_LIMIT);
         let mut sent = 0;
         let mut pipes = [
             libc::pollfd {
@@ -552,7 +581,8 @@ pub fn run(
     );
     let id = match created {
         Ok(id) if valid_hex(&id, 64) => id,
-        Err(e) if e.status == Status::Blocked && list(effect, clock)?.is_empty() => return Err(e),
+        // A failed client may have lost the daemon's reply while the create
+        // was still in flight. An instantaneous empty list is inconclusive.
         _ => {
             return Err(Problem::recovery(
                 "Guest creation was not acknowledged. The task must be reconciled.",
@@ -618,7 +648,7 @@ mod tests {
     }
     #[test]
     fn stream_stays_bounded() {
-        let mut c = Captured::default();
+        let mut c = Captured::bounded(OUT_LIMIT);
         let chunk = [b'A'; 65536];
         for _ in 0..8000 {
             c.accept(&chunk, OUT_LIMIT, 0)
@@ -626,6 +656,7 @@ mod tests {
         assert!(c.truncated());
         assert_eq!(c.bytes, 500 * 1024 * 1024);
         assert_eq!(c.data.len(), OUT_LIMIT);
+        assert_eq!(c.data.capacity(), OUT_LIMIT);
     }
     #[test]
     fn payload_contains_no_oracle_or_executable_path() {
@@ -664,5 +695,34 @@ mod tests {
             grade.rows.len()
         );
         assert!(grade.reproduced);
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod descriptor_test {
+    use std::{
+        fs::File,
+        os::unix::{io::AsRawFd, process::CommandExt},
+        process::Command,
+    };
+
+    #[test]
+    fn client_does_not_inherit_extra_descriptors() {
+        let source = File::open("/dev/null").unwrap();
+        let fd = source.as_raw_fd();
+        let mut command = Command::new("/usr/bin/test");
+        command.args(["!", "-e", &format!("/proc/self/fd/{fd}")]);
+        // SAFETY: intentionally set an inheritable FD only in this child.
+        // The real client hook must restore close-on-exec before launch.
+        unsafe {
+            command.pre_exec(move || {
+                if libc::fcntl(fd, libc::F_SETFD, 0) != 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        super::restrict_handles(&mut command);
+        assert!(command.status().unwrap().success());
     }
 }

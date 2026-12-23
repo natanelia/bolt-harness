@@ -59,7 +59,7 @@ pub struct Snapshot {
     pub file_id: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct FileView {
     pub source: String,
     pub manifest: Manifest,
@@ -236,7 +236,7 @@ pub fn file_view(dir: &Dir, name: &str, limit: usize) -> Result<FileView> {
     })
 }
 
-pub fn patch_file(path: &Path) -> Result<String> {
+pub fn patch_view(path: &Path) -> Result<FileView> {
     let path = std::path::absolute(path).map_err(|e| Problem::io("Invalid patch path", e))?;
     let name = path
         .file_name()
@@ -247,7 +247,7 @@ pub fn patch_file(path: &Path) -> Result<String> {
         .parent()
         .ok_or_else(|| Problem::blocked("Select a patch path."))?;
     let (_, dir) = root(parent)?;
-    Ok(file_view(&dir, name, MAX_PATCH)?.source)
+    file_view(&dir, name, MAX_PATCH)
 }
 
 impl Snapshot {
@@ -526,24 +526,40 @@ pub fn ask(base: &Path, path: &Path, queries: &[String], limit: usize) -> Result
     })
 }
 
-pub fn excludes(base: Option<&Path>, location: &Path) -> Result<()> {
-    if let Some(root) = base {
-        let mut parent = location;
-        while !parent
-            .try_exists()
-            .map_err(|e| Problem::io("Cannot examine the destination", e))?
-        {
-            parent = parent
-                .parent()
-                .ok_or_else(|| Problem::blocked("Destination parent unavailable."))?;
+/// Compare the existing ancestor *after* acquiring the directory handle used
+/// for creation. File identities cover aliases on case-insensitive volumes.
+/// The operation never needs permission to alter an existing source object.
+pub fn excludes(base: Option<&Path>, ancestor: &Path, handle: &Dir) -> Result<()> {
+    let Some(base) = base else { return Ok(()) };
+    let forbidden =
+        || Problem::blocked("The destination must be outside the selected source tree.");
+    let resolve = |path: &Path| {
+        fs::canonicalize(path).map_err(|e| Problem::io("Cannot resolve the selected directory", e))
+    };
+    let dir_id = |dir: &Dir| {
+        dir.dir_metadata()
+            .map(|m| identity(&m))
+            .map_err(|e| Problem::io("Cannot identify the selected directory", e))
+    };
+    let identify = |path: &Path| {
+        let dir = Dir::open_ambient_dir(path, ambient_authority())
+            .map_err(|e| Problem::io("Cannot inspect a destination ancestor", e))?;
+        dir_id(&dir)
+    };
+    let location = resolve(ancestor)?;
+    let project = resolve(base)?;
+    if location.starts_with(&project) {
+        return Err(forbidden());
+    }
+    let base_id = identify(&project)?;
+    let handle_id = dir_id(handle)?;
+    for path in location.ancestors() {
+        let id = identify(path)?;
+        if id == base_id {
+            return Err(forbidden());
         }
-        if fs::canonicalize(parent)
-            .map_err(|e| Problem::io("Cannot resolve destination", e))?
-            .starts_with(root)
-        {
-            return Err(Problem::blocked(
-                "The destination must be outside the selected source tree.",
-            ));
+        if path == location && id != handle_id {
+            return Err(Problem::stale("The destination changed during resolution."));
         }
     }
     Ok(())

@@ -64,6 +64,13 @@ impl Language {
             Self::Typescript => include_str!("../examples/typescript/clear-all.patch"),
         }
     }
+    pub fn both_removed_patch(self) -> &'static str {
+        match self {
+            Self::Python => include_str!("../examples/python/both-removed.patch"),
+            Self::Javascript => include_str!("../examples/javascript/both-removed.patch"),
+            Self::Typescript => include_str!("../examples/typescript/both-removed.patch"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -113,6 +120,8 @@ pub struct Observation {
 pub struct Mismatch {
     pub id: u32,
     pub criterion: String,
+    pub links: Vec<Link>,
+    pub removed: Vec<Vertex>,
     pub expected: Vec<Link>,
     pub actual: Vec<Link>,
 }
@@ -158,6 +167,15 @@ impl Frozen {
                 include_bytes!("receipt.rs"),
                 include_bytes!("engine.rs"),
                 include_bytes!("source.rs"),
+                include_bytes!("store.rs"),
+                include_bytes!("runtime.rs"),
+                include_bytes!("problem.rs"),
+                include_bytes!("main.rs"),
+                include_bytes!("ui.rs"),
+                include_bytes!("sink.rs"),
+                include_bytes!("bundle.rs"),
+                include_bytes!("preview.rs"),
+                include_bytes!("../Cargo.toml"),
                 include_bytes!("../Cargo.lock"),
                 &serde_json::to_vec(&(&cases, expected)).unwrap(),
             ],
@@ -204,6 +222,8 @@ impl Frozen {
                     first_failure = Some(Mismatch {
                         id: row.id,
                         criterion: criterion.into(),
+                        links: case.links.clone(),
+                        removed: case.removed.clone(),
                         expected,
                         actual: actual.clone(),
                     });

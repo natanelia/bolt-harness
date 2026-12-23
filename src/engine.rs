@@ -18,7 +18,10 @@ pub enum Input {
     Bundled(Language),
 }
 pub enum Patch {
-    File(PathBuf),
+    File {
+        path: PathBuf,
+        expected_revision: Option<String>,
+    },
     Builtin(&'static str),
 }
 pub struct Request {
@@ -106,15 +109,22 @@ impl Executor<'_> {
         result
     }
     fn execute(&mut self, request: Request) -> Result<()> {
+        self.clock.guard()?;
         let base = self.r.base.manifest.revision.clone();
         if let Some(patch) = request.patch {
             self.external = Some(self.timed("import", &base, |this, m| {
-                let content = match patch {
-                    Patch::File(path) => source::patch_file(&path)?,
-                    Patch::Builtin(s) => s.to_owned(),
+                let (content, expected) = match patch {
+                    Patch::File { path, expected_revision } => (source::patch_view(&path)?.source, expected_revision),
+                    Patch::Builtin(s) => (s.to_owned(), None),
                 };
                 m.bytes_in = content.len() as u64;
-                edits::apply_patch(this.r.base.language, &this.r.base.source, &content)
+                let candidate = edits::apply_patch(this.r.base.language, &this.r.base.source, &content)?;
+                if expected.is_some_and(|id| id != this.r.base.candidate(&candidate).revision) {
+                    return Err(Problem::stale(
+                        "The proposed revision differs from the reviewed one. Preview the current patch before checking it.",
+                    ));
+                }
+                Ok(candidate)
             })?);
         }
         self.timed("isolation", &base, |this, _| {
@@ -306,15 +316,32 @@ pub fn run(request: Request, clock: &Clock, state: Option<&Path>, ui: &mut Ui) -
         r.add_problem(p);
         r.decide();
     }
-    executor.journal.append(&Record::Final {
-        receipt: Box::new(r.clone()),
+    let mut saved = executor.journal.prepare(&store, r)?;
+    // A slow filesystem can consume the remaining deadline or allow a source
+    // change while the receipt is syncing. Recheck before showing the result.
+    let mut late = Vec::new();
+    if let Err(problem) = saved.current(wall_ms())
+        && !saved.problems.contains(&problem)
+    {
+        late.push(problem);
+    }
+    let elapsed_us = clock.elapsed();
+    if let Err(problem) = clock.guard()
+        && !saved.problems.contains(&problem)
+    {
+        late.push(problem);
+    }
+    // Even a clean close has a second frame. A crash or ENOSPC between
+    // preparation and the delivery decision must leave no exportable prefix.
+    saved.deliver(&late, elapsed_us)?;
+    executor.journal.append(&Record::Delivery {
+        reasons: late,
+        elapsed_us,
     })?;
-    let mut saved = store.load(&task)?;
-    if saved != *r {
+    if store.load(&task)? != saved {
         return Err(Problem::recovery(
-            "Durable receipt replay did not match the completed task.",
+            "The delivery decision could not be confirmed.",
         ));
     }
-    saved.refresh();
     Ok(saved)
 }
