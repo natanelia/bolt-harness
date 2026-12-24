@@ -23,6 +23,7 @@ pub struct Request {
     pub goal: String,
     pub focus: Option<String>,
     pub explain_change: bool,
+    pub budget: Option<PathBuf>,
     pub base: PathBuf,
     pub grant: source::Approval,
     pub contract: Option<PathBuf>,
@@ -53,6 +54,7 @@ struct Agent<'a> {
     workspace: Workspace,
     r: Receipt,
     log: Journal,
+    meter: Option<store::meter::Meter>,
     ui: &'a mut Ui,
     clock: &'a Clock,
     recent: VecDeque<(Option<usize>, Value)>,
@@ -162,7 +164,7 @@ pub fn run(
             "An explicit executable requires --provider codex. Direct ChatGPT never runs it.",
         ));
     }
-    let bedrock = if matches!(req.provider, Some(Route::Bedrock)) {
+    let mut bedrock = if matches!(req.provider, Some(Route::Bedrock)) {
         if clock.limits.paid_api_limit_microusd.is_some() {
             return Err(Problem::blocked(
                 "No verified AWS price ceiling is available.",
@@ -236,6 +238,15 @@ pub fn run(
                 "A frozen contract cannot also be a project input.",
             ));
         }
+    }
+    if let Some(path) = &req.budget {
+        let plan = bedrock
+            .as_mut()
+            .ok_or_else(|| Problem::blocked("An AWS planning budget needs --provider bedrock."))?;
+        let rates = store::meter::Rates::read(path, &scope.root)?;
+        rates.validate(plan)?;
+        rates.fits(0)?;
+        plan.rates = Some(rates);
     }
     let store = Store::open(location, Some(&scope.root), true)?;
     let bytes = base.values().map(|s| s.len() as u64).sum();
@@ -313,12 +324,32 @@ pub fn run(
         None
     };
     ui.bind(&task);
-    ui.plan(&r, &req.goal, plan(&req, &r))?;
+    let mut preview = plan(&req, &r);
+    let meter = if let (Some(rates), Some(path)) = (
+        r.bedrock.as_ref().and_then(|p| p.rates.as_ref()),
+        &req.budget,
+    ) {
+        let meter = store::meter::Meter::open(&store, rates.clone(), path.clone(), &scope.root)?;
+        rates.fits(meter.committed())?;
+        preview["billing"] = json!(format!(
+            "AWS · {} · {} of {} micro-USD committed · reserve {} per request · local estimates only, invoice unknown",
+            rates.account_label,
+            meter.committed(),
+            rates.limit_microusd,
+            rates.ceiling()?
+        ));
+        preview["committed_before_microusd"] = json!(meter.committed());
+        Some(meter)
+    } else {
+        None
+    };
+    ui.plan(&r, &req.goal, preview)?;
     let log = store.begin(&r)?;
     let mut agent = Agent {
         workspace: Workspace::new(scope, base),
         r,
         log,
+        meter,
         ui,
         clock,
         recent: VecDeque::new(),
@@ -395,7 +426,18 @@ impl Agent<'_> {
     fn intent(&mut self, name: &str, request: String) -> Result<String> {
         self.guard()?;
         let effect = store::id()?;
+        let reservation = if name == "bedrock"
+            && let Some(meter) = &mut self.meter
+        {
+            let line = meter.reserve(&self.r.task, &effect, &request)?;
+            let reservation = line.reservation.clone();
+            self.r.usage.estimates.push(line);
+            Some(reservation)
+        } else {
+            None
+        };
         self.log.append(&Record::Intent {
+            reservation,
             effect: effect.clone(),
             operation: name.into(),
             revision: self.r.revision.clone(),
@@ -413,7 +455,43 @@ impl Agent<'_> {
         {
             return Err(error.clone());
         }
+        let estimate = if let Some(meter) = &mut self.meter
+            && self
+                .r
+                .usage
+                .estimates
+                .last()
+                .is_some_and(|e| e.effect == effect)
+        {
+            let usage = &mut self.r.usage;
+            if usage.reported_turns != usage.api_key_calls {
+                return Err(Problem::recovery(
+                    "No usage breakdown was received. The AWS reservation stays open. No retry.",
+                ));
+            }
+            let mut counts = (usage.input_tokens, usage.output_tokens);
+            for prior in usage
+                .estimates
+                .iter()
+                .filter_map(|line| line.observed.as_ref())
+            {
+                counts.0 = counts
+                    .0
+                    .checked_sub(prior.input)
+                    .ok_or_else(|| Problem::recovery("Input usage decreased."))?;
+                counts.1 = counts
+                    .1
+                    .checked_sub(prior.output)
+                    .ok_or_else(|| Problem::recovery("Output usage decreased."))?;
+            }
+            let estimate = meter.settle(&effect, counts)?;
+            usage.estimates.last_mut().unwrap().observed = Some(estimate.clone());
+            Some(estimate)
+        } else {
+            None
+        };
         self.log.append(&Record::Settled {
+            estimate,
             effect,
             outcome: outcome
                 .as_ref()
@@ -826,6 +904,10 @@ impl Agent<'_> {
                 let effect = self.intent("bedrock", ready.digest.clone())?;
                 self.r.usage.decisions = turn;
                 self.r.usage.api_key_calls += 1;
+                if let Some(meter) = &self.meter {
+                    meter.guard()?;
+                }
+                self.clock.guard()?;
                 let result = self.timed("bedrock", |s, m| ready.decide(s.clock, m, &mut s.r.usage));
                 self.settle(effect, &result)?;
                 result

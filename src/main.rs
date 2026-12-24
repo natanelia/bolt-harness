@@ -117,6 +117,9 @@ struct Setup {
     /// Permit AWS charges for this task without a dollar cap. Required only for Bedrock.
     #[arg(long)]
     allow_metered: bool,
+    /// External AWS rate sheet and shared local estimate limit. Does not cap the provider bill.
+    #[arg(long, requires = "allow_metered", value_name = "FILE")]
+    bedrock_budget: Option<PathBuf>,
     /// AWS commercial region. Required only for --provider bedrock.
     #[arg(long)]
     region: Option<String>,
@@ -135,6 +138,7 @@ impl Setup {
             intent,
             goal,
             explain_change: self.explain_change,
+            budget: self.bedrock_budget,
             focus: self.focus,
             base: self.scope.base,
             grant: self.scope.grant,
@@ -162,6 +166,8 @@ enum Judgment {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Inspect one private planning budget and any outstanding reservation.
+    Budget { id: String },
     /// Search up to eight literals over a named source tree or file, without a model.
     Search(source::scan::Search),
     /// Read a bounded UTF-8 page from an approved file without creating a task.
@@ -260,6 +266,22 @@ fn dispatch(
     clock: &Clock,
 ) -> Result<Status> {
     match command {
+        Command::Budget { id } => {
+            let db = store::Store::open(state, None, false)?;
+            let value = store::meter::show(&db, &id)?;
+            let text = format!(
+                "AWS estimate · {} of {} micro-USD · {} requests · {} · invoice unknown",
+                value["estimated_microusd"],
+                value["rates"]["limit_microusd"],
+                value["requests"],
+                if value["open_reservation"].is_null() {
+                    "no open reservation"
+                } else {
+                    "reservation outstanding"
+                }
+            );
+            ui.answer(&text, value)
+        }
         Command::Search(options) => options.execute(ui, clock),
         Command::Read(options) => options.execute(ui, clock),
         Command::Login(options) => chatgpt::login(options, ui, clock),
@@ -280,6 +302,7 @@ fn dispatch(
                 goal: "Check a supplied patch independently".into(),
                 focus: None,
                 explain_change: false,
+                budget: None,
                 base: scope.base,
                 grant: scope.grant,
                 contract: scope.contract,

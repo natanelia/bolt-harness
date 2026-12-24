@@ -111,6 +111,7 @@ impl Worker {
             account: None,
             region: None,
             allow_metered: false,
+            bedrock_budget: None,
             model: None,
         };
         let handle = thread::Builder::new()

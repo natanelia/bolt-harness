@@ -508,6 +508,35 @@ fn read_selected(dir: &Dir, path: &str) -> Result<FileView> {
     })
 }
 
+fn external_directory(dir: &Path) -> Result<(PathBuf, Dir)> {
+    // A user may supply "../cases.json". Resolve a final parent component
+    // before asking root() for a named directory. Never follow the file.
+    if matches!(
+        dir.components().next_back(),
+        Some(std::path::Component::ParentDir)
+    ) {
+        let resolved = dir
+            .canonicalize()
+            .map_err(|e| Problem::io("Cannot identify external input directory", e))?;
+        root(&resolved)
+    } else {
+        root(dir)
+    }
+}
+
+/// Operator-supplied controls must stay outside the untrusted project.
+pub fn trusted_text(path: &Path, project: &Path, limit: usize) -> Result<String> {
+    let abs = std::path::absolute(path).map_err(|e| Problem::io("Invalid trusted input", e))?;
+    let name = abs
+        .file_name()
+        .and_then(|p| p.to_str())
+        .filter(|s| !s.starts_with('.'))
+        .ok_or_else(|| Problem::blocked("Select a named external file."))?;
+    let (location, dir) = external_directory(abs.parent().unwrap())?;
+    excludes(Some(project), &location, &dir)?;
+    read_text(&dir, name, limit).map(|(text, _, _)| text)
+}
+
 pub fn external(path: &Path, limit: usize) -> Result<String> {
     let abs = std::path::absolute(path).map_err(|e| Problem::io("Invalid input file", e))?;
     let name = abs
@@ -515,7 +544,7 @@ pub fn external(path: &Path, limit: usize) -> Result<String> {
         .and_then(|p| p.to_str())
         .filter(|s| !s.starts_with('.'))
         .ok_or_else(|| Problem::blocked("Select a visible contract or patch file."))?;
-    let (_, parent) = root(abs.parent().unwrap())?;
+    let (_, parent) = external_directory(abs.parent().unwrap())?;
     read_text(&parent, name, limit).map(|(text, _, _)| text)
 }
 

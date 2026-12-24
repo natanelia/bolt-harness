@@ -13,7 +13,7 @@ use zeroize::Zeroizing;
 
 pub const BILLING: &str =
     "AWS metered inference · request and token limits only · no dollar cap or invoice data";
-const MAX_OUTPUT: u64 = 4096;
+pub(crate) const MAX_OUTPUT: u64 = 4096;
 const TOKEN: &str = "AWS_BEARER_TOKEN_BEDROCK";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -21,12 +21,15 @@ const TOKEN: &str = "AWS_BEARER_TOKEN_BEDROCK";
 pub struct Plan {
     pub region: String,
     pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rates: Option<crate::store::meter::Rates>,
 }
 impl Plan {
     pub fn new(region: &str, model: &str) -> Result<Self> {
         let plan = Self {
             region: region.into(),
             model: model.into(),
+            rates: None,
         };
         plan.validate()?;
         Ok(plan)
@@ -65,6 +68,9 @@ impl Plan {
             return Err(Problem::blocked(
                 "Bedrock requires --model with a model or inference profile ID. ARNs and URLs are unsupported.",
             ));
+        }
+        if let Some(rates) = &self.rates {
+            rates.validate(self)?;
         }
         crate::source::safe_text(&self.model)
     }
@@ -227,7 +233,12 @@ fn decode(bytes: &[u8], usage: &mut Usage) -> Result<String> {
     };
     let input = count("inputTokens")?;
     let output = count("outputTokens")?;
-    if output > MAX_OUTPUT || count("totalTokens")? != input + output {
+    if output > MAX_OUTPUT
+        || count("totalTokens")? != input + output
+        || ["cacheReadInputTokens", "cacheWriteInputTokens"]
+            .iter()
+            .any(|&k| reply["usage"].get(k).is_some_and(|v| v.as_u64() != Some(0)))
+    {
         return Err(lost());
     }
     usage.input_tokens += input;
@@ -322,7 +333,7 @@ mod tests {
         if let Ok(port) = std::env::var("BOLT_TEST_CONVERSE_PORT") {
             assert_eq!(std::env::var(TOKEN).unwrap(), FAKE);
             PORT.set(port.parse().unwrap()).unwrap();
-            let cli = crate::Cli::try_parse_from([
+            let mut cli = crate::Cli::try_parse_from([
                 "bh",
                 "--state",
                 std::env::current_dir()
@@ -352,6 +363,11 @@ mod tests {
                 "1",
             ])
             .unwrap();
+            if std::env::var_os("BOLT_TEST_BUDGET").is_some()
+                && let crate::Command::Fix(t) = &mut cli.command
+            {
+                t.setup.bedrock_budget = Some(std::path::PathBuf::from("../rates.json"));
+            }
             let status = crate::run_cli(cli);
             assert_eq!(
                 status,
@@ -364,7 +380,14 @@ mod tests {
             );
             return;
         }
-        for (status, code) in [(200, 0), (403, 4), (503, 6)] {
+        for (status, code, budget) in [
+            (200, 0, false),
+            (403, 4, false),
+            (503, 6, false),
+            (200, 0, true),
+            (503, 6, true),
+            (403, 6, true),
+        ] {
             let temp = tempfile::tempdir().unwrap();
             let root = temp.path().join("project");
             std::fs::create_dir(&root).unwrap();
@@ -375,6 +398,11 @@ mod tests {
                 {"name":"keep","path":"names.ts","literal":"const color","before":1,"after":1}
             ]});
             std::fs::write(root.join("cases.json"), contract.to_string()).unwrap();
+            let now = crate::runtime::wall_ms();
+            let rates = json!({"schema":"bolt.bedrock-budget/1","budget_id":"a".repeat(32),"model":MODEL,"region":"us-east-1","account_label":"fixture",
+                "valid_from_ms":now-1,"expires_ms":now+60000,"limit_microusd":10000,"max_input_tokens":1000,
+                "input_microusd_per_million":1000000,"output_microusd_per_million":2000000,"other_microusd_per_request":10});
+            std::fs::write(temp.path().join("rates.json"), rates.to_string()).unwrap();
             let server = TcpListener::bind("127.0.0.1:0").unwrap();
             let port = server.local_addr().unwrap().port();
             let peer = std::thread::spawn(move || {
@@ -417,7 +445,12 @@ mod tests {
                 let reply = response().to_string();
                 write!(socket,"HTTP/1.1 {status} Reply\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",reply.len()).unwrap();
             });
-            let out = Command::new(std::env::current_exe().unwrap())
+            let mut child = Command::new(std::env::current_exe().unwrap());
+            child.env_remove("BOLT_TEST_BUDGET");
+            if budget {
+                child.env("BOLT_TEST_BUDGET", "1");
+            }
+            let out = child
                 .current_dir(&root)
                 .args([
                     "--exact",
@@ -452,6 +485,19 @@ mod tests {
                 crate::store::Store::open(Some(&temp.path().join("state")), None, false).unwrap();
             let receipt = db.read(&task).unwrap();
             assert_eq!(receipt.usage.api_key_calls, 1);
+            if budget {
+                let entry = crate::store::meter::show(&db, &"a".repeat(32)).unwrap();
+                assert_eq!(entry["open_reservation"].is_null(), status == 200);
+                assert_eq!(
+                    receipt.public()["usage"]["held_microusd"],
+                    if status == 200 { 0 } else { 9202 }
+                );
+                assert_eq!(
+                    receipt.public()["usage"]["estimated_microusd"],
+                    if status == 200 { 86 } else { 0 }
+                );
+                assert!(receipt.usage.billed_microusd.is_none());
+            }
             assert_eq!(receipt.limits.paid_api_limit_microusd, None);
             assert_eq!(receipt.bedrock.as_ref().unwrap().model, MODEL);
             assert_eq!(receipt.status.code(), code);

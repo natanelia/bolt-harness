@@ -69,7 +69,9 @@ impl Session {
             "  Root       {base}\n  Provider   {}  ·  {}  ·  {}\n  Per task   {} s  ·  {} MiB  ·  {} decisions  ·  {} edits",
             setup.provider.name(),
             printable(setup.model.as_deref().unwrap_or("default")),
-            if setup.allow_metered {
+            if setup.bedrock_budget.is_some() {
+                "shared local AWS estimate · invoice unknown"
+            } else if setup.allow_metered {
                 "metered AWS charges · no dollar ceiling"
             } else {
                 "account quota may apply"

@@ -1,5 +1,6 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
 mod history;
+pub mod meter;
 mod recovery;
 use crate::{
     contract::{self, Contract, Evidence, Frozen, Grade},
@@ -231,6 +232,9 @@ impl Journal {
     }
 
     fn write_record(&mut self, record: &JournalRecord<impl Serialize>, sync: bool) -> Result<()> {
+        self.append_value(record, sync)
+    }
+    fn append_value(&mut self, record: &impl Serialize, sync: bool) -> Result<()> {
         let frame = encode_frame(record, self.seq + 1, &self.previous)?;
         if self.written + frame.len() > LIMIT || self.seq >= 192 {
             return Err(Problem::exhausted("The task journal reached its quota."));
@@ -450,6 +454,8 @@ pub struct Usage {
     pub repeated_reads: u8,
     pub api_key_calls: u8,
     pub billed_microusd: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub estimates: Vec<meter::Line>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Parent {
@@ -704,6 +710,42 @@ impl Receipt {
         self.trace.validate(&self.task, self.elapsed_us)?;
         Ok(())
     }
+    fn valid_estimates(&self) -> bool {
+        let Some(rates) = self.bedrock.as_ref().and_then(|p| p.rates.as_ref()) else {
+            return self.usage.estimates.is_empty();
+        };
+        if self.usage.estimates.len() != self.usage.api_key_calls as usize
+            || self.usage.billed_microusd.is_some()
+        {
+            return false;
+        }
+        let mut total = None;
+        let mut observed = (0, 0, 0);
+        for line in &self.usage.estimates {
+            if !line.validate(rates)
+                || total.is_some_and(|a| a != line.reservation.committed_before_microusd)
+            {
+                return false;
+            }
+            if let Some(e) = &line.observed {
+                total = Some(line.reservation.committed_before_microusd + e.estimated_microusd);
+                observed.0 += e.input;
+                observed.1 += e.output;
+                observed.2 += 1;
+            } else if self.pending.as_ref() != Some(&line.effect) {
+                return false;
+            }
+        }
+        if self.pending.is_some() {
+            return true;
+        }
+        observed
+            == (
+                self.usage.input_tokens,
+                self.usage.output_tokens,
+                self.usage.reported_turns,
+            )
+    }
     pub fn public(&self) -> Value {
         let mut usage = json!(self.usage);
         if self.provider != "none" && self.usage.reported_turns == 0 {
@@ -742,6 +784,24 @@ impl Receipt {
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
         if let Some(p) = &self.bedrock {
             result["bedrock"] = json!(p);
+            if p.rates.is_some() {
+                let est = &self.usage.estimates;
+                result["usage"]["estimated_microusd"] = json!(
+                    est.iter()
+                        .filter_map(|e| e.observed.as_ref())
+                        .map(|e| e.estimated_microusd)
+                        .sum::<u64>()
+                );
+                result["usage"]["held_microusd"] = json!(
+                    est.iter()
+                        .filter(|e| e.observed.is_none())
+                        .map(|e| e.reservation.reserved_microusd)
+                        .sum::<u64>()
+                );
+                result["billing"] = json!(
+                    "Operator rates applied to reported tokens. Unknown AWS invoice. Local estimates only."
+                );
+            }
         }
         if let Some(plan) = &self.chatgpt {
             result["chatgpt"] = json!(plan);
@@ -767,10 +827,14 @@ pub enum JournalRecord<R> {
         operation: String,
         revision: String,
         request: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reservation: Option<meter::Reservation>,
     },
     Settled {
         effect: String,
         outcome: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        estimate: Option<meter::Estimate>,
     },
     Revision {
         revision: String,
@@ -935,6 +999,7 @@ fn replay_with(
     let mut guest_attempts = std::collections::BTreeSet::new();
     let mut codex_attempts = 0usize;
     let mut bedrock_attempts = 0usize;
+    let mut lines = vec![];
     let mut chatgpt_attempts = 0usize;
     let mut edits = 0;
     let mut first_revision = None;
@@ -976,6 +1041,7 @@ fn replay_with(
                 revision,
                 operation,
                 request,
+                reservation,
             } if binding.is_some()
                 && current == revision
                 && pending.is_none()
@@ -988,6 +1054,16 @@ fn replay_with(
                 )
                 && effects.insert(effect.clone()) =>
             {
+                if let Some(reservation) = reservation {
+                    if operation != "bedrock" {
+                        return Err(damaged());
+                    }
+                    lines.push(meter::Line {
+                        effect: effect.clone(),
+                        reservation,
+                        observed: None,
+                    });
+                }
                 if operation == "guest" {
                     if !guest_attempts.insert(revision) {
                         return Err(damaged());
@@ -1002,11 +1078,19 @@ fn replay_with(
                 dispatch = Some(Dispatch { operation, request });
                 pending = Some(effect)
             }
-            Record::Settled { effect, outcome }
-                if prepared.is_none()
-                    && pending.as_ref() == Some(&effect)
-                    && !outcome.is_empty() =>
-            {
+            Record::Settled {
+                effect,
+                outcome,
+                estimate,
+            } if prepared.is_none() && pending.as_ref() == Some(&effect) && !outcome.is_empty() => {
+                if let Some(line) = lines.last_mut().filter(|l| l.effect == effect) {
+                    if estimate.is_none() {
+                        return Err(damaged());
+                    }
+                    line.observed = estimate;
+                } else if estimate.is_some() {
+                    return Err(damaged());
+                }
                 dispatch = None;
                 pending = None
             }
@@ -1047,6 +1131,8 @@ fn replay_with(
                             && crate::provider::chatgpt::validate(&plan.profile, &plan.model)
                                 .is_ok()
                     })
+                    && r.usage.estimates == lines
+                    && r.valid_estimates()
                     && bedrock_attempts == usize::from(r.usage.api_key_calls)
                     && (r.provider == "bedrock" || bedrock_attempts == 0)
                     && (r.provider == "bedrock") == r.bedrock.is_some()

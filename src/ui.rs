@@ -649,6 +649,23 @@ impl Ui {
         if !r.patch.is_empty() {
             msg.push_str(&format!("\n  Private   {} patch bytes · checkout untouched\n  Review    bh review {}\n  Revision  {}",r.patch.len(),r.task,r.revision));
         }
+        if let Some(rates) = r.bedrock.as_ref().and_then(|p| p.rates.as_ref()) {
+            let estimates = &r.usage.estimates;
+            let priced = estimates
+                .iter()
+                .filter_map(|line| line.observed.as_ref())
+                .map(|v| v.estimated_microusd)
+                .sum::<u64>();
+            let held = estimates
+                .iter()
+                .filter(|line| line.observed.is_none())
+                .map(|v| v.reservation.reserved_microusd)
+                .sum::<u64>();
+            msg.push_str(&format!(
+                "\n  Estimate  {priced} micro-USD · {held} held · invoice unknown · bh budget {}",
+                rates.budget_id
+            ));
+        }
         if r.pending.is_some() && r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
             msg.push_str(&format!(
                 "\n  Recovery  bh reconcile {} · guest inspection only",
