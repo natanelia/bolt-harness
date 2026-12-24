@@ -34,13 +34,65 @@ impl Approval {
         .collect()
     }
     pub fn add(&mut self, kind: &str, path: &str) -> Result<()> {
+        let directory = matches!(kind, "context" | "scope");
+        if directory {
+            directory_name(path)?;
+        } else {
+            valid_path(path)?;
+            safe_text(path)?;
+            if matches!(kind, "file" | "create") && protected(path) {
+                return Err(Problem::blocked(
+                    "Tests and project controls require a read-only grant.",
+                ));
+            }
+        }
+        let same = match kind {
+            "read" => &self.read,
+            "file" => &self.files,
+            "context" => &self.contexts,
+            "scope" => &self.scopes,
+            "create" => &self.create,
+            _ => return Err(Problem::blocked("Unknown grant.")),
+        };
+        if same.iter().any(|v| v == path) {
+            return Ok(());
+        }
+        if directory {
+            let covers = |root: &str, child: &str| {
+                root == "."
+                    || root == child
+                    || child.strip_prefix(root).is_some_and(|s| s.starts_with('/'))
+            };
+            if self
+                .scopes
+                .iter()
+                .chain(&self.contexts)
+                .any(|other| covers(other, path) || covers(path, other))
+            {
+                return Err(Problem::blocked(
+                    "Directory grants overlap. Use /clear before changing an existing tree grant.",
+                ));
+            }
+            if self.scopes.len() + self.contexts.len() >= 16 {
+                return Err(Problem::blocked(
+                    "Choose at most 16 directories. Use /clear to start again.",
+                ));
+            }
+        } else if self
+            .read
+            .iter()
+            .chain(&self.files)
+            .chain(&self.create)
+            .any(|p| p == path)
+        {
+            return Err(Problem::blocked(
+                "This path already has a different grant. Use /clear before changing it.",
+            ));
+        }
         if self.summary().len() >= 64 {
             return Err(Problem::blocked(
                 "Choose at most 64 grants. Use /clear to start again.",
             ));
-        }
-        if !matches!((kind, path), ("context" | "scope", ".")) {
-            valid_path(path)?;
         }
         let paths = match kind {
             "read" => &mut self.read,
@@ -48,11 +100,9 @@ impl Approval {
             "context" => &mut self.contexts,
             "scope" => &mut self.scopes,
             "create" => &mut self.create,
-            _ => return Err(Problem::blocked("Unknown grant.")),
+            _ => unreachable!(),
         };
-        if !paths.iter().any(|v| v == path) {
-            paths.push(path.to_owned());
-        }
+        paths.push(path.to_owned());
         Ok(())
     }
     pub fn pin_test(&mut self, path: &str) -> Result<()> {
@@ -199,13 +249,22 @@ fn protected(path: &str) -> bool {
     protected_role(path).is_some()
 }
 
+fn directory_name(path: &str) -> Result<()> {
+    if path != "." {
+        // Validate the directory components plus room for a source name.
+        // A directory is not itself required to end in a source extension.
+        valid_path(&format!("{path}/file.py"))?;
+        safe_text(path)?;
+    }
+    Ok(())
+}
+
 pub(super) fn select_dir(root: &Dir, path: &str) -> Result<Dir> {
+    directory_name(path)?;
     let mut selected = root
         .try_clone()
         .map_err(|e| Problem::io("Cannot open source root", e))?;
     if path != "." {
-        valid_path(&format!("{path}/file.py"))?;
-        safe_text(path)?;
         for part in path.split('/') {
             selected = below(&selected, part)?;
         }
@@ -500,4 +559,57 @@ pub(super) fn absent(dir: &Dir, path: &str) -> Result<FileView> {
         id,
         source: String::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn directory_grants_match_path_checks_and_reject_conflicts_before_mutation() {
+        let mut a = Approval::default();
+        for name in [
+            "",
+            "..",
+            "/tmp",
+            "src/../test",
+            "src/",
+            "node_modules",
+            ".git",
+            "private/secrets",
+        ] {
+            assert!(a.add("context", name).is_err(), "{name}");
+        }
+        for name in ["src", "lib/sub folder", "src2"] {
+            a.add("context", name).unwrap();
+            a.add("context", name).unwrap();
+        }
+        for name in [".", "src", "src/sub", "lib"] {
+            assert!(a.add("scope", name).is_err(), "{name}");
+        }
+        assert_eq!(a.summary().len(), 3);
+        assert!(a.readonly());
+        a.add("scope", "project").unwrap();
+        a.add("read", "project/pricing.py").unwrap();
+        assert!(a.add("file", "project/pricing.py").is_err());
+        assert!(a.add("create", "project/pricing.py").is_err());
+        assert!(a.add("file", "project/store.test.ts").is_err());
+        assert_eq!(a.summary().len(), 5);
+    }
+
+    #[test]
+    fn directory_and_file_limits_do_not_prevent_reselecting_an_exact_path() {
+        let mut a = Approval::default();
+        for n in 0..16 {
+            a.add("context", &format!("dir{n}")).unwrap();
+        }
+        assert!(a.add("scope", "another").is_err());
+        for n in 0..48 {
+            a.add("file", &format!("file{n}.ts")).unwrap();
+        }
+        a.add("file", "file0.ts").unwrap();
+        a.add("context", "dir0").unwrap();
+        assert!(a.add("read", "another.py").is_err());
+        assert_eq!(a.summary().len(), 64);
+    }
 }

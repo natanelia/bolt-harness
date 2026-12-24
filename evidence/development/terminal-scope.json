@@ -1,0 +1,211 @@
+{
+  "schema": "bolt.terminal-scope/1",
+  "script": "23f078ae465a94db5153557212d9cbd3056f8c8ee956bb36e638339268dfd628",
+  "inference": false,
+  "binaries": {
+    "candidate": "44c0130d388e629f93cbb5c96721bc4fdb458afb070f75e83781d3c3a93d93aa",
+    "control": "6938113d11e7b397ea3ff4931e53604a99ae85b2de3c450cf6e8030e80dcc1ad"
+  },
+  "cases": [
+    {
+      "grant": "context",
+      "path": "src",
+      "arm": "candidate",
+      "startup": {
+        "selected": true,
+        "first_lookup_us": 5178,
+        "revision_preview": "d96d0cdba96e",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "c21b545955a9b1e339fbc9ffb7834eb96d8ab758d2c73d51b678d86d888c1534"
+      },
+      "interactive": {
+        "selected": true,
+        "first_lookup_us": 8618,
+        "revision_preview": "d96d0cdba96e",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "c21b545955a9b1e339fbc9ffb7834eb96d8ab758d2c73d51b678d86d888c1534"
+      }
+    },
+    {
+      "grant": "context",
+      "path": "src",
+      "arm": "control",
+      "startup": {
+        "selected": true,
+        "first_lookup_us": 9865,
+        "revision_preview": "d96d0cdba96e",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "c21b545955a9b1e339fbc9ffb7834eb96d8ab758d2c73d51b678d86d888c1534"
+      },
+      "interactive": {
+        "selected": false,
+        "first_lookup_us": 4074,
+        "revision_preview": null,
+        "found": false,
+        "viewed": false,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "2bc84462c0507689f6f0007e35c5c79b405d30fa5bb5ee506fc03e4dc6967bfb"
+      }
+    },
+    {
+      "grant": "scope",
+      "path": "src",
+      "arm": "candidate",
+      "startup": {
+        "selected": true,
+        "first_lookup_us": 9808,
+        "revision_preview": "d96d0cdba96e",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "c21b545955a9b1e339fbc9ffb7834eb96d8ab758d2c73d51b678d86d888c1534"
+      },
+      "interactive": {
+        "selected": true,
+        "first_lookup_us": 6297,
+        "revision_preview": "d96d0cdba96e",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "c21b545955a9b1e339fbc9ffb7834eb96d8ab758d2c73d51b678d86d888c1534"
+      }
+    },
+    {
+      "grant": "scope",
+      "path": "src",
+      "arm": "control",
+      "startup": {
+        "selected": true,
+        "first_lookup_us": 6521,
+        "revision_preview": "d96d0cdba96e",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "c21b545955a9b1e339fbc9ffb7834eb96d8ab758d2c73d51b678d86d888c1534"
+      },
+      "interactive": {
+        "selected": false,
+        "first_lookup_us": 10730,
+        "revision_preview": null,
+        "found": false,
+        "viewed": false,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "2bc84462c0507689f6f0007e35c5c79b405d30fa5bb5ee506fc03e4dc6967bfb"
+      }
+    },
+    {
+      "grant": "context",
+      "path": "lib/sub folder",
+      "arm": "candidate",
+      "startup": {
+        "selected": true,
+        "first_lookup_us": 9510,
+        "revision_preview": "cf7c6a3e56ac",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "22dd8029e1c0eecd62e0a5b157307745957bf3b11874c29891e0c8f9329e69d6"
+      },
+      "interactive": {
+        "selected": true,
+        "first_lookup_us": 5651,
+        "revision_preview": "cf7c6a3e56ac",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "22dd8029e1c0eecd62e0a5b157307745957bf3b11874c29891e0c8f9329e69d6"
+      }
+    },
+    {
+      "grant": "context",
+      "path": "lib/sub folder",
+      "arm": "control",
+      "startup": {
+        "selected": true,
+        "first_lookup_us": 4316,
+        "revision_preview": "cf7c6a3e56ac",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "22dd8029e1c0eecd62e0a5b157307745957bf3b11874c29891e0c8f9329e69d6"
+      },
+      "interactive": {
+        "selected": false,
+        "first_lookup_us": 20786,
+        "revision_preview": null,
+        "found": false,
+        "viewed": false,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "2bc84462c0507689f6f0007e35c5c79b405d30fa5bb5ee506fc03e4dc6967bfb"
+      }
+    },
+    {
+      "grant": "scope",
+      "path": "lib/sub folder",
+      "arm": "candidate",
+      "startup": {
+        "selected": true,
+        "first_lookup_us": 9739,
+        "revision_preview": "cf7c6a3e56ac",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "22dd8029e1c0eecd62e0a5b157307745957bf3b11874c29891e0c8f9329e69d6"
+      },
+      "interactive": {
+        "selected": true,
+        "first_lookup_us": 4456,
+        "revision_preview": "cf7c6a3e56ac",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "22dd8029e1c0eecd62e0a5b157307745957bf3b11874c29891e0c8f9329e69d6"
+      }
+    },
+    {
+      "grant": "scope",
+      "path": "lib/sub folder",
+      "arm": "control",
+      "startup": {
+        "selected": true,
+        "first_lookup_us": 2169,
+        "revision_preview": "cf7c6a3e56ac",
+        "found": true,
+        "viewed": true,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "22dd8029e1c0eecd62e0a5b157307745957bf3b11874c29891e0c8f9329e69d6"
+      },
+      "interactive": {
+        "selected": false,
+        "first_lookup_us": 4166,
+        "revision_preview": null,
+        "found": false,
+        "viewed": false,
+        "outside_withheld": true,
+        "invalid_path_refused": true,
+        "transcript_hash": "2bc84462c0507689f6f0007e35c5c79b405d30fa5bb5ee506fc03e4dc6967bfb"
+      }
+    }
+  ]
+}
