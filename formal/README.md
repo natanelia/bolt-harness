@@ -18,6 +18,15 @@ For a second implementation, use an independently obtained official TLA+ tools 1
 python3 check.py --tlc-jar /absolute/path/tla2tools.jar --out report.json
 ```
 
+For bounded parallel checks, pass `--jobs 2` or `--jobs 3`. The default is one and the maximum is four. Each job launches an independent checker with a fresh input directory, one search worker and its own 150-second timeout. Leave space for each process, including runtime and stack overhead beyond the 768 MiB Node or 512 MiB Java heap limit. The driver stops submitting new checks on failure. Only the main thread collects results. A failed check never produces a new success report.
+
+On HotSpot, `--tier1` limits the compiler to its first tier for short TLC processes. It is optional, requires `--tlc-jar` and leaves the Node command unchanged. Test locally with `python3 bench_tlc.py /path/to/tla2tools.jar --model BoltAgent --pairs 6 --out samples.json`. A [six-pair ScanBinding run](../evidence/development/tlc-scan-tuning.json) took 9.07 s median using ordinary HotSpot compilation and 4.69 s capped. The [larger BoltAgent run](../evidence/development/tlc-agent-tuning.json) measured 6.23 s and 3.46 s respectively. Both used OpenJDK 21.0.13, one warmup per variant and random paired order on CPU 3 of a shared x86-64 Linux VM. A separate checker was active during part of the first trial. The raw files include child CPU times and affinity from the development driver. Fresh trials use wall time on all platforms. These small samples support a local option only. A three-job run with the tier cap completed all 84 ScanBinding and SharedPool checker processes in 101.318 seconds and yielded the identical serialized report to the default serial run. The scheduler tests check ordered reporting through one writer, bounded submission and stopping on failure.
+
+```sh
+python3 test_driver.py
+python3 check.py --jobs 3 --tier1 --tlc-jar /path/to/tla2tools.jar --out bounded.json
+```
+
 The earlier [alpha.6 report](../evidence/alpha6/formal.json) includes engine versions, model and configuration digests, finite graph sizes, expected invariant violations and replay results. Neither checker invokes Codex, a project test, Docker or a guest. Each model runs in an isolated temporary directory. The quick run skips deliberately broken models and reachability probes. For a short development run, `python3 check.py --model SignIn --model Direct` checks the ordinary login and direct grant decisions with their negative controls. Repeat `--model` to select more than one. Omit this filter for release evidence.
 
 The [additional two-engine report](../evidence/development/controls.json) covers Quota, ReviewGate and Retention. Both engines must reject each of 23 deliberately changed guards for the named invariant and reach 13 specified witnesses. The models abstract provider replies, locks, storage, source parsing and human decisions. They check finite transition systems. They do not establish implementation equivalence, operating system guarantees or provider invoices.

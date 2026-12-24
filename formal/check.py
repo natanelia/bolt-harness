@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Offline bounded checks and counterexample tests. Each model runs in a fresh directory."""
 import argparse
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
@@ -450,42 +452,104 @@ def run(command, model, text, config, violation=None, trace=None):
     require(size and depth, "Search did not finish.")
     return tuple(int(n.replace(",", "")) for n in [*size.groups(), depth[1]])
 
-def verify(engine, command, model, quick):
+def schedule(cases, jobs):
+    """Each case has a fresh process and directory. Only the caller writes the report."""
+    if jobs == 1:
+        for execute, record in cases:
+            record(execute())
+        return
+    pool = ThreadPoolExecutor(max_workers=jobs)
+    pending = {}
+    cases = iter(cases)
+    exhausted = False
+    try:
+        while True:
+            while not exhausted and len(pending) < jobs:
+                next_case = next(cases, None)
+                if next_case is None:
+                    exhausted = True
+                    break
+                execute, record = next_case
+                pending[pool.submit(execute)] = record
+            if not pending:
+                break
+            completed, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for job in completed:
+                record = pending.pop(job)
+                record(job.result())
+    finally:
+        # Never feed more checks after failure or interrupt. In-flight child
+        # processes still have their own deadline and clean up their directories.
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def result(target, label, message, outcome):
+    target[label] = outcome
+    print(message, flush=True)
+
+
+def verify(engine, command, model, quick, report):
     path = HERE / (model + ".tla")
-    cfg = path.with_suffix(".cfg")
-    text, config = path.read_text(), cfg.read_text()
-    stats = run(command, model, text, config)
-    require(stats == COVERAGE[model], f"Coverage drift in {model}. Got {stats}.")
-    print(f"{engine} · {model} · {stats[1]} states at depth {stats[2]}", flush=True)
-    report = {"model": sha(path), "config": sha(cfg), "generated": stats[0], "states": stats[1],
-              "depth": stats[2], "counterexamples": {}, "witnesses": {}}
+    source, cfg = path.read_bytes(), path.with_suffix(".cfg").read_bytes()
+    text, config = source.decode(), cfg.decode()
+    report.update(model=hashlib.sha256(source).hexdigest(), config=hashlib.sha256(cfg).hexdigest(),
+                  counterexamples={}, witnesses={})
+
+    def baseline(stats):
+        require(stats == COVERAGE[model], f"Coverage drift in {model}. Got {stats}.")
+        report.update(generated=stats[0], states=stats[1], depth=stats[2])
+        print(f"{engine} · {model} · {stats[1]} states at depth {stats[2]}", flush=True)
+
+    yield partial(run, command, model, text, config), baseline
     if quick:
-        return report
+        return
     for label, (site, value, rule) in MUTANTS[model].items():
         require(text.count(site) == 1, f"Ambiguous mutation {label}")
-        report["counterexamples"][label] = run(command, model, text.replace(site, value), config, rule)
-        print(f"  rejected {label} · {rule}", flush=True)
+        yield (partial(run, command, model, text.replace(site, value), config, rule),
+               partial(result, report["counterexamples"], label,
+                       f"{engine} · {model} · rejected {label} · {rule}"))
     for label, state in WITNESSES[model].items():
         probe = "Unreachable" + label
         changed = text.rsplit("====", 1)[0].rstrip("=").rstrip() + f"\n{probe} == ~({state})\n====\n"
-        report["witnesses"][label] = run(command, model, changed, config + f"\nINVARIANT {probe}\n", probe)
-        print(f"  reached {label}", flush=True)
-    return report
+        yield (partial(run, command, model, changed, config + f"\nINVARIANT {probe}\n", probe),
+               partial(result, report["witnesses"], label, f"{engine} · {model} · reached {label}"))
 
-def replay(engine, command, quick):
+
+def replay(engine, command, quick, report):
     text = (HERE / "AgentReplay.tla").read_text()
     config = (HERE / "AgentReplay.cfg").read_text()
     trace = recorded()
-    stats = run(command, "AgentReplay", text, config, trace=trace)
-    print(f"{engine} · replayed {len(SAMPLES)} recorded runs · {stats[1]} states", flush=True)
-    report = dict(files=SAMPLES, generated=stats[0], states=stats[1], depth=stats[2],
-                  projection=hashlib.sha256(trace.encode()).hexdigest())
+
+    def baseline(stats):
+        print(f"{engine} · replayed {len(SAMPLES)} recorded runs · {stats[1]} states", flush=True)
+        report.update(files=SAMPLES, generated=stats[0], states=stats[1], depth=stats[2],
+                      projection=hashlib.sha256(trace.encode()).hexdigest())
+
+    yield partial(run, command, "AgentReplay", text, config, trace=trace), baseline
     if not quick:
         damaged = trace.replace('steps |-> <<"baseline"', 'steps |-> <<"baseline", "baseline"', 1)
-        report["duplicate_baseline"] = run(command, "AgentReplay", text, config, "ValidStep", trace=damaged)
         forged = trace.replace('verdict |-> "verified"', 'verdict |-> "answered"', 1)
-        report["false_verdict"] = run(command, "AgentReplay", text, config, "MatchesRun", trace=forged)
-    return report
+        for label, invariant, changed in [("duplicate_baseline", "ValidStep", damaged),
+                                          ("false_verdict", "MatchesRun", forged)]:
+            require(changed != trace, f"Missing replay mutation {label}")
+            yield (partial(run, command, "AgentReplay", text, config, invariant, changed),
+                   partial(result, report, label, f"{engine} · replay · rejected {label}"))
+
+
+def suite(args, reports):
+    # Check the pinned tool versions before launching any subprocess.
+    for engine, command, version in list(engines(args.tlc_jar)):
+        if args.tier1 and engine == "tlc":
+            command.insert(1, "-XX:TieredStopAtLevel=1")
+        report = reports[engine] = {"version": version, "models": {}}
+        if not args.model or "AgentReplay" in args.model:
+            report["replay"] = {}
+            yield from replay(engine, command, args.quick, report["replay"])
+        for model in COVERAGE:
+            if not args.model or model in args.model:
+                part = report["models"][model] = {}
+                yield from verify(engine, command, model, args.quick, part)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -493,19 +557,19 @@ def main():
     parser.add_argument("--quick", action="store_true", help="Skip counterexamples and coverage witnesses")
     parser.add_argument("--model", action="append", choices=[*COVERAGE, "AgentReplay"],
                         help="Check just this model. Repeat to choose several. Default checks the entire suite.")
+    parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1,
+                        help="Maximum simultaneous checks. Each has an independent heap and timeout.")
+    parser.add_argument("--tier1", action="store_true",
+                        help="For small TLC runs, cap HotSpot at first-tier compilation.")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.tier1 and args.tlc_jar is None:
+        parser.error("--tier1 requires --tlc-jar")
     reports = {}
-    for engine, command, version in engines(args.tlc_jar):
-        report = reports[engine] = {"version": version}
-        if not args.model or "AgentReplay" in args.model:
-            report["replay"] = replay(engine, command, args.quick)
-        report["models"] = {
-            model: verify(engine, command, model, args.quick)
-            for model in COVERAGE if not args.model or model in args.model
-        }
+    schedule(suite(args, reports), args.jobs)
     if args.out:
         args.out.write_text(json.dumps(reports, indent=2, sort_keys=True) + "\n")
+
 
 if __name__ == "__main__":
     main()
