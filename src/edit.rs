@@ -449,6 +449,33 @@ impl Workspace {
     }
 }
 
+pub fn cites_change(refs: &[Value], base: &Files, candidate: &Files) -> bool {
+    refs.iter().any(|r| {
+        r["path"]
+            .as_str()
+            .is_some_and(|path| candidate.get(path) != base.get(path))
+    })
+}
+
+/// Reconstruct every citation from the delivered bytes, even on recovery.
+pub fn valid_refs(refs: &[Value], revision: &str, files: &Files) -> bool {
+    refs.iter().all(|reference| {
+        let check = || {
+            let text = files.get(reference["path"].as_str()?)?;
+            let start = usize::try_from(reference["from"].as_u64()?).ok()?;
+            let end = usize::try_from(reference["to"].as_u64()?).ok()?;
+            let body = text.get(start..end)?;
+            let line = 1 + memchr::memchr_iter(b'\n', text.get(..start)?.as_bytes()).count();
+            Some(
+                reference["revision"] == revision
+                    && reference["line"] == line
+                    && reference["content"] == digest("bolt.span/1", &[body.as_bytes()]),
+            )
+        };
+        check() == Some(true)
+    })
+}
+
 fn bare_lf(text: &str) -> bool {
     text.as_bytes()
         .iter()

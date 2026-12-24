@@ -489,6 +489,9 @@ impl Ui {
         } else if r.intent != "ask" {
             text.push_str("\n  Contract  none · the patch will need independent checks");
         }
+        if r.explain_change {
+            text.push_str("\n  Delivery  retain first passing candidate and require an explanation with citations");
+        }
         text.push_str("\n  Checkout  untouched · no host apply");
         self.event("plan", selection, &text)
     }

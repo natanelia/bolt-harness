@@ -167,6 +167,14 @@ impl Receipt {
             "state":if self.pending.is_some(){"unavailable"}else{"supported"},
             "evidence_refs":self.pending.iter().collect::<Vec<_>>()}),
         )?;
+        if self.explain_change {
+            emit(
+                json!({"id":"explanation","origin":"developer","criterion":"explanation citing the retained change",
+                "scope":self.revision,"inputs":[self.goal_digest,self.revision],"verifier":"citation check and human review",
+                "state":state(if self.trace.first_valid_candidate_us.is_none()||self.answer.is_empty()||self.refs.is_empty(){"open"}else{"supported"}),
+                "evidence_refs":self.refs.iter().map(|v|&v["content"]).collect::<Vec<_>>()}),
+            )?;
+        }
         if self.intent == "ask" {
             emit(
                 json!({"id":"answer","origin":"request","criterion":"answer with inspected references",

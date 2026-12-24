@@ -479,6 +479,8 @@ pub struct Receipt {
     pub parent: Option<Parent>,
     pub goal_digest: String,
     pub intent: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub explain_change: bool,
     pub provider: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chatgpt: Option<ChatGptPlan>,
@@ -538,6 +540,11 @@ impl Receipt {
                 self.started_ms,
             ),
         );
+        let base = if self.explain_change {
+            hash_json("bolt.explain/1", &base)
+        } else {
+            base
+        };
         let base = match &self.chatgpt {
             Some(plan) => hash_json("bolt.chatgpt.plan/1", &(&base, plan)),
             None => base,
@@ -634,6 +641,14 @@ impl Receipt {
             if id != self.revision || self.revision == self.scope.revision {
                 return Err(damaged());
             }
+            if self.status == Status::Verified
+                && self.explain_change
+                && (self.answer.is_empty()
+                    || !edit::cites_change(&self.refs, base, &files)
+                    || !edit::valid_refs(&self.refs, &self.revision, &files))
+            {
+                return Err(damaged());
+            }
             if let Some(f) = &self.frozen
                 && !f.plan.vm()
             {
@@ -680,6 +695,7 @@ impl Receipt {
         if self.status == Status::Answered
             && (self.intent != "ask"
                 || self.refs.is_empty()
+                || !edit::valid_refs(&self.refs, &self.revision, base)
                 || self.answer.is_empty()
                 || !self.patch.is_empty())
         {
@@ -721,7 +737,7 @@ impl Receipt {
             "runner":known_guest.then_some(crate::guest::IMAGE),
             "guest_profile":known_guest.then_some(crate::guest::PROFILE),
             "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
-            "answer":self.answer,"references":self.refs,
+            "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
         if let Some(p) = &self.bedrock {

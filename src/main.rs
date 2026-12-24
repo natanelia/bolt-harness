@@ -97,6 +97,9 @@ struct Task {
 }
 #[derive(Args, Clone)]
 struct Setup {
+    /// Retain the first passing patch and require a cited explanation before delivery.
+    #[arg(long)]
+    explain_change: bool,
     /// Include the first 100 lines (up to 12 KiB) of an already approved file in the first decision.
     #[arg(long, value_name = "PATH")]
     focus: Option<String>,
@@ -131,6 +134,7 @@ impl Setup {
         Request {
             intent,
             goal,
+            explain_change: self.explain_change,
             focus: self.focus,
             base: self.scope.base,
             grant: self.scope.grant,
@@ -269,6 +273,7 @@ fn dispatch(
                 intent: "check",
                 goal: "Check a supplied patch independently".into(),
                 focus: None,
+                explain_change: false,
                 base: scope.base,
                 grant: scope.grant,
                 contract: scope.contract,

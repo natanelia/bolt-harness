@@ -86,6 +86,8 @@ Repeat the original scope, provider and checks. This creates a child task with i
 
 ### Branch or rewind
 
+Add `--explain-change` to `fix` or `run` when the delivery needs an explanation. A passing patch is retained immediately. Further edits stop and the remaining decisions can inspect it and cite a changed file. If the budget expires, a new `--from` continuation must retain that requirement. The explanation remains subject to review. Use `--fork` with a named new goal and its own limits for residual risk.
+
 `bh explain TASK_ID` shows each recorded obligation and its evidence. A file read survives an unrelated private edit. A search over all selected files depends on the entire selection, including when nothing matched. Changed spans expire, and a standalone model sees refreshed handles for unchanged files. Checks always bind the complete private revision. A passing example establishes only that example. The developer decides whether the result addresses the goal. Use `--json` for individual evidence digests and scope.
 
 `bh revisions TASK_ID` lists retained patches. Inspect an earlier diff with `bh revisions TASK_ID --at r1`. Use `--fork TASK_ID --at r1` with a new fix or run to branch at that patch. A fork requires a fresh decision even if the seed passes its old checks. An ordinary `--from` continuation can finish mechanically when the supplied contract settles the original task.

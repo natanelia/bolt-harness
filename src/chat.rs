@@ -240,6 +240,7 @@ impl Session {
                     ));
                 }
                 if op == "ask" {
+                    setup.explain_change = false;
                     setup.scope.test = None;
                     setup.scope.contract = None;
                     setup.scope.from = None;

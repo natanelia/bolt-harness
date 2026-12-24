@@ -108,6 +108,11 @@ impl Store {
                 "Select an eligible coding task with the same provider, profile and model. Use --fork for a new goal on a verified patch.",
             ));
         }
+        if parent.explain_change && !child.explain_change && !fork {
+            return Err(Problem::blocked(
+                "Keep --explain-change on this continuation or explicitly fork a new goal.",
+            ));
+        }
         if parent.scope != child.scope {
             return Err(Problem::stale(
                 "Reconfirm the unchanged project, selected paths and permissions to continue.",

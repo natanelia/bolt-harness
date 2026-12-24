@@ -276,6 +276,13 @@ impl Frozen {
             std::path::absolute(path).map_err(|e| Problem::io("Invalid contract path", e))?;
         let text = source::external(&path, MAX_CONTRACT)?;
         let plan: Contract = crate::wire::parse(text.as_bytes()).map_err(|_| {
+            if let Ok(raw)=crate::wire::parse::<Value>(text.as_bytes())
+                && let Some(cases)=raw["cases"].as_array()
+                && let Some((i,c))=cases.iter().enumerate().find(|(_,c)| c.get("before").is_some() && c.get("after").is_none())
+            {
+                let name=c["name"].as_str().filter(|s|name_ok(s)).unwrap_or("unnamed");
+                return Problem::blocked(format!("What should example {} ({name}) return after the fix? Supply its exact after value in the contract.",i+1));
+            }
             Problem::blocked(
                 "Invalid contract. Use a function or text contract with before and after values.",
             )

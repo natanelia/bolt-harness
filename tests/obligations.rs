@@ -108,3 +108,80 @@ fn no_query_or_unrequested_source_body_is_persisted() {
         assert!(!text.contains("9231684"));
     }
 }
+
+#[test]
+fn a_passing_patch_can_wait_for_a_cited_explanation_without_another_check() {
+    let repo = Repo::new();
+    let args = [FIX, &["--explain-change", "--max-edits", "1"]].concat();
+    let run=repo.run(&args,&[
+        inspect("src/view.ts"),
+        change("r0","s1","Grey","Gray"),
+        json!({"op":"finish","answer":"Missing evidence","refs":[]}),
+        json!({"op":"finish","answer":"The label now uses Gray. The saved value stays 42.","refs":["s2"]})
+    ]);
+    run.expect("verified", 0);
+    let r = run.receipt();
+    assert_eq!(r["usage"]["checks"], 2);
+    assert_eq!(r["usage"]["edits"], 1);
+    assert_eq!(r["usage"]["invalid_actions"], 1);
+    assert_eq!(r["references"][0]["revision"], run.revision());
+    assert!(r["first_eligible_us"].as_u64().unwrap() < r["elapsed_us"].as_u64().unwrap());
+    assert!(
+        run.events
+            .iter()
+            .any(|e| e["pending"] == "explain_change" && e["edits_left"] == 0)
+    );
+    repo.run(&["review", run.task()], &[]).expect("verified", 0);
+}
+
+#[test]
+fn a_budget_stop_retains_the_patch_and_the_explanation_requirement() {
+    let repo = Repo::new();
+    let args = [FIX, &["--explain-change", "--max-decisions", "2"]].concat();
+    let run = repo.run(
+        &args,
+        &[inspect("src/view.ts"), change("r0", "s1", "Grey", "Gray")],
+    );
+    run.expect("exhausted", 3);
+    assert!(run.receipt()["first_eligible_us"].is_number());
+    let next = [FIX, &["--from", run.task()]].concat();
+    repo.run(&next, &[]).expect("blocked", 2);
+    let next = [next, vec!["--explain-change", "--max-edits", "1"]].concat();
+    let resumed = repo.run(&next, &[inspect("src/view.ts"), finish()]);
+    resumed.expect("verified", 0);
+    assert_eq!(run.revision(), resumed.revision());
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn an_attempt_to_mutate_the_retained_candidate_is_denied() {
+    let repo = Repo::new();
+    let run = repo.run(
+        &[FIX, &["--explain-change"]].concat(),
+        &[
+            inspect("src/view.ts"),
+            change("r0", "s1", "Grey", "Gray"),
+            change("r1", "s2", "Gray", "Blue"),
+        ],
+    );
+    run.expect("blocked", 2);
+    assert_eq!(run.receipt()["usage"]["edits"], 1);
+    assert_eq!(run.receipt()["usage"]["checks"], 2);
+    assert!(
+        run.receipt()["after"]["failures"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn a_missing_expectation_identifies_one_example_without_dispatch() {
+    let repo = Repo::new();
+    repo.write("cases.json",r#"{"kind":"text","cases":[{"name":"cart total","path":"src/view.ts","literal":"x","before":1}]}"#);
+    let run = repo.run(FIX, &[]);
+    run.expect("blocked", 2);
+    assert!(run.text.contains("example 1 (cart total)"));
+    assert_eq!(run.events.len(), 1);
+}

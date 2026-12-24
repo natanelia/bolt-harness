@@ -22,6 +22,7 @@ pub struct Request {
     pub intent: &'static str,
     pub goal: String,
     pub focus: Option<String>,
+    pub explain_change: bool,
     pub base: PathBuf,
     pub grant: source::Approval,
     pub contract: Option<PathBuf>,
@@ -106,7 +107,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
             None=>"none"
         },
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
-        "host_apply":false,"checker":r.checker,"parent":r.parent,
+        "host_apply":false,"explain_change":r.explain_change,"checker":r.checker,"parent":r.parent,
         "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)});
     if let Some(plan) = &r.bedrock {
         preview["bedrock"] = json!(plan);
@@ -136,6 +137,11 @@ pub fn run(
     if (req.from.is_some() || req.fork.is_some()) && !matches!(req.intent, "fix" | "run") {
         return Err(Problem::blocked(
             "Use --from or --fork only for a private fix or run.",
+        ));
+    }
+    if req.explain_change && (req.intent == "ask" || req.contract.is_none() && req.test.is_none()) {
+        return Err(Problem::blocked(
+            "--explain-change needs a fix or run with a frozen contract or test.",
         ));
     }
     if req.intent == "ask" {
@@ -254,6 +260,7 @@ pub fn run(
             None => digest("bolt.goal/1", &[req.goal.as_bytes()]),
         },
         intent: req.intent.into(),
+        explain_change: req.explain_change,
         provider: req.provider.map(Route::name).unwrap_or("none").into(),
         bedrock,
         chatgpt: if matches!(req.provider, Some(Route::ChatGpt)) {
@@ -518,8 +525,19 @@ impl Agent<'_> {
                 "Required baseline and candidate evidence is incomplete.",
             ));
         }
-        self.r.trace.first_valid_candidate_us = Some(self.clock.elapsed());
-        self.r.status = Status::Verified;
+        self.r
+            .trace
+            .first_valid_candidate_us
+            .get_or_insert_with(|| self.clock.elapsed());
+        if self.r.explain_change && self.r.answer.is_empty() {
+            self.ui.progress(
+                "retained",
+                json!({"revision":self.r.revision,"pending":"cited explanation"}),
+                "Passing patch retained. Only inspection and a cited explanation remain.",
+            )?;
+        } else {
+            self.r.status = Status::Verified;
+        }
         Ok(())
     }
 
@@ -649,16 +667,19 @@ impl Agent<'_> {
                         "The restored check disagrees with its prior observation. Investigate before retrying.",
                     ));
                 }
-                if grade.failures.is_empty() && origin.branch.is_none() {
+                if grade.failures.is_empty() && (origin.branch.is_none() || self.r.explain_change) {
                     if origin.status == Status::Failed {
                         return Err(Problem::blocked(
                             "The same candidate now passes a check it previously failed. Investigate inconsistent evidence.",
                         ));
                     }
-                    return self.accept();
+                    self.accept()?;
+                    if !self.explaining() {
+                        return Ok(());
+                    }
                 }
             }
-            if self.r.usage.edits >= self.r.limits.max_changes {
+            if self.r.usage.edits >= self.r.limits.max_changes && !self.explaining() {
                 return Err(Problem::exhausted(
                     "The restored revision consumed the edit allowance.",
                 ));
@@ -730,6 +751,9 @@ impl Agent<'_> {
             )),
         }
     }
+    fn explaining(&self) -> bool {
+        self.r.explain_change && self.r.trace.first_valid_candidate_us.is_some()
+    }
     fn context(&mut self, goal: &str) -> Result<Value> {
         let mut context = json!({
             "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":self.r.scope.paths(),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
@@ -737,6 +761,15 @@ impl Agent<'_> {
             "remaining_edits":self.r.limits.max_changes-self.r.usage.edits,
             "checks":self.describe("checks")?,
         });
+        if self.r.explain_change {
+            context["explain_change"] = json!(true);
+            if self.explaining() {
+                context["remaining_edits"] = json!(0);
+                context["pending"] = json!(
+                    "Patch retained. Explain the change, citing a current changed file with finish. Further edits are prohibited."
+                );
+            }
+        }
         loop {
             context["recent"] = json!(self.recent.iter().map(|(_, v)| v).collect::<Vec<_>>());
             if serde_json::to_vec(&context).unwrap().len() <= 54 * 1024 {
@@ -763,9 +796,14 @@ impl Agent<'_> {
         let alias = self.workspace.alias();
         match driver {
             Driver::Session(session) => {
-                let msg = json!({"turn":turn,"base":alias,"revision":self.r.revision,
+                let mut msg = json!({"turn":turn,"base":alias,"revision":self.r.revision,
                     "decisions_left":self.r.limits.max_model_calls-turn+1,"edits_left":self.r.limits.max_changes-self.r.usage.edits,
                     "allowed":if self.r.intent=="ask"{vec!["inspect","discover","finish"]}else{vec!["inspect","discover","change","run","finish"]}});
+                if self.explaining() {
+                    msg["allowed"] = json!(["inspect", "discover", "run", "finish"]);
+                    msg["edits_left"] = json!(0);
+                    msg["pending"] = json!("explain_change");
+                }
                 self.ui.event(
                     "decision_required",
                     msg,
@@ -1047,6 +1085,9 @@ impl Agent<'_> {
                     json!({"check":grade,"source":"current task observation","new_guest":false}),
                 )))
             }
+            Action::Change { .. } if self.explaining()=>Err(Problem::blocked(
+                "The first eligible patch is retained. Explain it with current references. Use a separate fork to explore a different fix."
+            )),
             Action::Change { base, edits } => {
                 if self.r.usage.edits >= self.r.limits.max_changes {
                     return Err(Problem::exhausted("Edit allowance exhausted."));
@@ -1069,7 +1110,9 @@ impl Agent<'_> {
                     match self.check(false) {
                         Ok(grade) if grade.failures.is_empty() => {
                             self.accept()?;
-                            return Ok(None);
+                            if !self.explaining() { return Ok(None); }
+                            value["check"]=json!(grade);
+                            value["pending"]=json!("explain_change");
                         }
                         Ok(grade) => value["check"] = json!(grade),
                         Err(p) if p.status == Status::Partial => {
@@ -1077,7 +1120,7 @@ impl Agent<'_> {
                         }
                         Err(p) => return Err(p),
                     }
-                    if self.r.usage.edits == self.r.limits.max_changes {
+                    if self.r.usage.edits == self.r.limits.max_changes && !self.explaining() {
                         return Err(Problem::exhausted(
                             "Last edit failed the required check. No more edits allowed.",
                         ));
@@ -1101,10 +1144,15 @@ impl Agent<'_> {
                 if readonly && refs.is_empty() {
                     return Err(Problem::partial("Cite a current inspected span in refs."));
                 }
+                if self.explaining() && !crate::edit::cites_change(&refs,&self.workspace.original,&self.workspace.files) {
+                    return Err(Problem::partial("Cite a current inspected span from a changed file to explain the retained patch."));
+                }
                 self.r.answer = answer;
                 self.r.refs = refs;
                 if readonly {
                     self.r.status = Status::Answered;
+                } else if self.explaining() {
+                    self.accept()?;
                 } else {
                     self.r.issue(Problem::partial(
                         "The model stopped without a complete accepted contract.",
