@@ -18,12 +18,17 @@ For a second implementation, use an independently obtained official TLA+ tools 1
 python3 check.py --tlc-jar /absolute/path/tla2tools.jar --out report.json
 ```
 
-The checked-in [report](../evidence/alpha6/formal.json) includes engine versions, model and configuration digests, finite graph sizes, expected invariant violations and replay results. Neither checker invokes Codex, a project test, Docker or a guest. Each model runs in an isolated temporary directory. The quick run skips deliberately broken models and reachability probes. For a short development run, `python3 check.py --model SignIn --model Direct` checks the ordinary login and direct grant decisions with their negative controls. Repeat `--model` to select more than one. Omit this filter for release evidence.
+The earlier [alpha.6 report](../evidence/alpha6/formal.json) includes engine versions, model and configuration digests, finite graph sizes, expected invariant violations and replay results. Neither checker invokes Codex, a project test, Docker or a guest. Each model runs in an isolated temporary directory. The quick run skips deliberately broken models and reachability probes. For a short development run, `python3 check.py --model SignIn --model Direct` checks the ordinary login and direct grant decisions with their negative controls. Repeat `--model` to select more than one. Omit this filter for release evidence.
+
+The [additional two-engine report](../evidence/development/controls.json) covers Quota, ReviewGate and Retention. Both engines must reject each of 23 deliberately changed guards for the named invariant and reach 13 specified witnesses. The models abstract provider replies, locks, storage, source parsing and human decisions. They check finite transition systems. They do not establish implementation equivalence, operating system guarantees or provider invoices.
 
 ## What the models check
 
 | Model | State and decisions | Bounds |
 | --- | --- | --- |
+| [Quota](Quota.tla) | Reserve before dispatch, charge once, keep ambiguous costs outstanding and require fresh authority. | Two sequential holders and a three-unit planning ceiling. 66 states at depth 17. |
+| [ReviewGate](ReviewGate.tla) | Bind a preview to the complete import set and policy, reproduce the baseline and withhold mismatched or incomplete deliveries. | One operation, seven approval conditions and five check outcomes. 46 states at depth 7. |
+| [Retention](Retention.tla) | Preview-bound maintenance, reader exclusion and branch or recovery holds. Revoke before removing proposals. | Three ages, seven change classes, one reader, interrupted redaction and revocation. 213 states at depth 6. |
 | [BoltAgent](BoltAgent.tla) | Investigation, private edits and independent verification. Covers an intent before dispatch, a pending or unknown response, stale sources, revocation, exhausted allowances, failed checks, fresh handles and a durable delivery step. | One serial task with at most five decisions and two candidate revisions. 5,616 distinct states at depth 27. |
 | [PrivateFork](PrivateFork.tla) | Starting a new task from inert bytes. Checks authorization, checks re-established on the new task, budget charged for import, no revived handles, no acceptance of a previously failing revision on a green rerun. | Five parent states, five grant and input conditions, one or two edits. 322 distinct states at depth 10. |
 | [CleanBoot](CleanBoot.tla) | Fresh VM identities for both checks, immutable input-free startup, complete frames, entropy refresh and a final scope comparison. A same-size byte edit counts as a change. | Two instances, three image states, four frame states and one possible source or authority change. 227 distinct states at depth 12. |

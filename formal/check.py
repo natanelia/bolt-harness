@@ -18,11 +18,41 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
             "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
             "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
-            "Direct": (196, 111, 9)}
+            "Direct": (196, 111, 9), "Quota": (83, 66, 17),
+            "ReviewGate": (82, 46, 7), "Retention": (403, 213, 6)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Quota": {
+        "omit_peak": ("a.spent + Peak <= Limit", "a.spent <= Limit", "Within"),
+        "no_intent_barrier": ("!.pending = TRUE", "!.pending = FALSE", "Durable"),
+        "stale_account": ('IF ok THEN "send"', 'IF TRUE THEN "send"', "Fresh"),
+        "lose_reservation": ("!.lost = TRUE", "!.lost = TRUE, !.reserved = 0", "LostHeld"),
+        "restart_retry": (r"~a.pending /\ Fits(a)", "Fits(a)", "NoRepeat"),
+        "unreported_cost": ("!.spent = q.charged", "!.spent = q.spent", "SettledOnce"),
+        "deliver_after_crash": ("!.delivered = ~crash", "!.delivered = TRUE", "Deliverable"),
+    },
+    "ReviewGate": {
+        "unsupported_matcher": ('!.token = g.operation = "known"', '!.token = TRUE', "Supported"),
+        "ignore_new_site": ('Same(c) == c = "none"', r'Same(c) == c \in {"none","newSite"}', "CurrentApproval"),
+        "ignore_policy": ('Same(c) == c = "none"', r'Same(c) == c \in {"none","policy"}', "CurrentApproval"),
+        "startup_as_evidence": ('IF b = "reproduced"', r'IF b \in {"reproduced","startup"}', "Reproduction"),
+        "install_wrong_revision": ("!.imported = same", "!.imported = TRUE", "OnlyExact"),
+        "accept_missing_regression": ('Complete(c) == c = "pass"', r'Complete(c) == c \in {"pass","missing"}', "Required"),
+        "ignore_stale_result": (r"!.verified = fresh /\ ~pending", "!.verified = ~pending", "CurrentResult"),
+        "unsettled_delivery": (r"fresh /\ ~pending /\ saved", r"fresh /\ saved", "AllSettled"),
+        "skip_final_sync": (r"~pending /\ saved", "~pending", "Persisted"),
+    },
+    "Retention": {
+        "no_consent": (r"lease /\ consent /\ Safe(change)", r"lease /\ Safe(change)", "Permitted"),
+        "no_lease": (r"lease /\ consent /\ Safe(change)", r"consent /\ Safe(change)", "Quiescent"),
+        "delete_parent": ('Safe(c) == c = "none"',r'Safe(c) == c \in {"none","child"}', "Hold"),
+        "delete_pending": ('Safe(c) == c = "none"',r'Safe(c) == c \in {"none","unresolved"}', "Hold"),
+        "skip_replacement_sync": (r'IF h.action = "purge" \/ sync THEN', 'IF TRUE THEN', "NoLoss"),
+        "leave_derivative": ("!.derived = FALSE", "!.derived = TRUE", "NoOrphan"),
+        "forget_lost": ("!.derived = crash,\n              !.usable = FALSE", "!.derived = crash,\n              !.usable = crash", "Revocation"),
+    },
     "Direct": {
         "wrong_client": ('Bound(c) == c = "issued"', 'Bound(c) == c \\in {"issued","wrongClient"}', "Registration"),
         "missing_issued": (r'(d.prior /\ c = "retained")','(c = "retained")',"Registration"),
@@ -129,6 +159,25 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Quota": {
+        "TwoCharged": r'q.pc = "done" /\ q.sends = 2 /\ q.spent = 3',
+        "LostResponse": r'q.pc = "done" /\ q.lost /\ q.sends = 1 /\ q.settled = 0',
+        "HeldBeforeSend": r'q.pc = "done" /\ q.lost /\ q.sends = 0 /\ q.reserved = 2',
+        "Stranded": r'q.stranded /\ q.settled = 1',
+    },
+    "ReviewGate": {
+        "Delivered": r'g.pc = "done" /\ g.verified',
+        "NewSite": r'g.token /\ g.delta = "newSite" /\ ~g.imported',
+        "Skipped": r'g.pc = "done" /\ g.group = "skip" /\ ~g.eligible',
+        "Unresolved": r'g.eligible /\ g.durable /\ g.unresolved /\ ~g.verified',
+    },
+    "Retention": {
+        "ProtectedParent": r'h.pc = "done" /\ h.approved /\ h.exclusive /\ h.change = "child" /\ h.journal',
+        "Reduced": r'h.summary /\ ~h.journal /\ ~h.derived',
+        "TwoCopies": r'h.pc = "done" /\ h.summary /\ h.journal',
+        "Revoked": r'h.revoked /\ h.derived /\ ~h.usable',
+        "Purged": r'~h.journal /\ ~h.summary /\ h.forget',
+    },
     "Direct": {
         "Initial": r'~d.prior /\ d.callback = "issued" /\ d.sends = 1',
         "Returning": r'd.prior /\ d.callback = "retained" /\ d.sends = 1',
