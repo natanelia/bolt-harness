@@ -21,11 +21,43 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "Direct": (196, 111, 9), "Quota": (83, 66, 17),
             "ReviewGate": (82, 46, 7), "Retention": (403, 213, 6),
             "Launcher": (212, 128, 12), "Acknowledgement": (967, 681, 7),
-            "Guidance": (447, 273, 10)}
+            "Guidance": (447, 273, 10), "Cleanup": (142, 79, 8),
+            "Inverse": (145, 82, 12)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Cleanup": {
+        "active": ('Safe(t) == t \\in {"unused","stopped"}', 'Safe(t) == t \\in {"unused","stopped","active"}', "Identity"),
+        "past_grant": ('ok == approval = "exact"', r'ok == approval \in {"exact","oldInvocation"}', "Explicit"),
+        "absent_without_intent": (r'resume == c.intent /\ target', "resume == target", "Durable"),
+        "failed_reservation": (r'IF c.intent \/ durable THEN', 'IF TRUE THEN', "Durable"),
+        "restarted": ('ok == change = "none"', r'ok == change \in {"none","restart"}', "Fresh"),
+        "changed_engine": ('ok == change = "none"', r'ok == change \in {"none","newEngine"}', "Fresh"),
+        "revocation": ('ok == change = "none"', r'ok == change \in {"none","revoked"}', "Fresh"),
+        "lost_ack": ('IF reply = "matching"', r'IF reply \in {"matching","lost"}', "Acknowledged"),
+        "id_only": ('IF proof = "absent"', r'IF proof \in {"absent","labelPresent"}', "Absent"),
+        "label_only": ('IF proof = "absent"', r'IF proof \in {"absent","idPresent"}', "Absent"),
+        "wrong_daemon": ('IF proof = "absent"', r'IF proof \in {"absent","newEngine"}', "Absent"),
+        "lost_proof": ('!.resolved = saved', '!.resolved = TRUE', "Persisted"),
+        "green_after_cleanup": ('!.resolved = saved', '!.resolved = saved, !.verified = saved', "NoUpgrade"),
+    },
+    "Inverse": {
+        "unverified": ('IF basis = "verified"', r'IF basis \in {"verified","partial"}', "Current"),
+        "expired": ('IF basis = "verified"', r'IF basis \in {"verified","expired"}', "Current"),
+        "wrong_postimage": ('IF src = Expected(u.mode)', 'IF src = "base"', "Bound"),
+        "new_neighbor": ('IF src = Expected(u.mode)', r'IF src \in {Expected(u.mode),"neighbor"}', "Bound"),
+        "ignore_mode": ('IF src = Expected(u.mode)', r'IF src \in {Expected(u.mode),"mode"}', "Bound"),
+        "lose_forward": (r'IF forward /\ reverse THEN', 'IF reverse THEN', "RoundTrip"),
+        "lose_inverse": (r'IF forward /\ reverse THEN', 'IF forward THEN', "RoundTrip"),
+        "inside_checkout": ('IF check = "same"', r'IF check \in {"same","inside"}', "Outside"),
+        "early_seal": ('count = Size(u.mode)', 'count = Size(u.mode) - 1', "Complete"),
+        "ignore_corruption": ('!.sealed = barrier = "same"', r'!.sealed = barrier \in {"same","corrupt"}', "Confirmed"),
+        "stale_identity": ('!.sealed = barrier = "same"', r'!.sealed = barrier \in {"same","stale"}', "Confirmed"),
+        "revoked": ('!.sealed = barrier = "same"', r'!.sealed = barrier \in {"same","policy"}', "Confirmed"),
+        "write_checkout": ('!.parts = count', '!.parts = count, !.writes = 1', "Inert"),
+        "test_free_green": ('!.parts = count', '!.parts = count, !.verified = TRUE', "Inert"),
+    },
     "Acknowledgement": {
         "release_tail": (r"known == a.eof /\ (confirmed", r"known == TRUE /\ (confirmed", "TailRequired"),
         "orphan": ('{"direct","update"} /\\ a.ack', '{"direct","update","orphan"} /\\ a.ack', "ItemOrder"),
@@ -188,6 +220,20 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Cleanup": {
+        "Unused": r'c.resolved /\ c.target = "unused"',
+        "Stopped": r'c.resolved /\ c.target = "stopped"',
+        "ResumeAbsence": r'c.resolved /\ c.target = "absent" /\ ~c.sent',
+        "Lost": r'c.pc = "done" /\ c.reply = "lost" /\ c.intent /\ ~c.resolved',
+        "ChangedEngine": r'c.pc = "done" /\ c.change = "newEngine" /\ c.intent /\ ~c.sent',
+    },
+    "Inverse": {
+        "Pair": r'u.mode = "pair" /\ u.sealed',
+        "Postimage": r'u.mode = "undo" /\ u.sealed',
+        "Interrupted": r'u.pc = "done" /\ u.parts = 2 /\ ~u.sealed',
+        "Refused": r'u.pc = "done" /\ u.source = "unexpectedCreation" /\ u.parts = 0',
+        "Revoked": r'u.pc = "done" /\ u.parts = 6 /\ u.barrier = "policy" /\ ~u.sealed',
+    },
     "Acknowledgement": {
         "Released": r'a.pc = "done" /\ a.action /\ a.accounted',
         "ChargeWithoutAction": r'a.pc = "done" /\ a.accounted /\ ~a.valid /\ ~a.action',

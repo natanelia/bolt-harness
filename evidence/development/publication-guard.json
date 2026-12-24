@@ -1,0 +1,352 @@
+{
+  "tla-ts": {
+    "models": {
+      "Cleanup": {
+        "config": "7c76c511e938c4a836bebdb8f07261d8fae3fb7bd469a0abd5f0430bcbec134f",
+        "counterexamples": {
+          "absent_without_intent": {
+            "steps": 2,
+            "violated": "Durable"
+          },
+          "active": {
+            "steps": 6,
+            "violated": "Identity"
+          },
+          "changed_engine": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "failed_reservation": {
+            "steps": 6,
+            "violated": "Durable"
+          },
+          "green_after_cleanup": {
+            "steps": 4,
+            "violated": "NoUpgrade"
+          },
+          "id_only": {
+            "steps": 4,
+            "violated": "Absent"
+          },
+          "label_only": {
+            "steps": 4,
+            "violated": "Absent"
+          },
+          "lost_ack": {
+            "steps": 6,
+            "violated": "Acknowledged"
+          },
+          "lost_proof": {
+            "steps": 4,
+            "violated": "Persisted"
+          },
+          "past_grant": {
+            "steps": 6,
+            "violated": "Explicit"
+          },
+          "restarted": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "revocation": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "wrong_daemon": {
+            "steps": 4,
+            "violated": "Absent"
+          }
+        },
+        "depth": 8,
+        "generated": 142,
+        "model": "248915a9c2a1ecf6f806d22067896b036c1950d40dd87e7f52766b71f74668fd",
+        "states": 79,
+        "witnesses": {
+          "ChangedEngine": {
+            "steps": 5,
+            "violated": "UnreachableChangedEngine"
+          },
+          "Lost": {
+            "steps": 6,
+            "violated": "UnreachableLost"
+          },
+          "ResumeAbsence": {
+            "steps": 4,
+            "violated": "UnreachableResumeAbsence"
+          },
+          "Stopped": {
+            "steps": 8,
+            "violated": "UnreachableStopped"
+          },
+          "Unused": {
+            "steps": 8,
+            "violated": "UnreachableUnused"
+          }
+        }
+      },
+      "Inverse": {
+        "config": "52091833a866ea45926a70425cb79785edee754dba82bf64ea264c532f3173cd",
+        "counterexamples": {
+          "early_seal": {
+            "steps": 8,
+            "violated": "Complete"
+          },
+          "expired": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "ignore_corruption": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "ignore_mode": {
+            "steps": 6,
+            "violated": "Bound"
+          },
+          "inside_checkout": {
+            "steps": 6,
+            "violated": "Outside"
+          },
+          "lose_forward": {
+            "steps": 6,
+            "violated": "RoundTrip"
+          },
+          "lose_inverse": {
+            "steps": 6,
+            "violated": "RoundTrip"
+          },
+          "new_neighbor": {
+            "steps": 6,
+            "violated": "Bound"
+          },
+          "revoked": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "stale_identity": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "test_free_green": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "unverified": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "write_checkout": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "wrong_postimage": {
+            "steps": 6,
+            "violated": "Bound"
+          }
+        },
+        "depth": 12,
+        "generated": 145,
+        "model": "239c691be2626f9bee9ae1460cb9668b6ecf4d61905ab37801818052387f5740",
+        "states": 82,
+        "witnesses": {
+          "Interrupted": {
+            "steps": 8,
+            "violated": "UnreachableInterrupted"
+          },
+          "Pair": {
+            "steps": 12,
+            "violated": "UnreachablePair"
+          },
+          "Postimage": {
+            "steps": 9,
+            "violated": "UnreachablePostimage"
+          },
+          "Refused": {
+            "steps": 3,
+            "violated": "UnreachableRefused"
+          },
+          "Revoked": {
+            "steps": 12,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "Cleanup": {
+        "config": "7c76c511e938c4a836bebdb8f07261d8fae3fb7bd469a0abd5f0430bcbec134f",
+        "counterexamples": {
+          "absent_without_intent": {
+            "steps": 2,
+            "violated": "Durable"
+          },
+          "active": {
+            "steps": 6,
+            "violated": "Identity"
+          },
+          "changed_engine": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "failed_reservation": {
+            "steps": 6,
+            "violated": "Durable"
+          },
+          "green_after_cleanup": {
+            "steps": 4,
+            "violated": "NoUpgrade"
+          },
+          "id_only": {
+            "steps": 4,
+            "violated": "Absent"
+          },
+          "label_only": {
+            "steps": 4,
+            "violated": "Absent"
+          },
+          "lost_ack": {
+            "steps": 6,
+            "violated": "Acknowledged"
+          },
+          "lost_proof": {
+            "steps": 4,
+            "violated": "Persisted"
+          },
+          "past_grant": {
+            "steps": 6,
+            "violated": "Explicit"
+          },
+          "restarted": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "revocation": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "wrong_daemon": {
+            "steps": 4,
+            "violated": "Absent"
+          }
+        },
+        "depth": 8,
+        "generated": 142,
+        "model": "248915a9c2a1ecf6f806d22067896b036c1950d40dd87e7f52766b71f74668fd",
+        "states": 79,
+        "witnesses": {
+          "ChangedEngine": {
+            "steps": 5,
+            "violated": "UnreachableChangedEngine"
+          },
+          "Lost": {
+            "steps": 6,
+            "violated": "UnreachableLost"
+          },
+          "ResumeAbsence": {
+            "steps": 4,
+            "violated": "UnreachableResumeAbsence"
+          },
+          "Stopped": {
+            "steps": 8,
+            "violated": "UnreachableStopped"
+          },
+          "Unused": {
+            "steps": 8,
+            "violated": "UnreachableUnused"
+          }
+        }
+      },
+      "Inverse": {
+        "config": "52091833a866ea45926a70425cb79785edee754dba82bf64ea264c532f3173cd",
+        "counterexamples": {
+          "early_seal": {
+            "steps": 8,
+            "violated": "Complete"
+          },
+          "expired": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "ignore_corruption": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "ignore_mode": {
+            "steps": 6,
+            "violated": "Bound"
+          },
+          "inside_checkout": {
+            "steps": 6,
+            "violated": "Outside"
+          },
+          "lose_forward": {
+            "steps": 6,
+            "violated": "RoundTrip"
+          },
+          "lose_inverse": {
+            "steps": 6,
+            "violated": "RoundTrip"
+          },
+          "new_neighbor": {
+            "steps": 6,
+            "violated": "Bound"
+          },
+          "revoked": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "stale_identity": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "test_free_green": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "unverified": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "write_checkout": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "wrong_postimage": {
+            "steps": 6,
+            "violated": "Bound"
+          }
+        },
+        "depth": 12,
+        "generated": 145,
+        "model": "239c691be2626f9bee9ae1460cb9668b6ecf4d61905ab37801818052387f5740",
+        "states": 82,
+        "witnesses": {
+          "Interrupted": {
+            "steps": 8,
+            "violated": "UnreachableInterrupted"
+          },
+          "Pair": {
+            "steps": 12,
+            "violated": "UnreachablePair"
+          },
+          "Postimage": {
+            "steps": 9,
+            "violated": "UnreachablePostimage"
+          },
+          "Refused": {
+            "steps": 3,
+            "violated": "UnreachableRefused"
+          },
+          "Revoked": {
+            "steps": 12,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
