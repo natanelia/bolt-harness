@@ -185,3 +185,95 @@ fn multibyte_page_splits_preserve_offsets_and_withhold_incomplete_input() {
         }
     }
 }
+
+#[test]
+fn continued_pages_bind_to_the_entire_live_file_and_its_identity() {
+    let repo = Repo::new();
+    let source = format!("ab中🔍first\nNEVER_RELEASE\n{}", " ".repeat(90_000));
+    repo.write("page.py", &source);
+    let first = repo.run(&["read", "page.py", "--bytes", "6"], &[]);
+    let old = page(&first)["revision"].as_str().unwrap();
+    assert_eq!(page(&first)["page"]["text"], "ab中");
+    let next = page(&first)["page"]["next_offset"].to_string();
+    let read = |version: &str| {
+        repo.run(
+            &[
+                "read",
+                "page.py",
+                "--offset",
+                &next,
+                "--bytes",
+                "32",
+                "--expected-revision",
+                version,
+            ],
+            &[],
+        )
+    };
+    let search = || {
+        repo.run(
+            &[
+                "search",
+                "--read",
+                "page.py",
+                "first",
+                "--expected-revision",
+                old,
+            ],
+            &[],
+        )
+    };
+    let second = read(old);
+    assert!(
+        page(&second)["page"]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("🔍first")
+    );
+    assert_eq!(page(&search())["revision"], old);
+    for bad in [&old[..12], &"g".repeat(64), &"A".repeat(64)] {
+        read(bad).expect("blocked", 2);
+    }
+    // A changed byte outside both excerpts invalidates the selection.
+    repo.write("page.py", format!("{}x", &source[..source.len() - 1]));
+    for stale in [read(old), search()] {
+        stale.expect("stale", 5);
+        assert!(stale.last().get("result").is_none());
+        assert!(!stale.text.contains("NEVER_RELEASE"));
+    }
+    // Keep the original inode allocated while installing identical bytes.
+    std::fs::rename(repo.work.join("page.py"), repo.work.join("previous.py")).unwrap();
+    repo.write("page.py", &source);
+    read(old).expect("stale", 5);
+    assert!(!repo.state.exists());
+}
+
+#[test]
+fn repeated_search_binds_absence_to_directory_membership() {
+    let repo = Repo::new();
+    let first = repo.run(&["search", "--context", "src", "missing"], &[]);
+    let old = page(&first)["revision"].as_str().unwrap();
+    let again = || {
+        repo.run(
+            &[
+                "search",
+                "--context",
+                "src",
+                "saved",
+                "missing",
+                "--expected-revision",
+                old,
+            ],
+            &[],
+        )
+    };
+    assert_eq!(page(&again())["results"][1]["matches"], 0);
+    repo.run(&["read", "src/view.ts", "--expected-revision", old], &[])
+        .expect("stale", 5);
+    repo.write("src/other.ts", "// missing NEVER_RELEASE\n");
+    let stale = again();
+    stale.expect("stale", 5);
+    assert!(stale.last().get("result").is_none());
+    assert!(!stale.text.contains("NEVER_RELEASE"));
+    assert!(!repo.state.exists());
+}

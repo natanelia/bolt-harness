@@ -34,6 +34,9 @@ pub struct Search {
     /// Search one exact regular source file.
     #[arg(long)]
     read: Option<String>,
+    /// Require the full rechecked selection revision from an earlier search or read.
+    #[arg(long)]
+    expected_revision: Option<String>,
 }
 
 #[derive(Args)]
@@ -51,6 +54,9 @@ pub struct ReadPage {
     /// Maximum bytes. A page ends on a character boundary.
     #[arg(long,default_value_t=12288,value_parser=clap::value_parser!(u32).range(4..=32768))]
     bytes: u32,
+    /// Require the full rechecked file revision from an earlier read or single-file search.
+    #[arg(long)]
+    expected_revision: Option<String>,
 }
 
 struct Pattern<'a> {
@@ -368,13 +374,30 @@ impl Scan<'_> {
         Ok(hex::encode(self.tree.finalize_reset()))
     }
 
-    fn run(&mut self, base: &Path, path: &str, folder: bool, ui: &mut Ui) -> Result<Status> {
+    fn run(
+        &mut self,
+        base: &Path,
+        path: &str,
+        folder: bool,
+        expected: Option<&str>,
+        ui: &mut Ui,
+    ) -> Result<Status> {
+        if expected.is_some_and(|id| !crate::problem::valid_hex(id, 64)) {
+            return Err(Problem::blocked(
+                "Use the full 64-character lowercase scan revision.",
+            ));
+        }
         self.clock.admit_controller(false)?;
         self.clock
             .limits
             .permit(Some(base), &[crate::policy::Right::Read])?;
         safe_text(path)?;
         let first = self.pass(base, path, folder)?;
+        if expected.is_some_and(|id| id != first) {
+            return Err(Problem::stale(
+                "The selected source no longer matches the requested revision. Start a fresh read or search.",
+            ));
+        }
         if self.files == 0 {
             return Err(Problem::blocked("No selected source files."));
         }
@@ -480,7 +503,13 @@ impl Search {
             .context
             .or(self.read)
             .ok_or_else(|| Problem::blocked("Specify --context or --read."))?;
-        scanner(clock, &self.queries, None)?.run(&self.base, &path, directory, ui)
+        scanner(clock, &self.queries, None)?.run(
+            &self.base,
+            &path,
+            directory,
+            self.expected_revision.as_deref(),
+            ui,
+        )
     }
 }
 impl ReadPage {
@@ -492,7 +521,13 @@ impl ReadPage {
             text: String::new(),
             found: false,
         };
-        scanner(clock, &[], Some(output))?.run(&self.base, &self.path, false, ui)
+        scanner(clock, &[], Some(output))?.run(
+            &self.base,
+            &self.path,
+            false,
+            self.expected_revision.as_deref(),
+            ui,
+        )
     }
 }
 
@@ -517,7 +552,8 @@ pub fn chat(
     if find {
         let queries = vec![arg.to_owned()];
         return Some(
-            scanner(clock, &queries, None).and_then(|mut scan| scan.run(base, path, folder, ui)),
+            scanner(clock, &queries, None)
+                .and_then(|mut scan| scan.run(base, path, folder, None, ui)),
         );
     }
     if folder {
@@ -539,6 +575,7 @@ pub fn chat(
             offset: None,
             line: None,
             bytes: 12288,
+            expected_revision: None,
         }
         .execute(ui, clock),
     )
