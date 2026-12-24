@@ -364,6 +364,10 @@ impl ChatGpt {
     fn acquire(&self, clock: &Clock) -> Result<(vault::Locked<'_>, identity::Grant)> {
         policy(clock)?;
         let locked = self.vault.lock(clock)?;
+        clock.guard()?;
+        clock
+            .limits
+            .permit(None, &[crate::policy::Right::Chatgpt])?;
         let mut p = self.vault.profile()?.ok_or_else(signed_out)?;
         let active = p.allowed()?;
         if active.id != self.session
@@ -402,6 +406,14 @@ impl ChatGpt {
         // intent. An ambiguous response blocks use of this refresh token.
         p.uncertain = true;
         locked.save(&p)?;
+        if let Err(e) = clock
+            .guard()
+            .and_then(|_| clock.limits.permit(None, &[crate::policy::Right::Chatgpt]))
+        {
+            p.uncertain = false;
+            locked.save(&p)?;
+            return Err(e);
+        }
         let mut new = match exchange(&self.http, clock, identity::refresh_form(&p.client, secret)) {
             Ok(new) => new,
             Err(err) => {
@@ -473,8 +485,20 @@ impl Ready<'_> {
 }
 
 pub fn models(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+    catalog(account, ui, clock, false)
+}
+
+pub fn probe_catalog(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+    catalog(account, ui, clock, true)
+}
+
+fn catalog(account: &str, ui: &mut Ui, clock: &Clock, probe: bool) -> Result<Status> {
     let c = ChatGpt::open(account, DEFAULT_MODEL, true, None, clock)?;
     let (lock, mut grant) = c.acquire(clock)?;
+    clock.guard()?;
+    clock
+        .limits
+        .permit(None, &[crate::policy::Right::Chatgpt])?;
     let (status, data) = c.http.small(
         clock,
         Endpoint::Models,
@@ -490,7 +514,7 @@ pub fn models(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
         ));
     }
     let invalid = || provider_error("The ChatGPT model catalog was incomplete.");
-    let catalog: Value = serde_json::from_slice(&data).map_err(|_| invalid())?;
+    let catalog: Value = crate::wire::parse(&data).map_err(|_| invalid())?;
     let mut list = Vec::new();
     let mut text = format!("ChatGPT · {account} · use --model ID\n");
     for entry in catalog["models"].as_array().ok_or_else(invalid)? {
@@ -504,6 +528,9 @@ pub fn models(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
             || slug.len() > 80
             || label.len() > 160
             || label.chars().any(char::is_control)
+            || crate::source::safe_text(slug).is_err()
+            || crate::source::safe_text(label).is_err()
+            || list.iter().any(|m: &Value| m["slug"] == slug)
         {
             return Err(invalid());
         }
@@ -514,6 +541,17 @@ pub fn models(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
         return Err(provider_error(
             "The selected ChatGPT account reported no available models.",
         ));
+    }
+    clock.guard()?;
+    clock
+        .limits
+        .permit(None, &[crate::policy::Right::Chatgpt])?;
+    if probe {
+        return ui.answer(
+            &format!("ChatGPT · {account} · {} visible models · inference entitlement unknown · no prompt sent",list.len()),
+            json!({"route":"chatgpt","account":account,"catalog":"available","visible_models":list.len(),
+                "entitlement":"unknown","inference":false,"project_bytes":0}),
+        );
     }
     ui.answer(
         &text,

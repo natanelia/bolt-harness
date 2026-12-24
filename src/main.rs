@@ -285,14 +285,25 @@ enum Command {
         #[arg(long)]
         unverified: bool,
     },
-    /// Show local capabilities without contacting a model or starting a guest.
+    /// Report local capabilities. Remote and execution probes require an explicit target.
     Doctor {
         /// Check local Bolt sign-in status and rootless guest configuration.
         #[arg(long)]
         live: bool,
         /// Authenticate a selected local model peer without disclosing a prompt or running inference.
-        #[arg(long, requires = "live", value_name = "FILE")]
+        #[arg(long, requires = "live", group = "live_probe", value_name = "FILE")]
         probe_local: Option<PathBuf>,
+        /// Request only the selected ChatGPT model catalog. Session refresh may occur.
+        #[arg(long, requires = "live", group = "live_probe", value_name = "ACCOUNT")]
+        probe_chatgpt: Option<String>,
+        /// Check the exact bundled lanes fixture in the isolated guest and record a receipt.
+        #[arg(
+            long,
+            requires = "live",
+            group = "live_probe",
+            value_name = "FIXTURE_DIR"
+        )]
+        probe_guest: Option<PathBuf>,
     },
     /// Print the structured response schema.
     Protocol {
@@ -482,7 +493,52 @@ fn dispatch(
             let v = provider::schema(read_only);
             ui.answer(&serde_json::to_string_pretty(&v).unwrap(), v)
         }
-        Command::Doctor { live, probe_local } => {
+        Command::Doctor {
+            live,
+            probe_local,
+            probe_guest,
+            probe_chatgpt,
+        } => {
+            let mut bounded = clock.clone();
+            bounded.limits.seconds =
+                bounded
+                    .limits
+                    .seconds
+                    .min(if probe_guest.is_some() { 120 } else { 25 });
+            let clock = &bounded;
+            if let Some(account) = probe_chatgpt {
+                clock.limits.permit(None, &[policy::Right::Chatgpt])?;
+                return chatgpt::probe_catalog(&account, ui, clock);
+            }
+            if let Some(root) = probe_guest {
+                use policy::Right;
+                clock
+                    .limits
+                    .permit(Some(&root), &[Right::Read, Right::Edit, Right::Guest])?;
+                let mut grant = source::Approval::default();
+                grant.add("file", "graph.py")?;
+                let selection = Selection {
+                    base: root.clone(),
+                    grant,
+                    contract: Some(root.join("acceptance.json")),
+                    test: None,
+                    regressions: vec![],
+                    from: None,
+                    fork: None,
+                    at: None,
+                };
+                return agent::run(
+                    Request {
+                        intent: "probe",
+                        goal: "Check the bundled stale-link repair in the isolated guest".into(),
+                        patch: Some(root.join("correct.patch")),
+                        ..selection.independent()
+                    },
+                    state,
+                    clock,
+                    ui,
+                );
+            }
             if let Some(path) = probe_local {
                 let project =
                     std::env::current_dir().map_err(|e| Problem::io("Cannot locate project", e))?;
@@ -490,7 +546,12 @@ fn dispatch(
                     .limits
                     .permit(Some(&project), &[policy::Right::Local])?;
                 let peer = provider::local::Client::open(&path, &project)?;
+                clock.admit_controller(false)?;
                 peer.probe(clock)?;
+                clock.guard()?;
+                clock
+                    .limits
+                    .permit(Some(&project), &[policy::Right::Local])?;
                 return ui.answer("Authenticated local model peer · no prompt or inference",json!({"route":"local","plan":peer.plan,"authenticated":true,"inference":false,"entitlement":"not applicable"}));
             }
             let login = if clock.limits.bare

@@ -277,6 +277,26 @@ pub fn run(
         (None, None) => None,
         _ => return Err(Problem::blocked("Select one acceptance source.")),
     };
+    // Compare the same bytes that the checker will consume. Never rely on
+    // the fixture directory name or a separate preflight read of a live path.
+    if req.intent == "probe"
+        && (base.len() != 1
+            || base.get("graph.py").map(|v| v.as_ref())
+                != Some(include_str!("../tests/fixtures/lanes/graph.py"))
+            || !frozen.as_ref().is_some_and(|f| {
+                f.identity
+                    == digest(
+                        "bolt.contract-file/1",
+                        &[include_bytes!("../tests/fixtures/lanes/acceptance.json")],
+                    )
+            })
+            || req.provider.is_some()
+            || req.patch.is_none())
+    {
+        return Err(Problem::blocked(
+            "The guest probe requires the unmodified bundled fixture.",
+        ));
+    }
     clock
         .limits
         .authorize_frozen(&scope.root, frozen.as_ref())?;
@@ -973,6 +993,13 @@ impl Agent<'_> {
         if let Some(path) = req.patch.as_deref() {
             external = Some(self.timed("import", |s, m| {
                 let patch = source::external(path, source::PATCH_CAP)?;
+                if req.intent == "probe"
+                    && patch != include_str!("../tests/fixtures/lanes/correct.patch")
+                {
+                    return Err(Problem::blocked(
+                        "The guest probe requires the unmodified bundled fixture patch.",
+                    ));
+                }
                 m.bytes_in = patch.len() as u64;
                 let candidate = crate::edit::apply(&s.r.scope, &s.workspace.original, &patch)?;
                 let id = s.r.scope.private_id(&candidate, &s.workspace.original)?;

@@ -1,0 +1,673 @@
+{
+  "binary": "6a34d5885c87008b4cdfadd9c9117dbaa5366085bfb8c21c4403aa5876001e75",
+  "cases": {
+    "after_denial": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": true,
+      "status": "provider"
+    },
+    "after_disconnect": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": true,
+      "status": "provider"
+    },
+    "after_logout": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": true,
+      "status": "provider"
+    },
+    "ambiguous_401": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "ambiguous_catalog": {
+      "browser": 0,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "ask": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses",
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "answered"
+    },
+    "bad_final_id": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "bad_issuer": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 4,
+      "release": false
+    },
+    "bad_usage": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "busy": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "cancel": {
+      "browser": 1,
+      "calls": [],
+      "exit": 130,
+      "release": true
+    },
+    "catalog": {
+      "browser": 0,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "answered"
+    },
+    "changed_final": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "concurrent": {
+      "browser": 0,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/v1/models",
+        "/v1/models"
+      ],
+      "exit": 0,
+      "processes": 2,
+      "release": false,
+      "status": "answered"
+    },
+    "denied": {
+      "browser": 1,
+      "calls": [],
+      "exit": 4,
+      "release": true
+    },
+    "different_text": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "disconnected": {
+      "browser": 0,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "doctor": {
+      "browser": 0,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "answered"
+    },
+    "done": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "verified"
+    },
+    "duplicate": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "duplicate_models": {
+      "browser": 0,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "enable": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "release": false
+    },
+    "expired_identity": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 4,
+      "release": false
+    },
+    "first": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "release": false
+    },
+    "fix": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "verified"
+    },
+    "grouped": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses",
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "answered"
+    },
+    "identity_only": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 4,
+      "release": false
+    },
+    "limit": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "local_logout": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": true,
+      "status": "provider"
+    },
+    "logout": {
+      "browser": 0,
+      "calls": [
+        "/api/accounts/oauth/revoke"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "answered"
+    },
+    "lost": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "manual_retire": {
+      "browser": 0,
+      "calls": [],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "missing_end": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "moved": {
+      "browser": 0,
+      "calls": [],
+      "exit": 2,
+      "release": false,
+      "status": "blocked"
+    },
+    "never_retry_revoke": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": true,
+      "status": "provider"
+    },
+    "no_client": {
+      "browser": 1,
+      "calls": [],
+      "exit": 4,
+      "release": true
+    },
+    "no_plan": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "no_refresh_retry": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "other": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "other_audience": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 4,
+      "release": false
+    },
+    "premature_done": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "prompt_cancel": {
+      "browser": 0,
+      "calls": [],
+      "exit": 130,
+      "release": true
+    },
+    "prompt_timeout": {
+      "browser": 0,
+      "calls": [],
+      "exit": 3,
+      "release": true
+    },
+    "redirect": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "refresh_busy": {
+      "browser": 0,
+      "calls": [
+        "/api/accounts/oauth/token"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "refusal": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "repeat_retire": {
+      "browser": 0,
+      "calls": [],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "repeated_item": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "retired": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "return": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "release": false
+    },
+    "reuse": {
+      "browser": 0,
+      "calls": [],
+      "exit": 0,
+      "release": false
+    },
+    "reused": {
+      "browser": 0,
+      "calls": [
+        "/api/accounts/oauth/token"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "review": {
+      "browser": 0,
+      "calls": [],
+      "exit": 0,
+      "release": true,
+      "status": "verified"
+    },
+    "rotate": {
+      "browser": 0,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/v1/models"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "answered"
+    },
+    "sequence_gap": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "short": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "release": false
+    },
+    "short_again": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "release": false
+    },
+    "short_concurrent": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "release": false
+    },
+    "short_pending": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "release": false
+    },
+    "single": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses",
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "release": false,
+      "status": "answered"
+    },
+    "stale": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 5,
+      "release": false,
+      "status": "stale"
+    },
+    "status": {
+      "browser": 0,
+      "calls": [],
+      "exit": 4,
+      "release": true,
+      "status": "provider"
+    },
+    "stored": {
+      "browser": 0,
+      "calls": [],
+      "exit": 0,
+      "release": true,
+      "status": "answered"
+    },
+    "tamper": {
+      "browser": 0,
+      "calls": [],
+      "exit": 2,
+      "release": false,
+      "status": "blocked"
+    },
+    "timeout": {
+      "browser": 1,
+      "calls": [],
+      "exit": 3,
+      "release": true
+    },
+    "tool": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "unauthorized": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "uncertain_refresh": {
+      "browser": 0,
+      "calls": [
+        "/api/accounts/oauth/token"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "uncertain_revoke": {
+      "browser": 0,
+      "calls": [
+        "/api/accounts/oauth/revoke"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "unlock_logout": {
+      "browser": 0,
+      "calls": [],
+      "exit": 2,
+      "release": false,
+      "status": "blocked"
+    },
+    "unsafe_catalog": {
+      "browser": 0,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 4,
+      "release": false,
+      "status": "provider"
+    },
+    "vault_locked": {
+      "browser": 0,
+      "calls": [],
+      "exit": 2,
+      "release": false,
+      "status": "blocked"
+    },
+    "wrong_account": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 4,
+      "release": false
+    },
+    "wrong_client": {
+      "browser": 1,
+      "calls": [],
+      "exit": 4,
+      "release": false
+    },
+    "wrong_id": {
+      "browser": 0,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "release": false,
+      "status": "unresolved"
+    },
+    "wrong_issuer": {
+      "browser": 1,
+      "calls": [],
+      "exit": 4,
+      "release": false
+    },
+    "wrong_nonce": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 4,
+      "release": false
+    },
+    "wrong_signature": {
+      "browser": 1,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 4,
+      "release": false
+    }
+  },
+  "empty_path": true,
+  "external_network": false,
+  "live_login": false,
+  "local_status": {
+    "account": "default",
+    "api_key_route": false,
+    "codex_cli": false,
+    "credential_owner": "bolt",
+    "direct": true,
+    "entitlement": "unknown",
+    "inference": false,
+    "login": "signed_out",
+    "manage_usage": "https://chatgpt.com/settings/usage",
+    "mcp": false,
+    "plan_grant": false,
+    "protection": null
+  },
+  "peer": "b144dcb9526adb8f0c37592b8d646ce1e465d8748ecf5c06c6bef308533e84d3",
+  "real_inference": false,
+  "schema": "bolt.direct-login/1",
+  "script": "47411dc6e6e4de92a50f536923532b98cfff3aa33650e4aa42708793fbda067d",
+  "unit": "11a3779432c3f40df65660497cf3150759d33b1915dc043957410959d12298cf"
+}

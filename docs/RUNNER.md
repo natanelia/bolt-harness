@@ -2,6 +2,12 @@
 
 The controller can inspect and edit selected text without a guest. `--test` and function contracts execute project code, so both require the Linux x86-64 profile. If an isolation requirement is missing the task stops. There is no execution fallback on the host.
 
+## Probe the installed guest
+
+Run `bh doctor --live --probe-guest tests/fixtures/lanes` from the installation root. You can supply the absolute path to the same directory from elsewhere. Bolt checks the working bytes of the Python source, acceptance cases and patch against its bundled fixture before starting isolation. A changed fixture, denied guest or unsupported host cannot produce a verified result. Keep original LF endings when moving these files between platforms.
+
+The doctor sends the approved repair through the independent checker. It preserves both the six baseline observations and the six expected outcomes including the surviving connection, order, duplicates and unchanged input. The task consumes two guest launches and zero model decisions. Its deadline is the smaller of 120 seconds and the task ceiling. The receipt lives in the ordinary private task store and can be reviewed with `bh review ID`. A passing probe says nothing about an unrelated project, model or endpoint. Use `python3 scripts/check_probe.py PATH_TO_BH --out FILE` for an independent comparison of the probe and its durable review.
+
 ## Install the separate guest
 
 Use a trusted Linux x86-64 host with a **local rootless Docker engine** with seccomp. The packaged controller looks for `/usr/local/bin/docker` or `/usr/bin/docker`. It checks `/var/run/docker.sock` first, then `/run/user/<uid>/docker.sock`. A world-writable socket is rejected. A selected system socket pointing to a rootful engine will fail the profile check. Bolt ignores remote Docker contexts and network endpoints. The runner needs Linux support for `close_range` with close-on-exec.
@@ -92,3 +98,7 @@ The included image is provided separately for this private development workspace
 A durable effect identifies the complete ordered group. Each permitted member has its own journal entry, reservation against the group limit, and source, contract, memory and policy checks before launch. A restart requires the exact stopped container, successful prior exit, matching start and finish records, private tmpfs configuration, no persistent mounts, the pinned image and expected user and network isolation. A reused start must produce different process timestamps. The effect remains outstanding until teardown is confirmed. Cancellation, startup failure, missing records or changed source withhold verification.
 
 An abrupt host failure can leave a stopped container because the experiment needs to restart it. Keep the state directory. Use `bh recover TASK_ID` to inspect the latest durable effect. The ordinary recovery path only removes a positively identified, never-started guest after explicit approval. An ambiguous or previously running container requires operator reconciliation. This is one reason the experiment is opt-in. A daemon administrator is outside the threat model.
+
+## Probe evidence
+
+One Linux x86-64 [release probe](../evidence/development/doctor-guest.json) completed both QEMU launches in 12.53 seconds including task setup. Its replayed receipt matched. This was one local run on the checkpoint profile. The [direct login tests](../evidence/development/doctor-login.json) and [local peer tests](../evidence/development/doctor-local.json) used debug builds with synthetic services. No live provider traffic or usage was tested.

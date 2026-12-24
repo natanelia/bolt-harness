@@ -2,6 +2,10 @@
 
 Bolt is a local, public OAuth client. `bh login` signs you into Bolt through the system browser. `bh ask`, `bh fix` and `bh run` use the direct ChatGPT provider by default. You can use all three without installing Codex, running a server or configuring an API key. [Plan permission](https://developers.openai.com/siwc/token-sharing-open-source) covers eligible Responses requests. It does not give Bolt access to your ChatGPT conversations.
 
+## Test account access
+
+After signing in, `bh doctor --live --probe-chatgpt ACCOUNT` requests the model catalog for that one Bolt profile with a ceiling of 25 seconds or the configured timeout, whichever is shorter. Bolt can unlock or refresh that profile. No inference request, model input, or repository bytes go to the provider. Success counts visible models. It leaves inference eligibility, available quota and charges unknown. The command rejects duplicate catalog keys and ambiguous visible model IDs. A plain `bh doctor` makes no network requests.
+
 ## Standalone terminal
 
 ```sh

@@ -22,7 +22,7 @@ from package import TARGETS, command, inspect_native, require
 def capture(revision, out):
     source = out/"src"
     source.mkdir(mode=0o700)
-    listing = command("git", "ls-tree", "-r", revision, "--", "Cargo.toml", "Cargo.lock", "build.rs", "src", "guest", "examples")
+    listing = command("git", "ls-tree", "-r", revision, "--", "Cargo.toml", "Cargo.lock", "build.rs", "src", "guest", "examples", "tests/fixtures/lanes")
     for line in listing.splitlines():
         item, name = line.split("\t")
         mode, kind, oid = item.split()

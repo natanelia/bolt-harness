@@ -10,6 +10,16 @@ Use `bh doctor` to identify your build and [install the matching guest](docs/RUN
 
 A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use `--bare` to exclude implicit account selection and external CLI discovery.
 
+## Readiness
+
+`bh doctor` runs offline. `bh doctor --live` checks the local login record and installed guest configuration. Pick a single explicit probe for stronger evidence.
+
+| Command | What it establishes |
+| --- | --- |
+| `bh doctor --live --probe-chatgpt default` | Catalog access for the selected account, with no prompt or project bytes. Session refresh may occur. Inference access and quota remain unknown. |
+| `bh doctor --live --probe-local /path/to/profile.json` | Authentication of the configured local model socket without loading a model or requesting inference. |
+| `bh doctor --live --probe-guest tests/fixtures/lanes` | The [exact bundled repair](docs/RUNNER.md#probe-the-installed-guest) passed a baseline and a candidate check in the selected guest. Only a verified receipt establishes that outcome. |
+
 ## Interactive terminal
 
 Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits and supply `--test` or `--contract` at startup for verification. Each submission has its own task budget.

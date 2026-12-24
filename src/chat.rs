@@ -248,6 +248,8 @@ impl Session {
             "doctor" => Command::Doctor {
                 live: false,
                 probe_local: None,
+                probe_chatgpt: None,
+                probe_guest: None,
             },
             "review" => Command::Review {
                 id: self.select_id(arg)?,

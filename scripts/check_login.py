@@ -233,6 +233,11 @@ def exercise(binary,unit,server,root):
         one("other",["models","--json","--account","alt"],4)
         catalog=one("catalog",["models","--json"],0,[MODELS])[-1]["result"]
         require(catalog["models"]==[dict(slug=MODEL,display_name="Fixture")],"Hidden model displayed")
+        probe=one("doctor",["doctor","--live","--probe-chatgpt","default","--json"],0,[MODELS])[-1]["result"]
+        require(probe==dict(route="chatgpt",account="default",catalog="available",visible_models=1,
+                entitlement="unknown",inference=False,project_bytes=0),"A catalog cannot prove inference entitlement")
+        for bad in ("duplicate_models","ambiguous_catalog","unsafe_catalog"):
+            one(bad,["doctor","--live","--probe-chatgpt","default","--json"],4,[MODELS])
         answer=one("ask",ASK,0,[RESPONSES,RESPONSES])[-1]["receipt"]
         usage=answer["usage"]
         require(len(answer["references"])==1 and usage["chatgpt_requests"]==usage["reported_turns"]==2

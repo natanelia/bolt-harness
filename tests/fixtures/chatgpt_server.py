@@ -253,6 +253,14 @@ class Handler(BaseHTTPRequestHandler):
                   "Wrong revocation target")
             return self.reply(503 if s.mode=="uncertain_revoke" else 200,b"")
         if self.path==MODELS:
+            check(size==0, "Catalog request sent a body")
+            item=dict(slug=MODEL,display_name="Fixture",visibility="list")
+            if s.mode=="duplicate_models":
+                return self.reply(200,dict(models=[item,item]))
+            if s.mode=="ambiguous_catalog":
+                return self.reply(200,b'{"models":[],"models":['+encode(item)+b']}')
+            if s.mode=="unsafe_catalog":
+                return self.reply(200,dict(models=[dict(item,display_name="Unsafe\u202e")]))
             if s.mode=="disconnected":
                 return self.reply(401,dict(error=dict(code="token_revoked",message=SECRET)))
             return self.reply(200,dict(models=[dict(slug=MODEL,display_name="Fixture",visibility="list"),

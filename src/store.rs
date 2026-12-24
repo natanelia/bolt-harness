@@ -819,6 +819,11 @@ impl Receipt {
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if self.intent == "probe" {
+            result["probe"] = json!({"route":"guest","fixture":"lanes",
+                "guest_verified": self.status == Status::Verified,
+                "entitlement":"unknown","inference":false});
+        }
         if let Some(p) = &self.bedrock {
             result["bedrock"] = json!(p);
             if p.rates.is_some() {
