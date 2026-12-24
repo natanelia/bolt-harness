@@ -109,6 +109,8 @@ Repeat the original scope, provider and checks. This creates a child task with i
 
 ### Branch or rewind
 
+A human-accepted recipe can become a [local suggestion](docs/LEARNING.md). Use `bh learn propose`, `bh learn compare` and `bh learn revert` to study or remove it. This never activates a global rule.
+
 Use [reviewed import redirects](docs/RECIPES.md) for a deterministic migration with no model turns. `bh recipe imports --old pkg.v1 --new pkg.v2 --scope src --contract ../cases.json --diff` previews the complete private edit before any checks run.
 
 Add `--explain-change` to `fix` or `run` when the delivery needs an explanation. A passing patch is retained immediately. Further edits stop and the remaining decisions can inspect it and cite a changed file. If the budget expires, a new `--from` continuation must retain that requirement. The explanation remains subject to review. Use `--fork` with a named new goal and its own limits for residual risk.

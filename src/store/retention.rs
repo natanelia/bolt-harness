@@ -38,12 +38,12 @@ fn exists(dir: &Dir, name: &str) -> Result<bool> {
     }
 }
 
-fn bytes(dir: &Dir, name: &str, limit: usize) -> Result<Option<Vec<u8>>> {
+pub(super) fn bytes(dir: &Dir, name: &str, limit: usize) -> Result<Option<Vec<u8>>> {
     exists(dir, name)?
         .then(|| read_checked(dir, name, limit))
         .transpose()
 }
-fn remove(dir: &Dir, name: &str, original: &[u8], limit: usize) -> Result<()> {
+pub(super) fn remove(dir: &Dir, name: &str, original: &[u8], limit: usize) -> Result<()> {
     if bytes(dir, name, limit)?.as_deref() != Some(original) {
         return Err(Problem::recovery(
             "An artifact changed during maintenance. Inspect private state before continuing.",
@@ -150,6 +150,7 @@ struct Plan {
     review: Option<Vec<u8>>,
     retained: Option<Vec<u8>>,
     summary: Vec<u8>,
+    derived: Vec<(String, Vec<u8>)>,
 }
 impl Plan {
     fn apply(self, store: &Store, confirmation: &str, clock: &Clock) -> Result<Value> {
@@ -173,6 +174,9 @@ impl Plan {
             if read_checked(dir, &retained, 2048)? != self.summary {
                 return Err(damaged());
             }
+        }
+        for (path, body) in self.derived {
+            remove(dir, &path, &body, 4096)?;
         }
         if let Some(note) = self.review {
             remove(dir, &format!("{id}.review"), &note, 2048)?;
@@ -282,6 +286,7 @@ impl Store {
             forget,
             hold.is_some(),
         );
+        let derived = learn::artifacts(&self.dir, task)?;
         let confirmation = (action != Action::Keep).then(|| {
             hash_json(
                 "bolt.removal/1",
@@ -289,6 +294,7 @@ impl Store {
                     &summary,
                     action,
                     &review,
+                    &derived,
                     &retained,
                     forget,
                     journal.is_some(),
@@ -296,11 +302,12 @@ impl Store {
             )
         });
         let report = json!({"task":task,"action":action,"hold":hold,"confirm":confirmation,
-            "journal":journal.is_some(),"feedback":review.is_some(),"recorded":summary.recorded,
+            "journal":journal.is_some(),"feedback":review.is_some(),"derived_files":derived.len(),"recorded":summary.recorded,
             "evidence_until_ms":summary.ended_ms.saturating_add(7*DAY),"receipt_until_ms":summary.ended_ms.saturating_add(30*DAY)});
         Ok(Plan {
             task: task.into(),
             action,
+            derived,
             report,
             journal,
             review,
@@ -441,6 +448,7 @@ mod tests {
             let plan = Plan {
                 task: task.clone(),
                 action: Action::Redact,
+                derived: vec![],
                 report: json!({"confirm":"test"}),
                 journal: Some(journal),
                 review: Some(note),

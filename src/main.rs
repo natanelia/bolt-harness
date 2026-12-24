@@ -248,6 +248,9 @@ enum Command {
         #[arg(long, requires = "record")]
         review_ms: Option<u64>,
     },
+    /// Propose, compare and revoke a reviewed local suggestion.
+    #[command(subcommand)]
+    Learn(store::learn::Learn),
     /// Keep an intact private task past its retention dates.
     Pin { id: String },
     /// Remove a manual retention hold without deleting the task.
@@ -442,6 +445,7 @@ fn dispatch(
             revision,
             review_ms,
         } => review(ui, &id, state, false, record, revision, review_ms),
+        Command::Learn(action) => action.run(state, clock, ui),
         Command::Pin { id } => store::retention::pin(state, clock, ui, &id, true),
         Command::Unpin { id } => store::retention::pin(state, clock, ui, &id, false),
         Command::Gc(options) => options.run(state, clock, ui),

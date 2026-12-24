@@ -32,6 +32,7 @@ const GUIDE: &str =
   /history [ID] retained revisions              /resume ID    continue unfinished work
   /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
   /base         select the working view         /why [ID]     trace and timing
+  /suggest ID   show reviewed suggestion         /forget ID    revoke a suggestion
   /stop         cancel active work
   /help-level auto|minimal|guided                /forget       drop local prompt history
   /edit         recall previous input            /exit         leave Bolt";
@@ -176,6 +177,12 @@ impl Session {
             "find" | "view" if !arg.is_empty() => {
                 return Ok(Action::Search(arg.into(), op == "find"));
             }
+            "suggest" => Command::Learn(crate::store::learn::Learn::Show {
+                id: self.select_id(arg)?,
+            }),
+            "forget" => Command::Learn(crate::store::learn::Learn::Revert {
+                id: self.select_id(arg)?,
+            }),
             "history" => Command::Revisions {
                 id: self.select_id(arg)?,
                 at: None,

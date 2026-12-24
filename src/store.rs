@@ -1,5 +1,6 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
 mod history;
+pub mod learn;
 pub mod meter;
 mod recovery;
 pub mod retention;

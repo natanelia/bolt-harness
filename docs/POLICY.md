@@ -33,7 +33,8 @@ All fields are required. Unknown fields and rights, relative paths, expired rule
 | `codex` | Optional external CLI adapter |
 | `export` | Write an inert patch bundle |
 | `retain` | Preview retention, pin and explicitly remove private history |
-| `learn`, `publish` | Reserved for scoped proposals and guarded publication |
+| `learn` | Propose, show and compare reviewed local operations |
+| `publish` | Reserved for guarded publication |
 
 Each operation still needs its normal file selection, permissions, profile, checks and budget. `require_contract` requires an explicit contract or test for any change. Bolt takes the lower of each requested limit and policy ceiling. The largest ceilings are 3,600 seconds, 1,048,576 MiB, 32 model decisions and 8 edits. A task cannot use a changed policy to expand a prior scope. Maxima do not prove accounting or hard memory enforcement outside the controller.
 
