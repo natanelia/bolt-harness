@@ -2,15 +2,15 @@
 import hashlib
 import json
 from copy import deepcopy
-import re
 import unittest
 
+from camelcase_public import FIXTURE, patched
 from check_evidence import digest
+import check_fork_repair
 from compare import ROOT, sha, terminal
 from compare_task_launchers import check_trace
 
 
-FIXTURE = ROOT / "tests/fixtures/camelcase"
 RESULT = ROOT / "evidence/development/camelcase"
 
 
@@ -27,40 +27,11 @@ def blob(data):
 
 
 class AccentBoundary(unittest.TestCase):
-    def patched(self, name):
-        # Strictly reconstruct the reviewed single-file fixtures as bytes.
-        # No source is imported and no checkout files are written.
-        original = (FIXTURE/"index.js").read_bytes().splitlines(keepends=True)
-        lines = (FIXTURE/(name+".patch")).read_bytes().splitlines(keepends=True)
-        self.assertEqual(lines[:2], [b"--- a/index.js\n", b"+++ b/index.js\n"])
-        target, old, pos = [], 0, 2
-        while pos < len(lines):
-            match = re.fullmatch(rb"@@ -(\d+),(\d+) \+(\d+),(\d+) @@\n", lines[pos])
-            self.assertIsNotNone(match)
-            start, count, current, size = map(int, match.groups())
-            self.assertGreaterEqual(start-1, old)
-            target.extend(original[old:start-1])
-            old = start-1
-            self.assertEqual(current-1, len(target))
-            pos += 1
-            while pos < len(lines) and not lines[pos].startswith(b"@@"):
-                line = lines[pos]
-                self.assertIn(line[:1], (b" ", b"-", b"+"))
-                if not line.startswith(b"+"):
-                    self.assertEqual(original[old], line[1:])
-                    old += 1
-                if not line.startswith(b"-"):
-                    target.append(line[1:])
-                pos += 1
-            self.assertEqual(start-1+count, old)
-            self.assertEqual(current-1+size, len(target))
-        return b"".join(target+original[old:])
-
     def test_sources(self):
-        self.assertEqual("a324a32a3646a37880875203fc1df3fecfa7d233", blob(self.patched("issue")))
-        self.assertEqual("be74ff32725e11a1b5e6fe301fecc6bc6c8b5a64", blob(self.patched("release")))
-        self.assertEqual(self.patched("release"), self.patched("canonical-release"))
-        self.assertNotEqual(self.patched("codex"), self.patched("issue"))
+        self.assertEqual("a324a32a3646a37880875203fc1df3fecfa7d233", blob(patched("issue")))
+        self.assertEqual("be74ff32725e11a1b5e6fe301fecc6bc6c8b5a64", blob(patched("release")))
+        self.assertEqual(patched("release"), patched("canonical-release"))
+        self.assertNotEqual(patched("codex"), patched("issue"))
         self.assertEqual("18bd32b0b55000b56f66657b9314464ac9e8510d", blob((FIXTURE/"index.js").read_bytes()))
         self.assertEqual("fa7ceba3eb4a9657a9db7f3ffca4e4e97a9019de", blob((FIXTURE/"license").read_bytes()))
         self.assertEqual("f17d80b9be267c855de0eeef5644c70eca1ec56aff96da5e689e60f5929fad6e",
@@ -69,6 +40,15 @@ class AccentBoundary(unittest.TestCase):
                          sha(FIXTURE/"issue.patch"))
         self.assertEqual("c6ea071f359f4169527d9f7bd2f15f2719eb390ad7c3f4d3a3144a73a89ccbb9",
                          sha(FIXTURE/"release.patch"))
+
+    def test_repair_fork(self):
+        check_fork_repair.verify(RESULT.parent/"extended-fork")
+        first, second, change, finish = check_fork_repair.actions()
+        self.assertEqual([1,first["end"]+1], [first["start"],second["start"]])
+        self.assertEqual(len(patched("codex").splitlines()),second["end"])
+        self.assertEqual(["s1","s2"],[e["span"] for e in change["edits"]])
+        self.assertEqual(patched("release"), "".join(e["replace"] for e in change["edits"]).encode())
+        self.assertEqual(["s3"],finish["refs"])
 
     def test_first_repair(self):
         events = rows("repair")
