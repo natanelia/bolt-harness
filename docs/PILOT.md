@@ -64,3 +64,33 @@ The queue shuffles with fresh randomness and exports only `id`, an opaque `seal`
 Qualification requires the right success state, complete and fresh evidence, resolved authority and effects, no incident, independent correctness of the exact delivery, acceptance and all three budgets. The final human decision is an additional conservative requirement in this study. A known wrong positive or missing required runtime evidence is a false green. An unavailable independent grade keeps the outcome unqualified and the study incomplete. The scorer preserves disagreement, repairs, later candidate regressions and time and usage after first correctness. An earlier ungraded candidate makes that first point uncertain.
 
 Results include separate cache conditions, answers and changes. Cost (micro-USD) and tokens sum **all** work and divide by qualified successes. An unknown numerator or zero successes yields null. Time loss charges the full deadline for each failure. Review, time loss and workload peak are arithmetic means per assignment. Latency p95 is nearest-rank wall time. Rework and follow-up are listed independently. Keep all failures in the comparison, including missed routes. The observed numbers alone cannot justify a change of default.
+
+## Plan a confirmation study
+
+```sh
+python3 -m scripts.pilot analyze dev-key.json dev-attempts.jsonl dev-grades.jsonl dev-reviews.jsonl --out pilot.json
+python3 -m scripts.pilot register fresh.json --prior dev-key.json --forecast pilot.json --out confirm-key.json
+python3 -m scripts.pilot analyze confirm-key.json attempts.jsonl grades.jsonl reviews.jsonl \
+    --prior dev-key.json --forecast pilot.json --out confirmation.json
+```
+
+Analysis regenerates observed outcomes from the frozen attempts, grades and reviews. Preserve the registration, input identities and the development forecast with an independent witness before opening confirmation cases. Supply previous keys in registration order. Changing the primary goal, settings, implementation, arms, repetition count or absolute limits requires a new pilot. A confirmation registered without a forecast stays exploratory.
+
+### Estimator and error control
+
+The predeclared primary analysis pools the three cache conditions equally with all tasks and repetitions. Separate cache and intent summaries are descriptive. The unit of resampling is a complete repository family. The estimator weights attempts equally. Each draw samples as many families as observed with replacement and reuses the same family counts for all arms, metrics and cache conditions. Latency uses exact weighted ranks. An independent run of this implementation with the same registration and inputs reproduces the draws.
+
+* Compare the optional change with both Codex and minimal Bolt. Evaluate six resource metrics and qualified rate against both controls. The 14 one-sided percentile bounds use 14,000 paired bootstrap draws and a Bonferroni error allocation of 0.05/14 each. This controls multiplicity to the extent that the underlying intervals have reliable coverage. Keep exploratory slices out of the promotion decision.
+* Compute a lower bound for the change in qualified rate and upper bounds for cost, tokens, time loss, review, mean peak and wall p95. Efficiency requires a primary upper bound strictly below 0.85. Quality requires a lower bound strictly above 0.03. Other goals require a lower bound strictly above −0.02. The remaining resource bounds may reach 1.05. At or below a registered control floor use the absolute allowance as a secondary guard. A near-zero primary denominator cannot establish a relative improvement. Changes in this regime between cohorts block promotion.
+* A tenfold claim requires an end-to-end cost, token or time ratio upper bound at most 0.10. Include setup, learning and review accounting lines in every arm, even for explicit zeroes. Time loss in that analysis includes measured review and rework. An attempt that missed or fell back remains in every statistic. Report matched share separately.
+* A degenerate distribution or any undefined bootstrap ratio leaves that comparison uncertain. This conservative choice can make rare events and tail estimates inconclusive. Never drop an invalid resample. An unresolved effect, unsafe outcome, false green, incomplete observation, settings mismatch, outstanding follow-up, wrong acceptance or known regression blocks automatic eligibility.
+
+### Power and limitations
+
+For planning only, assume the pilot effect and family mix persist on fresh projects. Let σ be the paired bootstrap standard deviation multiplied by √(families/(families−1)), and m the point estimate's margin inside the required threshold. For a positive margin and nonzero variation estimate the required family count as
+
+```text
+ceil(families × [σ × (Φ⁻¹(1−0.05/14) + Φ⁻¹(1−0.20/14)) / m]²)
+```
+
+This is a normal approximation with a conservative allocation of the 20% miss probability for an 80% joint power target. Use the maximum across gates and a study-specific minimum of 30 families. With unequal numbers of observations per family compare the requirement with the effective count (sum of family sizes)² / sum of squared family sizes. A missing estimate leaves confirmation experimental. The minimum and weighting convention are design choices in this implementation. A small or unrepresentative pilot can make the estimate optimistic. Independent review must still evaluate the study design, clustering, interval reliability, permissions, accounting, safety tests, blinded artifacts and eligibility share before a release decision. No command changes a runtime default.

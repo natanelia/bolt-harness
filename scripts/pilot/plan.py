@@ -60,6 +60,8 @@ def validate(plan):
     need(plan["primary"] in METRICS + ("quality",), "Unknown primary metric")
     need(plan["goal"] in ("quality", "efficiency", "tenfold") and
          (plan["primary"] == "quality") == (plan["goal"] == "quality"), "Goal and primary metric disagree")
+    need(plan["goal"] != "tenfold" or plan["primary"] in ("loss_ms", "cost", "tokens"),
+         "A tenfold target requires end-to-end time, tokens or cost")
     integer(plan["repetitions"], "repetitions", 1, 100)
     identifier(plan["change"], "one change under test")
     obj(plan["control"], CONTROL, "controls")
@@ -121,23 +123,44 @@ def allocate(plan, seed):
     return samples
 
 
-def register(plan, prior=()):
+def protocol(plan):
+    """Changes to a controlled treatment require a new pilot."""
+    return digest({key: plan[key] for key in ("primary", "goal", "repetitions", "change",
+                                              "arms", "control", "absolute_limits")})
+
+
+def register(plan, prior=(), forecast=None):
     validate(plan)
     for p in prior:
         check(p)
     separated(plan, [p["plan"] for p in prior])
+    if forecast is not None:
+        need(isinstance(forecast, dict) and plan["phase"] == "confirmation" and
+             forecast.get("schema") == "bolt.analysis/1" and forecast.get("phase") == "development",
+             "Confirm against an earlier development forecast")
+        development = [p for p in prior if p["plan"]["phase"] == "development"
+                       and p["identity"] == forecast.get("registration")]
+        need(len(development) == 1 and forecast.get("protocol") == protocol(plan) == protocol(development[0]["plan"]),
+             "The pilot or its controlled comparison changed")
     seed = secrets.token_hex(32)
     samples = allocate(plan, seed)
     body = dict(schema="bolt.registration/1", plan=plan, seed=seed,
                 predecessors=[p["identity"] for p in prior], samples=samples)
+    if forecast is not None:
+        body["forecast"] = digest(forecast)
     return dict(body, identity=digest(body))
 
 
 def check(registration):
-    obj(registration, "schema plan seed predecessors samples identity", "registration")
+    expected = "schema plan seed predecessors samples identity"
+    if isinstance(registration, dict) and "forecast" in registration:
+        expected += " forecast"
+        fingerprint(registration["forecast"], "power forecast")
+    obj(registration, expected, "registration")
     need(registration["schema"] == "bolt.registration/1", "Unknown registration")
     plan = registration["plan"]
     validate(plan)
+    need(plan["phase"] == "confirmation" or "forecast" not in registration, "Unexpected power forecast")
     seed = fingerprint(registration["seed"], "assignment seed")
     need(isinstance(registration["predecessors"], list), "Invalid predecessors")
     need(plan["phase"] != "confirmation" or registration["predecessors"], "Missing development reference")

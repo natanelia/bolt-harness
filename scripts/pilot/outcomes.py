@@ -195,7 +195,9 @@ def evaluate(item, grade, judgment):
                 run["capture_complete"] and run["terminal"] != "unknown" and
                 judgment["rework_ms"] is not None and
                 (not accepted or judgment["followup_days"] >= 14 and judgment["regression"] is not None))
-    return dict(id=assignment["id"], family=task["family"], task=task["id"], arm=assignment["arm"],
+    scope = {c["kind"] for c in run["charges"]}
+    return dict(id=assignment["id"], full_accounting={"setup", "learning", "review"} <= scope,
+                family=task["family"], task=task["id"], arm=assignment["arm"],
                 repeat=assignment["repeat"], cache=assignment["cache"], treatment=run["treatment"],
                 intent="answer" if terminal == "answered" else "change",
                 elapsed_ms=run["elapsed_ms"], loss_ms=run["elapsed_ms"] if qualified else task["deadline_ms"],
