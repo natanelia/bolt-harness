@@ -475,15 +475,13 @@ impl ChatGpt {
 }
 impl Ready<'_> {
     pub fn decide(
-        mut self,
+        self,
         clock: &Clock,
         metrics: &mut Metrics,
         usage: &mut Usage,
+        notice: impl FnOnce(u64),
     ) -> Result<String> {
-        let access = Zeroizing::new(std::mem::take(&mut self.grant.access_token));
-        stream::decide(
-            self.http, self.body, access, clock, metrics, usage, &self.lock,
-        )
+        stream::decide(self, clock, metrics, usage, notice)
     }
 }
 

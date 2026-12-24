@@ -1592,8 +1592,21 @@ impl Agent<'_> {
                 let effect = self.intent("chatgpt", ready.digest.clone())?;
                 self.r.usage.decisions = turn;
                 self.r.usage.chatgpt_requests += 1;
-                let result = self.timed("chatgpt", |s, m| ready.decide(s.clock, m, &mut s.r.usage));
+                let mut notice = None;
+                let result = self.timed("chatgpt", |s, m| {
+                    ready.decide(s.clock, m, &mut s.r.usage, |us| {
+                        notice = Some(s.ui.receiving(turn, us));
+                    })
+                });
                 self.settle(effect, &result)?;
+                if let Some(sent) = notice
+                    && let Err(problem) = sent.and_then(|_| self.ui.confirm_notice(self.clock))
+                {
+                    if result.is_ok() {
+                        return Err(problem);
+                    }
+                    self.r.issue(problem);
+                }
                 result
             }
             Driver::Codex(codex) => {

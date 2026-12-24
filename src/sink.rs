@@ -140,16 +140,35 @@ impl Sink {
         }
     }
     pub fn sync(&self) -> bool {
+        self.acknowledge(None)
+    }
+    pub fn acknowledge(&self, clock: Option<&crate::runtime::Clock>) -> bool {
         if self.broken.load(Ordering::Acquire) {
             return false;
         }
         // Only one producer can call sync. A timeout permanently closes it,
         // so a late acknowledgement can never satisfy a second barrier.
         let ok = self.tx.try_send(Message::Barrier).is_ok()
-            && self
-                .flushed
-                .recv_timeout(Duration::from_millis(1250))
-                .is_ok();
+            && match clock {
+                None => self
+                    .flushed
+                    .recv_timeout(Duration::from_millis(1250))
+                    .is_ok(),
+                Some(clock) => {
+                    let deadline = crate::runtime::Deadline::after(Duration::from_millis(1250));
+                    loop {
+                        match self.flushed.recv_timeout(Duration::from_millis(15)) {
+                            Ok(()) => break true,
+                            Err(mpsc::RecvTimeoutError::Timeout)
+                                if !deadline.expired() && clock.guard().is_ok() =>
+                            {
+                                continue;
+                            }
+                            Err(_) => break false,
+                        }
+                    }
+                }
+            };
         if !ok {
             self.broken.store(true, Ordering::Release)
         }
@@ -210,6 +229,12 @@ mod tests {
             sink.write("last frame".into(), true);
             started.recv_timeout(Duration::from_secs(5)).unwrap();
             if stalled {
+                let stopped = Arc::new(AtomicBool::new(true));
+                let clock =
+                    crate::runtime::Clock::new(crate::runtime::Limits::new(60, 128), stopped);
+                assert!(!sink.acknowledge(Some(&clock)));
+                assert!(sink.broken.load(Ordering::Acquire));
+                assert!(!sink.sync());
                 drop(sink);
                 release.send(()).unwrap();
                 done.recv_timeout(Duration::from_secs(5)).unwrap();

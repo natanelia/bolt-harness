@@ -18,6 +18,8 @@ Shorter limits on guest commands, browser callbacks, credential helpers, HTTPS, 
 
 ### Request timing
 
+Direct ChatGPT requests can emit one `receiving` progress event on the first nonempty decoded text fragment. The event contains only `turn` and `first_text_us`. It carries no action, partial output, usage claim or approval. The controller queues it in sequence, reserves a separate slot for completion, settles a known outcome before waiting for the output barrier and checks for cancellation while waiting. A partial or inconsistent response still cannot dispatch a tool. The timing of the notice is distinct from the first HTTP body byte and from the final decision.
+
 In `bh explain`, `response_clock` identifies where a response was observed. Each duration starts at the corresponding request, CLI launch or guest attachment. A missing clock means the timing is unavailable or from an older controller with a different epoch. Bolt excludes it from aggregates.
 
 - `http_body` records when the HTTP reader first returns nonempty bytes. `headers_us` separately records receipt of the response headers. For direct ChatGPT, `first_text_us` records the first nonempty decoded text event. A heartbeat can arrive earlier. Bolt waits for complete, checked output before accepting any action.

@@ -51,6 +51,23 @@ pub(super) fn wait<T: Send + 'static>(
     seconds: u64,
     work: impl FnOnce(&Clock) -> Result<T> + Send + 'static,
 ) -> Result<T> {
+    wait_with_notice(clock, seconds, |_| {}, move |c, _| work(c))
+}
+
+/// A worker may signal the first validated response fragment once. Only
+/// the task owner may render events. Leave a reserved slot for the reply
+/// even when the consumer of the progress notification is disconnected.
+pub(super) fn wait_with_notice<T: Send + 'static>(
+    clock: &Clock,
+    seconds: u64,
+    notice: impl FnOnce(u64),
+    work: impl FnOnce(&Clock, &mut dyn FnMut(u64)) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    enum Message<T> {
+        Started(u64),
+        Complete(Result<T>),
+    }
+    let mut notice = Some(notice);
     let deadline = crate::runtime::Deadline::after(Duration::from_secs(seconds));
     let check = move |clock: &Clock| {
         clock.guard()?;
@@ -60,19 +77,31 @@ pub(super) fn wait<T: Send + 'static>(
         Ok(())
     };
     check(clock)?;
-    let (tx, rx) = mpsc::sync_channel(1);
+    let (tx, rx) = mpsc::sync_channel(2);
     let copy = clock.clone();
     thread::Builder::new()
         .name("bolt-https".into())
         .spawn(move || {
-            let result = check(&copy).and_then(|_| work(&copy));
-            let _ = tx.send(result);
+            let mut sent = false;
+            let mut signal = |us| {
+                if !std::mem::replace(&mut sent, true) {
+                    let _ = tx.try_send(Message::Started(us));
+                }
+            };
+            let result = check(&copy).and_then(|_| work(&copy, &mut signal));
+            let _ = tx.send(Message::Complete(result));
         })
         .map_err(|_| provider_error("Cannot start an HTTPS worker."))?;
     loop {
         check(clock)?;
         match rx.recv_timeout(Duration::from_millis(25)) {
-            Ok(v) => {
+            Ok(Message::Started(us)) => {
+                check(clock)?;
+                if let Some(callback) = notice.take() {
+                    callback(us);
+                }
+            }
+            Ok(Message::Complete(v)) => {
                 check(clock)?;
                 return v;
             }
@@ -90,6 +119,32 @@ mod tests {
         Arc,
         atomic::{AtomicBool, Ordering},
     };
+
+    #[test]
+    fn a_notice_never_blocks_the_final_reply_or_transfers_partial_content() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let clock = Clock::new(Limits::new(60, 128), stop);
+        let mut observed = Vec::new();
+        let (done, confirmation) = mpsc::channel();
+        let reply = wait_with_notice(
+            &clock,
+            5,
+            |us| {
+                observed.push(us);
+                done.send(()).unwrap();
+            },
+            move |_, notify| {
+                notify(17);
+                notify(18);
+                confirmation.recv_timeout(Duration::from_secs(2)).unwrap();
+                Ok(42)
+            },
+        )
+        .unwrap();
+        assert_eq!((observed, reply), (vec![17], 42));
+        let result = wait_with_notice(&clock, 5, |_| panic!("unexpected notice"), |_, _| Ok(19));
+        assert_eq!(result.unwrap(), 19);
+    }
 
     #[test]
     fn elapsed_operations_do_not_start_and_cancellation_blocks_late_replies() {

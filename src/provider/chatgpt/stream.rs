@@ -1,6 +1,6 @@
 //! Decode a single Responses SSE stream. No actions leave this module
 //! until the complete response, usage and message agree.
-use super::wire::{Client, Endpoint, USAGE, wait};
+use super::wire::{Endpoint, USAGE};
 use crate::{
     problem::{Problem, Result, Status},
     provider::{self, ACTION_BYTES, Action, provider_error},
@@ -416,7 +416,13 @@ impl Decoder {
     }
 }
 
-fn read(stream: impl Read, clock: &Clock, metrics: &mut Metrics, start: u64) -> Result<Complete> {
+fn read(
+    stream: impl Read,
+    clock: &Clock,
+    metrics: &mut Metrics,
+    start: u64,
+    notice: &mut dyn FnMut(u64),
+) -> Result<Complete> {
     let stream = provider::https::Body {
         stream,
         clock,
@@ -450,7 +456,9 @@ fn read(stream: impl Read, clock: &Clock, metrics: &mut Metrics, start: u64) -> 
             if !data.is_empty() {
                 state.event(&tag, &data)?;
                 if metrics.first_text_us.is_none() && !state.text.is_empty() {
-                    metrics.first_text_us = Some(clock.elapsed().saturating_sub(start));
+                    let us = clock.elapsed().saturating_sub(start);
+                    metrics.first_text_us = Some(us);
+                    notice(us);
                 }
             }
             data.clear();
@@ -483,49 +491,50 @@ fn read(stream: impl Read, clock: &Clock, metrics: &mut Metrics, start: u64) -> 
 }
 
 pub(super) fn decide(
-    http: &Client,
-    body: String,
-    access: Zeroizing<String>,
+    mut prepared: super::Ready<'_>,
     clock: &Clock,
     metrics: &mut Metrics,
     usage: &mut Usage,
-    lock: &super::vault::Locked<'_>,
+    notice: impl FnOnce(u64),
 ) -> Result<String> {
-    let client = http.clone();
+    let access = Zeroizing::new(std::mem::take(&mut prepared.grant.access_token));
+    let body = prepared.body;
+    let client = prepared.http.clone();
     let start = clock.elapsed();
     metrics.bytes_in = body.len() as u64;
-    let (result, observed, disconnected) = wait(clock, 150, move |clock| {
-        let mut m = Metrics::default();
-        let reply = client
-            .request(Endpoint::Responses, &body, Some(&access))
-            .map_err(|_| lost())?;
-        m.headers_us = Some(clock.elapsed().saturating_sub(start));
-        if reply.status != 200 {
-            let status = reply.status;
-            let bytes = reply.data(32 * 1024).unwrap_or_default();
-            let invalid = super::identity::disconnected(status, &bytes);
-            let v: Value = crate::wire::parse(&bytes).unwrap_or_default();
-            m.bytes_out = bytes.len() as u64;
-            return Ok((
-                Err(failure(v["error"]["code"].as_str(), status)),
-                m,
-                invalid,
-            ));
-        }
-        if !reply.stream {
-            return Err(lost());
-        }
-        let decoded = read(reply.body.into_reader(), clock, &mut m, start);
-        Ok((decoded, m, false))
-    })
-    .map_err(|_| lost())?;
+    let (result, observed, disconnected) =
+        provider::https::wait_with_notice(clock, 150, notice, move |clock, notify| {
+            let mut m = Metrics::default();
+            let reply = client
+                .request(Endpoint::Responses, &body, Some(&access))
+                .map_err(|_| lost())?;
+            m.headers_us = Some(clock.elapsed().saturating_sub(start));
+            if reply.status != 200 {
+                let status = reply.status;
+                let bytes = reply.data(32 * 1024).unwrap_or_default();
+                let invalid = super::identity::disconnected(status, &bytes);
+                let v: Value = crate::wire::parse(&bytes).unwrap_or_default();
+                m.bytes_out = bytes.len() as u64;
+                return Ok((
+                    Err(failure(v["error"]["code"].as_str(), status)),
+                    m,
+                    invalid,
+                ));
+            }
+            if !reply.stream {
+                return Err(lost());
+            }
+            let decoded = read(reply.body.into_reader(), clock, &mut m, start, notify);
+            Ok((decoded, m, false))
+        })
+        .map_err(|_| lost())?;
     metrics.response_clock = Some(crate::runtime::ResponseClock::HttpBody);
     metrics.headers_us = observed.headers_us;
     metrics.first_byte_us = observed.first_byte_us;
     metrics.first_text_us = observed.first_text_us;
     metrics.bytes_out = observed.bytes_out;
     if disconnected {
-        return Err(lock.disconnected()?);
+        return Err(prepared.lock.disconnected()?);
     }
     let done = result.map_err(|e| {
         if e.status == Status::Provider {
