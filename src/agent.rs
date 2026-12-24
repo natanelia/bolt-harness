@@ -24,6 +24,7 @@ pub struct Request {
     pub intent: &'static str,
     pub goal: String,
     pub focus: Option<String>,
+    pub follow: Option<String>,
     pub explain_change: bool,
     pub budget: Option<PathBuf>,
     pub local_profile: Option<PathBuf>,
@@ -143,6 +144,9 @@ fn plan(req: &Request, r: &Receipt) -> Value {
     if let Some(plan) = &r.bedrock {
         preview["bedrock"] = json!(plan);
     }
+    if let Some(selection) = &r.follow {
+        preview["follow"] = json!(selection);
+    }
     if let Some(path) = &req.focus {
         preview["focus"] = json!({"path":path,"start":1,"lines":100,"max_bytes":12*1024});
     }
@@ -166,6 +170,7 @@ pub fn run(
             || !matches!(req.provider, Some(Route::Session))
             || req.budget.is_some()
             || req.session.is_some()
+            || req.follow.is_some()
             || req.patch.is_some()
             || req.from.is_some()
             || req.fork.is_some())
@@ -183,6 +188,16 @@ pub fn run(
         return Err(Problem::blocked("Provide one task up to 4096 bytes."));
     }
     source::safe_text(&req.goal)?;
+    if req.follow.is_some()
+        && (req.from.is_some()
+            || req.fork.is_some()
+            || req.focus.is_some()
+            || req.provider.is_none())
+    {
+        return Err(Problem::blocked(
+            "Use --follow on a fresh ask, fix or run without --focus, --from or --fork.",
+        ));
+    }
     if (req.from.is_some() || req.fork.is_some()) && !matches!(req.intent, "fix" | "run") {
         return Err(Problem::blocked(
             "Use --from or --fork only for a private fix or run.",
@@ -397,8 +412,20 @@ pub fn run(
     let store = (!clock.limits.no_history)
         .then(|| Store::open(location, Some(&scope.root), true))
         .transpose()?;
+    let follow = if let Some(id) = &req.follow {
+        let mark = trace.start(clock, "follow_source", &scope.revision);
+        let selection = store
+            .as_ref()
+            .ok_or_else(history_required)?
+            .follow(id, &scope, &base, clock)?;
+        trace.finish(clock, &task, mark, Metrics::default(), None);
+        Some(selection)
+    } else {
+        None
+    };
     let mut r = Receipt {
         pins,
+        follow,
         session: None,
         recipe,
         task: task.clone(),
@@ -1212,6 +1239,18 @@ impl Agent<'_> {
             })?;
             self.note_observation("inspect", &value);
             self.deliver(&driver, "inspect", value, true)?;
+        }
+        if let Some(selection) = self.r.follow.clone() {
+            for range in selection.ranges {
+                self.guard()?;
+                let value = self.timed("follow", |s, m| {
+                    let result = range.inspect(&mut s.workspace)?;
+                    m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
+                    Ok(result)
+                })?;
+                self.note_observation("inspect", &value);
+                self.deliver(&driver, "inspect", value, true)?;
+            }
         }
         self.agent_loop(&req.goal, &mut driver)
     }

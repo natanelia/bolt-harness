@@ -600,6 +600,20 @@ fn stale_source() -> Problem {
 }
 
 impl Scope {
+    /// The caller can issue different permissions on the new task. The same
+    /// project, file, bytes and mode must still occupy this exact path.
+    pub fn same_input(&self, prior: &Self, path: &str) -> bool {
+        self.root == prior.root
+            && self.root_id == prior.root_id
+            && self
+                .entries
+                .get(path)
+                .zip(prior.entries.get(path))
+                .is_some_and(|(new, old)| {
+                    new.manifest.present && new.id == old.id && new.manifest == old.manifest
+                })
+    }
+
     pub fn seal(base: &Path, grant: &Approval) -> Result<(Self, Original)> {
         let (root, dir) = root(base)?;
         let selected = grant.select(&dir)?;

@@ -30,6 +30,7 @@ const GUIDE: &str =
     "  /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /create PATH  allow one new private file       /focus PATH   opening excerpt
+  /follow [ID]  re-read citations on next turn   /follow clear  drop this selection
   /clear        clear the selection              /show         preview permissions
   /contract PATH  choose JSON examples           /test PATH    choose failing test
   /regression PATH  add a required test          /checks       show acceptance inputs
@@ -125,6 +126,12 @@ impl Session {
         }
         if grants.is_empty() {
             println!("  No files selected. Start with /read PATH or /context DIR.");
+        }
+        if let Some(id) = &setup.follow {
+            println!(
+                "  Follow     {} · next turn · fresh excerpts only",
+                printable(id)
+            );
         }
         if let Some(file) = &setup.focus {
             println!("  Focus      {}", printable(file));
@@ -254,6 +261,7 @@ impl Session {
                 self.setup.scope.grant = Default::default();
                 self.required.clear();
                 self.setup.focus = None;
+                self.setup.follow = None;
                 self.setup.scope.from = None;
                 self.setup.scope.fork = None;
                 self.setup.scope.at = None;
@@ -269,8 +277,30 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
+            "follow" => {
+                if arg == "clear" {
+                    self.setup.follow = None;
+                } else {
+                    if setup.focus.is_some()
+                        || setup.scope.from.is_some()
+                        || setup.scope.fork.is_some()
+                    {
+                        return Err(Problem::blocked(
+                            "Clear /focus or select /base before following an answer.",
+                        ));
+                    }
+                    self.setup.follow = Some(self.select_id(arg)?);
+                }
+                self.show();
+                return Ok(Action::Done);
+            }
             "focus" => {
                 if !arg.is_empty() {
+                    if setup.follow.is_some() {
+                        return Err(Problem::blocked(
+                            "Use /follow clear before selecting a focus.",
+                        ));
+                    }
                     source::valid_path(arg)?;
                 }
                 self.setup.focus = (!arg.is_empty()).then(|| arg.into());
@@ -304,6 +334,11 @@ impl Session {
                 return Ok(Action::Done);
             }
             "resume" | "fork" | "rewind" => {
+                if setup.follow.is_some() {
+                    return Err(Problem::blocked(
+                        "Use /follow clear before selecting a branch.",
+                    ));
+                }
                 let (task, at) = if op == "rewind" {
                     let (which, revision) = arg.split_once(' ').unwrap_or(("", arg));
                     (self.select_id(which)?, Some(revision))
@@ -380,6 +415,8 @@ impl Session {
                 for pin in &self.required {
                     setup.scope.pins.require(pin)?;
                 }
+                // A follow selection is for one submission, even if dispatch fails.
+                self.setup.follow = None;
                 if op == "ask" {
                     setup.explain_change = false;
                     setup.scope.test = None;
@@ -630,6 +667,7 @@ pub fn run(
                 session.last = None;
                 session.cursor = None;
                 session.last_scan = None;
+                session.setup.follow = None;
                 println!("  In-memory prompt history cleared. Task receipts are retained.");
                 continue;
             }

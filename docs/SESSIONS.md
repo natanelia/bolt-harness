@@ -4,6 +4,32 @@ Run `bh chat --session new` from a project root. Save the session ID in the gree
 
 After closing Bolt, run `bh chat --session SESSION_ID` from the same project. Choose the same private `--state` directory if you changed it. The last task is available for review. The editor starts without the old prompt. Choose files, checks and an account for the next task. Use `/resume TASK_ID` or `/fork TASK_ID` with the required selection if you intend to carry forward a private edit. Every new request uses fresh authorization, checks and task limits.
 
+## Follow a cited location
+
+When an investigation identifies the relevant lines, ask Bolt to open them for the next turn. This works with or without a session. For example, select a file for editing, ask a read-only question, then request a private repair with an independent test.
+
+```text
+/file shop/pricing.py
+/ask Which branch decides the shipping rate?
+/follow
+/test tests/test_shipping.py
+/fix Keep the original shipping rate when a voucher changes the total
+```
+
+`/follow` uses the last task. Use `/follow TASK_ID` to choose an earlier answered investigation. `/show` displays the pending selection. It lasts for one submission, even if the task later fails. Use `/follow clear` to cancel it. `/clear` and `/forget` also drop it. On the command line, provide the answered task ID.
+
+```sh
+bh ask "Which branch decides the shipping rate?" --read shop/pricing.py
+bh fix "Keep the original shipping rate after a voucher" --follow TASK_ID \
+  --file shop/pricing.py --test tests/test_shipping.py
+```
+
+The new task must approve **every cited file** from the same project. A prior read grants no editing rights. Bolt checks the build, seven-day evidence window, policy, file identities, modes and complete contents before dispatch. Uncited files need no permission and can change. A prior claim about absent callers or other dependencies does not transfer.
+
+The plan lists the selected lines. Bolt issues fresh handles for those ranges on the new base after any baseline checks. Only those source excerpts enter the opening observations. The old prompt, answer, model context, roles and check results stay with the original task. The new receipt keeps the origin task ID and the exact intervals and digests, so retiring the old receipt does not remove the new evidence.
+
+Selections support up to four distinct excerpts of 200 lines each and 12 KiB combined. If the citations exceed a limit, choose a fresh `--focus PATH` or a new investigation. A follow-up cannot be combined with `--focus`, `--from`, `--fork` or `--no-history`.
+
 ## An attached client
 
 ```sh

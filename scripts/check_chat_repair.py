@@ -17,7 +17,7 @@ from compare import require, sha
 PEER = Path(__file__).resolve().parents[1] / "integrations/local/peer.py"
 
 
-def run(exe, root, session=False):
+def run(exe, root, session=False, follow=False):
     work = root/"project"
     (work/"src").mkdir(parents=True)
     state = root/"state"
@@ -126,7 +126,48 @@ def run(exe, root, session=False):
         require(before=={f:sha(f) for f in work.rglob("*") if f.is_file()}, "Working files changed")
         if session:
             require(r.get("session")=={"id":session_id,"turn":1},"Session locator missing from receipt")
-        return dict(schema="bolt.terminal-repair/1",session_restart=session,binary=sha(exe),script=sha(Path(__file__)),
+        continuation = None
+        if follow:
+            # Open an independent session. Hand off a location across process
+            # restart without carrying the original task or write permissions.
+            other = root / "follow-state"
+            fresh = ["chat","--print","--state",other,"--provider","local","--local-profile",profile]
+            with terminal(exe,root,[*fresh,"--session","new"],BOLT_LOCAL_SECRET=key) as (_,fd,_):
+                receive(fd,PLAIN)
+                choose("/read src/label.ts","src/label.ts")
+                choose("/ask Locate the label","Answered","defined in the cited file")
+                index, = other.glob("session-*.bin")
+                answer, = other.glob("*.bolt")
+                os.write(fd,b"/exit\r")
+            resume_args=[*fresh,"--session",index.stem.removeprefix("session-"),"--max-decisions","1"]
+            with terminal(exe,root,resume_args,BOLT_LOCAL_SECRET=key) as (_,fd,_):
+                ready=receive(fd,PLAIN)
+                require(answer.stem.encode() in ready and b"No files selected" in ready,"Missing checkpoint")
+                choose("/follow",answer.stem,"fresh excerpts only")
+                choose("/focus src/label.ts","/follow clear")
+                choose("/fork","/follow clear")
+                choose("/follow clear","No files selected")
+                choose("/scope src","edit tree")
+                choose("/contract ../acceptance rules.json","No check has run")
+                choose("/follow","next turn")
+                choose("/fix Use Gray","fresh excerpts only","Verified for this contract")
+                require(b"fresh excerpts" not in choose("/show","edit tree"),"Follow was sticky")
+                choose("/session","2 turns")
+                os.write(fd,b"/exit\r")
+            fixed, = (p for p in other.glob("*.bolt") if p != answer)
+            result = subprocess.run([exe,"--state",other,"--json","explain",fixed.stem],env=env,cwd=work,
+                                    check=True,capture_output=True,timeout=8)
+            new = json.loads(result.stdout.splitlines()[-1])
+            repair = new["receipt"]
+            require(repair["follow"]["task"]==answer.stem and new["status"]=="verified"
+                    and repair["usage"]["local_requests"]==1 and repair["usage"]["checks"]==2
+                    and repair["session"]["turn"]==2 and not repair["host_changes"]
+                    and repair["candidate"]==r["candidate"] and b"Locate the label" not in result.stdout,
+                    "Unconfirmed one-decision follow-up")
+            require(before=={f:sha(f) for f in work.rglob("*") if f.is_file()}, "Follow wrote working files")
+            continuation = dict(restarted=True,selection="cited lines",repair_fixture_requests=1,
+                                checks=2,same_private_revision=True,changed_working_files=False)
+        return dict(schema="bolt.terminal-repair/1",follow=continuation,session_restart=session,binary=sha(exe),script=sha(Path(__file__)),
                     inference=False,credential_source="temporary random fixture",runtime="local text checks",
                     selected_in_terminal=True,failed_goal_restored=True,protected_inputs=True,
                     changed_working_files=False,review="preview only",status=outcome["status"],
@@ -142,10 +183,11 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("--session",action="store_true")
+    parser.add_argument("--follow",action="store_true",help="also follow an answered investigation across restart")
     parser.add_argument("--out",type=Path)
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="bolt-tty-") as tmp:
-        report=run(args.binary.resolve(strict=True),Path(tmp),args.session)
+        report=run(args.binary.resolve(strict=True),Path(tmp),args.session,args.follow)
     if args.out:
         with args.out.open("x") as f:
             json.dump(report,f,indent=2)

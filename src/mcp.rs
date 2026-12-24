@@ -106,6 +106,7 @@ impl Worker {
         let task = Setup {
             session: None,
             focus: start.focus,
+            follow: None,
             explain_change: false,
             scope: selection,
             provider: Route::Session,

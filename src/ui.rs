@@ -459,6 +459,20 @@ impl Ui {
                 selection["session"]["turn"]
             ));
         }
+        if let Some(selection) = &r.follow {
+            text.push_str(&format!(
+                "\n  Follow    {} · fresh excerpts only",
+                selection.task
+            ));
+            for range in &selection.ranges {
+                text.push_str(&format!(
+                    "\n            {} · lines {}–{}",
+                    printable(&range.path),
+                    range.start,
+                    range.end
+                ));
+            }
+        }
         if let Some(path) = selection["focus"]["path"].as_str() {
             text.push_str(&format!(
                 "\n  Focus     {} · first 100 lines, up to 12 KiB",

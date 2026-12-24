@@ -42,6 +42,8 @@ Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End,
 
 Use `bh chat --session new` to keep a [private list of task references](docs/SESSIONS.md). Reopen it from the same project with `bh chat --session ID`. Use `/session` for recent turns and `/review` for the last task. Files, checks, prior prompts and model context are never selected from the checkpoint. A damaged or unresolved last task blocks the next turn. The latest task stays on recovery hold until another turn or explicit checkpoint removal.
 
+To carry a location from an investigation into the next repair, use [`/follow`](docs/SESSIONS.md#follow-a-cited-location) after an answered `/ask`. Bolt reopens the cited lines with your current file selection. The earlier prompt, answer and permissions stay behind.
+
 ### See why Bolt offered help
 
 Use `/help-level guided` in the terminal or `--help-level guided` on a task for one next-turn hint per failure class. `minimal` keeps the required errors, exact conflicts and checks. `auto` starts there until a rule has supporting results. `/show` reports the current setting. `/why` or `bh explain TASK_ID` shows the trigger, revision, decision and incremental context bytes. Optional help cannot grant permissions, schedule a call, add a retry or drop a check. Provider token and price impact remain unknown.
@@ -229,6 +231,7 @@ Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-F
 | `--file PATH` | One source file that may change privately. |
 | `--scope DIR` | Recursively select supported code files. Recognized tests and control files stay read-only. |
 | `--read PATH` or `--context DIR` | Read-only file or code tree. `--read` wins over an edit grant. |
+| `--follow TASK_ID` | Reopen up to four cited excerpts from an answered task with the new file permissions. |
 | `--focus PATH` | Inspect the first 100 lines, up to 12 KiB, of an already selected path before the first decision. Adds no file access. |
 | `--create PATH` | New private file at one exact absent path under an existing parent. |
 | `--test PATH` | One immutable unittest or node:test file under `--base`. |

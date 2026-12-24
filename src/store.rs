@@ -1,4 +1,5 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
+pub mod follow;
 mod frames;
 use frames::Frames;
 mod history;
@@ -495,6 +496,8 @@ pub struct Receipt {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pins: Vec<crate::source::scan::Pin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow: Option<follow::Follow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<session::Anchor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipe: Option<Box<crate::recipe::Binding>>,
@@ -593,6 +596,10 @@ impl Receipt {
         } else {
             hash_json("bolt.matched-scans/1", &(&base, &self.pins))
         };
+        let base = match &self.follow {
+            Some(selection) => hash_json("bolt.follow/1", &(&base, selection)),
+            None => base,
+        };
         let base = match &self.session {
             Some(anchor) => hash_json("bolt.session-turn/1", &(&base, anchor)),
             None => base,
@@ -686,6 +693,12 @@ impl Receipt {
         self.checked_candidate(base, live).map(drop)
     }
     fn checked_candidate(&self, base: &Files, live: Option<&Original>) -> Result<Option<Files>> {
+        if let Some(selection) = &self.follow {
+            if self.parent.is_some() || self.task == selection.task || self.provider == "none" {
+                return Err(damaged());
+            }
+            selection.validate(base)?;
+        }
         let mut candidate = None;
         if let Some(f) = &self.frozen {
             f.current(base)?;
@@ -841,6 +854,9 @@ impl Receipt {
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
         if !self.pins.is_empty() {
             result["matched_scans"] = json!(self.pins);
+        }
+        if let Some(selection) = &self.follow {
+            result["follow"] = json!(selection);
         }
         if let Some(session) = &self.session {
             result["session"] = session.public();

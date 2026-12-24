@@ -129,6 +129,9 @@ struct Setup {
     /// Include the first 100 lines (up to 12 KiB) of an already approved file in the first decision.
     #[arg(long, value_name = "PATH")]
     focus: Option<String>,
+    /// Reopen cited lines from an answered investigation under this task's explicit grant.
+    #[arg(long, conflicts_with_all = ["focus","from","fork"], value_name = "TASK_ID")]
+    follow: Option<String>,
     #[command(flatten)]
     scope: Selection,
     /// ChatGPT connects directly. Bedrock uses AWS_BEARER_TOKEN_BEDROCK. Session reads actions on stdin. Codex selects the optional CLI adapter.
@@ -171,6 +174,7 @@ impl Setup {
             budget: self.bedrock_budget,
             local_profile: self.local_profile,
             focus: self.focus,
+            follow: self.follow,
             base: self.scope.base,
             grant: self.scope.grant,
             pins: self.scope.pins,
@@ -343,6 +347,7 @@ impl Selection {
             intent: "check",
             goal: "Check a supplied patch independently".into(),
             focus: None,
+            follow: None,
             explain_change: false,
             budget: None,
             local_profile: None,
