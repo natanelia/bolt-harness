@@ -45,9 +45,46 @@ const OVERLAP: usize = {
     longest - 1
 };
 
+// One bit per marker. Only a missing required byte may rule a literal
+// out. The chosen byte set affects work, never the final verdict.
+const _: () = assert!(!MARKERS.is_empty() && MARKERS.len() <= u32::BITS as usize);
+const MARKER_MASK: u32 = u32::MAX >> (32 - MARKERS.len());
+const KEYS: &[u8] = b"-_: =kxzwjp";
+const REQUIRED: [u32; KEYS.len()] = {
+    let mut masks = [0; KEYS.len()];
+    let mut i = 0;
+    while i < MARKERS.len() {
+        let word = MARKERS[i].as_bytes();
+        let mut j = 0;
+        while j < word.len() {
+            assert!(word[j].is_ascii() && !word[j].is_ascii_uppercase());
+            let mut k = 0;
+            while k < KEYS.len() {
+                if KEYS[k] == word[j] {
+                    masks[k] |= 1 << i;
+                }
+                k += 1;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    masks
+};
+
+fn candidates(block: &[u8]) -> u32 {
+    let mut possible = MARKER_MASK;
+    for (&key, &rules) in KEYS.iter().zip(&REQUIRED) {
+        if possible & rules != 0 && memchr::memchr(key, block).is_none() {
+            possible &= !rules;
+        }
+    }
+    possible
+}
+
 fn marker(input: &[u8]) -> bool {
-    // Fold into a fixed buffer, including all possible cross-page matches.
-    // An ASCII marker cannot start in a UTF-8 continuation sequence.
+    // Always check a complete folded block, including enough overlap for
+    // the longest literal. Apply the same mask to this exact block alone.
     static MATCHERS: LazyLock<Vec<Finder<'static>>> =
         LazyLock::new(|| MARKERS.iter().map(|s| Finder::new(s.as_bytes())).collect());
     let mut scratch = [0u8; FOLD_BYTES];
@@ -58,8 +95,19 @@ fn marker(input: &[u8]) -> bool {
         for (out, original) in block.iter_mut().zip(rest) {
             *out = original.to_ascii_lowercase();
         }
-        if MATCHERS.iter().any(|f| f.find(block).is_some()) {
-            return true;
+        let mut possible = candidates(block);
+        if possible == MARKER_MASK {
+            if MATCHERS.iter().any(|f| f.find(block).is_some()) {
+                return true;
+            }
+        } else {
+            while possible != 0 {
+                let index = possible.trailing_zeros() as usize;
+                if MATCHERS[index].find(block).is_some() {
+                    return true;
+                }
+                possible &= possible - 1;
+            }
         }
         if n == rest.len() {
             return false;
@@ -300,6 +348,69 @@ mod tests {
                     assert_eq!(result.is_ok(), expected, "length {n} split every {size}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn missing_anchor_never_discards_a_possible_literal() {
+        for (k, &anchor) in KEYS.iter().enumerate() {
+            for (i, marker) in MARKERS.iter().enumerate() {
+                assert_eq!(
+                    REQUIRED[k] & (1 << i) != 0,
+                    marker.as_bytes().contains(&anchor)
+                );
+            }
+        }
+        // Enumerate every presence set independently of the compiled masks.
+        for mask in 0..1_usize << KEYS.len() {
+            let bytes = KEYS
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &ch)| (mask & (1 << i) != 0).then_some(ch))
+                .collect::<Vec<_>>();
+            let possible = candidates(&bytes);
+            for (i, rule) in MARKERS.iter().enumerate() {
+                let expected = KEYS
+                    .iter()
+                    .all(|ch| bytes.contains(ch) || !rule.as_bytes().contains(ch));
+                assert_eq!(possible & (1 << i) != 0, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn screening_matches_independent_case_fold_across_sparse_and_dense_inputs() {
+        let mut state = 0x5136a3e8_u32;
+        let mut random = || {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            state as usize
+        };
+        for i in 0..128 {
+            let mut bytes = vec![b'.'; FOLD_BYTES * 2 + 33];
+            for chunk in bytes.chunks_mut(257) {
+                let set = if random() & 1 == 0 {
+                    b"_Aa-Z0:=+@wXVjpKt  ".as_slice()
+                } else {
+                    b"--.U9.".as_slice()
+                };
+                for byte in chunk {
+                    *byte = set[random() % set.len()];
+                }
+            }
+            if i % 3 != 0 {
+                let item = MARKERS[random() % MARKERS.len()].as_bytes();
+                let at = random() % (bytes.len() - item.len() + 1);
+                for (idx, &byte) in item.iter().enumerate() {
+                    bytes[at + idx] = if random() & 1 == 1 {
+                        byte.to_ascii_uppercase()
+                    } else {
+                        byte
+                    };
+                }
+            }
+            let lower = String::from_utf8(bytes.to_ascii_lowercase()).unwrap();
+            let expected = MARKERS.iter().any(|needle| lower.contains(needle));
+            assert_eq!(marker(&bytes), expected);
         }
     }
 

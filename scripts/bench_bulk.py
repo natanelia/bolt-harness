@@ -45,6 +45,25 @@ def setup(root, mib):
     return cases
 
 
+def add_mixed_inputs(cases, root, mib):
+    # Include an actual code mix and a deliberate worst case for the
+    # required-character prefilter. Fixtures contain no real project data.
+    folder = Path(__file__).resolve().parent
+    sources = ["bench_history.py", "compare.py", "check_groups.py",
+               "pilot/analysis.py", "pilot/plan.py", "pilot/outcomes.py"]
+    scripts = b"\n".join((folder / path).read_bytes() for path in sources)
+    for key, unit in [
+        ("python_tools", scripts),
+        ("punctuation", b'    "test_result": [{"x-y": "foo", "name": "A = B : C"}],\n'),
+        ("dense", b"const join_key: string = prefix + zipped_width - context; // xk\n"),
+    ]:
+        path = root / (key + (".ts" if key == "dense" else ".py"))
+        data = unit * max(1, mib*MIB // len(unit))
+        path.write_bytes(data)
+        cases[key] = (["read", path.name, "--bytes", str(PAGE)],
+                      data[:PAGE].decode("utf-8", "ignore"), path, len(data))
+
+
 def run(exe, home, task):
     args,expected,path,length=task
     cmd=[exe,"--no-history","--json","--state",home/"unused",*args]
@@ -74,6 +93,7 @@ def main():
     parser.add_argument("candidate",type=Path)
     parser.add_argument("--mib",type=int,default=4)
     parser.add_argument("--cycles",type=int,default=100)
+    parser.add_argument("--mixed-inputs",action="store_true", help="Include local study code and punctuation-rich controls")
     parser.add_argument("--out",type=Path,required=True)
     args=parser.parse_args()
     require(1<=args.mib<=32 and 1<=args.cycles<=1000,"Choose 1–32 MiB and 1–1000 cycles")
@@ -85,6 +105,8 @@ def main():
         root=home/"work"
         root.mkdir()
         cases=setup(root,args.mib)
+        if args.mixed_inputs:
+            add_mixed_inputs(cases,root,args.mib)
         def record(**data):
             print(json.dumps(data,separators=(",",":")),file=log,flush=True)
         def inputs():
