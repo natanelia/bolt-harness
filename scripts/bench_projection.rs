@@ -4,7 +4,9 @@
 #[path = "../src/provider/projection.rs"]
 mod projection;
 
-use projection::{CONTEXT, Codec, History};
+#[cfg(control_codec)]
+use crate::control;
+use projection::CONTEXT;
 use serde_json::{Value, json};
 #[cfg(not(measure_allocations))]
 use std::time::Instant;
@@ -112,24 +114,32 @@ fn original(views: &[Value], schema: &Value, mut send: impl FnMut(usize, &str)) 
     }
 }
 
-fn fragments(views: &[Value], schema: &Value, mut send: impl FnMut(usize, &str)) {
-    let mut history = History::default();
-    let codec = Codec::default();
-    for (i, v) in views.iter().enumerate() {
-        let v = v.clone();
-        black_box(history.push(Some(i), &v).unwrap());
-        drop(v);
-        let prompt = history.render(fields(i), POLICY, |_, _| ()).unwrap();
-        let result = codec
-            .render(true, "/input/0/content", prompt.content(), || {
-                body(None, schema)
-            })
-            .unwrap();
-        send(i, black_box(&result));
-    }
+macro_rules! encoder {
+    ($name:ident,$implementation:ident) => {
+        fn $name(views: &[Value], schema: &Value, mut send: impl FnMut(usize, &str)) {
+            use $implementation::{Codec, History};
+            let mut history = History::default();
+            let codec = Codec::default();
+            for (i, v) in views.iter().enumerate() {
+                let v = v.clone();
+                black_box(history.push(Some(i), &v).unwrap());
+                drop(v);
+                let prompt = history.render(fields(i), POLICY, |_, _| ()).unwrap();
+                let result = codec
+                    .render(true, "/input/0/content", prompt.content(), || {
+                        body(None, schema)
+                    })
+                    .unwrap();
+                send(i, black_box(&result));
+            }
+        }
+    };
 }
+encoder!(fragments, projection);
+#[cfg(control_codec)]
+encoder!(previous, control);
 
-fn main() {
+pub fn main() {
     let schema: Value = serde_json::from_reader(std::io::stdin().lock()).unwrap();
     let n = std::env::args().nth(1).unwrap().parse::<usize>().unwrap();
     for (name, turns, text) in [
@@ -154,6 +164,9 @@ fn main() {
             if new {
                 fragments(&views, &schema, verify);
             } else {
+                #[cfg(control_codec)]
+                previous(&views, &schema, verify);
+                #[cfg(not(control_codec))]
                 original(&views, &schema, verify);
             }
         };

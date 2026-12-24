@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def command(target, output, allocations):
+def command(target, output, allocations, control=None):
     deps = [target / "deps", *sorted((target / "build").glob("*/*/out"))]
     libraries = [p for folder in deps for p in folder.glob("libserde_json-*.rlib")]
     if len(libraries) != 1:
@@ -25,13 +25,21 @@ def command(target, output, allocations):
             args.extend(["-L", f"dependency={folder}"])
     if allocations:
         args.extend(["--cfg", "measure_allocations"])
-    return args + [str(ROOT / "scripts/bench_projection.rs"), "-o", str(output)]
+    source = ROOT / "scripts/bench_projection.rs"
+    if control is not None:
+        wrapper = output.parent / "paired.rs"
+        wrapper.write_text(f'#[allow(dead_code)]\n#[path={json.dumps(str(control.resolve()))}] mod control;\n'
+                           f'#[path={json.dumps(str(source))}] mod comparison;\nfn main() {{ comparison::main(); }}\n')
+        args.extend(["--cfg", "control_codec"])
+        source = wrapper
+    return args + [str(source), "-o", str(output)]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path, help="Matching Bolt build supplying the read-only schema")
     parser.add_argument("--release", type=Path, default=Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release")
+    parser.add_argument("--control-source", type=Path, help="Compile this trusted prior projection.rs as the original arm")
     parser.add_argument("--pairs", type=int, default=100)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -45,10 +53,12 @@ def main():
                 benchmark=digest(ROOT / "scripts/bench_projection.rs"),
                 implementation=digest(ROOT / "src/provider/projection.rs"),
                 scope="serialization only, all output compared byte for byte, complete synthetic history per sample")
+    if args.control_source:
+        meta["control"] = digest(args.control_source)
     with tempfile.TemporaryDirectory() as temp:
         timing, allocations = Path(temp) / "timing", Path(temp) / "allocations"
         for binary, tracked in [(timing, False), (allocations, True)]:
-            subprocess.run(command(args.release, binary, tracked), check=True, timeout=180)
+            subprocess.run(command(args.release, binary, tracked, args.control_source), check=True, timeout=180)
 
         def sample(exe, n):
             rows = subprocess.check_output([exe, str(n)], input=schema, timeout=300).splitlines()

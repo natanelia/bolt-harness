@@ -23,3 +23,24 @@ To reproduce, build a native release with a clean target directory, then run the
 cargo build --release --locked
 python3 scripts/bench_projection.py target/release/bh --release target/release --pairs 100 --out /tmp/bolt-projection.json
 ```
+
+## Follow-up on buffer sizing
+
+The paired [200-sample](codec-fit-paired.json) and [400-sample](codec-fit-repeat.json) runs compile the preceding implementation from `91c21d7` and the current code into the same benchmark. The earlier build supplied the same protocol schema to both. Each arm still checks the original unfragmented bytes. The timer alternates which arm goes first. This comparison changes the initial reserve above 16 KiB and subsequent growth from doubling to 1.5×, preserving the 128 KiB wire bound.
+
+| Sequence | Peak requested bytes | 200 pairs, median µs | 400 pairs, median µs |
+| --- | ---: | ---: | ---: |
+| One short | 34,302 → 34,302 | 26.68 → 26.76 | 16.49 → 16.75 |
+| Eight short | 34,910 → 34,910 | 86.10 → 92.57 | 62.83 → 64.24 |
+| Twelve pages | 217,017 → 164,108 | 895.36 → 709.92 | 1,027.64 → 739.39 |
+| Escaped | 202,266 → 179,440 | 2,960.80 → 2,934.54 | 3,362.35 → 3,253.26 |
+
+The eight-short p95 increased from 443 to 697 µs in the first run and from 476 to 489 µs in the second. Both short workloads had identical allocation counts and capacity. Large-page medians and peak memory favor the smaller growth steps in this limited test. Dense escaping can still require multiple resizes. An exact-size prepass and a smaller growth factor were explored locally and omitted. No provider cost, cross-platform or product-level performance threshold follows from this microbenchmark.
+
+Use only trusted Rust source for the control. The harness compiles it into the test executable.
+
+```sh
+git show 91c21d7:src/provider/projection.rs > /tmp/bolt-old-projection.rs
+python3 scripts/bench_projection.py target/release/bh --release target/release --pairs 200 \
+    --control-source /tmp/bolt-old-projection.rs --out /tmp/bolt-buffer-pairs.json
+```

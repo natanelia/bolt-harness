@@ -219,8 +219,13 @@ impl Codec {
         if min > end {
             return None;
         }
+        // Ordinary code pages contain escaped quotes and newlines. Leave
+        // a small proportional allowance, then grow in bounded steps for
+        // denser escaping. Neither choice changes the accepted byte limit.
         let mut buf = Bounded {
-            data: Vec::with_capacity((min + frame.after.len() + 1024).min(BODY)),
+            data: Vec::with_capacity(
+                (min + frame.after.len() + (payload.len() / 16).max(1024)).min(BODY),
+            ),
             limit: end,
         };
         buf.data.extend_from_slice(frame.before.as_bytes());
@@ -241,7 +246,7 @@ impl Write for Bounded {
             return Err(io::ErrorKind::FileTooLarge.into());
         }
         if self.data.len() + bytes.len() > self.data.capacity() {
-            let next = (self.data.capacity().saturating_mul(2))
+            let next = (self.data.capacity() + self.data.capacity() / 2)
                 .max(self.data.len() + bytes.len())
                 .min(BODY);
             self.data
