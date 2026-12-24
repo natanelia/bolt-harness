@@ -1,0 +1,11 @@
+--- a/Lib/textwrap.py
++++ b/Lib/textwrap.py
+@@ -413,7 +413,7 @@
+ 
+ # -- Loosely related functionality -------------------------------------
+ 
+-_whitespace_only_re = re.compile('^[ \t]+$', re.MULTILINE)
++_whitespace_only_re = re.compile(r'^[^\S\n]+$', re.MULTILINE)
+ _leading_whitespace_re = re.compile('(^[ \t]*)(?:[^ \t\n])', re.MULTILINE)
+ 
+ def dedent(text):
