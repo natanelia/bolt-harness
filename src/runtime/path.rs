@@ -1,0 +1,155 @@
+//! Longest dependent work, with elapsed time measured independently. An
+//! attached decision includes another process's idle and compute time. A
+//! guest driver runs inside the guest interval, never add the two together.
+use super::*;
+use serde_json::{Value, json};
+
+impl Trace {
+    /// Capture the completed dependencies when work starts, before another
+    /// independent operation can finish. The next join waits for all leaves.
+    pub(super) fn frontier(&self) -> Vec<usize> {
+        let n = self.spans.len();
+        if n == 0 {
+            return vec![];
+        }
+        let mut used = vec![false; n];
+        for span in &self.spans {
+            for &p in &span.parents {
+                used[p - 1] = true;
+            }
+        }
+        used.iter()
+            .enumerate()
+            .filter_map(|(i, u)| (!u).then_some(i + 1))
+            .collect()
+    }
+
+    pub fn path(&self, elapsed: u64) -> Value {
+        if self
+            .spans
+            .first()
+            .is_some_and(|span| self.validate(&span.task, elapsed).is_err())
+        {
+            return Value::Null;
+        }
+        let mut cost = vec![0u64];
+        let mut via = vec![0usize];
+        for span in &self.spans {
+            let parent = span
+                .parents
+                .iter()
+                .copied()
+                .max_by_key(|&p| cost.get(p).copied().unwrap_or(0))
+                .unwrap_or(0);
+            // A public projection can be requested even for a stale receipt.
+            if parent >= cost.len() || span.seq != cost.len() {
+                return Value::Null;
+            }
+            via.push(parent);
+            cost.push(cost[parent].saturating_add(span.duration()));
+        }
+        let mut node = (0..cost.len()).max_by_key(|&i| cost[i]).unwrap_or_default();
+        let busy = cost[node];
+        let mut path = vec![];
+        let mut controller = 0;
+        let mut model = 0;
+        let mut attached = 0;
+        let mut guest = 0;
+        let mut driver = 0u64;
+        let mut qemu = 0u64;
+        let mut failed = 0;
+        let mut gaps = 0;
+        let mut first_byte = 0u64;
+        let mut observed_bytes = 0;
+        while node != 0 {
+            path.push(node);
+            let s = &self.spans[node - 1];
+            let d = s.duration();
+            if s.outcome != "complete" {
+                failed += 1;
+            }
+            gaps += s.decision_gap_us;
+            match s.operation.as_str() {
+                "codex" | "chatgpt" | "bedrock" | "local" => {
+                    model += d;
+                    if let Some(first) = s.metrics.first_byte_us {
+                        first_byte = first_byte.saturating_add(first);
+                        observed_bytes += 1;
+                    }
+                }
+                "session" => attached += d,
+                "baseline" | "candidate"
+                    if s.metrics.qemu_elapsed_us.is_some() || s.metrics.effect_id.is_some() =>
+                {
+                    guest += d;
+                    driver = driver.saturating_add(s.metrics.guest_driver_us.unwrap_or_default());
+                    qemu = qemu.saturating_add(s.metrics.qemu_elapsed_us.unwrap_or_default());
+                }
+                "isolation" => guest += d,
+                _ => controller += d,
+            }
+            node = via[node];
+        }
+        path.reverse();
+        json!({"span_ids":path,"dependent_work_us":busy,"elapsed_us":elapsed,
+            "outside_path_us":elapsed.saturating_sub(busy),"decision_gaps_us":gaps,
+            "model_request_us":model,"client_wait_us":attached,"guest_stages_us":guest,
+            "controller_us":controller,"failed_operations":failed,
+            "included_in_model":{"observed_first_byte_us":(observed_bytes>0).then_some(first_byte),"samples":observed_bytes},
+            "included_in_guest":{"qemu_us":(qemu>0).then_some(qemu),"driver_us":(driver>0).then_some(driver)},
+            "post_eligible_us":self.first_valid_candidate_us.map(|at|elapsed.saturating_sub(at))})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn mark(op: &'static str, start: u64, parents: Vec<usize>) -> Mark {
+        Mark {
+            op,
+            revision: "a".repeat(64),
+            start,
+            cpu: None,
+            parents,
+        }
+    }
+    #[test]
+    fn parallel_branch_cost_is_not_added_to_its_sibling() {
+        let c = Clock::new(Limits::new(20, 2048), Arc::new(AtomicBool::new(false)));
+        let mut trace = Trace::new();
+        let rows = [
+            (mark("snapshot", 0, vec![]), 10),
+            (mark("inspect", 10, vec![1]), 20),
+            (mark("session", 10, vec![1]), 25),
+            (mark("chatgpt", 28, vec![2, 3]), 40),
+        ];
+        for (m, end) in rows {
+            trace.finish(&c, "id", m, Metrics::default(), None);
+            trace.spans.last_mut().unwrap().finish_us = end;
+            if trace.spans.len() == 3 {
+                assert_eq!(trace.frontier(), vec![2, 3]);
+            }
+        }
+        assert_eq!(trace.frontier(), vec![4]);
+        trace.validate("id", 51).unwrap();
+        let path = trace.path(51);
+        assert_eq!(path["span_ids"], json!([1, 3, 4]));
+        assert_eq!(path["dependent_work_us"], 37);
+        assert_eq!(path["outside_path_us"], 14);
+        assert_eq!(path["decision_gaps_us"], 3);
+        assert_eq!(path["client_wait_us"], 15);
+        assert_eq!(path["model_request_us"], 12);
+        for parents in [
+            vec![3, 2],
+            vec![1, 3, 3],
+            vec![4],
+            vec![0],
+            vec![5],
+            vec![1],
+        ] {
+            let mut damaged = trace.clone();
+            damaged.spans[3].parents = parents;
+            assert!(damaged.validate("id", 51).is_err());
+        }
+    }
+}

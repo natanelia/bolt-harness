@@ -1,0 +1,54 @@
+mod common;
+use common::*;
+
+#[test]
+fn path_preserves_an_unsuccessful_attempt_and_distinguishes_wait_from_compute() {
+    let repo = Repo::new();
+    let job = repo.run(
+        FIX,
+        &[
+            inspect("src/view.ts"),
+            change("r0", "s1", "Grey", "Blue"),
+            change("r1", "s2", "Blue", "Gray"),
+        ],
+    );
+    job.expect("verified", 0);
+    let report = repo.run(&["explain", job.task()], &[]);
+    report.expect("verified", 0);
+    let path = &report.receipt()["critical_path"];
+    let us = |key: &str| path[key].as_u64().unwrap();
+    assert_eq!(us("failed_operations"), 1);
+    assert_eq!(us("model_request_us"), 0);
+    assert_eq!(us("guest_stages_us"), 0);
+    assert_eq!(
+        us("dependent_work_us"),
+        us("client_wait_us") + us("controller_us")
+    );
+    assert_eq!(
+        us("dependent_work_us") + us("outside_path_us"),
+        us("elapsed_us")
+    );
+    assert_eq!(path["elapsed_us"], report.receipt()["elapsed_us"]);
+    let spans: Vec<_> = report
+        .events
+        .iter()
+        .filter(|ev| ev["operation"] == "timing")
+        .map(|ev| &ev["data"])
+        .collect();
+    let mut seen = 0;
+    for (i, span) in spans.iter().enumerate() {
+        assert_eq!(span["seq"], i + 1);
+        assert_eq!(span["task"], job.task());
+        if span["operation"] == "session" {
+            seen += 1;
+            assert_eq!(span["metrics"]["decision"], seen);
+            assert!(span["charge_microusd"].is_null());
+        }
+        for p in span["parents"].as_array().unwrap() {
+            let parent = &spans[p.as_u64().unwrap() as usize - 1];
+            assert!(span["start_us"].as_u64().unwrap() >= parent["finish_us"].as_u64().unwrap());
+        }
+    }
+    assert_eq!(seen, 3);
+    assert_eq!(path["span_ids"].as_array().unwrap().len(), spans.len());
+}

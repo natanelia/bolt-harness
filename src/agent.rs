@@ -391,8 +391,14 @@ pub fn run(
     } else {
         None
     };
+    let mark = r.trace.start(clock, "plan", &r.revision);
     ui.plan(&r, &req.goal, preview)?;
+    r.trace
+        .finish(clock, &r.task, mark, Metrics::default(), None);
+    let mark = r.trace.start(clock, "journal_open", &r.revision);
     let log = store.begin(&r)?;
+    r.trace
+        .finish(clock, &r.task, mark, Metrics::default(), None);
     let mut agent = Agent {
         workspace: Workspace::new(scope, base),
         r,
@@ -461,6 +467,10 @@ impl Agent<'_> {
     ) -> Result<T> {
         let mark = self.r.trace.start(self.clock, name, &self.r.revision);
         let mut metrics = Metrics::default();
+        if matches!(name, "chatgpt" | "codex" | "local" | "bedrock" | "session") {
+            metrics.effect_id = self.r.pending.clone();
+            metrics.decision = Some(self.r.usage.decisions + u8::from(name == "session"));
+        }
         let outcome = work(self, &mut metrics);
         self.r.trace.finish(
             self.clock,
@@ -569,6 +579,7 @@ impl Agent<'_> {
             );
             let adapter = f.plan.adapter(index);
             let effect = self.intent("guest", request)?;
+            m.effect_id = Some(effect.clone());
             self.r.usage.guest_attempts += 1;
             let mut files = self.r.scope.for_guest(&self.workspace.files);
             if let Some((name, src)) = adapter {
@@ -633,8 +644,37 @@ impl Agent<'_> {
                 .evidence(&self.r.revision, evidence.observed)?;
         }
         let f = self.r.frozen.as_ref().unwrap();
-        let grade = f.grade(&evidence, &self.r.revision, base, self.r.before.as_ref())?;
-        self.log.check(f, &evidence, &grade)?;
+        let mark = self.r.trace.start(self.clock, "grade", &self.r.revision);
+        let grade = f.grade(&evidence, &self.r.revision, base, self.r.before.as_ref());
+        let failure = match &grade {
+            Ok(g) if !g.failures.is_empty() => Some(Problem::new(
+                Status::Failed,
+                "A required observation contradicts the frozen contract.",
+            )),
+            Err(e) => Some(e.clone()),
+            _ => None,
+        };
+        self.r.trace.finish(
+            self.clock,
+            &self.r.task,
+            mark,
+            Metrics::default(),
+            failure.as_ref(),
+        );
+        let grade = grade?;
+        let mark = self
+            .r
+            .trace
+            .start(self.clock, "record_check", &self.r.revision);
+        let result = self.log.check(f, &evidence, &grade);
+        self.r.trace.finish(
+            self.clock,
+            &self.r.task,
+            mark,
+            Metrics::default(),
+            result.as_ref().err(),
+        );
+        result?;
         if base {
             self.r.before = Some(evidence);
         } else {
@@ -657,6 +697,9 @@ impl Agent<'_> {
         Ok(grade)
     }
     fn seal(&mut self) -> Result<()> {
+        self.timed("seal", |s, _| s.install_revision())
+    }
+    fn install_revision(&mut self) -> Result<()> {
         self.guard()?;
         self.log.append(&Record::Revision {
             revision: self.workspace.revision.clone(),

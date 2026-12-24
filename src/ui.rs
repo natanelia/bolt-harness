@@ -535,6 +535,8 @@ impl Ui {
                 );
                 self.progress("obligation", row, &text)
             })?;
+            let path = r.trace.path(r.elapsed_us);
+            self.progress("critical_path",path.clone(),&format!("{} μs dependent work · {} μs model · {} μs client wait · {} μs guest · {} μs controller",path["dependent_work_us"],path["model_request_us"],path["client_wait_us"],path["guest_stages_us"],path["controller_us"]))?;
             for span in &r.trace.spans {
                 self.progress(
                     "timing",

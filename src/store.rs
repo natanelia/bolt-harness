@@ -789,7 +789,7 @@ impl Receipt {
             "started_ms":self.started_ms,"limits":self.limits,"usage":usage,"billing":billing,
             "runner":known_guest.then_some(crate::guest::IMAGE),
             "guest_profile":known_guest.then_some(crate::guest::PROFILE),
-            "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
+            "memory":self.trace.memory,"longest":self.trace.longest(),"critical_path":self.trace.path(self.elapsed_us),"review":"pending",
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});

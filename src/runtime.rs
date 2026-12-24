@@ -1,3 +1,4 @@
+mod path;
 use crate::problem::{Problem, Result, Status};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -241,6 +242,10 @@ impl Memory {
 
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Metrics {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effect_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<u8>,
     pub bytes_in: u64,
     pub bytes_out: u64,
     pub bytes_err: u64,
@@ -271,7 +276,7 @@ pub struct Span {
     pub metrics: Metrics,
     pub outcome: String,
     pub cache: String,
-    pub charge_microusd: u64,
+    pub charge_microusd: Option<u64>,
     pub memory_scope: String,
 }
 impl Span {
@@ -286,6 +291,7 @@ pub struct Trace {
     pub first_valid_candidate_us: Option<u64>,
 }
 pub struct Mark {
+    parents: Vec<usize>,
     op: &'static str,
     revision: String,
     start: u64,
@@ -301,6 +307,7 @@ impl Trace {
     }
     pub fn start(&self, clock: &Clock, op: &'static str, revision: &str) -> Mark {
         Mark {
+            parents: self.frontier(),
             op,
             revision: revision.into(),
             start: clock.elapsed(),
@@ -320,11 +327,12 @@ impl Trace {
             .zip(mark.cpu)
             .map(|(end, start)| end.saturating_sub(start));
         let seq = self.spans.len() + 1;
-        let mut parents = Vec::with_capacity(1);
-        if seq > 1 {
-            parents.push(seq - 1)
-        }
-        let ready = self.spans.last().map(|s| s.finish_us).unwrap_or(0);
+        let parents = mark.parents;
+        let ready = parents
+            .iter()
+            .map(|i| self.spans[i - 1].finish_us)
+            .max()
+            .unwrap_or(0);
         self.memory.sample(&metrics);
         let memory_scope = if metrics.qemu_elapsed_us.is_some() {
             "controller, QEMU and worker measured separately"
@@ -341,7 +349,12 @@ impl Trace {
             start_us: mark.start,
             finish_us,
             decision_gap_us: mark.start.saturating_sub(ready),
-            gap_class: "controller".into(),
+            gap_class: if mark.start == ready {
+                "none"
+            } else {
+                "unknown"
+            }
+            .into(),
             controller_cpu_us: cpu,
             metrics,
             outcome: problem
@@ -349,7 +362,8 @@ impl Trace {
                 .unwrap_or("complete")
                 .into(),
             cache: "none".into(),
-            charge_microusd: 0,
+            charge_microusd: (!matches!(mark.op, "chatgpt" | "codex" | "bedrock" | "session"))
+                .then_some(0),
             memory_scope: memory_scope.into(),
         });
     }
@@ -357,23 +371,41 @@ impl Trace {
         self.spans.iter().max_by_key(|s| s.duration())
     }
     pub fn validate(&self, task: &str, elapsed: u64) -> Result<()> {
-        let mut ready = 0;
+        if self.first_valid_candidate_us.is_some_and(|t| t > elapsed) {
+            return Err(Problem::recovery("Invalid eligibility time."));
+        }
+        let mut prior = 0;
         for (i, s) in self.spans.iter().enumerate() {
+            if s.parents.iter().any(|&p| p == 0 || p > i)
+                || s.parents.windows(2).any(|p| p[0] >= p[1])
+            {
+                return Err(Problem::recovery("Invalid operation dependencies."));
+            }
+            let ready = s
+                .parents
+                .iter()
+                .map(|p| self.spans[p - 1].finish_us)
+                .max()
+                .unwrap_or(0);
             if s.seq != i + 1
                 || s.task != task
-                || s.parents != if i == 0 { vec![] } else { vec![i] }
+                || s.finish_us < prior
                 || s.queue_us != ready
                 || s.start_us < ready
                 || s.finish_us < s.start_us
                 || s.finish_us > elapsed
                 || s.decision_gap_us != s.start_us - ready
-                || s.charge_microusd != 0
+                || s.charge_microusd.is_some_and(|n| n != 0)
+                || s.metrics
+                    .effect_id
+                    .as_ref()
+                    .is_some_and(|id| !crate::problem::valid_hex(id, 32))
             {
                 return Err(Problem::recovery(
                     "Inconsistent operation timing or sequence.",
                 ));
             }
-            ready = s.finish_us;
+            prior = s.finish_us;
         }
         Ok(())
     }
