@@ -8,14 +8,11 @@ const INPUTS: &[&str] = &[
     "build.rs",
     "guest/suite.mjs",
     "guest/suite.py",
-    "tests/fixtures/lanes/acceptance.json",
-    "tests/fixtures/lanes/correct.patch",
-    "tests/fixtures/lanes/graph.py",
     "src/agent.rs",
-    "src/codex.txt",
     "src/chat.rs",
     "src/chat/editor.rs",
     "src/chat/terminal.rs",
+    "src/codex.txt",
     "src/console.rs",
     "src/contract.rs",
     "src/contract/suite.rs",
@@ -28,9 +25,7 @@ const INPUTS: &[&str] = &[
     "src/policy.rs",
     "src/problem.rs",
     "src/provider.rs",
-    "src/provider/pages.ld",
     "src/provider/bedrock.rs",
-    "src/provider/https.rs",
     "src/provider/chatgpt.rs",
     "src/provider/chatgpt/browser.rs",
     "src/provider/chatgpt/identity.rs",
@@ -38,9 +33,11 @@ const INPUTS: &[&str] = &[
     "src/provider/chatgpt/stream.rs",
     "src/provider/chatgpt/vault.rs",
     "src/provider/chatgpt/wire.rs",
+    "src/provider/https.rs",
     "src/provider/legacy.rs",
     "src/provider/local.rs",
     "src/provider/local/unix.rs",
+    "src/provider/pages.ld",
     "src/recipe.rs",
     "src/recipe/esm.rs",
     "src/recipe/python.rs",
@@ -51,18 +48,21 @@ const INPUTS: &[&str] = &[
     "src/sink.rs",
     "src/source.rs",
     "src/source/disclosure.rs",
-    "src/source/selection.rs",
     "src/source/scan.rs",
+    "src/source/selection.rs",
     "src/store.rs",
     "src/store/history.rs",
-    "src/store/recent.rs",
     "src/store/learn.rs",
     "src/store/meter.rs",
+    "src/store/recent.rs",
     "src/store/recovery.rs",
     "src/store/retention.rs",
     "src/store/watermark.rs",
     "src/ui.rs",
     "src/wire.rs",
+    "tests/fixtures/lanes/acceptance.json",
+    "tests/fixtures/lanes/correct.patch",
+    "tests/fixtures/lanes/graph.py",
 ];
 
 // Zig ships libSystem for SDK-free macOS cross builds. Describe just
@@ -93,6 +93,10 @@ exports:
 
 fn main() {
     keychain_imports();
+    assert!(
+        INPUTS.windows(2).all(|pair| pair[0] < pair[1]),
+        "Keep trusted build inputs unique and sorted"
+    );
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
         && std::env::var("PROFILE").as_deref() == Ok("release")
     {

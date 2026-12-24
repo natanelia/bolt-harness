@@ -254,7 +254,9 @@ def check_fingerprint(source, image_id, checkpoint):
             digest.update(item)
         return digest.hexdigest()
     names = sorted(k for k in source if k.startswith("src/") or
-                   k in ("Cargo.toml","Cargo.lock","build.rs","guest/suite.py","guest/suite.mjs"))
+                   k in ("Cargo.toml","Cargo.lock","build.rs","guest/suite.py","guest/suite.mjs",
+                         "tests/fixtures/lanes/acceptance.json","tests/fixtures/lanes/graph.py",
+                         "tests/fixtures/lanes/correct.patch"))
     require(re.findall(r'^\s*"([a-zA-Z0-9_./-]+)",$',source["build.rs"].decode(),re.M) == names,
             "Checker fingerprint omits or reorders a tracked input")
     identity = bound(b"bolt.checker.sources/1",[part for k in names for part in (k.encode(),source[k])])
@@ -267,7 +269,7 @@ def checked_builds(capture, source, evidence, checkpoint):
     revision = (capture/"revision").read_text().strip()
     require(re.fullmatch("[0-9a-f]{40}", revision), "Invalid build revision")
     expected = {k: data for k, data in source.items() if k in {"Cargo.toml", "Cargo.lock", "build.rs"}
-                or k.startswith(("src/", "guest/", "examples/"))}
+                or k.startswith(("src/", "guest/", "examples/", "tests/fixtures/lanes/"))}
     staged = {p.relative_to(capture/"src").as_posix(): p.read_bytes()
               for p in (capture/"src").rglob("*") if p.is_file() and not p.is_symlink()}
     require(expected == staged, "Build sources differ from the packaged code")
