@@ -4,6 +4,7 @@ use crate::{
     contract::{self, Evidence, Frozen, Grade, REQUIRED},
     edit::{ReadGroup, Workspace},
     guest,
+    obligation::Lookup,
     problem::{Problem, Result, Status, digest, hash_json, short},
     provider::{self, Action, Codex, Inspection, Route, Session, bedrock, chatgpt},
     runtime::{Clock, Metrics, Trace},
@@ -53,7 +54,8 @@ struct Agent<'a> {
     log: Journal,
     ui: &'a mut Ui,
     clock: &'a Clock,
-    recent: VecDeque<Value>,
+    recent: VecDeque<(Option<usize>, Value)>,
+    last_lookup: Option<usize>,
     results: BTreeSet<String>,
     no_progress: u8,
     mistakes: u8,
@@ -282,6 +284,7 @@ pub fn run(
         problems: vec![],
         answer: String::new(),
         refs: vec![],
+        lookups: vec![],
         pending: None,
     };
     let seed = if let Some(id) = req.from.as_ref().or(req.fork.as_ref()) {
@@ -312,6 +315,7 @@ pub fn run(
         ui,
         clock,
         recent: VecDeque::new(),
+        last_lookup: None,
         results: BTreeSet::new(),
         no_progress: 0,
         mistakes: 0,
@@ -492,6 +496,12 @@ impl Agent<'_> {
         self.r.revision = self.workspace.revision.clone();
         self.r.patch = self.workspace.patch.clone();
         self.r.after = None;
+        for lookup in &mut self.r.lookups {
+            lookup.invalidate(&self.workspace);
+        }
+        self.recent.retain_mut(|(index, view)| {
+            index.is_some_and(|i| self.r.lookups[i].refresh(&mut self.workspace, view))
+        });
         self.ui.progress("change",json!({"base":self.workspace.alias(),"revision":self.r.revision,"patch_bytes":self.r.patch.len()}),
             &format!("{} · {} · private patch {} bytes",self.workspace.alias(),short(&self.r.revision),self.r.patch.len()))
     }
@@ -728,7 +738,7 @@ impl Agent<'_> {
             "checks":self.describe("checks")?,
         });
         loop {
-            context["recent"] = json!(self.recent);
+            context["recent"] = json!(self.recent.iter().map(|(_, v)| v).collect::<Vec<_>>());
             if serde_json::to_vec(&context).unwrap().len() <= 54 * 1024 {
                 return Ok(context);
             }
@@ -819,6 +829,11 @@ impl Agent<'_> {
     }
 
     fn note_observation(&mut self, op: &str, payload: &Value) -> bool {
+        if op == "inspect" && payload.get("span").is_some() {
+            let (index, new) = self.r.remember(Lookup::span(&self.workspace, payload));
+            self.last_lookup = Some(index);
+            return new;
+        }
         self.results.insert(hash_json(
             "bolt.observation/1",
             &(&self.r.revision, op, payload),
@@ -838,6 +853,7 @@ impl Agent<'_> {
             // Reopen the full selection *after* the client wait. This guard
             // covers every action, including invalid requests and finish.
             self.guard()?;
+            self.last_lookup = None;
             let mut op = "decision";
             let result = match action {
                 Ok(action) => {
@@ -927,7 +943,8 @@ impl Agent<'_> {
         } else {
             let display = json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":serde_json::to_vec(&observation).unwrap().len()});
             self.ui.event("observation", display, &text)?;
-            self.recent.push_back(observation);
+            self.recent
+                .push_back((self.last_lookup.take(), observation));
             if self.recent.len() > 8 {
                 self.recent.pop_front();
             }
@@ -942,10 +959,14 @@ impl Agent<'_> {
     // A new negative answer counts for its own literal and path. The same
     // answer in a different group or order is still the same observation.
     fn note_search(&mut self, path: &str, query: &str, result: &Value) -> bool {
-        self.results.insert(hash_json(
-            "bolt.literal/1",
-            &(&self.r.revision, path, query, result),
-        ))
+        let (index, new) = self
+            .r
+            .remember(Lookup::literal(&self.workspace, path, query, result));
+        self.last_lookup = Some(index);
+        let new_citation = result
+            .get("citation")
+            .is_some_and(|c| self.r.remember(Lookup::span(&self.workspace, c)).1);
+        new || new_citation
     }
 
     fn act(&mut self, action: Action) -> Result<Option<Observation>> {
@@ -957,6 +978,9 @@ impl Agent<'_> {
                     return Err(Problem::blocked("Whole-file reads require an attached JSON ask."));
                 }
                 let group = s.workspace.read_group(files, s.ui.read_budget())?;
+                for file in &group.files {
+                    s.r.remember(Lookup::whole(&s.workspace,&file.path));
+                }
                 m.bytes_out = group.bytes as u64;
                 Ok(Some(Observation::Files(group)))
             }),

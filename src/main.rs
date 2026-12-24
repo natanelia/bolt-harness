@@ -6,6 +6,7 @@ mod contract;
 mod edit;
 mod guest;
 mod mcp;
+mod obligation;
 mod problem;
 mod provider;
 mod runtime;

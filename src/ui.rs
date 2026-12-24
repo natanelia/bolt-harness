@@ -516,6 +516,15 @@ impl Ui {
             self.result_text(r, feedback.as_ref())
         };
         if explain {
+            r.obligations(|row| {
+                let text = format!(
+                    "{:<16} {:<14} {}",
+                    row["id"].as_str().unwrap_or_default(),
+                    row["state"].as_str().unwrap_or_default(),
+                    row["criterion"].as_str().unwrap_or_default()
+                );
+                self.progress("obligation", row, &text)
+            })?;
             for span in &r.trace.spans {
                 self.progress(
                     "timing",

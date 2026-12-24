@@ -32,7 +32,7 @@ assert args[-1] == "-"
 data = sys.stdin.read()
 assert "never-share-this" not in data
 ctx = json.loads(data.strip().splitlines()[-1])
-assert set(p["path"] for p in ctx["files"]) == {"src/view.ts"}
+assert set(p["path"] for p in ctx["files"]) == ({"src/view.ts","src/util.py"} if mode=="preserve" else {"src/view.ts"})
 assert ("change" in operations) == (ctx["mode"] != "ask")
 with audit.open("a") as f:
     f.write(f"{ctx['base']}\n")
@@ -54,7 +54,19 @@ if mode == "flood":
     sys.stderr.write("x" * 1600000)
 
 recent = ctx["recent"]
-if mode == "invalid" or (mode == "corrected" and not recent):
+if mode=="preserve" and not recent:
+    action={"op":"inspect","path":"src/util.py","start":1,"end":0,"query":""}
+elif mode=="preserve" and ctx["base"]=="r0" and len(recent)==1:
+    action={"op":"inspect","path":"src/view.ts","start":1,"end":0,"query":""}
+elif mode=="preserve" and ctx["base"]=="r1":
+    assert [event["op"] for event in recent]==["inspect","change"]
+    helper=recent[0]["result"]
+    assert helper["base"]==recent[0]["base"]=="r1" and helper["span"]!="s1"
+    assert helper["path"]=="src/util.py" and "stable_source" in helper["text"]
+    assert "Grey" not in json.dumps(recent)
+    span=recent[-1]["result"]["fresh"][0]
+    action={"op":"change","base":"r1","edits":[{"span":span["span"],"old":"Blue","new":"Gray"}]}
+elif mode == "invalid" or (mode == "corrected" and not recent):
     action = {"op":"bad_operation"}
 elif not recent or recent[-1]["op"] != "inspect":
     action = {"op":"inspect","path":"src/view.ts","start":1,"end":0,"query":""}
@@ -66,7 +78,7 @@ else:
     assert before in span["text"]
     if ctx["base"] != "r0":
         assert ctx["checks"]["candidate"]["failures"]
-    after = "Blue" if mode == "retry" and ctx["base"]=="r0" else "Gray"
+    after = "Blue" if mode in {"retry","preserve"} and ctx["base"]=="r0" else "Gray"
     action = {"op":"change","base":ctx["base"],"edits":[{"span":span["span"],"old":before,"new":after}]}
 
 item = {"id":"m1", "type":"agent_message", "text":json.dumps({"action":action})}

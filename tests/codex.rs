@@ -361,3 +361,15 @@ fn direct_provider_never_starts_a_configured_cli() {
     execute(cmd, &[]).expect("blocked", 2);
     assert!(!repo.state.exists());
 }
+
+#[test]
+fn fresh_model_context_keeps_unaffected_reads_and_retires_changed_handles() {
+    let repo = Repo::new();
+    repo.write("src/util.py", "stable_source = 1\n");
+    let (mut cmd, _) = client(&repo, "preserve", false);
+    cmd.args(["--read", "src/util.py"]);
+    let r = execute(cmd, &[]);
+    r.expect("verified", 0);
+    assert_eq!(r.receipt()["usage"]["decisions"], 4);
+    assert_eq!(r.receipt()["obligations"]["stale"], 1);
+}

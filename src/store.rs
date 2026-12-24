@@ -501,6 +501,8 @@ pub struct Receipt {
     pub answer: String,
     pub refs: Vec<Value>,
     pub pending: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lookups: Vec<crate::obligation::Lookup>,
 }
 impl Receipt {
     // One immutable selection and no execution, billing, or mutation. An
@@ -720,6 +722,7 @@ impl Receipt {
             "guest_profile":known_guest.then_some(crate::guest::PROFILE),
             "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
             "answer":self.answer,"references":self.refs,
+            "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
         if let Some(p) = &self.bedrock {
             result["bedrock"] = json!(p);

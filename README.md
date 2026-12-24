@@ -86,6 +86,8 @@ Repeat the original scope, provider and checks. This creates a child task with i
 
 ### Branch or rewind
 
+`bh explain TASK_ID` shows each recorded obligation and its evidence. A file read survives an unrelated private edit. A search over all selected files depends on the entire selection, including when nothing matched. Changed spans expire, and a standalone model sees refreshed handles for unchanged files. Checks always bind the complete private revision. A passing example establishes only that example. The developer decides whether the result addresses the goal. Use `--json` for individual evidence digests and scope.
+
 `bh revisions TASK_ID` lists retained patches. Inspect an earlier diff with `bh revisions TASK_ID --at r1`. Use `--fork TASK_ID --at r1` with a new fix or run to branch at that patch. A fork requires a fresh decision even if the seed passes its old checks. An ordinary `--from` continuation can finish mechanically when the supplied contract settles the original task.
 
 In chat, use `/history [ID]`, `/resume ID`, `/fork ID` or `/rewind ID r1`. After selection, `/view` and `/find` read that private revision. `/fix` creates a new child under a fresh budget. `/ask` still investigates the working selection. Use `/base` to return to the working view. Repeat the original permissions and checks. No old approval or handle is restored. An unresolved effect or a damaged journal blocks reuse.
