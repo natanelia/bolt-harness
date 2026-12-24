@@ -84,7 +84,11 @@ def case(binary, language, wrong, extra=(), scratch_witness=False):
         if any(times):
             assert all(times)
             restarts = [t.get("restarted", False) for t in times]
-            assert restarts == [False, "--group-launcher" in extra] * 2
+            task = "--task-launcher" in extra
+            assert restarts == ([False, True, True, True] if task else [False, "--group-launcher" in extra] * 2)
+            retired = [s for s in spans if s["operation"] == "launcher_cleanup"]
+            opened = [s for s in spans if s["operation"] == "launcher_open"]
+            assert len(opened) == len(retired) == int(task)
             assert len({s["metrics"]["effect_id"] for s in guests}) == (2 if "--group-launcher" in extra else 4)
             for span, durations in zip(guests, times):
                 assert sum(v for k, v in durations.items() if k.endswith("_us") and v is not None) <= span["finish_us"] - span["start_us"]
@@ -93,7 +97,20 @@ def case(binary, language, wrong, extra=(), scratch_witness=False):
             assert totals.get("restarts", 0) == sum(restarts)
             assert totals.get("restart_check_us", 0) == sum(t.get("restart_check_us", 0) for t in times)
             for key in ("pack_us", "create_us", "attach_us", "cleanup_us"):
-                assert sum(t[key] or 0 for t in times) == totals[key]
+                overhead = sum(s["finish_us"] - s["start_us"] for s in retired) if key == "cleanup_us" else 0
+                assert sum(t[key] or 0 for t in times) + overhead == totals[key]
+        if "--task-launcher" in extra:
+            recovered = check(0, "recover", receipt["task"], trace=True)[-1]["result"]
+            assert recovered["state"] == "complete" and not recovered["more"]
+            assert recovered["launcher"] is recovered["pending"] is None
+            assert receipt["limits"]["task_launcher"] and not receipt["unresolved_effects"]
+            assert len(times) == 4 and all(times) and times[0]["create_us"]
+            assert all(not x["create_us"] and x["restart_check_us"] for x in times[1:])
+            hold = [r for r in recovered["events"] if r["kind"] in {"launcher", "retired"}]
+            assert [e["kind"] for e in hold] == ["launcher", "retired"]
+            assert hold[0]["effect"] == hold[1]["effect"] == opened[0]["metrics"]["effect_id"] == retired[0]["metrics"]["effect_id"]
+            assert opened[0]["finish_us"] <= guests[0]["start_us"] < guests[-1]["finish_us"] <= retired[0]["start_us"]
+            assert retired[0]["outcome"] == "complete"
         if "--group-launcher" in extra:
             recovery = check(0, "recover", receipt["task"], trace=True)[-1]["result"]
             assert recovery["state"] == "complete" and recovery["pending"] is None
@@ -110,17 +127,23 @@ def case(binary, language, wrong, extra=(), scratch_witness=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("--group-launcher", action="store_true", help="Exercise the opt-in per-group launcher")
+    launcher = parser.add_mutually_exclusive_group()
+    launcher.add_argument("--group-launcher", action="store_true", help="Exercise the opt-in per-group launcher")
+    launcher.add_argument("--task-launcher", action="store_true", help="Verify cold starts across revisions")
+    parser.add_argument("--scratch-witness", action="store_true", help="Require exclusive creation in each guest")
     parser.add_argument("--language", choices=["python", "javascript"], action="append")
     parser.add_argument("--variant", choices=["correct", "wrong"], action="append")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if not __debug__:
+        parser.error("Run with Python assertions enabled.")
     binary = args.binary.resolve(strict=True)
     evidence = {"binary": hashlib.sha256(binary.read_bytes()).hexdigest(), "results": []}
     for language in args.language or ["python", "javascript"]:
         for variant in args.variant or ["correct", "wrong"]:
             wrong = variant == "wrong"
-            result = case(binary, language, wrong, ["--group-launcher"] if args.group_launcher else [])
+            flags = ["--group-launcher"] if args.group_launcher else ["--task-launcher"] if args.task_launcher else []
+            result = case(binary, language, wrong, flags, scratch_witness=args.scratch_witness)
             evidence["results"].append(result)
             print(language, "clear-all" if wrong else "targeted", result["receipt"]["status"],
                   round(result["wall_us"]/1e6, 3), "s", result["receipt"].get("critical_path", {}).get("guest_host_intervals"), flush=True)
