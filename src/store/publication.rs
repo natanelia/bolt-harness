@@ -15,44 +15,184 @@ fn check_destination(path: &Path, dir: &Dir, project: &Path) -> Result<()> {
     private(&live)
 }
 
-fn install(
-    path: &Path,
-    receipt: &Receipt,
-    clock: &Clock,
-    domain: &str,
-    artifacts: &[(&str, &[u8])],
-    check: impl Fn() -> Result<()>,
-) -> Result<()> {
-    let authorize = || {
-        clock.guard()?;
-        receipt.basis()?;
-        receipt
-            .limits
-            .permit(Some(&receipt.scope.root), &[Right::Export])
-    };
-    authorize()?;
-    check()?;
-    let directory = fresh(path, Some(&receipt.scope.root))?;
-    for (name, data) in artifacts {
-        authorize()?;
-        check_destination(path, &directory, &receipt.scope.root)?;
-        put(&directory, name, data)?;
+pub struct PackageInfo {
+    pub domain: &'static str,
+    pub seal: String,
+    pub undo_bytes: usize,
+}
+
+enum Target<'a> {
+    Write,
+    Compare {
+        dir: &'a Dir,
+        expected: Option<&'a str>,
+    },
+}
+
+fn mismatch() -> Problem {
+    Problem::blocked(
+        "Incomplete or different package. Check the directory, task, files and completion marker.",
+    )
+}
+
+fn inventory(dir: &Dir, artifacts: &[(&str, &[u8])], complete: bool) -> Result<()> {
+    let mut names: Vec<_> = artifacts.iter().map(|(name, _)| *name).collect();
+    if complete {
+        names.push("COMPLETE");
     }
-    // A replaced or damaged output cannot acquire a completion marker.
-    for (name, data) in artifacts {
-        if read_checked(&directory, name, data.len())? != *data {
-            return Err(Problem::recovery(
-                "An exported artifact changed before completion.",
-            ));
+    // At most seven recognized names. Reject any unexpected file, including
+    // an alias or a hidden addition. Never walk a package subdirectory.
+    for item in dir.entries().map_err(|_| mismatch())? {
+        let entry = item.map_err(|_| mismatch())?;
+        let name = entry.file_name();
+        let index = names.iter().position(|n| name == *n).ok_or_else(mismatch)?;
+        names.swap_remove(index);
+    }
+    if !names.is_empty() {
+        return Err(mismatch());
+    }
+    Ok(())
+}
+
+fn compare_file(dir: &Dir, name: &str, data: &[u8]) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use cap_std::fs::MetadataExt;
+        let m = dir.symlink_metadata(name).map_err(|_| mismatch())?;
+        // SAFETY: geteuid has no preconditions.
+        if m.uid() != unsafe { libc::geteuid() } || m.mode() & 0o177 != 0 {
+            return Err(mismatch());
         }
     }
-    let payloads: Vec<_> = artifacts.iter().map(|(_, bytes)| *bytes).collect();
-    let seal = digest(domain, &payloads);
-    authorize()?;
-    check()?;
-    check_destination(path, &directory, &receipt.scope.root)?;
-    clock.guard()?;
-    put(&directory, "COMPLETE", seal.as_bytes())
+    if read_checked(dir, name, data.len()).map_err(|_| mismatch())? != data {
+        return Err(mismatch());
+    }
+    Ok(())
+}
+
+struct Material<'a> {
+    receipt: &'a Receipt,
+    path: &'a Path,
+    clock: &'a Clock,
+    domain: &'static str,
+    artifacts: &'a [(&'a str, &'a [u8])],
+}
+
+impl Material<'_> {
+    fn authorize(&self) -> Result<()> {
+        self.clock.guard()?;
+        self.receipt.basis()?;
+        self.receipt
+            .limits
+            .permit(Some(&self.receipt.scope.root), &[Right::Export])
+    }
+    fn process(&self, target: Target<'_>, check: impl Fn() -> Result<()>) -> Result<String> {
+        self.authorize()?;
+        check()?;
+        let payloads: Vec<_> = self.artifacts.iter().map(|(_, bytes)| *bytes).collect();
+        let seal = digest(self.domain, &payloads);
+        let project = &self.receipt.scope.root;
+        let fresh_dir;
+        let (directory, comparing) = match target {
+            Target::Write => {
+                fresh_dir = fresh(self.path, Some(project))?;
+                for (name, data) in self.artifacts {
+                    self.authorize()?;
+                    check_destination(self.path, &fresh_dir, project)?;
+                    put(&fresh_dir, name, data)?;
+                }
+                (&fresh_dir, false)
+            }
+            Target::Compare { dir, expected } => {
+                if expected.is_some_and(|requested| requested != seal) {
+                    return Err(mismatch());
+                }
+                check_destination(self.path, dir, project)?;
+                compare_file(dir, "COMPLETE", seal.as_bytes())?;
+                (dir, true)
+            }
+        };
+        inventory(directory, self.artifacts, comparing)?;
+        for (name, data) in self.artifacts {
+            self.clock.guard()?;
+            compare_file(directory, name, data)?;
+        }
+        self.authorize()?;
+        check()?;
+        check_destination(self.path, directory, project)?;
+        self.clock.guard()?;
+        if comparing {
+            inventory(directory, self.artifacts, true)?;
+            compare_file(directory, "COMPLETE", seal.as_bytes())?;
+        } else {
+            put(directory, "COMPLETE", seal.as_bytes())?;
+        }
+        Ok(seal)
+    }
+}
+
+#[derive(clap::Args)]
+pub struct VerifyExport {
+    id: String,
+    /// Exact private directory from export, apply --export-only or undo.
+    #[arg(long)]
+    dir: PathBuf,
+    /// Require the original 64-character package digest as well.
+    #[arg(long)]
+    expected_seal: Option<String>,
+}
+
+impl VerifyExport {
+    pub fn run(
+        self,
+        state: Option<&Path>,
+        clock: &Clock,
+        ui: &mut crate::ui::Ui,
+    ) -> Result<Status> {
+        ui.bind(&self.id);
+        clock.guard()?;
+        let store = Store::open(state, None, false)?;
+        let r = store.read(&self.id)?;
+        r.basis()?;
+        r.limits.permit(Some(&r.scope.root), &[Right::Export])?;
+        let path = destination(&self.dir)?;
+        let (location, dir) = root(&path)?;
+        excludes(Some(&r.scope.root), &location, &dir)?;
+        private(&dir)?;
+        let exists = |name: &str| match dir.symlink_metadata(name) {
+            Ok(_) => Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(_) => Err(mismatch()),
+        };
+        let kind = match (exists("change.patch")?, exists("undo.patch")?) {
+            (true, with_undo) => Package::Forward {
+                unverified: r.status == Status::Partial,
+                with_undo,
+            },
+            (false, true) => Package::Undo,
+            _ => return Err(mismatch()),
+        };
+        let result = transfer(
+            &r,
+            &path,
+            kind,
+            clock,
+            Target::Compare {
+                dir: &dir,
+                expected: self.expected_seal.as_deref(),
+            },
+        )?;
+        let current = if matches!(kind, Package::Undo) {
+            "candidate"
+        } else {
+            "base"
+        };
+        ui.answer(&format!("Package matches the private receipt · {current} current · no tests run\n  Seal      {}",result.seal),
+            json!({"matches_receipt":true,"domain":result.domain,"seal":result.seal,
+                   "matches_checkout":current,"base":r.scope.revision,"candidate":r.revision,
+                   "contract_status":r.status,"host_changes":false,"verified":false,
+                   "checks_run":0,"applied":false,"undo_bytes":result.undo_bytes}))
+    }
 }
 
 struct Inverse {
@@ -101,7 +241,17 @@ impl Inverse {
     }
 }
 
-pub fn export(r: &Receipt, path: &Path, kind: Package, clock: &Clock) -> Result<usize> {
+pub fn export(r: &Receipt, path: &Path, kind: Package, clock: &Clock) -> Result<PackageInfo> {
+    transfer(r, path, kind, clock, Target::Write)
+}
+
+fn transfer(
+    r: &Receipt,
+    path: &Path,
+    kind: Package,
+    clock: &Clock,
+    target: Target<'_>,
+) -> Result<PackageInfo> {
     clock.guard()?;
     r.basis()?;
     r.limits.permit(Some(&r.scope.root), &[Right::Export])?;
@@ -166,7 +316,14 @@ pub fn export(r: &Receipt, path: &Path, kind: Package, clock: &Clock) -> Result<
             ("undo.json", item.record.as_slice()),
         ]);
     }
-    install(path, r, clock, domain, &artifacts, || {
+    let material = Material {
+        receipt: r,
+        path,
+        clock,
+        domain,
+        artifacts: &artifacts,
+    };
+    let seal = material.process(target, || {
         if let Some(expected) = &post_id {
             let (files, current) = r.scope.postimage(&r.revision)?;
             if current != *expected {
@@ -180,5 +337,9 @@ pub fn export(r: &Receipt, path: &Path, kind: Package, clock: &Clock) -> Result<
             r.current()
         }
     })?;
-    Ok(inverse.map_or(0, |item| item.patch.len()))
+    Ok(PackageInfo {
+        domain,
+        seal,
+        undo_bytes: inverse.map_or(0, |item| item.patch.len()),
+    })
 }

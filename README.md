@@ -106,6 +106,7 @@ bh review TASK_ID
 bh explain TASK_ID
 bh apply TASK_ID --preview
 bh export TASK_ID --out /absolute/path/to/new-review-folder
+bh verify-export TASK_ID --dir /absolute/path/to/new-review-folder
 ```
 
 Replace `TASK_ID` with the 32-character ID from the result. [Publication preflight](docs/CONTRACTS.md#publication-preflight) shows the behavior, diff, current preimages and protected inputs. `bh apply TASK_ID` without an explicit preview or export request stops because exclusive checkout access is unavailable.

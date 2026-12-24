@@ -195,4 +195,12 @@ The final `COMPLETE` marker detects accidental changes when checked against the 
 | Paired | `bolt.export-with-undo/1` | Forward files then `candidate.json`, `undo.patch`, `undo.json` |
 | Inverse | `bolt.undo-export/1` | `candidate.json`, `undo.patch`, `undo.json` |
 
-A missing marker means incomplete. The local digest cannot authenticate the author. To exercise both directions with Git in disposable dirty worktrees, run `python3 scripts/check_undo.py /path/to/bh`. The script tests LF, CRLF, UTF-8 and a missing final newline with separately staged bytes.
+A missing marker means incomplete. The local digest cannot authenticate the author.
+
+### Inspecting a package
+
+Run `bh verify-export TASK_ID --dir DIRECTORY` with the original private state and current export rights. Add `--expected-seal DIGEST` to require a previously recorded 64-character completion digest too. The command identifies the three package shapes, independently rebuilds the expected files from the current private record and checkout, and compares the exact bytes and directory membership. It checks the marker before and after inspection and rejects unexpected paths, links and extra files. Unix requires private ownership and non-executable file permissions. Use the base checkout for forward or paired packages, and the candidate checkout for a standalone inverse. Keep the package private and unchanged during the observation.
+
+A successful comparison reports `matches_receipt` and the original `contract_status`. It runs no checks and never upgrades a partial proposal. A regenerated inverse can differ if diff generation reached its time bound. A mismatch blocks the result even if the two patches look equivalent. This is a local integrity check with fresh inputs. It cannot authenticate a receipt from a different machine or promise future currency.
+
+To exercise both directions with Git in disposable dirty worktrees, run `python3 scripts/check_undo.py /path/to/bh`. The script tests LF, CRLF, UTF-8 and a missing final newline with separately staged bytes.

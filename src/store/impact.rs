@@ -146,8 +146,8 @@ impl Apply {
         ui.diff(&r.patch)?;
         impact.show(ui)?;
         clock.guard()?;
-        let (message, bytes) = if let Some(path) = self.export_only {
-            let size = export(
+        let (message, info) = if let Some(path) = self.export_only {
+            let info = export(
                 &r,
                 &path,
                 Package::Forward {
@@ -156,7 +156,7 @@ impl Apply {
                 },
                 clock,
             )?;
-            ("Exported inert patch pair · checkout untouched", size)
+            ("Exported inert patch pair · checkout untouched", Some(info))
         } else {
             // Output may have taken time. Reopen the approved scope at the
             // response boundary. Never upgrade a review note to write access.
@@ -164,21 +164,24 @@ impl Apply {
             clock.guard()?;
             (
                 "Preimages match · exclusive access unavailable · checkout untouched",
-                0,
+                None,
             )
         };
+        let bytes = info.as_ref().map_or(0, |p| p.undo_bytes);
+        let seal = info.as_ref().map(|p| &p.seal);
+        let marker = seal.map_or(String::new(), |value| format!("\n  Seal      {value}"));
         let action = review
             .as_ref()
             .and_then(|v| v["action"].as_str())
             .unwrap_or("pending");
         ui.answer(
-            &format!("{message} · review {action}"),
+            &format!("{message} · review {action}{marker}"),
             json!({
                 "base":r.scope.revision,"candidate":r.revision,"preimages_match":true,
                 "patch_digest":hash_json("bolt.patch/1",&r.patch),"contract_status":r.status,
                 "review":review,"exclusive_access":false,"can_apply":false,
                 "host_changes":false,"applied":false,"checks_run":0,"exported":bytes>0,
-                "undo_bytes":bytes,"verified":false
+                "undo_bytes":bytes,"verified":false,"seal":seal,"domain":info.map(|p|p.domain)
             }),
         )
     }

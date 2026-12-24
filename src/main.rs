@@ -292,6 +292,8 @@ enum Command {
     },
     /// Preview or export a verified change. This build cannot take exclusive checkout control.
     Apply(store::Apply),
+    /// Compare an inert package with its private task, current inputs and original seal.
+    VerifyExport(store::VerifyExport),
     /// Propose an inert inverse only after the checkout matches the selected revision.
     Undo {
         id: String,
@@ -491,7 +493,7 @@ fn dispatch(
             ui.bind(&id);
             let store = store::Store::open(state, None, false)?;
             let receipt = store.read(&id)?;
-            let undo_bytes = store::export(
+            let package = store::export(
                 &receipt,
                 &out,
                 store::Package::Forward {
@@ -500,24 +502,27 @@ fn dispatch(
                 },
                 clock,
             )?;
+            let undo_bytes = package.undo_bytes;
             let extra = if with_undo {
                 format!(" · review undo.patch ({undo_bytes} bytes, no tests run on inverse)")
             } else {
                 String::new()
             };
-            ui.answer(&format!("Exported {} · {} bytes · checkout untouched{extra}",receipt.revision,receipt.patch.len()),
+            ui.answer(&format!("Exported {} · {} bytes · checkout untouched{extra}\n  Seal      {}",receipt.revision,receipt.patch.len(),package.seal),
                 json!({"exported":true,"revision":receipt.revision,"verified":receipt.status==Status::Verified,
-                    "patch_bytes":receipt.patch.len(),"undo_bytes":undo_bytes,"host_changes":false}))
+                    "patch_bytes":receipt.patch.len(),"undo_bytes":undo_bytes,"seal":package.seal,"domain":package.domain,"host_changes":false}))
         }
         Command::Apply(options) => options.run(state, clock, ui),
+        Command::VerifyExport(options) => options.run(state, clock, ui),
         Command::Undo { id, out } => {
             ui.bind(&id);
             let store = store::Store::open(state, None, false)?;
             let receipt = store.read(&id)?;
-            let bytes = store::export(&receipt, &out, store::Package::Undo, clock)?;
-            ui.answer(&format!("Proposed inverse · {bytes} bytes · checkout untouched · review undo.patch"),
+            let package = store::export(&receipt, &out, store::Package::Undo, clock)?;
+            let bytes = package.undo_bytes;
+            ui.answer(&format!("Proposed inverse · {bytes} bytes · checkout untouched · review undo.patch\n  Seal      {}",package.seal),
               json!({"exported":true,"requires":receipt.revision,"restores":receipt.scope.revision,
-              "undo_bytes":bytes,"host_changes":false,"verified":false,"checks_run":0}))
+              "undo_bytes":bytes,"seal":package.seal,"domain":package.domain,"host_changes":false,"verified":false,"checks_run":0}))
         }
         Command::Protocol { read_only } => {
             let v = provider::schema(read_only);

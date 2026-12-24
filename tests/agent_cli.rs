@@ -243,6 +243,10 @@ fn unchecked_work_requires_explicit_export_and_never_verifies() {
     let out = repo.run(&["export", run.task(), "--out", dest, "--unverified"], &[]);
     out.expect("answered", 0);
     assert_eq!(out.last()["result"]["verified"], false);
+    let integrity = repo.run(&["verify-export", run.task(), "--dir", dest], &[]);
+    integrity.expect("answered", 0);
+    assert_eq!(integrity.last()["result"]["verified"], false);
+    assert_eq!(integrity.last()["result"]["contract_status"], "partial");
     let info: Value =
         serde_json::from_slice(&fs::read(path.join("receipt.json")).unwrap()).unwrap();
     assert_eq!(info["status"], "partial");

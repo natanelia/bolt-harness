@@ -6,7 +6,7 @@ pub mod learn;
 pub mod meter;
 mod pool;
 mod publication;
-pub use publication::{Package, export};
+pub use publication::{Package, VerifyExport, export};
 mod recent;
 mod recovery;
 pub use recovery::Reconcile;
