@@ -14,6 +14,7 @@ mod publication;
 pub use publication::{Package, VerifyExport, export};
 mod recent;
 mod recovery;
+mod regrade;
 pub use recovery::Reconcile;
 pub mod retention;
 pub mod session;
@@ -483,6 +484,8 @@ pub struct Parent {
     pub branch: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior_check: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regrade: Option<regrade::Regrade>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -697,6 +700,7 @@ impl Receipt {
         self.checked_candidate(base, live).map(drop)
     }
     fn checked_candidate(&self, base: &Files, live: Option<&Original>) -> Result<Option<Files>> {
+        self.validate_regrade()?;
         if let Some(selection) = &self.follow {
             if self.parent.is_some() || self.task == selection.task || self.provider == "none" {
                 return Err(damaged());
@@ -1402,6 +1406,7 @@ fn validate_frames(
                     && checked.len() <= usize::from(r.usage.checks)
                     && (r.provider == "codex" || codex_attempts == 0)
                     && r.task == task
+                    && (r.status != Status::Verified || r.validate_regrade().is_ok())
                     && Some(r.binding()) == binding
                     && r.revision == current
                     && edits == r.usage.edits as u32

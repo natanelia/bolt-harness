@@ -38,6 +38,7 @@ pub struct Request {
     pub fork: Option<String>,
     pub at: Option<String>,
     pub patch: Option<PathBuf>,
+    pub candidate: Option<String>,
     pub recipe: Option<crate::recipe::Options>,
     pub provider: Option<Route>,
     pub codex: Option<PathBuf>,
@@ -189,6 +190,18 @@ pub fn run(
     if matches!(req.provider, Some(Route::Codex | Route::ChatGpt)) && provider::in_ci() {
         return Err(Problem::blocked(
             "ChatGPT subscription dispatch is disabled in CI. Use bh check for independent verification.",
+        ));
+    }
+    if req.candidate.is_some()
+        && (req.intent != "check"
+            || req.provider.is_some()
+            || req.patch.is_some()
+            || req.recipe.is_some()
+            || req.from.is_some()
+            || req.fork.is_some())
+    {
+        return Err(Problem::blocked(
+            "Use --candidate only for an independent check of a saved task.",
         ));
     }
     if req.goal.trim().is_empty() || req.goal.len() > 4096 {
@@ -399,7 +412,7 @@ pub fn run(
             "--task-launcher requires guest checks for the same runtime and a separate task allowance.",
         ));
     }
-    let (recipe, materialized) = if let Some(operation) = req.recipe.as_ref() {
+    let (recipe, mut materialized) = if let Some(operation) = req.recipe.as_ref() {
         if req.intent != "recipe" || req.provider.is_some() || req.patch.is_some() {
             return Err(Problem::blocked("A recipe has one deterministic input."));
         }
@@ -495,6 +508,28 @@ pub fn run(
         pending: None,
         launcher: None,
     };
+    if let Some(id) = req.candidate.as_ref() {
+        let mark = r.trace.start(clock, "select_candidate", &r.revision);
+        let (origin, patch) = store.as_ref().ok_or_else(history_required)?.reassess(
+            id,
+            req.expected_revision.as_deref(),
+            &r,
+            &base,
+        )?;
+        r.parent = Some(origin);
+        r.validate_regrade()?;
+        r.trace.finish(
+            clock,
+            &task,
+            mark,
+            Metrics {
+                bytes_in: patch.len() as u64,
+                ..Default::default()
+            },
+            None,
+        );
+        materialized = Some(patch);
+    }
     let seed = if let Some(id) = req.from.as_ref().or(req.fork.as_ref()) {
         let mark = r.trace.start(clock, "restore", &r.revision);
         let (parent, patch) = store.as_ref().ok_or_else(history_required)?.continuation(
@@ -1084,6 +1119,7 @@ impl Agent<'_> {
             self.r.after = Some(evidence);
         }
         self.guard()?;
+        self.r.validate_regrade()?;
         let message = if base {
             format!("{} cases · {}", grade.total, crate::ui::witness(&grade))
         } else if grade.failures.is_empty() {
@@ -1257,6 +1293,13 @@ impl Agent<'_> {
         }
         if let Some(patch) = external {
             self.timed("external_diff", |s, _| s.workspace.import(&patch))?;
+            if let Some(origin) = &self.r.parent
+                && (origin.regrade.is_none() || origin.revision != self.workspace.revision)
+            {
+                return Err(Problem::recovery(
+                    "Selected candidate changed before its check.",
+                ));
+            }
             if let Some(binding) = self.r.recipe.as_ref()
                 && self.workspace.revision != binding.candidate
             {

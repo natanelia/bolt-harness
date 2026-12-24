@@ -194,6 +194,7 @@ impl Setup {
             region: self.region,
             expected_revision: None,
             patch: None,
+            candidate: None,
             recipe: None,
         }
     }
@@ -244,13 +245,21 @@ enum Command {
     /// Preview or run a checked, deterministic source operation.
     #[command(subcommand)]
     Recipe(recipe::Operation),
-    /// Independently check a unified patch without a model.
+    /// Independently check a unified patch or a saved private candidate without a model.
     Check {
         #[command(flatten)]
         scope: Selection,
-        #[arg(long)]
-        patch: PathBuf,
-        /// Full candidate ID from a previous review.
+        /// Read an inert unified diff. Keep source bytes and the index untouched.
+        #[arg(
+            long,
+            required_unless_present = "candidate",
+            conflicts_with = "candidate"
+        )]
+        patch: Option<PathBuf>,
+        /// Recheck a private task. Keep its original checks and append any additional cases.
+        #[arg(long, value_name = "TASK_ID", conflicts_with_all = ["from", "fork"])]
+        candidate: Option<String>,
+        /// Full expected ID. With --candidate this selects an exact earlier revision from bh revisions.
         #[arg(long)]
         expected_revision: Option<String>,
     },
@@ -373,6 +382,7 @@ impl Selection {
             region: None,
             expected_revision: None,
             patch: None,
+            candidate: None,
             recipe: None,
         }
     }
@@ -423,10 +433,12 @@ fn dispatch(
         Command::Check {
             scope,
             patch,
+            candidate,
             expected_revision,
         } => agent::run(
             Request {
-                patch: Some(patch),
+                patch,
+                candidate,
                 expected_revision,
                 ..scope.independent()
             },

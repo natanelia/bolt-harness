@@ -480,6 +480,11 @@ impl Ui {
             ));
         }
         if let Some(origin) = &r.parent {
+            if origin.regrade.is_some() {
+                text.push_str(
+                    "\n  Recheck   independent grade · original observations compared · no model",
+                );
+            }
             text.push_str(&format!(
                 "\n  From      {} · {} · fresh limits and checks · restore uses one edit",
                 origin.task,
@@ -670,6 +675,11 @@ impl Ui {
             ));
         }
         if let Some(origin) = &r.parent {
+            if origin.regrade.is_some() {
+                msg.push_str(
+                    "\n  Recheck   new result for this contract · original task unchanged",
+                );
+            }
             msg.push_str(&format!(
                 "\n  From      {} · previous {:.3} s and {} decisions counted separately",
                 origin.task,

@@ -140,6 +140,7 @@ impl Store {
             decisions: parent.usage.decisions,
             branch: fork.then_some(row.index),
             prior_check: row.check_digest.clone(),
+            regrade: None,
         };
         let patch = history.patch.take().unwrap_or(history.receipt.patch);
         Ok((origin, patch))

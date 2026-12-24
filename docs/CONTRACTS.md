@@ -204,3 +204,22 @@ Run `bh verify-export TASK_ID --dir DIRECTORY` with the original private state a
 A successful comparison reports `matches_receipt` and the original `contract_status`. It runs no checks and never upgrades a partial proposal. A regenerated inverse can differ if diff generation reached its time bound. A mismatch blocks the result even if the two patches look equivalent. This is a local integrity check with fresh inputs. It cannot authenticate a receipt from a different machine or promise future currency.
 
 To exercise both directions with Git in disposable dirty worktrees, run `python3 scripts/check_undo.py /path/to/bh`. The script tests LF, CRLF, UTF-8 and a missing final newline with separately staged bytes.
+
+## Independently check a retained private revision
+
+A new report can add a counterexample after a repair is complete. Keep the original contract on disk. Use a second file with the original ordered examples followed by the additional cases. Select the original working tree and permissions again. Bolt can load the saved patch directly, including one from a failed intermediate attempt.
+
+```sh
+bh revisions TASK_ID
+bh check --candidate TASK_ID --expected-revision FULL_CANDIDATE_ID \
+  --base tests/fixtures/camelcase --file index.js \
+  --contract tests/fixtures/camelcase/extended.json
+```
+
+Replace the task and candidate values with a local run of the [22-case example](../evidence/development/camelcase/README.md). Omitting `--expected-revision` selects the last private patch. A shortened ID or a task-relative `r1` is insufficient. `--patch` and `--candidate` are mutually exclusive. Use the same private state directory and controller build as the original run.
+
+The new task has fresh limits, zero model requests and its own receipt. `parent.branch` gives the one-based position of the selected revision. `parent.status` describes the source task's final outcome. Its earlier revisions can disagree with that outcome. `parent.regrade` identifies this independent assessment and the prior checks, when available. The source task, review decision and original verdict stay unchanged. Retain each contract for subsequent review.
+
+The checker validates the source journal through delivery and revalidates the current grant, policy, scope and original checks. It reconstructs the candidate and compares its full revision before starting project code. A proposal without a contract can receive its first check. Existing checks may be extended by appending calls, structural counts or previously selected regression files. Entry point, purpose, arguments, names, order, filters and all existing expected values must remain intact. Newly selected files require a separate, explicitly reviewed task.
+
+The checker runs both baseline and candidate from scratch. It compares the original part of each new observation with any recorded evidence for that exact revision. An inconsistent observation withholds verification. An added failing requirement gives a failed grade and leaves the original patch available. An unresolved effect, stale source or incomplete journal cannot authorize a new run. The fresh result covers the selected checks and confers no authority to apply the patch.
