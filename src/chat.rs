@@ -277,6 +277,7 @@ impl Session {
                 })?,
                 base: setup.scope.base.clone(),
                 after: None,
+                audit: false,
                 forget: false,
                 confirm: None,
             }),

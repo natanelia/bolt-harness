@@ -192,7 +192,7 @@ impl Checkpoint {
         let task = hex::encode(&last[..16]);
         let unavailable = || {
             Problem::recovery(format!(
-                "Session held at task {task}. Inspect bh recover {task}. No new turn or retry."
+                "Cannot confirm session task {task}. Inspect bh recover {task}. No action started."
             ))
         };
         let (receipt, _) = store.load(&task).map_err(|_| unavailable())?;
@@ -223,11 +223,49 @@ impl Checkpoint {
         let mut entry = [0; ENTRY];
         hex::decode_to_slice(&r.task, &mut entry[..16]).map_err(|_| fail())?;
         hex::decode_to_slice(r.binding(), &mut entry[16..]).map_err(|_| fail())?;
+        self.push(entry);
+        Ok(entry)
+    }
+
+    fn push(&mut self, entry: [u8; ENTRY]) {
         self.before = Some(self.header()[40..].try_into().unwrap());
         self.hash.update(entry);
         self.last = Some(entry);
         self.count += 1;
-        Ok(entry)
+    }
+
+    // Explicit historical replay of every attached task. Ordinary
+    // navigation only needs the latest task's control state.
+    fn audit(
+        &self,
+        store: &Store,
+        id: &str,
+        project: &Path,
+        clock: &Clock,
+    ) -> Result<Option<Status>> {
+        let name = file_name(id)?;
+        source::with_journal(&store.dir, &name, LIMIT, |file, len| {
+            let mut input = std::io::BufReader::with_capacity(12 * 1024, file);
+            let mut header = [0; HEADER];
+            input.read_exact(&mut header).map_err(|_| fail())?;
+            if self.header() != header || len != HEADER + self.count as usize * ENTRY {
+                return Err(fail());
+            }
+            let mut prefix = Self::empty(id, self.context);
+            let mut latest = None;
+            for _ in 0..self.count {
+                clock.guard()?;
+                let mut entry = [0; ENTRY];
+                input.read_exact(&mut entry).map_err(|_| fail())?;
+                prefix.push(entry);
+                latest = prefix.prior(store, id, project, &clock.limits)?;
+            }
+            if prefix.header() != header {
+                return Err(fail());
+            }
+            clock.guard()?;
+            Ok(latest)
+        })
     }
 }
 
@@ -341,6 +379,9 @@ pub struct Command {
     /// Return up to twelve references after this turn. Default is the last page.
     #[arg(long, conflicts_with = "forget")]
     pub after: Option<u32>,
+    /// Replay every referenced journal in order. Never execute a tool or restore a grant.
+    #[arg(long, conflicts_with = "forget")]
+    pub audit: bool,
     /// Preview removal of this checkpoint only. All task journals remain.
     #[arg(long)]
     pub forget: bool,
@@ -390,9 +431,9 @@ pub fn start_chat(
 
 impl Command {
     pub fn run(self, location: Option<&Path>, clock: &Clock, ui: &mut Ui) -> Result<Status> {
-        if self.id == "new" && (self.forget || self.after.is_some()) {
+        if self.id == "new" && (self.forget || self.after.is_some() || self.audit) {
             return Err(Problem::blocked(
-                "Select an existing session to page or forget it.",
+                "Select an existing session to page, audit or forget it.",
             ));
         }
         let (id, project, store) = open_or_create(
@@ -405,7 +446,11 @@ impl Command {
         )?;
         let state = Checkpoint::read(&store, &id, self.after)?;
         state.matches(&id, &project, &clock.limits, self.forget)?;
-        let prior = state.prior(&store, &id, &project, &clock.limits)?;
+        let prior = if self.audit {
+            state.audit(&store, &id, &project, clock)?
+        } else {
+            state.prior(&store, &id, &project, &clock.limits)?
+        };
         let latest = state.latest();
         let unit = if state.count == 1 { "turn" } else { "turns" };
         clock.guard()?;
@@ -447,7 +492,16 @@ impl Command {
             ));
         }
         let through = state.rows.last().map_or(state.count, |r| r.0);
-        text.push_str("\n  Earlier task references may have expired. No permissions, prompts or actions restored.");
+        let (replay, checked) = if self.audit {
+            text.push_str(
+                "\n  Replayed every task journal and checked the order and recorded effects.",
+            );
+            ("all", state.count)
+        } else {
+            text.push_str("\n  Earlier task references may have expired.");
+            ("latest", state.count.min(1))
+        };
+        text.push_str(" No permissions, prompts or actions restored.");
         if through < state.count {
             text.push_str(&format!(
                 "\n  More references · bh session {id} --after {through}"
@@ -456,7 +510,7 @@ impl Command {
         state.matches(&id, &project, &clock.limits, false)?;
         clock.guard()?;
         ui.answer(&text,json!({"schema":"bolt.session/1","session":id,"turns":state.count,
-            "latest":latest,"recorded":prior,"entries":turns,"through":through,"more":through<state.count,
+            "latest":latest,"recorded":prior,"replay":replay,"journals_checked":checked,"entries":turns,"through":through,"more":through<state.count,
             "current":false,"context_restored":false,"grants_restored":0,"effects_replayed":0}))
     }
 }

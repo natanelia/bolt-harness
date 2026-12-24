@@ -53,8 +53,9 @@ def prepare(binary, root, turns):
     return key, tasks, index, samples
 
 
-def measured(launcher, binary, root, key, tasks):
-    p = subprocess.run([launcher,binary,"--state",root/"tasks","--json","session",key],
+def measured(launcher, binary, root, key, tasks, audit=False):
+    suffix = ["--audit"] if audit else []
+    p = subprocess.run([launcher,binary,"--state",root/"tasks","--json","session",key,*suffix],
                        cwd=root/"project", env=clean_env(root), stdin=subprocess.DEVNULL,
                        capture_output=True, timeout=25,check=True)
     event, = list(map(json.loads,p.stdout.splitlines()))
@@ -66,6 +67,11 @@ def measured(launcher, binary, root, key, tasks):
             and header["entries"]==expected and header["through"]==len(tasks) and not header["more"]
             and header["recorded"]=="answered" and header["grants_restored"]==header["effects_replayed"]==0
             and header["context_restored"] is False, "Incomplete control recovery")
+    if audit:
+        require(header["replay"]=="all" and header["journals_checked"]==len(tasks),"Incomplete full replay")
+    else:
+        require(header.get("replay","latest")=="latest" and header.get("journals_checked",1)==1,
+                "Unexpected replay depth")
     return json.loads(p.stderr)
 
 
@@ -79,10 +85,10 @@ def prompt(binary,root,key,tasks):
     return elapsed
 
 
-def negative(binary, root, key, path, tasks):
+def negative(binary, root, key, path, tasks, audit):
     checkpoint = path.read_bytes()
-    def rejected():
-        cmd = [binary,"--json","--state",root/"tasks","session",key]
+    def rejected(*flags):
+        cmd = [binary,"--json","--state",root/"tasks","session",key,*flags]
         p = subprocess.run(cmd,env=clean_env(root),cwd=root/"project",capture_output=True,timeout=20)
         last, = list(map(json.loads,p.stdout.splitlines()))
         require(p.returncode==6 and last["status"]=="unresolved" and "result" not in last,"Damaged state restored")
@@ -97,7 +103,18 @@ def negative(binary, root, key, path, tasks):
     latest.write_bytes(body[:-1])
     rejected()
     latest.write_bytes(body)
-    return ["earliest_entry","short_tail","complete_entry_missing","task_torn"]
+    rejected_cases = ["earliest_entry","short_tail","complete_entry_missing","task_torn"]
+    if audit and len(tasks)>1:
+        first = root/"tasks"/(tasks[0]+".bolt")
+        body = first.read_bytes()
+        first.write_bytes(body[:-1])
+        page,_ = invoke(binary,root,["session",key])
+        require(page["result"]["journals_checked"]==1 and page["result"]["latest"]==tasks[-1],
+                "Historical page made an unsupported claim")
+        rejected("--audit")
+        first.write_bytes(body)
+        rejected_cases.append("earliest_task_torn_on_full_replay")
+    return rejected_cases
 
 
 def main():
@@ -105,9 +122,10 @@ def main():
     parser.add_argument("binary",type=Path)
     parser.add_argument("--turns",type=int,default=128,help="Use 5000 for the PRD latency condition")
     parser.add_argument("--samples",type=int,default=20)
+    parser.add_argument("--audit-samples",type=int,default=0,help="Separate complete journal replay trials")
     parser.add_argument("--out",type=Path,required=True)
     args = parser.parse_args()
-    require(platform.system()=="Linux" and 1<=args.samples<=500 and 1<=args.turns<=10000,"Invalid measurement condition")
+    require(platform.system()=="Linux" and 1<=args.samples<=500 and 0<=args.audit_samples<=500 and 1<=args.turns<=10000,"Invalid measurement condition")
     exe = args.binary.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="bolt-session-") as temp:
         root = Path(temp).resolve()
@@ -134,9 +152,21 @@ def main():
                 ready = prompt(exe,root,key,tasks)
             report["samples"].append(dict(prompt_ns=ready,**stats))
         report["after"] = environment()
+        if args.audit_samples:
+            measured(launcher,exe,root,key,tasks,True)
+            report["audit_before"] = environment()
+            report["audit"] = []
+            for i in range(args.audit_samples):
+                report["audit"].append(measured(launcher,exe,root,key,tasks,True))
+                if (i+1)%20==0:
+                    print("Full replays",i+1,flush=True)
+            report["audit_after"] = environment()
+            report["audit_summary"] = {k:distribution(row[k] for row in report["audit"])
+                                       for k in report["audit"][0]}
+            print("Full audit",json.dumps(report["audit_summary"]),flush=True)
         require(previous==sha(path) and len(list((root/"tasks").glob("*.bolt")))==args.turns,
                 "Unexpected mutation during recovery")
-        report["rejected"] = negative(exe,root,key,path,tasks)
+        report["rejected"] = negative(exe,root,key,path,tasks,args.audit_samples)
         report["summary"] = {k:distribution(row[k] for row in report["samples"]) for k in report["samples"][0]}
     with args.out.open("x") as f:
         json.dump(report,f,separators=(",",":"))

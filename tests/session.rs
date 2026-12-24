@@ -304,3 +304,44 @@ fn linked_checkpoints_cannot_be_read_or_extended() {
         fs::remove_file(&path).unwrap();
     }
 }
+
+#[test]
+fn audit_replays_every_task_and_does_not_need_current_project_bytes() {
+    let r = Repo::new();
+    let id = create(&r);
+    let audit = || r.run(&["session", &id, "--audit"], &[]);
+    let empty = audit();
+    empty.expect("answered", 0);
+    assert_eq!(empty.last()["result"]["journals_checked"], 0);
+    let first = ask(&r, &id);
+    first.expect("answered", 0);
+    let second = ask(&r, &id);
+    let third = ask(&r, &id);
+    let history = file(&r, &id);
+    let checkpoint = fs::read(&history).unwrap();
+    fs::remove_file(r.work.join("src/view.ts")).unwrap();
+    let audited = audit();
+    audited.expect("answered", 0);
+    let result = &audited.last()["result"];
+    assert_eq!(result["journals_checked"], 3);
+    assert_eq!(result["replay"], "all");
+    assert_eq!(result["latest"], third.task());
+    assert_eq!(result["current"], false);
+    assert_eq!(result["grants_restored"], 0);
+    assert!(!audited.text.contains("Grey"));
+    for task in [first.task(), second.task()] {
+        let path = r.state.join(format!("{task}.bolt"));
+        let prior = fs::read(&path).unwrap();
+        fs::write(&path, &prior[..prior.len() - 1]).unwrap();
+        let available = show(&r, &id);
+        assert_eq!(available["journals_checked"], 1);
+        assert_eq!(available["replay"], "latest");
+        let failed = audit();
+        failed.expect("unresolved", 6);
+        assert!(failed.text.contains(task));
+        assert_eq!(failed.events.len(), 1);
+        assert_eq!(fs::read(&history).unwrap(), checkpoint);
+        fs::write(&path, prior).unwrap();
+    }
+    audit().expect("answered", 0);
+}

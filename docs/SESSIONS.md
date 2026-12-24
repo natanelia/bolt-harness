@@ -17,6 +17,12 @@ The first command returns the generated ID in `result.session`. Run that command
 
 Each task's plan and receipt identify its session and turn. Listing returns historical references, the latest recorded status and the recovery watermark. Earlier references can outlive their receipts. Page from a one-based turn with `--after N`. Pass `--after 0` for the first page. A session holds up to 10,000 turns.
 
+## Check the full history
+
+Run `bh session SESSION_ID --audit` to replay every referenced journal in order. This operation validates the historical task bindings, predecessor digests, recorded deliveries and effect settlements. It opens one task at a time under a shared lock on the checkpoint. Missing, expired or inconsistent journals can prevent a complete audit. Inspect the named task with `bh recover TASK_ID`. The ordinary view validates the checkpoint and only the latest task. JSON reports the mode and number of journals checked.
+
+Both modes are read-only. Neither re-executes code, refreshes an old result or reports an old patch as current. Measure complete replay separately with `--audit-samples 100` in the benchmark below.
+
 ## Recovery guarantees
 
 - Bolt binds the session to the project root's path and filesystem identity and the active policy. A matching spelling of a replaced directory is insufficient. A managed launcher must allow reading and retention for new turns. The checkpoint cannot be used with `--no-history`.
