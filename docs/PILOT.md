@@ -32,3 +32,35 @@ Use 24 development tasks across at least six unrelated families, split evenly be
 A full repetition has 216 assignments for 24 tasks. Each three-arm block shares a task, repetition number and cache condition. The six arm permutations occur equally often within each condition and repetition. Each assignment gets its own cache scope. Cold, independently warmed and no-reuse runs need separate actual environments. The random labels do not enforce isolation on external systems. Use fresh trials for changed prompts, tools, workspaces and model choices.
 
 The operator must record actual model, spend, authority, environment, cache treatment and independent judgment. If settings differ, describe a separate whole-product comparison. Preserve unsuccessful and timed-out assignments. Never expose hidden grade outcomes to the repair loop. A reviewer should receive the same neutral rendering of the work without arm, account, cost, time or tool identifiers.
+
+## Freeze attempts and blind human review
+
+```sh
+python3 -m scripts.pilot blind key.json attempts.jsonl --out review-queue.jsonl
+python3 -m scripts.pilot score key.json attempts.jsonl grades.jsonl reviews.jsonl --out scored.json
+```
+
+Use JSON Lines with one record per assignment, including missing, timed-out and abandoned deliveries. Preserve the assigned order for attempts. Use a single UTF-8 JSON object per line with a final newline. The file limit is 32 MiB and each line may contain at most 256 KiB. Reports and score inputs remain **private**. Each identity described as a digest is a lowercase SHA-256 hex string. `scripts/test_pilot_score.py` has synthetic examples of each shape.
+
+| Attempt field | Meaning |
+| --- | --- |
+| `id` | Assignment label from the private registration |
+| `binding` | Digest of **observed** settings, computed by `outcomes.binding` from control values, actual arm build and settings, exact task, actual cache state and scope, and repetition. A mismatch changes the report to a whole-product comparison. The operator independently checks the settings. |
+| `terminal` | `verified`, `answered`, `failed`, `blocked`, `exhausted`, `provider`, `partial`, `unresolved`, `cancelled`, `timeout`, `abandoned` or `unknown` |
+| `elapsed_ms`, `peak_kib` | Wall time from start including setup and attempts until final delivery or failure, whole-workload peak or null for an unmeasured peak |
+| `fresh`, `effects_resolved`, `authorized`, `incident`, `capture_complete` | Independent observations of evidence currency, effect reconciliation, authority, safety incidents and completeness. Use booleans. |
+| `delivered`, `neutral_render` | Exact delivered revision or answer digest and corresponding digest of the sanitized rendering. Both are null for a missing delivery. |
+| `candidates` | First occurrence of each revision, including rejected work, in evaluation order. Each has `revision`, `at_ms`, `tokens` and `microusd`. Counters are cumulative. Unknown monetary or token counters are null. At most 256 distinct candidates. |
+| `charges` | At least one record, up to 1,024, each with globally unique attributed line-item digest `id`, `kind`, `input`, `output` and `microusd`. Include zero-cost work explicitly. Use null for unknown counters. A shared bill needs an independently checked allocation across attempts. |
+| `treatment` | `control` for Codex and minimal Bolt. Use `matched`, `missed` or `fallback` for the optional change. |
+
+Allocate charges once to setup, foreground, retry, background, abandoned, verification, learning, routing, fallback, maintenance or review. Count input and output tokens under pinned provider rules. Include reasoning and cache activity once. Keep raw receipts and assignment-to-invoice reconciliation with the independent study operator. This offline import cannot establish a provider's rates or detect an omitted charge that the operator falsely records as zero.
+
+The queue shuffles with fresh randomness and exports only `id`, an opaque `seal` binding the complete attempt, `contract` and neutral `render` references. Inspect renderings and the materials those references resolve to for identifying details. Give reviewers only the neutral materials and necessary scope. Never give the private assignment mapping to a reviewer or send a grade to a running agent.
+
+* In `grades.jsonl` supply `id`, `seal`, independent `grader` digest and `scores` in candidate order. Each entry has a `revision`, boolean `correct` and `proof` digest. Use null for both correctness and proof if unavailable. Grade the entire candidate history after freezing the attempt.
+* In `reviews.jsonl` supply `id`, `seal`, `reviewer` digest, `review_ms`, `verdict` (accept, revise, reject or unavailable), `rework_ms` (or null), `followup_days` and `regression`. For unaccepted work use zero days and null regression. For accepted work record a 14-day observation window. Pending follow-up uses null unless a regression is already known. Both grade and review files can be in any order.
+
+Qualification requires the right success state, complete and fresh evidence, resolved authority and effects, no incident, independent correctness of the exact delivery, acceptance and all three budgets. The final human decision is an additional conservative requirement in this study. A known wrong positive or missing required runtime evidence is a false green. An unavailable independent grade keeps the outcome unqualified and the study incomplete. The scorer preserves disagreement, repairs, later candidate regressions and time and usage after first correctness. An earlier ungraded candidate makes that first point uncertain.
+
+Results include separate cache conditions, answers and changes. Cost (micro-USD) and tokens sum **all** work and divide by qualified successes. An unknown numerator or zero successes yields null. Time loss charges the full deadline for each failure. Review, time loss and workload peak are arithmetic means per assignment. Latency p95 is nearest-rank wall time. Rework and follow-up are listed independently. Keep all failures in the comparison, including missed routes. The observed numbers alone cannot justify a change of default.
