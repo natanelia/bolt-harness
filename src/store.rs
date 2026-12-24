@@ -5,6 +5,8 @@ pub mod meter;
 mod recent;
 mod recovery;
 pub mod retention;
+mod tokens;
+pub use tokens::Tokens;
 mod watermark;
 use crate::{
     contract::{self, Contract, Evidence, Frozen, Grade},
@@ -744,6 +746,9 @@ impl Receipt {
             return Err(damaged());
         }
         self.trace.validate(&self.task, self.elapsed_us)?;
+        if !self.usage.reconciled(&self.trace, &self.provider, None) {
+            return Err(damaged());
+        }
         Ok(())
     }
     fn valid_estimates(&self) -> bool {
@@ -787,11 +792,8 @@ impl Receipt {
         if !self.usage.help.is_empty() {
             usage.as_object_mut().unwrap().remove("help");
         }
-        if self.provider != "none" && self.usage.reported_turns == 0 {
-            for key in ["input_tokens", "cached_input_tokens", "output_tokens"] {
-                usage[key] = Value::Null;
-            }
-        }
+        self.usage
+            .project_tokens(&self.trace, &self.provider, &mut usage);
         // A stale receipt from another build cannot establish which image
         // it used from this binary's constants.
         let known_guest = self.frozen.as_ref().is_some_and(|f| f.plan.vm())
@@ -1080,6 +1082,7 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
     let mut revisions = std::collections::BTreeSet::new();
     let mut guest_groups = std::collections::BTreeMap::<String, String>::new();
     let mut guest_attempts = std::collections::BTreeMap::<String, Vec<String>>::new();
+    let mut model_effects = vec![];
     let mut codex_attempts = 0usize;
     let mut bedrock_attempts = 0usize;
     let mut lines = vec![];
@@ -1183,6 +1186,9 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
                 } else {
                     codex_attempts += 1;
                 }
+                if tokens::provider(&operation) {
+                    model_effects.push(effect.clone());
+                }
                 dispatch = Some(Dispatch { operation, request });
                 pending = Some(effect)
             }
@@ -1280,6 +1286,9 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
                                 guest_attempts.get(rev).map(Vec::len) == Some(f.plan.members())
                             })
                     })
+                    && (r.checker != contract::checker_id()
+                        || r.usage
+                            .reconciled(&r.trace, &r.provider, Some(&model_effects)))
                     && codex_attempts == usize::from(r.usage.codex_invocations)
                     && chatgpt_attempts == usize::from(r.usage.chatgpt_requests)
                     && (r.provider == "chatgpt" || chatgpt_attempts == 0)

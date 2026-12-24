@@ -1,0 +1,314 @@
+//! Reconcile the reported portion of token use with actual provider attempts.
+//! Missing cache or reasoning counters do not mean zero. Neither is additive.
+use super::Usage;
+use crate::{
+    problem::{Problem, Result, valid_hex},
+    runtime::{Metrics, Trace},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tokens {
+    pub input: u64,
+    pub output: u64,
+    pub cached_input: Option<u64>,
+    pub reasoning: Option<u64>,
+}
+
+impl Tokens {
+    fn valid(self) -> bool {
+        self.input <= u64::from(u32::MAX)
+            && self.output <= u64::from(u32::MAX)
+            && self.cached_input.is_none_or(|c| c <= self.input)
+            && self.reasoning.is_none_or(|r| r <= self.output)
+    }
+}
+
+pub(super) fn provider(name: &str) -> bool {
+    matches!(name, "chatgpt" | "bedrock" | "codex" | "local")
+}
+
+#[derive(Default)]
+struct Counts {
+    turns: usize,
+    input: u64,
+    output: u64,
+    cached: u64,
+    reasoning: u64,
+    cache_reports: usize,
+    reasoning_reports: usize,
+}
+
+impl Counts {
+    fn add(&mut self, t: Tokens) -> bool {
+        if !t.valid() || self.turns >= usize::from(u8::MAX) {
+            return false;
+        }
+        self.turns += 1;
+        self.input += t.input;
+        self.output += t.output;
+        if let Some(c) = t.cached_input {
+            self.cached += c;
+            self.cache_reports += 1;
+        }
+        if let Some(r) = t.reasoning {
+            self.reasoning += r;
+            self.reasoning_reports += 1;
+        }
+        true
+    }
+}
+
+impl Usage {
+    pub fn observe(&mut self, metrics: &mut Metrics, report: Tokens) -> Result<()> {
+        if !report.valid() || metrics.tokens.is_some() || self.reported_turns == u8::MAX {
+            return Err(Problem::recovery("Inconsistent provider token report."));
+        }
+        // One report per decision, bounded u32 counters and a u8 turn cap.
+        metrics.tokens = Some(report);
+        self.input_tokens += report.input;
+        self.cached_input_tokens += report.cached_input.unwrap_or_default();
+        self.output_tokens += report.output;
+        self.reported_turns += 1;
+        Ok(())
+    }
+
+    pub fn attempts(&self) -> usize {
+        [
+            self.chatgpt_requests,
+            self.local_requests,
+            self.api_key_calls,
+            self.codex_invocations,
+        ]
+        .into_iter()
+        .map(usize::from)
+        .sum()
+    }
+
+    /// Match each attempt to a durable intent in order during replay. Live
+    /// checks already hold the sole writer and have no separate replay list.
+    pub(super) fn reconciled(
+        &self,
+        trace: &Trace,
+        route: &str,
+        effects: Option<&[String]>,
+    ) -> bool {
+        let mut n = 0;
+        let mut counts = Counts::default();
+        for s in &trace.spans {
+            if !provider(&s.operation) {
+                if s.metrics.tokens.is_some() {
+                    return false;
+                }
+                continue;
+            }
+            let Some(id) = s.metrics.effect_id.as_ref() else {
+                return false;
+            };
+            if s.operation != route
+                || !valid_hex(id, 32)
+                || effects.is_some_and(|list| list.get(n) != Some(id))
+                || s.metrics.decision.map(usize::from) != Some(n + 1)
+                || s.metrics.tokens.is_some_and(|t| !counts.add(t))
+            {
+                return false;
+            }
+            n += 1;
+        }
+        n == self.attempts()
+            && effects.is_none_or(|list| list.len() == n)
+            && counts.turns == usize::from(self.reported_turns)
+            && counts.input == self.input_tokens
+            && counts.output == self.output_tokens
+            && counts.cached == self.cached_input_tokens
+    }
+
+    pub(super) fn project_tokens(&self, trace: &Trace, route: &str, public: &mut Value) {
+        if route == "none" {
+            return;
+        }
+        if self.reported_turns == 0 {
+            public["input_tokens"] = Value::Null;
+            public["output_tokens"] = Value::Null;
+        }
+        let mut counts = Counts::default();
+        for t in trace.spans.iter().filter_map(|s| s.metrics.tokens) {
+            if !counts.add(t) {
+                break;
+            }
+        }
+        // Old receipts can have aggregate totals without per-attempt detail.
+        // Expose only fully supported breakdowns of the reported turns.
+        let reports = usize::from(self.reported_turns);
+        let all = reports != 0 && reports == counts.turns;
+        let cache = all && counts.cache_reports == reports;
+        let reasoning = all && counts.reasoning_reports == reports;
+        let complete = provider(route) && self.attempts() == reports;
+        public["cached_input_tokens"] = json!(cache.then_some(counts.cached));
+        public["new_input_tokens"] = json!(cache.then(|| counts.input - counts.cached));
+        public["reasoning_tokens"] = json!(reasoning.then_some(counts.reasoning));
+        public["non_reasoning_output_tokens"] =
+            json!(reasoning.then(|| counts.output - counts.reasoning));
+        public["token_coverage"] = json!({
+            "attempts":provider(route).then(|| self.attempts()),"reported":reports,
+            "complete":complete,"cache_reports":counts.cache_reports,
+            "reasoning_reports":counts.reasoning_reports,
+            "effective_cached_share": (complete && cache && counts.input != 0)
+                .then(|| counts.cached as f64 / counts.input as f64),
+            "eligible_hit_rate":Value::Null,
+            "source":match route {"session"=>"client unobserved","local"=>"local peer","codex"=>"CLI",_=>"provider"},
+            "scope":"reported turns only"
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::runtime::{Clock, Limits};
+    use std::sync::{Arc, atomic::AtomicBool};
+
+    const REPORT: Tokens = Tokens {
+        input: 100,
+        output: 30,
+        cached_input: Some(75),
+        reasoning: Some(12),
+    };
+
+    fn observe(reports: &[Option<Tokens>]) -> (Usage, Trace, Vec<String>) {
+        let clock = Clock::new(Limits::new(60, 4096), Arc::new(AtomicBool::new(false)));
+        let mut ledger = Usage::default();
+        let mut trace = Trace::new();
+        let mut ids = Vec::new();
+        for (i, report) in reports.iter().enumerate() {
+            let id = format!("{i:032x}");
+            let mark = trace.start(&clock, "chatgpt", "revision");
+            ledger.chatgpt_requests += 1;
+            ledger.decisions += 1;
+            let mut metrics = Metrics {
+                effect_id: Some(id.clone()),
+                decision: Some((i + 1) as u8),
+                ..Default::default()
+            };
+            if let Some(t) = report {
+                ledger.observe(&mut metrics, *t).unwrap();
+            }
+            ids.push(id);
+            trace.finish(&clock, "task", mark, metrics, None);
+        }
+        (ledger, trace, ids)
+    }
+
+    fn project(usage: &Usage, trace: &Trace) -> Value {
+        let mut public = json!(usage);
+        usage.project_tokens(trace, "chatgpt", &mut public);
+        public
+    }
+
+    #[test]
+    fn a_cache_read_and_reasoning_are_subsets_of_existing_totals() {
+        let (usage, trace, ids) = observe(&[
+            Some(REPORT),
+            Some(Tokens {
+                input: 50,
+                cached_input: Some(0),
+                ..REPORT
+            }),
+        ]);
+        assert!(usage.reconciled(&trace, "chatgpt", Some(&ids)));
+        let view = project(&usage, &trace);
+        assert_eq!(view["input_tokens"], 150);
+        assert_eq!(view["new_input_tokens"], 75);
+        assert_eq!(view["cached_input_tokens"], 75);
+        assert_eq!(view["token_coverage"]["effective_cached_share"], 0.5);
+        assert!(view["token_coverage"]["eligible_hit_rate"].is_null());
+        assert_eq!(view["reasoning_tokens"], 24);
+        assert_eq!(view["output_tokens"], 60);
+        assert_eq!(view["non_reasoning_output_tokens"], 36);
+        assert!(view["billed_microusd"].is_null());
+    }
+
+    #[test]
+    fn absent_counters_incomplete_turns_and_zero_input_do_not_imply_zero_cache_use() {
+        let (u, t, _) = observe(&[
+            Some(REPORT),
+            Some(Tokens {
+                cached_input: None,
+                reasoning: None,
+                ..REPORT
+            }),
+        ]);
+        let v = project(&u, &t);
+        assert!(v["token_coverage"]["complete"] == true);
+        assert_eq!(v["token_coverage"]["cache_reports"], 1);
+        for key in [
+            "cached_input_tokens",
+            "reasoning_tokens",
+            "new_input_tokens",
+            "non_reasoning_output_tokens",
+        ] {
+            assert!(v[key].is_null(), "{key}");
+        }
+        let (u, t, ids) = observe(&[Some(REPORT), None]);
+        assert!(u.reconciled(&t, "chatgpt", Some(&ids)));
+        let v = project(&u, &t);
+        assert_eq!(v["token_coverage"]["complete"], false);
+        assert_eq!(v["token_coverage"]["attempts"], 2);
+        assert_eq!(v["token_coverage"]["reported"], 1);
+        assert_eq!(v["input_tokens"], 100);
+        assert!(v["token_coverage"]["effective_cached_share"].is_null());
+        let (u, t, _) = observe(&[Some(Tokens {
+            input: 0,
+            cached_input: Some(0),
+            ..REPORT
+        })]);
+        let v = project(&u, &t);
+        assert_eq!(v["cached_input_tokens"], 0);
+        assert!(v["token_coverage"]["effective_cached_share"].is_null());
+    }
+
+    #[test]
+    fn replay_rejects_wrong_routes_moved_reports_and_contradictions() {
+        let (mut u, mut t, mut ids) = observe(&[Some(REPORT), Some(REPORT)]);
+        assert!(!u.reconciled(&t, "local", Some(&ids)));
+        ids.reverse();
+        assert!(!u.reconciled(&t, "chatgpt", Some(&ids)));
+        ids.reverse();
+        assert!(u.reconciled(&t, "chatgpt", Some(&ids)));
+        t.spans[1].metrics.decision = Some(1);
+        assert!(!u.reconciled(&t, "chatgpt", Some(&ids)));
+        t.spans[1].metrics.decision = Some(2);
+        u.input_tokens -= 1;
+        assert!(!u.reconciled(&t, "chatgpt", Some(&ids)));
+        u.input_tokens += 1;
+        t.spans[1].metrics.tokens = None;
+        assert!(!u.reconciled(&t, "chatgpt", Some(&ids)));
+        let mut m = Metrics::default();
+        assert!(
+            u.observe(
+                &mut m,
+                Tokens {
+                    reasoning: Some(31),
+                    ..REPORT
+                }
+            )
+            .is_err()
+        );
+        assert!(
+            u.observe(
+                &mut m,
+                Tokens {
+                    cached_input: Some(101),
+                    ..REPORT
+                }
+            )
+            .is_err()
+        );
+        assert_eq!(u.reported_turns, 2);
+        u.observe(&mut m, REPORT).unwrap();
+        assert!(u.observe(&mut m, REPORT).is_err());
+        assert_eq!(u.reported_turns, 3);
+    }
+}

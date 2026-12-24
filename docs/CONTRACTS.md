@@ -150,3 +150,14 @@ A successful exact-text observation is written immediately. Its digest shares th
 For a local `ask --provider session` task, Bolt writes the start frame immediately. A successful answer with no edits, checks or provider dispatch can sync the start, prepared receipt and delivery together. The writer holds an exclusive lock through replay and the last source check. A simultaneous review cannot consume a provisional answer. On a reported delivery or replay error, Bolt attempts to truncate only that delivery and sync the remaining history. A second storage failure makes recovery uncertain. Do not use an affected journal. Directory sync is supported on Unix. Native Windows durability remains unvalidated.
 
 The local journal is bounded, chained and checked for accidental corruption. It does not authenticate the operating-system user against another process with the same rights. Bolt withholds incomplete deliveries and never restarts arbitrary commands from the journal.
+
+### Read the token ledger
+
+For a provider-backed task, `bh explain` associates each token report with a decision number, effect ID and timing span. A durable intent counts as an attempt even if cancellation prevents a response. A complete response can consume tokens even when the proposed action is unusable. Replay checks the ordered effects and reported totals. An attached client supplies its own inference and Bolt cannot measure that spending.
+
+- `usage.input_tokens` and `output_tokens` sum only reported turns. Check `token_coverage.attempts`, `reported` and `complete` before comparing totals. An incomplete attempt can still cost money.
+- `cached_input_tokens` is part of input. `new_input_tokens` is the remainder. `reasoning_tokens` is part of output. `non_reasoning_output_tokens` is the remainder. If even one reported turn lacks a detail, its aggregate and remainder are null. Inspect the individual spans for available values.
+- `effective_cached_share` divides reported cached input by total input only with complete reporting and a nonzero denominator. Eligible-hit rate and actual billing stay unknown without an authoritative source. A controller-side match never establishes a provider cache hit.
+- Bedrock's current route rejects nonzero cache billing fields outside its price model. Local-model counters come from the authenticated peer. These inputs have different origins and pricing terms.
+
+Older receipts can lack per-attempt details. Use their matching build for contemporary review. The [Bedrock ledger](BEDROCK_BUDGET.md) describes separate spending reservations.

@@ -216,9 +216,15 @@ impl Ready {
             {
                 return Err(super::provider_error("Invalid local usage or proposal."));
             }
-            usage.input_tokens += u64::from(reply.input_tokens);
-            usage.output_tokens += u64::from(reply.output_tokens);
-            usage.reported_turns += 1;
+            usage.observe(
+                m,
+                crate::store::Tokens {
+                    input: u64::from(reply.input_tokens),
+                    output: u64::from(reply.output_tokens),
+                    cached_input: None,
+                    reasoning: None,
+                },
+            )?;
             Ok(reply.action.to_string())
         }
         #[cfg(not(unix))]

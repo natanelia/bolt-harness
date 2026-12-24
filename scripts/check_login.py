@@ -243,6 +243,10 @@ def exercise(binary,unit,server,root):
         require(len(answer["references"])==1 and usage["chatgpt_requests"]==usage["reported_turns"]==2
                 and not usage["codex_invocations"] and not usage["api_key_calls"]
                 and usage["cached_input_tokens"]==10 and usage["input_tokens"]==168
+                and usage["new_input_tokens"]==158 and usage["reasoning_tokens"]==6
+                and usage["non_reasoning_output_tokens"]==18 and usage["output_tokens"]==24
+                and usage["token_coverage"]["complete"] and usage["token_coverage"]["effective_cached_share"]==10/168
+                and usage["token_coverage"]["eligible_hit_rate"] is None
                 and server.connections[-2]==server.connections[-1],"Session reuse or accounting mismatch")
         for mode,n in (("single",1),("grouped",2)):
             r=one(mode,ASK,0,[RESPONSES]*2)[-1]["receipt"]
@@ -256,9 +260,13 @@ def exercise(binary,unit,server,root):
                 "Incomplete ChatGPT repair")
         reviewed=one("review",["review",fixed["task"],"--json"],0,production=True)[-1]["receipt"]
         require(fixed==reviewed,"Receipt replay mismatch")
+        no_details=one("no_details",FIX,0,[RESPONSES])[-1]["receipt"]["usage"]
+        require(no_details["cached_input_tokens"] is None and no_details["reasoning_tokens"] is None
+                and no_details["input_tokens"]==84 and no_details["output_tokens"]==12,
+                "Missing optional usage was treated as a zero")
         one("done",FIX,0,[RESPONSES])
         open_failures=("limit","redirect","busy","ambiguous_401","refusal")
-        for mode in (*open_failures,"tool","wrong_id","different_text","bad_usage","duplicate","lost",
+        for mode in (*open_failures,"tool","wrong_id","different_text","bad_usage","bad_reasoning","duplicate","lost",
                      "repeated_item","missing_end","changed_final","sequence_gap","bad_final_id","premature_done"):
             status=4 if mode in open_failures else 6
             r=one(mode,FIX,status,[RESPONSES])[-1]["receipt"]

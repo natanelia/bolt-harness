@@ -62,15 +62,21 @@ impl Reply {
         self,
         exit: Option<i32>,
         usage: &mut Usage,
+        metrics: &mut crate::runtime::Metrics,
     ) -> Result<String> {
         match (self, exit) {
             (Self::Complete(raw, tokens), Some(0)) => {
                 // Charge a complete turn even when its proposed action has
                 // a schema error. Incomplete transcripts cannot get here.
-                usage.input_tokens += tokens.input_tokens;
-                usage.cached_input_tokens += tokens.cached_input_tokens;
-                usage.output_tokens += tokens.output_tokens;
-                usage.reported_turns += 1;
+                usage.observe(
+                    metrics,
+                    crate::store::Tokens {
+                        input: tokens.input_tokens,
+                        output: tokens.output_tokens,
+                        cached_input: Some(tokens.cached_input_tokens),
+                        reasoning: None,
+                    },
+                )?;
                 #[derive(Deserialize)]
                 #[serde(deny_unknown_fields)]
                 struct Envelope {
@@ -319,7 +325,11 @@ mod tests {
             let action = decoder
                 .finish()
                 .unwrap()
-                .settle(Some(0), &mut ledger)
+                .settle(
+                    Some(0),
+                    &mut ledger,
+                    &mut crate::runtime::Metrics::default(),
+                )
                 .unwrap();
             assert!(action.contains("café"));
             assert_eq!(
@@ -399,7 +409,13 @@ mod tests {
             let mut ledger = Usage::default();
             let err = parser
                 .finish()
-                .and_then(|s| s.settle(Some(0), &mut ledger))
+                .and_then(|s| {
+                    s.settle(
+                        Some(0),
+                        &mut ledger,
+                        &mut crate::runtime::Metrics::default(),
+                    )
+                })
                 .unwrap_err();
             assert_eq!(err.status, Status::Unresolved);
             assert_eq!(ledger.reported_turns, 0);

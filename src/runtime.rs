@@ -311,6 +311,8 @@ pub enum ResponseClock {
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Metrics {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<crate::store::Tokens>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guest: Option<GuestIntervals>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect_id: Option<String>,
@@ -493,14 +495,29 @@ impl Trace {
             }
             .into(),
             controller_cpu_us: cpu,
+            cache: if matches!(
+                mark.op,
+                "chatgpt" | "codex" | "bedrock" | "local" | "session"
+            ) {
+                match metrics.tokens.and_then(|t| t.cached_input) {
+                    Some(0) => "no cached input reported",
+                    Some(_) => "reported cached input",
+                    None => "unknown",
+                }
+            } else {
+                "none"
+            }
+            .into(),
             metrics,
             outcome: problem
                 .map(|e| e.status.title())
                 .unwrap_or("complete")
                 .into(),
-            cache: "none".into(),
-            charge_microusd: (!matches!(mark.op, "chatgpt" | "codex" | "bedrock" | "session"))
-                .then_some(0),
+            charge_microusd: (!matches!(
+                mark.op,
+                "chatgpt" | "codex" | "bedrock" | "local" | "session"
+            ))
+            .then_some(0),
             memory_scope: memory_scope.into(),
         });
     }

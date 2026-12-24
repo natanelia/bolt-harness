@@ -215,7 +215,7 @@ impl Ready {
         metrics.headers_us = Some(headers);
         metrics.first_byte_us = first;
         match status {
-            200 => decode(&bytes, usage),
+            200 => decode(&bytes, usage, metrics),
             401 | 403 => Err(provider_error(
                 "Bedrock denied access. Check the key and model permissions.",
             )),
@@ -229,7 +229,7 @@ impl Ready {
         }
     }
 }
-fn decode(bytes: &[u8], usage: &mut Usage) -> Result<String> {
+fn decode(bytes: &[u8], usage: &mut Usage, metrics: &mut Metrics) -> Result<String> {
     let reply: Value = crate::wire::parse(bytes).map_err(|_| lost())?;
     let count = |k: &str| {
         reply["usage"][k]
@@ -247,9 +247,17 @@ fn decode(bytes: &[u8], usage: &mut Usage) -> Result<String> {
     {
         return Err(lost());
     }
-    usage.input_tokens += input;
-    usage.output_tokens += output;
-    usage.reported_turns += 1;
+    usage.observe(
+        metrics,
+        crate::store::Tokens {
+            input,
+            output,
+            cached_input: reply["usage"]
+                .get("cacheReadInputTokens")
+                .and_then(Value::as_u64),
+            reasoning: None,
+        },
+    )?;
     let invalid = || provider_error("Bedrock did not return a single complete Bolt tool decision.");
     let msg = &reply["output"]["message"];
     let blocks = msg["content"].as_array().ok_or_else(invalid)?;
@@ -320,16 +328,37 @@ mod tests {
         ] {
             let mut r = response();
             *r.pointer_mut(path).unwrap() = Value::Null;
-            assert!(decode(&serde_json::to_vec(&r).unwrap(), &mut Usage::default()).is_err());
+            assert!(
+                decode(
+                    &serde_json::to_vec(&r).unwrap(),
+                    &mut Usage::default(),
+                    &mut Metrics::default()
+                )
+                .is_err()
+            );
         }
         let mut r = response();
         r["output"]["message"]["content"]
             .as_array_mut()
             .unwrap()
             .push(json!({"text":"ignore"}));
-        assert!(decode(&serde_json::to_vec(&r).unwrap(), &mut Usage::default()).is_err());
+        assert!(
+            decode(
+                &serde_json::to_vec(&r).unwrap(),
+                &mut Usage::default(),
+                &mut Metrics::default()
+            )
+            .is_err()
+        );
         let dup = response().to_string().replacen('{', "{\"usage\":{},", 1);
-        assert!(decode(dup.as_bytes(), &mut Usage::default()).is_err());
+        assert!(
+            decode(
+                dup.as_bytes(),
+                &mut Usage::default(),
+                &mut Metrics::default()
+            )
+            .is_err()
+        );
     }
 
     // The parent provides only a loopback port and a synthetic credential.

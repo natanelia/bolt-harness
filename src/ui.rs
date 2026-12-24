@@ -709,6 +709,13 @@ impl Ui {
                     " · {} input / {} output tokens",
                     r.usage.input_tokens, r.usage.output_tokens
                 ));
+                if r.usage.attempts() != usize::from(r.usage.reported_turns) {
+                    msg.push_str(&format!(
+                        " · reported for {}/{} attempts",
+                        r.usage.reported_turns,
+                        r.usage.attempts()
+                    ));
+                }
             }
         }
         if !r.patch.is_empty() {

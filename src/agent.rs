@@ -1287,11 +1287,13 @@ impl Agent<'_> {
                 let effect = self.intent("bedrock", ready.digest.clone())?;
                 self.r.usage.decisions = turn;
                 self.r.usage.api_key_calls += 1;
-                if let Some(meter) = &self.meter {
-                    meter.guard()?;
-                }
-                self.clock.guard()?;
-                let result = self.timed("bedrock", |s, m| ready.decide(s.clock, m, &mut s.r.usage));
+                let result = self.timed("bedrock", |s, m| {
+                    if let Some(meter) = &s.meter {
+                        meter.guard()?;
+                    }
+                    s.clock.guard()?;
+                    ready.decide(s.clock, m, &mut s.r.usage)
+                });
                 self.settle(effect, &result)?;
                 result
             }
@@ -1305,6 +1307,7 @@ impl Agent<'_> {
                 )?;
                 let effect = self.intent("chatgpt", ready.digest.clone())?;
                 self.r.usage.decisions = turn;
+                self.r.usage.chatgpt_requests += 1;
                 let result = self.timed("chatgpt", |s, m| ready.decide(s.clock, m, &mut s.r.usage));
                 self.settle(effect, &result)?;
                 result
@@ -1322,6 +1325,7 @@ impl Agent<'_> {
                 }
                 let effect = self.intent("codex", provider::action_digest(&input))?;
                 self.r.usage.decisions = turn;
+                self.r.usage.codex_invocations += 1;
                 let result = self.timed("codex", |s, m| {
                     codex.decide(input, s.clock, m, &mut s.r.usage)
                 });

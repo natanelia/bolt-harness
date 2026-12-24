@@ -758,14 +758,13 @@ impl Codex {
             cmd.args(["--model", model]);
         }
         cmd.arg("--output-schema").arg(&self.location).arg("-");
-        usage.codex_invocations += 1;
         let output = exchange(cmd, input, clock, metrics, 150, true)?;
         output
             .reply
             .ok_or_else(|| {
                 Problem::recovery("The CLI provided no usable acknowledgement. Usage is unknown.")
             })??
-            .settle(metrics.command_exit, usage)
+            .settle(metrics.command_exit, usage, metrics)
     }
 }
 

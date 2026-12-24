@@ -135,7 +135,7 @@ class Service(ThreadingHTTPServer):
         item=dict(id="m1",type="message",role="assistant",status="completed",content=[part])
         final=dict(id=identifier,status="completed",error=None,output=[reasoning,item],
                    usage=dict(input_tokens=84,output_tokens=12,total_tokens=96,
-                              input_tokens_details=dict(cached_tokens=5)))
+                              input_tokens_details=dict(cached_tokens=5),output_tokens_details=dict(reasoning_tokens=3)))
         data=[]
         def event(name,**fields):
             tag="response."+name
@@ -169,6 +169,11 @@ class Service(ThreadingHTTPServer):
                 final["id"]="unexpected"
             if self.mode=="bad_usage":
                 final["usage"]["input_tokens_details"]["cached_tokens"]=99
+            if self.mode=="bad_reasoning":
+                final["usage"]["output_tokens_details"]["reasoning_tokens"]=13
+            if self.mode=="no_details":
+                final["usage"].pop("input_tokens_details")
+                final["usage"].pop("output_tokens_details")
             if self.mode=="changed_final":
                 item["content"][0]["text"]="{}"
             if self.mode=="sequence_gap":

@@ -90,7 +90,8 @@ pub(super) fn body(input: &Value, model: &str, read_only: bool) -> Result<String
 struct Complete {
     text: String,
     input: u64,
-    cached: u64,
+    cached: Option<u64>,
+    reasoning: Option<u64>,
     output: u64,
     refused: bool,
 }
@@ -99,13 +100,23 @@ fn finish(response: &Value) -> Result<Complete> {
     let u = &response["usage"];
     let input = u["input_tokens"].as_u64().ok_or_else(lost)?;
     let output = u["output_tokens"].as_u64().ok_or_else(lost)?;
-    let cached = match u["input_tokens_details"].get("cached_tokens") {
-        None => 0,
-        Some(value) => value.as_u64().ok_or_else(lost)?,
+    let detail = |field: &str, key: &str| -> Result<Option<u64>> {
+        let Some(v) = u.get(field).filter(|v| !v.is_null()) else {
+            return Ok(None);
+        };
+        v.as_object()
+            .ok_or_else(lost)?
+            .get(key)
+            .filter(|d| !d.is_null())
+            .map(|d| d.as_u64().ok_or_else(lost))
+            .transpose()
     };
+    let cached = detail("input_tokens_details", "cached_tokens")?;
+    let reasoning = detail("output_tokens_details", "reasoning_tokens")?;
     if input > 100_000_000
         || output > 100_000_000
-        || cached > input
+        || cached.is_some_and(|n| n > input)
+        || reasoning.is_some_and(|n| n > output)
         || u.get("total_tokens")
             .is_some_and(|n| n.as_u64() != Some(input + output))
         || response["status"] != "completed"
@@ -147,6 +158,7 @@ fn finish(response: &Value) -> Result<Complete> {
         input,
         output,
         cached,
+        reasoning,
         refused,
     })
 }
@@ -475,7 +487,6 @@ pub(super) fn decide(
 ) -> Result<String> {
     let client = http.clone();
     let start = clock.elapsed();
-    usage.chatgpt_requests += 1;
     metrics.bytes_in = body.len() as u64;
     let (result, observed, disconnected) = wait(clock, 150, move |clock| {
         let mut m = Metrics::default();
@@ -517,10 +528,15 @@ pub(super) fn decide(
             lost()
         }
     })?;
-    usage.input_tokens += done.input;
-    usage.cached_input_tokens += done.cached;
-    usage.output_tokens += done.output;
-    usage.reported_turns += 1;
+    usage.observe(
+        metrics,
+        crate::store::Tokens {
+            input: done.input,
+            output: done.output,
+            cached_input: done.cached,
+            reasoning: done.reasoning,
+        },
+    )?;
     if done.refused {
         return Err(provider_error("ChatGPT declined the request."));
     }
@@ -535,4 +551,37 @@ pub(super) fn decide(
         )
     })?;
     serde_json::to_string(&envelope.action).map_err(|_| lost())
+}
+
+#[cfg(test)]
+mod token_tests {
+    use super::*;
+
+    #[test]
+    fn optional_token_details_are_nullable_bounded_and_typed() {
+        let mut reply = json!({"status":"completed","error":null,
+            "usage":{"input_tokens":8,"output_tokens":3,"total_tokens":11},
+            "output":[{"type":"message","role":"assistant","status":"completed",
+            "content":[{"type":"output_text","text":"{}"}]}]});
+        let done = finish(&reply).unwrap();
+        assert_eq!((done.cached, done.reasoning), (None, None));
+        reply["usage"]["output_tokens_details"] = json!({"reasoning_tokens":2});
+        reply["usage"]["input_tokens_details"] = json!({"cached_tokens":0});
+        let done = finish(&reply).unwrap();
+        assert_eq!((done.cached, done.reasoning), (Some(0), Some(2)));
+        for bad in [
+            json!({"reasoning_tokens":4}),
+            json!({"reasoning_tokens":"1"}),
+            json!({"reasoning_tokens":-1}),
+            json!([]),
+            json!(false),
+        ] {
+            reply["usage"]["output_tokens_details"] = bad;
+            assert!(finish(&reply).is_err());
+        }
+        reply["usage"]["output_tokens_details"] = Value::Null;
+        reply["usage"]["input_tokens_details"] = json!({"cached_tokens":null});
+        let done = finish(&reply).unwrap();
+        assert_eq!((done.cached, done.reasoning), (None, None));
+    }
 }

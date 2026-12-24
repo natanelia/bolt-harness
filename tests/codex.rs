@@ -93,6 +93,11 @@ fn codex_route_runs_from_an_empty_staging_directory_and_tracks_reported_tokens()
         assert_eq!(usage[field], count, "{field}");
     }
     assert!(usage["billed_microusd"].is_null());
+    assert_eq!(usage["new_input_tokens"], 240);
+    assert!(usage["reasoning_tokens"].is_null());
+    assert_eq!(usage["token_coverage"]["effective_cached_share"], 0.5);
+    assert_eq!(usage["token_coverage"]["complete"], true);
+    assert_eq!(usage["token_coverage"]["source"], "CLI");
     assert_eq!(repo.source(), SRC);
     assert!(!r.text.contains("never-share-this") && !r.text.contains("unused-test-data"));
 }
