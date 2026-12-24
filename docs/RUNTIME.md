@@ -123,6 +123,8 @@ Repeat on a quiet Linux host with a static release build. Reserve a fresh output
 
 ```sh
 python3 scripts/bench_churn.py ./bh --out reads.jsonl
+# 48 hours, ten live controllers reading every five minutes
+python3 scripts/bench_churn.py ./bh --interval-ms 300000 --cycles 576 --out soak.jsonl
 python3 scripts/check_chat.py ./bh --samples 100 --out editor.json
 python3 scripts/check_streams.py ./bh --mib 500 --samples 100 --out stream.json
 ```

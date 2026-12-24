@@ -62,7 +62,7 @@ def rounds(peers, expected, expected_size):
     return time.monotonic_ns()-started, identities.pop()
 
 
-def workload(exe, root, size_mib, sessions, count, emit):
+def workload(exe, root, size_mib, sessions, count, emit, interval_ns=0):
     project=root/"project"
     project.mkdir(exist_ok=True)
     line=b"    total = price + delivery - voucher  # keep shipping\n"
@@ -92,21 +92,30 @@ def workload(exe, root, size_mib, sessions, count, emit):
         times=[]
         peak=sum(p["Pss"] for p in warm)
         max_fd_delta=0
+        started=time.monotonic_ns()
         for i in range(1,count+1):
+            # Use absolute offsets so sampling and reads don't accumulate drift.
+            offset=i*interval_ns
+            if interval_ns:
+                delay=started+offset-time.monotonic_ns()
+                if delay>0:
+                    time.sleep(delay/1e9)
+            at=time.monotonic_ns()-started
             elapsed,reply=rounds(peers,expected,size_mib*MIB)
             require(reply==signature,"Result changed")
             values=sample(peers)
             peak=max(peak,sum(p["Pss"] for p in values))
             max_fd_delta=max(max_fd_delta,max(post["fds"]-pre["fds"] for post,pre in zip(values,warm,strict=True)))
             times.append(elapsed)
-            emit(dict(event="prompt",sessions=sessions,round=i,elapsed_ns=elapsed,processes=values))
+            emit(dict(event="prompt",sessions=sessions,round=i,at_ns=at,elapsed_ns=elapsed,processes=values))
         last=sample(peers)
+        duration=time.monotonic_ns()-started
         for _,fd in peers:
             os.write(fd,b"/exit\r")
     require(sha(path)==source and not list(root.glob("history*")), "Unexpected local writes")
     def delta(key):
         return [post[key]-pre[key] for post,pre in zip(last,warm,strict=True)]
-    result=dict(event="summary",sessions=sessions,latency_ns=distribution(times),
+    result=dict(event="summary",sessions=sessions,duration_ns=duration,latency_ns=distribution(times),
                 pss_warm_kib=sum(p["Pss"] for p in warm),pss_last_kib=sum(p["Pss"] for p in last),
                 prompt_pss_peak_kib=peak, pss_growth_kib=delta("Pss"),fds_growth=delta("fds"),
                 max_fd_delta=max_fd_delta, threads_growth=delta("threads"),
@@ -124,9 +133,12 @@ def main():
     p.add_argument("--cycles",type=int,default=100)
     p.add_argument("--mib",type=int,default=4)
     p.add_argument("--sessions",type=int,default=10)
+    p.add_argument("--interval-ms",type=int,default=0,
+                   help="Pace the group only, starting one interval after warm-up. Zero runs both burst conditions.")
     p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
-    require(platform.system()=="Linux" and 1<=a.mib<=128 and 1<=a.cycles<=1000 and 2<=a.sessions<=16,
+    require(platform.system()=="Linux" and 1<=a.mib<=128 and 1<=a.cycles<=1000 and 2<=a.sessions<=16
+            and 0<=a.interval_ms<=3600000,
             "Expected Linux and bounded read sizes and repetitions")
     exe=a.binary.resolve(strict=True)
     os.umask(0o077)
@@ -137,13 +149,15 @@ def main():
         emit(dict(schema="bolt.terminal-churn/1",binary=sha(exe),script=sha(Path(__file__)),
                   cpu=processor.group(1) if processor else None,threads=os.cpu_count(),
                   kernel=platform.release(),machine=platform.machine(),initial=ambient(),page_bytes=PAGE,
-                  size_mib=a.mib,cycles=a.cycles,warmups=5,
+                  size_mib=a.mib,cycles=a.cycles,warmups=5,interval_ms=a.interval_ms,
                   scope="Independent plain terminal controllers, no provider or guest. Warm file. Prompt samples only. "
                         "HWM is approximate RSS per process. Cgroup counters include unrelated work. "
                         "Round latency covers all requests until the last prompt. Sampling is outside the round."))
-        for sessions in (1,a.sessions):
-            result=workload(exe,Path(temp),a.mib,sessions,a.cycles,emit)
-            require(max(result["pss_growth_kib"])<2048 and max(result["fds_growth"])<=0,
+        for sessions in ((a.sessions,) if a.interval_ms else (1,a.sessions)):
+            result=workload(exe,Path(temp),a.mib,sessions,a.cycles,emit,a.interval_ms*1000000)
+            require(max(result["pss_growth_kib"])<2048 and max(result["fds_growth"])<=0
+                    and max(result["threads_growth"])<=0
+                    and result["duration_ns"]>=a.cycles*a.interval_ms*1000000,
                     "Investigate quiescent growth before promotion")
 
 
