@@ -1,0 +1,52 @@
+# Reopen a private session
+
+Run `bh chat --session new` from a project root. Save the session ID in the greeting. Each submitted investigation or repair gets a separate task ID. Use `/session` for the most recent twelve references and `/review` for the latest task. Local navigation such as `/find` and `/view` does not add a turn.
+
+After closing Bolt, run `bh chat --session SESSION_ID` from the same project. Choose the same private `--state` directory if you changed it. The last task is available for review. The editor starts without the old prompt. Choose files, checks and an account for the next task. Use `/resume TASK_ID` or `/fork TASK_ID` with the required selection if you intend to carry forward a private edit. Every new request uses fresh authorization, checks and task limits.
+
+## An attached client
+
+```sh
+bh session new --json
+bh ask "Where is shipping calculated?" --read shop/pricing.py --session SESSION_ID --json
+bh session SESSION_ID --json
+bh session SESSION_ID --after 0 --json
+```
+
+The first command returns the generated ID in `result.session`. Run that command before appending with `bh ask`, `bh fix` or `bh run`. Use an explicit provider if necessary. For example, `--provider session` selects an attached model client over standard input. The unrelated `--session ID` option selects the local checkpoint. No remote model participates in creating, opening or forgetting a checkpoint.
+
+Each task's plan and receipt identify its session and turn. Listing returns historical references, the latest recorded status and the recovery watermark. Earlier references can outlive their receipts. Page from a one-based turn with `--after N`. Pass `--after 0` for the first page. A session holds up to 10,000 turns.
+
+## Recovery guarantees
+
+- Bolt binds the session to the project root's path and filesystem identity and the active policy. A matching spelling of a replaced directory is insufficient. A managed launcher must allow reading and retention for new turns. The checkpoint cannot be used with `--no-history`.
+- One process owns the writer lease from prior-task validation through the end of the new turn. A contender stops immediately. Bolt validates the previous task's durable delivery, identity, binding, position and predecessor digest before admitting another turn. Unresolved effects, torn records, missing latest journals and policy changes prevent continuation.
+- The task start is durable before its reference is added. Bolt appends 48 bytes, updates the count and full digest, syncs and checks the result again through the locked handle before any model or guest operation. A short write or mismatched checksum blocks dispatch. If a crash separates these operations, inspect `bh tasks` and `bh recover TASK_ID`. Keep uncertain state for reconciliation. Bolt never retries a lost action on session startup.
+- The 72-byte header and all entries are checked in 12 KiB windows. The reader retains one page and replays the latest task through the normal journal reducer. Past tasks remain independently reviewable. No prior prompt, file grant, model history, token, executable instruction or outstanding approval comes from this index. Task journals have their own content and [retention rules](RETENTION.md).
+- A checkpoint recovers navigation and the latest task's control status. It cannot restart an interrupted provider stream or make an old result current. Each task has its own time and action limits. A shared Bedrock estimate still needs an explicit budget ID. The local checksum detects accidental changes. It cannot prove authorship or detect rollback of every file to an earlier, consistent backup.
+
+## Retention
+
+`bh gc` holds the latest task of each intact checkpoint to preserve recovery. If an index cannot be validated, cleanup holds potentially dependent tasks. Older entries remain identifiers, subject to normal journal expiry and other holds. The session list stays until explicitly removed.
+
+Preview `bh session SESSION_ID --forget`. Confirm with the same command and `--confirm DIGEST` while no task is using the store. This removes the checkpoint only, under the exclusive Unix store lease. Task receipts still contain their own session ID and turn. Task journals, accounting and external copies have separate lifetimes. In the editor, `/forget` just clears the local draft and last-task shortcut. It leaves the checkpoint intact.
+
+## Local validation
+
+Run `python3 scripts/check_chat_repair.py ./bh --session` on a Unix host with local sockets to exercise a complete private repair and restart without a model profile. On Linux, `python3 scripts/check_session_barriers.py ./bh --out /tmp/barriers.json` uses `strace` on synthetic sessions. Run `python3 scripts/bench_session.py ./bh --turns 5000 --samples 100 --out /tmp/session.json` for the longer recovery experiment. The default smoke test creates 128 real turns. Use a fresh output file for every run.
+
+### Interruption controls
+
+The [Linux fault runs](../evidence/development/session-faults-release.json) inject disk-full errors at both checkpoint writes and I/O errors at the read, seek and sync boundaries. All sixteen failures stopped before the first model decision. The read-only follow-up reported either the intact prior turn or unresolved state. The [terminal run](../evidence/development/session-chat-release.json) starts with no grants, selects a contract, repairs a private TypeScript fixture, checks the baseline and candidate, then opens a new process without the provider credentials or project selection. The previous diff remained reviewable. A second repair required new file permissions.
+
+### Five thousand turns
+
+The [Linux x86-64 run](../evidence/development/session-5000.json) created 5,000 separate two-decision investigations using the attached client, taking 79.16 s in all. Their control index was 240,072 bytes. The driver checked every task ID against the original sequence and renamed the original source before recovery. One warmup preceded 100 launches per condition in alternating order.
+
+| Warm condition | p50 | p95 |
+| --- | ---: | ---: |
+| Process launch to interactive prompt, PTY | 3.93 ms | 7.42 ms |
+| Complete JSON session command, fork through exit | 5.58 ms | 11.20 ms |
+| JSON command peak RSS, Linux wait4 | 4,216 KiB | 4,220 KiB |
+
+Each launch checked the entire index and replayed the latest journal. No prior file grants were restored. Changes in the first entry, a short last entry, deletion of a whole entry and a torn final task all failed closed. The 150 ms p95 checkpoint target held on this warm Linux host for the implemented navigation and control state. The benchmark excludes model history, live dispatch, arbitrary conversation replay, cold storage and other operating systems.

@@ -118,6 +118,9 @@ struct Task {
 }
 #[derive(Args, Clone)]
 struct Setup {
+    /// Append under an existing private session ID. In chat, "new" creates one.
+    #[arg(long, value_name = "ID")]
+    session: Option<String>,
     /// Retain the first passing patch and require a cited explanation before delivery.
     #[arg(long)]
     explain_change: bool,
@@ -159,6 +162,7 @@ impl Task {
 impl Setup {
     fn request(self, intent: &'static str, goal: String) -> Request {
         Request {
+            session: self.session,
             intent,
             goal,
             explain_change: self.explain_change,
@@ -202,6 +206,8 @@ enum Command {
     /// Interactive terminal with native scrollback. Starts read-only.
     #[command(visible_alias = "tui")]
     Chat(Setup),
+    /// Create or recover a bounded list of task references without restoring permissions.
+    Session(store::session::Command),
     /// Sign in directly with ChatGPT in your browser. No API key or Codex CLI.
     Login(chatgpt::Login),
     /// End this Bolt session locally and revoke the renewable session at OpenAI.
@@ -330,6 +336,7 @@ enum Command {
 impl Selection {
     fn independent(self) -> Request {
         Request {
+            session: None,
             intent: "check",
             goal: "Check a supplied patch independently".into(),
             focus: None,
@@ -392,6 +399,7 @@ fn dispatch(
             chatgpt::models(clock.limits.account(account.as_deref())?, ui, clock)
         }
         Command::Chat(_) => unreachable!("chat owns the terminal"),
+        Command::Session(command) => command.run(state, clock, ui),
         Command::Mcp(_) => unreachable!("MCP owns the stdio transport"),
         Command::Ask(task) => agent::run(task.request("ask"), state, clock, ui),
         Command::Fix(task) => agent::run(task.request("fix"), state, clock, ui),

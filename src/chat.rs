@@ -33,6 +33,7 @@ const GUIDE: &str =
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /find TEXT    local literal search             /view PATH    local excerpt
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
+  /session      checkpoint and recent turns
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /history [ID] retained revisions              /resume ID    continue unfinished work
   /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
@@ -88,6 +89,9 @@ impl Session {
             self.limits.max_model_calls,
             self.limits.max_changes
         );
+        if let Some(id) = &setup.session {
+            println!("  Session    {id} · task references only");
+        }
         if let Some(mib) = self.limits.pool_mib {
             println!("  Shared     {mib} MiB requested across participating tasks");
         }
@@ -267,6 +271,15 @@ impl Session {
                 );
                 return Ok(Action::Done);
             }
+            "session" if arg.is_empty() => Command::Session(crate::store::session::Command {
+                id: setup.session.clone().ok_or_else(|| {
+                    Problem::blocked("Start with bh chat --session new or --session ID.")
+                })?,
+                base: setup.scope.base.clone(),
+                after: None,
+                forget: false,
+                confirm: None,
+            }),
             "tasks" => Command::Tasks { limit: 10 },
             "doctor" => Command::Doctor {
                 live: false,
@@ -455,6 +468,22 @@ pub fn run(
         plain,
         last: None,
     };
+    if let Some(id) = &session.setup.session {
+        let clock = Clock::new(session.limits.clone(), cancel.clone());
+        let (id, latest, count) = crate::store::session::start_chat(
+            session.state.as_deref(),
+            &session.setup.scope.base,
+            id,
+            &clock,
+        )?;
+        session.setup.session = Some(id);
+        session.last = latest;
+        if let Some(task) = &session.last {
+            println!(
+                "  Reopened turn {count} · {task} · /review for the receipt. No grants or conversation restored."
+            );
+        }
+    }
     let mut editor = Editor::default();
     #[cfg(unix)]
     let terminating = {

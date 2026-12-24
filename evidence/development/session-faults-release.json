@@ -1,0 +1,255 @@
+{
+  "binary": "3b71d88c50be94049affb34b69fdaa51c8223f09cde0f7f6285f12824bbe68fb",
+  "control": {
+    "decisions": 2,
+    "fault": null,
+    "live": "answered",
+    "operations": [
+      [
+        "write",
+        2,
+        "ENOSPC"
+      ],
+      [
+        "write",
+        3,
+        "ENOSPC"
+      ],
+      [
+        "lseek",
+        1,
+        "EIO"
+      ],
+      [
+        "lseek",
+        2,
+        "EIO"
+      ],
+      [
+        "lseek",
+        3,
+        "EIO"
+      ],
+      [
+        "lseek",
+        4,
+        "EIO"
+      ],
+      [
+        "fsync",
+        3,
+        "EIO"
+      ],
+      [
+        "read",
+        31,
+        "EIO"
+      ],
+      [
+        "read",
+        32,
+        "EIO"
+      ],
+      [
+        "read",
+        33,
+        "EIO"
+      ],
+      [
+        "read",
+        36,
+        "EIO"
+      ],
+      [
+        "read",
+        37,
+        "EIO"
+      ],
+      [
+        "read",
+        38,
+        "EIO"
+      ],
+      [
+        "read",
+        39,
+        "EIO"
+      ],
+      [
+        "read",
+        40,
+        "EIO"
+      ],
+      [
+        "read",
+        41,
+        "EIO"
+      ]
+    ],
+    "recovery": "answered"
+  },
+  "faults": [
+    {
+      "decisions": 0,
+      "fault": [
+        "write",
+        2,
+        "ENOSPC"
+      ],
+      "live": "unresolved",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "write",
+        3,
+        "ENOSPC"
+      ],
+      "live": "unresolved",
+      "recovery": "unresolved"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "lseek",
+        1,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "lseek",
+        2,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "lseek",
+        3,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "unresolved"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "lseek",
+        4,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "unresolved"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "fsync",
+        3,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "unresolved"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        31,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        32,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        33,
+        "EIO"
+      ],
+      "live": "blocked",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        36,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        37,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        38,
+        "EIO"
+      ],
+      "live": "blocked",
+      "recovery": "answered"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        39,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "unresolved"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        40,
+        "EIO"
+      ],
+      "live": "unresolved",
+      "recovery": "unresolved"
+    },
+    {
+      "decisions": 0,
+      "fault": [
+        "read",
+        41,
+        "EIO"
+      ],
+      "live": "blocked",
+      "recovery": "unresolved"
+    }
+  ],
+  "schema": "bolt.session-barriers/1",
+  "script": "7e7ecdc61d2bd6d161e5b94551408fcde61c0edc17861655c5f8f17014b47000"
+}

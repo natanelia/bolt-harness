@@ -13,6 +13,8 @@ The default windows are measured from the recorded end of the task. Beginning at
 
 ## What stays
 
+- An optional [session checkpoint](SESSIONS.md) holds its latest task. Preview `bh session SESSION_ID --forget` to remove the list separately. An inconsistent checkpoint prevents deletion until recovery is understood.
+
 - Accounting ledgers, provider accounts, external copies and user exports have separate lifetimes. An unresolved charge remains reserved. Local deletion cannot recall remote content or guarantee erasure from backups or storage media.
 - Active readers and writers prevent destructive maintenance. A parent with live children, a pending effect, guest recovery data, a pin or an inconsistent timestamp prevents that task's removal. An unreadable journal may have a parent, so cleanup of other journals waits for investigation. Keep the original files and inspect `bh recover TASK_ID`.
 - Freshness is enforced separately, including the seven-day check from the task start. A reduced record never establishes current verification. A crash during cleanup can leave a valid replacement alongside its original. Preview again. Conflicting bytes or unsupported links block removal.

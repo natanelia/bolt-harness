@@ -104,6 +104,7 @@ impl Worker {
             "fix"
         };
         let task = Setup {
+            session: None,
             focus: start.focus,
             explain_change: false,
             scope: selection,

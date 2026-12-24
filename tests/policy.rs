@@ -218,3 +218,28 @@ fn revocation_during_a_wait_prevents_the_next_observation() {
     assert_eq!(remaining[0]["status"], "blocked");
     assert!(!remaining[0].to_string().contains("Grey"));
 }
+
+#[test]
+fn session_ids_never_restore_permissions_or_cross_a_policy_change() {
+    let r = Repo::new();
+    let mut rule = rules(&r);
+    run(&r, &rule, &["session", "new"], &[]).expect("blocked", 2);
+    assert!(!r.state.exists());
+    rule["allow"] = json!(["read", "session", "retain"]);
+    let setup = run(&r, &rule, &["session", "new"], &[]);
+    setup.expect("answered", 0);
+    let id = setup.last()["result"]["session"].as_str().unwrap();
+    let args = [ASK, &["--session", id]].concat();
+    let first = run(&r, &rule, &args, &[inspect("src/view.ts"), finish()]);
+    first.expect("answered", 0);
+    let path = r.state.join(format!("session-{id}.bin"));
+    let before = fs::read(&path).unwrap();
+    // Even a policy change that leaves all rights intact stops the old ID.
+    rule["seconds"] = json!(35);
+    run(&r, &rule, &["session", id], &[]).expect("blocked", 2);
+    let wrong = run(&r, &rule, &args, &[]);
+    wrong.expect("blocked", 2);
+    assert_eq!(wrong.events.len(), 1);
+    r.run(&["session", id], &[]).expect("blocked", 2);
+    assert_eq!(fs::read(&path).unwrap(), before);
+}

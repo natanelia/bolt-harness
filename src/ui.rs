@@ -446,6 +446,12 @@ impl Ui {
                 pool.participants_before
             ));
         }
+        if let Some(id) = selection["session"]["id"].as_str() {
+            text.push_str(&format!(
+                "\n  Session   {id} · turn {} · fresh permissions",
+                selection["session"]["turn"]
+            ));
+        }
         if let Some(path) = selection["focus"]["path"].as_str() {
             text.push_str(&format!(
                 "\n  Focus     {} · first 100 lines, up to 12 KiB",
@@ -625,6 +631,12 @@ impl Ui {
             short(&r.revision),
             r.task
         );
+        if let Some(session) = &r.session {
+            msg.push_str(&format!(
+                "\n  Session   {} · turn {}",
+                session.id, session.turn
+            ));
+        }
         if let Some(rule) = &r.recipe {
             msg.push_str(&format!(
                 "\n  Recipe    {} approved sites · {} files · {} · no model charges",

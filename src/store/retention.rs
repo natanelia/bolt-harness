@@ -403,6 +403,7 @@ impl Gc {
             }
             Ok(())
         })?;
+        let sessions = session::holds(&store, &ids, clock)?;
         let mut reports = Vec::new();
         let mut text = String::from(
             "Private history · preview only · accounting ledgers and external copies excluded",
@@ -411,6 +412,8 @@ impl Gc {
             clock.guard()?;
             let hold = if uncertain {
                 Some("unreadable journal may have a parent")
+            } else if sessions.contains(&id) {
+                Some("session checkpoint")
             } else if parents.contains(&id) {
                 Some("private branch")
             } else {

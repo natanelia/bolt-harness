@@ -20,6 +20,7 @@ use std::{
 };
 
 pub struct Request {
+    pub session: Option<String>,
     pub intent: &'static str,
     pub goal: String,
     pub focus: Option<String>,
@@ -149,7 +150,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
 
 pub fn history_required() -> Problem {
     Problem::blocked(
-        "--no-history supports only read, search and ask --provider session. Other operations require durable state.",
+        "--no-history supports read, search and ask --provider session without a checkpoint. Other operations require durable state.",
     )
 }
 
@@ -163,6 +164,7 @@ pub fn run(
         && (req.intent != "ask"
             || !matches!(req.provider, Some(Route::Session))
             || req.budget.is_some()
+            || req.session.is_some()
             || req.patch.is_some()
             || req.from.is_some()
             || req.fork.is_some())
@@ -394,6 +396,7 @@ pub fn run(
         .then(|| Store::open(location, Some(&scope.root), true))
         .transpose()?;
     let mut r = Receipt {
+        session: None,
         recipe,
         task: task.clone(),
         parent: None,
@@ -466,8 +469,24 @@ pub fn run(
     } else {
         None
     };
-    ui.bind(&task);
     r.authority()?;
+    // Hold one writer for the entire turn. An unresolved previous receipt
+    // cannot authorize another dispatch, even from a separate controller.
+    let mut session = if let Some(id) = &req.session {
+        let mark = r.trace.start(clock, "session_restore", &r.revision);
+        let writer = store::session::Writer::open(
+            store.as_ref().ok_or_else(history_required)?,
+            id,
+            &r.scope.root,
+            clock,
+        )?;
+        r.session = Some(writer.anchor());
+        r.trace.finish(clock, &task, mark, Metrics::default(), None);
+        Some(writer)
+    } else {
+        None
+    };
+    ui.bind(&task);
     // The lease spans the entire task, including failed attempts, checks,
     // journal delivery and client disconnects. A fork obtains its own lease.
     let _lease = if r.limits.pool_mib.is_some() {
@@ -483,6 +502,9 @@ pub fn run(
         None
     };
     let mut preview = plan(&req, &r);
+    if let Some(session) = &session {
+        preview["session"] = session.plan();
+    }
     if let Some(pool) = r.trace.memory.pool {
         preview["pool"] = json!(pool);
     }
@@ -515,7 +537,10 @@ pub fn run(
         .finish(clock, &r.task, mark, Metrics::default(), None);
     let log = if let Some(store) = store.as_ref() {
         let mark = r.trace.start(clock, "journal_open", &r.revision);
-        let log = store.begin(&r)?;
+        let log = store.begin(&r, session.is_some())?;
+        if let Some(writer) = session.as_mut() {
+            writer.attach(store, &r, clock)?;
+        }
         r.trace
             .finish(clock, &r.task, mark, Metrics::default(), None);
         Some(log)

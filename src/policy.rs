@@ -164,6 +164,7 @@ impl Limits {
         let edit = req.intent != "ask";
         if !m.allow.contains(&Right::Read)
             || self.group_launcher && !m.allow.contains(&Right::GroupLauncher)
+            || req.session.is_some() && !m.allow.contains(&Right::Retain)
             || edit && !m.allow.contains(&Right::Edit)
             || edit && self.max_changes == 0
             || edit && m.require_contract && req.contract.is_none() && req.test.is_none()
@@ -193,6 +194,7 @@ impl Receipt {
         };
         if !m.allow.contains(&Right::Read)
             || self.limits.group_launcher && !m.allow.contains(&Right::GroupLauncher)
+            || self.session.is_some() && !m.allow.contains(&Right::Retain)
             || self.intent != "ask" && !m.allow.contains(&Right::Edit)
             || self.provider != "none" && !m.allow.contains(&Right::route(&self.provider)?)
             || self.frozen.as_ref().is_some_and(|f| f.plan.vm()) && !m.allow.contains(&Right::Guest)

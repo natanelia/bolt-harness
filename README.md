@@ -38,6 +38,10 @@ Use `/contract PATH` for JSON examples in place of a test file. A test accepts u
 
 Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End, Ctrl+W and Ctrl+U to edit. Failed requests stay editable. If Bolt needs a selection before starting, set it and use `/edit` to recover the goal. The last submitted goal stays in memory until `/forget` or exit. Ctrl+C or `/stop` cancels active work. `/review` shows the latest task and `/why` shows its trace. Use `/exit` or Ctrl+D to leave. `bh chat --print` uses plain, line-oriented input and output. Use `/edit` to append to the previous request. For automation, use `bh run --json`.
 
+### Reopen a session
+
+Use `bh chat --session new` to keep a [private list of task references](docs/SESSIONS.md). Reopen it from the same project with `bh chat --session ID`. Use `/session` for recent turns and `/review` for the last task. Files, checks, prior prompts and model context are never selected from the checkpoint. A damaged or unresolved last task blocks the next turn. The latest task stays on recovery hold until another turn or explicit checkpoint removal.
+
 ### See why Bolt offered help
 
 Use `/help-level guided` in the terminal or `--help-level guided` on a task for one next-turn hint per failure class. `minimal` keeps the required errors, exact conflicts and checks. `auto` starts there until a rule has supporting results. `/show` reports the current setting. `/why` or `bh explain TASK_ID` shows the trigger, revision, decision and incremental context bytes. Optional help cannot grant permissions, schedule a call, add a retry or drop a check. Provider token and price impact remain unknown.

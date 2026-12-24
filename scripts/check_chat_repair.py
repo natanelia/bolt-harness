@@ -17,7 +17,7 @@ from compare import require, sha
 PEER = Path(__file__).resolve().parents[1] / "integrations/local/peer.py"
 
 
-def run(exe, root):
+def run(exe, root, session=False):
     work = root/"project"
     (work/"src").mkdir(parents=True)
     state = root/"state"
@@ -40,6 +40,8 @@ def run(exe, root):
         require(select.select([peer.stdout],[],[],5)[0] and peer.stdout.readline().strip()==str(profile),
                 "The fixture socket did not start")
         args=["chat","--print","--state",state,"--provider","local","--local-profile",profile,"--pool-mib","288"]
+        if session:
+            args += ["--session","new"]
         with terminal(exe,root,args,BOLT_LOCAL_SECRET=key) as (_,fd,_):
             def choose(line,*expected):
                 os.write(fd,line.encode()+b"\r")
@@ -48,7 +50,12 @@ def run(exe, root):
                 for match in expected:
                     require(match.encode() in response,(line,match,response[-1500:]))
                 return response
-            receive(fd,PLAIN)
+            welcome=receive(fd,PLAIN)
+            if session:
+                index, = state.glob("session-*.bin")
+                session_id = index.stem.removeprefix("session-")
+                require(session_id.encode() in welcome, "Missing session ID")
+                choose("/session","0 turns",session_id)
             choose("/regression other.py","Select the failing test")
             choose("/test focused.py","Test","focused.py")
             choose("/file focused.py","read-only")
@@ -62,7 +69,8 @@ def run(exe, root):
             choose("/contract ../acceptance rules.json","Contract","No check has run")
             choose("/test focused.py","already selected")
             choose("/checks","acceptance rules.json")
-            require(not state.exists(), "Selection began a task")
+            require((session and not list(state.glob("*.bolt"))) or not state.exists(),
+                    "Selection began a task")
             choose("/edit")
             start=time.monotonic_ns()
             choose("", "Verified for this contract","Shared","checkout untouched")
@@ -73,6 +81,23 @@ def run(exe, root):
             choose("/forget","history cleared")
             os.write(fd,b"/exit\r")
         task, = state.glob("*.bolt")
+        if session:
+            # Restart without the local provider, model credentials, file or
+            # test grants. Historical navigation cannot perform an inference.
+            previous = {p:sha(p) for p in (task,index)}
+            with terminal(exe,root,["chat","-p","--state",state,"--session",session_id]) as (_,fd,_):
+                ready=receive(fd,PLAIN)
+                require(all(value in ready for value in [b"Reopened turn 1",b"No files selected",
+                        b"No grants",task.stem.encode(),session_id.encode()]),"Incorrect restart")
+                choose("/session","1 turn",task.stem)
+                choose("/review","impact","src/label.ts","Gray")
+                choose("/fix A fresh repair","Select project files")
+                choose("/forget","history cleared")
+                os.write(fd,b"/exit\r")
+            require(previous=={p:sha(p) for p in (task,index)} and len(list(state.glob("*.bolt")))==1,
+                    "Session restart wrote a new task or changed the last one")
+            require(key.encode() not in index.read_bytes() and b"Correct the spelling" not in index.read_bytes(),
+                    "Unexpected private context in checkpoint")
         result = subprocess.run([exe,"--state",state,"--json","explain",task.stem],env=env,cwd=work,
                                 check=True,capture_output=True,timeout=8)
         require(key.encode() not in result.stdout+result.stderr, "Secret in replay")
@@ -84,7 +109,9 @@ def run(exe, root):
                 and r["memory"]["pool"]["reserved_mib"]==160 and not r["host_changes"],
                 "A private operation or check was skipped")
         require(before=={f:sha(f) for f in work.rglob("*") if f.is_file()}, "Working files changed")
-        return dict(schema="bolt.terminal-repair/1",binary=sha(exe),script=sha(Path(__file__)),
+        if session:
+            require(r.get("session")=={"id":session_id,"turn":1},"Session locator missing from receipt")
+        return dict(schema="bolt.terminal-repair/1",session_restart=session,binary=sha(exe),script=sha(Path(__file__)),
                     inference=False,credential_source="temporary random fixture",runtime="local text checks",
                     selected_in_terminal=True,failed_goal_restored=True,protected_inputs=True,
                     changed_working_files=False,review="preview only",status=outcome["status"],
@@ -99,10 +126,11 @@ def run(exe, root):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
+    parser.add_argument("--session",action="store_true")
     parser.add_argument("--out",type=Path)
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="bolt-tty-") as tmp:
-        report=run(args.binary.resolve(strict=True),Path(tmp))
+        report=run(args.binary.resolve(strict=True),Path(tmp),args.session)
     if args.out:
         with args.out.open("x") as f:
             json.dump(report,f,indent=2)

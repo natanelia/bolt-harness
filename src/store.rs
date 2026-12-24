@@ -13,6 +13,7 @@ mod recent;
 mod recovery;
 pub use recovery::Reconcile;
 pub mod retention;
+pub mod session;
 mod tokens;
 pub use tokens::Tokens;
 mod watermark;
@@ -350,14 +351,14 @@ impl Store {
         Ok(result)
     }
 
-    pub fn begin(&self, r: &Receipt) -> Result<Journal> {
+    pub fn begin(&self, r: &Receipt, attached: bool) -> Result<Journal> {
         if r.limits.no_history || !valid_hex(&r.task, 32) {
             return Err(damaged());
         }
         let file = create_file(&self.dir, &format!("{}.bolt", r.task), true)?.into_std();
         file.try_lock()
             .map_err(|_| Problem::recovery("Cannot lock the new task journal."))?;
-        let local = r.local_read();
+        let local = !attached && r.local_read();
         let mut writer = Journal {
             file: File::from_std(file),
             pending_directory: if local {
@@ -492,6 +493,8 @@ pub struct ChatGptPlan {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<session::Anchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipe: Option<Box<crate::recipe::Binding>>,
     pub task: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -581,6 +584,10 @@ impl Receipt {
         };
         let base = match &self.bedrock {
             Some(p) => hash_json("bolt.bedrock.plan/1", &(&base, p)),
+            None => base,
+        };
+        let base = match &self.session {
+            Some(anchor) => hash_json("bolt.session-turn/1", &(&base, anchor)),
             None => base,
         };
         match &self.parent {
@@ -825,6 +832,9 @@ impl Receipt {
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if let Some(session) = &self.session {
+            result["session"] = session.public();
+        }
         if !self.usage.help.is_empty() {
             result["interventions"] =
                 Value::Array(self.usage.help.iter().map(|n| n.public()).collect());
@@ -1262,6 +1272,9 @@ fn validate_frames(
                 if prepared.is_none()
                     && ((r.intent == "recipe") == r.recipe.is_some())
                     && !r.limits.no_history
+                    && r.session.as_ref().is_none_or(|s| {
+                        s.valid() && matches!(r.intent.as_str(), "ask" | "fix" | "run")
+                    })
                     && crate::guidance::valid(&r)
                     && managed_root == watermark::ManagedRoot::from_receipt(&r)
                     && r.pending == pending
