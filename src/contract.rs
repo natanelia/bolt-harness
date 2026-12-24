@@ -1,6 +1,8 @@
 //! Frozen acceptance examples supplied by the operator. Only the input
 //! arguments travel to a VM. A model may not register a new check or verdict.
 mod suite;
+#[cfg(test)]
+mod tests;
 use crate::{
     guest::{self, Request, ResponseBody, Row},
     problem::{Problem, Result, digest, hash_json},
@@ -17,6 +19,28 @@ pub const REQUIRED: &str = "required";
 pub const POLICY: &str = "bolt.explicit-scope/1";
 const MAX_CONTRACT: usize = 32 * 1024;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Purpose {
+    #[default]
+    Repair,
+    Feature,
+    Equivalence,
+}
+
+impl Purpose {
+    fn repair(&self) -> bool {
+        *self == Self::Repair
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Repair => "repair",
+            Self::Feature => "feature",
+            Self::Equivalence => "equivalence on examples",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields, tag = "kind", rename_all = "snake_case")]
 pub enum Contract {
@@ -24,6 +48,10 @@ pub enum Contract {
         entry: String,
         function: String,
         cases: Vec<Call>,
+        #[serde(default, skip_serializing_if = "Purpose::repair")]
+        purpose: Purpose,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        structure: Vec<Count>,
     },
     Suite {
         entry: String,
@@ -118,6 +146,16 @@ impl Contract {
     }
     pub fn label(&self) -> &'static str {
         match self {
+            Self::Function {
+                purpose: Purpose::Feature,
+                ..
+            } => "feature examples · offline guest · host comparison",
+            Self::Function {
+                purpose: Purpose::Equivalence,
+                ..
+            } => {
+                "equivalence on supplied examples · offline guest · host comparison and literal counts"
+            }
             Self::Function { .. } => "function examples · offline guest · host comparison",
             Self::Suite { regressions, .. } if !regressions.is_empty() => {
                 "Required test group · fresh guests · in-process reports"
@@ -135,7 +173,10 @@ impl Contract {
                 entry,
                 function,
                 cases,
-            } => json!({"kind":"function","entry":entry,"function":function,
+                purpose,
+                structure,
+            } => json!({"kind":"function","entry":entry,"function":function,"purpose":purpose,
+                "structure":structure.iter().map(|c| &c.name).collect::<Vec<_>>(),
                 "cases":cases.iter().map(|c|&c.name).collect::<Vec<_>>(),"arguments_must_survive":true}),
             Self::Suite { entry, regressions } => {
                 json!({"kind":"suite","entry":entry,"regressions":regressions,"expected":"one existing assertion fails initially in the primary file, all regressions pass on both revisions, identical inventory, no skips","evidence":"in-process"})
@@ -143,28 +184,65 @@ impl Contract {
             Self::Text { cases } => json!({"kind":"text","cases":cases}),
         }
     }
+    fn counts(&self) -> (&[Count], usize) {
+        match self {
+            Self::Function {
+                cases, structure, ..
+            } => (structure, cases.len()),
+            Self::Text { cases } => (cases, 0),
+            Self::Suite { .. } => (&[], 0),
+        }
+    }
+
+    pub fn check_scope(&self, scope: &source::Scope) -> Result<()> {
+        if self
+            .counts()
+            .0
+            .iter()
+            .any(|c| c.before != c.after && !scope.entries.get(&c.path).is_some_and(|e| e.writable))
+        {
+            return Err(Problem::blocked(
+                "A changed literal count requires an explicitly editable path.",
+            ));
+        }
+        Ok(())
+    }
+
     fn validate(&self, files: &Files) -> Result<()> {
         let mut n = BTreeSet::new();
-        let mut changed = 0;
-        let mut preserved = 0;
-        let mut register = |name: &str, same: bool| -> Result<()> {
+        let mut register = |name: &str| -> Result<()> {
             if !name_ok(name) || !n.insert(name.to_owned()) {
                 return Err(Problem::blocked(
                     "Check names must be unique, short and printable.",
                 ));
             }
-            if same {
-                preserved += 1;
-            } else {
-                changed += 1;
-            }
             Ok(())
         };
-        match self {
+        let (counts, offset) = self.counts();
+        if offset + counts.len() > 32 {
+            return Err(Problem::blocked(
+                "Supply at most 32 checks including structural counts.",
+            ));
+        }
+        let mut sites = BTreeSet::new();
+        for c in counts {
+            if !files.contains_key(&c.path)
+                || !(1..=256).contains(&c.literal.len())
+                || !sites.insert((&c.path, &c.literal))
+            {
+                return Err(Problem::blocked(
+                    "Text checks require distinct bounded literals in approved files.",
+                ));
+            }
+            register(&c.name)?;
+        }
+        let (changed, total) = match self {
             Self::Function {
                 entry,
                 function,
                 cases,
+                purpose,
+                ..
             } => {
                 let ext = entry.rsplit_once('.').map(|p| p.1);
                 if !files.contains_key(entry)
@@ -188,8 +266,21 @@ impl Contract {
                     compact(&json!(c.args))?;
                     compact(&c.before)?;
                     compact(&c.after)?;
-                    register(&c.name, c.before == c.after)?;
+                    register(&c.name)?;
                 }
+                let changed = cases.iter().filter(|c| c.before != c.after).count();
+                if *purpose == Purpose::Equivalence {
+                    if cases.len() < 2
+                        || changed != 0
+                        || !counts.iter().any(|c| c.before != c.after)
+                    {
+                        return Err(Problem::blocked(
+                            "Equivalence needs at least two distinct preserved function examples and a changed structural count.",
+                        ));
+                    }
+                    return Ok(());
+                }
+                (changed, cases.len())
             }
             Self::Suite { entry, regressions } => {
                 if regressions.len() > 3 {
@@ -206,24 +297,14 @@ impl Contract {
                 }
                 return Ok(());
             }
-            Self::Text { cases } => {
-                let mut sites = BTreeSet::new();
-                for c in cases {
-                    if !files.contains_key(&c.path)
-                        || !(1..=256).contains(&c.literal.len())
-                        || !sites.insert((&c.path, &c.literal))
-                    {
-                        return Err(Problem::blocked(
-                            "Text checks require distinct bounded literals in approved files.",
-                        ));
-                    }
-                    register(&c.name, c.before == c.after)?;
-                }
-            }
-        }
-        if changed == 0 || preserved == 0 || n.len() > 32 {
+            Self::Text { cases } => (
+                cases.iter().filter(|c| c.before != c.after).count(),
+                cases.len(),
+            ),
+        };
+        if changed == 0 || changed == total {
             return Err(Problem::blocked(
-                "Supply 2–32 examples, including a failure and an adjacent behavior to preserve.",
+                "Supply 2–32 examples, including an intended change and an adjacent behavior to preserve.",
             ));
         }
         Ok(())
@@ -256,6 +337,9 @@ impl Contract {
             Self::Suite { .. } => {
                 "Selected test file only. In-process observations can be influenced by project code. No other project tests were run."
             }
+            Self::Function { structure, .. } if !structure.is_empty() => {
+                "Supplied function examples and exact literal counts only. Calls share a guest process. Literal counts include comments and strings. No general equivalence or project suite."
+            }
             Self::Function { .. } => {
                 "Supplied examples only. Calls share a guest process. Host compares typed outputs. No general project suite."
             }
@@ -271,6 +355,7 @@ impl Contract {
                 entry,
                 function,
                 cases,
+                ..
             } => Some(Request {
                 entry: entry.clone(),
                 function: function.clone(),
@@ -284,27 +369,40 @@ impl Contract {
             Self::Text { .. } => None,
         }
     }
-    pub fn observe_text(&self, files: &Files) -> Result<ResponseBody> {
-        let Self::Text { cases } = self else {
-            return Err(Problem::blocked("This check needs an isolated guest."));
-        };
-        let mut rows = vec![];
+    fn count_rows(&self, files: &Files) -> Result<Vec<Row>> {
+        let (cases, offset) = self.counts();
+        let mut rows = Vec::with_capacity(cases.len());
         for (id, c) in cases.iter().enumerate() {
             let file = files
                 .get(&c.path)
                 .ok_or_else(|| Problem::stale("A text check lost an input."))?;
             rows.push(Row {
-                id,
+                id: id + offset,
                 kind: "return".into(),
                 value: json!(file.matches(&c.literal).count()),
                 after: vec![],
             });
         }
+        Ok(rows)
+    }
+    pub fn observe_text(&self, files: &Files) -> Result<ResponseBody> {
+        if self.vm() {
+            return Err(Problem::blocked("This check needs an isolated guest."));
+        }
         Ok(ResponseBody {
             error: None,
             line: None,
-            rows,
+            rows: self.count_rows(files)?,
         })
+    }
+    pub fn host_rows_match(&self, files: &Files, ev: &Evidence) -> Result<bool> {
+        match self {
+            Self::Text { .. } => Ok(self.observe_text(files)? == ev.observed),
+            Self::Function { cases, .. } => {
+                Ok(ev.observed.rows.get(cases.len()..) == Some(self.count_rows(files)?.as_slice()))
+            }
+            Self::Suite { .. } => Ok(true),
+        }
     }
 }
 
@@ -380,7 +478,7 @@ impl Frozen {
         Ok(())
     }
 
-    pub fn evidence(&self, rev: &str, body: ResponseBody) -> Result<Evidence> {
+    pub fn evidence(&self, rev: &str, files: &Files, mut body: ResponseBody) -> Result<Evidence> {
         if let Some(error) = &body.error {
             let kind = if identifier(error) {
                 error.as_str()
@@ -393,6 +491,19 @@ impl Frozen {
                     .map(|line| format!(" on line {line}"))
                     .unwrap_or_default()
             )));
+        }
+        if let Contract::Function { cases, .. } = &self.plan {
+            // Only the host may provide structural observations. A missing
+            // call must never be recovered by consuming a count in its place.
+            if body.line.is_some()
+                || body.rows.len() != cases.len()
+                || body.rows.iter().enumerate().any(|(i, row)| i != row.id)
+            {
+                return Err(Problem::partial(
+                    "Incomplete or out-of-order function observation inventory.",
+                ));
+            }
+            body.rows.extend(self.plan.count_rows(files)?);
         }
         if body.rows.len() > 32 || serde_json::to_vec(&body).unwrap().len() > 48 * 1024 {
             return Err(Problem::exhausted(
@@ -427,7 +538,9 @@ impl Frozen {
             ));
         }
         let total = match &self.plan {
-            Contract::Function { cases, .. } => cases.len(),
+            Contract::Function {
+                cases, structure, ..
+            } => cases.len() + structure.len(),
             Contract::Text { cases } => cases.len(),
             Contract::Suite { entry, regressions } => {
                 return suite::group_grade(
@@ -451,6 +564,14 @@ impl Frozen {
         }
         let mut failures = vec![];
         let mut example = None;
+        let (counts, offset) = self.plan.counts();
+        let equivalence = matches!(
+            self.plan,
+            Contract::Function {
+                purpose: Purpose::Equivalence,
+                ..
+            }
+        );
         for (i, row) in body.rows.iter().enumerate() {
             if row.id != i {
                 return Err(missing());
@@ -462,13 +583,13 @@ impl Frozen {
                     }
                     row.value.clone()
                 }
-                "throw" if self.plan.vm() && row.value.as_str().is_some_and(identifier) => {
+                "throw" if i < offset && row.value.as_str().is_some_and(identifier) => {
                     json!({"$throws":row.value})
                 }
                 _ => return Err(missing()),
             };
             let (name, inputs, before, after, unchanged) = match &self.plan {
-                Contract::Function { cases, .. } => {
+                Contract::Function { cases, .. } if i < offset => {
                     let c = &cases[i];
                     (
                         &c.name,
@@ -479,8 +600,8 @@ impl Frozen {
                     )
                 }
                 Contract::Suite { .. } => unreachable!(),
-                Contract::Text { cases } => {
-                    let c = &cases[i];
+                Contract::Function { .. } | Contract::Text { .. } => {
+                    let c = &counts[i - offset];
                     (
                         &c.name,
                         json!({"path":c.path,"literal":c.literal}),
@@ -501,7 +622,7 @@ impl Frozen {
             if !matches {
                 failures.push(name.clone());
             }
-            if first_bad || (example.is_none() && before != after) {
+            if first_bad || (example.is_none() && (before != after || equivalence)) {
                 example = Some(
                     json!({"name":name,"input":inputs,"before":before,"expected":after,"actual":actual,"arguments_unchanged":unchanged}),
                 );

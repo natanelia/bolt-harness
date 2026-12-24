@@ -1,0 +1,165 @@
+use super::*;
+
+fn files(source: &str) -> Files {
+    Files::from([("cost.py".to_owned(), source.into())])
+}
+
+fn sample() -> Value {
+    json!({
+        "kind":"function", "entry":"cost.py", "function":"double", "purpose":"equivalence",
+        "cases":[
+            {"name":"zero", "args":[0], "before":0, "after":0},
+            {"name":"positive", "args":[3], "before":6, "after":6}
+        ],
+        "structure":[
+            {"name":"old expression", "path":"cost.py", "literal":"x + x", "before":1, "after":0},
+            {"name":"new expression", "path":"cost.py", "literal":"x * 2", "before":0, "after":1}
+        ]
+    })
+}
+
+fn freeze(raw: Value) -> Result<Frozen> {
+    let plan: Contract = serde_json::from_value(raw).unwrap();
+    plan.validate(&files("x + x"))?;
+    Ok(Frozen {
+        path: None,
+        identity: "origin".into(),
+        id: "fixture".into(),
+        plan,
+    })
+}
+
+fn body() -> ResponseBody {
+    serde_json::from_value(json!({"rows":[
+        {"id":0, "kind":"return", "value":0, "after":[0]},
+        {"id":1, "kind":"return", "value":6, "after":[3]}
+    ]}))
+    .unwrap()
+}
+
+#[test]
+fn repairs_and_features_need_both_types_of_behavior_independently_of_counts() {
+    for purpose in ["feature", "repair"] {
+        let mut raw = sample();
+        raw["purpose"] = json!(purpose);
+        assert!(freeze(raw.clone()).is_err());
+        raw["cases"][0]["after"] = json!(9);
+        let plan = freeze(raw.clone()).unwrap().plan;
+        assert_eq!(plan.describe()["purpose"], purpose);
+        raw["cases"][1]["after"] = json!(11);
+        assert!(freeze(raw).is_err());
+    }
+    let mut original = sample();
+    original.as_object_mut().unwrap().remove("structure");
+    original.as_object_mut().unwrap().remove("purpose");
+    original["cases"][0]["after"] = json!(1);
+    let plan = freeze(original.clone()).unwrap().plan;
+    assert_eq!(serde_json::to_value(&plan).unwrap(), original);
+    assert_eq!(plan.describe()["purpose"], "repair");
+    original["purpose"] = json!("performance");
+    assert!(serde_json::from_value::<Contract>(original).is_err());
+}
+
+#[test]
+fn equivalence_cannot_silently_change_behavior_or_accept_an_unrelated_edit() {
+    for (key, value) in [
+        ("/cases/1/after", json!(7)),
+        ("/cases/1/args", json!([0])),
+        ("/cases", json!([sample()["cases"][0]])),
+        ("/structure", json!([])),
+        (
+            "/structure",
+            json!([{"name":"same", "path":"cost.py","literal":"static","before":0,"after":0}]),
+        ),
+        ("/structure/0/name", json!("zero")),
+        ("/structure/0/literal", json!("x * 2")),
+        ("/structure/0/literal", json!("")),
+        ("/structure/0/literal", json!("x".repeat(257))),
+        ("/structure/0/path", json!("other.py")),
+    ] {
+        let mut raw = sample();
+        *raw.pointer_mut(key).unwrap() = value;
+        assert!(freeze(raw).is_err(), "{key}");
+    }
+    let mut raw = sample();
+    raw["cases"] = Value::Array(
+        (0..30)
+            .map(|i| json!({"name": i.to_string(), "args":[i], "before":i, "after":i}))
+            .collect(),
+    );
+    assert!(freeze(raw.clone()).is_ok());
+    raw["cases"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name":"extra","args":[50],"before":50,"after":50}));
+    assert!(freeze(raw).is_err());
+}
+
+#[test]
+fn guest_cannot_supply_missing_calls_or_host_rows() {
+    let f = freeze(sample()).unwrap();
+    let request = serde_json::to_value(f.plan.request(0).unwrap()).unwrap();
+    assert_eq!(
+        request,
+        json!({"entry":"cost.py","function":"double","inputs":[[0],[3]]})
+    );
+    let scope = f.plan.describe();
+    assert_eq!(
+        scope["structure"],
+        json!(["old expression", "new expression"])
+    );
+    assert!(!scope.to_string().contains("x * 2"));
+    for mutate in [
+        |b: &mut ResponseBody| {
+            b.rows.pop();
+        },
+        |b: &mut ResponseBody| {
+            let mut extra = b.rows[0].clone();
+            extra.id = 2;
+            b.rows.push(extra);
+        },
+        |b: &mut ResponseBody| b.rows.swap(0, 1),
+        |b: &mut ResponseBody| b.rows[1].id = 0,
+        |b: &mut ResponseBody| b.line = Some(3),
+        |b: &mut ResponseBody| b.error = Some("ImportError".into()),
+    ] {
+        let mut b = body();
+        mutate(&mut b);
+        assert!(f.evidence("rev", &files("x + x"), b).is_err());
+    }
+}
+
+#[test]
+fn replay_recomputes_host_counts_and_independently_grades_every_obligation() {
+    let f = freeze(sample()).unwrap();
+    let base = files("x + x");
+    let after = files("x * 2");
+    let before = f.evidence("base", &base, body()).unwrap();
+    let before_grade = f.grade(&before, "base", true, None).unwrap();
+    assert_eq!(before_grade.passed, 4);
+    assert_eq!(before_grade.example["name"], "zero");
+    let mut candidate = f.evidence("next", &after, body()).unwrap();
+    let grade = |e: &Evidence| f.grade(e, "next", false, Some(&before)).unwrap();
+    assert_eq!(grade(&candidate).passed, 4);
+    assert!(f.plan.host_rows_match(&after, &candidate).unwrap());
+    assert!(!f.plan.host_rows_match(&base, &candidate).unwrap());
+    assert!(f.grade(&before, "next", false, Some(&before)).is_err());
+    let unrelated = f
+        .evidence("next", &files("x + x # original"), body())
+        .unwrap();
+    assert_eq!(
+        grade(&unrelated).failures,
+        ["old expression", "new expression"]
+    );
+    candidate.observed.rows[1].value = json!(9);
+    assert_eq!(grade(&candidate).failures, ["positive"]);
+    assert_eq!(grade(&candidate).example["name"], "positive");
+    candidate.observed.rows[1].value = json!(6);
+    candidate.observed.rows[1].after.clear();
+    assert_eq!(grade(&candidate).failures, ["positive"]);
+    candidate.observed.rows[3].value = json!(0);
+    assert!(!f.plan.host_rows_match(&after, &candidate).unwrap());
+    candidate.observed.rows.pop();
+    assert!(!f.plan.host_rows_match(&after, &candidate).unwrap());
+    assert!(f.grade(&candidate, "next", false, Some(&before)).is_err());
+}

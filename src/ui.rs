@@ -473,7 +473,19 @@ impl Ui {
                     entry,
                     function,
                     cases,
-                } => format!("{entry} · {function} · {} examples", cases.len()),
+                    purpose,
+                    structure,
+                } => {
+                    let mut text = format!(
+                        "{entry} · {function} · {} · {} examples",
+                        purpose.name(),
+                        cases.len()
+                    );
+                    if !structure.is_empty() {
+                        text.push_str(&format!(" · {} host literal counts", structure.len()));
+                    }
+                    text
+                }
                 crate::contract::Contract::Text { cases } => {
                     format!("{} literal counts · no code execution", cases.len())
                 }

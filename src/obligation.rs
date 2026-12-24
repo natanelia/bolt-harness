@@ -186,7 +186,10 @@ impl Receipt {
             for baseline in [true, false] {
                 let grade = self.grade(baseline).ok();
                 let phase = if baseline { "baseline" } else { "candidate" };
-                let mut record = |i: usize, criterion: &str, preserve: Option<bool>| {
+                let mut record = |i: usize,
+                                  criterion: &str,
+                                  preserve: Option<bool>,
+                                  verifier: &str| {
                     let status = match &grade {
                         None => "unavailable",
                         Some(g)
@@ -206,24 +209,39 @@ impl Receipt {
                     emit(
                         json!({"id":format!("{phase}.{}",i+1),"origin":if preserve.is_some(){"operator contract"}else{"frozen project suite"},
                         "criterion":criterion,"preserve":preserve,"scope":revision,"inputs":[f.id,self.checker,self.scope.revision],
-                        "verifier":f.plan.label(),"state":state(status),
+                        "verifier":verifier,"state":state(status),
                         "evidence_refs":grade.iter().map(|g|&g.observed_digest).collect::<Vec<_>>() }),
                     )
                 };
                 match &f.plan {
-                    Contract::Function { cases, .. } => {
+                    Contract::Function {
+                        cases, structure, ..
+                    } => {
                         for (i, c) in cases.iter().enumerate() {
-                            record(i, &c.name, Some(c.before == c.after))?;
+                            record(
+                                i,
+                                &c.name,
+                                Some(c.before == c.after),
+                                "host comparison of guest observations",
+                            )?;
+                        }
+                        for (i, c) in structure.iter().enumerate() {
+                            record(
+                                i + cases.len(),
+                                &c.name,
+                                Some(c.before == c.after),
+                                "host literal count",
+                            )?;
                         }
                     }
                     Contract::Text { cases } => {
                         for (i, c) in cases.iter().enumerate() {
-                            record(i, &c.name, Some(c.before == c.after))?;
+                            record(i, &c.name, Some(c.before == c.after), f.plan.label())?;
                         }
                     }
                     Contract::Suite { entry, regressions } => {
                         for (i, path) in std::iter::once(entry).chain(regressions).enumerate() {
-                            record(i, path, None)?;
+                            record(i, path, None, f.plan.label())?;
                         }
                     }
                 }

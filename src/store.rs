@@ -673,6 +673,12 @@ impl Receipt {
         };
         if let Some(f) = &self.frozen {
             f.current(base)?;
+            f.plan.check_scope(&self.scope)?;
+            if let Some(e) = &self.before
+                && !f.plan.host_rows_match(base, e)?
+            {
+                return Err(damaged());
+            }
         }
         if !self.patch.is_empty() {
             let files = edit::apply(&self.scope, base, &self.patch)?;
@@ -695,18 +701,10 @@ impl Receipt {
                 return Err(damaged());
             }
             if let Some(f) = &self.frozen
-                && !f.plan.vm()
+                && let Some(e) = &self.after
+                && !f.plan.host_rows_match(&files, e)?
             {
-                if let Some(e) = &self.before
-                    && f.plan.observe_text(base)? != e.observed
-                {
-                    return Err(damaged());
-                }
-                if let Some(e) = &self.after
-                    && f.plan.observe_text(&files)? != e.observed
-                {
-                    return Err(damaged());
-                }
+                return Err(damaged());
             }
         } else if self.revision != self.scope.revision {
             return Err(damaged());

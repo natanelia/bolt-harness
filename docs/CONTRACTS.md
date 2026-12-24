@@ -55,11 +55,37 @@ Use `--contract FILE` for an explicit JSON file supplied or reviewed by the deve
 }
 ```
 
-The file must provide 2–32 named cases with distinct argument lists, at least one intended change and one preserved result. Up to 16 positional parameters per case. Use JSON values and a reserved `{"$throws":"ValueError"}` shape for an expected exception type. Keep each value within 2 KiB and the complete contract within 32 KiB. Use unique case names made of letters, digits, spaces, periods, underscores or hyphens.
+The default purpose is `repair`. Use `"purpose":"feature"` for an intended behavior addition. Both require at least two named examples with distinct argument lists, one intended change and one preserved result. The combined limit is 32 function examples and structural checks. Up to 16 positional parameters per case. Use JSON values and a reserved `{"$throws":"ValueError"}` shape for an expected exception type. Keep each value within 2 KiB and the complete contract within 32 KiB. Use unique case names made of letters, digits, spaces, periods, underscores or hyphens.
 
 The selected entry module must provide the named function. The guest returns typed observations and the arguments after each call. The Rust controller compares both with the frozen contract. Non-matching inputs, changed arguments, missing results, malformed frames or different revision IDs fail the comparison or make the evidence incomplete. Calls within a revision share a guest process. A new revision boots a fresh guest.
 
 Function expectations remain on the host during guest execution. A reported example can appear in the attached client's evidence. These development cases are visible. Keep independent hidden grading outside the session.
+
+### Refactor with preserved examples
+
+Set `"purpose":"equivalence"` to require the same typed results on both revisions. Include at least two distinct inputs and at least one observable change to a literal count in an editable file. For example, this contract checks the replacement of an addition with a multiplication for three integer inputs.
+
+```json
+{
+  "kind": "function",
+  "purpose": "equivalence",
+  "entry": "cost.py",
+  "function": "double",
+  "cases": [
+    {"name":"zero", "args":[0], "before":0, "after":0},
+    {"name":"negative", "args":[-1], "before":-2, "after":-2},
+    {"name":"positive", "args":[3], "before":6, "after":6}
+  ],
+  "structure": [
+    {"name":"old expression", "path":"cost.py", "literal":"x + x", "before":1, "after":0},
+    {"name":"new expression", "path":"cost.py", "literal":"x * 2", "before":0, "after":1}
+  ]
+}
+```
+
+The guest receives only the function name, module and arguments. Bolt rejects extra rows, grades argument preservation, counts the approved source literals on the host and recomputes those counts at review. `bh explain` separates function observations from host counts for each revision. Names must be unique across both lists. Repairs and features can also add `structure` checks. Those counts cannot replace their required changed and preserved function examples.
+
+The claim is limited to the supplied inputs and literal counts. Counts include comments and strings. They cannot establish the meaning of an expression or prove equivalence for other inputs. Run `python3 scripts/check_equivalence.py /path/to/bh` with the matching Linux guest to exercise both checks, counterexamples, review and export.
 
 ### Exact text checks on any platform
 

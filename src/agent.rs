@@ -279,6 +279,9 @@ pub fn run(
         (None, None) => None,
         _ => return Err(Problem::blocked("Select one acceptance source.")),
     };
+    if let Some(f) = &frozen {
+        f.plan.check_scope(&scope)?;
+    }
     // Compare the same bytes that the checker will consume. Never rely on
     // the fixture directory name or a separate preflight read of a live path.
     if req.intent == "probe"
@@ -761,7 +764,7 @@ impl Agent<'_> {
             .frozen
             .as_ref()
             .unwrap()
-            .evidence(&self.r.revision, body)
+            .evidence(&self.r.revision, &self.workspace.files, body)
     }
     fn collect_group(
         &mut self,
@@ -793,12 +796,11 @@ impl Agent<'_> {
                 }
                 evidence.observed.rows.append(&mut member.observed.rows);
             }
-            evidence = self
-                .r
-                .frozen
-                .as_ref()
-                .unwrap()
-                .evidence(&self.r.revision, evidence.observed)?;
+            evidence = self.r.frozen.as_ref().unwrap().evidence(
+                &self.r.revision,
+                &self.workspace.files,
+                evidence.observed,
+            )?;
         }
         Ok(evidence)
     }
