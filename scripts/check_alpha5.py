@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Audit the alpha.5 development measurements offline, without executing any client or project."""
+import gzip
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -35,9 +37,10 @@ def revision(sources):
 
 def context():
     older = audit_support()
-    source = {str(p.relative_to(ROOT).as_posix()):p.read_bytes() for p in (ROOT/"src").rglob("*") if p.is_file()}
-    for name in ("build.rs","Cargo.lock","Cargo.toml","guest/suite.py","guest/suite.mjs"):
-        source[name] = (ROOT/name).read_bytes()
+    raw = (LAB/"inputs.json.gz").read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == "2737e21f3ca538c28d10e1793c3d3c1f29875abdf36e69ff34b1347ce7e9e05d",
+            "Changed alpha.5 checker inputs")
+    source = {k:v.encode() for k,v in json.loads(gzip.decompress(raw)).items()}
     guest, = re.findall(rb'const CHECKPOINT_IMAGE: &str =\s*"(sha256:[a-f0-9]{64})";',source["src/guest.rs"])
     build_id, current = check_fingerprint(source,guest.decode(),True)
     h = json.loads((PLATFORMS/"native-linux.json").read_bytes())
@@ -45,9 +48,10 @@ def context():
             and not h["inference"] and not h["guest"],"Missing host exercise")
     if (ROOT/"BUILD.json").exists():
         meta = json.loads((ROOT/"BUILD.json").read_bytes())
-        require(meta["checker"] == current and meta["checker_source"] == build_id and meta["checkpoint"]
-                and h["binary_sha256"] == meta["executables"]["linux-x86_64"]["sha256"],
-                "Different distribution and measurement")
+        if meta["version"] == "5.0.0-alpha.5":
+            require(meta["checker"] == current and meta["checker_source"] == build_id and meta["checkpoint"]
+                    and h["binary_sha256"] == meta["executables"]["linux-x86_64"]["sha256"],
+                    "Different distribution and measurement")
     old_tools = read(DIR/"search/files.jsonl")[0]["executables"]
     exes = dict(bolt=dict(version="bh 5.0.0-alpha.5",sha256=h["binary_sha256"]),
                 previous=dict(version="bh 5.0.0-alpha.4",sha256=older["binaries"]["candidate"]),

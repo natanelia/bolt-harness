@@ -133,7 +133,13 @@ fn select_dir(root: &Dir, path: &str) -> Result<Dir> {
 }
 
 impl Walk {
-    fn visit(&mut self, dir: &Dir, prefix: &str, allow: bool) -> Result<()> {
+    fn visit(
+        &mut self,
+        dir: &Dir,
+        prefix: &str,
+        allow: bool,
+        approved: Option<&Original>,
+    ) -> Result<()> {
         let id = identity(
             &dir.dir_metadata()
                 .map_err(|e| Problem::io("Cannot identify the source directory", e))?,
@@ -193,10 +199,19 @@ impl Walk {
             }
             if kind.is_dir() {
                 valid_path(&format!("{path}/file.py"))?;
-                self.visit(&below(dir, &name)?, &path, allow)?;
+                self.visit(&below(dir, &name)?, &path, allow, approved)?;
             } else if code(&path) {
-                valid_path(&path)?;
-                safe_text(&path)?;
+                // Only the identical name from this live seal can reuse its
+                // path and disclosure checks. Still enumerate the whole tree,
+                // check entry types, and reconstruct the membership digest.
+                if let Some(original) = approved {
+                    if !original.contains_key(&path) {
+                        return Err(stale_source());
+                    }
+                } else {
+                    valid_path(&path)?;
+                    safe_text(&path)?;
+                }
                 if self
                     .paths
                     .insert(path.clone(), allow && !protected(&path))
@@ -217,16 +232,17 @@ impl Walk {
     }
 }
 impl Inventory {
-    fn walk(&self, dir: &Dir) -> Result<(Walk, String)> {
+    fn walk(&self, dir: &Dir, approved: Option<&Original>) -> Result<(Walk, String)> {
         let mut walk = Walk::default();
         for (path, allow) in &self.directories {
-            walk.visit(&select_dir(dir, path)?, path, *allow)?;
+            walk.visit(&select_dir(dir, path)?, path, *allow, approved)?;
         }
         let id = hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted));
         Ok((walk, id))
     }
-    pub(super) fn current(&self, dir: &Dir) -> bool {
-        self.walk(dir).is_ok_and(|(_, id)| id == self.membership)
+    pub(super) fn current(&self, dir: &Dir, approved: Option<&Original>) -> bool {
+        self.walk(dir, approved)
+            .is_ok_and(|(_, id)| id == self.membership)
     }
 }
 
@@ -255,7 +271,7 @@ impl Approval {
             ..Default::default()
         };
         inventory.directories.sort();
-        let (walk, membership) = inventory.walk(dir)?;
+        let (walk, membership) = inventory.walk(dir, None)?;
         inventory.membership = membership;
         inventory.omitted = walk.omitted;
         let mut paths = walk.paths;

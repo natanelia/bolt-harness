@@ -508,3 +508,93 @@ fn unchanged_neighbors_cannot_hide_a_credential_formed_by_joining_two_edits() {
     assert_eq!(run.receipt()["usage"]["checks"], 1);
     assert_eq!(repo.source(), format!("{SRC}// firstsecond\n"));
 }
+
+#[test]
+fn grouped_read_receipts_require_every_frame_and_the_current_source() {
+    let repo = Repo::new();
+    repo.write("src/sibling.ts", "export const neighbour = 1;\n");
+    let run = repo.run(ASK, &[inspect("src/view.ts"), finish()]);
+    run.expect("answered", 0);
+    let file = repo.state.join(format!("{}.bolt", run.task()));
+    let raw = fs::read(&file).unwrap();
+    let mut offset = 0;
+    for label in ["start", "prepared", "delivery"] {
+        let size = u32::from_le_bytes(raw[offset + 8..offset + 12].try_into().unwrap()) as usize;
+        let payload: serde_json::Value =
+            serde_json::from_slice(&raw[offset + 44..offset + 44 + size]).unwrap();
+        assert_eq!(payload["event"], label);
+        let end = offset + 48 + size;
+        let mut hole = raw.clone();
+        hole[offset..end].fill(0);
+        for bytes in [
+            &raw[..offset],
+            &raw[..end - 1],
+            &hole,
+            &[&raw[..offset], &raw[end..]].concat(),
+        ] {
+            fs::write(&file, bytes).unwrap();
+            let review = repo.run(&["review", run.task()], &[]);
+            review.expect("unresolved", 6);
+            assert!(review.last()["receipt"].is_null());
+        }
+        offset = end;
+    }
+    assert_eq!(offset, raw.len());
+    fs::write(&file, raw).unwrap();
+    repo.run(&["review", run.task()], &[]).expect("answered", 0);
+    repo.write("src/sibling.ts", "export const neighbour = 2;\n");
+    repo.run(&["review", run.task()], &[]).expect("stale", 5);
+}
+
+#[test]
+fn approved_siblings_are_checked_after_each_wait_including_finish() {
+    for wait in 0..3 {
+        let repo = Repo::new();
+        repo.write("src/sub/z.ts", "live");
+        repo.write("src/sub/a.ts", "different");
+        let mut c = repo.duplex(ASK);
+        c.wait_for("decision_required");
+        for path in ["src/view.ts", "src/sub/a.ts"].iter().take(wait) {
+            c.send(inspect(path));
+            c.wait_for("decision_required");
+        }
+        repo.write("src/sub/z.ts", "gone");
+        c.send(if wait == 2 {
+            finish()
+        } else {
+            inspect("src/view.ts")
+        });
+        let next = c.read();
+        assert_eq!(next["event"], "terminal", "{next}");
+        assert_eq!(next["status"], "stale");
+        assert_eq!(next["receipt"]["references"], json!([]));
+        assert_eq!(c.close(), 5);
+    }
+}
+
+#[test]
+fn concurrent_review_cannot_accept_a_delivery_before_the_writer_releases_it() {
+    let repo = Repo::new();
+    let run = repo.fix();
+    run.expect("verified", 0);
+    let path = repo.state.join(format!("{}.bolt", run.task()));
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .unwrap();
+    let before = fs::read(&path).unwrap();
+    file.try_lock().unwrap();
+    repo.run(&["review", run.task()], &[])
+        .expect("unresolved", 6);
+    let dest = repo.outside("busy");
+    repo.run(
+        &["export", run.task(), "--out", dest.to_str().unwrap()],
+        &[],
+    )
+    .expect("unresolved", 6);
+    assert!(!dest.exists());
+    drop(file);
+    assert_eq!(before, fs::read(&path).unwrap());
+    repo.run(&["review", run.task()], &[]).expect("verified", 0);
+}

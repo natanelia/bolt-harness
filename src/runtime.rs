@@ -2,6 +2,7 @@ use crate::problem::{Problem, Result, Status};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
+    io::Read,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -130,14 +131,32 @@ impl Clock {
 }
 
 fn field(path: &str, key: &str) -> Option<u64> {
-    fs::read_to_string(path)
-        .ok()?
-        .lines()
-        .find(|line| line.starts_with(key))?
-        .split_whitespace()
-        .nth(1)?
-        .parse()
-        .ok()
+    // These kernel counters are near the start. Stop at the first complete
+    // matching line. A short read must never turn a prefix into a number.
+    let mut file = fs::File::open(path).ok()?;
+    let mut bytes = [0u8; 4096];
+    let mut used = 0;
+    let mut start = 0;
+    while used < bytes.len() {
+        let n = file.read(&mut bytes[used..]).ok()?;
+        if n == 0 {
+            break;
+        }
+        used += n;
+        while let Some(end) = memchr::memchr(b'\n', &bytes[start..used]) {
+            let line = &bytes[start..start + end];
+            if let Some(value) = line.strip_prefix(key.as_bytes()) {
+                return std::str::from_utf8(value)
+                    .ok()?
+                    .split_ascii_whitespace()
+                    .next()?
+                    .parse()
+                    .ok();
+            }
+            start += end + 1;
+        }
+    }
+    None
 }
 fn scalar(path: &str) -> Option<u64> {
     fs::read_to_string(path).ok()?.trim().parse().ok()

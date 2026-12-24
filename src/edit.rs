@@ -42,7 +42,7 @@ pub struct ReadFile {
     pub text: Arc<str>,
 }
 pub struct Workspace {
-    pub scope: Scope,
+    pub scope: Arc<Scope>,
     pub original: Original,
     pub files: Files,
     pub revision: String,
@@ -52,8 +52,17 @@ pub struct Workspace {
     seen: BTreeSet<String>,
     pub patch: String,
 }
+pub fn validate_literal(query: &str) -> Result<()> {
+    if query.is_empty() || query.contains(['\n', '\r']) || query.len() > 160 {
+        return Err(Problem::blocked(
+            "Search for one nonempty literal up to 160 bytes.",
+        ));
+    }
+    Ok(())
+}
+
 impl Workspace {
-    pub fn new(scope: Scope, base: Original) -> Self {
+    pub fn new(scope: Arc<Scope>, base: Original) -> Self {
         let revision = scope.revision.clone();
         Self {
             scope,
@@ -71,11 +80,7 @@ impl Workspace {
         format!("r{}", self.generation)
     }
     pub fn search(&mut self, path: &str, query: &str, include_line: bool) -> Result<Value> {
-        if query.is_empty() || query.contains(['\n', '\r']) || query.len() > 160 {
-            return Err(Problem::blocked(
-                "Search for one nonempty literal up to 160 bytes.",
-            ));
-        }
+        validate_literal(query)?;
         if !path.is_empty() && !self.files.contains_key(path) {
             return Err(Problem::blocked("Search path is outside the approval."));
         }

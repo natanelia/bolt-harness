@@ -13,7 +13,7 @@ pub use selection::{Approval, Inventory};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    io::Read,
+    io::{Read, Seek},
     path::{Path, PathBuf},
 };
 
@@ -168,7 +168,7 @@ fn checked_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(cap_std::fs::Fil
         ));
     }
     #[cfg(unix)]
-    if meta.dev() != actual.dev() || meta.ino() != actual.ino() {
+    if stamp(&meta)? != stamp(&actual)? {
         return Err(Problem::stale("The file changed during opening."));
     }
     Ok((file, actual))
@@ -181,13 +181,22 @@ struct Stamp {
     length: u64,
     mode: u32,
     modified: cap_std::time::SystemTime,
+    links: u64,
+    #[cfg(unix)]
+    changed: (i64, i64),
 }
 fn stamp(m: &Metadata) -> Result<Stamp> {
     Ok(Stamp {
         device: m.dev(),
         inode: m.ino(),
         length: m.len(),
+        links: m.nlink(),
         mode: mode(m),
+        #[cfg(unix)]
+        changed: (
+            cap_std::fs::MetadataExt::ctime(m),
+            cap_std::fs::MetadataExt::ctime_nsec(m),
+        ),
         modified: m
             .modified()
             .map_err(|e| Problem::io("Cannot read the file timestamp", e))?,
@@ -197,8 +206,71 @@ fn stamp(m: &Metadata) -> Result<Stamp> {
 pub fn read_checked(dir: &Dir, name: &str, limit: usize) -> Result<Vec<u8>> {
     read_leaf(dir, name, limit).map(|(v, _, _)| v)
 }
-// Reopen the leaf after the read on both paths. A byte match never substitutes
-// for checking identity, mode, link count or a stable directory entry.
+/// Journal readers must not consume a delivery that is still being synced.
+/// A nonblocking shared lock also keeps review responsive during a slow write.
+pub fn read_journal(dir: &Dir, name: &str, limit: usize) -> Result<Vec<u8>> {
+    if !component_ok(name) {
+        return Err(Problem::blocked("Unsupported journal name."));
+    }
+    let (file, meta) = checked_leaf(dir, name, limit)?;
+    let handle = file.into_std();
+    handle
+        .try_lock_shared()
+        .map_err(|_| Problem::recovery("Journal busy or unavailable. No delivery."))?;
+    let mut file = cap_std::fs::File::from_std(handle);
+    read_handle(dir, name, limit, &mut file, &meta, read_bytes)
+}
+
+/// Read through the writer's own locked handle, including on Windows where
+/// a second handle cannot read an exclusively locked byte range. Bind the
+/// handle to the directory entry and leave the cursor at the validated EOF.
+pub fn read_written(
+    dir: &Dir,
+    name: &str,
+    file: &mut cap_std::fs::File,
+    written: usize,
+) -> Result<Vec<u8>> {
+    let unavailable = || Problem::recovery("Cannot validate the new journal.");
+    let meta = file.metadata().map_err(|_| unavailable())?;
+    if meta.len() != written as u64
+        || meta.nlink() != 1
+        || !ordinary(&meta)
+        || mode(&meta) & 0o7000 != 0
+        || stamp(&meta)? != bound_leaf(dir, name, written)?
+    {
+        return Err(unavailable());
+    }
+    file.rewind().map_err(|_| unavailable())?;
+    read_handle(dir, name, written, file, &meta, read_bytes)
+}
+
+fn read_bytes(file: &mut cap_std::fs::File, length: usize) -> std::io::Result<Vec<u8>> {
+    let mut bytes = vec![0; length];
+    file.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
+// Check the directory entry while the original descriptor still pins its
+// inode. A Unix no-follow lookup supplies the same identity, mode and link
+// count as opening the file again, without a second open/fstat/close. On
+// Windows the handle is required for complete identity and reparse checks.
+fn bound_leaf(dir: &Dir, name: &str, limit: usize) -> Result<Stamp> {
+    #[cfg(unix)]
+    {
+        let meta = dir
+            .symlink_metadata(name)
+            .map_err(|e| Problem::io("Cannot confirm the selected file", e))?;
+        if !ordinary(&meta) || meta.len() > limit as u64 {
+            return Err(Problem::stale("The file changed during reading."));
+        }
+        stamp(&meta)
+    }
+    #[cfg(not(unix))]
+    {
+        stamp(&checked_leaf(dir, name, limit)?.1)
+    }
+}
+
 fn stable_read<T>(
     dir: &Dir,
     name: &str,
@@ -209,33 +281,41 @@ fn stable_read<T>(
         return Err(Problem::blocked("Unsupported file name or path alias."));
     }
     let (mut file, meta) = checked_leaf(dir, name, limit)?;
+    let read = read_handle(dir, name, limit, &mut file, &meta, consume)?;
+    Ok((read, identity(&meta), mode(&meta)))
+}
+
+fn read_handle<T>(
+    dir: &Dir,
+    name: &str,
+    limit: usize,
+    file: &mut cap_std::fs::File,
+    meta: &Metadata,
+    consume: impl FnOnce(&mut cap_std::fs::File, usize) -> std::io::Result<T>,
+) -> Result<T> {
     let inspect = |f: &cap_std::fs::File| -> Result<_> {
         stamp(
             &f.metadata()
                 .map_err(|e| Problem::io("Cannot identify the open file", e))?,
         )
     };
-    let before = stamp(&meta)?;
-    let read = consume(&mut file, before.length as usize)
-        .map_err(|e| Problem::io("File read failed", e))?;
+    let before = stamp(meta)?;
+    let read =
+        consume(file, before.length as usize).map_err(|e| Problem::io("File read failed", e))?;
     if file
         .read(&mut [0])
         .map_err(|e| Problem::io("Cannot confirm end of file", e))?
         != 0
-        || before != inspect(&file)?
-        || before != stamp(&checked_leaf(dir, name, limit)?.1)?
+        || before != inspect(file)?
+        || before != bound_leaf(dir, name, limit)?
     {
         return Err(Problem::stale("The selected file changed while reading."));
     }
-    Ok((read, identity(&meta), before.mode))
+    Ok(read)
 }
 
 fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, String, u32)> {
-    stable_read(dir, name, limit, |file, length| {
-        let mut bytes = vec![0; length];
-        file.read_exact(&mut bytes)?;
-        Ok(bytes)
-    })
+    stable_read(dir, name, limit, read_bytes)
 }
 
 fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, String, u32)> {
@@ -368,12 +448,41 @@ fn with_selected<T>(dir: &Dir, path: &str, f: impl FnOnce(&Dir, &str) -> Result<
     let Some((parent, name)) = path.rsplit_once('/') else {
         return f(dir, path);
     };
+    f(&open_parent(dir, parent)?, name)
+}
+
+fn open_parent(dir: &Dir, parent: &str) -> Result<Dir> {
     let mut parts = parent.split('/');
     let mut scope = below(dir, parts.next().unwrap())?;
     for part in parts {
         scope = below(&scope, part)?;
     }
-    f(&scope, name)
+    Ok(scope)
+}
+
+// Only the byte-for-byte comparison pass may share a directory descriptor.
+// Open each path from the root again at the end of the group, including
+// every nested-repository check. Never retain a handle across a decision.
+fn guard_siblings(
+    root: &Dir,
+    parent: &str,
+    compare: impl FnOnce(&Dir) -> Result<()>,
+) -> Result<()> {
+    if parent.is_empty() {
+        return compare(root);
+    }
+    let dir = open_parent(root, parent)?;
+    compare(&dir)?;
+    let fresh = open_parent(root, parent)?;
+    let id = |dir: &Dir| {
+        dir.dir_metadata()
+            .map(|m| (m.dev(), m.ino()))
+            .map_err(|_| stale_source())
+    };
+    if id(&dir)? != id(&fresh)? {
+        return Err(stale_source());
+    }
+    Ok(())
 }
 
 fn read_selected(dir: &Dir, path: &str) -> Result<FileView> {
@@ -536,11 +645,11 @@ impl Scope {
         }
         Ok(hash_json("bolt.project/1", &nodes))
     }
-    fn current_root(&self) -> Result<Dir> {
+    fn current_root(&self, approved: Option<&Original>) -> Result<Dir> {
         let (location, dir) = root(&self.root).map_err(|_| stale_source())?;
         if location != self.root
             || identity(&dir.dir_metadata().map_err(|_| stale_source())?) != self.root_id
-            || !self.inventory.current(&dir)
+            || !self.inventory.current(&dir, approved)
         {
             return Err(stale_source());
         }
@@ -553,42 +662,55 @@ impl Scope {
         if original.revision != self.revision || original.len() != self.entries.len() {
             return Err(stale_source());
         }
-        let dir = self.current_root()?;
+        let dir = self.current_root(Some(original))?;
         let mut buf = [0u8; 16 * 1024];
-        for (path, entry) in &self.entries {
-            let expected = original.get(path).ok_or_else(stale_source)?;
-            if !entry.manifest.present {
-                let absent = selection::absent(&dir, path).map_err(|_| stale_source())?;
-                if absent.id != entry.id || absent.manifest != entry.manifest {
-                    return Err(stale_source());
-                }
-                continue;
-            }
-            let (same, id, mode) = with_selected(&dir, path, |parent, leaf| {
-                stable_read(parent, leaf, FILE_CAP, |file, len| {
-                    if len != expected.len() {
-                        return Ok(false);
+        let mut entries = self
+            .entries
+            .iter()
+            .map(|(path, entry)| {
+                let (parent, leaf) = path.rsplit_once('/').unwrap_or(("", path));
+                (parent, leaf, path, entry)
+            })
+            .peekable();
+        while let Some(&(parent, _, path, _)) = entries.peek() {
+            // Validate the first path before resolving any components.
+            valid_path(path).map_err(|_| stale_source())?;
+            guard_siblings(&dir, parent, |folder| {
+                while let Some((_, leaf, path, entry)) = entries.next_if(|e| e.0 == parent) {
+                    let expected = original.get(path).ok_or_else(stale_source)?;
+                    if !entry.manifest.present {
+                        let absent = selection::absent(&dir, path)?;
+                        if absent.id != entry.id || absent.manifest != entry.manifest {
+                            return Err(stale_source());
+                        }
+                        continue;
                     }
-                    for part in expected.as_bytes().chunks(buf.len()) {
-                        file.read_exact(&mut buf[..part.len()])?;
-                        if &buf[..part.len()] != part {
+                    let (same, id, mode) = stable_read(folder, leaf, FILE_CAP, |file, len| {
+                        if len != expected.len() {
                             return Ok(false);
                         }
+                        for part in expected.as_bytes().chunks(buf.len()) {
+                            file.read_exact(&mut buf[..part.len()])?;
+                            if &buf[..part.len()] != part {
+                                return Ok(false);
+                            }
+                        }
+                        Ok(true)
+                    })?;
+                    if !same || entry.id != id || entry.manifest.mode != mode {
+                        return Err(stale_source());
                     }
-                    Ok(true)
-                })
+                }
+                Ok(())
             })
             .map_err(|_| stale_source())?;
-            if !same || entry.id != id || entry.manifest.mode != mode {
-                return Err(stale_source());
-            }
         }
         Ok(())
     }
 
     /// Recovery, review and export reconstruct and validate all inputs afresh.
     pub fn revalidate(&self) -> Result<Files> {
-        let dir = self.current_root()?;
+        let dir = self.current_root(None)?;
         let mut current = Files::new();
         for (path, entry) in &self.entries {
             let view = if entry.manifest.present {
@@ -623,5 +745,76 @@ impl Scope {
     }
     pub fn paths(&self) -> Vec<serde_json::Value> {
         self.entries.iter().map(|(p,e)|serde_json::json!({"path":p,"editable":e.writable,"bytes":e.manifest.bytes,"create":!e.manifest.present})).collect()
+    }
+}
+
+#[cfg(all(test, unix))]
+mod live_tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn the_final_lookup_catches_changes_inside_a_read() {
+        for change in ["replace", "link", "symlink", "truncate", "rewrite"] {
+            let tmp = tempfile::tempdir().unwrap();
+            let (_, dir) = root(tmp.path()).unwrap();
+            let path = tmp.path().join("view.ts");
+            let other = tmp.path().join("other.ts");
+            fs::write(&path, b"original").unwrap();
+            let result = stable_read(&dir, "view.ts", FILE_CAP, |file, _| {
+                let mut bytes = [0u8; 8];
+                file.read_exact(&mut bytes)?;
+                match change {
+                    "replace" => {
+                        fs::rename(&path, &other)?;
+                        fs::write(&path, bytes)?;
+                    }
+                    "link" => fs::hard_link(&path, &other)?,
+                    "symlink" => {
+                        fs::rename(&path, &other)?;
+                        symlink(&other, &path)?;
+                    }
+                    "truncate" => fs::write(&path, b"new")?,
+                    // A different mtime is forced even on coarse filesystems.
+                    "rewrite" => {
+                        fs::write(&path, b"replaced")?;
+                        fs::File::options()
+                            .write(true)
+                            .open(&path)?
+                            .set_modified(std::time::SystemTime::UNIX_EPOCH)?;
+                    }
+                    _ => unreachable!(),
+                }
+                Ok(bytes)
+            });
+            assert!(result.is_err(), "accepted {change}");
+        }
+    }
+
+    #[test]
+    fn shared_directory_is_resolved_again_before_a_guard_returns() {
+        for change in ["replace", "symlink", "repository"] {
+            let tmp = tempfile::tempdir().unwrap();
+            let (_, dir) = root(tmp.path()).unwrap();
+            let src = tmp.path().join("src");
+            let saved = tmp.path().join("saved");
+            fs::create_dir_all(src.join("views")).unwrap();
+            let result = guard_siblings(&dir, "src/views", |_| {
+                match change {
+                    "replace" => {
+                        fs::rename(&src, &saved).unwrap();
+                        fs::create_dir_all(src.join("views")).unwrap();
+                    }
+                    "symlink" => {
+                        fs::rename(&src, &saved).unwrap();
+                        symlink(&saved, &src).unwrap();
+                    }
+                    "repository" => fs::create_dir(src.join(".git")).unwrap(),
+                    _ => unreachable!(),
+                }
+                Ok(())
+            });
+            assert!(result.is_err(), "accepted {change}");
+        }
     }
 }

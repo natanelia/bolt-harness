@@ -482,3 +482,97 @@ fn largest_mcp_read_fits_even_with_nested_paths_splits_and_escaped_id() {
     assert_eq!(last(&closed)["status"], "answered");
     assert_eq!(c.close(), 0);
 }
+
+#[test]
+fn focus_is_an_optional_inspection_inside_the_existing_mcp_scope() {
+    let repo = Repo::new();
+    let mut c = start(&repo, "--scope", "2025-06-18");
+    let tools = rpc(&mut c, 2, "tools/list", json!({}));
+    let schema = &tools["result"]["tools"][0]["inputSchema"];
+    assert_eq!(schema["properties"]["focus"]["type"], "string");
+    assert_eq!(schema["required"], json!(["goal", "mode"]));
+    let invalid = rpc(
+        &mut c,
+        3,
+        "tools/call",
+        json!({"name":"bolt_start","arguments":{
+            "goal":"Fix label", "mode":"fix", "focus":null
+        }}),
+    );
+    assert_eq!(invalid["error"]["code"], -32602);
+    let opened = call(
+        &mut c,
+        4,
+        "start",
+        json!({"goal":"Fix label","mode":"fix","focus":"src/view.ts"}),
+    );
+    assert_eq!(opened["events"][0]["focus"]["path"], "src/view.ts");
+    assert_eq!(last(&opened)["turn"], 1);
+    let span = opened["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["op"] == "inspect")
+        .unwrap();
+    assert_eq!(span["result"]["text"], SRC);
+    let result = call(
+        &mut c,
+        5,
+        "change",
+        json!({"base":"r0","edits":[{"span":span["result"]["span"],"old":"Grey","new":"Gray"}]}),
+    );
+    assert_eq!(last(&result)["status"], "verified");
+    assert_eq!(last(&result)["receipt"]["usage"]["decisions"], 1);
+    assert_eq!(c.close(), 0);
+
+    let mut c = start(&repo, "--context", "2025-06-18");
+    let denied = call(
+        &mut c,
+        2,
+        "start",
+        json!({"goal":"Read label","mode":"ask","focus":"cases.json"}),
+    );
+    assert_eq!(last(&denied)["status"], "blocked");
+    assert_eq!(denied["events"].as_array().unwrap().len(), 1);
+    assert_eq!(c.close(), 0);
+}
+
+#[test]
+fn grouped_search_bounds_even_long_paths_and_heavily_escaped_hits() {
+    let repo = Repo::new();
+    let path = format!("src/{}/{}.ts", "a".repeat(185), "b".repeat(190));
+    let queries = ["north", "south", "east", "west"];
+    let body: String = queries
+        .iter()
+        .map(|q| format!("{q}{}\n", "\"\\".repeat(48)).repeat(25))
+        .collect();
+    repo.write(&path, body);
+    let mut c = start(&repo, "--context", "2025-06-18");
+    let schema = rpc(&mut c, 2, "tools/list", json!({}));
+    let inspect = &schema["result"]["tools"][1]["inputSchema"];
+    assert_eq!(inspect["properties"]["queries"]["maxItems"], 4);
+    call(
+        &mut c,
+        3,
+        "start",
+        json!({"goal":"Find references","mode":"ask","focus":"src/view.ts"}),
+    );
+    let result = call(&mut c, 4, "inspect", json!({"queries":queries}));
+    assert_eq!(last(&result)["event"], "decision_required");
+    let results = result["events"][0]["result"]["results"].as_array().unwrap();
+    assert_eq!(results.len(), 4);
+    for row in results {
+        assert_eq!(row["matches"], 25);
+        assert_eq!(row["truncated"], true);
+        assert_eq!(row["hits"].as_array().unwrap().len(), 24);
+        assert_eq!(row["hits"][23]["path"], path);
+    }
+    let done = call(
+        &mut c,
+        5,
+        "finish",
+        json!({"answer":"Checked the granted files.","refs":["s1"]}),
+    );
+    assert_eq!(last(&done)["status"], "answered");
+    assert_eq!(c.close(), 0);
+}

@@ -56,6 +56,11 @@ pub enum Inspection {
     Files {
         files: Vec<String>,
     },
+    Literals {
+        queries: Vec<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        include_line: bool,
+    },
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -104,6 +109,19 @@ impl Action {
             Self::Inspect(Inspection::Range { path, query, .. }) => {
                 source::safe_text(path)?;
                 source::safe_text(query)?;
+            }
+            Self::Inspect(Inspection::Literals { queries, .. }) => {
+                if !(2..=4).contains(&queries.len()) {
+                    return Err(Problem::blocked("Group 2–4 independent literal searches."));
+                }
+                // No partial results or handles for a rejected request.
+                for (i, query) in queries.iter().enumerate() {
+                    crate::edit::validate_literal(query)?;
+                    source::safe_text(query)?;
+                    if queries[..i].contains(query) {
+                        return Err(Problem::blocked("Use distinct literals in a search group."));
+                    }
+                }
             }
             Self::Inspect(Inspection::Files { files }) => {
                 if !(1..=16).contains(&files.len()) {
@@ -160,10 +178,16 @@ fn action_schema(read_only: bool, session: bool) -> Value {
             "type":"array","items":text,"minItems":1,"maxItems":16,"uniqueItems":true,
             "description":"During ask only, supply files alone for a complete read of up to 128 KiB total. On MCP, heavily escaped groups may require a smaller request. Join file parts in offset order until result.more is false. Cite their span handles."
         });
+        inspect["properties"]["queries"] = json!({
+            "type":"array","items":{"type":"string","minLength":1,"maxLength":160},
+            "minItems":2,"maxItems":4,"uniqueItems":true,
+            "description":"During ask only, search the full selection for 2–4 independent single-line literals, up to 160 UTF-8 bytes each. Use queries alone or with include_line. Results follow input order and have separate hit limits."
+        });
         inspect["required"] = json!(["op"]);
         inspect["oneOf"] = json!([
-            {"required":["path"],"not":{"required":["files"]}},
-            {"required":["files"],"not":{"anyOf":[{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]}]}}
+            {"required":["path"],"not":{"anyOf":[{"required":["files"]},{"required":["queries"]}]}},
+            {"required":["files"],"not":{"anyOf":[{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]},{"required":["queries"]}]}},
+            {"required":["queries"],"not":{"anyOf":[{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["files"]}]}}
         ]);
     }
     let mut actions = vec![

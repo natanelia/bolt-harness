@@ -34,6 +34,26 @@ bh --state state --json ask 'Find the label' --provider session --base checkout 
 check_result answered ask.jsonl
 grep -q '"line":1' ask.jsonl
 echo 'Investigation and versioned citation passed'
+cat > batch <<'ACTIONS'
+{"op":"inspect","queries":["Grey","saved","missing","export const"],"include_line":true}
+{"op":"finish","answer":"Both selected declarations were checked.","refs":["s1","s2"]}
+ACTIONS
+bh --state state --json ask 'Locate declarations' --max-decisions 2 --provider session --base checkout --context src < batch > batch.jsonl || { tail -c 650 batch.jsonl; exit 1; }
+check_result answered batch.jsonl
+test "$(grep -c '"event":"observation"' batch.jsonl)" = 1
+grep -q '"matches":0' batch.jsonl
+grep -q '"matches":2' batch.jsonl
+grep -q '"span":"s2"' batch.jsonl
+echo 'Four independent literal searches passed'
+cat > direct <<'ACTIONS'
+{"op":"change","base":"r0","edits":[{"span":"s1","old":"Grey","new":"Gray"}]}
+ACTIONS
+bh --state state --json fix 'Correct label' --max-decisions 1 --provider session --base checkout --scope src --contract cases.json --focus src/view.ts < direct > focus.jsonl || { tail -c 650 focus.jsonl; exit 1; }
+check_result verified focus.jsonl
+grep -q '"decisions":1' focus.jsonl
+grep -q '"checks":2' focus.jsonl
+cmp checkout/src/view.ts original
+echo 'Focused first decision and two checks passed'
 mkdir pages
 i=0
 while [ "$i" -lt 1024 ]; do

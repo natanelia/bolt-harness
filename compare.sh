@@ -34,7 +34,7 @@ if [ ! -r /sys/fs/cgroup/cpu.max ] || ! grep -q '^model name' /proc/cpuinfo; the
     printf '%s\n' 'This measurement needs cgroup v2 and a model name in /proc/cpuinfo.' >&2
     exit 2
 fi
-for binary in "$here/bh" "$here/bin/$platform/bh" "$here/target/release/bh" "$here/dist/alpha5/$platform/bh"; do
+for binary in "$here/bh" "$here/bin/$platform/bh" "$here/target/release/bh" "$here/dist/alpha6/$platform/bh"; do
     [ -x "$binary" ] && break
 done
 if [ ! -x "$binary" ]; then

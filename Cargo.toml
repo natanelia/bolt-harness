@@ -1,6 +1,6 @@
 [package]
 name = "bolt-harness"
-version = "5.0.0-alpha.5"
+version = "5.0.0-alpha.6"
 edition = "2024"
 rust-version = "1.91"
 publish = false
@@ -25,7 +25,7 @@ getrandom = "0.4"
 clap = {version="4.6",features=["derive"]}
 crc32fast = "1"
 hex = "0.4"
-serde = {version="1",features=["derive"]}
+serde = {version="1",features=["derive","rc"]}
 serde_json = "1"
 sha2 = "0.10"
 similar = "2"
@@ -44,3 +44,15 @@ lto = "thin"
 codegen-units = 1
 strip = true
 opt-level = 3
+
+# The command-line parser and help rendering are used once per process.
+# Keep the controller, source and serialization hot paths at level 3.
+[profile.release.package]
+clap = { opt-level = "s" }
+clap_builder = { opt-level = "s" }
+clap_lex = { opt-level = "s" }
+anstream = { opt-level = "s" }
+anstyle = { opt-level = "s" }
+anstyle-parse = { opt-level = "s" }
+anstyle-query = { opt-level = "s" }
+strsim = { opt-level = "s" }

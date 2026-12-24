@@ -810,3 +810,186 @@ fn literal_offsets_and_bounded_excerpts_agree_with_str_match_indices() {
         }
     }
 }
+
+#[test]
+fn focus_is_the_same_bounded_inspection_before_the_first_decision() {
+    let repo = Repo::new();
+    let fix = repo.run(
+        &[FIX, &["--focus", "src/view.ts", "--max-decisions", "1"]].concat(),
+        &[change("r0", "s1", "Grey", "Gray")],
+    );
+    fix.expect("verified", 0);
+    let explicit = repo.fix();
+    explicit.expect("verified", 0);
+    assert_eq!(fix.receipt()["usage"]["decisions"], 1);
+    assert_eq!(fix.receipt()["usage"]["checks"], 2);
+    assert_eq!(fix.revision(), explicit.revision());
+    let first = |event: &&Value| event["op"] == "inspect";
+    let initial = fix
+        .events
+        .iter()
+        .position(|e| e["op"] == "inspect")
+        .unwrap();
+    assert!(
+        fix.events[..initial]
+            .iter()
+            .any(|e| e["operation"] == "evidence")
+    );
+    assert_eq!(fix.events[initial + 1]["event"], "decision_required");
+    assert_eq!(
+        fix.events[initial]["result"],
+        explicit.events.iter().find(first).unwrap()["result"]
+    );
+    assert_eq!(repo.source(), SRC);
+
+    let args = [ASK, &["--focus", "src/view.ts"]].concat();
+    repo.write("src/view.ts", "x\n".repeat(101));
+    let ask = repo.run(&args, &[inspect("src/view.ts"), finish()]);
+    ask.expect("answered", 0);
+    let excerpt = &ask.events.iter().find(first).unwrap()["result"];
+    assert_eq!(excerpt["end"], 100);
+    assert_eq!(excerpt["more"], true);
+    assert_eq!(excerpt["editable"], false);
+    assert_eq!(ask.receipt()["usage"]["repeated_reads"], 1);
+    assert_eq!(ask.receipt()["references"][0]["to"], 200);
+    repo.write("src/view.ts", "x".repeat(12289));
+    let long = repo.run(&args, &[]);
+    long.expect("partial", 5);
+    assert_eq!(long.receipt()["usage"]["decisions"], 0);
+}
+
+#[test]
+fn focus_cannot_grant_a_path_or_reuse_a_stale_handle() {
+    let repo = Repo::new();
+    repo.write("outside.ts", "private");
+    for name in [
+        "outside.ts",
+        "src/VIEW.ts",
+        "../view.ts",
+        "src/./view.ts",
+        "src/absent.ts",
+    ] {
+        let run = repo.run(&[ASK, &["--focus", name]].concat(), &[]);
+        run.expect("blocked", 2);
+        assert!(!run.text.contains("private"));
+        assert!(run.last()["receipt"].is_null());
+    }
+    assert!(!repo.state.exists());
+    let mut c = repo.duplex(&[FIX, &["--focus", "src/view.ts"]].concat());
+    c.wait_for("decision_required");
+    repo.write("src/view.ts", SRC.replace("Grey", "Blue"));
+    c.send(change("r0", "s1", "Grey", "Gray"));
+    let terminal = c.wait_for("terminal");
+    assert_eq!(terminal["status"], "stale");
+    assert_eq!(terminal["receipt"]["usage"]["edits"], 0);
+    assert_eq!(c.close(), 5);
+}
+
+fn literals(queries: &[&str]) -> Value {
+    json!({"op":"inspect","queries":queries,"include_line":true})
+}
+
+#[test]
+fn grouped_literals_match_individual_searches_with_separate_limits_and_handles() {
+    let repo = Repo::new();
+    repo.write(
+        "src/note.ts",
+        format!("αβγ\r\n{}\nababa\n", "other\n".repeat(32)),
+    );
+    let words = ["other", "αβ", "aba", "missing"];
+    let serial = repo.run(
+        ASK,
+        &[
+            locate("", words[0]),
+            locate("", words[1]),
+            locate("", words[2]),
+            locate("", words[3]),
+            finish(),
+        ],
+    );
+    let batch = repo.run(ASK, &[literals(&words), finish()]);
+    serial.expect("answered", 0);
+    batch.expect("answered", 0);
+    let results = observation(&batch)["results"].as_array().unwrap();
+    let observations: Vec<_> = serial
+        .events
+        .iter()
+        .filter(|v| v["event"] == "observation")
+        .collect();
+    assert_eq!(results.len(), 4);
+    for (i, word) in words.iter().enumerate() {
+        let mut one = observations[i]["result"].clone();
+        one["query"] = json!(word);
+        assert_eq!(results[i], one);
+    }
+    assert_eq!(results[0]["matches"], 32);
+    assert_eq!(results[0]["hits"].as_array().unwrap().len(), 24);
+    assert_eq!(results[1]["citation"]["text"], "αβγ\r\n");
+    assert_eq!(results[1]["citation"]["span"], "s1");
+    assert!(results[2]["citation"].is_null());
+    assert_eq!(results[3]["matches"], 0);
+    assert_eq!(
+        batch.receipt()["references"],
+        serial.receipt()["references"]
+    );
+    assert_eq!(batch.receipt()["usage"]["decisions"], 2);
+}
+
+#[test]
+fn grouped_literals_do_not_grant_new_access_or_progress_from_reordering() {
+    let repo = Repo::new();
+    for queries in [
+        vec![],
+        vec!["Grey"],
+        vec!["Grey", ""],
+        vec!["Grey", "Grey"],
+        vec!["Grey", "a\nb"],
+        vec!["Grey", "a", "b", "c", "d"],
+        vec!["Grey", "password=redacted"],
+    ] {
+        let r = repo.run(ASK, &[literals(&queries)]);
+        r.expect("blocked", 2);
+        assert!(!r.events.iter().any(|v| v["event"] == "observation"));
+        assert!(!r.text.contains("password="));
+    }
+    let group = literals(&["Grey", "saved"]);
+    repo.run(FIX, std::slice::from_ref(&group))
+        .expect("blocked", 2);
+    let repeat = repo.run(
+        ASK,
+        &[
+            group,
+            literals(&["saved", "Grey"]),
+            locate("", "Grey"),
+            finish(),
+        ],
+    );
+    repeat.expect("partial", 5);
+    assert_eq!(repeat.receipt()["usage"]["repeated_reads"], 2);
+    assert_eq!(repeat.receipt()["usage"]["decisions"], 3);
+    let corrected = repo.run(
+        ASK,
+        &[
+            json!({"op":"inspect","queries":["saved","Grey"],"path":"src/view.ts"}),
+            inspect("src/view.ts"),
+            finish(),
+        ],
+    );
+    corrected.expect("answered", 0);
+    assert_eq!(corrected.receipt()["usage"]["invalid_actions"], 1);
+}
+
+#[test]
+fn grouped_literals_recheck_unread_neighbors_even_on_a_negative_result() {
+    let repo = Repo::new();
+    repo.write("src/other.ts", "unrelated");
+    let mut c = repo.duplex(ASK);
+    c.wait_for("decision_required");
+    c.send(literals(&["Grey", "new-hit"]));
+    c.wait_for("decision_required");
+    repo.write("src/other.ts", "new-hit!!");
+    c.send(finish());
+    let result = c.read();
+    assert_eq!(result["status"], "stale");
+    assert_eq!(c.close(), 5);
+}

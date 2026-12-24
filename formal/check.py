@@ -16,11 +16,23 @@ TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
 COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
-            "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11)}
+            "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
+            "ReadBarrier": (333, 185, 10)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "ReadBarrier": {
+        "cached_delivery": ('!.written = IF r.written = 3 THEN 2 ELSE r.written', '!.written = r.written', "Withdrawal"),
+        "defer_provider": ('Local(a) == a.kind = "local"', 'Local(a) == a.kind # "edit"', "PureOnly"),
+        "trust_prompt": ('IF Current(s) THEN "finish"', 'IF TRUE THEN "finish"', "FreshObservation"),
+        "trust_old_span": ('IF Current(s) THEN "prepare"', 'IF TRUE THEN "prepare"', "FreshFinish"),
+        "skip_file_sync": ('!.synced = r.written', '!.synced = IF r.written = 3 THEN 0 ELSE r.written', "Durable"),
+        "skip_name_sync": ('!.named = TRUE', '!.named = r.written = 1', "Durable"),
+        "ignore_late_change": ('!.announced = Current(s)', '!.announced = TRUE', "FreshAnswer"),
+        "lose_delivery": ('Complete(p) == p = 3', 'Complete(p) == p >= 2', "Recovery"),
+        "trust_old_answer": (r'!.usable = Complete(p) /\ fresh', '!.usable = Complete(p)', "Recovery"),
+    },
     "GroupRead": {
         "expose_outside_ask": ('Allowed(a) == a.mode = "attached"', 'Allowed(a) == TRUE', "Authorized"),
         "omit_second_grant": ('Whole(a) == a.files = "both"', 'Whole(a) == a.files # "firstDenied"', "Authorized"),
@@ -89,6 +101,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "ReadBarrier": {
+        "FailedFile": r'r.pc = "done" /\ r.failure = "file" /\ r.prefix = 2 /\ r.resumed /\ ~r.usable',
+        "FailedName": r'r.pc = "done" /\ r.failure = "directory" /\ r.prefix = 2 /\ r.resumed /\ ~r.usable',
+        "FailedReplay": r'r.pc = "done" /\ r.failure = "validate" /\ r.prefix = 2 /\ r.resumed /\ ~r.usable',
+        "OneFlush": r'r.pc = "file" /\ r.written = 3 /\ r.synced = 0 /\ ~r.named',
+        "LostName": r'r.pc = "done" /\ r.synced = 3 /\ r.prefix = 0 /\ ~r.usable',
+        "ChangedDuringSync": r'r.pc = "halt" /\ r.named /\ r.synced = 3 /\ r.signal = "sibling" /\ ~r.announced',
+        "CurrentReceipt": r'r.pc = "done" /\ r.announced /\ r.usable',
+        "OrdinaryDispatch": r'r.pc = "halt" /\ r.kind = "provider" /\ r.acted',
+    },
     "GroupRead": {
         "CompleteGroup": r'g.pc = "done" /\ g.answered /\ g.flushed = 3',
         "DeniedTail": r'g.pc = "done" /\ g.files = "secondDenied" /\ g.posted = 0 /\ g.handles = 0',

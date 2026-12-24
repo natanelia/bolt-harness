@@ -20,6 +20,7 @@ use std::{
 pub struct Request {
     pub intent: &'static str,
     pub goal: String,
+    pub focus: Option<String>,
     pub base: PathBuf,
     pub grant: source::Approval,
     pub contract: Option<PathBuf>,
@@ -33,6 +34,7 @@ pub struct Request {
 }
 enum Observation {
     Data(Value),
+    Search { value: Value, fresh: bool },
     Files(ReadGroup),
 }
 enum Driver {
@@ -69,7 +71,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         Some(_) => "exact text counts · no code execution",
         None => "private text only · no execution or verification",
     };
-    json!({"intent":req.intent,"selection":r.scope.paths(),"inventory":r.scope.inventory,"base":r.scope.revision,
+    let mut preview = json!({"intent":req.intent,"selection":r.scope.paths(),"inventory":r.scope.inventory,"base":r.scope.revision,
         "account":account,"model":req.model,"exposure":exposure,"sandbox":sandbox,"limits":r.limits,
         "billing":match req.provider{
             Some(Route::Codex)=>"Codex subscription. No API key. Quota and actual charges depend on the account.",
@@ -78,7 +80,11 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         },
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
         "host_apply":false,"checker":r.checker,"parent":r.parent,
-        "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)})
+        "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)});
+    if let Some(path) = &req.focus {
+        preview["focus"] = json!({"path":path,"start":1,"lines":100,"max_bytes":12*1024});
+    }
+    preview
 }
 
 pub fn run(
@@ -127,6 +133,18 @@ pub fn run(
     let mut trace = Trace::new();
     let start = trace.start(clock, "snapshot", "working");
     let (scope, base) = Scope::seal(&req.base, &req.grant)?;
+    // The workspace and receipt refer to one immutable seal. No second
+    // allocation of all paths, manifest strings and identity digests.
+    let scope = std::sync::Arc::new(scope);
+    // Focus selects an ordinary inspect within the grant. Reject a missing
+    // path before opening an account, creating a journal or starting a guest.
+    if let Some(path) = &req.focus
+        && (!scope.entries.contains_key(path) || req.provider.is_none())
+    {
+        return Err(Problem::blocked(
+            "Focus must name one exact, already approved path.",
+        ));
+    }
     if req.intent != "ask" && !scope.entries.values().any(|e| e.writable) {
         return Err(Problem::blocked(
             "The selection contains no editable paths.",
@@ -167,7 +185,13 @@ pub fn run(
     let mut r = Receipt {
         task: task.clone(),
         parent: None,
-        goal_digest: digest("bolt.goal/1", &[req.goal.as_bytes()]),
+        goal_digest: match &req.focus {
+            Some(path) => digest(
+                "bolt.focused-goal/1",
+                &[req.goal.as_bytes(), path.as_bytes()],
+            ),
+            None => digest("bolt.goal/1", &[req.goal.as_bytes()]),
+        },
         intent: req.intent.into(),
         provider: req.provider.map(Route::name).unwrap_or("none").into(),
         checker: contract::checker_id(),
@@ -418,7 +442,15 @@ impl Agent<'_> {
     }
 
     fn execute(&mut self, req: Request, seed: Option<String>) -> Result<()> {
-        self.guard()?;
+        // A local read-only client gets a prompt for the already sealed
+        // revision. It cannot see source or run an action until the guard
+        // after input. Do not rescan solely to ask it for that input.
+        if self.attached_read() && req.patch.is_none() && seed.is_none() && self.r.frozen.is_none()
+        {
+            self.clock.guard()?;
+        } else {
+            self.guard()?;
+        }
         let mut external = None;
         if let Some(path) = req.patch {
             external = Some(self.timed("import", |s, m| {
@@ -518,6 +550,19 @@ impl Agent<'_> {
                 Driver::Codex(client)
             }
         };
+        if let Some(path) = &req.focus {
+            // Baseline checks and any private restore have finished. Bind
+            // the normal span to the actual current revision, with the same
+            // progress key as a subsequent explicit inspection.
+            self.guard()?;
+            let value = self.timed("focus", |s, m| {
+                let result = s.workspace.inspect(path, 1, 0, "")?;
+                m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
+                Ok(result)
+            })?;
+            self.note_observation("inspect", &value);
+            self.deliver(&driver, "inspect", value, true)?;
+        }
         self.agent_loop(&req.goal, &mut driver)
     }
 
@@ -559,7 +604,13 @@ impl Agent<'_> {
     }
 
     fn request(&mut self, driver: &mut Driver, goal: &str) -> Result<String> {
-        self.guard()?;
+        if matches!(driver, Driver::Session(_)) {
+            // The prompt contains only the current revision, remaining
+            // allowance and operation names. It grants no authority.
+            self.clock.guard()?;
+        } else {
+            self.guard()?;
+        }
         let turn = self.r.usage.decisions + 1;
         let alias = self.workspace.alias();
         match driver {
@@ -598,6 +649,13 @@ impl Agent<'_> {
         }
     }
 
+    fn note_observation(&mut self, op: &str, payload: &Value) -> bool {
+        self.results.insert(hash_json(
+            "bolt.observation/1",
+            &(&self.r.revision, op, payload),
+        ))
+    }
+
     fn agent_loop(&mut self, goal: &str, driver: &mut Driver) -> Result<()> {
         while self.r.usage.decisions < self.r.limits.max_model_calls {
             let prior = self.r.usage.reported_turns;
@@ -608,6 +666,8 @@ impl Agent<'_> {
                 }
                 Err(p) => return Err(p),
             };
+            // Reopen the full selection *after* the client wait. This guard
+            // covers every action, including invalid requests and finish.
             self.guard()?;
             let mut op = "decision";
             let result = match action {
@@ -622,9 +682,8 @@ impl Agent<'_> {
                 Ok(Some(observation)) => {
                     self.mistakes = 0;
                     let new = match &observation {
-                        Observation::Data(v) => self
-                            .results
-                            .insert(hash_json("bolt.observation/1", &(&self.r.revision, op, v))),
+                        Observation::Data(v) => self.note_observation(op, v),
+                        Observation::Search { fresh, .. } => *fresh,
                         // Exact handles already bind bytes, file and revision.
                         // Reordering or regrouping old handles is not progress.
                         Observation::Files(group) => group.fresh,
@@ -660,7 +719,9 @@ impl Agent<'_> {
                 Observation::Files(group) => self.timed("render", |s, _| {
                     s.ui.read_group(&s.workspace.alias(), &group, s.clock)
                 })?,
-                Observation::Data(value) => self.deliver(driver, op, value, progress)?,
+                Observation::Data(value) | Observation::Search { value, .. } => {
+                    self.deliver(driver, op, value, progress)?
+                }
             }
             if self.no_progress >= 2 || self.mistakes >= 2 {
                 return Err(Problem::partial(
@@ -709,6 +770,15 @@ impl Agent<'_> {
         self.r.intent == "ask" && self.ui.json && self.r.provider == "session"
     }
 
+    // A new negative answer counts for its own literal and path. The same
+    // answer in a different group or order is still the same observation.
+    fn note_search(&mut self, path: &str, query: &str, result: &Value) -> bool {
+        self.results.insert(hash_json(
+            "bolt.literal/1",
+            &(&self.r.revision, path, query, result),
+        ))
+    }
+
     fn act(&mut self, action: Action) -> Result<Option<Observation>> {
         let readonly = self.r.intent == "ask";
         let op = action.name();
@@ -720,6 +790,26 @@ impl Agent<'_> {
                 let group = s.workspace.read_group(files, s.ui.read_budget())?;
                 m.bytes_out = group.bytes as u64;
                 Ok(Some(Observation::Files(group)))
+            }),
+            Action::Inspect(Inspection::Literals { queries, include_line }) => self.timed(op, |s, m| {
+                if !s.attached_read() {
+                    return Err(Problem::blocked("Grouped searches require an attached JSON ask."));
+                }
+                // One validated snapshot and one request. Keep the proven
+                // single-literal semantics, including overlap and hit limits.
+                let mut fresh = false;
+                let mut results = Vec::with_capacity(queries.len());
+                for query in queries {
+                    s.clock.guard()?;
+                    let mut found = s.workspace.search("", &query, include_line)?;
+                    fresh |= s.note_search("", &query, &found);
+                    found["query"] = Value::String(query);
+                    results.push(found);
+                }
+                let mut value = json!({});
+                value["results"] = Value::Array(results);
+                m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
+                Ok(Some(Observation::Search { value, fresh }))
             }),
             Action::Inspect(Inspection::Range {
                 path,
@@ -740,7 +830,12 @@ impl Agent<'_> {
                     s.workspace.inspect_window(&path, start, end, &query, attached)?
                 };
                 m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
-                Ok(Some(Observation::Data(value)))
+                Ok(Some(if query.is_empty() {
+                    Observation::Data(value)
+                } else {
+                    let fresh = s.note_search(&path, &query, &value);
+                    Observation::Search { value, fresh }
+                }))
             }),
             Action::Discover { name } => self.timed(op, |s, _| s.describe(&name).map(Observation::Data).map(Some)),
             Action::Run { .. } | Action::Change { .. } if readonly => Err(Problem::blocked(

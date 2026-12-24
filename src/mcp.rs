@@ -5,9 +5,10 @@ use crate::{
     provider::{self, Route},
     sink::Sink,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    fmt,
     io::{self, BufRead, Read},
     path::PathBuf,
     process::ExitCode,
@@ -33,7 +34,8 @@ fn definitions(readonly: bool) -> Value {
     };
     let mut tools = vec![json!({
         "name":"bolt_start","description":"Start one coding task with the operator's preselected files, checks and limits. An ask is read only. Return plan, baseline if applicable and next decision.",
-        "inputSchema":{"type":"object","properties":{"goal":{"type":"string"},"mode":{"type":"string","enum":modes}},"required":["goal","mode"],"additionalProperties":false}
+        "inputSchema":{"type":"object","properties":{"goal":{"type":"string"},"mode":{"type":"string","enum":modes},
+            "focus":{"type":"string","description":"Optional exact approved file. Include its first 100 lines, up to 12 KiB, with a current span handle in this response."}},"required":["goal","mode"],"additionalProperties":false}
     })];
     let schema = provider::session_schema(readonly);
     for item in schema["properties"]["action"]["anyOf"].as_array().unwrap() {
@@ -74,6 +76,7 @@ fn definitions(readonly: bool) -> Value {
 struct Start {
     goal: String,
     mode: String,
+    focus: Option<String>,
 }
 
 struct Worker {
@@ -101,6 +104,7 @@ impl Worker {
         };
         let task = Task {
             goal: start.goal,
+            focus: start.focus,
             scope: selection,
             provider: Route::Session,
             codex: None,
@@ -153,6 +157,63 @@ fn tool(id: &Value, body: String, failed: bool) -> Value {
 fn refused(id: &Value, reason: &str) -> Value {
     tool(id, json!({"rejected":reason}).to_string(), true)
 }
+// Serialize a set of complete JSON events directly into the MCP text
+// field. The serializer owns both escaping and the request ID. This keeps
+// the page buffers and just one final wire buffer for a large read.
+struct Events<'a>(&'a [String]);
+impl fmt::Display for Events<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("{\"events\":[")?;
+        for (i, frame) in self.0.iter().enumerate() {
+            if i > 0 {
+                f.write_str(",")?;
+            }
+            f.write_str(frame)?;
+        }
+        f.write_str("]}")
+    }
+}
+impl Serialize for Events<'_> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+fn encode_observations(id: &Value, events: &[String], size: usize) -> serde_json::Result<Vec<u8>> {
+    #[derive(Serialize)]
+    struct Text<'a> {
+        text: Events<'a>,
+        #[serde(rename = "type")]
+        kind: &'static str,
+    }
+    #[derive(Serialize)]
+    struct Data<'a> {
+        content: [Text<'a>; 1],
+        #[serde(rename = "isError")]
+        failed: bool,
+    }
+    #[derive(Serialize)]
+    struct Reply<'a> {
+        id: &'a Value,
+        jsonrpc: &'static str,
+        result: Data<'a>,
+    }
+    let reply = Reply {
+        id,
+        jsonrpc: "2.0",
+        result: Data {
+            content: [Text {
+                text: Events(events),
+                kind: "text",
+            }],
+            failed: false,
+        },
+    };
+    let mut bytes = Vec::with_capacity((size + size / 8 + 512).min(OUTPUT + 1));
+    serde_json::to_writer(&mut bytes, &reply)?;
+    Ok(bytes)
+}
+
 fn valid_id(id: &Value) -> bool {
     id.is_i64()
         || id
@@ -195,8 +256,15 @@ impl Server {
             return Some(error(id, -32602, "Expected an arguments object."));
         };
         if name == "bolt_start" {
+            if args.get("focus").is_some_and(|v| !v.is_string()) {
+                return Some(error(id, -32602, "Focus must be a path."));
+            }
             let Ok(start) = serde_json::from_value::<Start>(Value::Object(args)) else {
-                return Some(error(id, -32602, "Provide exactly goal and mode."));
+                return Some(error(
+                    id,
+                    -32602,
+                    "Provide goal, mode and optionally focus.",
+                ));
             };
             if start.mode != "ask" && (start.mode != "fix" || self.readonly) {
                 return Some(refused(id, "That task mode was not authorized."));
@@ -321,27 +389,31 @@ impl Server {
                 }
                 return false;
             }
-            if value.waiting || value.terminal {
-                // Only complete serializer-produced JSON frames enter the
-                // envelope. Model strings are never treated as raw JSON.
-                let mut body = String::with_capacity(bytes + self.frames.len() + 16);
-                body.push_str("{\"events\":[");
-                for (i, frame) in self.frames.drain(..).enumerate() {
-                    if i != 0 {
-                        body.push(',');
-                    }
-                    body.push_str(&frame);
-                }
-                body.push_str("]}");
-                if value.terminal {
-                    self.last = Some(body.clone());
-                }
-                if let Some(id) = self.active.take()
-                    && !self.send(tool(&id, body, value.failed))
-                {
+            if value.terminal {
+                // Retain the terminal response for a client querying a
+                // completed task. Only serializer-produced events enter here.
+                let body = Events(&self.frames).to_string();
+                self.frames.clear();
+                self.last = Some(body.clone());
+                return self
+                    .active
+                    .take()
+                    .is_none_or(|id| self.send(tool(&id, body, value.failed)));
+            }
+            if value.waiting {
+                let Some(id) = self.active.take() else {
                     return false;
+                };
+                let result = encode_observations(&id, &self.frames, bytes);
+                self.frames.clear();
+                if let Ok(frame) = result
+                    && frame.len() <= OUTPUT
+                {
+                    self.output.encoded(frame, true);
+                    return self.output.sync();
                 }
-                return true;
+                self.send(error(&id, -32603, "Response exceeds the transport limit."));
+                return false;
             }
         }
     }
@@ -436,4 +508,27 @@ pub fn serve(
         }
     }
     ExitCode::from(if good { 0 } else { 5 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn streamed_observations_match_the_standard_tool_for_hostile_text() {
+        let cases = ["", "a\nb\n", "\\\"}]\n{\"events\":[", "é日\t😄", "\0\u{1f}"];
+        for text in cases {
+            let frames = [
+                json!({"event":"observation","result":{"text":text.repeat(2048)}}),
+                json!({"event":"decision_required","turn":2}),
+            ];
+            let encoded = frames.iter().map(Value::to_string).collect::<Vec<_>>();
+            let id = json!("a\\\"b");
+            let bytes =
+                encode_observations(&id, &encoded, encoded.iter().map(String::len).sum()).unwrap();
+            let canonical = tool(&id, json!({"events":frames}).to_string(), false);
+            assert_eq!(bytes, serde_json::to_vec(&canonical).unwrap());
+            assert!(!bytes.contains(&b'\n'));
+        }
+    }
 }

@@ -90,16 +90,18 @@ impl Sink {
         }
     }
     pub fn write(&self, text: String, control: bool) {
+        self.encoded(text.into_bytes(), control);
+    }
+    pub fn encoded(&self, mut frame: Vec<u8>, control: bool) {
         let cap = if control {
             CAPACITY
         } else {
             CAPACITY - CONTROL
         };
-        if text.len() >= cap || self.broken.load(Ordering::Acquire) {
+        if frame.len() >= cap || self.broken.load(Ordering::Acquire) {
             self.broken.store(true, Ordering::Release);
             return;
         }
-        let mut frame = text.into_bytes();
         frame.reserve_exact(1);
         frame.push(b'\n');
         if frame.capacity() > cap {

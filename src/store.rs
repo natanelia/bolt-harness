@@ -119,12 +119,15 @@ fn fresh(path: &Path, source: Option<&Path>) -> Result<Dir> {
     create_directory(&parent, name)
 }
 
-fn create_file(dir: &Dir, name: &str) -> Result<File> {
+fn create_file(dir: &Dir, name: &str, readback: bool) -> Result<File> {
     if !component_ok(name) {
         return Err(Problem::blocked("Invalid storage file name."));
     }
     let mut opts = OpenOptions::new();
-    opts.write(true).create_new(true).follow(FollowSymlinks::No);
+    opts.read(readback)
+        .write(true)
+        .create_new(true)
+        .follow(FollowSymlinks::No);
     #[cfg(unix)]
     cap_std::fs::OpenOptionsExt::mode(&mut opts, 0o600);
     dir.open_with(name, &opts)
@@ -132,7 +135,7 @@ fn create_file(dir: &Dir, name: &str) -> Result<File> {
 }
 
 fn put(dir: &Dir, name: &str, data: &[u8]) -> Result<()> {
-    let mut f = create_file(dir, name)?;
+    let mut f = create_file(dir, name, false)?;
     f.write_all(data)
         .and_then(|_| f.sync_all())
         .map_err(|e| Problem::io("Failed to persist a private artifact", e))?;
@@ -141,6 +144,9 @@ fn put(dir: &Dir, name: &str, data: &[u8]) -> Result<()> {
 
 pub struct Journal {
     file: File,
+    // Only a read-only local session may postpone the first file + name
+    // barrier. Any synchronous frame, even on error, must discharge both.
+    pending_directory: Option<Dir>,
     seq: u32,
     previous: [u8; 32],
     written: usize,
@@ -154,16 +160,19 @@ fn chain(data: &[u8]) -> [u8; 32] {
 }
 
 fn encode_frame(record: &impl Serialize, seq: u32, previous: &[u8; 32]) -> Result<Vec<u8>> {
-    let payload = serde_json::to_vec(record).map_err(|_| damaged())?;
-    if payload.len() > FRAME_LIMIT {
-        return Err(Problem::exhausted("Journal frame exceeds its quota."));
-    }
-    let mut frame = Vec::with_capacity(HEADER + payload.len() + 4);
+    // Serialize directly behind the header. Patch the length before the
+    // integrity checks, and never write a partial or oversized frame.
+    let mut frame = Vec::with_capacity(512);
     frame.extend_from_slice(MAGIC);
     frame.extend_from_slice(&seq.to_le_bytes());
-    frame.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    frame.extend_from_slice(&[0; 4]);
     frame.extend_from_slice(previous);
-    frame.extend_from_slice(&payload);
+    serde_json::to_writer(&mut frame, record).map_err(|_| damaged())?;
+    let length = frame.len() - HEADER;
+    if length > FRAME_LIMIT {
+        return Err(Problem::exhausted("Journal frame exceeds its quota."));
+    }
+    frame[8..12].copy_from_slice(&(length as u32).to_le_bytes());
     frame.extend_from_slice(&crc32fast::hash(&frame).to_le_bytes());
     Ok(frame)
 }
@@ -220,7 +229,7 @@ impl Journal {
         self.write_record(&record, !pure_pass)
     }
 
-    fn write_record(&mut self, record: &Record, sync: bool) -> Result<()> {
+    fn write_record(&mut self, record: &JournalRecord<impl Serialize>, sync: bool) -> Result<()> {
         let frame = encode_frame(record, self.seq + 1, &self.previous)?;
         if self.written + frame.len() > LIMIT || self.seq >= 192 {
             return Err(Problem::exhausted("The task journal reached its quota."));
@@ -231,6 +240,10 @@ impl Journal {
             .map_err(|_| {
                 Problem::recovery("A required journal write or sync failed. Dispatch stopped.")
             })?;
+        if sync && let Some(directory) = &self.pending_directory {
+            sync_dir(directory)?;
+            self.pending_directory = None;
+        }
         self.seq += 1;
         self.previous = chain(&frame);
         self.written += frame.len();
@@ -335,19 +348,36 @@ impl Store {
         if !valid_hex(&r.task, 32) {
             return Err(damaged());
         }
-        let file = create_file(&self.dir, &format!("{}.bolt", r.task))?;
+        let file = create_file(&self.dir, &format!("{}.bolt", r.task), true)?.into_std();
+        file.try_lock()
+            .map_err(|_| Problem::recovery("Cannot lock the new task journal."))?;
+        let local = r.local_read();
         let mut writer = Journal {
-            file,
+            file: File::from_std(file),
+            pending_directory: if local {
+                Some(
+                    self.dir
+                        .try_clone()
+                        .map_err(|e| Problem::io("Cannot retain the journal directory", e))?,
+                )
+            } else {
+                None
+            },
             seq: 0,
             previous: [0; 32],
             written: 0,
         };
-        writer.append(&Record::Start {
-            task: r.task.clone(),
-            binding: r.binding(),
-            base: r.scope.revision.clone(),
-        })?;
-        sync_dir(&self.dir)?;
+        writer.write_record(
+            &Record::Start {
+                task: r.task.clone(),
+                binding: r.binding(),
+                base: r.scope.revision.clone(),
+            },
+            !local,
+        )?;
+        if !local {
+            sync_dir(&self.dir)?;
+        }
         Ok(writer)
     }
     pub fn read(&self, task: &str) -> Result<Receipt> {
@@ -357,7 +387,7 @@ impl Store {
         if !valid_hex(task, 32) {
             return Err(Problem::blocked("Use the full task ID."));
         }
-        let body = read_checked(&self.dir, &format!("{task}.bolt"), LIMIT)?;
+        let body = crate::source::read_journal(&self.dir, &format!("{task}.bolt"), LIMIT)?;
         replay(task, &body)
     }
     /// A task ID identifies private bytes, never permission. Check the newly
@@ -486,7 +516,7 @@ pub struct Receipt {
     pub intent: String,
     pub provider: String,
     pub checker: String,
-    pub scope: Scope,
+    pub scope: std::sync::Arc<Scope>,
     pub frozen: Option<Frozen>,
     pub started_ms: u64,
     pub elapsed_us: u64,
@@ -504,6 +534,23 @@ pub struct Receipt {
     pub pending: Option<String>,
 }
 impl Receipt {
+    // One immutable selection and no execution, billing, or mutation. An
+    // interrupted lookup can only be rerun, never resumed as a delivery.
+    fn local_read(&self) -> bool {
+        self.intent == "ask"
+            && self.provider == "session"
+            && self.frozen.is_none()
+            && self.parent.is_none()
+            && self.pending.is_none()
+            && self.patch.is_empty()
+            && self.revision == self.scope.revision
+            && self.scope.entries.values().all(|e| !e.writable)
+            && self.usage.edits == 0
+            && self.usage.checks == 0
+            && self.usage.guest_attempts == 0
+            && self.usage.codex_invocations == 0
+            && self.usage.api_key_calls == 0
+    }
     fn binding(&self) -> String {
         let base = hash_json(
             "bolt.authorized-task/1",
@@ -697,9 +744,13 @@ impl Receipt {
     }
 }
 
+// Recovery owns a decoded receipt. At commit we can serialize an immutable
+// borrow through exactly the same tagged representation.
+pub type Record = JournalRecord<Box<Receipt>>;
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Record {
+pub enum JournalRecord<R> {
     Start {
         task: String,
         binding: String,
@@ -724,7 +775,7 @@ pub enum Record {
         evidence: String,
     },
     Prepared {
-        receipt: Box<Receipt>,
+        receipt: R,
     },
     Delivery {
         elapsed_us: u64,
@@ -739,38 +790,86 @@ pub enum Record {
 }
 
 impl Journal {
+    fn withdraw(&self, cut: u64) -> Problem {
+        if self
+            .file
+            .set_len(cut)
+            .and_then(|()| self.file.sync_all())
+            .is_err()
+            || self
+                .pending_directory
+                .as_ref()
+                .is_some_and(|dir| sync_dir(dir).is_err())
+        {
+            Problem::recovery(
+                "Delivery and recovery sync failed. Storage state is uncertain. Do not use this journal.",
+            )
+        } else {
+            Problem::recovery("Delivery could not be persisted. The incomplete task is withheld.")
+        }
+    }
+
+    fn validate(&mut self, store: &Store, receipt: &Receipt) -> Result<()> {
+        let name = format!("{}.bolt", receipt.task);
+        let bytes = crate::source::read_written(&store.dir, &name, &mut self.file, self.written)?;
+        if replay(&receipt.task, &bytes)?.0 != *receipt {
+            return Err(damaged());
+        }
+        Ok(())
+    }
+
+    // Consume the writer. Its exclusive lock lasts through replay and the
+    // last freshness check, including any withdrawal or Withheld record.
     pub fn commit(
-        &mut self,
+        mut self,
         r: &mut Receipt,
         clock: &Clock,
         store: &Store,
         original: &Original,
     ) -> Result<()> {
         // A crash before Delivery is never an authorization to use Prepared.
-        self.append(&Record::Prepared {
-            receipt: Box::new(r.clone()),
-        })?;
+        // Only a successful pure lookup with exactly the Start frame may
+        // share this barrier. It was just validated by run(). Nothing is
+        // dispatched, installed or announced between these two records.
+        let grouped = self.seq == 1
+            && self.pending_directory.is_some()
+            && r.status == Status::Answered
+            && r.problems.is_empty()
+            && r.local_read();
+        self.write_record(&JournalRecord::Prepared { receipt: &*r }, !grouped)?;
         let prior = r.problems.len();
-        r.refresh(clock, original);
-        self.append(&Record::Delivery {
-            elapsed_us: r.elapsed_us,
-            issues: r.problems[prior..].to_vec(),
-            digest: hash_json("bolt.delivery/1", r),
-        })?;
-        if store.read(&r.task)? != *r {
-            return Err(damaged());
+        if !grouped {
+            r.refresh(clock, original);
+        }
+        // A failed sync can leave the whole delivery visible in the page
+        // cache. Roll back only our own delivery tail before a reader can
+        // acquire the journal. Preserve every preceding intent and revision.
+        let cut = self.written as u64;
+        if self
+            .append(&Record::Delivery {
+                elapsed_us: r.elapsed_us,
+                issues: r.problems[prior..].to_vec(),
+                digest: hash_json("bolt.delivery/1", r),
+            })
+            .and_then(|_| self.validate(store, r))
+            .is_err()
+        {
+            return Err(self.withdraw(cut));
         }
         let prior = r.problems.len();
         let elapsed = r.elapsed_us;
         r.refresh(clock, original);
         if r.problems.len() != prior {
-            self.append(&Record::Withheld {
-                elapsed_us: r.elapsed_us,
-                issues: r.problems[prior..].to_vec(),
-                digest: hash_json("bolt.withheld/1", r),
-            })?;
-            if store.read(&r.task)? != *r {
-                return Err(damaged());
+            if self
+                .append(&Record::Withheld {
+                    elapsed_us: r.elapsed_us,
+                    issues: r.problems[prior..].to_vec(),
+                    digest: hash_json("bolt.withheld/1", r),
+                })
+                .and_then(|_| self.validate(store, r))
+                .is_err()
+            {
+                return Err(self.withdraw(cut));
             }
         } else {
             // Keep exactly the elapsed value sealed into the delivered receipt.

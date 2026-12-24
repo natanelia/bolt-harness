@@ -290,6 +290,10 @@ def checked_builds(capture, source, evidence, checkpoint):
                     "Private continuation under fresh grants and checks passed" in smoke and
                     "Grouped 128 KiB read and two citations passed" in smoke,
                     "No matching portable smoke test for "+label)
+            if checkpoint:
+                require("Four independent literal searches passed" in smoke and
+                        "Focused first decision and two checks passed" in smoke,
+                        "Missing focused and grouped inspection tests for "+label)
         binaries[label] = data
     return revision, binaries
 
@@ -343,7 +347,7 @@ def main():
     require(not command("git", "status", "--porcelain", "--untracked-files=no"),
             "Commit the intended source, tests and release evidence before packaging")
     source = frozen_source()
-    evidence = "evidence/alpha5/platforms/" if args.checkpoint else "evidence/platforms/"
+    evidence = "evidence/alpha6/platforms/" if args.checkpoint else "evidence/platforms/"
     revision, builds = checked_builds(args.capture, source, evidence, args.checkpoint)
     profile = b"CHECKPOINT_IMAGE" if args.checkpoint else b"COLD_IMAGE"
     image_id, = re.findall(rb'const '+profile+rb': &str =\s*"(sha256:[a-f0-9]{64})";',source["src/guest.rs"])

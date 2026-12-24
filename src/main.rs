@@ -84,6 +84,9 @@ struct Task {
     /// The coding request in natural language.
     #[arg(value_name = "GOAL")]
     goal: String,
+    /// Include the first 100 lines (up to 12 KiB) of an already approved file in the first decision.
+    #[arg(long, value_name = "PATH")]
+    focus: Option<String>,
     #[command(flatten)]
     scope: Selection,
     /// Codex uses the official ChatGPT login. Session consumes actions from stdin.
@@ -101,6 +104,7 @@ impl Task {
         Request {
             intent,
             goal: self.goal,
+            focus: self.focus,
             base: self.scope.base,
             grant: self.scope.grant,
             contract: self.scope.contract,
@@ -205,6 +209,7 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
             Request {
                 intent: "check",
                 goal: "Check a supplied patch independently".into(),
+                focus: None,
                 base: scope.base,
                 grant: scope.grant,
                 contract: scope.contract,

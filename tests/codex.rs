@@ -174,3 +174,22 @@ fn no_subscription_dispatch_in_continuous_integration() {
     assert!(!repo.state.exists());
     repo.fix().expect("verified", 0);
 }
+
+#[test]
+fn a_focused_approved_file_can_be_fixed_in_one_synthetic_turn() {
+    for ask in [true, false] {
+        let repo = Repo::new();
+        let (mut cmd, log) = client(&repo, "focused", ask);
+        cmd.args(["--focus", "src/view.ts", "--max-decisions", "1"]);
+        let run = execute(cmd, &[]);
+        run.expect(if ask { "answered" } else { "verified" }, 0);
+        assert_eq!(fs::read_to_string(log).unwrap(), "r0\n");
+        let usage = &run.receipt()["usage"];
+        assert_eq!(usage["reported_turns"], 1);
+        assert_eq!(usage["codex_invocations"], 1);
+        assert_eq!(usage["decisions"], 1);
+        assert_eq!(usage["checks"], if ask { 0 } else { 2 });
+        assert_eq!(usage["api_key_calls"], 0);
+        assert_eq!(repo.source(), SRC);
+    }
+}
