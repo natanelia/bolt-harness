@@ -2,6 +2,7 @@
 mod history;
 pub mod meter;
 mod recovery;
+mod watermark;
 use crate::{
     contract::{self, Contract, Evidence, Frozen, Grade},
     edit,
@@ -380,6 +381,7 @@ impl Store {
             &Record::Start {
                 task: r.task.clone(),
                 binding: r.binding(),
+                guard: watermark::ManagedRoot::from_receipt(r),
                 base: r.scope.revision.clone(),
             },
             !local,
@@ -837,6 +839,8 @@ pub type Record = JournalRecord<Box<Receipt>>;
 pub enum JournalRecord<R> {
     Start {
         task: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        guard: Option<watermark::ManagedRoot>,
         binding: String,
         base: String,
     },
@@ -999,9 +1003,30 @@ fn replay(task: &str, data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
 }
 fn replay_with(
     task: &str,
-    mut data: &[u8],
-    mut visit: impl FnMut(&Record),
+    data: &[u8],
+    visit: impl FnMut(&Record),
 ) -> Result<(Receipt, Option<Dispatch>)> {
+    match validate_frames(task, data, visit)? {
+        Replay::Complete(receipt, dispatch) => Ok((*receipt, dispatch)),
+        Replay::Prefix {
+            pending: Some(id), ..
+        } => Err(Problem::recovery(format!(
+            "Unconfirmed effect {id}. No automatic retry."
+        ))),
+        Replay::Prefix { .. } => Err(damaged()),
+    }
+}
+
+// Only an ordinary delivery, optionally followed by a valid withdrawal,
+// can leave this reducer as a receipt. Recovery can inspect the incomplete
+// state but can never convert a prefix into a delivery.
+enum Replay {
+    Complete(Box<Receipt>, Option<Dispatch>),
+    Prefix { pending: Option<String>, torn: bool },
+}
+
+fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) -> Result<Replay> {
+    let mut managed_root = None;
     let mut dispatch = None;
     let mut seq = 0;
     let mut previous = [0; 32];
@@ -1024,10 +1049,20 @@ fn replay_with(
     let mut first_revision = None;
     while !data.is_empty() && seq < 192 {
         seq += 1;
-        let frame = decode_frame(data, seq, &previous)?;
+        let frame = match decode_frame(data, seq, &previous) {
+            Ok(frame) => frame,
+            Err(_) if seq > 1 && watermark::truncated(data, seq, &previous) => {
+                return Ok(Replay::Prefix {
+                    pending,
+                    torn: true,
+                });
+            }
+            Err(e) => return Err(e),
+        };
         let record: Record = serde_json::from_slice(frame.body).map_err(|_| damaged())?;
         previous = chain(&data[..frame.end]);
         data = &data[frame.end..];
+        visit(&record);
         if let Some(mut released) = delivered.take() {
             if let Record::Withheld {
                 elapsed_us,
@@ -1039,18 +1074,19 @@ fn replay_with(
             {
                 add_issues(&mut released, elapsed_us, issues)?;
                 if hash_json("bolt.withheld/1", &released) == digest {
-                    return Ok((released, dispatch));
+                    return Ok(Replay::Complete(Box::new(released), dispatch));
                 }
             }
             return Err(damaged());
         }
-        visit(&record);
         match record {
             Record::Start {
                 task: name,
+                guard,
                 binding: key,
                 base,
             } if seq == 1 && task == name && valid_hex(&key, 64) && valid_hex(&base, 64) => {
+                managed_root = guard;
                 revisions.insert(base.clone());
                 binding = Some(key);
                 current = base;
@@ -1143,6 +1179,7 @@ fn replay_with(
             }
             Record::Prepared { receipt: r }
                 if prepared.is_none()
+                    && managed_root == watermark::ManagedRoot::from_receipt(&r)
                     && r.pending == pending
                     && (pending.is_none() || r.status == Status::Unresolved)
                     && guest_attempts.values().map(Vec::len).sum::<usize>()
@@ -1227,17 +1264,19 @@ fn replay_with(
                     return Err(damaged());
                 }
                 if data.is_empty() {
-                    return Ok((r, dispatch));
+                    return Ok(Replay::Complete(Box::new(r), dispatch));
                 }
                 delivered = Some(r);
             }
             _ => return Err(damaged()),
         }
     }
-    Err(if let Some(effect) = pending {
-        Problem::recovery(format!("Unconfirmed effect {effect}. No automatic retry."))
-    } else {
-        damaged()
+    if seq == 0 || !data.is_empty() {
+        return Err(damaged());
+    }
+    Ok(Replay::Prefix {
+        pending,
+        torn: false,
     })
 }
 

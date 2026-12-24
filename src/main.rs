@@ -240,6 +240,13 @@ enum Command {
         #[arg(long, requires = "record")]
         review_ms: Option<u64>,
     },
+    /// Read intact control records without restoring grants or retrying work.
+    Recover {
+        id: String,
+        /// Omit events through this durable journal sequence.
+        #[arg(long,default_value_t=0,value_parser=clap::value_parser!(u32).range(0..=192))]
+        after: u32,
+    },
     /// Inspect a lost guest creation acknowledgement. Never retries a check or contacts Codex.
     Reconcile {
         id: String,
@@ -409,6 +416,10 @@ fn dispatch(
             revision,
             review_ms,
         } => review(ui, &id, state, false, record, revision, review_ms),
+        Command::Recover { id, after } => {
+            ui.bind(&id);
+            store::Store::open(state, None, false)?.recover(&id, after, clock, ui)
+        }
         Command::Reconcile {
             id,
             remove_unstarted,

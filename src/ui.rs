@@ -701,12 +701,16 @@ impl Ui {
         msg
     }
     pub fn answer(&mut self, text: &str, value: Value) -> Result<Status> {
+        self.report(Status::Answered, text, value)
+    }
+
+    pub fn report(&mut self, status: Status, text: &str, value: Value) -> Result<Status> {
         self.event(
             "terminal",
-            json!({"status":"answered","exit":0,"result":value}),
+            json!({"status":status,"exit":status.code(),"result":value}),
             &printable(text),
         )?;
-        Ok(Status::Answered)
+        Ok(status)
     }
     pub fn fail(&mut self, p: &Problem) -> Status {
         let text = format!(

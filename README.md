@@ -117,6 +117,8 @@ Use `bh explain TASK_ID --json` to inspect the recorded dependency chain. `criti
 
 `bh revisions TASK_ID` lists retained patches. Inspect an earlier diff with `bh revisions TASK_ID --at r1`. Use `--fork TASK_ID --at r1` with a new fix or run to branch at that patch. A fork requires a fresh decision even if the seed passes its old checks. An ordinary `--from` continuation can finish mechanically when the supplied contract settles the original task.
 
+Inspect an interrupted task with `bh recover TASK_ID`. It replays control records locally, without executing actions. Use `--after N` with the returned `through` number for the next 32 records. The journal sequence differs from the JSON stream sequence. Each page reports the last intact revision and outstanding effect even when the associated event is outside the page. Incomplete, truncated or corrupt state and unconfirmed effects return exit 6. A successful historical lookup establishes no current verification. Retain the original state for reconciliation. A disappeared writer can still have spent money.
+
 In chat, use `/history [ID]`, `/resume ID`, `/fork ID` or `/rewind ID r1`. After selection, `/view` and `/find` read that private revision. `/fix` creates a new child under a fresh budget. `/ask` still investigates the working selection. Use `/base` to return to the working view. Repeat the original permissions and checks. No old approval or handle is restored. An unresolved effect or a damaged journal blocks reuse.
 
 ### Check an existing diff without a model
