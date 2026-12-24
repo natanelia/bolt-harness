@@ -90,6 +90,13 @@ fn ordinary(m: &Metadata) -> bool {
     m.is_file() && !m.is_symlink()
 }
 
+/// Use metadata from cap-std directory operations or an open file. On
+/// Windows the identity and link fields require the handle-backed form.
+/// Apply this rule to the final name check as well as the opened handle.
+pub(crate) fn regular_leaf(meta: &Metadata, limit: usize) -> bool {
+    ordinary(meta) && meta.nlink() == 1 && meta.len() <= limit as u64 && mode(meta) & 0o7000 == 0
+}
+
 /// An operator selects a root. Parent aliases (e.g. /var on macOS) are
 /// resolved outside it. Never follow links at or below the selected root.
 pub fn root(path: &Path) -> Result<(PathBuf, Dir)> {
@@ -165,11 +172,7 @@ pub(crate) fn checked_leaf(
     let actual = file
         .metadata()
         .map_err(|e| Problem::io("Cannot identify the selected file", e))?;
-    if !ordinary(&actual)
-        || actual.nlink() != 1
-        || actual.len() > limit as u64
-        || mode(&actual) & 0o7000 != 0
-    {
+    if !regular_leaf(&actual, limit) {
         return Err(Problem::blocked(
             "Special modes, hard links, oversized files and non-regular files are excluded.",
         ));
@@ -246,9 +249,7 @@ pub fn with_written<T>(
     let unavailable = || Problem::recovery("Cannot validate the new journal.");
     let meta = file.metadata().map_err(|_| unavailable())?;
     if meta.len() != written as u64
-        || meta.nlink() != 1
-        || !ordinary(&meta)
-        || mode(&meta) & 0o7000 != 0
+        || !regular_leaf(&meta, written)
         || stamp(&meta)? != bound_leaf(dir, name, written)?
     {
         return Err(unavailable());
@@ -273,7 +274,7 @@ fn bound_leaf(dir: &Dir, name: &str, limit: usize) -> Result<Stamp> {
         let meta = dir
             .symlink_metadata(name)
             .map_err(|e| Problem::io("Cannot confirm the selected file", e))?;
-        if !ordinary(&meta) || meta.len() > limit as u64 {
+        if !regular_leaf(&meta, limit) {
             return Err(Problem::stale("The file changed during reading."));
         }
         stamp(&meta)
@@ -857,6 +858,25 @@ impl Scope {
     pub fn paths(&self) -> Vec<serde_json::Value> {
         self.entries.iter().map(|(p,e)|serde_json::json!({"path":p,"editable":e.writable,"bytes":e.manifest.bytes,"create":!e.manifest.present})).collect()
     }
+}
+
+#[test]
+fn selected_name_and_handle_have_the_same_identity_on_every_host() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (_, dir) = root(tmp.path()).unwrap();
+    let path = tmp.path().join("source.py");
+    fs::write(&path, b"pass").unwrap();
+    let (pin, opened) = checked_leaf(&dir, "source.py", 4).unwrap();
+    let named = dir.symlink_metadata("source.py").unwrap();
+    assert!(regular_leaf(&named, 4));
+    assert!(!regular_leaf(&named, 3));
+    assert_eq!(identity(&named), identity(&opened));
+    assert_eq!(named.nlink(), opened.nlink());
+    fs::rename(&path, tmp.path().join("saved.py")).unwrap();
+    fs::write(&path, b"pass").unwrap();
+    let second = dir.symlink_metadata("source.py").unwrap();
+    assert_ne!(identity(&second), identity(&opened));
+    assert_eq!(identity(&pin.metadata().unwrap()), identity(&opened));
 }
 
 #[cfg(all(test, unix))]

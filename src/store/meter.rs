@@ -3,6 +3,7 @@
 //! rate card nor a local estimate establishes a provider invoice ceiling.
 use super::*;
 use crate::provider::bedrock::{MAX_OUTPUT, Plan};
+use crate::source::regular_leaf;
 use cap_fs_ext::MetadataExt;
 use std::io::Seek;
 
@@ -250,7 +251,7 @@ impl Meter {
         #[cfg(unix)]
         cap_std::fs::OpenOptionsExt::custom_flags(&mut opts, libc::O_NONBLOCK | libc::O_NOCTTY);
         let (file, created) = match dir.symlink_metadata(&key) {
-            Ok(m) if m.is_file() && !m.is_symlink() && m.nlink() == 1 => {
+            Ok(m) if regular_leaf(&m, LIMIT) => {
                 (dir.open_with(&key, &opts).map_err(|_| damaged())?, false)
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -266,7 +267,7 @@ impl Meter {
         })?;
         let mut file = File::from_std(file);
         let meta = file.metadata().map_err(|_| damaged())?;
-        if !meta.is_file() || meta.nlink() != 1 || meta.len() > LIMIT as u64 {
+        if !regular_leaf(&meta, LIMIT) {
             return Err(damaged());
         }
         let state = if created {
@@ -333,8 +334,8 @@ impl Meter {
             .symlink_metadata(name(&self.rates.budget_id)?)
             .map_err(|_| damaged())?;
         let held = self.journal.file.metadata().map_err(|_| damaged())?;
-        if disk.is_symlink()
-            || disk.nlink() != 1
+        if !regular_leaf(&disk, LIMIT)
+            || !regular_leaf(&held, LIMIT)
             || disk.dev() != held.dev()
             || disk.ino() != held.ino()
             || disk.len() != self.journal.written as u64
@@ -436,6 +437,26 @@ mod tests {
             &tmp.path().join("project"),
         )
     }
+    #[cfg(unix)]
+    #[test]
+    fn changed_special_mode_stops_spending_and_reopen() {
+        use cap_std::fs::PermissionsExt;
+        let (tmp, db, rates) = setup();
+        let mut m = open(&tmp, &db, &rates).unwrap();
+        let key = name(&rates.budget_id).unwrap();
+        let original = db.dir.read(&key).unwrap();
+        let mut perms = m.journal.file.metadata().unwrap().permissions();
+        perms.set_mode(0o1600);
+        m.journal.file.set_permissions(perms).unwrap();
+        assert!(
+            m.reserve(&"a".repeat(32), &"2".repeat(32), &"3".repeat(64))
+                .is_err()
+        );
+        drop(m);
+        assert!(open(&tmp, &db, &rates).is_err());
+        assert_eq!(original, db.dir.read(&key).unwrap());
+    }
+
     #[test]
     fn lock_replay_and_exactly_once_settlement() {
         let (tmp, db, rates) = setup();

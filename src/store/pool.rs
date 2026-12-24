@@ -4,7 +4,7 @@
 use super::*;
 use crate::{
     runtime::{Admission, CLI_MIB, CONTROLLER_MIB, MARGIN_MIB, RESERVED_MIB, headroom_mib},
-    source::checked_leaf,
+    source::{checked_leaf, regular_leaf},
 };
 use cap_fs_ext::MetadataExt;
 use std::fs::{File as Lock, TryLockError};
@@ -164,12 +164,7 @@ fn inspect(pool: &Dir, clock: &Clock, a: &mut Admission) -> Result<()> {
                 // The previous controller exited or dropped its lease. Reclaim
                 // only this empty slot in the private scheduler namespace.
                 let live = pool.symlink_metadata(&name).map_err(|_| unavailable())?;
-                if !live.is_file()
-                    || live.dev() != meta.dev()
-                    || live.ino() != meta.ino()
-                    || live.nlink() != 1
-                    || live.len() != 0
-                {
+                if !regular_leaf(&live, 0) || live.dev() != meta.dev() || live.ino() != meta.ino() {
                     return Err(unavailable());
                 }
                 pool.remove_file(&name).map_err(|_| unavailable())?;

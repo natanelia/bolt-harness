@@ -266,7 +266,7 @@ impl Scan<'_> {
             let text = original.get(path).ok_or_else(stale_source)?;
             let meta = dir.symlink_metadata(name).map_err(|_| stale_source())?;
             if !entry.manifest.present
-                || !ordinary(&meta)
+                || !regular_leaf(&meta, FILE_CAP)
                 || identity(&meta) != entry.id
                 || mode(&meta) != entry.manifest.mode
                 || text.len() as u64 != meta.len()
