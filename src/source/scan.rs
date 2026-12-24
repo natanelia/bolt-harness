@@ -2,7 +2,6 @@
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
 mod pins;
-mod readers;
 use super::*;
 use crate::{
     edit::validate_literal,
@@ -13,7 +12,6 @@ use crate::{
 use clap::Args;
 use memchr::{memchr_iter, memmem::Finder};
 pub use pins::{Pin, Pins};
-use readers::{Body, Readers};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -36,9 +34,6 @@ pub struct Search {
     /// One approved code directory. Use . to select the project root.
     #[arg(long, required_unless_present = "read", conflicts_with = "read")]
     context: Option<String>,
-    /// Experimental parallel file reads for directory search. Includes the controller.
-    #[arg(long, requires = "context", conflicts_with = "read", value_parser = clap::value_parser!(u8).range(1..=i64::from(readers::MAX_WORKERS)))]
-    workers: Option<u8>,
     /// Search one exact regular source file.
     #[arg(long)]
     read: Option<String>,
@@ -243,7 +238,6 @@ impl Window {
 struct Scan<'a> {
     clock: &'a Clock,
     patterns: Vec<Pattern<'a>>,
-    readers: Option<Readers>,
     output: Option<Window>,
     buffer: Box<[u8]>,
     sealed: Option<(&'a Scope, &'a Original)>,
@@ -286,18 +280,10 @@ impl Scan<'_> {
             self.bytes += meta.len();
             return Ok(());
         }
-        let (file, meta) = checked_leaf(dir, name, MAX_FILE)?;
-        self.consume(dir, name, path, meta, Body::Stream(file))
-    }
-
-    fn consume(
-        &mut self,
-        dir: &Dir,
-        name: &str,
-        path: &str,
-        meta: Metadata,
-        body: Body<'_>,
-    ) -> Result<()> {
+        let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
+        if self.buffer.is_empty() {
+            self.buffer = vec![0; PAGE].into_boxed_slice();
+        }
         self.mark(b'f', path, &meta);
         self.bytes += meta.len();
         if self.bytes > MAX_TOTAL {
@@ -305,24 +291,6 @@ impl Scan<'_> {
         }
         self.files += 1;
         self.tree.update(meta.len().to_le_bytes());
-        let mut file = match body {
-            Body::Small(bytes) => {
-                self.tree.update(bytes);
-                if !self.verify {
-                    let text = source_text(bytes, true)?;
-                    disclosure::Screen::default().page(text, bytes.len())?;
-                    for pattern in &mut self.patterns {
-                        pattern.next = 0;
-                        pattern.scan(path, 0, 1, text, text.len());
-                    }
-                }
-                return Ok(());
-            }
-            Body::Stream(file) => file,
-        };
-        if self.buffer.is_empty() {
-            self.buffer = vec![0; PAGE].into_boxed_slice();
-        }
         checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
             let mut offset = 0;
             let mut retained = 0;
@@ -440,8 +408,6 @@ impl Scan<'_> {
             ));
         }
         children.sort_unstable();
-        let batch = self.readers.as_ref().map_or(0, Readers::batch);
-        let mut pending = Vec::new();
         for (name, is_dir) in children {
             let path = if prefix == "." {
                 name.clone()
@@ -449,9 +415,6 @@ impl Scan<'_> {
                 format!("{prefix}/{name}")
             };
             if is_dir {
-                if !pending.is_empty() {
-                    self.read_siblings(dir, std::mem::take(&mut pending))?;
-                }
                 valid_path(&format!("{path}/file.py"))?;
                 self.directory(&below(dir, &name)?, &path, remaining)?;
             } else {
@@ -459,18 +422,8 @@ impl Scan<'_> {
                 if !self.verify {
                     safe_text(&path)?;
                 }
-                if batch == 0 {
-                    self.file(dir, &name, &path)?;
-                } else {
-                    pending.push(path);
-                    if pending.len() == batch {
-                        self.read_siblings(dir, std::mem::take(&mut pending))?;
-                    }
-                }
+                self.file(dir, &name, &path)?;
             }
-        }
-        if !pending.is_empty() {
-            self.read_siblings(dir, pending)?;
         }
         Ok(())
     }
@@ -552,9 +505,6 @@ impl Scan<'_> {
             "view":"live, rechecked","files":self.files,"bytes":self.bytes,"omitted":self.omitted,
             "observed_us":observed,"recheck_us":self.clock.elapsed().saturating_sub(observed),
             "host_changes":false,"model_calls":0});
-        if let Some(readers) = &self.readers {
-            result["queued_file_reads"] = json!(readers.queued);
-        }
         let mut cursor = None;
         if let Some(window) = &self.output {
             let page = window.page(path, self.bytes as usize, &first)?;
@@ -622,7 +572,6 @@ fn scanner<'a>(
     Ok(Scan {
         clock,
         patterns,
-        readers: None,
         buffer: Box::default(),
         output,
         sealed: None,
@@ -642,16 +591,15 @@ impl Search {
             .context
             .or(self.read)
             .ok_or_else(|| Problem::blocked("Specify --context or --read."))?;
-        let mut scan = scanner(clock, &self.queries, None)?;
-        scan.readers = self.workers.filter(|count| *count > 1).map(Readers::new);
-        scan.run(
-            &self.base,
-            &path,
-            directory,
-            self.expected_revision.as_deref(),
-            ui,
-        )
-        .map(|answer| answer.status)
+        scanner(clock, &self.queries, None)?
+            .run(
+                &self.base,
+                &path,
+                directory,
+                self.expected_revision.as_deref(),
+                ui,
+            )
+            .map(|answer| answer.status)
     }
 }
 impl ReadPage {

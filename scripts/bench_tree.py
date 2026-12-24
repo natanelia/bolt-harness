@@ -234,7 +234,7 @@ def main():
     p.add_argument("binary", type=Path)
     p.add_argument("--control", type=Path)
     p.add_argument("--workers", type=int, action="append", choices=(2, 3, 4), default=[],
-                   help="Include an explicit parallel Bolt arm. Repeat for multiple counts.")
+                   help="Historical worker trials only (bd1046b, 37ac8d7). Repeat for multiple counts.")
     p.add_argument("--counters", action="store_true",
                    help="Only run Bolt arms with a small wait4 launcher. No Codex or raw rg.")
     p.add_argument("--codex", type=Path, help="Optional official CLI for a disposable app-server. No model calls.")
