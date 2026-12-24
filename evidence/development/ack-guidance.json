@@ -1,0 +1,248 @@
+{
+  "tla-ts": {
+    "models": {
+      "Acknowledgement": {
+        "config": "55c72f8c4e3bf0a6aa2a5254e2120812f5343fd227d144629d1578876580aea1",
+        "counterexamples": {
+          "dispatch_denied": {
+            "steps": 7,
+            "violated": "Dispatch"
+          },
+          "dispatch_incomplete": {
+            "steps": 7,
+            "violated": "Dispatch"
+          },
+          "no_usage": {
+            "steps": 6,
+            "violated": "Usage"
+          },
+          "orphan": {
+            "steps": 6,
+            "violated": "ItemOrder"
+          },
+          "premature_action": {
+            "steps": 3,
+            "violated": "Held"
+          },
+          "release_tail": {
+            "steps": 6,
+            "violated": "TailRequired"
+          },
+          "signal": {
+            "steps": 6,
+            "violated": "ExitAgreement"
+          }
+        },
+        "depth": 7,
+        "generated": 967,
+        "model": "665ab019c9368b271500dfa17bd051fd8a328f6e26076876f8c337d831129e53",
+        "states": 681,
+        "witnesses": {
+          "BadIdentity": {
+            "steps": 6,
+            "violated": "UnreachableBadIdentity"
+          },
+          "ChargeWithoutAction": {
+            "steps": 7,
+            "violated": "UnreachableChargeWithoutAction"
+          },
+          "FailureTail": {
+            "steps": 6,
+            "violated": "UnreachableFailureTail"
+          },
+          "Refusal": {
+            "steps": 6,
+            "violated": "UnreachableRefusal"
+          },
+          "Released": {
+            "steps": 7,
+            "violated": "UnreachableReleased"
+          }
+        }
+      },
+      "Guidance": {
+        "config": "53169f4557432c39c56b8df1432b22056ce986ae0999394a3a5c02b205774263",
+        "counterexamples": {
+          "displace_evidence": {
+            "steps": 4,
+            "violated": "Fit"
+          },
+          "force_hint": {
+            "steps": 4,
+            "violated": "Optional"
+          },
+          "ignore_revocation": {
+            "steps": 3,
+            "violated": "NoMoreCalls"
+          },
+          "ignore_stall": {
+            "steps": 6,
+            "violated": "NoMoreCalls"
+          },
+          "one_extra": {
+            "steps": 9,
+            "violated": "NoMoreCalls"
+          },
+          "repeat_after_success": {
+            "steps": 3,
+            "violated": "NoMoreCalls"
+          },
+          "repeat_hint": {
+            "steps": 10,
+            "violated": "Once"
+          },
+          "stale_hint": {
+            "steps": 4,
+            "violated": "NextOnly"
+          }
+        },
+        "depth": 10,
+        "generated": 447,
+        "model": "924135abce9dc48d31d13347d38db7e73308f1273a2fcf470853f25eba3f208e",
+        "states": 273,
+        "witnesses": {
+          "HeldForCapacity": {
+            "steps": 6,
+            "violated": "UnreachableHeldForCapacity"
+          },
+          "Included": {
+            "steps": 6,
+            "violated": "UnreachableIncluded"
+          },
+          "Revoked": {
+            "steps": 6,
+            "violated": "UnreachableRevoked"
+          },
+          "Stalled": {
+            "steps": 6,
+            "violated": "UnreachableStalled"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "Acknowledgement": {
+        "config": "55c72f8c4e3bf0a6aa2a5254e2120812f5343fd227d144629d1578876580aea1",
+        "counterexamples": {
+          "dispatch_denied": {
+            "steps": 7,
+            "violated": "Dispatch"
+          },
+          "dispatch_incomplete": {
+            "steps": 7,
+            "violated": "Dispatch"
+          },
+          "no_usage": {
+            "steps": 6,
+            "violated": "Usage"
+          },
+          "orphan": {
+            "steps": 6,
+            "violated": "ItemOrder"
+          },
+          "premature_action": {
+            "steps": 3,
+            "violated": "Held"
+          },
+          "release_tail": {
+            "steps": 6,
+            "violated": "TailRequired"
+          },
+          "signal": {
+            "steps": 6,
+            "violated": "ExitAgreement"
+          }
+        },
+        "depth": 7,
+        "generated": 967,
+        "model": "665ab019c9368b271500dfa17bd051fd8a328f6e26076876f8c337d831129e53",
+        "states": 681,
+        "witnesses": {
+          "BadIdentity": {
+            "steps": 6,
+            "violated": "UnreachableBadIdentity"
+          },
+          "ChargeWithoutAction": {
+            "steps": 7,
+            "violated": "UnreachableChargeWithoutAction"
+          },
+          "FailureTail": {
+            "steps": 6,
+            "violated": "UnreachableFailureTail"
+          },
+          "Refusal": {
+            "steps": 6,
+            "violated": "UnreachableRefusal"
+          },
+          "Released": {
+            "steps": 7,
+            "violated": "UnreachableReleased"
+          }
+        }
+      },
+      "Guidance": {
+        "config": "53169f4557432c39c56b8df1432b22056ce986ae0999394a3a5c02b205774263",
+        "counterexamples": {
+          "displace_evidence": {
+            "steps": 4,
+            "violated": "Fit"
+          },
+          "force_hint": {
+            "steps": 4,
+            "violated": "Optional"
+          },
+          "ignore_revocation": {
+            "steps": 3,
+            "violated": "NoMoreCalls"
+          },
+          "ignore_stall": {
+            "steps": 6,
+            "violated": "NoMoreCalls"
+          },
+          "one_extra": {
+            "steps": 9,
+            "violated": "NoMoreCalls"
+          },
+          "repeat_after_success": {
+            "steps": 3,
+            "violated": "NoMoreCalls"
+          },
+          "repeat_hint": {
+            "steps": 10,
+            "violated": "Once"
+          },
+          "stale_hint": {
+            "steps": 4,
+            "violated": "NextOnly"
+          }
+        },
+        "depth": 10,
+        "generated": 447,
+        "model": "924135abce9dc48d31d13347d38db7e73308f1273a2fcf470853f25eba3f208e",
+        "states": 273,
+        "witnesses": {
+          "HeldForCapacity": {
+            "steps": 6,
+            "violated": "UnreachableHeldForCapacity"
+          },
+          "Included": {
+            "steps": 6,
+            "violated": "UnreachableIncluded"
+          },
+          "Revoked": {
+            "steps": 6,
+            "violated": "UnreachableRevoked"
+          },
+          "Stalled": {
+            "steps": 6,
+            "violated": "UnreachableStalled"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

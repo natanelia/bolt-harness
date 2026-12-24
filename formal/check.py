@@ -20,11 +20,31 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
             "Direct": (196, 111, 9), "Quota": (83, 66, 17),
             "ReviewGate": (82, 46, 7), "Retention": (403, 213, 6),
-            "Launcher": (212, 128, 12)}
+            "Launcher": (212, 128, 12), "Acknowledgement": (967, 681, 7),
+            "Guidance": (447, 273, 10)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Acknowledgement": {
+        "release_tail": (r"known == a.eof /\ (confirmed", r"known == TRUE /\ (confirmed", "TailRequired"),
+        "orphan": ('{"direct","update"} /\\ a.ack', '{"direct","update","orphan"} /\\ a.ack', "ItemOrder"),
+        "signal": ('confirmed == Complete /\\ a.code = "zero"', 'confirmed == Complete /\\ a.code # "nonzero"', "ExitAgreement"),
+        "no_usage": ('!.accounted = known /\\ confirmed', '!.accounted = FALSE', "Usage"),
+        "dispatch_denied": ('!.action = valid /\\ allowed', '!.action = valid', "Dispatch"),
+        "dispatch_incomplete": ('!.action = valid /\\ allowed', '!.action = allowed', "Dispatch"),
+        "premature_action": ('!.ack = kind,', '!.ack = kind, !.action = TRUE,', "Held"),
+    },
+    "Guidance": {
+        "force_hint": ('spare /\\ h.mode = "guided"', 'spare', "Optional"),
+        "displace_evidence": ('spare /\\ h.mode = "guided"', 'h.mode = "guided"', "Fit"),
+        "repeat_hint": ('repeat /\\ ~h.triggered', 'repeat', "Once"),
+        "stale_hint": ('!.original = h.attempts', '!.original = 0', "NextOnly"),
+        "repeat_after_success": ('stop == closed \\/ revoked', 'stop == revoked', "NoMoreCalls"),
+        "ignore_revocation": ('stop == closed \\/ revoked', 'stop == closed', "NoMoreCalls"),
+        "ignore_stall": ('stalled = 2 \\/ h.attempts', 'stalled = 3 \\/ h.attempts', "NoMoreCalls"),
+        "one_extra": ('h.attempts = 4', 'h.attempts = 5', "NoMoreCalls"),
+    },
     "Launcher": {
         "no_log": ("!.recorded = @ + 1", "!.recorded = @", "Recorded"),
         "stale_policy": ('Current(c) == c = "same"', r'Current(c) == c \in {"same","revoked"}', "Authority"),
@@ -168,6 +188,19 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Acknowledgement": {
+        "Released": r'a.pc = "done" /\ a.action /\ a.accounted',
+        "ChargeWithoutAction": r'a.pc = "done" /\ a.accounted /\ ~a.valid /\ ~a.action',
+        "Refusal": r'a.pc = "done" /\ ~a.pending /\ a.ack = "failed"',
+        "FailureTail": r'a.pc = "done" /\ a.pending /\ a.ack = "failed" /\ ~a.eof',
+        "BadIdentity": r'a.pc = "done" /\ a.items = "wrongType" /\ a.pending',
+    },
+    "Guidance": {
+        "Included": r'h.pc = "done" /\ h.used = 1 /\ h.closed',
+        "HeldForCapacity": r'h.mode = "guided" /\ ~h.room /\ h.triggered /\ h.closed',
+        "Stalled": r'h.pc = "done" /\ h.stalled = 2 /\ h.attempts = 2',
+        "Revoked": r'h.pc = "done" /\ h.used = 1 /\ h.revoked',
+    },
     "Launcher": {
         "CleanGroup": r'l.pc = "done" /\ l.accepted',
         "Interrupted": r'l.uncertain /\ l.attempts = 1 /\ l.pending',
