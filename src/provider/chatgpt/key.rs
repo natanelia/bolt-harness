@@ -180,6 +180,9 @@ fn hidden(clock: &Clock, message: &str) -> Result<Zeroizing<String>> {
 }
 
 fn prompt(clock: &Clock, host: &str, create: bool) -> Result<Key> {
+    let _lease = crate::chat::terminal::INPUT
+        .lock()
+        .map_err(|_| bad_input())?;
     if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
         return Err(Problem::blocked(
             "Unlock this Bolt profile from an interactive terminal. No passphrase is read from files, flags or the environment.",

@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Drive the real Bolt terminal with synthetic files and no model credentials."""
+import argparse
+import contextlib
+import json
+import os
+from pathlib import Path
+import pty
+import select
+import subprocess
+import tempfile
+import termios
+import time
+
+PROMPT = b"\x1b[?2004hask "
+PLAIN = b"ask> "
+
+
+def receive(fd, marker, timeout=5):
+    deadline = time.monotonic() + timeout
+    data = bytearray()
+    while marker not in data:
+        delay = deadline - time.monotonic()
+        if delay <= 0 or not select.select([fd], [], [], delay)[0]:
+            raise TimeoutError((marker, data[-512:]))
+        chunk = os.read(fd, 8192)
+        if not chunk or len(data) > 512 * 1024:
+            raise ValueError("Unexpected terminal output")
+        data.extend(chunk)
+    return bytes(data)
+
+
+@contextlib.contextmanager
+def terminal(exe, root, args, **extra):
+    master, slave = pty.openpty()
+    termios.tcsetwinsize(slave, (24, 90))
+    original = termios.tcgetattr(slave)
+    env = dict(HOME=str(root), TERM="xterm-256color", PATH="", LANG="C.UTF-8", **extra)
+    start = time.monotonic_ns()
+    with subprocess.Popen([exe, *args], cwd=root/"project", env=env, stdin=slave,
+                          stdout=slave, stderr=slave) as child:
+        try:
+            yield child, master, start
+            assert child.wait(timeout=5) == 0
+            assert termios.tcgetattr(slave) == original, "terminal settings leaked"
+        finally:
+            if child.poll() is None:
+                child.kill()
+            os.close(master)
+            os.close(slave)
+
+
+def exercise(exe, root):
+    with terminal(exe, root, []) as (_, fd, _):
+        greeting = receive(fd, PROMPT)
+        assert b"No files selected" in greeting and b"\x1b[?1049h" not in greeting
+        for command, result in [
+            (b"/read sample.py", b"sample.py"),
+            (b"/view sample.py", b"def fee"),
+            (b"/find fee", b"sample.py:1"),
+            (b"/find no-hit", b"0 matches"),
+            (b"/file ../no", b"path"),
+            (b"/help-level guided", b"guided"),
+            (b"/tasks", b"No private tasks"),
+        ]:
+            os.write(fd, command + b"\r")
+            data = receive(fd, PROMPT)
+            assert result.lower() in data.lower(), data
+        os.write(fd, b"\x1b[200~/exit\rnot submitted\x1b[201~")
+        receive(fd, b"not submitted")
+        os.write(fd, b"\x15/find feX\x7fe\r")
+        assert b"sample.py:1" in receive(fd, PROMPT)
+        termios.tcsetwinsize(fd, (12, 42))
+        os.write(fd, b"Why fee?\nMore info\r")
+        data = receive(fd, PROMPT)
+        assert b"bh login" in data, data
+        if b"More info" not in data.split(PROMPT)[-1]:
+            receive(fd, b"More info")
+        os.write(fd, b"\x03")
+        receive(fd, PROMPT)
+        os.write(fd, b"/forget\r")
+        receive(fd, PROMPT)
+        os.write(fd, b"/exit\r")
+    with terminal(exe, root, ["chat","--read","sample.py","-p"]) as (_, fd, _):
+        assert b"\x1b" not in receive(fd, PLAIN)
+        os.write(fd, b"/find fee\r")
+        data = receive(fd, PLAIN)
+        assert b"sample.py:1" in data and b"\x1b" not in data
+        os.write(fd,b"/exit\r")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("binary",type=Path)
+    p.add_argument("--samples",type=int,default=0)
+    p.add_argument("--out",type=Path)
+    args = p.parse_args()
+    exe = args.binary.resolve(strict=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        project = root/"project"
+        project.mkdir()
+        source = project/"sample.py"
+        body = "def fee():\n    return 42\n"
+        source.write_text(body)
+        exercise(exe, root)
+        assert source.read_text()==body
+        print("Terminal checks passed")
+        if args.samples:
+            samples=[]
+            for _ in range(args.samples):
+                with terminal(exe,root,[]) as (_,fd,start):
+                    receive(fd,PROMPT)
+                    ready=time.monotonic_ns()
+                    os.write(fd,b"Q")
+                    receive(fd,b"Q")
+                    echo=time.monotonic_ns()
+                    os.write(fd,b"\x15/exit\r")
+                    samples.append(dict(ready_us=(ready-start)//1000,echo_us=(echo-ready)//1000))
+            for metric in ("ready_us","echo_us"):
+                values=sorted(s[metric] for s in samples)
+                print(metric,"p50",values[(len(values)-1)//2],"p95",values[(95*len(values)-1)//100])
+            if args.out:
+                with args.out.open("x") as f:
+                    json.dump(dict(condition="pseudo-terminal idle, fresh process, warm cache",samples=samples),f)
+
+if __name__=="__main__":
+    main()
+

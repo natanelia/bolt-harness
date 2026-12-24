@@ -1,7 +1,7 @@
 //! Local MCP transport. One user-selected scope, one agent, one outstanding
 //! decision. No MCP arguments can select a root, a runner, a provider or a grant.
 use crate::{
-    Clock, Limits, Result, Selection, Task, Ui, agent,
+    Clock, Limits, Result, Selection, Setup, Ui, agent,
     provider::{self, Route},
     sink::Sink,
 };
@@ -102,8 +102,7 @@ impl Worker {
         } else {
             "fix"
         };
-        let task = Task {
-            goal: start.goal,
+        let task = Setup {
             focus: start.focus,
             scope: selection,
             provider: Route::Session,
@@ -118,7 +117,12 @@ impl Worker {
             .spawn(move || {
                 let clock = Clock::new(limits, kill);
                 let mut ui = Ui::connected(tx, rx, notify);
-                if let Err(p) = agent::run(task.request(mode), state.as_deref(), &clock, &mut ui) {
+                if let Err(p) = agent::run(
+                    task.request(mode, start.goal),
+                    state.as_deref(),
+                    &clock,
+                    &mut ui,
+                ) {
                     ui.fail(&p);
                 }
             })?;

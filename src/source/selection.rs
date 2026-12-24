@@ -2,7 +2,7 @@
 //! named source trees. No ignore files, build configs or hooks are evaluated.
 use super::*;
 
-#[derive(clap::Args, Default)]
+#[derive(clap::Args, Default, Clone)]
 pub struct Approval {
     /// Approve a named source for inspection and private edits. Repeat as needed.
     #[arg(long = "file", visible_alias = "include", value_name = "PATH")]
@@ -21,6 +21,40 @@ pub struct Approval {
     create: Vec<String>,
 }
 impl Approval {
+    pub fn summary(&self) -> Vec<(&'static str, &str)> {
+        [
+            ("edit", &self.files),
+            ("read", &self.read),
+            ("edit tree", &self.scopes),
+            ("read tree", &self.contexts),
+            ("create", &self.create),
+        ]
+        .into_iter()
+        .flat_map(|(kind, paths)| paths.iter().map(move |p| (kind, p.as_str())))
+        .collect()
+    }
+    pub fn add(&mut self, kind: &str, path: &str) -> Result<()> {
+        if self.summary().len() >= 64 {
+            return Err(Problem::blocked(
+                "Choose at most 64 grants. Use /clear to start again.",
+            ));
+        }
+        if !matches!((kind, path), ("context" | "scope", ".")) {
+            valid_path(path)?;
+        }
+        let paths = match kind {
+            "read" => &mut self.read,
+            "file" => &mut self.files,
+            "context" => &mut self.contexts,
+            "scope" => &mut self.scopes,
+            "create" => &mut self.create,
+            _ => return Err(Problem::blocked("Unknown grant.")),
+        };
+        if !paths.iter().any(|v| v == path) {
+            paths.push(path.to_owned());
+        }
+        Ok(())
+    }
     pub fn pin_test(&mut self, path: &str) -> Result<()> {
         if self
             .files

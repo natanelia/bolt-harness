@@ -1,0 +1,397 @@
+//! One bounded command at a time, with the same grants and verifier as the CLI.
+//! No shell or argument-string re-parsing. A prompt is never an approval.
+mod editor;
+pub(crate) mod terminal;
+use crate::{
+    Command, Setup, dispatch,
+    edit::Workspace,
+    problem::{Problem, Result, Status, short},
+    provider::Route,
+    runtime::{Clock, Limits},
+    source::{self, Scope},
+    ui::{Ui, printable},
+};
+use editor::{Editor, Input};
+use std::{
+    io::{self, IsTerminal, Write},
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+const GUIDE: &str =
+    "  /read PATH    approve one file for reading     /file PATH    allow private editing
+  /context DIR  approve a read-only code tree    /scope DIR    allow private edits
+  /create PATH  allow one new private file       /focus PATH   opening excerpt
+  /clear        clear the selection              /show         preview permissions
+  /find TEXT    local literal search             /view PATH    local excerpt
+  /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
+  /tasks        recent tasks                     /review [ID]  inspect results and diff
+  /why [ID]     trace and timing                 /stop         cancel active work
+  /help-level auto|minimal|guided                /forget       drop local prompt history
+  /edit         recall previous input            /exit         leave Bolt";
+
+struct Session {
+    setup: Setup,
+    state: Option<PathBuf>,
+    limits: Limits,
+    plain: bool,
+    help: &'static str,
+    last: Option<String>,
+}
+enum Action {
+    Done,
+    Command(Box<Command>),
+    Search(String, bool),
+}
+fn split(line: &str) -> (&str, &str) {
+    let line = line.trim();
+    if !line.starts_with('/') {
+        return ("ask", line);
+    }
+    let (verb, rest) = line[1..]
+        .split_once(char::is_whitespace)
+        .unwrap_or((&line[1..], ""));
+    (verb, rest.trim())
+}
+
+impl Session {
+    fn show(&self) {
+        let setup = &self.setup;
+        let grants = setup.scope.grant.summary();
+        let base = printable(&setup.scope.base.to_string_lossy());
+        println!(
+            "  Root       {base}\n  Provider   {}  ·  {}  ·  {}\n  Per task   {} s  ·  {} MiB  ·  {} decisions  ·  {} edits",
+            setup.provider.name(),
+            printable(setup.model.as_deref().unwrap_or("default")),
+            if setup.allow_metered {
+                "metered AWS charges · no dollar ceiling"
+            } else {
+                "account quota may apply"
+            },
+            self.limits.seconds,
+            self.limits.memory_mib,
+            self.limits.max_model_calls,
+            self.limits.max_changes
+        );
+        for (mode, p) in grants.iter().take(12) {
+            println!("  {mode:<10} {}", printable(p));
+        }
+        if grants.len() > 12 {
+            println!("  … and {} more grants", grants.len() - 12);
+        }
+        if grants.is_empty() {
+            println!("  No files selected. Start with /read PATH or /context DIR.");
+        }
+        if let Some(file) = &setup.focus {
+            println!("  Focus      {}", printable(file));
+        }
+        if let Some(file) = &setup.scope.test {
+            println!("  Test       {}", printable(file));
+        }
+        if let Some(file) = &setup.scope.contract {
+            println!("  Contract   {}", printable(&file.to_string_lossy()));
+        }
+        if let Some(task) = &setup.scope.from {
+            println!("  Continue   {}", printable(task));
+        }
+    }
+    fn select_id(&self, id: &str) -> Result<String> {
+        let id = if id.is_empty() {
+            self.last.as_deref().unwrap_or("")
+        } else {
+            id
+        };
+        if !crate::problem::valid_hex(id, 32) {
+            return Err(Problem::blocked("Select a full task ID from /tasks."));
+        }
+        Ok(id.into())
+    }
+    fn parse(&mut self, op: &str, arg: &str) -> Result<Action> {
+        let mut setup = self.setup.clone();
+        let command = match op {
+            "help" => {
+                println!("{GUIDE}");
+                return Ok(Action::Done);
+            }
+            "show" => {
+                self.show();
+                return Ok(Action::Done);
+            }
+            "help-level" => {
+                self.help = match arg {
+                    "guided" => "guided",
+                    "auto" => "auto",
+                    "minimal" => "minimal",
+                    _ => return Err(Problem::blocked("Use /help-level auto, minimal or guided.")),
+                };
+                println!("  Help · {} · local only", self.help);
+                return Ok(Action::Done);
+            }
+            "stop" => {
+                println!("  No active task.");
+                return Ok(Action::Done);
+            }
+            "clear" if arg.is_empty() => {
+                self.setup.scope.grant = Default::default();
+                self.setup.focus = None;
+                self.setup.scope.from = None;
+                println!("  Source selection cleared.");
+                return Ok(Action::Done);
+            }
+            "read" | "file" | "context" | "scope" | "create" => {
+                self.setup.scope.grant.add(op, arg)?;
+                self.show();
+                return Ok(Action::Done);
+            }
+            "focus" => {
+                if !arg.is_empty() {
+                    source::valid_path(arg)?;
+                }
+                self.setup.focus = (!arg.is_empty()).then(|| arg.into());
+                self.show();
+                return Ok(Action::Done);
+            }
+            "find" | "view" if !arg.is_empty() => {
+                return Ok(Action::Search(arg.into(), op == "find"));
+            }
+            "tasks" => Command::Tasks { limit: 10 },
+            "doctor" => Command::Doctor { live: false },
+            "review" => Command::Review {
+                id: self.select_id(arg)?,
+                record: None,
+                revision: None,
+                review_ms: None,
+            },
+            "why" | "explain" => Command::Explain {
+                id: self.select_id(arg)?,
+            },
+            "ask" | "fix" if !arg.is_empty() => {
+                if setup.scope.grant.summary().is_empty() {
+                    return Err(Problem::blocked(
+                        "Select project files first. Use /read PATH or /file PATH.",
+                    ));
+                }
+                if op == "ask" {
+                    setup.scope.test = None;
+                    setup.scope.contract = None;
+                    setup.scope.from = None;
+                    Command::Ask(crate::Task {
+                        goal: arg.to_owned(),
+                        setup,
+                    })
+                } else {
+                    Command::Fix(crate::Task {
+                        goal: arg.to_owned(),
+                        setup,
+                    })
+                }
+            }
+            _ => {
+                return Err(Problem::blocked(
+                    "Unknown command or missing argument. Use /help.",
+                ));
+            }
+        };
+        Ok(Action::Command(Box::new(command)))
+    }
+    fn lookup(&self, arg: &str, find: bool, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+        clock.admit_controller(false)?;
+        let mut grant = self.setup.scope.grant.clone();
+        grant.restrict();
+        let (scope, base) = Scope::seal(&self.setup.scope.base, &grant)?;
+        let scope = Arc::new(scope);
+        let mut workspace = Workspace::new(scope.clone(), base);
+        let value = if find {
+            workspace.search("", arg, false)?
+        } else {
+            workspace.inspect(arg, 1, 0, "")?
+        };
+        scope.guard(&workspace.original)?;
+        clock.guard()?;
+        let mut text = format!(
+            "  Local  ·  {}  ·  {} selected files",
+            short(&scope.revision),
+            scope.entries.len()
+        );
+        if find {
+            text.push_str(&format!("  ·  {} matches", value["matches"]));
+            for hit in value["hits"].as_array().unwrap() {
+                text.push_str(&format!(
+                    "\n  {}:{}  {}",
+                    hit["path"].as_str().unwrap_or(""),
+                    hit["line"],
+                    hit["excerpt"].as_str().unwrap_or("")
+                ));
+            }
+            if value["truncated"] == true {
+                text.push_str("\n  Showing first 24 matches.");
+            }
+        } else {
+            text.push_str(&format!(
+                "\n  {arg}\n{}",
+                value["text"].as_str().unwrap_or("")
+            ));
+        }
+        ui.answer(&text, value)
+    }
+
+    fn perform(&mut self, action: Action, cancel: &Arc<AtomicBool>) -> Status {
+        let clock = Clock::new(self.limits.clone(), cancel.clone());
+        let done = AtomicBool::new(false);
+        let mut ui = Ui::new(false, self.plain);
+        let result = std::thread::scope(|scope| {
+            let watcher = scope.spawn(|| terminal::watch(cancel, &done));
+            struct Stop<'a>(&'a AtomicBool, std::thread::Thread);
+            impl Drop for Stop<'_> {
+                fn drop(&mut self) {
+                    self.0.store(true, Ordering::Release);
+                    self.1.unpark();
+                }
+            }
+            let _stop = Stop(&done, watcher.thread().clone());
+            match action {
+                Action::Search(arg, find) => self.lookup(&arg, find, &mut ui, &clock),
+                Action::Command(command) => {
+                    dispatch(*command, self.state.as_deref(), &mut ui, &clock)
+                }
+                Action::Done => unreachable!(),
+            }
+        });
+        if let Some(id) = ui.current_task() {
+            self.last = Some(id.to_owned());
+        }
+        result.unwrap_or_else(|p| ui.fail(&p))
+    }
+}
+
+pub fn run(
+    setup: Setup,
+    state: Option<PathBuf>,
+    limits: Limits,
+    cancel: Arc<AtomicBool>,
+    plain: bool,
+    json: bool,
+) -> Result<()> {
+    if json
+        || !io::stdin().is_terminal()
+        || !io::stdout().is_terminal()
+        || !io::stderr().is_terminal()
+    {
+        return Err(Problem::blocked(
+            "Chat requires an interactive terminal. Use bh run --json for automation.",
+        ));
+    }
+    if matches!(setup.provider, Route::Session) {
+        return Err(Problem::blocked(
+            "The attached session owns stdin. Use bh ask, fix or run --provider session.",
+        ));
+    }
+    let plain = plain || std::env::var("TERM").is_ok_and(|t| t == "dumb");
+    let mut session = Session {
+        setup,
+        state,
+        limits,
+        plain,
+        help: "auto",
+        last: None,
+    };
+    let mut editor = Editor::default();
+    #[cfg(unix)]
+    let terminating = {
+        let signal = Arc::new(AtomicBool::new(false));
+        signal_hook::flag::register(signal_hook::consts::SIGTERM, signal.clone())
+            .map_err(|e| Problem::io("Cannot watch terminal shutdown", e))?;
+        signal
+    };
+    let color = !plain && std::env::var_os("NO_COLOR").is_none();
+    let name = if color {
+        "\x1b[1;36mBolt\x1b[0m"
+    } else {
+        "Bolt"
+    };
+    println!(
+        "\n  {name}   {}   ·   private patches   ·   checkout untouched",
+        env!("CARGO_PKG_VERSION")
+    );
+    session.show();
+    println!("  /help  commands    /find  local search    /fix  private edit    /exit  quit");
+    if !plain {
+        println!("  Enter  submit      Ctrl+J  newline        Ctrl+U  clear         Ctrl+C  stop");
+    }
+    loop {
+        cancel.store(false, Ordering::Release);
+        #[cfg(unix)]
+        if terminating.load(Ordering::Acquire) {
+            return Err(Problem::new(Status::Cancelled, "Terminal closed."));
+        }
+        io::stdout()
+            .flush()
+            .map_err(|e| Problem::io("Terminal disconnected", e))?;
+        let line = match editor
+            .prompt("ask", plain, &cancel)
+            .map_err(|e| Problem::io("Cannot read interactive command", e))?
+        {
+            Input::Clear => {
+                println!("  Cleared.");
+                continue;
+            }
+            Input::Exit => break,
+            Input::Submit(line) => line,
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        if let Err(p) = source::safe_text(&line) {
+            println!("  {}", p.reason);
+            continue;
+        }
+        let (op, arg) = split(&line);
+        match op {
+            "exit" | "quit" if arg.is_empty() => break,
+            "forget" if arg.is_empty() => {
+                editor.forget();
+                session.last = None;
+                println!("  In-memory prompt history cleared. Task receipts are retained.");
+                continue;
+            }
+            "edit" if arg.is_empty() => {
+                editor.restore();
+                continue;
+            }
+            _ => {}
+        }
+        let action = match session.parse(op, arg) {
+            Ok(Action::Done) => continue,
+            Ok(action) => action,
+            Err(p) => {
+                println!("  {}", p.reason);
+                continue;
+            }
+        };
+        let goal = matches!(op, "ask" | "fix");
+        if goal {
+            if session.help == "guided" {
+                println!("  /stop or Ctrl+C cancels work. Use /review to inspect the result.");
+            }
+            editor.remember(line);
+        }
+        let outcome = session.perform(action, &cancel);
+        if goal && outcome.code() != 0 {
+            if session.help != "minimal" {
+                println!("  /why  evidence    /review  changes    Ctrl+U  clear draft");
+            }
+            if !plain {
+                editor.restore();
+            }
+        }
+        if outcome == Status::Unresolved {
+            return Err(Problem::recovery(
+                "Resolve the uncertain effect before starting more work. No retry.",
+            ));
+        }
+    }
+    Ok(())
+}

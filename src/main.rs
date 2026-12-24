@@ -1,5 +1,6 @@
 //! Bolt. The selected model proposes actions. The harness owns state, effects and acceptance.
 mod agent;
+mod chat;
 mod console;
 mod contract;
 mod edit;
@@ -33,7 +34,7 @@ use ui::Ui;
     version,
     about = "Bolt · coding agent with ChatGPT sign-in",
     long_about = "Sign in with ChatGPT using bh login. Run a coding task with a sealed source selection, bounded actions and a private diff. ChatGPT sign-in and model requests are direct. No API key or Codex CLI required. An existing client can use --provider session. The checkout stays untouched.",
-    after_help = "Examples\n  bh login\n  bh login status\n  bh models\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy\n  bh logout"
+    after_help = "Examples\n  bh chat --context src\n  bh login\n  bh login status\n  bh models\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy\n  bh logout"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -61,7 +62,7 @@ struct Cli {
     max_edits: u8,
 }
 
-#[derive(Args)]
+#[derive(Args, Clone)]
 struct Selection {
     /// Project root. Relative file paths are resolved beneath it.
     #[arg(long, default_value = ".")]
@@ -84,6 +85,11 @@ struct Task {
     /// The coding request in natural language.
     #[arg(value_name = "GOAL")]
     goal: String,
+    #[command(flatten)]
+    setup: Setup,
+}
+#[derive(Args, Clone)]
+struct Setup {
     /// Include the first 100 lines (up to 12 KiB) of an already approved file in the first decision.
     #[arg(long, value_name = "PATH")]
     focus: Option<String>,
@@ -110,9 +116,14 @@ struct Task {
 }
 impl Task {
     fn request(self, intent: &'static str) -> Request {
+        self.setup.request(intent, self.goal)
+    }
+}
+impl Setup {
+    fn request(self, intent: &'static str, goal: String) -> Request {
         Request {
             intent,
-            goal: self.goal,
+            goal,
             focus: self.focus,
             base: self.scope.base,
             grant: self.scope.grant,
@@ -138,6 +149,9 @@ enum Judgment {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Interactive terminal with native scrollback. Starts read-only.
+    #[command(visible_alias = "tui")]
+    Chat(Setup),
     /// Sign in directly with ChatGPT in your browser. No API key or Codex CLI.
     Login(chatgpt::Login),
     /// End this Bolt session locally and revoke the renewable session at OpenAI.
@@ -215,12 +229,17 @@ enum Command {
     },
 }
 
-fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
-    let state = cli.state.as_deref();
-    match cli.command {
+fn dispatch(
+    command: Command,
+    state: Option<&std::path::Path>,
+    ui: &mut Ui,
+    clock: &Clock,
+) -> Result<Status> {
+    match command {
         Command::Login(options) => chatgpt::login(options, ui, clock),
         Command::Logout { account } => chatgpt::logout(&account, ui, clock),
         Command::Models { account } => chatgpt::models(&account, ui, clock),
+        Command::Chat(_) => unreachable!("chat owns the terminal"),
         Command::Mcp(_) => unreachable!("MCP owns the stdio transport"),
         Command::Ask(task) => agent::run(task.request("ask"), state, clock, ui),
         Command::Fix(task) => agent::run(task.request("fix"), state, clock, ui),
@@ -381,7 +400,16 @@ fn review(
 }
 
 fn main() -> ExitCode {
-    let cli = match Cli::try_parse() {
+    use std::io::IsTerminal;
+    let interactive = std::env::args_os().len() == 1
+        && std::io::stdin().is_terminal()
+        && std::io::stdout().is_terminal();
+    let parsed = if interactive {
+        Cli::try_parse_from(["bh", "chat"])
+    } else {
+        Cli::try_parse()
+    };
+    let cli = match parsed {
         Ok(v) => v,
         Err(e) => {
             let info = matches!(e.kind(), ErrorKind::DisplayVersion | ErrorKind::DisplayHelp);
@@ -419,7 +447,11 @@ fn run_cli(cli: Cli) -> ExitCode {
         );
     }
     let mut limits = Limits::new(cli.timeout, cli.memory_mib);
-    if let Command::Ask(t) | Command::Fix(t) | Command::Run(t) = &cli.command {
+    if let Command::Ask(Task { setup: t, .. })
+    | Command::Fix(Task { setup: t, .. })
+    | Command::Run(Task { setup: t, .. })
+    | Command::Chat(t) = &cli.command
+    {
         if t.allow_metered != matches!(t.provider, Route::Bedrock) {
             let message = if t.allow_metered {
                 "--allow-metered is only valid with --provider bedrock."
@@ -439,12 +471,18 @@ fn run_cli(cli: Cli) -> ExitCode {
     limits.max_model_calls = cli.max_decisions;
     limits.max_changes = cli.max_edits;
     limits.max_guest_runs = cli.max_edits + 1;
+    if let Command::Chat(setup) = cli.command {
+        return match chat::run(setup, cli.state, limits, flag, cli.plain, cli.json) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(p) => ExitCode::from(Ui::new(cli.json, cli.plain).fail(&p).code()),
+        };
+    }
     if let Command::Mcp(scope) = cli.command {
         return mcp::serve(scope, cli.state, limits, flag);
     }
     let mut ui = Ui::new(cli.json, cli.plain);
     let clock = Clock::new(limits, flag);
-    match dispatch(cli, &mut ui, &clock) {
+    match dispatch(cli.command, cli.state.as_deref(), &mut ui, &clock) {
         Ok(s) => ExitCode::from(s.code()),
         Err(p) => ExitCode::from(ui.fail(&p).code()),
     }

@@ -8,6 +8,12 @@ If the starting file is known, add `--focus PATH` to give the agent an opening e
 
 Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code. With the checkpoint profile, each Linux x86-64 project check starts in a fresh guest restored from an input-free checkpoint.
 
+## Interactive terminal
+
+Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits and supply `--test` or `--contract` at startup for verification. Each submission has its own task budget.
+
+Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End, Ctrl+W and Ctrl+U to edit. Failed requests stay editable. The last submitted goal stays in memory until `/forget` or exit. Ctrl+C or `/stop` cancels active work. `/review` shows the latest task and `/why` shows its trace. Use `/exit` or Ctrl+D to leave. `bh chat --print` uses plain, line-oriented input and output. Use `/edit` to append to the previous request. For automation, use `bh run --json`.
+
 ## Sign in with ChatGPT
 
 Choose the [Bolt binary for your platform](#choose-a-build) and run these commands in your own terminal. Bolt talks directly to OpenAI. You need only `bh` and a browser for sign-in. No Codex CLI, API key, MCP setup or copied token is required.

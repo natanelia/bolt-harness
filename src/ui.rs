@@ -70,7 +70,7 @@ pub struct Ui {
     task: Option<String>,
     closed: bool,
 }
-fn printable(data: &str) -> String {
+pub(crate) fn printable(data: &str) -> String {
     let mut out = String::new();
     for ch in data.chars() {
         if (ch.is_control() && !matches!(ch, '\n' | '\t'))
@@ -308,6 +308,9 @@ impl Ui {
     pub fn inline_patch(&self, len: usize) -> bool {
         !self.json
             || (matches!(self.destination, Destination::Connected { .. }) && len <= 12 * 1024)
+    }
+    pub fn current_task(&self) -> Option<&str> {
+        self.task.as_deref()
     }
     pub fn bind(&mut self, id: &str) {
         self.task = Some(id.into());
