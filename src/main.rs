@@ -202,7 +202,10 @@ enum Judgment {
     Reject,
     Revise,
 }
+// Construct the selected command's options on demand. Help and aliases
+// live on the variants, so the top-level catalog stays available.
 #[derive(Subcommand)]
+#[command(defer = true)]
 enum Command {
     /// Inspect one private planning budget and any outstanding reservation.
     Budget { id: String },
@@ -811,5 +814,7 @@ fn run_cli(cli: Cli) -> ExitCode {
 #[test]
 fn all_cli_options_and_groups_have_consistent_bindings() {
     use clap::CommandFactory;
-    Cli::command().debug_assert();
+    let mut cli = Cli::command();
+    cli.build();
+    cli.debug_assert();
 }
