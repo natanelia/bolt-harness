@@ -234,6 +234,31 @@ fn unsafe_selections_fail_before_approval_or_egress() {
     repo.run(ASK, &[]).expect("exhausted", 3);
 }
 
+#[test]
+fn each_byte_counts_once_at_the_full_selection_limit() {
+    const FILE: usize = 128 * 1024;
+    let repo = Repo::new();
+    repo.write("src/a.py", " ".repeat(FILE));
+    repo.write("src/b.py", " ".repeat(FILE));
+    // The last two existing paths add up to exactly one more file.
+    repo.write("src/c.py", " ".repeat(FILE - SRC.len()));
+    let answer = repo.run(ASK, &[inspect("src/view.ts"), finish()]);
+    answer.expect("answered", 0);
+    let patch = repo.fix();
+    patch.expect("verified", 0);
+    repo.run(&["review", patch.task()], &[])
+        .expect("verified", 0);
+    assert_eq!(repo.source(), SRC);
+
+    repo.write("src/c.py", " ".repeat(FILE - SRC.len() + 1));
+    for args in [ASK, FIX] {
+        let too_large = repo.run(args, &[]);
+        too_large.expect("exhausted", 3);
+        assert_eq!(too_large.events.len(), 1);
+        assert!(too_large.text.contains("384 KiB"));
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn links_aliases_and_nested_repositories_are_denied() {

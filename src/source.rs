@@ -652,10 +652,6 @@ impl Scope {
                     writable,
                 },
             );
-            total += view.source.len();
-            if total > TREE_CAP {
-                return Err(stale_source());
-            }
             current.insert(path.clone(), view.source.into());
         }
         let mut scope = Scope {
