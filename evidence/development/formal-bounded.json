@@ -1,0 +1,2788 @@
+{
+  "tla-ts": {
+    "models": {
+      "Acknowledgement": {
+        "config": "55c72f8c4e3bf0a6aa2a5254e2120812f5343fd227d144629d1578876580aea1",
+        "counterexamples": {
+          "dispatch_denied": {
+            "steps": 7,
+            "violated": "Dispatch"
+          },
+          "dispatch_incomplete": {
+            "steps": 7,
+            "violated": "Dispatch"
+          },
+          "no_usage": {
+            "steps": 6,
+            "violated": "Usage"
+          },
+          "orphan": {
+            "steps": 6,
+            "violated": "ItemOrder"
+          },
+          "premature_action": {
+            "steps": 3,
+            "violated": "Held"
+          },
+          "release_tail": {
+            "steps": 6,
+            "violated": "TailRequired"
+          },
+          "signal": {
+            "steps": 6,
+            "violated": "ExitAgreement"
+          }
+        },
+        "depth": 7,
+        "generated": 967,
+        "model": "665ab019c9368b271500dfa17bd051fd8a328f6e26076876f8c337d831129e53",
+        "states": 681,
+        "witnesses": {
+          "BadIdentity": {
+            "steps": 6,
+            "violated": "UnreachableBadIdentity"
+          },
+          "ChargeWithoutAction": {
+            "steps": 7,
+            "violated": "UnreachableChargeWithoutAction"
+          },
+          "FailureTail": {
+            "steps": 6,
+            "violated": "UnreachableFailureTail"
+          },
+          "Refusal": {
+            "steps": 6,
+            "violated": "UnreachableRefusal"
+          },
+          "Released": {
+            "steps": 7,
+            "violated": "UnreachableReleased"
+          }
+        }
+      },
+      "BoltAgent": {
+        "config": "6ac44e1d6484676edae99cfc8cad5591a28eaddcae6c74b4500a943a510d4c04",
+        "counterexamples": {
+          "accept_old_check": {
+            "steps": 5,
+            "violated": "NoFalseGreen"
+          },
+          "accept_uncited_answer": {
+            "steps": 7,
+            "violated": "Cited"
+          },
+          "call_before_baseline": {
+            "steps": 4,
+            "violated": "BaselineFirst"
+          },
+          "call_without_intent": {
+            "steps": 2,
+            "violated": "IntentFirst"
+          },
+          "continue_after_success": {
+            "steps": 11,
+            "violated": "FirstRetained"
+          },
+          "drop_unresolved": {
+            "steps": 4,
+            "violated": "UncertainStops"
+          },
+          "edit_read_only": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "edit_without_inspection": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "extra_call": {
+            "steps": 23,
+            "violated": "WithinBudget"
+          },
+          "forget_failed_candidate": {
+            "steps": 5,
+            "violated": "RequiredFailure"
+          },
+          "ignore_cancel": {
+            "steps": 3,
+            "violated": "NothingAfterStop"
+          },
+          "stale_delivery": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "trust_finish": {
+            "steps": 17,
+            "violated": "NoFalseGreen"
+          }
+        },
+        "depth": 27,
+        "generated": 8069,
+        "model": "66c9c11098b885c5abc2d81da2d049b1f334e978cf3f66eaec3daf342ea4a8d7",
+        "states": 5616,
+        "witnesses": {
+          "AmbiguousCharge": {
+            "steps": 6,
+            "violated": "UnreachableAmbiguousCharge"
+          },
+          "Cancelled": {
+            "steps": 5,
+            "violated": "UnreachableCancelled"
+          },
+          "CertifiedExternal": {
+            "steps": 5,
+            "violated": "UnreachableCertifiedExternal"
+          },
+          "DeniedAfterPrepare": {
+            "steps": 5,
+            "violated": "UnreachableDeniedAfterPrepare"
+          },
+          "DirectCorrection": {
+            "steps": 18,
+            "violated": "UnreachableDirectCorrection"
+          },
+          "Repair": {
+            "steps": 18,
+            "violated": "UnreachableRepair"
+          }
+        }
+      },
+      "Citation": {
+        "config": "35af3b1b5b3e72563b20f2cf145ff7eac30db8a6a58c0f46663d09748c8fd912",
+        "counterexamples": {
+          "accept_late_change": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "first_match_wins": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_line_limit": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_overlap_check": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_second_file": {
+            "steps": 4,
+            "violated": "Available"
+          },
+          "skip_explicit_request": {
+            "steps": 4,
+            "violated": "Explicit"
+          }
+        },
+        "depth": 6,
+        "generated": 1600,
+        "model": "3b2c686d63a463c171dea0d2f22d365024383b0c75c975e7982f0a966f0f0ca9",
+        "states": 1200,
+        "witnesses": {
+          "NewPeer": {
+            "steps": 6,
+            "violated": "UnreachableNewPeer"
+          },
+          "OneLine": {
+            "steps": 6,
+            "violated": "UnreachableOneLine"
+          },
+          "Overlapping": {
+            "steps": 4,
+            "violated": "UnreachableOverlapping"
+          }
+        }
+      },
+      "CleanBoot": {
+        "config": "d52d4f75850f03cc1b3bbc775917621129b28c6aa3551e0b2513d21b67293dad",
+        "counterexamples": {
+          "omit_grade": {
+            "steps": 11,
+            "violated": "CompleteEvidence"
+          },
+          "reuse_prior_instance": {
+            "steps": 9,
+            "violated": "FreshGuest"
+          },
+          "skip_final_read": {
+            "steps": 12,
+            "violated": "FreshDelivery"
+          },
+          "trust_metadata": {
+            "steps": 6,
+            "violated": "FreshAuthority"
+          },
+          "trust_unpinned_state": {
+            "steps": 5,
+            "violated": "NoContamination"
+          },
+          "unchecked_frame": {
+            "steps": 5,
+            "violated": "FullInput"
+          }
+        },
+        "depth": 12,
+        "generated": 408,
+        "model": "95e63fb82a72e4963f863ea2f72b31f538a6107c714e96f9d743b660625c1354",
+        "states": 227,
+        "witnesses": {
+          "LateChange": {
+            "steps": 12,
+            "violated": "UnreachableLateChange"
+          },
+          "TwoPristineChecks": {
+            "steps": 11,
+            "violated": "UnreachableTwoPristineChecks"
+          },
+          "Unseeded": {
+            "steps": 5,
+            "violated": "UnreachableUnseeded"
+          }
+        }
+      },
+      "Cleanup": {
+        "config": "7c76c511e938c4a836bebdb8f07261d8fae3fb7bd469a0abd5f0430bcbec134f",
+        "counterexamples": {
+          "absent_without_intent": {
+            "steps": 2,
+            "violated": "Durable"
+          },
+          "active": {
+            "steps": 6,
+            "violated": "Identity"
+          },
+          "changed_engine": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "failed_reservation": {
+            "steps": 6,
+            "violated": "Durable"
+          },
+          "green_after_cleanup": {
+            "steps": 4,
+            "violated": "NoUpgrade"
+          },
+          "id_only": {
+            "steps": 4,
+            "violated": "Absent"
+          },
+          "label_only": {
+            "steps": 4,
+            "violated": "Absent"
+          },
+          "lost_ack": {
+            "steps": 6,
+            "violated": "Acknowledged"
+          },
+          "lost_proof": {
+            "steps": 4,
+            "violated": "Persisted"
+          },
+          "past_grant": {
+            "steps": 6,
+            "violated": "Explicit"
+          },
+          "restarted": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "revocation": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "wrong_daemon": {
+            "steps": 4,
+            "violated": "Absent"
+          }
+        },
+        "depth": 8,
+        "generated": 142,
+        "model": "248915a9c2a1ecf6f806d22067896b036c1950d40dd87e7f52766b71f74668fd",
+        "states": 79,
+        "witnesses": {
+          "ChangedEngine": {
+            "steps": 5,
+            "violated": "UnreachableChangedEngine"
+          },
+          "Lost": {
+            "steps": 6,
+            "violated": "UnreachableLost"
+          },
+          "ResumeAbsence": {
+            "steps": 4,
+            "violated": "UnreachableResumeAbsence"
+          },
+          "Stopped": {
+            "steps": 8,
+            "violated": "UnreachableStopped"
+          },
+          "Unused": {
+            "steps": 8,
+            "violated": "UnreachableUnused"
+          }
+        }
+      },
+      "Direct": {
+        "config": "b642b7d7e93ed2fec0020e1da259d2d0fd2211d96c878a0dae4f6bb0bde6f153",
+        "counterexamples": {
+          "accept_bad_nonce": {
+            "steps": 3,
+            "violated": "VerifiedIdentity"
+          },
+          "block_second": {
+            "steps": 6,
+            "violated": "Progress"
+          },
+          "discard_lost_renewal": {
+            "steps": 6,
+            "violated": "NoReplay"
+          },
+          "identity_as_grant": {
+            "steps": 3,
+            "violated": "PlanConsent"
+          },
+          "missing_issued": {
+            "steps": 2,
+            "violated": "Registration"
+          },
+          "removed_scope": {
+            "steps": 7,
+            "violated": "NoSuperseded"
+          },
+          "stale_second": {
+            "steps": 7,
+            "violated": "SecondHolder"
+          },
+          "superseded_session": {
+            "steps": 5,
+            "violated": "Selection"
+          },
+          "unsaved_intent": {
+            "steps": 5,
+            "violated": "Reservation"
+          },
+          "wrong_client": {
+            "steps": 2,
+            "violated": "Registration"
+          }
+        },
+        "depth": 9,
+        "generated": 196,
+        "model": "99a35474bb90add407eeb0ea935c3d3cd326560235dd3a620bd00707ae7f3abe",
+        "states": 111,
+        "witnesses": {
+          "Initial": {
+            "steps": 5,
+            "violated": "UnreachableInitial"
+          },
+          "LostGrant": {
+            "steps": 7,
+            "violated": "UnreachableLostGrant"
+          },
+          "Mismatch": {
+            "steps": 3,
+            "violated": "UnreachableMismatch"
+          },
+          "NoConsent": {
+            "steps": 3,
+            "violated": "UnreachableNoConsent"
+          },
+          "Returning": {
+            "steps": 5,
+            "violated": "UnreachableReturning"
+          },
+          "SharedRenewal": {
+            "steps": 9,
+            "violated": "UnreachableSharedRenewal"
+          },
+          "Switched": {
+            "steps": 6,
+            "violated": "UnreachableSwitched"
+          },
+          "Unknown": {
+            "steps": 7,
+            "violated": "UnreachableUnknown"
+          }
+        }
+      },
+      "Flush": {
+        "config": "fc1b768527736d3383faacf3934c6bca6248ff33f94e2e19570a346a1da7e573",
+        "counterexamples": {
+          "announce_before_sync": {
+            "steps": 7,
+            "violated": "DurableReceipt"
+          },
+          "coalesce_failure": {
+            "steps": 2,
+            "violated": "Protected"
+          },
+          "dispatch_before_sync": {
+            "steps": 4,
+            "violated": "DispatchAfterSync"
+          },
+          "ignore_journal_hole": {
+            "steps": 7,
+            "violated": "Intact"
+          }
+        },
+        "depth": 10,
+        "generated": 285,
+        "model": "1b7f4f5d5d98e7b5c126d22347801d6ed0f6dd9781d15609fd5ac6e9b4a1ab12",
+        "states": 156,
+        "witnesses": {
+          "Deferred": {
+            "steps": 3,
+            "violated": "UnreachableDeferred"
+          },
+          "LostCheck": {
+            "steps": 3,
+            "violated": "UnreachableLostCheck"
+          },
+          "Published": {
+            "steps": 9,
+            "violated": "UnreachablePublished"
+          }
+        }
+      },
+      "GroupRead": {
+        "config": "a840b884f34c32e208c9a02c4e06ef5eb49994f8ab83ab593de4a3a783c9aa1f",
+        "counterexamples": {
+          "borrow_control": {
+            "steps": 5,
+            "violated": "ControlReserve"
+          },
+          "expose_outside_ask": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "ignore_escaping": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "ignore_unread_input": {
+            "steps": 11,
+            "violated": "CurrentAnswer"
+          },
+          "lose_complete_read": {
+            "steps": 11,
+            "violated": "NoSilentLoss"
+          },
+          "omit_second_grant": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "only_one_handle": {
+            "steps": 2,
+            "violated": "AllOrNone"
+          },
+          "prompt_before_flush": {
+            "steps": 7,
+            "violated": "Complete"
+          }
+        },
+        "depth": 11,
+        "generated": 178,
+        "model": "a6a0b76cd3730c75581a9db2fb8f5662d32c8583ec96cdf5de28d69b9c43ff1d",
+        "states": 118,
+        "witnesses": {
+          "CompleteGroup": {
+            "steps": 11,
+            "violated": "UnreachableCompleteGroup"
+          },
+          "DeniedTail": {
+            "steps": 2,
+            "violated": "UnreachableDeniedTail"
+          },
+          "LostWriter": {
+            "steps": 7,
+            "violated": "UnreachableLostWriter"
+          },
+          "StaleNeighbor": {
+            "steps": 11,
+            "violated": "UnreachableStaleNeighbor"
+          }
+        }
+      },
+      "Guidance": {
+        "config": "53169f4557432c39c56b8df1432b22056ce986ae0999394a3a5c02b205774263",
+        "counterexamples": {
+          "displace_evidence": {
+            "steps": 4,
+            "violated": "Fit"
+          },
+          "force_hint": {
+            "steps": 4,
+            "violated": "Optional"
+          },
+          "ignore_revocation": {
+            "steps": 3,
+            "violated": "NoMoreCalls"
+          },
+          "ignore_stall": {
+            "steps": 6,
+            "violated": "NoMoreCalls"
+          },
+          "one_extra": {
+            "steps": 9,
+            "violated": "NoMoreCalls"
+          },
+          "repeat_after_success": {
+            "steps": 3,
+            "violated": "NoMoreCalls"
+          },
+          "repeat_hint": {
+            "steps": 10,
+            "violated": "Once"
+          },
+          "stale_hint": {
+            "steps": 4,
+            "violated": "NextOnly"
+          }
+        },
+        "depth": 10,
+        "generated": 447,
+        "model": "924135abce9dc48d31d13347d38db7e73308f1273a2fcf470853f25eba3f208e",
+        "states": 273,
+        "witnesses": {
+          "HeldForCapacity": {
+            "steps": 6,
+            "violated": "UnreachableHeldForCapacity"
+          },
+          "Included": {
+            "steps": 6,
+            "violated": "UnreachableIncluded"
+          },
+          "Revoked": {
+            "steps": 6,
+            "violated": "UnreachableRevoked"
+          },
+          "Stalled": {
+            "steps": 6,
+            "violated": "UnreachableStalled"
+          }
+        }
+      },
+      "Inverse": {
+        "config": "52091833a866ea45926a70425cb79785edee754dba82bf64ea264c532f3173cd",
+        "counterexamples": {
+          "early_seal": {
+            "steps": 8,
+            "violated": "Complete"
+          },
+          "expired": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "ignore_corruption": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "ignore_mode": {
+            "steps": 6,
+            "violated": "Bound"
+          },
+          "inside_checkout": {
+            "steps": 6,
+            "violated": "Outside"
+          },
+          "lose_forward": {
+            "steps": 6,
+            "violated": "RoundTrip"
+          },
+          "lose_inverse": {
+            "steps": 6,
+            "violated": "RoundTrip"
+          },
+          "new_neighbor": {
+            "steps": 6,
+            "violated": "Bound"
+          },
+          "revoked": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "stale_identity": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "test_free_green": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "unverified": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "write_checkout": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "wrong_postimage": {
+            "steps": 6,
+            "violated": "Bound"
+          }
+        },
+        "depth": 12,
+        "generated": 145,
+        "model": "239c691be2626f9bee9ae1460cb9668b6ecf4d61905ab37801818052387f5740",
+        "states": 82,
+        "witnesses": {
+          "Interrupted": {
+            "steps": 8,
+            "violated": "UnreachableInterrupted"
+          },
+          "Pair": {
+            "steps": 12,
+            "violated": "UnreachablePair"
+          },
+          "Postimage": {
+            "steps": 9,
+            "violated": "UnreachablePostimage"
+          },
+          "Refused": {
+            "steps": 3,
+            "violated": "UnreachableRefused"
+          },
+          "Revoked": {
+            "steps": 12,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      },
+      "Launcher": {
+        "config": "a399b732204be3070fb63776b6018e391d3a4deb1af52256bd15c69135bfb39c",
+        "counterexamples": {
+          "ignore_stopped": {
+            "steps": 6,
+            "violated": "Restart"
+          },
+          "lose_pending": {
+            "steps": 5,
+            "violated": "Held"
+          },
+          "no_log": {
+            "steps": 4,
+            "violated": "Recorded"
+          },
+          "no_teardown": {
+            "steps": 12,
+            "violated": "Cleaned"
+          },
+          "pass_prefix": {
+            "steps": 10,
+            "violated": "Complete"
+          },
+          "stale_policy": {
+            "steps": 4,
+            "violated": "Authority"
+          }
+        },
+        "depth": 12,
+        "generated": 212,
+        "model": "69fbbe00bc562eb4978353c0475fa2f74c0b2ef4c022d200764da3849775f47e",
+        "states": 128,
+        "witnesses": {
+          "CleanGroup": {
+            "steps": 12,
+            "violated": "UnreachableCleanGroup"
+          },
+          "Interrupted": {
+            "steps": 6,
+            "violated": "UnreachableInterrupted"
+          },
+          "Revoked": {
+            "steps": 9,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      },
+      "PrivateFork": {
+        "config": "e36c05cc641d1f2302a9e137f746550ccdab8271019a9ac33c2a26480f57be7e",
+        "counterexamples": {
+          "carry_evidence": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "different_scope": {
+            "steps": 3,
+            "violated": "Selected"
+          },
+          "ignore_pending": {
+            "steps": 2,
+            "violated": "PendingBlocks"
+          },
+          "missing_baseline": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "old_handle": {
+            "steps": 7,
+            "violated": "FreshEdit"
+          },
+          "promote_flake": {
+            "steps": 6,
+            "violated": "NoRetryToGreen"
+          },
+          "restore_for_free": {
+            "steps": 4,
+            "violated": "Charged"
+          },
+          "revoked_delivery": {
+            "steps": 8,
+            "violated": "FreshResult"
+          }
+        },
+        "depth": 10,
+        "generated": 478,
+        "model": "48540587876d966e5d5132e2de9066bf29ad13ebfb5ed3e50640b4c25d0c4e2d",
+        "states": 322,
+        "witnesses": {
+          "DraftChecked": {
+            "steps": 7,
+            "violated": "UnreachableDraftChecked"
+          },
+          "FlakeBlocked": {
+            "steps": 7,
+            "violated": "UnreachableFlakeBlocked"
+          },
+          "RepairedChild": {
+            "steps": 10,
+            "violated": "UnreachableRepairedChild"
+          }
+        }
+      },
+      "Quota": {
+        "config": "5d9ad39f2dae535be8c3e25cdd77e7370f587a8da22e5a0320d4f6eccb2436ee",
+        "counterexamples": {
+          "deliver_after_crash": {
+            "steps": 8,
+            "violated": "Deliverable"
+          },
+          "lose_reservation": {
+            "steps": 5,
+            "violated": "LostHeld"
+          },
+          "no_intent_barrier": {
+            "steps": 4,
+            "violated": "Durable"
+          },
+          "omit_peak": {
+            "steps": 3,
+            "violated": "Within"
+          },
+          "restart_retry": {
+            "steps": 7,
+            "violated": "NoRepeat"
+          },
+          "stale_account": {
+            "steps": 4,
+            "violated": "Fresh"
+          },
+          "unreported_cost": {
+            "steps": 7,
+            "violated": "SettledOnce"
+          }
+        },
+        "depth": 17,
+        "generated": 83,
+        "model": "e94dc07b244bfa549f6dd6bced7f0752c23fd73540782dce379c0373facb3830",
+        "states": 66,
+        "witnesses": {
+          "HeldBeforeSend": {
+            "steps": 7,
+            "violated": "UnreachableHeldBeforeSend"
+          },
+          "LostResponse": {
+            "steps": 9,
+            "violated": "UnreachableLostResponse"
+          },
+          "Stranded": {
+            "steps": 8,
+            "violated": "UnreachableStranded"
+          },
+          "TwoCharged": {
+            "steps": 17,
+            "violated": "UnreachableTwoCharged"
+          }
+        }
+      },
+      "ReadBarrier": {
+        "config": "6f672be228b89997cfd08ee216a8b9cb795db89889e1300db731bde0147ac662",
+        "counterexamples": {
+          "cached_delivery": {
+            "steps": 7,
+            "violated": "Withdrawal"
+          },
+          "defer_provider": {
+            "steps": 2,
+            "violated": "PureOnly"
+          },
+          "ignore_late_change": {
+            "steps": 9,
+            "violated": "FreshAnswer"
+          },
+          "lose_delivery": {
+            "steps": 6,
+            "violated": "Recovery"
+          },
+          "skip_file_sync": {
+            "steps": 9,
+            "violated": "Durable"
+          },
+          "skip_name_sync": {
+            "steps": 9,
+            "violated": "Durable"
+          },
+          "trust_old_answer": {
+            "steps": 7,
+            "violated": "Recovery"
+          },
+          "trust_old_span": {
+            "steps": 4,
+            "violated": "FreshFinish"
+          },
+          "trust_prompt": {
+            "steps": 3,
+            "violated": "FreshObservation"
+          }
+        },
+        "depth": 10,
+        "generated": 333,
+        "model": "7375ea7b091061212f4583de4e09ca667745f699d02d48626a277fdceab78674",
+        "states": 185,
+        "witnesses": {
+          "ChangedDuringSync": {
+            "steps": 9,
+            "violated": "UnreachableChangedDuringSync"
+          },
+          "CurrentReceipt": {
+            "steps": 10,
+            "violated": "UnreachableCurrentReceipt"
+          },
+          "FailedFile": {
+            "steps": 8,
+            "violated": "UnreachableFailedFile"
+          },
+          "FailedName": {
+            "steps": 9,
+            "violated": "UnreachableFailedName"
+          },
+          "FailedReplay": {
+            "steps": 10,
+            "violated": "UnreachableFailedReplay"
+          },
+          "LostName": {
+            "steps": 8,
+            "violated": "UnreachableLostName"
+          },
+          "OneFlush": {
+            "steps": 6,
+            "violated": "UnreachableOneFlush"
+          },
+          "OrdinaryDispatch": {
+            "steps": 5,
+            "violated": "UnreachableOrdinaryDispatch"
+          }
+        }
+      },
+      "Retention": {
+        "config": "dafd649db36635dbe2b43607c736e15364cfaea8b6d3ac54caabba8f3b52e9d9",
+        "counterexamples": {
+          "delete_parent": {
+            "steps": 3,
+            "violated": "Hold"
+          },
+          "delete_pending": {
+            "steps": 3,
+            "violated": "Hold"
+          },
+          "forget_lost": {
+            "steps": 2,
+            "violated": "Revocation"
+          },
+          "leave_derivative": {
+            "steps": 6,
+            "violated": "NoOrphan"
+          },
+          "no_consent": {
+            "steps": 3,
+            "violated": "Permitted"
+          },
+          "no_lease": {
+            "steps": 3,
+            "violated": "Quiescent"
+          },
+          "skip_replacement_sync": {
+            "steps": 6,
+            "violated": "NoLoss"
+          }
+        },
+        "depth": 6,
+        "generated": 403,
+        "model": "c1217a8e49dac6d5ac2bba767d66c6c400a92d5c1c1d2a42d3da4e9a9bdabc61",
+        "states": 213,
+        "witnesses": {
+          "ProtectedParent": {
+            "steps": 3,
+            "violated": "UnreachableProtectedParent"
+          },
+          "Purged": {
+            "steps": 6,
+            "violated": "UnreachablePurged"
+          },
+          "Reduced": {
+            "steps": 6,
+            "violated": "UnreachableReduced"
+          },
+          "Revoked": {
+            "steps": 2,
+            "violated": "UnreachableRevoked"
+          },
+          "TwoCopies": {
+            "steps": 5,
+            "violated": "UnreachableTwoCopies"
+          }
+        }
+      },
+      "ReviewGate": {
+        "config": "9fdfa5e378338906508134f2668e0ee0932c7d3e237df1e1c31b7dbab5ed1600",
+        "counterexamples": {
+          "accept_missing_regression": {
+            "steps": 6,
+            "violated": "Required"
+          },
+          "ignore_new_site": {
+            "steps": 3,
+            "violated": "CurrentApproval"
+          },
+          "ignore_policy": {
+            "steps": 3,
+            "violated": "CurrentApproval"
+          },
+          "ignore_stale_result": {
+            "steps": 7,
+            "violated": "CurrentResult"
+          },
+          "install_wrong_revision": {
+            "steps": 5,
+            "violated": "OnlyExact"
+          },
+          "skip_final_sync": {
+            "steps": 7,
+            "violated": "Persisted"
+          },
+          "startup_as_evidence": {
+            "steps": 4,
+            "violated": "Reproduction"
+          },
+          "unsettled_delivery": {
+            "steps": 7,
+            "violated": "AllSettled"
+          },
+          "unsupported_matcher": {
+            "steps": 2,
+            "violated": "Supported"
+          }
+        },
+        "depth": 7,
+        "generated": 82,
+        "model": "79c77bfabd8482351f06621b8e9531546a6cdbfd9b410c72545d7082d433d355",
+        "states": 46,
+        "witnesses": {
+          "Delivered": {
+            "steps": 7,
+            "violated": "UnreachableDelivered"
+          },
+          "NewSite": {
+            "steps": 3,
+            "violated": "UnreachableNewSite"
+          },
+          "Skipped": {
+            "steps": 6,
+            "violated": "UnreachableSkipped"
+          },
+          "Unresolved": {
+            "steps": 7,
+            "violated": "UnreachableUnresolved"
+          }
+        }
+      },
+      "ScanBinding": {
+        "config": "a20e5b54558a440e0c4b0addffa7f4ac72bc233e220ca9a9272c05d402c796f9",
+        "counterexamples": {
+          "absence": {
+            "steps": 4,
+            "violated": "Absence"
+          },
+          "dispatch": {
+            "steps": 5,
+            "violated": "Fresh"
+          },
+          "grant": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "not_bound": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "private_copy": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "replace": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "same_bytes": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "short_id": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "split_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "stale_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "tail": {
+            "steps": 2,
+            "violated": "Disclosure"
+          },
+          "uncertain": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "unseen": {
+            "steps": 4,
+            "violated": "File"
+          }
+        },
+        "depth": 5,
+        "generated": 341,
+        "model": "1dbd8842656c23748f0dd6dc9e1818ca3bea637b21a095383a797c33113dee1c",
+        "states": 180,
+        "witnesses": {
+          "Absence": {
+            "steps": 5,
+            "violated": "UnreachableAbsence"
+          },
+          "File": {
+            "steps": 5,
+            "violated": "UnreachableFile"
+          },
+          "Paged": {
+            "steps": 5,
+            "violated": "UnreachablePaged"
+          },
+          "PeerStale": {
+            "steps": 4,
+            "violated": "UnreachablePeerStale"
+          },
+          "ReplacementDenied": {
+            "steps": 5,
+            "violated": "UnreachableReplacementDenied"
+          },
+          "Revoked": {
+            "steps": 5,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      },
+      "Session": {
+        "config": "c3a690097355fb7603588e7a62b5330a664d26977513f8f54b081b5b10aebe8d",
+        "counterexamples": {
+          "incomplete_sync": {
+            "steps": 5,
+            "violated": "Barrier"
+          },
+          "invalid_roster": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "lost_response": {
+            "steps": 6,
+            "violated": "Settled"
+          },
+          "missing_start": {
+            "steps": 5,
+            "violated": "Barrier"
+          },
+          "pending": {
+            "steps": 3,
+            "violated": "Parent"
+          },
+          "restore_grants": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "retry_effect": {
+            "steps": 7,
+            "violated": "Inert"
+          },
+          "revocation": {
+            "steps": 5,
+            "violated": "Revocation"
+          },
+          "stale_resume": {
+            "steps": 6,
+            "violated": "FreshRead"
+          },
+          "two_writers": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "unauthorized": {
+            "steps": 3,
+            "violated": "Identity"
+          }
+        },
+        "depth": 7,
+        "generated": 175,
+        "model": "64f89d799216c79c86b64a930256085c0b1ed20aadef01b351acc7bdd6b5cb42",
+        "states": 83,
+        "witnesses": {
+          "Advance": {
+            "steps": 7,
+            "violated": "UnreachableAdvance"
+          },
+          "Hold": {
+            "steps": 2,
+            "violated": "UnreachableHold"
+          },
+          "Lost": {
+            "steps": 7,
+            "violated": "UnreachableLost"
+          },
+          "New": {
+            "steps": 7,
+            "violated": "UnreachableNew"
+          },
+          "Stale": {
+            "steps": 7,
+            "violated": "UnreachableStale"
+          },
+          "Torn": {
+            "steps": 7,
+            "violated": "UnreachableTorn"
+          }
+        }
+      },
+      "SharedPool": {
+        "config": "0b0d51c4f31678ac6b4d03e41730cf70f944a7a610f88b2299d2cceea0e86d1e",
+        "counterexamples": {
+          "cancelled": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "ignore_new_limit": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "ignore_peers": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "lock_failure": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "low_headroom": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "missed_lease": {
+            "steps": 4,
+            "violated": "Exclusive"
+          },
+          "new_limit_only": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "omit_margin": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "resident_model": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "second_admission": {
+            "steps": 3,
+            "violated": "Roster"
+          },
+          "settled_on_crash": {
+            "steps": 5,
+            "violated": "NoSettlement"
+          },
+          "task_limit": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "unknown_headroom": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "wrong_cleanup": {
+            "steps": 4,
+            "violated": "Held"
+          }
+        },
+        "depth": 10,
+        "generated": 3612,
+        "model": "39b07986f0b6c231db284f2ffae7bbac6e813ed861ecccef67df1a50124f0f5a",
+        "states": 1092,
+        "witnesses": {
+          "AfterCrash": {
+            "steps": 5,
+            "violated": "UnreachableAfterCrash"
+          },
+          "Declined": {
+            "steps": 5,
+            "violated": "UnreachableDeclined"
+          },
+          "ExitDuringAdmission": {
+            "steps": 5,
+            "violated": "UnreachableExitDuringAdmission"
+          },
+          "Finish": {
+            "steps": 8,
+            "violated": "UnreachableFinish"
+          },
+          "FirstPair": {
+            "steps": 5,
+            "violated": "UnreachableFirstPair"
+          },
+          "LowerLimit": {
+            "steps": 5,
+            "violated": "UnreachableLowerLimit"
+          },
+          "Unknown": {
+            "steps": 3,
+            "violated": "UnreachableUnknown"
+          }
+        }
+      },
+      "SignIn": {
+        "config": "b366db5a5014ccfc494bff1fc95f51d49ba6073c5eabd8665b622f4643bca6d9",
+        "counterexamples": {
+          "accept_exit": {
+            "steps": 5,
+            "violated": "NoFalseSignIn"
+          },
+          "allow_redirect": {
+            "steps": 4,
+            "violated": "OnlyTerminal"
+          },
+          "block_valid_login": {
+            "steps": 5,
+            "violated": "CanProceed"
+          },
+          "contact_in_ci": {
+            "steps": 3,
+            "violated": "NoProfile"
+          },
+          "late_login": {
+            "steps": 4,
+            "violated": "BeforeGuest"
+          },
+          "probe_attached": {
+            "steps": 3,
+            "violated": "NoProfile"
+          },
+          "replace_account": {
+            "steps": 4,
+            "violated": "Preserve"
+          },
+          "retry_cancel": {
+            "steps": 4,
+            "violated": "NoRetry"
+          },
+          "skip_baseline": {
+            "steps": 5,
+            "violated": "AfterGuest"
+          },
+          "trust_first_probe": {
+            "steps": 5,
+            "violated": "AfterGuest"
+          }
+        },
+        "depth": 5,
+        "generated": 144,
+        "model": "0faadca9ee33e12dc8a043354756853ce168f27e951d3dbfa8c05533a1ff195c",
+        "states": 88,
+        "witnesses": {
+          "Browser": {
+            "steps": 5,
+            "violated": "UnreachableBrowser"
+          },
+          "Continue": {
+            "steps": 5,
+            "violated": "UnreachableContinue"
+          },
+          "FailFast": {
+            "steps": 3,
+            "violated": "UnreachableFailFast"
+          },
+          "Manual": {
+            "steps": 5,
+            "violated": "UnreachableManual"
+          },
+          "NoPlanConsent": {
+            "steps": 3,
+            "violated": "UnreachableNoPlanConsent"
+          },
+          "Reuse": {
+            "steps": 3,
+            "violated": "UnreachableReuse"
+          },
+          "Revoked": {
+            "steps": 5,
+            "violated": "UnreachableRevoked"
+          },
+          "Unconfirmed": {
+            "steps": 5,
+            "violated": "UnreachableUnconfirmed"
+          }
+        }
+      }
+    },
+    "replay": {
+      "depth": 26,
+      "duplicate_baseline": {
+        "steps": 2,
+        "violated": "ValidStep"
+      },
+      "false_verdict": {
+        "steps": 13,
+        "violated": "MatchesRun"
+      },
+      "files": [
+        "first-session/session-ask-1.jsonl",
+        "first-session/session-fix-1.jsonl",
+        "first-session/recheck.jsonl",
+        "mcp-session/responses.jsonl",
+        "test-files/py.jsonl",
+        "test-files/js.jsonl",
+        "test-files/ts.jsonl",
+        "release/web-session.jsonl",
+        "release/web-recheck.jsonl",
+        "release/harness-ask.jsonl",
+        "release/python-fix.jsonl",
+        "release/python-recheck.jsonl",
+        "release/js-check.jsonl",
+        "release/ts-check.jsonl",
+        "optimization/harness-ask.jsonl",
+        "optimization/syncs/control.jsonl",
+        "optimization/syncs/candidate.jsonl",
+        "optimization/lanes/agent.jsonl",
+        "optimization/lanes/checks/scripted.jsonl",
+        "optimization/lanes/checks/correct.jsonl"
+      ],
+      "generated": 271,
+      "projection": "2a1d7675f975a9496e9a0e62635e2146b8af5f6ac01e023bde7cfebbe13c38b1",
+      "states": 234
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "Acknowledgement": {
+        "config": "55c72f8c4e3bf0a6aa2a5254e2120812f5343fd227d144629d1578876580aea1",
+        "counterexamples": {
+          "dispatch_denied": {
+            "steps": 7,
+            "violated": "Dispatch"
+          },
+          "dispatch_incomplete": {
+            "steps": 7,
+            "violated": "Dispatch"
+          },
+          "no_usage": {
+            "steps": 6,
+            "violated": "Usage"
+          },
+          "orphan": {
+            "steps": 6,
+            "violated": "ItemOrder"
+          },
+          "premature_action": {
+            "steps": 3,
+            "violated": "Held"
+          },
+          "release_tail": {
+            "steps": 6,
+            "violated": "TailRequired"
+          },
+          "signal": {
+            "steps": 6,
+            "violated": "ExitAgreement"
+          }
+        },
+        "depth": 7,
+        "generated": 967,
+        "model": "665ab019c9368b271500dfa17bd051fd8a328f6e26076876f8c337d831129e53",
+        "states": 681,
+        "witnesses": {
+          "BadIdentity": {
+            "steps": 6,
+            "violated": "UnreachableBadIdentity"
+          },
+          "ChargeWithoutAction": {
+            "steps": 7,
+            "violated": "UnreachableChargeWithoutAction"
+          },
+          "FailureTail": {
+            "steps": 6,
+            "violated": "UnreachableFailureTail"
+          },
+          "Refusal": {
+            "steps": 6,
+            "violated": "UnreachableRefusal"
+          },
+          "Released": {
+            "steps": 7,
+            "violated": "UnreachableReleased"
+          }
+        }
+      },
+      "BoltAgent": {
+        "config": "6ac44e1d6484676edae99cfc8cad5591a28eaddcae6c74b4500a943a510d4c04",
+        "counterexamples": {
+          "accept_old_check": {
+            "steps": 5,
+            "violated": "NoFalseGreen"
+          },
+          "accept_uncited_answer": {
+            "steps": 7,
+            "violated": "Cited"
+          },
+          "call_before_baseline": {
+            "steps": 4,
+            "violated": "BaselineFirst"
+          },
+          "call_without_intent": {
+            "steps": 2,
+            "violated": "IntentFirst"
+          },
+          "continue_after_success": {
+            "steps": 11,
+            "violated": "FirstRetained"
+          },
+          "drop_unresolved": {
+            "steps": 4,
+            "violated": "UncertainStops"
+          },
+          "edit_read_only": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "edit_without_inspection": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "extra_call": {
+            "steps": 23,
+            "violated": "WithinBudget"
+          },
+          "forget_failed_candidate": {
+            "steps": 5,
+            "violated": "RequiredFailure"
+          },
+          "ignore_cancel": {
+            "steps": 3,
+            "violated": "NothingAfterStop"
+          },
+          "stale_delivery": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "trust_finish": {
+            "steps": 17,
+            "violated": "NoFalseGreen"
+          }
+        },
+        "depth": 27,
+        "generated": 8069,
+        "model": "66c9c11098b885c5abc2d81da2d049b1f334e978cf3f66eaec3daf342ea4a8d7",
+        "states": 5616,
+        "witnesses": {
+          "AmbiguousCharge": {
+            "steps": 6,
+            "violated": "UnreachableAmbiguousCharge"
+          },
+          "Cancelled": {
+            "steps": 5,
+            "violated": "UnreachableCancelled"
+          },
+          "CertifiedExternal": {
+            "steps": 5,
+            "violated": "UnreachableCertifiedExternal"
+          },
+          "DeniedAfterPrepare": {
+            "steps": 5,
+            "violated": "UnreachableDeniedAfterPrepare"
+          },
+          "DirectCorrection": {
+            "steps": 18,
+            "violated": "UnreachableDirectCorrection"
+          },
+          "Repair": {
+            "steps": 18,
+            "violated": "UnreachableRepair"
+          }
+        }
+      },
+      "Citation": {
+        "config": "35af3b1b5b3e72563b20f2cf145ff7eac30db8a6a58c0f46663d09748c8fd912",
+        "counterexamples": {
+          "accept_late_change": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "first_match_wins": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_line_limit": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_overlap_check": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_second_file": {
+            "steps": 4,
+            "violated": "Available"
+          },
+          "skip_explicit_request": {
+            "steps": 4,
+            "violated": "Explicit"
+          }
+        },
+        "depth": 6,
+        "generated": 1600,
+        "model": "3b2c686d63a463c171dea0d2f22d365024383b0c75c975e7982f0a966f0f0ca9",
+        "states": 1200,
+        "witnesses": {
+          "NewPeer": {
+            "steps": 6,
+            "violated": "UnreachableNewPeer"
+          },
+          "OneLine": {
+            "steps": 6,
+            "violated": "UnreachableOneLine"
+          },
+          "Overlapping": {
+            "steps": 4,
+            "violated": "UnreachableOverlapping"
+          }
+        }
+      },
+      "CleanBoot": {
+        "config": "d52d4f75850f03cc1b3bbc775917621129b28c6aa3551e0b2513d21b67293dad",
+        "counterexamples": {
+          "omit_grade": {
+            "steps": 11,
+            "violated": "CompleteEvidence"
+          },
+          "reuse_prior_instance": {
+            "steps": 9,
+            "violated": "FreshGuest"
+          },
+          "skip_final_read": {
+            "steps": 12,
+            "violated": "FreshDelivery"
+          },
+          "trust_metadata": {
+            "steps": 6,
+            "violated": "FreshAuthority"
+          },
+          "trust_unpinned_state": {
+            "steps": 5,
+            "violated": "NoContamination"
+          },
+          "unchecked_frame": {
+            "steps": 5,
+            "violated": "FullInput"
+          }
+        },
+        "depth": 12,
+        "generated": 408,
+        "model": "95e63fb82a72e4963f863ea2f72b31f538a6107c714e96f9d743b660625c1354",
+        "states": 227,
+        "witnesses": {
+          "LateChange": {
+            "steps": 12,
+            "violated": "UnreachableLateChange"
+          },
+          "TwoPristineChecks": {
+            "steps": 11,
+            "violated": "UnreachableTwoPristineChecks"
+          },
+          "Unseeded": {
+            "steps": 5,
+            "violated": "UnreachableUnseeded"
+          }
+        }
+      },
+      "Cleanup": {
+        "config": "7c76c511e938c4a836bebdb8f07261d8fae3fb7bd469a0abd5f0430bcbec134f",
+        "counterexamples": {
+          "absent_without_intent": {
+            "steps": 2,
+            "violated": "Durable"
+          },
+          "active": {
+            "steps": 6,
+            "violated": "Identity"
+          },
+          "changed_engine": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "failed_reservation": {
+            "steps": 6,
+            "violated": "Durable"
+          },
+          "green_after_cleanup": {
+            "steps": 4,
+            "violated": "NoUpgrade"
+          },
+          "id_only": {
+            "steps": 4,
+            "violated": "Absent"
+          },
+          "label_only": {
+            "steps": 4,
+            "violated": "Absent"
+          },
+          "lost_ack": {
+            "steps": 6,
+            "violated": "Acknowledged"
+          },
+          "lost_proof": {
+            "steps": 4,
+            "violated": "Persisted"
+          },
+          "past_grant": {
+            "steps": 6,
+            "violated": "Explicit"
+          },
+          "restarted": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "revocation": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "wrong_daemon": {
+            "steps": 4,
+            "violated": "Absent"
+          }
+        },
+        "depth": 8,
+        "generated": 142,
+        "model": "248915a9c2a1ecf6f806d22067896b036c1950d40dd87e7f52766b71f74668fd",
+        "states": 79,
+        "witnesses": {
+          "ChangedEngine": {
+            "steps": 5,
+            "violated": "UnreachableChangedEngine"
+          },
+          "Lost": {
+            "steps": 6,
+            "violated": "UnreachableLost"
+          },
+          "ResumeAbsence": {
+            "steps": 4,
+            "violated": "UnreachableResumeAbsence"
+          },
+          "Stopped": {
+            "steps": 8,
+            "violated": "UnreachableStopped"
+          },
+          "Unused": {
+            "steps": 8,
+            "violated": "UnreachableUnused"
+          }
+        }
+      },
+      "Direct": {
+        "config": "b642b7d7e93ed2fec0020e1da259d2d0fd2211d96c878a0dae4f6bb0bde6f153",
+        "counterexamples": {
+          "accept_bad_nonce": {
+            "steps": 3,
+            "violated": "VerifiedIdentity"
+          },
+          "block_second": {
+            "steps": 6,
+            "violated": "Progress"
+          },
+          "discard_lost_renewal": {
+            "steps": 6,
+            "violated": "NoReplay"
+          },
+          "identity_as_grant": {
+            "steps": 3,
+            "violated": "PlanConsent"
+          },
+          "missing_issued": {
+            "steps": 2,
+            "violated": "Registration"
+          },
+          "removed_scope": {
+            "steps": 7,
+            "violated": "NoSuperseded"
+          },
+          "stale_second": {
+            "steps": 7,
+            "violated": "SecondHolder"
+          },
+          "superseded_session": {
+            "steps": 5,
+            "violated": "Selection"
+          },
+          "unsaved_intent": {
+            "steps": 5,
+            "violated": "Reservation"
+          },
+          "wrong_client": {
+            "steps": 2,
+            "violated": "Registration"
+          }
+        },
+        "depth": 9,
+        "generated": 196,
+        "model": "99a35474bb90add407eeb0ea935c3d3cd326560235dd3a620bd00707ae7f3abe",
+        "states": 111,
+        "witnesses": {
+          "Initial": {
+            "steps": 5,
+            "violated": "UnreachableInitial"
+          },
+          "LostGrant": {
+            "steps": 7,
+            "violated": "UnreachableLostGrant"
+          },
+          "Mismatch": {
+            "steps": 3,
+            "violated": "UnreachableMismatch"
+          },
+          "NoConsent": {
+            "steps": 3,
+            "violated": "UnreachableNoConsent"
+          },
+          "Returning": {
+            "steps": 5,
+            "violated": "UnreachableReturning"
+          },
+          "SharedRenewal": {
+            "steps": 9,
+            "violated": "UnreachableSharedRenewal"
+          },
+          "Switched": {
+            "steps": 6,
+            "violated": "UnreachableSwitched"
+          },
+          "Unknown": {
+            "steps": 7,
+            "violated": "UnreachableUnknown"
+          }
+        }
+      },
+      "Flush": {
+        "config": "fc1b768527736d3383faacf3934c6bca6248ff33f94e2e19570a346a1da7e573",
+        "counterexamples": {
+          "announce_before_sync": {
+            "steps": 7,
+            "violated": "DurableReceipt"
+          },
+          "coalesce_failure": {
+            "steps": 2,
+            "violated": "Protected"
+          },
+          "dispatch_before_sync": {
+            "steps": 4,
+            "violated": "DispatchAfterSync"
+          },
+          "ignore_journal_hole": {
+            "steps": 7,
+            "violated": "Intact"
+          }
+        },
+        "depth": 10,
+        "generated": 285,
+        "model": "1b7f4f5d5d98e7b5c126d22347801d6ed0f6dd9781d15609fd5ac6e9b4a1ab12",
+        "states": 156,
+        "witnesses": {
+          "Deferred": {
+            "steps": 3,
+            "violated": "UnreachableDeferred"
+          },
+          "LostCheck": {
+            "steps": 3,
+            "violated": "UnreachableLostCheck"
+          },
+          "Published": {
+            "steps": 9,
+            "violated": "UnreachablePublished"
+          }
+        }
+      },
+      "GroupRead": {
+        "config": "a840b884f34c32e208c9a02c4e06ef5eb49994f8ab83ab593de4a3a783c9aa1f",
+        "counterexamples": {
+          "borrow_control": {
+            "steps": 5,
+            "violated": "ControlReserve"
+          },
+          "expose_outside_ask": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "ignore_escaping": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "ignore_unread_input": {
+            "steps": 11,
+            "violated": "CurrentAnswer"
+          },
+          "lose_complete_read": {
+            "steps": 11,
+            "violated": "NoSilentLoss"
+          },
+          "omit_second_grant": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "only_one_handle": {
+            "steps": 2,
+            "violated": "AllOrNone"
+          },
+          "prompt_before_flush": {
+            "steps": 7,
+            "violated": "Complete"
+          }
+        },
+        "depth": 11,
+        "generated": 178,
+        "model": "a6a0b76cd3730c75581a9db2fb8f5662d32c8583ec96cdf5de28d69b9c43ff1d",
+        "states": 118,
+        "witnesses": {
+          "CompleteGroup": {
+            "steps": 11,
+            "violated": "UnreachableCompleteGroup"
+          },
+          "DeniedTail": {
+            "steps": 2,
+            "violated": "UnreachableDeniedTail"
+          },
+          "LostWriter": {
+            "steps": 7,
+            "violated": "UnreachableLostWriter"
+          },
+          "StaleNeighbor": {
+            "steps": 11,
+            "violated": "UnreachableStaleNeighbor"
+          }
+        }
+      },
+      "Guidance": {
+        "config": "53169f4557432c39c56b8df1432b22056ce986ae0999394a3a5c02b205774263",
+        "counterexamples": {
+          "displace_evidence": {
+            "steps": 4,
+            "violated": "Fit"
+          },
+          "force_hint": {
+            "steps": 4,
+            "violated": "Optional"
+          },
+          "ignore_revocation": {
+            "steps": 3,
+            "violated": "NoMoreCalls"
+          },
+          "ignore_stall": {
+            "steps": 6,
+            "violated": "NoMoreCalls"
+          },
+          "one_extra": {
+            "steps": 9,
+            "violated": "NoMoreCalls"
+          },
+          "repeat_after_success": {
+            "steps": 3,
+            "violated": "NoMoreCalls"
+          },
+          "repeat_hint": {
+            "steps": 10,
+            "violated": "Once"
+          },
+          "stale_hint": {
+            "steps": 4,
+            "violated": "NextOnly"
+          }
+        },
+        "depth": 10,
+        "generated": 447,
+        "model": "924135abce9dc48d31d13347d38db7e73308f1273a2fcf470853f25eba3f208e",
+        "states": 273,
+        "witnesses": {
+          "HeldForCapacity": {
+            "steps": 6,
+            "violated": "UnreachableHeldForCapacity"
+          },
+          "Included": {
+            "steps": 6,
+            "violated": "UnreachableIncluded"
+          },
+          "Revoked": {
+            "steps": 6,
+            "violated": "UnreachableRevoked"
+          },
+          "Stalled": {
+            "steps": 6,
+            "violated": "UnreachableStalled"
+          }
+        }
+      },
+      "Inverse": {
+        "config": "52091833a866ea45926a70425cb79785edee754dba82bf64ea264c532f3173cd",
+        "counterexamples": {
+          "early_seal": {
+            "steps": 8,
+            "violated": "Complete"
+          },
+          "expired": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "ignore_corruption": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "ignore_mode": {
+            "steps": 6,
+            "violated": "Bound"
+          },
+          "inside_checkout": {
+            "steps": 6,
+            "violated": "Outside"
+          },
+          "lose_forward": {
+            "steps": 6,
+            "violated": "RoundTrip"
+          },
+          "lose_inverse": {
+            "steps": 6,
+            "violated": "RoundTrip"
+          },
+          "new_neighbor": {
+            "steps": 6,
+            "violated": "Bound"
+          },
+          "revoked": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "stale_identity": {
+            "steps": 9,
+            "violated": "Confirmed"
+          },
+          "test_free_green": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "unverified": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "write_checkout": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "wrong_postimage": {
+            "steps": 6,
+            "violated": "Bound"
+          }
+        },
+        "depth": 12,
+        "generated": 145,
+        "model": "239c691be2626f9bee9ae1460cb9668b6ecf4d61905ab37801818052387f5740",
+        "states": 82,
+        "witnesses": {
+          "Interrupted": {
+            "steps": 8,
+            "violated": "UnreachableInterrupted"
+          },
+          "Pair": {
+            "steps": 12,
+            "violated": "UnreachablePair"
+          },
+          "Postimage": {
+            "steps": 9,
+            "violated": "UnreachablePostimage"
+          },
+          "Refused": {
+            "steps": 3,
+            "violated": "UnreachableRefused"
+          },
+          "Revoked": {
+            "steps": 12,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      },
+      "Launcher": {
+        "config": "a399b732204be3070fb63776b6018e391d3a4deb1af52256bd15c69135bfb39c",
+        "counterexamples": {
+          "ignore_stopped": {
+            "steps": 6,
+            "violated": "Restart"
+          },
+          "lose_pending": {
+            "steps": 5,
+            "violated": "Held"
+          },
+          "no_log": {
+            "steps": 4,
+            "violated": "Recorded"
+          },
+          "no_teardown": {
+            "steps": 12,
+            "violated": "Cleaned"
+          },
+          "pass_prefix": {
+            "steps": 10,
+            "violated": "Complete"
+          },
+          "stale_policy": {
+            "steps": 4,
+            "violated": "Authority"
+          }
+        },
+        "depth": 12,
+        "generated": 212,
+        "model": "69fbbe00bc562eb4978353c0475fa2f74c0b2ef4c022d200764da3849775f47e",
+        "states": 128,
+        "witnesses": {
+          "CleanGroup": {
+            "steps": 12,
+            "violated": "UnreachableCleanGroup"
+          },
+          "Interrupted": {
+            "steps": 6,
+            "violated": "UnreachableInterrupted"
+          },
+          "Revoked": {
+            "steps": 9,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      },
+      "PrivateFork": {
+        "config": "e36c05cc641d1f2302a9e137f746550ccdab8271019a9ac33c2a26480f57be7e",
+        "counterexamples": {
+          "carry_evidence": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "different_scope": {
+            "steps": 3,
+            "violated": "Selected"
+          },
+          "ignore_pending": {
+            "steps": 2,
+            "violated": "PendingBlocks"
+          },
+          "missing_baseline": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "old_handle": {
+            "steps": 7,
+            "violated": "FreshEdit"
+          },
+          "promote_flake": {
+            "steps": 6,
+            "violated": "NoRetryToGreen"
+          },
+          "restore_for_free": {
+            "steps": 4,
+            "violated": "Charged"
+          },
+          "revoked_delivery": {
+            "steps": 8,
+            "violated": "FreshResult"
+          }
+        },
+        "depth": 10,
+        "generated": 478,
+        "model": "48540587876d966e5d5132e2de9066bf29ad13ebfb5ed3e50640b4c25d0c4e2d",
+        "states": 322,
+        "witnesses": {
+          "DraftChecked": {
+            "steps": 7,
+            "violated": "UnreachableDraftChecked"
+          },
+          "FlakeBlocked": {
+            "steps": 7,
+            "violated": "UnreachableFlakeBlocked"
+          },
+          "RepairedChild": {
+            "steps": 10,
+            "violated": "UnreachableRepairedChild"
+          }
+        }
+      },
+      "Quota": {
+        "config": "5d9ad39f2dae535be8c3e25cdd77e7370f587a8da22e5a0320d4f6eccb2436ee",
+        "counterexamples": {
+          "deliver_after_crash": {
+            "steps": 8,
+            "violated": "Deliverable"
+          },
+          "lose_reservation": {
+            "steps": 5,
+            "violated": "LostHeld"
+          },
+          "no_intent_barrier": {
+            "steps": 4,
+            "violated": "Durable"
+          },
+          "omit_peak": {
+            "steps": 3,
+            "violated": "Within"
+          },
+          "restart_retry": {
+            "steps": 7,
+            "violated": "NoRepeat"
+          },
+          "stale_account": {
+            "steps": 4,
+            "violated": "Fresh"
+          },
+          "unreported_cost": {
+            "steps": 7,
+            "violated": "SettledOnce"
+          }
+        },
+        "depth": 17,
+        "generated": 83,
+        "model": "e94dc07b244bfa549f6dd6bced7f0752c23fd73540782dce379c0373facb3830",
+        "states": 66,
+        "witnesses": {
+          "HeldBeforeSend": {
+            "steps": 7,
+            "violated": "UnreachableHeldBeforeSend"
+          },
+          "LostResponse": {
+            "steps": 9,
+            "violated": "UnreachableLostResponse"
+          },
+          "Stranded": {
+            "steps": 8,
+            "violated": "UnreachableStranded"
+          },
+          "TwoCharged": {
+            "steps": 17,
+            "violated": "UnreachableTwoCharged"
+          }
+        }
+      },
+      "ReadBarrier": {
+        "config": "6f672be228b89997cfd08ee216a8b9cb795db89889e1300db731bde0147ac662",
+        "counterexamples": {
+          "cached_delivery": {
+            "steps": 7,
+            "violated": "Withdrawal"
+          },
+          "defer_provider": {
+            "steps": 2,
+            "violated": "PureOnly"
+          },
+          "ignore_late_change": {
+            "steps": 9,
+            "violated": "FreshAnswer"
+          },
+          "lose_delivery": {
+            "steps": 6,
+            "violated": "Recovery"
+          },
+          "skip_file_sync": {
+            "steps": 9,
+            "violated": "Durable"
+          },
+          "skip_name_sync": {
+            "steps": 9,
+            "violated": "Durable"
+          },
+          "trust_old_answer": {
+            "steps": 7,
+            "violated": "Recovery"
+          },
+          "trust_old_span": {
+            "steps": 4,
+            "violated": "FreshFinish"
+          },
+          "trust_prompt": {
+            "steps": 3,
+            "violated": "FreshObservation"
+          }
+        },
+        "depth": 10,
+        "generated": 333,
+        "model": "7375ea7b091061212f4583de4e09ca667745f699d02d48626a277fdceab78674",
+        "states": 185,
+        "witnesses": {
+          "ChangedDuringSync": {
+            "steps": 9,
+            "violated": "UnreachableChangedDuringSync"
+          },
+          "CurrentReceipt": {
+            "steps": 10,
+            "violated": "UnreachableCurrentReceipt"
+          },
+          "FailedFile": {
+            "steps": 8,
+            "violated": "UnreachableFailedFile"
+          },
+          "FailedName": {
+            "steps": 9,
+            "violated": "UnreachableFailedName"
+          },
+          "FailedReplay": {
+            "steps": 10,
+            "violated": "UnreachableFailedReplay"
+          },
+          "LostName": {
+            "steps": 8,
+            "violated": "UnreachableLostName"
+          },
+          "OneFlush": {
+            "steps": 6,
+            "violated": "UnreachableOneFlush"
+          },
+          "OrdinaryDispatch": {
+            "steps": 5,
+            "violated": "UnreachableOrdinaryDispatch"
+          }
+        }
+      },
+      "Retention": {
+        "config": "dafd649db36635dbe2b43607c736e15364cfaea8b6d3ac54caabba8f3b52e9d9",
+        "counterexamples": {
+          "delete_parent": {
+            "steps": 3,
+            "violated": "Hold"
+          },
+          "delete_pending": {
+            "steps": 3,
+            "violated": "Hold"
+          },
+          "forget_lost": {
+            "steps": 2,
+            "violated": "Revocation"
+          },
+          "leave_derivative": {
+            "steps": 6,
+            "violated": "NoOrphan"
+          },
+          "no_consent": {
+            "steps": 3,
+            "violated": "Permitted"
+          },
+          "no_lease": {
+            "steps": 3,
+            "violated": "Quiescent"
+          },
+          "skip_replacement_sync": {
+            "steps": 6,
+            "violated": "NoLoss"
+          }
+        },
+        "depth": 6,
+        "generated": 403,
+        "model": "c1217a8e49dac6d5ac2bba767d66c6c400a92d5c1c1d2a42d3da4e9a9bdabc61",
+        "states": 213,
+        "witnesses": {
+          "ProtectedParent": {
+            "steps": 3,
+            "violated": "UnreachableProtectedParent"
+          },
+          "Purged": {
+            "steps": 6,
+            "violated": "UnreachablePurged"
+          },
+          "Reduced": {
+            "steps": 6,
+            "violated": "UnreachableReduced"
+          },
+          "Revoked": {
+            "steps": 2,
+            "violated": "UnreachableRevoked"
+          },
+          "TwoCopies": {
+            "steps": 5,
+            "violated": "UnreachableTwoCopies"
+          }
+        }
+      },
+      "ReviewGate": {
+        "config": "9fdfa5e378338906508134f2668e0ee0932c7d3e237df1e1c31b7dbab5ed1600",
+        "counterexamples": {
+          "accept_missing_regression": {
+            "steps": 6,
+            "violated": "Required"
+          },
+          "ignore_new_site": {
+            "steps": 3,
+            "violated": "CurrentApproval"
+          },
+          "ignore_policy": {
+            "steps": 3,
+            "violated": "CurrentApproval"
+          },
+          "ignore_stale_result": {
+            "steps": 7,
+            "violated": "CurrentResult"
+          },
+          "install_wrong_revision": {
+            "steps": 5,
+            "violated": "OnlyExact"
+          },
+          "skip_final_sync": {
+            "steps": 7,
+            "violated": "Persisted"
+          },
+          "startup_as_evidence": {
+            "steps": 4,
+            "violated": "Reproduction"
+          },
+          "unsettled_delivery": {
+            "steps": 7,
+            "violated": "AllSettled"
+          },
+          "unsupported_matcher": {
+            "steps": 2,
+            "violated": "Supported"
+          }
+        },
+        "depth": 7,
+        "generated": 82,
+        "model": "79c77bfabd8482351f06621b8e9531546a6cdbfd9b410c72545d7082d433d355",
+        "states": 46,
+        "witnesses": {
+          "Delivered": {
+            "steps": 7,
+            "violated": "UnreachableDelivered"
+          },
+          "NewSite": {
+            "steps": 3,
+            "violated": "UnreachableNewSite"
+          },
+          "Skipped": {
+            "steps": 6,
+            "violated": "UnreachableSkipped"
+          },
+          "Unresolved": {
+            "steps": 7,
+            "violated": "UnreachableUnresolved"
+          }
+        }
+      },
+      "ScanBinding": {
+        "config": "a20e5b54558a440e0c4b0addffa7f4ac72bc233e220ca9a9272c05d402c796f9",
+        "counterexamples": {
+          "absence": {
+            "steps": 4,
+            "violated": "Absence"
+          },
+          "dispatch": {
+            "steps": 5,
+            "violated": "Fresh"
+          },
+          "grant": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "not_bound": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "private_copy": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "replace": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "same_bytes": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "short_id": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "split_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "stale_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "tail": {
+            "steps": 2,
+            "violated": "Disclosure"
+          },
+          "uncertain": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "unseen": {
+            "steps": 4,
+            "violated": "File"
+          }
+        },
+        "depth": 5,
+        "generated": 341,
+        "model": "1dbd8842656c23748f0dd6dc9e1818ca3bea637b21a095383a797c33113dee1c",
+        "states": 180,
+        "witnesses": {
+          "Absence": {
+            "steps": 5,
+            "violated": "UnreachableAbsence"
+          },
+          "File": {
+            "steps": 5,
+            "violated": "UnreachableFile"
+          },
+          "Paged": {
+            "steps": 5,
+            "violated": "UnreachablePaged"
+          },
+          "PeerStale": {
+            "steps": 4,
+            "violated": "UnreachablePeerStale"
+          },
+          "ReplacementDenied": {
+            "steps": 5,
+            "violated": "UnreachableReplacementDenied"
+          },
+          "Revoked": {
+            "steps": 5,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      },
+      "Session": {
+        "config": "c3a690097355fb7603588e7a62b5330a664d26977513f8f54b081b5b10aebe8d",
+        "counterexamples": {
+          "incomplete_sync": {
+            "steps": 5,
+            "violated": "Barrier"
+          },
+          "invalid_roster": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "lost_response": {
+            "steps": 6,
+            "violated": "Settled"
+          },
+          "missing_start": {
+            "steps": 5,
+            "violated": "Barrier"
+          },
+          "pending": {
+            "steps": 3,
+            "violated": "Parent"
+          },
+          "restore_grants": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "retry_effect": {
+            "steps": 7,
+            "violated": "Inert"
+          },
+          "revocation": {
+            "steps": 5,
+            "violated": "Revocation"
+          },
+          "stale_resume": {
+            "steps": 6,
+            "violated": "FreshRead"
+          },
+          "two_writers": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "unauthorized": {
+            "steps": 3,
+            "violated": "Identity"
+          }
+        },
+        "depth": 7,
+        "generated": 175,
+        "model": "64f89d799216c79c86b64a930256085c0b1ed20aadef01b351acc7bdd6b5cb42",
+        "states": 83,
+        "witnesses": {
+          "Advance": {
+            "steps": 7,
+            "violated": "UnreachableAdvance"
+          },
+          "Hold": {
+            "steps": 2,
+            "violated": "UnreachableHold"
+          },
+          "Lost": {
+            "steps": 7,
+            "violated": "UnreachableLost"
+          },
+          "New": {
+            "steps": 7,
+            "violated": "UnreachableNew"
+          },
+          "Stale": {
+            "steps": 7,
+            "violated": "UnreachableStale"
+          },
+          "Torn": {
+            "steps": 7,
+            "violated": "UnreachableTorn"
+          }
+        }
+      },
+      "SharedPool": {
+        "config": "0b0d51c4f31678ac6b4d03e41730cf70f944a7a610f88b2299d2cceea0e86d1e",
+        "counterexamples": {
+          "cancelled": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "ignore_new_limit": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "ignore_peers": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "lock_failure": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "low_headroom": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "missed_lease": {
+            "steps": 4,
+            "violated": "Exclusive"
+          },
+          "new_limit_only": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "omit_margin": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "resident_model": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "second_admission": {
+            "steps": 3,
+            "violated": "Roster"
+          },
+          "settled_on_crash": {
+            "steps": 5,
+            "violated": "NoSettlement"
+          },
+          "task_limit": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "unknown_headroom": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "wrong_cleanup": {
+            "steps": 4,
+            "violated": "Held"
+          }
+        },
+        "depth": 10,
+        "generated": 3612,
+        "model": "39b07986f0b6c231db284f2ffae7bbac6e813ed861ecccef67df1a50124f0f5a",
+        "states": 1092,
+        "witnesses": {
+          "AfterCrash": {
+            "steps": 5,
+            "violated": "UnreachableAfterCrash"
+          },
+          "Declined": {
+            "steps": 5,
+            "violated": "UnreachableDeclined"
+          },
+          "ExitDuringAdmission": {
+            "steps": 5,
+            "violated": "UnreachableExitDuringAdmission"
+          },
+          "Finish": {
+            "steps": 8,
+            "violated": "UnreachableFinish"
+          },
+          "FirstPair": {
+            "steps": 5,
+            "violated": "UnreachableFirstPair"
+          },
+          "LowerLimit": {
+            "steps": 5,
+            "violated": "UnreachableLowerLimit"
+          },
+          "Unknown": {
+            "steps": 3,
+            "violated": "UnreachableUnknown"
+          }
+        }
+      },
+      "SignIn": {
+        "config": "b366db5a5014ccfc494bff1fc95f51d49ba6073c5eabd8665b622f4643bca6d9",
+        "counterexamples": {
+          "accept_exit": {
+            "steps": 5,
+            "violated": "NoFalseSignIn"
+          },
+          "allow_redirect": {
+            "steps": 4,
+            "violated": "OnlyTerminal"
+          },
+          "block_valid_login": {
+            "steps": 5,
+            "violated": "CanProceed"
+          },
+          "contact_in_ci": {
+            "steps": 3,
+            "violated": "NoProfile"
+          },
+          "late_login": {
+            "steps": 4,
+            "violated": "BeforeGuest"
+          },
+          "probe_attached": {
+            "steps": 3,
+            "violated": "NoProfile"
+          },
+          "replace_account": {
+            "steps": 4,
+            "violated": "Preserve"
+          },
+          "retry_cancel": {
+            "steps": 4,
+            "violated": "NoRetry"
+          },
+          "skip_baseline": {
+            "steps": 5,
+            "violated": "AfterGuest"
+          },
+          "trust_first_probe": {
+            "steps": 5,
+            "violated": "AfterGuest"
+          }
+        },
+        "depth": 5,
+        "generated": 144,
+        "model": "0faadca9ee33e12dc8a043354756853ce168f27e951d3dbfa8c05533a1ff195c",
+        "states": 88,
+        "witnesses": {
+          "Browser": {
+            "steps": 5,
+            "violated": "UnreachableBrowser"
+          },
+          "Continue": {
+            "steps": 5,
+            "violated": "UnreachableContinue"
+          },
+          "FailFast": {
+            "steps": 3,
+            "violated": "UnreachableFailFast"
+          },
+          "Manual": {
+            "steps": 5,
+            "violated": "UnreachableManual"
+          },
+          "NoPlanConsent": {
+            "steps": 3,
+            "violated": "UnreachableNoPlanConsent"
+          },
+          "Reuse": {
+            "steps": 3,
+            "violated": "UnreachableReuse"
+          },
+          "Revoked": {
+            "steps": 5,
+            "violated": "UnreachableRevoked"
+          },
+          "Unconfirmed": {
+            "steps": 5,
+            "violated": "UnreachableUnconfirmed"
+          }
+        }
+      }
+    },
+    "replay": {
+      "depth": 26,
+      "duplicate_baseline": {
+        "steps": 2,
+        "violated": "ValidStep"
+      },
+      "false_verdict": {
+        "steps": 13,
+        "violated": "MatchesRun"
+      },
+      "files": [
+        "first-session/session-ask-1.jsonl",
+        "first-session/session-fix-1.jsonl",
+        "first-session/recheck.jsonl",
+        "mcp-session/responses.jsonl",
+        "test-files/py.jsonl",
+        "test-files/js.jsonl",
+        "test-files/ts.jsonl",
+        "release/web-session.jsonl",
+        "release/web-recheck.jsonl",
+        "release/harness-ask.jsonl",
+        "release/python-fix.jsonl",
+        "release/python-recheck.jsonl",
+        "release/js-check.jsonl",
+        "release/ts-check.jsonl",
+        "optimization/harness-ask.jsonl",
+        "optimization/syncs/control.jsonl",
+        "optimization/syncs/candidate.jsonl",
+        "optimization/lanes/agent.jsonl",
+        "optimization/lanes/checks/scripted.jsonl",
+        "optimization/lanes/checks/correct.jsonl"
+      ],
+      "generated": 271,
+      "projection": "2a1d7675f975a9496e9a0e62635e2146b8af5f6ac01e023bde7cfebbe13c38b1",
+      "states": 234
+    },
+    "version": "1.8.0"
+  }
+}
