@@ -5,6 +5,7 @@ pub(crate) mod terminal;
 use crate::{
     Command, Setup, dispatch,
     edit::Workspace,
+    guidance::Level,
     problem::{Problem, Result, Status, short},
     provider::Route,
     runtime::{Clock, Limits},
@@ -31,7 +32,7 @@ const GUIDE: &str =
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /history [ID] retained revisions              /resume ID    continue unfinished work
   /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
-  /base         select the working view         /why [ID]     trace and timing
+  /base         select the working view         /why [ID]     guidance, evidence and timing
   /suggest ID   show reviewed suggestion         /forget ID    revoke a suggestion
   /stop         cancel active work
   /help-level auto|minimal|guided                /forget       drop local prompt history
@@ -42,7 +43,6 @@ struct Session {
     state: Option<PathBuf>,
     limits: Limits,
     plain: bool,
-    help: &'static str,
     last: Option<String>,
 }
 enum Action {
@@ -84,6 +84,7 @@ impl Session {
             self.limits.max_model_calls,
             self.limits.max_changes
         );
+        println!("  Help       {}", self.limits.help_level.label());
         for (mode, p) in grants.iter().take(12) {
             println!("  {mode:<10} {}", printable(p));
         }
@@ -139,13 +140,16 @@ impl Session {
                 return Ok(Action::Done);
             }
             "help-level" => {
-                self.help = match arg {
-                    "guided" => "guided",
-                    "auto" => "auto",
-                    "minimal" => "minimal",
+                self.limits.help_level = match arg {
+                    "guided" => Level::Guided,
+                    "auto" => Level::Auto,
+                    "minimal" => Level::Minimal,
                     _ => return Err(Problem::blocked("Use /help-level auto, minimal or guided.")),
                 };
-                println!("  Help · {} · local only", self.help);
+                println!(
+                    "  Help · {} · no additional model requests",
+                    self.limits.help_level.label()
+                );
                 return Ok(Action::Done);
             }
             "stop" => {
@@ -437,7 +441,6 @@ pub fn run(
         state,
         limits,
         plain,
-        help: "auto",
         last: None,
     };
     let mut editor = Editor::default();
@@ -515,14 +518,14 @@ pub fn run(
         };
         let goal = matches!(op, "ask" | "fix");
         if goal {
-            if session.help == "guided" {
+            if session.limits.help_level == Level::Guided {
                 println!("  /stop or Ctrl+C cancels work. Use /review to inspect the result.");
             }
             editor.remember(line);
         }
         let outcome = session.perform(action, &cancel);
         if goal && outcome.code() != 0 {
-            if session.help != "minimal" {
+            if session.limits.help_level != Level::Minimal {
                 println!("  /why  evidence    /review  changes    Ctrl+U  clear draft");
             }
             if !plain {

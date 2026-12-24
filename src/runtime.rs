@@ -29,6 +29,8 @@ pub struct Limits {
     pub no_history: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub group_launcher: bool,
+    #[serde(default, skip_serializing_if = "crate::guidance::Level::auto")]
+    pub help_level: crate::guidance::Level,
     pub seconds: u64,
     pub memory_mib: u64,
     /// None only for an explicitly authorized metered task without a dollar ceiling.
@@ -45,6 +47,7 @@ impl Limits {
             bare: false,
             no_history: false,
             group_launcher: false,
+            help_level: crate::guidance::Level::Auto,
             seconds,
             memory_mib,
             paid_api_limit_microusd: Some(0),

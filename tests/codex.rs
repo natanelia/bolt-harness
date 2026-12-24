@@ -105,6 +105,16 @@ fn one_invalid_proposal_can_be_corrected_but_repetition_stops() {
     r.expect("answered", 0);
     assert_eq!(r.receipt()["usage"]["invalid_actions"], 1);
     assert_eq!(fs::read_to_string(log).unwrap().lines().count(), 3);
+    let (mut cmd, log) = client(&repo, "guided", true);
+    cmd.args(["--help-level", "guided"]);
+    let guided = execute(cmd, &[]);
+    guided.expect("answered", 0);
+    assert_eq!(
+        guided.receipt()["usage"]["decisions"],
+        r.receipt()["usage"]["decisions"]
+    );
+    assert_eq!(guided.receipt()["interventions"][0]["action"], "included");
+    assert_eq!(fs::read_to_string(log).unwrap().lines().count(), 3);
     let (cmd, log) = client(&repo, "invalid", true);
     let r = execute(cmd, &[]);
     r.expect("partial", 5);

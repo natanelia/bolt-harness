@@ -4,6 +4,7 @@ use crate::{
     contract::{self, Evidence, Frozen, Grade, REQUIRED},
     edit::{ReadGroup, Workspace},
     guest,
+    guidance::{self, Reason},
     obligation::Lookup,
     problem::{Problem, Result, Status, digest, hash_json, short},
     provider::{self, Action, Codex, Inspection, Route, Session, bedrock, chatgpt, local},
@@ -66,6 +67,7 @@ struct Agent<'a> {
     results: BTreeSet<String>,
     no_progress: u8,
     mistakes: u8,
+    failed_witness: Option<String>,
     conflict: Vec<Value>,
 }
 
@@ -512,6 +514,7 @@ pub fn run(
         results: BTreeSet::new(),
         no_progress: 0,
         mistakes: 0,
+        failed_witness: None,
         conflict: Vec::new(),
     };
     if let Err(p) = agent.execute(req, seed, local, materialized) {
@@ -1204,7 +1207,9 @@ impl Agent<'_> {
         }
         loop {
             context["recent"] = json!(self.recent.iter().map(|(_, v)| v).collect::<Vec<_>>());
-            if serde_json::to_vec(&context).unwrap().len() <= 54 * 1024 {
+            let size = serde_json::to_vec(&context).unwrap().len();
+            if size <= 54 * 1024 {
+                guidance::attach(&mut self.r, &mut context, 54 * 1024 - size);
                 return Ok(context);
             }
             if self.recent.len() <= 1 {
@@ -1237,6 +1242,7 @@ impl Agent<'_> {
                     msg["edits_left"] = json!(0);
                     msg["pending"] = json!("explain_change");
                 }
+                guidance::attach(&mut self.r, &mut msg, 512);
                 self.ui.event(
                     "decision_required",
                     msg,
@@ -1370,8 +1376,40 @@ impl Agent<'_> {
                     };
                     if !new && op == "inspect" {
                         self.r.usage.repeated_reads += 1;
+                        guidance::remember(&mut self.r, Reason::RepeatedLookup);
+                    } else if !new && op == "run" {
+                        guidance::remember(&mut self.r, Reason::UnchangedCheck);
                     }
-                    (observation, new)
+                    let repeated_failure = if op == "change"
+                        && let Observation::Data(ref data) = observation
+                    {
+                        let check = &data["check"];
+                        if check["failures"].as_array().is_some_and(|a| !a.is_empty()) {
+                            // Neither the revision ID nor the aggregate digest
+                            // describes the behavior the next turn can see.
+                            let key = hash_json(
+                                "bolt.failed-witness/1",
+                                &(
+                                    &check["contract"],
+                                    &check["failures"],
+                                    &check["example"],
+                                    &check["skips"],
+                                ),
+                            );
+                            let same = self.failed_witness.as_ref() == Some(&key);
+                            self.failed_witness = Some(key);
+                            same
+                        } else {
+                            self.failed_witness = None;
+                            false
+                        }
+                    } else {
+                        false
+                    };
+                    if repeated_failure {
+                        guidance::remember(&mut self.r, Reason::RepeatedFailure);
+                    }
+                    (observation, new && !repeated_failure)
                 }
                 Err(p)
                     if matches!(p.status, Status::Partial | Status::Stale)
@@ -1380,6 +1418,14 @@ impl Agent<'_> {
                     self.guard()?;
                     self.r.usage.invalid_actions += 1;
                     self.mistakes += 1;
+                    guidance::remember(
+                        &mut self.r,
+                        if op == "change" {
+                            Reason::EditConflict
+                        } else {
+                            Reason::InvalidRequest
+                        },
+                    );
                     let hint = if op == "change" {
                         "Use a fresh handle and a unique exact preimage, or inspect a narrower span."
                     } else {

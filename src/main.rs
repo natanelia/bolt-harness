@@ -5,6 +5,7 @@ mod console;
 mod contract;
 mod edit;
 mod guest;
+mod guidance;
 mod mcp;
 mod obligation;
 mod policy;
@@ -57,6 +58,9 @@ struct Cli {
     /// Experimental. Restart one stopped read-only launcher within each same-runtime test group.
     #[arg(long, global = true)]
     group_launcher: bool,
+    /// Optional assistance after a rejected or repeated action. Auto starts minimal.
+    #[arg(long, global = true, value_enum, default_value = "auto")]
+    help_level: guidance::Level,
     /// Private directory outside the selected project.
     #[arg(long, global = true, value_name = "DIR")]
     state: Option<PathBuf>,
@@ -681,6 +685,7 @@ fn run_cli(cli: Cli) -> ExitCode {
                 .code(),
         );
     }
+    limits.help_level = cli.help_level;
     limits.no_history = cli.no_history;
     limits.group_launcher = cli.group_launcher;
     if let Command::Ask(Task { setup: t, .. })

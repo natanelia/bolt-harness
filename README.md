@@ -26,6 +26,10 @@ Run a source build of `bh` in a terminal or start with `bh chat --context src`. 
 
 Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End, Ctrl+W and Ctrl+U to edit. Failed requests stay editable. The last submitted goal stays in memory until `/forget` or exit. Ctrl+C or `/stop` cancels active work. `/review` shows the latest task and `/why` shows its trace. Use `/exit` or Ctrl+D to leave. `bh chat --print` uses plain, line-oriented input and output. Use `/edit` to append to the previous request. For automation, use `bh run --json`.
 
+### See why Bolt offered help
+
+Use `/help-level guided` in the terminal or `--help-level guided` on a task for one next-turn hint per failure class. `minimal` keeps the required errors, exact conflicts and checks. `auto` starts there until a rule has supporting results. `/show` reports the current setting. `/why` or `bh explain TASK_ID` shows the trigger, revision, decision and incremental context bytes. Optional help cannot grant permissions, schedule a call, add a retry or drop a check. Provider token and price impact remain unknown.
+
 ## Local search and large reads
 
 ```sh

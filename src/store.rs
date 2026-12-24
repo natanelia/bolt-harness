@@ -476,6 +476,8 @@ pub struct Usage {
     pub billed_microusd: Option<u64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub estimates: Vec<meter::Line>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub help: Vec<crate::guidance::Note>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Parent {
@@ -784,6 +786,9 @@ impl Receipt {
     }
     pub fn public(&self) -> Value {
         let mut usage = json!(self.usage);
+        if !self.usage.help.is_empty() {
+            usage.as_object_mut().unwrap().remove("help");
+        }
         if self.provider != "none" && self.usage.reported_turns == 0 {
             for key in ["input_tokens", "cached_input_tokens", "output_tokens"] {
                 usage[key] = Value::Null;
@@ -819,6 +824,10 @@ impl Receipt {
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if !self.usage.help.is_empty() {
+            result["interventions"] =
+                Value::Array(self.usage.help.iter().map(|n| n.public()).collect());
+        }
         if self.intent == "probe" {
             result["probe"] = json!({"route":"guest","fixture":"lanes",
                 "guest_verified": self.status == Status::Verified,
@@ -1243,6 +1252,7 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
                 if prepared.is_none()
                     && ((r.intent == "recipe") == r.recipe.is_some())
                     && !r.limits.no_history
+                    && crate::guidance::valid(&r)
                     && managed_root == watermark::ManagedRoot::from_receipt(&r)
                     && r.pending == pending
                     && (pending.is_none() || r.status == Status::Unresolved)

@@ -546,6 +546,9 @@ impl Ui {
             self.result_text(r, feedback.as_ref())
         };
         if explain {
+            for note in &r.usage.help {
+                self.progress("intervention", note.public(), &note.display())?;
+            }
             r.obligations(|row| {
                 let text = format!(
                     "{:<16} {:<14} {}",

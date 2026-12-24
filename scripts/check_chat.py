@@ -8,6 +8,7 @@ from pathlib import Path
 import pty
 import select
 import subprocess
+import sys
 import tempfile
 import termios
 import time
@@ -61,6 +62,8 @@ def exercise(exe, root):
             (b"/find no-hit", b"0 matches"),
             (b"/file ../no", b"path"),
             (b"/help-level guided", b"guided"),
+            (b"/show", b"guided"),
+            (b"/help-level auto", b"auto"),
             (b"/tasks", b"No private tasks"),
         ]:
             os.write(fd, command + b"\r")
@@ -89,6 +92,30 @@ def exercise(exe, root):
         os.write(fd,b"/exit\r")
 
 
+def why(exe, root):
+    # This test executable reads a synthetic prompt, verifies its exact
+    # intervention boundary and has no real provider or CLI configuration.
+    fixture = Path(__file__).resolve().parents[1]/"tests/fixtures/codex_cli.py"
+    peer = root/"guided"
+    peer.write_bytes(b"#!"+os.fsencode(sys.executable)+b"\n"+fixture.read_bytes().split(b"\n",1)[1])
+    peer.chmod(0o700)
+    (root/"project/src").mkdir()
+    (root/"project/src/view.ts").write_text('export const label = "Grey";\n')
+    args = ["chat", "--read", "src/view.ts", "--provider", "codex", "--codex", peer,
+            "--model", "test-coding", "--state", root/"tasks", "-p"]
+    with terminal(exe,root,args) as (_,fd,_):
+        receive(fd,PLAIN)
+        for cmd, result in [(b"/help-level guided",b"no additional model requests"),
+                            (b"Where is the label?",b"Look at label."),
+                            (b"/why",b"token and price impact unknown"),
+                            (b"/help-level minimal",b"minimal"), (b"/show",b"minimal")]:
+            os.write(fd,cmd+b"\r")
+            data=receive(fd,PLAIN,12)
+            assert result in data, data[-2048:]
+        os.write(fd,b"/exit\r")
+    assert peer.with_suffix(".audit").read_text().splitlines()==["r0"]*3
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("binary",type=Path)
@@ -104,6 +131,7 @@ def main():
         body = "def fee():\n    return 42\n"
         source.write_text(body)
         exercise(exe, root)
+        why(exe, root)
         assert source.read_text()==body
         print("Terminal checks passed")
         if args.samples:

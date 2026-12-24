@@ -91,6 +91,11 @@ if mode.startswith(("stream-", "duplex-")) and not ctx["recent"]:
         worker.join()
 
 recent = ctx["recent"]
+if mode in ("guided", "corrected"):
+    if mode=="guided" and len(recent)==1:
+        assert ctx["guidance"].startswith("Use discover tools")
+    else:
+        assert "guidance" not in ctx
 if mode=="preserve" and not recent:
     action={"op":"inspect","path":"src/util.py","start":1,"end":0,"query":""}
 elif mode=="preserve" and ctx["base"]=="r0" and len(recent)==1:
@@ -103,7 +108,7 @@ elif mode=="preserve" and ctx["base"]=="r1":
     assert "Grey" not in json.dumps(recent)
     span=recent[-1]["result"]["fresh"][0]
     action={"op":"change","base":"r1","edits":[{"span":span["span"],"old":"Blue","new":"Gray"}]}
-elif mode == "invalid" or (mode == "corrected" and not recent):
+elif mode == "invalid" or (mode in ("corrected","guided") and not recent):
     action = {"op":"bad_operation"}
 elif not recent or recent[-1]["op"] != "inspect":
     action = {"op":"inspect","path":"src/view.ts","start":1,"end":0,"query":""}
