@@ -255,7 +255,6 @@ fn client(
         io::{ErrorKind, Read, Write},
         os::fd::AsRawFd,
         process::{Command, Stdio},
-        time::Instant,
     };
     if !cleanup {
         clock.guard()?
@@ -283,7 +282,7 @@ fn client(
     let mut stdin = child.stdin.take();
     let mut stdout = child.stdout.take().unwrap();
     let mut stderr = child.stderr.take().unwrap();
-    let start = Instant::now();
+    let deadline = crate::runtime::Deadline::after(std::time::Duration::from_secs(seconds));
     let result = (|| {
         let mut out = Captured::bounded(OUT_LIMIT);
         let mut err = Captured::bounded(ERR_LIMIT);
@@ -318,7 +317,7 @@ fn client(
             if !cleanup {
                 clock.guard()?
             }
-            if start.elapsed() >= std::time::Duration::from_secs(seconds) {
+            if deadline.expired() {
                 return Err(Problem::exhausted(
                     "The local guest operation exceeded its wall-time limit.",
                 ));

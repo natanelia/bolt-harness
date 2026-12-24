@@ -4,7 +4,7 @@ use super::Config;
 use crate::{
     problem::{Problem, Result, digest, valid_hex},
     provider::provider_error,
-    runtime::{Clock, Metrics},
+    runtime::{Clock, Deadline, Metrics},
     source,
 };
 use ring::hmac::{self, Key};
@@ -16,7 +16,7 @@ use std::{
     },
     path::Path,
     sync::{Arc, mpsc},
-    time::{Duration, Instant},
+    time::Duration,
 };
 use zeroize::Zeroizing;
 
@@ -96,7 +96,8 @@ impl Peer {
         // Unix connect can wait on a full listen queue. The connector has
         // neither credentials nor a prompt. Only this controller can send.
         let path = config.socket.clone();
-        let started = Instant::now();
+        let connect = Deadline::after(Duration::from_secs(3));
+        let deadline = Deadline::after(Duration::from_secs(4));
         let (tx, rx) = mpsc::sync_channel(1);
         std::thread::Builder::new()
             .stack_size(96 * 1024)
@@ -107,7 +108,7 @@ impl Peer {
             .map_err(|_| refused())?;
         let mut socket = loop {
             clock.guard()?;
-            if started.elapsed() > Duration::from_secs(3) {
+            if connect.expired() {
                 return Err(refused());
             }
             match rx.recv_timeout(TIMEOUT) {
@@ -125,7 +126,6 @@ impl Peer {
             .map_err(|_| refused())?;
         let mut nonces = [0u8; 64];
         getrandom::fill(&mut nonces[..32]).map_err(|_| refused())?;
-        let deadline = started + Duration::from_secs(4);
         send(&mut socket, &nonces[..32], clock, deadline)?;
         receive(&mut socket, &mut nonces[32..], clock, deadline)?;
         let mut tag = [0; 32];
@@ -138,6 +138,7 @@ impl Peer {
         ]
         .concat();
         hmac::verify(&self.key, &proof, &tag).map_err(|_| refused())?;
+        check(clock, deadline)?;
         Ok(Channel {
             socket,
             key: self.key.clone(),
@@ -185,9 +186,9 @@ fn same_user(_: &UnixStream) -> Result<()> {
     Err(refused())
 }
 
-fn check(clock: &Clock, deadline: Instant) -> Result<()> {
+fn check(clock: &Clock, deadline: Deadline) -> Result<()> {
     clock.guard()?;
-    if Instant::now() >= deadline {
+    if deadline.expired() {
         return Err(provider_error("Local model timeout. No retry."));
     }
     Ok(())
@@ -207,7 +208,12 @@ fn amount(result: std::io::Result<usize>) -> Result<usize> {
         Err(_) => Err(refused()),
     }
 }
-fn send(stream: &mut UnixStream, mut bytes: &[u8], clock: &Clock, deadline: Instant) -> Result<()> {
+fn send(
+    stream: &mut UnixStream,
+    mut bytes: &[u8],
+    clock: &Clock,
+    deadline: Deadline,
+) -> Result<()> {
     while !bytes.is_empty() {
         check(clock, deadline)?;
         let n = amount(stream.write(bytes))?;
@@ -219,7 +225,7 @@ fn receive(
     stream: &mut UnixStream,
     mut bytes: &mut [u8],
     clock: &Clock,
-    deadline: Instant,
+    deadline: Deadline,
 ) -> Result<()> {
     while !bytes.is_empty() {
         check(clock, deadline)?;
@@ -236,7 +242,7 @@ pub(super) struct Channel {
 }
 impl Channel {
     pub fn exchange(mut self, body: &[u8], clock: &Clock, m: &mut Metrics) -> Result<Vec<u8>> {
-        let deadline = Instant::now() + Duration::from_secs(150);
+        let deadline = Deadline::after(Duration::from_secs(150));
         let start = clock.elapsed();
         let mut mac = hmac::Context::with_key(&self.key);
         mac.update(b"bolt.local/1 request\0");
@@ -272,6 +278,7 @@ impl Channel {
         hmac::verify(&self.key, &signed, &tag).map_err(|_| refused())?;
         signed.drain(..head);
         m.bytes_out = len as u64;
+        check(clock, deadline)?;
         Ok(signed)
     }
 }

@@ -51,26 +51,58 @@ pub(super) fn wait<T: Send + 'static>(
     seconds: u64,
     work: impl FnOnce(&Clock) -> Result<T> + Send + 'static,
 ) -> Result<T> {
-    clock.guard()?;
+    let deadline = crate::runtime::Deadline::after(Duration::from_secs(seconds));
+    let check = move |clock: &Clock| {
+        clock.guard()?;
+        if deadline.expired() {
+            return Err(provider_error("The HTTPS request timed out."));
+        }
+        Ok(())
+    };
+    check(clock)?;
     let (tx, rx) = mpsc::sync_channel(1);
-    let started = clock.elapsed();
     let copy = clock.clone();
     thread::Builder::new()
         .name("bolt-https".into())
         .spawn(move || {
-            let result = copy.guard().and_then(|_| work(&copy));
+            let result = check(&copy).and_then(|_| work(&copy));
             let _ = tx.send(result);
         })
         .map_err(|_| provider_error("Cannot start an HTTPS worker."))?;
     loop {
-        clock.guard()?;
-        if clock.elapsed().saturating_sub(started) >= seconds * 1_000_000 {
-            return Err(provider_error("The HTTPS request timed out."));
-        }
+        check(clock)?;
         match rx.recv_timeout(Duration::from_millis(25)) {
-            Ok(v) => return v,
+            Ok(v) => {
+                check(clock)?;
+                return v;
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => continue,
             Err(_) => return Err(provider_error("The HTTPS worker stopped unexpectedly.")),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{problem::Status, runtime::Limits};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+
+    #[test]
+    fn elapsed_operations_do_not_start_and_cancellation_blocks_late_replies() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let clock = Clock::new(Limits::new(60, 128), stop.clone());
+        let expired = wait::<()>(&clock, 0, |_| {
+            panic!("expired operation reached the worker")
+        });
+        assert!(expired.unwrap_err().reason.contains("timed out"));
+        let result = wait(&clock, 5, move |_| {
+            stop.store(true, Ordering::SeqCst);
+            Ok("late")
+        });
+        assert_eq!(result.unwrap_err().status, Status::Cancelled);
     }
 }

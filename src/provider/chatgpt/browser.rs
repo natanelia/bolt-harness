@@ -15,7 +15,7 @@ use std::{
     io::{Read, Write},
     net::{Ipv4Addr, TcpListener, TcpStream},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 use zeroize::Zeroizing;
 
@@ -216,10 +216,10 @@ fn handle(mut stream: TcpStream, attempt: &Attempt) -> Option<Result<Authorizati
     stream
         .set_write_timeout(Some(Duration::from_millis(200)))
         .ok()?;
-    let start = Instant::now();
+    let expiry = crate::runtime::Deadline::after(Duration::from_millis(500));
     let mut buf = Zeroizing::new([0; 16384]);
     let mut used = 0;
-    while used < buf.len() && start.elapsed() < Duration::from_millis(500) {
+    while used < buf.len() && !expiry.expired() {
         let len = stream.read(&mut buf[used..]).ok()?;
         if len == 0 {
             break;
@@ -229,6 +229,9 @@ fn handle(mut stream: TcpStream, attempt: &Attempt) -> Option<Result<Authorizati
         if buf[scan..used].windows(4).any(|w| w == b"\r\n\r\n") {
             break;
         }
+    }
+    if expiry.expired() {
+        return None;
     }
     let result = attempt.callback(std::str::from_utf8(&buf[..used]).ok()?);
     let (status, message) = match &result {
@@ -277,14 +280,18 @@ pub(super) fn authorize(
             "Waiting for your browser. If it didn't open, press Ctrl-C and use bh login --no-browser."
         );
     }
-    let opened = Instant::now();
-    while opened.elapsed() < Duration::from_secs(600) {
+    let expires = crate::runtime::Deadline::after(Duration::from_secs(600));
+    while !expires.expired() {
         clock.guard()?;
         match listener.accept() {
             Ok((stream, remote)) => {
                 if remote.ip().is_loopback()
                     && let Some(outcome) = handle(stream, &attempt)
                 {
+                    clock.guard()?;
+                    if expires.expired() {
+                        break;
+                    }
                     return outcome;
                 }
             }

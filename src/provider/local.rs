@@ -7,7 +7,9 @@ use crate::{
     store::Usage,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+#[cfg(unix)]
+use serde_json::Value;
+use serde_json::json;
 use std::path::{Path, PathBuf};
 
 #[cfg(unix)]

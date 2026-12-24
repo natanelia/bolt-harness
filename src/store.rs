@@ -613,15 +613,17 @@ impl Receipt {
             .unwrap();
     }
     pub fn refresh(&mut self, clock: &Clock, original: &Original) {
-        self.elapsed_us = clock.elapsed();
-        if let Err(p) = clock.guard() {
+        let (elapsed, guard) = clock.observation();
+        self.elapsed_us = self.elapsed_us.max(elapsed);
+        if let Err(p) = guard {
             self.issue(p);
         }
         if let Err(p) = self.current_with(Some(original)) {
             self.issue(p);
         }
-        self.elapsed_us = clock.elapsed();
-        if let Err(p) = clock.guard() {
+        let (elapsed, guard) = clock.observation();
+        self.elapsed_us = self.elapsed_us.max(elapsed);
+        if let Err(p) = guard {
             self.issue(p);
         }
     }

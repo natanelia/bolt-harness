@@ -220,7 +220,7 @@ fn secret_service(clock: &Clock, host: &str, create: Option<&Key>) -> Result<Key
     use std::{
         io::{Read, Write},
         process::{Command, Stdio},
-        time::{Duration, Instant},
+        time::Duration,
     };
     let mut cmd = Command::new("/usr/bin/secret-tool");
     cmd.env_clear()
@@ -258,8 +258,8 @@ fn secret_service(clock: &Clock, host: &str, create: Option<&Key>) -> Result<Key
                 .map_err(|_| unavailable())?;
         }
         drop(input);
-        let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(45) {
+        let expiry = crate::runtime::Deadline::after(Duration::from_secs(45));
+        while !expiry.expired() {
             clock.guard()?;
             match child.try_wait().map_err(|_| unavailable())? {
                 Some(status) if status.success() => {

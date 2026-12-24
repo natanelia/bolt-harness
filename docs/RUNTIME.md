@@ -10,6 +10,12 @@
 - First-byte measurements are subsets of request durations. A model request includes inference, client processing and transport. Billing can remain unknown. QEMU and its driver execute inside the guest interval. Do not add their times to it or subtract timestamps from different clocks.
 - A failed grade remains in the trace after a successful repair. First eligibility measures the first fully passing private revision. Qualification and time to human acceptance need independent review.
 
+### Deadline accounting
+
+The elapsed total in the receipt uses the longer of the monotonic task interval and elapsed time on a clock that includes system sleep. Linux uses CLOCK_BOOTTIME, Darwin uses CLOCK_MONOTONIC_RAW and Windows uses GetTickCount64. Windows timer granularity depends on the system. Civil time dates receipts and controls evidence expiry. Individual operation spans retain their original monotonic clock and can exclude sleep. If the deadline sample is unavailable or precedes its starting point the task stops. Cancellation has priority over exhaustion. A lost remote acknowledgement can still leave unresolved usage.
+
+Shorter limits on guest commands, browser callbacks, credential helpers, HTTPS, the optional CLI and local peer handshakes use the same platform clock. The controller checks again before accepting an HTTPS reply. These checks bound new work and accepted replies. They cannot prove when a remote service stopped processing. Unsupported systems use a civil-time fallback alongside the monotonic task budget. Native sleep and resume testing on each target remains part of host qualification.
+
 ### Request timing
 
 In `bh explain`, `response_clock` identifies where a response was observed. Each duration starts at the corresponding request, CLI launch or guest attachment. A missing clock means the timing is unavailable or from an older controller with a different epoch. Bolt excludes it from aggregates.

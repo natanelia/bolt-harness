@@ -22,7 +22,7 @@ use std::{
     process::{Command, Stdio},
     sync::mpsc::{self, Receiver, SyncSender},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 pub const ACTION_BYTES: usize = 32 * 1024;
@@ -508,9 +508,9 @@ fn exchange(
             reply: None,
             success: false,
         };
-        let start = Instant::now();
+        let deadline = crate::runtime::Deadline::after(Duration::from_secs(timeout));
         loop {
-            if start.elapsed() >= Duration::from_secs(timeout) || clock.guard().is_err() {
+            if deadline.expired() || clock.guard().is_err() {
                 return Err(unknown());
             }
             if pending == 0 {
@@ -560,8 +560,11 @@ fn exchange(
                     // already in the kernel before declaring a lost reply.
                     #[cfg(any(target_os = "linux", target_os = "macos"))]
                     if legacy::exited(&child).unwrap_or(false)
-                        && exited_at.get_or_insert_with(Instant::now).elapsed()
-                            >= Duration::from_millis(750)
+                        && exited_at
+                            .get_or_insert_with(|| {
+                                crate::runtime::Deadline::after(Duration::from_millis(750))
+                            })
+                            .expired()
                     {
                         return Err(unknown());
                     }

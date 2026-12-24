@@ -1,3 +1,6 @@
+mod deadline;
+pub(crate) use deadline::Deadline;
+use deadline::boot_us;
 pub mod diagnostics;
 mod path;
 pub mod pressure;
@@ -66,20 +69,6 @@ pub struct Clock {
     pub limits: Limits,
     cancel: Arc<AtomicBool>,
 }
-fn boot_us() -> Option<u64> {
-    #[cfg(target_os = "linux")]
-    {
-        let mut t = libc::timespec {
-            tv_sec: 0,
-            tv_nsec: 0,
-        };
-        // SAFETY: a valid writable timespec, kernel-owned suspend-aware clock.
-        if unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut t) } == 0 {
-            return Some(t.tv_sec as u64 * 1_000_000 + t.tv_nsec as u64 / 1000);
-        }
-    }
-    None
-}
 pub fn wall_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -100,23 +89,34 @@ impl Clock {
         self.start.elapsed().as_micros() as u64
     }
     pub fn guard(&self) -> Result<()> {
-        if self.cancel.load(Ordering::SeqCst) {
-            return Err(Problem::new(
+        self.observation().1
+    }
+    /// The receipt and the gate use the same sample. Operation intervals
+    /// retain their independent monotonic timestamps for profiling.
+    pub fn observation(&self) -> (u64, Result<()>) {
+        self.assess(boot_us(), self.elapsed())
+    }
+    fn assess(&self, now: Option<u64>, active: u64) -> (u64, Result<()>) {
+        let since_boot = self
+            .boot_start
+            .zip(now)
+            .and_then(|(start, end)| end.checked_sub(start));
+        let spent = active.max(since_boot.unwrap_or_default());
+        let check = if self.cancel.load(Ordering::SeqCst) {
+            Err(Problem::new(
                 Status::Cancelled,
                 "Cancelled. No new work will start.",
-            ));
-        }
-        let elapsed = match (self.boot_start, boot_us()) {
-            (Some(start), Some(now)) if now >= start => (now - start).max(self.elapsed()),
-            (Some(_), _) => return Err(Problem::exhausted("The deadline clock changed.")),
-            _ => self
-                .elapsed()
-                .max(wall_ms().saturating_sub(self.wall_ms).saturating_mul(1000)),
+            ))
+        } else if since_boot.is_none() {
+            Err(Problem::exhausted(
+                "The deadline clock changed or became unavailable.",
+            ))
+        } else if spent >= self.limits.seconds.saturating_mul(1_000_000) {
+            Err(Problem::exhausted("Elapsed time reached the task ceiling."))
+        } else {
+            Ok(())
         };
-        if elapsed >= self.limits.seconds.saturating_mul(1_000_000) {
-            return Err(Problem::exhausted("Elapsed time reached the task ceiling."));
-        }
-        Ok(())
+        (spent, check)
     }
     /// An admission floor, not an OS-level cap on the operator's client.
     pub fn admit_controller(&self, codex: bool) -> Result<()> {
@@ -574,6 +574,31 @@ impl Trace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn suspend_counts_against_the_budget_even_with_a_short_active_interval() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut clock = Clock::new(Limits::new(2, 0), stop.clone());
+        clock.boot_start = Some(10);
+        assert_eq!(clock.assess(Some(2_000_009), 1).0, 1_999_999);
+        assert!(clock.assess(Some(2_000_009), 1).1.is_ok());
+        assert_eq!(
+            clock.assess(Some(2_000_010), 1).1.unwrap_err().status,
+            Status::Exhausted
+        );
+        assert_eq!(
+            clock.assess(Some(20), 2_000_000).1.unwrap_err().status,
+            Status::Exhausted
+        );
+        assert!(clock.assess(Some(9), 1).1.is_err());
+        assert!(clock.assess(None, 1).1.is_err());
+        clock.boot_start = None;
+        assert!(clock.assess(Some(11), 1).1.is_err());
+        stop.store(true, Ordering::SeqCst);
+        assert_eq!(
+            clock.assess(None, 0).1.unwrap_err().status,
+            Status::Cancelled
+        );
+    }
     #[test]
     fn cancellation_takes_priority() {
         let stop = Arc::new(AtomicBool::new(false));
