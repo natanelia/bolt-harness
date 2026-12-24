@@ -1,0 +1,68 @@
+"""Offline oracles and negative controls for the tree-search comparison."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import bench_tree as tree
+
+
+class SearchTrials(unittest.TestCase):
+    def test_reference_locations_cover_the_whole_tree_and_exclude_the_last_literal(self):
+        for n, width in [(8, 96), (129, 512), (69, 65536)]:
+            with self.subTest(files=n), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                expected = tree.build(root, n, width)
+                contents = {p.relative_to(root).as_posix(): p.read_bytes()
+                            for p in root.rglob("*") if p.is_file()}
+                self.assertEqual(n, len(contents))
+                self.assertTrue(all(len(data) == width for data in contents.values()))
+                actual = []
+                for name, data in contents.items():
+                    for q in tree.QUERIES:
+                        offset = data.find(q.encode())
+                        if offset != -1:
+                            self.assertEqual(1, data.count(q.encode()))
+                            actual.append((q, name, 1+data[:offset].count(b"\n"), offset))
+                self.assertEqual(sorted(actual), expected)
+                self.assertEqual(tuple(row[0] for row in expected), tree.QUERIES[:-1])
+                encoded = "\n".join(f"./{path}:{line}:{pos}:{q}"
+                                    for q, path, line, pos in reversed(expected))
+                self.assertEqual(tree.read_rg(encoded), expected)
+                self.assertNotEqual(tree.read_rg(encoded.replace(":2:", ":1:")), expected)
+                self.assertNotEqual(tree.read_rg(encoded+"\n"+encoded), expected)
+                before = tree.fingerprint(root)
+                (root/"added.py").write_bytes(b"")
+                self.assertNotEqual(tree.fingerprint(root), before)
+
+    def test_read_only_linux_command_is_fixed(self):
+        for jobs in [1, 4]:
+            cmd = tree.rg_args("/bin/rg", jobs)
+            self.assertEqual(cmd[0], "/bin/rg")
+            self.assertEqual(cmd[-2:], ["--", "."])
+            self.assertEqual(cmd[cmd.index("-j")+1], str(jobs))
+            self.assertEqual(cmd.count("-e"), len(tree.QUERIES))
+
+    def test_incomplete_scan_data_cannot_be_timed_as_success(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = dict(files=10, bytes=5120, omitted=0, host_changes=False, model_calls=0,
+                          view="live, rechecked", revision="a"*64, observed_us=2, recheck_us=1,
+                          results=[dict(query=q, truncated=False, matches=0, hits=[]) for q in tree.QUERIES])
+            event = dict(event="terminal", status="answered", result=result)
+            def run(data):
+                with patch.object(tree, "native", return_value=(data, 2500)):
+                    tree.bolt(None, root, {}, 10, 512, root/"state")
+            encoded = json.dumps(event)
+            run(encoded)
+            for bad in [encoded+"\n"+encoded, encoded.replace('"matches": 0', '"matches": 1'),
+                        encoded.replace("answered", "partial"),
+                        encoded.replace('"truncated": false', '"truncated": true'),
+                        encoded.replace('"omitted": 0', '"omitted": 2')]:
+                with self.assertRaises(ValueError):
+                    run(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

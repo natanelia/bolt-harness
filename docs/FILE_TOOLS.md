@@ -144,3 +144,16 @@ python3 -EsB scripts/bench_residency.py "$PREVIOUS" "$BH" --cycles 100 --out res
 ```
 
 See the [paired full scan experiment](../evidence/development/word-blocks.md) for the screening change, repeated small-command trials, raw samples and interpretation limits. To repeat the terminal memory exercise, see [repeated reads](RUNTIME.md#repeated-large-reads-on-linux).
+
+## Search a larger working tree
+
+Run the Linux driver from the project root. Supply the release binary to measure. Omit `--codex` for a local ripgrep comparison.
+
+```sh
+python3 scripts/bench_tree.py ./bh --files 1024 --width 512 --cycles 3 \
+    --codex "$(command -v codex)" --out tree.jsonl
+```
+
+The driver writes only synthetic Python and TypeScript files to a temporary project. It runs one search for eight independent literals, with seven unique hits and one absence. The caller checks each returned path, line, match count and byte offset against the generated answers. Bolt starts a fresh process for each `bh search` and screens and rechecks all selected bytes. The raw ripgrep arms start a fresh `rg` process with one or four workers. The optional Codex arms run those exact same commands in an already initialized, read-only app server with network access disabled for the command. Its profile is empty. The driver never starts a model turn. It records initial server startup separately.
+
+One warmup precedes the measured pairs. Use `--control /path/to/older/bh` to include a second Bolt build and `--cycles 100` for a longer trial on an idle machine. Timing ends when the command response has arrived, before the independent comparison. A report is incomplete unless the last line has a summary and checked end state. Startup, output encodings and authority differ. Direct ripgrep performs a literal lookup without Bolt's complete disclosure and freshness checks. These times cannot establish an agent's end-to-end repair speed.
