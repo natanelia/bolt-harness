@@ -96,7 +96,21 @@ struct Walk {
     dirs: BTreeMap<String, String>,
 }
 
-fn code(path: &str) -> bool {
+pub(super) fn omitted(name: &str) -> bool {
+    name.starts_with('.')
+        || matches!(
+            name.to_ascii_lowercase().as_str(),
+            "node_modules"
+                | "vendor"
+                | "__pycache__"
+                | "target"
+                | "secrets"
+                | "credentials"
+                | "venv"
+        )
+}
+
+pub(super) fn code(path: &str) -> bool {
     matches!(
         path.rsplit_once('.').map(|v| v.1),
         Some(
@@ -152,7 +166,7 @@ fn protected(path: &str) -> bool {
     })
 }
 
-fn select_dir(root: &Dir, path: &str) -> Result<Dir> {
+pub(super) fn select_dir(root: &Dir, path: &str) -> Result<Dir> {
     let mut selected = root
         .try_clone()
         .map_err(|e| Problem::io("Cannot open source root", e))?;
@@ -208,18 +222,7 @@ impl Walk {
             } else {
                 format!("{prefix}/{name}")
             };
-            if name.starts_with('.')
-                || matches!(
-                    name.to_ascii_lowercase().as_str(),
-                    "node_modules"
-                        | "vendor"
-                        | "__pycache__"
-                        | "target"
-                        | "secrets"
-                        | "credentials"
-                        | "venv"
-                )
-            {
+            if omitted(&name) {
                 self.omitted += 1;
                 continue;
             }

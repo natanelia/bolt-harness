@@ -79,12 +79,87 @@ fn token(word: &[u8]) -> bool {
             && !word.iter().all(|b| b.is_ascii_hexdigit()))
 }
 
+/// Only the *classification* of an unfinished word crosses a page
+/// boundary. Even a single, multi-gigabyte identifier uses constant space.
+#[derive(Default)]
+pub(super) struct Screen {
+    prefix: [u8; 4],
+    length: usize,
+    digits: usize,
+    letters: usize,
+    non_hex: bool,
+}
+
+impl Screen {
+    fn append(&mut self, s: &[u8]) -> Result<()> {
+        let filled = self.length.min(4);
+        let take = (4 - filled).min(s.len());
+        self.prefix[filled..filled + take].copy_from_slice(&s[..take]);
+        self.length += s.len();
+        self.digits += s.iter().filter(|b| b.is_ascii_digit()).count();
+        self.letters += s.iter().filter(|b| b.is_ascii_alphabetic()).count();
+        self.non_hex |= s.iter().any(|b| !b.is_ascii_hexdigit());
+        if self.length >= 20
+            && (self.prefix[..3].eq_ignore_ascii_case(b"sk-")
+                || self.prefix.eq_ignore_ascii_case(b"akia")
+                || self.prefix.eq_ignore_ascii_case(b"absk"))
+            || self.length >= 44 && self.digits > 5 && self.letters > 7 && self.non_hex
+        {
+            return Err(credential_error());
+        }
+        Ok(())
+    }
+    /// The caller keeps at least OVERLAP bytes of lookahead except at EOF.
+    /// Count words once, but scan ASCII markers across the lookahead too.
+    pub(super) fn page(&mut self, window: &str, consume: usize) -> Result<()> {
+        debug_assert!(consume == window.len() || window.len() - consume >= OVERLAP);
+        let s = &window[..consume];
+        let mut start = 0;
+        let mut unicode = false;
+        let bytes = s.as_bytes();
+        for (i, &b) in bytes.iter().enumerate() {
+            if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/' | b'+') {
+                continue;
+            }
+            if b.is_ascii_control() && !matches!(b, b'\n' | b'\r' | b'\t') {
+                return Err(display_error());
+            }
+            unicode |= !b.is_ascii();
+            if start == 0 && self.length != 0 {
+                self.append(&bytes[..i])?;
+                *self = Self::default();
+            } else if i - start >= 20 && token(&bytes[start..i]) {
+                return Err(credential_error());
+            }
+            start = i + 1;
+        }
+        self.append(&bytes[start..])?;
+        if unicode && unsafe_unicode(s) {
+            return Err(display_error());
+        }
+        if marker(window.as_bytes()) {
+            return Err(credential_error());
+        }
+        Ok(())
+    }
+}
+
+fn unsafe_unicode(s: &str) -> bool {
+    s.chars().any(|c| c.is_control() && !matches!(c,'\n'|'\r'|'\t')
+        || matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}'))
+}
+fn display_error() -> Problem {
+    Problem::blocked(
+        "Withheld binary content, a control character or an invisible display override.",
+    )
+}
+fn credential_error() -> Problem {
+    Problem::blocked(
+        "Withheld potential credentials. Narrow the approved input or remove sensitive data.",
+    )
+}
+
 pub fn safe_text(s: &str) -> Result<()> {
-    let unsafe_display = || {
-        Problem::blocked(
-            "Withheld binary content, a control character or an invisible display override.",
-        )
-    };
     let bytes = s.as_bytes();
     let mut start = 0;
     let mut unicode = false;
@@ -96,7 +171,7 @@ pub fn safe_text(s: &str) -> Result<()> {
             continue;
         }
         if b.is_ascii_control() && !matches!(b, b'\n' | b'\r' | b'\t') {
-            return Err(unsafe_display());
+            return Err(display_error());
         }
         unicode |= !b.is_ascii();
         if i - start >= 20 && token(&bytes[start..i]) {
@@ -104,14 +179,11 @@ pub fn safe_text(s: &str) -> Result<()> {
         }
         start = i + 1;
     }
-    if unicode && s.chars().any(|c| c.is_control() && !matches!(c,'\n'|'\r'|'\t')
-        || matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}')) {
-        return Err(unsafe_display());
+    if unicode && unsafe_unicode(s) {
+        return Err(display_error());
     }
     if credential || token(&bytes[start..]) || marker(bytes) {
-        return Err(Problem::blocked(
-            "Withheld potential credentials. Narrow the approved input or remove sensitive data.",
-        ));
+        return Err(credential_error());
     }
     Ok(())
 }

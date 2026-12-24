@@ -276,6 +276,11 @@ impl Session {
             .or(self.setup.scope.fork.as_ref());
         if selected.is_none() {
             grant.restrict();
+            if let Some(result) =
+                crate::source::scan::chat(&self.setup.scope.base, &grant, arg, find, ui, clock)
+            {
+                return result;
+            }
         } else if let Some(path) = &self.setup.scope.test {
             grant.pin_test(path)?;
         }

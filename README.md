@@ -14,6 +14,21 @@ Run a source build of `bh` in a terminal or start with `bh chat --context src`. 
 
 Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End, Ctrl+W and Ctrl+U to edit. Failed requests stay editable. The last submitted goal stays in memory until `/forget` or exit. Ctrl+C or `/stop` cancels active work. `/review` shows the latest task and `/why` shows its trace. Use `/exit` or Ctrl+D to leave. `bh chat --print` uses plain, line-oriented input and output. Use `/edit` to append to the previous request. For automation, use `bh run --json`.
 
+## Local search and large reads
+
+```sh
+bh search --context src "removeLane" "connections" "savedMap"
+bh search --read src/view.ts "label" --json
+bh read src/view.ts --line 12 --bytes 2048
+bh read src/large.py --offset 65536 --bytes 32768 --json
+```
+
+Use these for local investigation without sign-in, model calls, project execution or saved history. A single approved file or directory in chat also enables the larger read path for `/find` and `/view`. Private revisions continue to use the sealed workspace.
+
+Search checks up to eight distinct UTF-8 literals in one scan. Counts are case sensitive, single-line and non-overlapping per literal. Each query gets eight example hits with one-based lines and zero-based byte offsets. Read pages end at character boundaries. Pass `page.next_offset` to continue. The controller screens each complete file before releasing a page, so a later secret can block an earlier excerpt. Both commands reopen the full selection for a second content and membership pass. The result describes a rechecked live view. Concurrent writers can still prevent a point-in-time guarantee.
+
+Each local input can reach 1 GiB, with 4 GiB total, 250,000 directory entries and a 1 MiB active name budget. The same code extensions and directory exclusions apply as in task selection. Unexpected links, special files, suspicious contents or insufficient capacity stop the operation. For edits or project checks, narrow the selection to the smaller task limits.
+
 ## Sign in with ChatGPT
 
 Choose the [Bolt binary for your platform](#choose-a-build) and run these commands in your own terminal. Bolt talks directly to OpenAI. You need only `bh` and a browser for sign-in. No Codex CLI, API key, MCP setup or copied token is required.

@@ -1,6 +1,7 @@
 //! Bounded, non-executing workspace reads. Directory handles confine each
 //! operation. There is no repository discovery or evaluation on this path.
 mod disclosure;
+pub mod scan;
 mod selection;
 use crate::problem::{Problem, Result, digest};
 use cap_fs_ext::{DirExt, FollowSymlinks, MetadataExt, OpenOptionsFollowExt};
@@ -293,6 +294,19 @@ fn read_handle<T>(
     meta: &Metadata,
     consume: impl FnOnce(&mut cap_std::fs::File, usize) -> std::io::Result<T>,
 ) -> Result<T> {
+    checked_read(dir, name, limit, file, meta, |f, len| {
+        consume(f, len).map_err(|e| Problem::io("File read failed", e))
+    })
+}
+
+fn checked_read<T>(
+    dir: &Dir,
+    name: &str,
+    limit: usize,
+    file: &mut cap_std::fs::File,
+    meta: &Metadata,
+    consume: impl FnOnce(&mut cap_std::fs::File, usize) -> Result<T>,
+) -> Result<T> {
     let inspect = |f: &cap_std::fs::File| -> Result<_> {
         stamp(
             &f.metadata()
@@ -300,8 +314,7 @@ fn read_handle<T>(
         )
     };
     let before = stamp(meta)?;
-    let read =
-        consume(file, before.length as usize).map_err(|e| Problem::io("File read failed", e))?;
+    let read = consume(file, before.length as usize)?;
     if file
         .read(&mut [0])
         .map_err(|e| Problem::io("Cannot confirm end of file", e))?

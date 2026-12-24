@@ -162,6 +162,10 @@ enum Judgment {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Search up to eight literals over a named source tree or file, without a model.
+    Search(source::scan::Search),
+    /// Read a bounded UTF-8 page from an approved file without creating a task.
+    Read(source::scan::ReadPage),
     /// Interactive terminal with native scrollback. Starts read-only.
     #[command(visible_alias = "tui")]
     Chat(Setup),
@@ -256,6 +260,8 @@ fn dispatch(
     clock: &Clock,
 ) -> Result<Status> {
     match command {
+        Command::Search(options) => options.execute(ui, clock),
+        Command::Read(options) => options.execute(ui, clock),
         Command::Login(options) => chatgpt::login(options, ui, clock),
         Command::Logout { account } => chatgpt::logout(&account, ui, clock),
         Command::Models { account } => chatgpt::models(&account, ui, clock),
