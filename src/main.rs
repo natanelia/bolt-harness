@@ -283,6 +283,15 @@ enum Command {
         /// Explicitly permit export of a partial patch with no positive claim.
         #[arg(long)]
         unverified: bool,
+        /// Include the checked inverse and its required postimages for review.
+        #[arg(long, conflicts_with = "unverified")]
+        with_undo: bool,
+    },
+    /// Propose an inert inverse only after the checkout matches the selected revision.
+    Undo {
+        id: String,
+        #[arg(long)]
+        out: PathBuf,
     },
     /// Report local capabilities. Remote and execution probes require an explicit target.
     Doctor {
@@ -472,14 +481,37 @@ fn dispatch(
             id,
             out,
             unverified,
+            with_undo,
         } => {
             ui.bind(&id);
             let store = store::Store::open(state, None, false)?;
             let receipt = store.read(&id)?;
-            store::export(&receipt, &out, unverified)?;
-            ui.answer(&format!("Exported {} · {} bytes · checkout untouched",receipt.revision,receipt.patch.len()),
+            let undo_bytes = store::export(
+                &receipt,
+                &out,
+                store::Package::Forward {
+                    unverified,
+                    with_undo,
+                },
+                clock,
+            )?;
+            let extra = if with_undo {
+                format!(" · review undo.patch ({undo_bytes} bytes, no tests run on inverse)")
+            } else {
+                String::new()
+            };
+            ui.answer(&format!("Exported {} · {} bytes · checkout untouched{extra}",receipt.revision,receipt.patch.len()),
                 json!({"exported":true,"revision":receipt.revision,"verified":receipt.status==Status::Verified,
-                    "patch_bytes":receipt.patch.len(),"host_changes":false}))
+                    "patch_bytes":receipt.patch.len(),"undo_bytes":undo_bytes,"host_changes":false}))
+        }
+        Command::Undo { id, out } => {
+            ui.bind(&id);
+            let store = store::Store::open(state, None, false)?;
+            let receipt = store.read(&id)?;
+            let bytes = store::export(&receipt, &out, store::Package::Undo, clock)?;
+            ui.answer(&format!("Proposed inverse · {bytes} bytes · checkout untouched · review undo.patch"),
+              json!({"exported":true,"requires":receipt.revision,"restores":receipt.scope.revision,
+              "undo_bytes":bytes,"host_changes":false,"verified":false,"checks_run":0}))
         }
         Command::Protocol { read_only } => {
             let v = provider::schema(read_only);

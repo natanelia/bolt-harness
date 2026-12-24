@@ -107,7 +107,7 @@ bh explain TASK_ID
 bh export TASK_ID --out /absolute/path/to/new-review-folder
 ```
 
-Replace `TASK_ID` with the 32-character ID from the result. The export destination must be new and outside the project. It contains `change.patch`, `base.json`, `receipt.json` and a final `COMPLETE` marker. A missing marker means incomplete. Bolt has no command to apply a patch to your working files, commit or push.
+Replace `TASK_ID` with the 32-character ID from the result. The export destination must be new and outside the project. It contains `change.patch`, `base.json`, `receipt.json` and a final `COMPLETE` marker. A missing marker means incomplete. For a verified patch, add `--with-undo` to also receive `candidate.json`, `undo.patch` and `undo.json`. After someone installs the exact patch separately, `bh undo TASK_ID --out ABSOLUTE_NEW_DIR` can prepare the [inverse for review](docs/CONTRACTS.md#inverse-patches). It stops on a changed neighbor or a different postimage. Bolt does not modify the checkout, commit or push.
 
 If the required test fails, the model receives the exact assertion and bounded fresh excerpts for the changed files. If no test or contract is supplied, the result is an **unverified proposal**. Use `bh export TASK_ID --unverified --out ABSOLUTE_NEW_DIR` only after reviewing a partial patch. Confirmed failures cannot be exported.
 

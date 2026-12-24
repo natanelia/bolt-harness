@@ -2,6 +2,8 @@
 mod history;
 pub mod learn;
 pub mod meter;
+mod publication;
+pub use publication::{Package, export};
 mod recent;
 mod recovery;
 pub use recovery::Reconcile;
@@ -647,7 +649,7 @@ impl Receipt {
         self.current_with(None)
     }
 
-    fn current_with(&self, live: Option<&Original>) -> Result<()> {
+    fn basis(&self) -> Result<()> {
         self.authority()?;
         if self.pending.is_some() {
             return Err(Problem::recovery(
@@ -663,6 +665,10 @@ impl Receipt {
                 "The build or seven-day evidence window changed.",
             ));
         }
+        Ok(())
+    }
+    fn current_with(&self, live: Option<&Original>) -> Result<()> {
+        self.basis()?;
         // Each delivery barrier reopens every input. During a live task we
         // can compare bytes directly. Recovery has no such trusted witness.
         let rebuilt;
@@ -676,6 +682,9 @@ impl Receipt {
                 &rebuilt
             }
         };
+        self.validate_evidence(base, live)
+    }
+    fn validate_evidence(&self, base: &Files, live: Option<&Original>) -> Result<()> {
         if let Some(f) = &self.frozen {
             f.current(base)?;
             f.plan.check_scope(&self.scope)?;
@@ -1373,38 +1382,4 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
         pending,
         torn: false,
     })
-}
-
-pub fn export(r: &Receipt, path: &Path, unverified: bool) -> Result<()> {
-    r.current()?;
-    if r.patch.is_empty()
-        || !(r.status == Status::Verified || (r.status == Status::Partial && unverified))
-    {
-        return Err(Problem::blocked(
-            "Export requires a current verified patch, or explicit --unverified for an incomplete private patch.",
-        ));
-    }
-    r.limits
-        .permit(Some(&r.scope.root), &[crate::policy::Right::Export])?;
-    let dir = fresh(path, Some(&r.scope.root))?;
-    let base = serde_json::to_vec_pretty(
-        &r.scope
-            .entries
-            .values()
-            .map(|e| &e.manifest)
-            .collect::<Vec<_>>(),
-    )
-    .unwrap();
-    let proof = serde_json::to_vec_pretty(&r.public()).unwrap();
-    let patch = r.patch.as_bytes();
-    put(&dir, "base.json", &base)?;
-    put(&dir, "change.patch", patch)?;
-    put(&dir, "receipt.json", &proof)?;
-    r.current()?;
-    put(
-        &dir,
-        "COMPLETE",
-        crate::problem::digest("bolt.export/1", &[&base, patch, &proof]).as_bytes(),
-    )?;
-    Ok(())
 }

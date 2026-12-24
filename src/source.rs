@@ -626,6 +626,10 @@ impl Scope {
                     writable,
                 },
             );
+            total += view.source.len();
+            if total > TREE_CAP {
+                return Err(stale_source());
+            }
             current.insert(path.clone(), view.source.into());
         }
         let mut scope = Scope {
@@ -755,6 +759,7 @@ impl Scope {
     pub fn revalidate(&self) -> Result<Files> {
         let dir = self.current_root(None)?;
         let mut current = Files::new();
+        let mut total = 0;
         for (path, entry) in &self.entries {
             let view = if entry.manifest.present {
                 read_selected(&dir, path)
@@ -765,12 +770,64 @@ impl Scope {
             if view.manifest != entry.manifest || view.id != entry.id {
                 return Err(stale_source());
             }
+            total += view.source.len();
+            if total > TREE_CAP {
+                return Err(stale_source());
+            }
             current.insert(path.clone(), view.source.into());
         }
         if self.version(&current)? != self.revision {
             return Err(stale_source());
         }
         Ok(current)
+    }
+    /// Observe an externally installed revision. Only a changed file can
+    /// acquire a new identity. The complete postimage, unchanged neighbors
+    /// and the originally selected directories must still match.
+    pub(crate) fn postimage(&self, revision: &str) -> Result<(Files, String)> {
+        let (location, dir) = root(&self.root).map_err(|_| stale_source())?;
+        if location != self.root
+            || identity(&dir.dir_metadata().map_err(|_| stale_source())?) != self.root_id
+        {
+            return Err(stale_source());
+        }
+        let mut current = Files::new();
+        let mut total = 0;
+        let mut identities = Vec::with_capacity(self.entries.len());
+        let mut created = BTreeSet::new();
+        for (path, entry) in &self.entries {
+            let view = if entry.manifest.present {
+                read_selected(&dir, path)
+            } else {
+                selection::observe_creation(&dir, path, &entry.id)
+            }
+            .map_err(|_| stale_source())?;
+            if view.manifest.mode != entry.manifest.mode
+                || view.manifest == entry.manifest && view.id != entry.id
+                || !entry.writable && view.manifest != entry.manifest
+            {
+                return Err(stale_source());
+            }
+            if !entry.manifest.present && view.manifest.present {
+                if view.source.is_empty() {
+                    return Err(stale_source());
+                }
+                created.insert(path.as_str());
+            }
+            identities.push(view.id);
+            total += view.source.len();
+            if total > TREE_CAP {
+                return Err(stale_source());
+            }
+            current.insert(path.clone(), view.source.into());
+        }
+        if self.version(&current)? != revision || !self.inventory.postimage(&dir, &created) {
+            return Err(stale_source());
+        }
+        Ok((
+            current,
+            hash_json("bolt.postimage-identities/1", &identities),
+        ))
     }
     pub fn for_guest<'a>(&self, files: &'a Files) -> std::borrow::Cow<'a, Files> {
         let missing = |path: &String, s: &str| !self.entries[path].manifest.present && s.is_empty();

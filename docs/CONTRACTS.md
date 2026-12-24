@@ -161,3 +161,21 @@ For a provider-backed task, `bh explain` associates each token report with a dec
 - Bedrock's current route rejects nonzero cache billing fields outside its price model. Local-model counters come from the authenticated peer. These inputs have different origins and pricing terms.
 
 Older receipts can lack per-attempt details. Use their matching build for contemporary review. The [Bedrock ledger](BEDROCK_BUDGET.md) describes separate spending reservations.
+
+## Inverse patches
+
+Before a change, use `bh export TASK_ID --out NEW_DIR --with-undo` for a forward and inverse pair. After installing a change independently, use `bh undo TASK_ID --out NEW_DIR` for a new observation and an inverse proposal alone. Use fresh absolute destinations outside the checkout. Both commands require export permission, the same verified task, a current contract and checker, and the seven-day evidence window. A partial patch cannot supply an inverse.
+
+The paired form requires the original working files. The standalone form requires the recorded project root, exact selected **candidate** bytes and modes, and the original identity of every unchanged input. It rechecks the selected directory inventory, allowing only the expected creations under the same parents. It reconstructs the old bytes from the recorded patch, checks the frozen evidence against those bytes, then reproduces both revisions in memory. A change to any input during preparation can invalidate the result. A completed proposal cannot promise that a later checkout still matches.
+
+Review `candidate.json` for the required file manifest and `undo.json` for the two revision IDs, observation state, files to restore and files whose creation would be reversed. The inverse may propose removing an explicitly created file. Ordinary patch import still refuses deletions. `undo.patch` is inert. No tests run on that inverse, which can restore the original bug. These commands acquire no exclusive control over the checkout. They leave working files, the index and refs alone.
+
+The final `COMPLETE` marker detects accidental changes when checked against the files. Hash each part in order with SHA-256, prefixing each part with its eight-byte little-endian length. Use these sequences.
+
+| Package | First part (UTF-8) | Remaining parts (file bytes in order) |
+|---|---|---|
+| Forward | `bolt.export/1` | `base.json`, `change.patch`, `receipt.json` |
+| Paired | `bolt.export-with-undo/1` | Forward files then `candidate.json`, `undo.patch`, `undo.json` |
+| Inverse | `bolt.undo-export/1` | `candidate.json`, `undo.patch`, `undo.json` |
+
+A missing marker means incomplete. The local digest cannot authenticate the author. To exercise both directions with Git in disposable dirty worktrees, run `python3 scripts/check_undo.py /path/to/bh`. The script tests LF, CRLF, UTF-8 and a missing final newline with separately staged bytes.

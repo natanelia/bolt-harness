@@ -277,6 +277,29 @@ impl Inventory {
         let id = hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted));
         Ok((walk, id))
     }
+    /// Subtract only newly created paths from the same directory inventory.
+    /// All unrelated paths and observed directory identities remain bound.
+    pub(super) fn postimage(&self, dir: &Dir, created: &BTreeSet<&str>) -> bool {
+        let Ok((mut walk, _)) = self.walk(dir, None) else {
+            return false;
+        };
+        for path in created {
+            let parent = path.rsplit_once('/').map_or(".", |p| p.0);
+            if !walk.dirs.contains_key(parent) {
+                continue;
+            }
+            if code(path) {
+                if walk.paths.remove(*path).is_none() {
+                    return false;
+                }
+            } else if let Some(n) = walk.omitted.checked_sub(1) {
+                walk.omitted = n;
+            } else {
+                return false;
+            }
+        }
+        hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted)) == self.membership
+    }
     pub(super) fn current(&self, dir: &Dir, approved: Option<&Original>) -> bool {
         self.walk(dir, approved)
             .is_ok_and(|(_, id)| id == self.membership)
@@ -356,6 +379,45 @@ impl Approval {
             inventory,
         })
     }
+}
+
+/// Before proposing removal of a newly created file, recover the parent
+/// identity that made the original absence meaningful and reject aliases.
+pub(super) fn observe_creation(dir: &Dir, path: &str, expected: &str) -> Result<FileView> {
+    valid_path(path)?;
+    let (folder, leaf) = path.rsplit_once('/').unwrap_or((".", path));
+    let parent = select_dir(dir, folder)?;
+    let parent_id = identity(&parent.dir_metadata().map_err(|_| stale_source())?);
+    if hash_json("bolt.absent/1", &(&parent_id, path)) != expected {
+        return Err(stale_source());
+    }
+    match parent.symlink_metadata(leaf) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return absent(dir, path),
+        Ok(meta) if ordinary(&meta) => (),
+        _ => return Err(stale_source()),
+    }
+    let mut seen = false;
+    for (i, entry) in parent.entries().map_err(|_| stale_source())?.enumerate() {
+        if i >= 2048 {
+            return Err(stale_source());
+        }
+        let name = entry.map_err(|_| stale_source())?.file_name();
+        if name.to_string_lossy().eq_ignore_ascii_case(leaf) {
+            if seen || name != leaf {
+                return Err(stale_source());
+            }
+            seen = true;
+        }
+    }
+    if !seen {
+        return Err(stale_source());
+    }
+    let view = read_selected(dir, path)?;
+    let check = select_dir(dir, folder)?;
+    if identity(&check.dir_metadata().map_err(|_| stale_source())?) != parent_id {
+        return Err(stale_source());
+    }
+    Ok(view)
 }
 
 /// Bind a requested new file to its parent identity and absence. Empty text is

@@ -552,15 +552,42 @@ fn bare_lf(text: &str) -> bool {
 }
 
 pub(crate) fn diff(scope: &Scope, base: &Files, files: &Files) -> Result<String> {
+    render(scope, base, files, false)
+}
+
+/// Generate an inert, canonical inverse and require an exact byte round trip.
+/// The only deletion this renderer can propose is a recorded creation.
+pub(crate) fn inverse(scope: &Scope, base: &Files, files: &Files) -> Result<String> {
+    let patch = render(scope, files, base, true)?;
+    if &parse(scope, files, &patch, Direction::GeneratedUndo)? != base {
+        return Err(Problem::recovery(
+            "The inverse did not restore the exact original revision.",
+        ));
+    }
+    Ok(patch)
+}
+
+fn render(scope: &Scope, base: &Files, files: &Files, inverse: bool) -> Result<String> {
     let mut out = String::new();
     for (path, old) in base {
         let new = &files[path];
         if new == old {
             continue;
         }
-        let from = if scope.entries[path].manifest.present {
+        let existed = scope.entries[path].manifest.present;
+        let from = if existed || inverse {
             format!("a/{path}")
         } else {
+            "/dev/null".to_owned()
+        };
+        let to = if existed || !inverse {
+            format!("b/{path}")
+        } else {
+            if !new.is_empty() || old.is_empty() {
+                return Err(Problem::recovery(
+                    "Inconsistent creation in the inverse patch.",
+                ));
+            }
             "/dev/null".to_owned()
         };
         let patch = similar::TextDiff::configure()
@@ -568,7 +595,7 @@ pub(crate) fn diff(scope: &Scope, base: &Files, files: &Files) -> Result<String>
             .diff_lines(old.as_ref(), new.as_ref())
             .unified_diff()
             .context_radius(3)
-            .header(&from, &format!("b/{path}"))
+            .header(&from, &to)
             .to_string();
         if out.len() + patch.len() > PATCH_CAP {
             return Err(Problem::exhausted("Unified patch exceeds 160 KiB."));
@@ -612,6 +639,32 @@ fn header(s: &str) -> Option<(usize, usize, usize, usize)> {
 /// Reconstruct exact bytes. Callers must validate the entire revision via
 /// Scope before installation or compare with an already validated candidate.
 pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
+    parse(scope, base, patch, Direction::Forward)
+}
+
+/// Read only the frozen forward patch in reverse to recover old bytes
+/// from an independently matched postimage. Never accept user-supplied
+/// deletion syntax through this interface.
+pub(crate) fn recover_base(scope: &Scope, candidate: &Files, forward: &str) -> Result<Files> {
+    let original = parse(scope, candidate, forward, Direction::RecoverBase)?;
+    if scope.version(&original)? != scope.revision
+        || apply(scope, &original, forward)? != *candidate
+    {
+        return Err(Problem::recovery(
+            "Cannot reproduce the original and selected revision from the stored patch.",
+        ));
+    }
+    Ok(original)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Direction {
+    Forward,
+    RecoverBase,
+    GeneratedUndo,
+}
+
+fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Result<Files> {
     let unsupported = || {
         Problem::blocked(
             "Use exact unified hunks on selected editable files. No extra paths, file operations, mode changes or binary patches.",
@@ -634,17 +687,24 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
             None
         };
         let from = lines.next().ok_or_else(unsupported)?;
-        let old = lines
-            .next()
-            .and_then(|s| s.strip_prefix("+++ b/"))
-            .and_then(|s| s.strip_suffix('\n'))
-            .ok_or_else(unsupported)?;
+        let to = lines.next().ok_or_else(unsupported)?;
+        let undo = direction == Direction::GeneratedUndo;
+        let old = if undo {
+            from.strip_prefix("--- a/")
+        } else {
+            to.strip_prefix("+++ b/")
+        }
+        .and_then(|s| s.strip_suffix('\n'))
+        .ok_or_else(unsupported)?;
         let entry = scope.entries.get(old).ok_or_else(unsupported)?;
         let absent = !entry.manifest.present;
         if !seen.insert(old)
             || !entry.writable
-            || (absent && from != "--- /dev/null\n")
-            || (!absent && from != format!("--- a/{old}\n"))
+            || (undo && git.is_some())
+            || (undo && absent && to != "+++ /dev/null\n")
+            || (undo && !absent && to != format!("+++ b/{old}\n"))
+            || (!undo && absent && from != "--- /dev/null\n")
+            || (!undo && !absent && from != format!("--- a/{old}\n"))
             || (git.is_some() && creating != absent)
             || git.is_some_and(|v| v != format!("diff --git a/{old} b/{old}\n"))
         {
@@ -681,6 +741,11 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
         let (mut taken, mut written) = (0, 0);
         while let Some(h) = lines.next_if(|s| s.starts_with("@@ ")) {
             let (at, del, dst, add) = header(h).ok_or_else(unsupported)?;
+            let (at, del, dst, add) = if direction == Direction::RecoverBase {
+                (dst, add, at, del)
+            } else {
+                (at, del, dst, add)
+            };
             if at < taken || at + del > line_count || written + at - taken != dst || del + add == 0
             {
                 return Err(conflict());
@@ -692,7 +757,11 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
             written = dst;
             while taken < at + del || written < dst + add {
                 let line = lines.next().ok_or_else(unsupported)?;
-                let kind = line.as_bytes()[0];
+                let kind = match (direction, line.as_bytes()[0]) {
+                    (Direction::RecoverBase, b'-') => b'+',
+                    (Direction::RecoverBase, b'+') => b'-',
+                    (_, other) => other,
+                };
                 if !matches!(kind, b' ' | b'+' | b'-') {
                     return Err(unsupported());
                 }
@@ -726,7 +795,8 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
         for l in src {
             next.push_str(l);
         }
-        if next == text.as_ref() {
+        if next == text.as_ref() || (direction != Direction::Forward && absent && !next.is_empty())
+        {
             return Err(unsupported());
         }
         result.insert(old.into(), next.into());
