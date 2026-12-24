@@ -24,3 +24,9 @@ At task start and finish, the controller records a platform sample. Missing coun
 | `qemu_peak_rss_kib` and `guest_worker_peak_rss_kib` | Separate maxima reported by the launcher and guest. Worker pages also contribute to QEMU. |
 
 On Linux, admission checks available memory and the tighter remaining high or hard limit on the visible cgroup ancestry. On macOS, free and inactive pages are an estimate. Critical system pressure blocks new work. On Windows, available physical memory comes from GlobalMemoryStatusEx. The local model budget includes its declared reservation, controller and margin, plus the guest requirement when selected. These are admission checks. Dedicated whole-workload enforcement remains unverified, and the receipt exposes `aggregate_enforced` accordingly. The VM retains separate hard limits.
+
+## Guest timing
+
+On Linux each guest span includes host times for bounded input packing, Docker container creation, attached execution and verified cleanup when reached. The critical path shows their totals under `guest_host_intervals`. Attached execution includes emulator startup and runtime, guest work and some daemon overhead. QEMU and the driver report their own durations inside this interval. Adding them to host time would double-count the work. The observed CLI wall time also includes process startup and final output.
+
+Use `python3 scripts/check_groups.py PATH_TO_BH --language python --variant correct --out FILE` for a focused offline measurement on a configured guest host. With no filters the test exercises both correct and wrong fixes in both runtimes. The result includes the raw guest spans, external wall time, a review-command interval and drift checks. Human review and inference are absent.

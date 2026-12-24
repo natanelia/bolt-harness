@@ -636,10 +636,16 @@ pub fn run(
     if !valid_hex(effect, 32) {
         return Err(Problem::blocked("Invalid effect binding."));
     }
+    let start = clock.elapsed();
     let body = input(task, files)?;
+    m.guest = Some(crate::runtime::GuestIntervals {
+        pack_us: clock.elapsed().saturating_sub(start),
+        ..Default::default()
+    });
     clock.admit()?;
     let name = format!("bh-{effect}");
     let label = format!("org.bolt.effect={effect}");
+    let create = clock.elapsed();
     let created = command(
         &[
             "container",
@@ -681,6 +687,7 @@ pub fn run(
         clock,
         false,
     );
+    m.guest.as_mut().unwrap().create_us = Some(clock.elapsed().saturating_sub(create));
     let id = match created {
         Ok(id) if valid_hex(&id, 64) => id,
         // A failed client may have lost the daemon's reply while the create
@@ -692,6 +699,7 @@ pub fn run(
         }
     };
     created_notice();
+    let start = clock.elapsed();
     let result = client(
         &["container", "start", "--attach", "--interactive", &id],
         &body,
@@ -699,7 +707,11 @@ pub fn run(
         MAX_GUEST_S,
         false,
     );
-    settle(effect, &id, clock)?;
+    let cleanup = clock.elapsed();
+    m.guest.as_mut().unwrap().attach_us = Some(cleanup.saturating_sub(start));
+    let removed = settle(effect, &id, clock);
+    m.guest.as_mut().unwrap().cleanup_us = Some(clock.elapsed().saturating_sub(cleanup));
+    removed?;
     let rows = decode(result?, body.len(), m)?;
     clock.guard()?;
     Ok(rows)

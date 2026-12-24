@@ -7,9 +7,10 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 
 
-def case(binary, language, wrong):
+def case(binary, language, wrong, extra=()):
     with tempfile.TemporaryDirectory(prefix="bh-group-") as temp:
         path = Path(temp)
         repo = path / "project"
@@ -38,16 +39,20 @@ def case(binary, language, wrong):
         patch.write_bytes("".join(difflib.unified_diff(
             before.splitlines(True), after.splitlines(True), "a/" + main, "b/" + main)).encode())
 
-        def check(expected, *args):
-            result = subprocess.run([binary, "--state", path / "state", "--json", "--timeout", "210", *args],
+        def check(expected, *args, trace=False):
+            start = time.monotonic_ns()
+            result = subprocess.run([binary, "--state", path / "state", "--json", "--timeout", "210", *extra, *args],
                                     cwd=repo, capture_output=True, text=True, timeout=230)
+            wall_us = (time.monotonic_ns() - start) // 1000
             events = [json.loads(line) for line in result.stdout.splitlines()]
             if result.returncode != expected or not events or events[-1]["event"] != "terminal":
                 raise RuntimeError((language, wrong, result.returncode, result.stdout[-2500:], result.stderr[-500:]))
-            return events[-1]["receipt"]
+            if trace:
+                return events
+            return events[-1]["receipt"], wall_us
 
         expected = 1 if wrong else 0
-        receipt = check(expected, "check", "--patch", patch, "--file", main, "--test", test,
+        receipt, wall_us = check(expected, "check", "--patch", patch, "--file", main, "--test", test,
                         "--regression", protect)
         assert receipt["usage"]["guest_attempts"] == 4
         assert receipt["usage"]["decisions"] == 0
@@ -59,26 +64,44 @@ def case(binary, language, wrong):
         assert not receipt["host_changes"]
         for name, body in [(main, before), (test, focused), (protect, adjacent)]:
             assert (repo / name).read_bytes() == body.encode()
-        reviewed = check(expected, "review", receipt["task"])
+        reviewed, review_us = check(expected, "review", receipt["task"])
         assert reviewed["after"] == receipt["after"]
+        explanation = check(expected, "explain", receipt["task"], trace=True)
+        spans = [e["data"] for e in explanation if e.get("operation") == "timing"]
+        guests = [s for s in spans if s["operation"] in {"baseline", "candidate"}]
+        assert len(guests) == 4
+        times = [s["metrics"].get("guest") for s in guests]
+        if any(times):
+            assert all(times)
+            for span, durations in zip(guests, times):
+                assert sum(v for k, v in durations.items() if k.endswith("_us") and v is not None) <= span["finish_us"] - span["start_us"]
+            totals = receipt["critical_path"]["guest_host_intervals"]
+            assert totals["samples"] == 4
+            for key in ("pack_us", "create_us", "attach_us", "cleanup_us"):
+                assert sum(t[key] or 0 for t in times) == totals[key]
         (repo / protect).write_bytes((adjacent + "\n").encode())
-        stale = check(1 if wrong else 5, "review", receipt["task"])
+        stale, _ = check(1 if wrong else 5, "review", receipt["task"])
         assert any(issue["status"] == "stale" for issue in stale["reasons"])
-        return dict(language=language, wrong=wrong, receipt=receipt, rechecked=True, stale_blocked=True)
+        return dict(language=language, wrong=wrong, receipt=receipt, rechecked=True, stale_blocked=True,
+                    wall_us=wall_us, review_command_us=review_us, guest_spans=guests)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
+    parser.add_argument("--language", choices=["python", "javascript"], action="append")
+    parser.add_argument("--variant", choices=["correct", "wrong"], action="append")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     evidence = {"binary": hashlib.sha256(binary.read_bytes()).hexdigest(), "results": []}
-    for language in ["python", "javascript"]:
-        for wrong in [False, True]:
+    for language in args.language or ["python", "javascript"]:
+        for variant in args.variant or ["correct", "wrong"]:
+            wrong = variant == "wrong"
             result = case(binary, language, wrong)
             evidence["results"].append(result)
-            print(language, "clear-all" if wrong else "targeted", result["receipt"]["status"], flush=True)
+            print(language, "clear-all" if wrong else "targeted", result["receipt"]["status"],
+                  round(result["wall_us"]/1e6, 3), "s", result["receipt"].get("critical_path", {}).get("guest_host_intervals"), flush=True)
     if args.out:
         with args.out.open("x") as out:
             json.dump(evidence, out, separators=(",", ":"))

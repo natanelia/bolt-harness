@@ -55,6 +55,11 @@ impl Trace {
         let mut model = 0;
         let mut attached = 0;
         let mut guest = 0;
+        let mut packs = 0;
+        let mut creates = 0;
+        let mut attached_guests = 0;
+        let mut cleanup = 0;
+        let mut samples = 0;
         let mut driver = 0u64;
         let mut qemu = 0u64;
         let mut failed = 0;
@@ -82,6 +87,13 @@ impl Trace {
                     if s.metrics.qemu_elapsed_us.is_some() || s.metrics.effect_id.is_some() =>
                 {
                     guest += d;
+                    if let Some(g) = &s.metrics.guest {
+                        samples += 1;
+                        packs += g.pack_us;
+                        creates += g.create_us.unwrap_or_default();
+                        attached_guests += g.attach_us.unwrap_or_default();
+                        cleanup += g.cleanup_us.unwrap_or_default();
+                    }
                     driver = driver.saturating_add(s.metrics.guest_driver_us.unwrap_or_default());
                     qemu = qemu.saturating_add(s.metrics.qemu_elapsed_us.unwrap_or_default());
                 }
@@ -96,6 +108,8 @@ impl Trace {
             "model_request_us":model,"client_wait_us":attached,"guest_stages_us":guest,
             "controller_us":controller,"failed_operations":failed,
             "included_in_model":{"observed_first_byte_us":(observed_bytes>0).then_some(first_byte),"samples":observed_bytes},
+            "guest_host_intervals":(samples>0).then(||json!({"samples":samples,"pack_us":packs,"create_us":creates,
+                "attach_us":attached_guests,"cleanup_us":cleanup})),
             "included_in_guest":{"qemu_us":(qemu>0).then_some(qemu),"driver_us":(driver>0).then_some(driver)},
             "post_eligible_us":self.first_valid_candidate_us.map(|at|elapsed.saturating_sub(at))})
     }
@@ -111,6 +125,34 @@ mod tests {
             start,
             cpu: None,
             parents,
+        }
+    }
+    #[test]
+    fn container_costs_are_nested_and_malformed_totals_are_rejected() {
+        let c = Clock::new(Limits::new(20, 2048), Arc::new(AtomicBool::new(false)));
+        let mut trace = Trace::new();
+        let m = Metrics {
+            guest: Some(GuestIntervals {
+                pack_us: 2,
+                create_us: Some(30),
+                attach_us: Some(45),
+                cleanup_us: Some(9),
+            }),
+            qemu_elapsed_us: Some(34),
+            guest_driver_us: Some(20),
+            ..Default::default()
+        };
+        trace.finish(&c, "id", mark("candidate", 0, vec![]), m, None);
+        trace.spans[0].finish_us = 100;
+        let path = trace.path(115);
+        assert_eq!(path["guest_stages_us"], 100);
+        assert_eq!(path["included_in_guest"]["qemu_us"], 34);
+        assert_eq!(path["guest_host_intervals"]["create_us"], 30);
+        assert_eq!(path["guest_host_intervals"]["samples"], 1);
+        assert_eq!(path["outside_path_us"], 15);
+        for create in [Some(100), Some(u64::MAX), None] {
+            trace.spans[0].metrics.guest.as_mut().unwrap().create_us = create;
+            assert!(trace.validate("id", 115).is_err());
         }
     }
     #[test]

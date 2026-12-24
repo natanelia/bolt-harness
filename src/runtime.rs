@@ -258,7 +258,33 @@ impl Memory {
 }
 
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GuestIntervals {
+    pub pack_us: u64,
+    pub create_us: Option<u64>,
+    pub attach_us: Option<u64>,
+    pub cleanup_us: Option<u64>,
+}
+impl GuestIntervals {
+    fn valid(&self, span: u64) -> bool {
+        let duration = [
+            Some(self.pack_us),
+            self.create_us,
+            self.attach_us,
+            self.cleanup_us,
+        ]
+        .into_iter()
+        .flatten()
+        .try_fold(0u64, u64::checked_add);
+        duration.is_some_and(|d| d <= span)
+            && (self.cleanup_us.is_none() || self.attach_us.is_some())
+            && (self.attach_us.is_none() || self.create_us.is_some())
+    }
+}
+
+#[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Metrics {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest: Option<GuestIntervals>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -419,6 +445,10 @@ impl Trace {
                 || s.finish_us < s.start_us
                 || s.finish_us > elapsed
                 || s.decision_gap_us != s.start_us - ready
+                || s.metrics
+                    .guest
+                    .as_ref()
+                    .is_some_and(|g| !g.valid(s.duration()))
                 || s.charge_microusd.is_some_and(|n| n != 0)
                 || s.metrics
                     .effect_id
