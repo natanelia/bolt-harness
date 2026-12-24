@@ -28,3 +28,11 @@ The updated build was faster in 968 of 1,000 multilingual pairs. For mixed text 
 python3 scripts/bench_bulk.py CONTROL CANDIDATE --mib 4 --cycles 100 --mixed-inputs --unicode-inputs --out full.jsonl
 taskset -c 2 python3 scripts/bench_bulk.py CONTROL CANDIDATE --mib 4 --cycles 100 --mixed-inputs --unicode-inputs --out repeat.jsonl
 ```
+
+### Focused repeat of ASCII controls
+
+A [further 500 randomized pairs per case](unicode-ascii.jsonl) on CPU 2 used the same binaries. TypeScript search measured 17.72 / 17.75 ms median, 27.15 / 26.32 ms p95 and 16.02 / 16.04 ms median child CPU, with 245 faster pairs. Punctuation measured 18.15 / 18.31 ms median and 26.44 / 26.50 ms p95, with 241 faster pairs. The larger sample did not reproduce the earlier size of the TypeScript slowdown. These noisy controls cannot establish equivalence or an ASCII improvement.
+
+```sh
+taskset -c 2 python3 scripts/bench_bulk.py CONTROL CANDIDATE --mib 4 --cycles 500 --case typescript --case punctuation --out ascii.jsonl
+```
