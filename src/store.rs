@@ -4,6 +4,7 @@ pub mod learn;
 pub mod meter;
 mod recent;
 mod recovery;
+pub use recovery::Reconcile;
 pub mod retention;
 mod tokens;
 pub use tokens::Tokens;

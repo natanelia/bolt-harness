@@ -70,7 +70,7 @@ The sealed kernel state, including its initial address layout and boot identity,
 
 ## Lost acknowledgement
 
-An unresolved task exits 6. Bolt records the effect ID and stops. Review with the original state directory. For a lost **local guest creation** reply, use the read-only inspection first.
+An unresolved task exits 6. Bolt records the effect ID and stops. Review with the original state directory. For a lost local guest reply, inspect the effect first. An inspection can complete the durable record of an earlier removal if the exact container is confirmed absent on the original engine.
 
 ```sh
 bh reconcile TASK_ID
@@ -83,9 +83,17 @@ bh reconcile TASK_ID --remove-unstarted FULL_CONTAINER_ID
 bh reconcile TASK_ID
 ```
 
-The controller writes a durable cleanup intent, rechecks the pending request and container identity, removes only that ID without force, confirms absence and saves a separate resolution. A repeated inspection can read that resolution without a new removal. A changed ID, a running guest, an unavailable engine or a lone observation of absence without an earlier confirmed identity cannot authorize deletion. A torn or damaged journal needs separate investigation.
+A group launcher with a completed, clean exit can remain after an interruption between two checks. For this case the preview reports both its full container ID and an observation digest. A subsequent start changes that digest, even if it reuses the same container ID. A stopped launcher needs both values.
 
-A cleanup receipt is an answer about the unused guest. The original check remains unverified. Start a fresh check only when the previous effect has been accounted for. No source, test, model request or publication is automatically replayed. This command cannot resolve a provider's billing or lost response. For a provider effect, consult the account's usage history before deciding what to do.
+```sh
+bh reconcile TASK_ID --remove-stopped FULL_CONTAINER_ID --observed STATE_DIGEST
+```
+
+Bolt accepts only the pinned homogeneous group with a stopped PID, clean exit, no OOM or automatic restart and the expected runtime, isolated storage, image, networking, timestamps, name and labels. A running, paused, restarting, dead, failed or ambiguous launcher requires separate investigation. A creation approval cannot remove a previously started launcher. This path never starts a container or reads its test output.
+
+Reconciliation acquires the private-state maintenance lock on Linux. The controller writes a durable cleanup intent bound to the engine identity, rechecks policy, the original pending request and exact container state, removes only that ID without force, confirms absence by label and ID on the same engine and saves a separate resolution. A repeated inspection can read that resolution without a new removal. A changed ID, a running guest, an unavailable engine or a lone observation of absence without an earlier confirmed identity cannot authorize deletion. A torn or damaged journal needs separate investigation.
+
+A cleanup receipt only records the observed absence of the selected guest. A prior cleanup recorded without an engine identity must already have its resolution to be replayable. The original check remains unverified. Start a fresh check only when the previous effect has been accounted for. No source, test, model request or publication is automatically replayed. This command cannot resolve a provider's billing or lost response. For a provider effect, consult the account's usage history before deciding what to do.
 
 ## Image provenance
 

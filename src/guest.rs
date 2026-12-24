@@ -480,9 +480,29 @@ pub(crate) fn list(label: &str, clock: &Clock) -> Result<String> {
         )
     })
 }
-/// Only the explicitly named, never-started container can be removed by
-/// reconciliation. Never start, attach, follow mounts or trust an image tag.
-pub(crate) fn require_created(effect: &str, id: &str, clock: &Clock) -> Result<()> {
+/// Cleanup after a crash is deliberately narrower than the teardown
+/// performed by a controller that owns a running launcher.
+pub(crate) fn engine_binding(clock: &Clock) -> Result<String> {
+    let name = command(&["info", "--format", "{{.ID}}"], clock, false)?;
+    if !(32..=128).contains(&name.len())
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-'))
+    {
+        return Err(Problem::recovery(
+            "The local guest engine identity is unavailable.",
+        ));
+    }
+    Ok(crate::problem::hash_json("bolt.engine/1", &name))
+}
+
+pub(crate) fn inspect_cleanup(
+    effect: &str,
+    id: &str,
+    group_python: Option<bool>,
+    clock: &Clock,
+) -> Result<Option<String>> {
+    clock.guard()?;
     if !valid_hex(id, 64) || !valid_hex(effect, 32) || list(effect, clock)? != id {
         return Err(Problem::recovery(
             "An exact, unique guest identity is required.",
@@ -499,31 +519,83 @@ pub(crate) fn require_created(effect: &str, id: &str, clock: &Clock) -> Result<(
         clock,
         false,
     )?;
-    if !matches_created(&actual, effect, id) {
-        return Err(Problem::recovery(
-            "Guest settings differ or the guest may have started. No removal.",
-        ));
+    if matches_created(&actual, effect, id) {
+        return Ok(None);
     }
-    Ok(())
+    if let Some(python) = group_python {
+        let description = launcher::describe(id, clock)?;
+        if launcher::stopped(&description, id, effect, python) {
+            return Ok(Some(crate::problem::hash_json(
+                "bolt.stopped-launcher/1",
+                &description,
+            )));
+        }
+    }
+    Err(Problem::recovery(
+        "Guest identity, isolation or stopped state is uncertain. No removal.",
+    ))
 }
+
 fn matches_created(actual: &str, effect: &str, id: &str) -> bool {
     actual
         == format!(
             "{id} /bh-{effect} {IMAGE} created false 0001-01-01T00:00:00Z 0 none true 65534:65534 {effect} 0"
         )
 }
-pub(crate) fn remove_created(effect: &str, id: &str, clock: &Clock) -> Result<()> {
-    require_created(effect, id, clock)?;
-    // No force, volumes, tags or broad name filters. A concurrent start must
-    // not turn an unused-guest cleanup into termination of a running guest.
-    if command(&["container", "rm", id], clock, false).as_deref() != Ok(id)
+
+pub(crate) fn confirm_absent(effect: &str, id: &str, engine: &str, clock: &Clock) -> Result<()> {
+    if !valid_hex(id, 64)
+        || !valid_hex(effect, 32)
         || !list(effect, clock)?.is_empty()
+        || !command(
+            &[
+                "container",
+                "ls",
+                "--all",
+                "--no-trunc",
+                "--filter",
+                &format!("id={id}"),
+                "--format",
+                "{{.ID}}",
+            ],
+            clock,
+            false,
+        )?
+        .is_empty()
+        || engine_binding(clock)? != engine
     {
         return Err(Problem::recovery(
-            "Local guest removal was not confirmed. Inspect the effect again.",
+            "Local guest removal was not confirmed on the same engine. Inspect again.",
         ));
     }
     Ok(())
+}
+
+pub(crate) fn remove_observed(
+    effect: &str,
+    id: &str,
+    engine: &str,
+    group_python: Option<bool>,
+    observation: Option<&str>,
+    clock: &Clock,
+    authorize: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    if engine_binding(clock)? != engine
+        || inspect_cleanup(effect, id, group_python, clock)?.as_deref() != observation
+    {
+        return Err(Problem::recovery(
+            "Guest or engine changed after inspection. No removal.",
+        ));
+    }
+    authorize()?;
+    // No force, volumes, tags or broad filters. The daemon rejects a
+    // concurrent start instead of terminating that workload for us.
+    if command(&["container", "rm", id], clock, false).as_deref() != Ok(id) {
+        return Err(Problem::recovery(
+            "Local removal reply uncertain. Inspect the effect again.",
+        ));
+    }
+    confirm_absent(effect, id, engine, clock)
 }
 
 fn settle(effect: &str, id: &str, clock: &Clock) -> Result<()> {
@@ -858,6 +930,86 @@ mod profile {
     use super::*;
     use crate::runtime::Limits;
     use serde_json::json;
+
+    #[test]
+    #[ignore = "requires the pinned offline QEMU guest"]
+    fn stopped_launcher_cleanup_rechecks_each_invocation_and_engine() {
+        let clock = Clock::new(Limits::new(240, 1024), Default::default());
+        ready(&clock).unwrap();
+        let engine = engine_binding(&clock).unwrap();
+        let task = Request {
+            entry: "main.py".into(),
+            function: "score".into(),
+            inputs: vec![vec![json!(2)]],
+        };
+        let files = Files::from([(task.entry.clone(), "def score(n): return n + 7\n".into())]);
+        let effect = crate::store::id().unwrap();
+        let mut launcher = Launcher::new(&effect, true).unwrap();
+        let check = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let run = |launcher: &mut Launcher| {
+                let mut m = Metrics::default();
+                let response = launcher
+                    .invoke(&task, &files, &clock, &mut m, false, || Ok(()))
+                    .unwrap();
+                assert_eq!(response.error, None);
+                assert_eq!(response.rows.len(), 1);
+                assert_eq!(response.rows[0].value, json!(9));
+                let id = list(&effect, &clock).unwrap();
+                let observed = inspect_cleanup(&effect, &id, Some(true), &clock)
+                    .unwrap()
+                    .unwrap();
+                (id, observed)
+            };
+            let (id, old) = run(&mut launcher);
+            assert!(inspect_cleanup(&effect, &id, None, &clock).is_err());
+            assert!(inspect_cleanup(&effect, &id, Some(false), &clock).is_err());
+            // The same container may have ended a different invocation.
+            let (again, current) = run(&mut launcher);
+            assert_eq!(again, id);
+            assert_ne!(old, current);
+            for (on, state) in [
+                ("unknown", Some(current.as_str())),
+                (&engine, Some(old.as_str())),
+                (&engine, None),
+            ] {
+                assert!(
+                    remove_observed(&effect, &id, on, Some(true), state, &clock, || panic!(
+                        "stale approval reached dispatch"
+                    ))
+                    .is_err()
+                );
+            }
+            assert!(
+                remove_observed(
+                    &effect,
+                    &id,
+                    &engine,
+                    Some(true),
+                    Some(&current),
+                    &clock,
+                    || Err(Problem::blocked("revoked"))
+                )
+                .is_err()
+            );
+            assert_eq!(list(&effect, &clock).unwrap(), id);
+            remove_observed(
+                &effect,
+                &id,
+                &engine,
+                Some(true),
+                Some(&current),
+                &clock,
+                || Ok(()),
+            )
+            .unwrap();
+            assert!(confirm_absent(&effect, &id, "different engine", &clock).is_err());
+            confirm_absent(&effect, &id, &engine, &clock).unwrap();
+        }));
+        launcher.close(&clock).unwrap();
+        if let Err(problem) = check {
+            std::panic::resume_unwind(problem);
+        }
+    }
 
     #[test]
     #[ignore = "requires the pinned offline QEMU guest"]

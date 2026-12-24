@@ -186,6 +186,37 @@ fn missing_or_ambiguous_acknowledgement_blocks_all_further_work() {
         );
         denied.expect("unresolved", 6);
         assert!(denied.text.contains("provider"));
+        if mode == "lost" {
+            let restart = repo.run(
+                &[
+                    "reconcile",
+                    run.task(),
+                    "--remove-stopped",
+                    &"2".repeat(64),
+                    "--observed",
+                    &"3".repeat(64),
+                ],
+                &[],
+            );
+            restart.expect("unresolved", 6);
+            assert!(restart.text.contains("provider"));
+            for args in [
+                vec!["--remove-stopped", "1"],
+                vec!["--observed", "2"],
+                vec![
+                    "--remove-stopped",
+                    "1",
+                    "--observed",
+                    "2",
+                    "--remove-unstarted",
+                    "1",
+                ],
+            ] {
+                let mut call = vec!["reconcile", run.task()];
+                call.extend(args);
+                repo.run(&call, &[]).expect("blocked", 2);
+            }
+        }
         assert_eq!(fs::read_to_string(log).unwrap(), "r0\n");
         assert_eq!(
             run.receipt()["unresolved_effects"]

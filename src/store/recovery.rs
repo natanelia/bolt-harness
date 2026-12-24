@@ -1,4 +1,4 @@
-//! Reconcile a missing local creation acknowledgement. Preserve the original
+//! Reconcile a lost local guest acknowledgement. Preserve the original
 //! journal and verdict. This path has no model, patch import or guest start.
 use super::*;
 use crate::{guest, ui::Ui};
@@ -11,6 +11,87 @@ struct Cleanup {
     request: String,
     container: String,
     image: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    engine: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stopped: Option<String>,
+}
+#[derive(clap::Args)]
+pub struct Reconcile {
+    id: String,
+    /// Remove only the exact named, never-started Bolt container.
+    #[arg(
+        long,
+        value_name = "FULL_CONTAINER_ID",
+        conflicts_with = "remove_stopped"
+    )]
+    remove_unstarted: Option<String>,
+    /// Remove one quiescent group launcher from a prior inspection.
+    #[arg(long, value_name = "FULL_CONTAINER_ID", requires = "observed")]
+    remove_stopped: Option<String>,
+    /// Digest of the exact stopped invocation shown by reconcile.
+    #[arg(long, value_name = "STATE_DIGEST", requires = "remove_stopped")]
+    observed: Option<String>,
+}
+
+impl Reconcile {
+    pub fn run(&self, state: Option<&Path>, clock: &Clock, ui: &mut Ui) -> Result<Status> {
+        ui.bind(&self.id);
+        let id = self
+            .remove_unstarted
+            .as_deref()
+            .or(self.remove_stopped.as_deref());
+        if self.remove_unstarted.is_some() && self.remove_stopped.is_some()
+            || self.remove_stopped.is_some() != self.observed.is_some()
+            || id.is_some_and(|v| !valid_hex(v, 64))
+            || self.observed.as_ref().is_some_and(|v| !valid_hex(v, 64))
+        {
+            return Err(Problem::blocked(
+                "Supply the exact full ID and state shown by bh reconcile.",
+            ));
+        }
+        // Reconciliation can close a lost cleanup acknowledgement, even on a
+        // read-only inspection. Serialize the whole operation with maintenance.
+        let store = Store::open_with(state, None, false, cfg!(target_os = "linux"))?;
+        store.reconcile(
+            &self.id,
+            id.map(|v| (v, self.observed.as_deref())),
+            clock,
+            ui,
+        )
+    }
+}
+
+impl Cleanup {
+    fn valid(&self) -> bool {
+        valid_hex(&self.task, 32)
+            && valid_hex(&self.effect, 32)
+            && valid_hex(&self.request, 64)
+            && valid_hex(&self.container, 64)
+            && self.engine.as_ref().is_none_or(|v| valid_hex(v, 64))
+            && self
+                .stopped
+                .as_ref()
+                .is_none_or(|v| self.engine.is_some() && valid_hex(v, 64))
+    }
+
+    fn approval(&self) -> (&str, Option<&str>) {
+        (&self.container, self.stopped.as_deref())
+    }
+
+    fn instruction(&self) -> String {
+        if let Some(state) = &self.stopped {
+            format!(
+                "bh reconcile {} --remove-stopped {} --observed {state}",
+                self.task, self.container
+            )
+        } else {
+            format!(
+                "bh reconcile {} --remove-unstarted {}",
+                self.task, self.container
+            )
+        }
+    }
 }
 
 fn guest_effect(r: &Receipt, dispatch: Option<Dispatch>) -> Result<(&str, String)> {
@@ -57,10 +138,7 @@ impl Store {
         let bytes = read_checked(&self.dir, &path, 2048).map_err(|_| damaged())?;
         let v: Value = crate::wire::parse(&bytes).map_err(|_| damaged())?;
         let action: Cleanup = serde_json::from_value(v["action"].clone()).map_err(|_| damaged())?;
-        if bytes != payload(&action, phase)
-            || action.task != task
-            || !valid_hex(&action.container, 64)
-        {
+        if bytes != payload(&action, phase) || action.task != task || !action.valid() {
             return Err(damaged());
         }
         Ok(Some(action))
@@ -81,27 +159,37 @@ impl Store {
         }
         Ok(())
     }
-    pub fn reconcile(
+    fn reconcile(
         &self,
         task: &str,
-        approved: Option<&str>,
+        approved: Option<(&str, Option<&str>)>,
         clock: &Clock,
         ui: &mut Ui,
     ) -> Result<Status> {
-        if approved.is_some_and(|v| !valid_hex(v, 64)) {
-            return Err(Problem::blocked(
-                "Use the full container ID shown by bh reconcile.",
-            ));
-        }
+        clock.guard()?;
         let (r, dispatch) = self.load(task)?;
+        r.authority()?;
         let (effect, request) = guest_effect(&r, dispatch)?;
+        let group_python = if r.limits.group_launcher {
+            Some(
+                r.frozen
+                    .as_ref()
+                    .and_then(|plan| plan.plan.request(0))
+                    .ok_or_else(damaged)?
+                    .entry
+                    .ends_with(".py"),
+            )
+        } else {
+            None
+        };
         let intent = self.cleanup_entry(task, "cleanup")?;
         let proof = self.cleanup_entry(task, "resolved")?;
         if let Some(a) = &intent
             && (a.effect != effect
                 || a.request != request
                 || a.image != guest::IMAGE
-                || approved.is_some_and(|id| id != a.container))
+                || a.stopped.is_some() && group_python.is_none()
+                || approved.is_some_and(|permit| permit != a.approval()))
         {
             return Err(damaged());
         }
@@ -110,21 +198,31 @@ impl Store {
         }
         let resolved = |a: &Cleanup| {
             json!({"effect":a.effect,"container":a.container,
-            "resolution":"unused_guest_absent","original_status":r.status,"verified":false,
+            "resolution":if a.stopped.is_some() {"stopped_launcher_absent"} else {"unused_guest_absent"},
+            "observed":a.stopped,"original_status":r.status,"verified":false,
             "retried":false,"host_changes":false,"next":"Use a new check for any verification claim."})
         };
-        let done = "Unused guest cleanup recorded · original check remains unverified · no retry";
+        let done = "Guest cleanup recorded · original check remains unverified · no retry";
         if let Some(a) = proof {
             return ui.answer(done, resolved(&a));
         }
-        // A bare absence immediately after a lost acknowledgement cannot
-        // prove the daemon has finished its work. Require a positive match.
         guest::ready(clock)?;
+        let engine = guest::engine_binding(clock)?;
+        if intent
+            .as_ref()
+            .is_some_and(|a| a.engine.as_ref() != Some(&engine))
+        {
+            return Err(Problem::recovery(
+                "A cleanup is pending on an unknown or different engine. No removal.",
+            ));
+        }
         let id = guest::list(effect, clock)?;
         if id.is_empty() {
             if let Some(a) = intent {
-                // Positive identity and the intended removal are already durable.
-                // Do not repeat an external write after a lost response.
+                // The exact target and intended removal were already durable.
+                // Never repeat an external write following a lost reply.
+                guest::confirm_absent(effect, &a.container, &engine, clock)?;
+                r.authority()?;
                 self.persist_cleanup(&a, "resolved")?;
                 return ui.answer(done, resolved(&a));
             }
@@ -132,39 +230,64 @@ impl Store {
                 "No matching guest was observed. A missing creation reply is still unresolved.",
             ));
         }
-        guest::require_created(effect, &id, clock)?;
+        let stopped = guest::inspect_cleanup(effect, &id, group_python, clock)?;
         let action = Cleanup {
             task: task.to_owned(),
             effect: effect.to_owned(),
             request,
             container: id.clone(),
             image: guest::IMAGE.into(),
+            engine: Some(engine.clone()),
+            stopped,
         };
         if intent.as_ref().is_some_and(|a| a != &action) {
             return Err(damaged());
         }
+        clock.guard()?;
+        r.authority()?;
+        let stopped = action.stopped.is_some();
+        let description = if stopped {
+            "Stopped test launcher"
+        } else {
+            "Never started"
+        };
         ui.progress(
-            "unused_guest",
-            json!({"effect":effect,"container":id,"image":guest::IMAGE,"started":false}),
-            &format!("Never started · {id}"),
+            if stopped { "stopped_launcher" } else { "unused_guest" },
+            json!({"effect":effect,"container":id,"image":guest::IMAGE,"started":stopped,"observed":action.stopped}),
+            &format!("{description} · {id}"),
         )?;
-        if approved != Some(id.as_str()) {
+        if approved != Some(action.approval()) {
             return Err(Problem::recovery(format!(
-                "No guest removed. To remove this exact unused container run bh reconcile {task} --remove-unstarted {id}"
+                "No guest removed. To remove only the observed container run {}",
+                action.instruction()
             )));
         }
         clock.guard()?;
         if intent.is_none() {
             self.persist_cleanup(&action, "cleanup")?;
         }
-        // Recheck the exact journal intent and container after the durability
-        // barrier. A changed ID, uncertain controller or running guest blocks.
-        let (again, open) = self.load(task)?;
-        if again != r || guest_effect(&again, open)?.0 != effect {
-            return Err(damaged());
-        }
-        clock.guard()?;
-        guest::remove_created(effect, &id, clock)?;
+        guest::remove_observed(
+            effect,
+            &id,
+            &engine,
+            group_python,
+            action.stopped.as_deref(),
+            clock,
+            || {
+                // Revalidate all bindings and approvals after the durability
+                // barrier and the last blocking daemon round trip.
+                let (again, open) = self.load(task)?;
+                if again != r
+                    || guest_effect(&again, open)?.0 != effect
+                    || self.cleanup_entry(task, "cleanup")?.as_ref() != Some(&action)
+                    || self.cleanup_entry(task, "resolved")?.is_some()
+                {
+                    return Err(damaged());
+                }
+                again.authority()?;
+                clock.guard()
+            },
+        )?;
         self.persist_cleanup(&action, "resolved")?;
         ui.answer(done, resolved(&action))
     }
@@ -173,6 +296,32 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stopped_authority_cannot_be_used_for_another_invocation_or_for_creation() {
+        let mut a = Cleanup {
+            task: "a".repeat(32),
+            effect: "b".repeat(32),
+            request: "c".repeat(64),
+            container: "d".repeat(64),
+            image: guest::IMAGE.into(),
+            engine: Some("e".repeat(64)),
+            stopped: Some("f".repeat(64)),
+        };
+        assert!(a.valid());
+        assert!(a.instruction().contains("--remove-stopped"));
+        assert!(a.instruction().contains("--observed"));
+        assert_ne!(a.approval(), (a.container.as_str(), None));
+        let original = payload(&a, "cleanup");
+        a.stopped = Some("1".repeat(64));
+        assert_ne!(payload(&a, "cleanup"), original);
+        a.engine = None;
+        assert!(!a.valid());
+        a.stopped = None;
+        assert!(a.valid());
+        assert!(a.instruction().contains("--remove-unstarted"));
+        let old = String::from_utf8(payload(&a, "cleanup")).unwrap();
+        assert!(!old.contains("stopped") && !old.contains("engine"));
+    }
     #[test]
     fn cleanup_is_create_only_bound_to_task_and_damaged_records_fail_closed() {
         let temp = tempfile::tempdir().unwrap();
@@ -184,6 +333,8 @@ mod tests {
             request: "c".repeat(64),
             container: "d".repeat(64),
             image: guest::IMAGE.into(),
+            engine: None,
+            stopped: None,
         };
         assert!(store.cleanup_entry(&task, "cleanup").unwrap().is_none());
         store.persist_cleanup(&a, "cleanup").unwrap();

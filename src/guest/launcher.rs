@@ -41,17 +41,7 @@ impl Launcher {
             .id
             .as_deref()
             .ok_or_else(|| Problem::recovery("Missing launcher identity."))?;
-        let description = command(
-            &[
-                "container",
-                "inspect",
-                "--format",
-                r#"{{.Id}} {{.Name}} {{.Image}} {{.State.Status}} {{.State.Running}} {{.State.Paused}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.RestartCount}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.AutoRemove}} {{.Config.User}} {{index .Config.Labels "org.bolt.effect"}} {{len .Mounts}} {{index .HostConfig.Tmpfs "/tmp"}} {{index .Config.Cmd 0}} {{.State.StartedAt}} {{.State.FinishedAt}}"#,
-                id,
-            ],
-            clock,
-            false,
-        )?;
+        let description = describe(id, clock)?;
         if !stopped(&description, id, &self.effect, self.python == Some(true)) {
             return Err(Problem::blocked(
                 "Launcher identity, writable storage, exit or isolation changed. No restart.",
@@ -150,10 +140,24 @@ impl Launcher {
     }
 }
 
-fn stopped(text: &str, id: &str, effect: &str, python: bool) -> bool {
+pub(super) fn describe(id: &str, clock: &Clock) -> Result<String> {
+    command(
+        &[
+            "container",
+            "inspect",
+            "--format",
+            r#"{{.Id}} {{.Name}} {{.Image}} {{.State.Status}} {{.State.Running}} {{.State.Paused}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.RestartCount}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.AutoRemove}} {{.Config.User}} {{index .Config.Labels "org.bolt.effect"}} {{len .Mounts}} {{index .HostConfig.Tmpfs "/tmp"}} {{index .Config.Cmd 0}} {{.State.Pid}} {{.State.Restarting}} {{.State.Dead}} {{or (eq .HostConfig.RestartPolicy.Name "no") (eq .HostConfig.RestartPolicy.Name "")}} {{.State.StartedAt}} {{.State.FinishedAt}}"#,
+            id,
+        ],
+        clock,
+        false,
+    )
+}
+
+pub(super) fn stopped(text: &str, id: &str, effect: &str, python: bool) -> bool {
     let runtime = if python { "py" } else { "js" };
     let prefix = format!(
-        "{id} /bh-{effect} {IMAGE} exited false false 0 false 0 none true false 65534:65534 {effect} 0 rw,noexec,nosuid,nodev,size=64m,mode=1777 {runtime} "
+        "{id} /bh-{effect} {IMAGE} exited false false 0 false 0 none true false 65534:65534 {effect} 0 rw,noexec,nosuid,nodev,size=64m,mode=1777 {runtime} 0 false false true "
     );
     let Some(times) = text.strip_prefix(&prefix) else {
         return false;
@@ -180,12 +184,16 @@ mod tests {
         let id = "a".repeat(64);
         let effect = "b".repeat(32);
         let row = format!(
-            "{id} /bh-{effect} {IMAGE} exited false false 0 false 0 none true false 65534:65534 {effect} 0 rw,noexec,nosuid,nodev,size=64m,mode=1777 py 2026-01-01T00:00:01Z 2026-01-01T00:00:02Z"
+            "{id} /bh-{effect} {IMAGE} exited false false 0 false 0 none true false 65534:65534 {effect} 0 rw,noexec,nosuid,nodev,size=64m,mode=1777 py 0 false false true 2026-01-01T00:00:01Z 2026-01-01T00:00:02Z"
         );
         assert!(stopped(&row, &id, &effect, true));
         assert!(!stopped(&row, &id, &effect, false));
         for (a, b) in [
             ("exited", "running"),
+            ("py 0 false", "py 17 false"),
+            ("py 0 false", "py 0 true"),
+            ("py 0 false false true", "py 0 false true true"),
+            ("py 0 false false true", "py 0 false false false"),
             ("none true", "bridge true"),
             ("true false", "false false"),
             ("0 rw", "1 rw"),

@@ -271,13 +271,8 @@ enum Command {
         #[arg(long,default_value_t=0,value_parser=clap::value_parser!(u32).range(0..=192))]
         after: u32,
     },
-    /// Inspect a lost guest creation acknowledgement. Never retries a check or contacts Codex.
-    Reconcile {
-        id: String,
-        /// Remove only this exact, previously identified, never-started Bolt guest.
-        #[arg(long, value_name = "FULL_CONTAINER_ID")]
-        remove_unstarted: Option<String>,
-    },
+    /// Inspect a lost guest acknowledgement. Never retry a check or contact a provider.
+    Reconcile(store::Reconcile),
     /// Inspect the task trace, check results, elapsed time and token provenance.
     Explain { id: String },
     /// Write an inert patch and receipt to a fresh directory outside the project.
@@ -471,14 +466,7 @@ fn dispatch(
             ui.bind(&id);
             store::Store::open(state, None, false)?.recover(&id, after, clock, ui)
         }
-        Command::Reconcile {
-            id,
-            remove_unstarted,
-        } => {
-            ui.bind(&id);
-            let db = store::Store::open(state, None, false)?;
-            db.reconcile(&id, remove_unstarted.as_deref(), clock, ui)
-        }
+        Command::Reconcile(action) => action.run(state, clock, ui),
         Command::Explain { id } => review(ui, &id, state, true, None, None, None),
         Command::Export {
             id,
