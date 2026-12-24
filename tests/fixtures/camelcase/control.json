@@ -1,0 +1,47 @@
+{
+  "kind": "function",
+  "entry": "index.js",
+  "function": "default",
+  "cases": [
+    {
+      "name": "composed spelling in v10.0.0",
+      "args": [
+        "foo2\u00e9Bar"
+      ],
+      "before": "foo2\u00e9Bar",
+      "after": "foo2\u00e9Bar"
+    },
+    {
+      "name": "ASCII spelling in v10.0.0",
+      "args": [
+        "foo2eBar"
+      ],
+      "before": "foo2eBar",
+      "after": "foo2eBar"
+    },
+    {
+      "name": "explicit separator in v10.0.0",
+      "args": [
+        "foo2\u00e9-bar"
+      ],
+      "before": "foo2\u00e9Bar",
+      "after": "foo2\u00e9Bar"
+    },
+    {
+      "name": "no boundary after the digit letter",
+      "args": [
+        "foo2\u00e9bar"
+      ],
+      "before": "foo2\u00c9bar",
+      "after": "foo2\u00c9bar"
+    },
+    {
+      "name": "digit then marked letter then uppercase",
+      "args": [
+        "foo2e\u0301Bar"
+      ],
+      "before": "foo2E\u0301bar",
+      "after": "foo2e\u0301Bar"
+    }
+  ]
+}

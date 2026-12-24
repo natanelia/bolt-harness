@@ -1,0 +1,160 @@
+--- a/index.js
++++ b/index.js
+@@ -3,27 +3,28 @@
+ const ALPHABETIC = /\p{Alphabetic}/v;
+ // A decimal digit in any script, not only ASCII like `\d`. Other \p{Number} characters, such as superscripts and Roman numerals, are not digit runs.
+ const DIGIT = /\p{Decimal_Number}/v;
+-const LEADING_CAPITAL = /^\p{Uppercase_Letter}(?!\p{Uppercase_Letter})/v;
+-const SEPARATORS = /[ \-._]+/v;
++// A combining mark belongs to the character before it, so decomposed letters behave like composed ones. A mark at the start of the string stands alone.
++const CHARACTER_BOUNDARY = /(?!\p{Mark})/v;
++const LEADING_CAPITAL = /^\p{Uppercase_Letter}(?!\p{Mark}*\p{Uppercase_Letter})\p{Mark}*/v;
++const SEPARATOR = /[ \-._]/v;
+ const LEADING_PREFIX = /^[$_]*/v;
+ 
+ // The |$ alternative allows matching at end-of-string, capturing empty string
+-// This enables NUMBERS_AND_IDENTIFIER to match digits at string end (e.g., "test123")
++// This lets SEPARATORS_AND_IDENTIFIER remove trailing separators (e.g., "test-").
+ //
+ // A combining mark with no base letter is not an identifier, so `a-́b` comes back unchanged. A mark after a base letter is fine, so decomposed `café-bar` still gives `caféBar`.
+-const IDENTIFIER = /(?<identifier>[\p{Alphabetic}\p{Number}_]|$)/v;
+-
+-const LEADING_SEPARATORS = new RegExp('^' + SEPARATORS.source, 'v');
+-// A long separator run followed by a rejecting character backtracks quadratically (see the input length note in the readme). An atomic run would change the result for inputs like `a-_-!`, where the trailing `_` is the identifier.
+-// eslint-disable-next-line regexp/no-super-linear-move
+-const SEPARATORS_AND_IDENTIFIER = new RegExp(SEPARATORS.source + IDENTIFIER.source, 'gv');
+-// False positive: `\p{Decimal_Number}` is a subset of the identifier class, so a rejecting suffix costs one backtrack, not one per digit. A run of millions of non-ASCII digits can overflow V8's regex stack and throw a RangeError (see the input length note in the readme).
+-// eslint-disable-next-line regexp/no-super-linear-move
+-const NUMBERS_AND_IDENTIFIER = new RegExp(String.raw`\p{Decimal_Number}+` + IDENTIFIER.source, 'gv');
++const IDENTIFIER = /(?<identifier>[\p{Alphabetic}\p{Number}_]\p{Mark}*|$)/v;
++
++const LEADING_SEPARATORS = new RegExp(`^${SEPARATOR.source}+`, 'v');
++// Only start at the beginning of a separator run to avoid quadratic rescanning. The match can still backtrack within the run so `_` can be the identifier in `a-_-!`.
++const SEPARATORS_AND_IDENTIFIER = new RegExp(`(?<!${SEPARATOR.source})${SEPARATOR.source}+${IDENTIFIER.source}`, 'gv');
++// Check only the preceding digit so the regex never has to backtrack through a digit run.
++// If a separator follows the letter and its combining marks, keep the token intact. Reject a following mark so the match cannot backtrack into the marks.
++const LETTER_AFTER_NUMBER = /(?<=\p{Decimal_Number})\p{Alphabetic}\p{Mark}*(?![\p{Mark} \-._])/gv;
+ 
+ const preserveCamelCase = (string, toLowerCase, toUpperCase, preserveConsecutiveUppercase) => {
+-	// Iterate code points, not code units. Letters outside the basic multilingual plane need a surrogate pair, so indexing the string directly would see two meaningless halves per letter.
+-	const characters = [...string];
++	// Iterate code points with their combining marks, not code units. Letters outside the basic multilingual plane need a surrogate pair, so indexing the string directly would see two meaningless halves per letter.
++	const characters = string.split(CHARACTER_BOUNDARY);
+ 	let isLastCharLower = false;
+ 	let isLastCharUpper = false;
+ 	let isLastLastCharUpper = false;
+@@ -32,9 +33,9 @@
+ 	for (let index = 0; index < characters.length; index++) {
+ 		const character = characters[index];
+ 
+-		// Was the character 3 positions back inserted as a separator?
+-		// Prevents excessive separators by checking if we recently inserted one
+-		// index - 3 accounts for: current character, inserted separator, previous character
++		// A hyphen before the two capitals keeps them together (`userIDs` → `userIds`), whether inserted here or present in the input.
++		// Keep this check specific to hyphens for compatibility. Using `SEPARATOR` would change `enable_OAuth` from `enableOAuth` to `enableOauth`.
++		// At the lowercase letter in `-IDs`, the hyphen is 3 positions back.
+ 		// Default true for early positions activates the preserveConsecutiveUppercase guard
+ 		isLastLastCharPreserved = index > 2 ? characters[index - 3] === '-' : true;
+ 
+@@ -57,9 +58,10 @@
+ 			isLastCharUpper = false;
+ 			isLastCharLower = true;
+ 		} else {
++			// Letters from scripts without case, like Chinese, count as lowercase, so `用户Id` has a word boundary before `I`.
+ 			isLastCharLower
+ 				= toLowerCase(character) === character
+-					&& toUpperCase(character) !== character;
++					&& ALPHABETIC.test(character);
+ 			isLastLastCharUpper = isLastCharUpper;
+ 			isLastCharUpper
+ 				= toUpperCase(character) === character
+@@ -77,8 +79,8 @@
+ 	let result = '';
+ 	let wasNumberBefore = false;
+ 
+-	// Iterate code points, not code units (see preserveCamelCase)
+-	const characters = [...input];
++	// Iterate code points with their combining marks, not code units (see preserveCamelCase)
++	const characters = input.split(CHARACTER_BOUNDARY);
+ 
+ 	for (let index = 0; index < characters.length; index++) {
+ 		const character = characters[index];
+@@ -100,7 +102,7 @@
+ 			// Number - keep as-is and track it
+ 			result += character;
+ 			wasNumberBefore = true;
+-		} else if (SEPARATORS.test(character)) {
++		} else if (SEPARATOR.test(character)) {
+ 			// Separator - keep as-is, and end any digit run, so the next letter is lowercased like any other.
+ 			result += character;
+ 			wasNumberBefore = false;
+@@ -117,31 +119,21 @@
+ /*
+ Core post-processing:
+ - Collapses separators and uppercases the following identifier character.
+-- Optionally uppercases the identifier following a numeric sequence.
++- Optionally uppercases the letter following a numeric sequence.
+ 
+ Two-pass strategy prevents conflicts:
+-1. NUMBERS_AND_IDENTIFIER: handles digit-to-letter transitions
++1. LETTER_AFTER_NUMBER: handles digit-to-letter transitions
+ 2. SEPARATORS_AND_IDENTIFIER: handles separator-to-identifier transitions
+ 
+ Example: "b2b_registration" with capitalizeAfterNumber: true
+-- Pass 1: "2b" matches, next char is "_" (separator), so don't capitalize → "b2b_registration"
++- Pass 1: "2b" is followed by "_" (separator), so don't capitalize → "b2b_registration"
+ - Pass 2: "_r" matches, replace with "R" → "b2bRegistration"
+ */
+ const postProcess = (input, toUpperCase, {capitalizeAfterNumber}) => {
+ 	// When `capitalizeAfterNumber` is false, numbers do not create a word boundary, so pass 1 is skipped entirely.
++	// Only the letter matches, so the digits stay unchanged.
+ 	const withNumbers = capitalizeAfterNumber
+-		? input.replaceAll(NUMBERS_AND_IDENTIFIER, (match, identifier, offset, string) => {
+-			const nextCharacter = string.charAt(offset + match.length);
+-
+-			// If the numeric+identifier run is immediately followed by a separator,
+-			// treat it as a continued token and do not force a new word.
+-			if (SEPARATORS.test(nextCharacter)) {
+-				return match;
+-			}
+-
+-			// Only uppercase the identifier part (not the digits) for efficiency
+-			return identifier ? match.slice(0, -identifier.length) + toUpperCase(identifier) : match;
+-		})
++		? input.replaceAll(LETTER_AFTER_NUMBER, letter => toUpperCase(letter))
+ 		: input;
+ 
+ 	return withNumbers.replaceAll(
+@@ -158,8 +150,8 @@
+ 	options = {
+ 		pascalCase: false,
+ 		preserveConsecutiveUppercase: false,
+-		capitalizeAfterNumber: true,
+ 		...options,
++		capitalizeAfterNumber: options?.capitalizeAfterNumber ?? true,
+ 	};
+ 
+ 	if (Array.isArray(input)) {
+@@ -192,7 +184,7 @@
+ 		: string => string.toLocaleUpperCase(options.locale);
+ 
+ 	if (input.length === 1) {
+-		if (SEPARATORS.test(input)) {
++		if (SEPARATOR.test(input)) {
+ 			return leadingPrefix;
+ 		}
+ 
+@@ -226,10 +218,9 @@
+ 		input = processWithCasePreservation(input, toLowerCase, options.preserveConsecutiveUppercase);
+ 	}
+ 
+-	if (options.pascalCase && input.length > 0) {
+-		// Read the first code point, not the first code unit, so astral letters get uppercased.
+-		const firstCharacter = String.fromCodePoint(input.codePointAt(0));
+-		input = toUpperCase(firstCharacter) + input.slice(firstCharacter.length);
++	if (options.pascalCase) {
++		// Uppercase the first code point with its combining marks, including when the letter is astral.
++		input = input.replace(/^.\p{Mark}*/sv, character => toUpperCase(character));
+ 	}
+ 
+ 	return leadingPrefix + postProcess(input, toUpperCase, options);
