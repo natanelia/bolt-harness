@@ -17,11 +17,39 @@ SUCCESS = "Model checking completed. No error has been found."
 COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
             "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
-            "ReadBarrier": (333, 185, 10)}
+            "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
+            "Direct": (196, 111, 9)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Direct": {
+        "wrong_client": ('Bound(c) == c = "issued"', 'Bound(c) == c \\in {"issued","wrongClient"}', "Registration"),
+        "missing_issued": (r'(d.prior /\ c = "retained")','(c = "retained")',"Registration"),
+        "accept_bad_nonce": ('!.installed = Valid(r)', '!.installed = Valid(r) \\/ r = "badNonce"', "VerifiedIdentity"),
+        "identity_as_grant": ('!.plan = r = "granted"', '!.plan = Valid(r)', "PlanConsent"),
+        "superseded_session": ('ELSE IF cur = "ready" THEN', 'ELSE IF TRUE THEN', "Selection"),
+        "unsaved_intent": ('!.pending = TRUE', '!.pending = FALSE', "Reservation"),
+        "discard_lost_renewal": ('!.pending = r = "unknown"', '!.pending = FALSE', "NoReplay"),
+        "removed_scope": ('IF r = "rotated" THEN "use"', r'IF r \in {"rotated","scopeLoss"} THEN "use"', "NoSuperseded"),
+        "stale_second": ('ok == d.uses = 1 /\\ change = "same"', 'ok == d.uses = 1', "SecondHolder"),
+        "block_second": ('IF ok THEN "use"', 'IF FALSE THEN "use"', "Progress"),
+    },
+    "SignIn": {
+        "contact_in_ci": ('Eligible(c) == c.place # "ci"', 'Eligible(c) == TRUE', "NoProfile"),
+        "probe_attached": (r'NeedsProfile(c) == c.mode \notin {"attached", "check"}',
+                           'NeedsProfile(c) == TRUE', "NoProfile"),
+        "allow_redirect": (r'(~Interactive(c) \/ c.place = "tty")', 'TRUE', "OnlyTerminal"),
+        "replace_account": (r'Interactive(c) /\ m = "signedOut"',
+                            r'Interactive(c) /\ m # "chatgpt"', "Preserve"),
+        "accept_exit": (r'!.signed = a.screen /\ IsChat(m)', '!.signed = a.screen', "NoFalseSignIn"),
+        "retry_cancel": ('IF result = "success" THEN', 'IF result # "error" THEN', "NoRetry"),
+        "late_login": (r'IF a.mode = "repair" /\ IsChat(m)', 'IF a.mode = "repair"', "BeforeGuest"),
+        "skip_baseline": ('IF ok THEN "confirm"', 'IF TRUE THEN "confirm"', "AfterGuest"),
+        "trust_first_probe": (r'!.ready = a.guest /\ IsChat(m)',
+                              r'!.ready = a.guest /\ IsChat(a.first)', "AfterGuest"),
+        "block_valid_login": (r'!.ready = a.guest /\ IsChat(m)', '!.ready = FALSE', "CanProceed"),
+    },
     "ReadBarrier": {
         "cached_delivery": ('!.written = IF r.written = 3 THEN 2 ELSE r.written', '!.written = r.written', "Withdrawal"),
         "defer_provider": ('Local(a) == a.kind = "local"', 'Local(a) == a.kind # "edit"', "PureOnly"),
@@ -101,6 +129,26 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Direct": {
+        "Initial": r'~d.prior /\ d.callback = "issued" /\ d.sends = 1',
+        "Returning": r'd.prior /\ d.callback = "retained" /\ d.sends = 1',
+        "NoConsent": r'd.installed /\ ~d.plan /\ d.pc = "done"',
+        "Mismatch": r'd.result = "differentUser" /\ ~d.installed /\ d.prior',
+        "SharedRenewal": r'd.rotations = 1 /\ d.sends = 2 /\ d.pc = "done"',
+        "Unknown": r'd.pending /\ d.renewal = "unknown" /\ d.pc = "done"',
+        "Switched": r'd.pc = "done" /\ d.sends = 1 /\ ~d.retry',
+        "LostGrant": r'd.renewal = "scopeLoss" /\ d.sends = 0 /\ d.pc = "done"',
+    },
+    "SignIn": {
+        "Browser": r'a.mode = "browser" /\ a.screen /\ a.signed',
+        "Manual": r'a.mode = "manual" /\ a.screen /\ a.signed',
+        "Reuse": r'a.mode = "browser" /\ ~a.screen /\ a.signed',
+        "NoPlanConsent": r'a.mode = "manual" /\ a.first = "noGrant" /\ ~a.screen /\ ~a.signed',
+        "Unconfirmed": r'a.login = "success" /\ a.last = "unknown" /\ ~a.signed',
+        "FailFast": r'a.mode = "repair" /\ a.pc = "done" /\ a.first = "signedOut" /\ ~a.guest',
+        "Revoked": r'a.guest /\ a.reproduced /\ a.last = "signedOut" /\ ~a.ready',
+        "Continue": r'a.mode = "repair" /\ a.ready',
+    },
     "ReadBarrier": {
         "FailedFile": r'r.pc = "done" /\ r.failure = "file" /\ r.prefix = 2 /\ r.resumed /\ ~r.usable',
         "FailedName": r'r.pc = "done" /\ r.failure = "directory" /\ r.prefix = 2 /\ r.resumed /\ ~r.usable',
@@ -231,13 +279,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tlc-jar", type=Path)
     parser.add_argument("--quick", action="store_true", help="Skip counterexamples and coverage witnesses")
+    parser.add_argument("--model", action="append", choices=[*COVERAGE, "AgentReplay"],
+                        help="Check just this model. Repeat to choose several. Default checks the entire suite.")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     reports = {}
     for engine, command, version in engines(args.tlc_jar):
-        reports[engine] = {"version": version, "replay": replay(engine, command, args.quick), "models": {
-            model: verify(engine, command, model, args.quick) for model in COVERAGE
-        }}
+        report = reports[engine] = {"version": version}
+        if not args.model or "AgentReplay" in args.model:
+            report["replay"] = replay(engine, command, args.quick)
+        report["models"] = {
+            model: verify(engine, command, model, args.quick)
+            for model in COVERAGE if not args.model or model in args.model
+        }
     if args.out:
         args.out.write_text(json.dumps(reports, indent=2, sort_keys=True) + "\n")
 

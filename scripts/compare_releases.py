@@ -7,10 +7,11 @@ import signal
 import tempfile
 
 from compare import distribution
+from compare_files import fingerprint
 from compare_codex import PROGRAMS, expected, run_arm, timeout
 from measure_cli import fixture, trial
 from measure_transports import direct
-from search_fixtures import NAMES, environment, header, inputs, record, require, sha, tree
+from search_fixtures import NAMES, environment, header, inputs, record, require, tree
 
 HERE = Path(__file__).resolve().parent
 SCRIPTS = [Path(__file__), HERE/"measure_transports.py", *PROGRAMS]
@@ -71,7 +72,7 @@ def exercise(exes, log, root, cycles, cases):
     witness = expected(work["search"][1],"single")
     previous = tree(root)
     meta = header("paired-releases",work,SCRIPTS)
-    hashes = {arm:sha(exe) for arm,exe in exes.items()}
+    hashes = {arm:fingerprint(exe,True)["sha256"] for arm,exe in exes.items()}
     meta.update(seed=SEED,trials=cycles,executables=hashes,cases=cases)
     record(log,meta)
     for name in cases:
@@ -92,7 +93,7 @@ def exercise(exes, log, root, cycles, cases):
                 print(f"{name} {i}/{cycles}",flush=True)
         times = [distribution(data[k])["p50"]/1e6 for k in ("control","candidate")]
         print(f"{name:12} full process median {times[0]:7.3f} -> {times[1]:7.3f} ms",flush=True)
-    require(previous==tree(root) and hashes=={k:sha(p) for k,p in exes.items()},"Fixture or binary changed")
+    require(previous==tree(root) and hashes=={k:fingerprint(p,True)["sha256"] for k,p in exes.items()},"Fixture or binary changed")
     record(log,dict(end=environment()))
 
 

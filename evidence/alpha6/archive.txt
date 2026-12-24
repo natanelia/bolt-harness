@@ -1,0 +1,4 @@
+cc (Debian 14.2.0-19) 14.2.0
+77dc9d84faded096ac806bc365aab3c2592454f19457a3f25f9a2bec8a9ba013  tests/archive.c
+477957af4fd7e918fdc6d927dff3b46f9788f47d2815b524acd35f22c1a9bd82  guest/archive.h
+newc subset passed valid, truncated, oversized, metadata, path and write-failure checks

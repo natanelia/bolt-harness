@@ -2,11 +2,25 @@
 
 The IR belongs to the `bh` harness. These builds compile Rust and its dependencies. They do not download a model, send a prompt or execute code from a selected project.
 
+## Alpha.6 module inventory
+
+Each architecture has its own `bh.ll` and dependency modules. The byte counts below refer to uncompressed files and individual executable slices. Cross-compilation and native execution are [tracked separately](../README.md#choose-a-build).
+
+| Target | Modules | Controller functions | Controller IR bytes | Total IR bytes | Executable bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x86_64 | 90 | 1,403 | 64,494,823 | 130,583,808 | 4,742,872 |
+| linux-arm64 | 89 | 1,375 | 62,281,417 | 127,693,791 | 4,068,840 |
+| macos-arm64 | 87 | 1,363 | 62,097,194 | 126,426,283 | 4,084,624 |
+| macos-x86_64 | 88 | 1,363 | 63,248,143 | 128,484,784 | 4,539,152 |
+| windows-x86_64 | 93 | 1,398 | 62,693,916 | 128,774,915 | 4,580,352 |
+| windows-arm64 | 94 | 1,400 | 61,832,053 | 126,642,080 | 3,830,272 |
+| All targets | 541 | 8,302 | 376,647,546 | 768,605,661 | 25,846,112 |
+
 ## Inspect the emitted code
 
 Open `linux-x86_64/bh.ll` in the IR bundle, or decompress the separate `.ll.gz` download. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
 
-For the measured Linux build, `Workspace::search` spans lines 233527–236399. This command uses the local index so it works even if the line numbers change.
+Use the current index to extract `Workspace::search` from the Linux build. Line numbers change with the compiler and source revision.
 
 ```sh
 cd linux-x86_64
@@ -18,11 +32,11 @@ done
 
 The other `.ll` files are the modules emitted by Rust's ThinLTO build, including dependencies and parts of the Rust standard library. Each file is an independent module. Concatenation would introduce conflicting LLVM names and metadata. The assembly and native libraries supplied by the platform linker need not have an LLVM representation.
 
-See the [build records](../evidence/alpha5/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha5/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
+See the [build records](../evidence/alpha6/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha6/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
 
 ## Emit only the local target
 
-A native Rust installation with Cargo is sufficient. Choose trusted sources, fetch the locked dependencies once, and run the command below at the root of this repository. The Cargo release profile uses optimization level 3, ThinLTO and one code generation unit. The preview also selects the `checkpoint` feature. Omit that feature for the full-boot guest profile.
+A native Rust installation with Cargo is sufficient. Choose trusted sources, fetch the locked dependencies once, and run the command below at the root of this repository. The Cargo release profile uses optimization level 3 for the controller, size optimization for the CLI parser packages named in `Cargo.toml`, ThinLTO and one code generation unit. The preview also selects the `checkpoint` feature. Omit that feature for the full-boot guest profile.
 
 ```sh
 cargo fetch --locked
@@ -61,6 +75,19 @@ python3 scripts/package_ir.py --capture /absolute/new-all-capture \
 ```
 
 The original per-target ZIP digests refer to the separate capture archives. The distribution bundle puts their files under platform directories and adds indexes and third-party notices. Use the bundle checksum for the outer ZIP.
+
+## Verify the packaged pair
+
+With the matching Linux Rust toolchain, run the following on trusted local builds. Keep each archive with its adjacent `SHA256SUMS` file. The script checks the six executable slices, matches the two sets of manifests and runs `LLVMVerifyModule` on each emitted module. It also rebuilds every controller index and checks the referenced function boundaries.
+
+```sh
+python3 -EsB scripts/verify_release.py \
+  dist/alpha6/Bolt-5.0.0-alpha.6-preview-all.zip \
+  dist/alpha6/ir/Bolt-5.0.0-alpha.6-all-llvm-ir.zip \
+  --out readback.json
+```
+
+The verifier uses one temporary module at a time. It also checks each executable for the compiled sign-in and inference URLs, platform credential and browser symbols, and accidental inclusion of test-only transport markers. These are packaging checks. Live platform behavior still needs native testing. Local checksums detect unexpected changes. They cannot establish publisher identity.
 
 ### What verification establishes
 

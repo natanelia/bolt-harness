@@ -4,30 +4,33 @@ import argparse
 import ctypes
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import signal
 import subprocess
 import tempfile
 
+import bench_queries
 from check_attached import unsubscribe
 from check_codex import Peer
 from check_evidence import digest
 from compare import distribution
 from compare_codex import assemble, timeout
-from compare_files import review
+from compare_files import fingerprint, review
 from compare_releases import plan
 from measure_attached import Pair, collect_helpers, order, PROGRAMS
 from measure_cli import fixture
 from search_fixtures import clean_env, environment, inputs, record, require, sha, tree
 from search_sessions import clock, stop
 
-SCRIPTS = [Path(__file__), Path(__file__).with_name("compare_releases.py"), *PROGRAMS]
+SCRIPTS = [Path(__file__), Path(__file__).with_name("compare_releases.py"), Path(bench_queries.__file__), *PROGRAMS]
 GOAL = "Use Gray and preserve the mark."
 
 
 def workload(root, case):
+    if case=="search":
+        project,files,_ = inputs(root,"search")
+        return project, ["--read","label.ts","--context","support"], bench_queries.oracle(files)
     project = root/"code"
     if case == "focus":
         original = fixture(project)
@@ -91,7 +94,49 @@ def tables(call, first, cases, peer, project):
     return r, dict(measurements=measurements, references=citations,**pair.out)
 
 
-def exercise(peer, binary, root, project, env, case, inputs_used, arg, seen):
+def search(call, first, witness, peer, project, rg):
+    # Only this synthetic fixture and fixed read-only command enter the comparison.
+    # Use the same single sequential response queue as the native read comparison.
+    def native():
+        peer.seq += 1
+        request = dict(jsonrpc="2.0",id=peer.seq,method="command/exec",
+                       params=bench_queries.parameters(rg,project))
+        started = clock()
+        peer.send(request)
+        while True:
+            line = peer.queue.get(timeout=8)
+            require(line and len(line)<=65536,"Missing or oversized command response")
+            msg = json.loads(line)
+            if "id" not in msg:
+                continue
+            require(msg["id"]==peer.seq and "result" in msg and "method" not in msg,
+                    "Codex read-only search unavailable")
+            return bench_queries.verified(msg["result"],started,witness)
+
+    opening = call("start",mode="ask",goal="Locate four declarations.")
+    if first:
+        control = native()
+    started = clock()
+    event,prompt = call("inspect",queries=bench_queries.WORDS,include_line=True)
+    results = event["result"]["results"]
+    hits = [e["citation"] for e in results]
+    lines = sorted(f"{c['path']}:{c['start']}:{c['text'].rstrip()}" for c in hits)
+    elapsed = clock()-started
+    if not first:
+        control = native()
+    require(event["op"]=="inspect" and prompt["event"]=="decision_required" and lines==witness[2]
+            and results==[dict(q,query=w) for q,w in zip(witness[0],bench_queries.WORDS,strict=True)],
+            "Search result differs from the independent line scan")
+    end, = call("finish",answer="Located all four declarations.",refs=[c["span"] for c in hits])
+    r = end["receipt"]
+    refs = [dict(item,revision=opening[0]["base"]) for item in witness[1]]
+    require(r["status"]=="answered" and r["references"]==refs and r["usage"]["decisions"]==2
+            and not r["usage"]["checks"] and not r["usage"]["edits"],"Incomplete grouped investigation")
+    measured = dict(sha256=sha_bytes("\n".join(lines).encode()),requests=1,wall_ns=elapsed,match=True)
+    return r, dict(native_first=first,native=control,measurements=measured,references=refs)
+
+
+def exercise(peer, binary, root, project, env, case, inputs_used, arg, seen, rg):
     start = clock()
     joined = peer.rpc("thread/start",cwd=str(root),ephemeral=True,sandbox="read-only",approvalPolicy="never")
     thread = joined["thread"]["id"]
@@ -120,6 +165,8 @@ def exercise(peer, binary, root, project, env, case, inputs_used, arg, seen):
 
     if case=="focus":
         r, details = repairs(call,arg,inputs_used)
+    elif case=="search":
+        r, details = search(call,arg,inputs_used,peer,project,rg)
     else:
         r, details = tables(call,arg,inputs_used,peer,project)
     delivered = clock()
@@ -141,6 +188,10 @@ def sequence(case,cycles):
     if case=="focus":
         for i,arm in plan("repair",cycles):
             yield i, arm=="candidate"
+    elif case=="search":
+        # Each task includes both calls. Use a balanced randomized first arm.
+        for i,first in enumerate(order(cycles)):
+            yield i,first["reads"]
     else:
         yield from enumerate(order(cycles))
 
@@ -150,6 +201,10 @@ def report(case,rows):
         for focused in [False,True]:
             values = [r["task_ns"] for r in rows if r["focus"]==focused]
             print(f"{'focused' if focused else 'explicit'} task median {distribution(values)['p50']/1e6:.3f} ms")
+    elif case=="search":
+        for key,tag in (("native","Codex rg"),("measurements","Bolt MCP")):
+            summary = distribution([r[key]["wall_ns"] for r in rows])
+            print(f"{tag} p50 {summary['p50']/1e6:.3f} ms   p95 {summary['p95']/1e6:.3f} ms")
     else:
         for name in ("reads","large"):
             for key,tag in (("native","Codex native"),("measurements","Bolt MCP")):
@@ -164,7 +219,9 @@ def run(binary,codex,root,log,cycles,case):
     project,scope,data = workload(root,case)
     original = tree(project)
     paths = dict(bolt=binary,codex=codex)
-    hashes = {k:sha(v) for k,v in paths.items()}
+    if case=="search":
+        paths["rg"] = Path(shutil.which("rg",path=env["PATH"])).resolve(strict=True)
+    hashes = {k:fingerprint(v,True)["sha256"] for k,v in paths.items()}
     argv = ["mcp","--base",str(project),"--state",str(root/"state"),*scope]
     config = "mcp_servers.bolt={command="+json.dumps(str(binary))+",args="+json.dumps(argv)+"}"
     cmd = [codex,"--no-daemon","app-server","--stdio","-c",config,
@@ -186,7 +243,7 @@ def run(binary,codex,root,log,cycles,case):
         witness = None
         for i,arg in sequence(case,cycles):
             signal.alarm(12)
-            row = exercise(peer,binary,root,project,env,case,data,arg,seen)
+            row = exercise(peer,binary,root,project,env,case,data,arg,seen,paths.get("rg"))
             record(log,dict(trial=i,**row))
             signal.alarm(0)
             if case=="focus":
@@ -206,7 +263,7 @@ def run(binary,codex,root,log,cycles,case):
     helpers = collect_helpers()
     signal.alarm(0)
     elapsed = clock()-start
-    require(original==tree(project) and hashes=={k:sha(v) for k,v in paths.items()},"Source or binary changed")
+    require(original==tree(project) and hashes=={k:fingerprint(v,True)["sha256"] for k,v in paths.items()},"Source or binary changed")
     record(log,dict(end=environment(),process_ns=elapsed,helpers=helpers))
     print(f"One Codex client, {len(rows)} measured tasks, {elapsed/1e9:.2f} s including warm-up and review")
     report(case,rows)
@@ -217,7 +274,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("--codex",type=Path,default=shutil.which("codex"))
-    parser.add_argument("--case",choices=("read","focus"),default="read")
+    parser.add_argument("--case",choices=("read","focus","search"),default="read")
     parser.add_argument("--cycles",type=int,default=3)
     parser.add_argument("--out",type=Path,required=True)
     args = parser.parse_args()

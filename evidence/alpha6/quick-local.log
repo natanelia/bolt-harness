@@ -1,0 +1,9 @@
+Saving results to a new temporary directory under HOME
+Bolt only · synthetic files · no external client or model
+Operation                           Tool p50    Process p50    Sampled PSS
+Search and return one line          3.531 ms      26.365 ms       3.60 MiB
+Four queries with citations         2.960 ms      25.198 ms       3.61 MiB
+Nine files (99,000 bytes)           1.858 ms      17.077 ms       3.30 MiB
+One file (128 KiB)                  2.003 ms      11.678 ms       3.36 MiB
+Completed 3 cycles in 0.71 s. One warm-up per workload excluded.
+Tool times start after source selection. Process times include startup and delivery.

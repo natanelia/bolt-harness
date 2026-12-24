@@ -1,0 +1,45 @@
+{
+  "binary": "c0e57802356ffbc848f2593c1c718ef5f68de9d087ef99fde42bf1b923071cf3",
+  "checkout_changed": false,
+  "external_network": false,
+  "live_login": false,
+  "model": "synthetic",
+  "peer": "a01cbd80df1ad7b2fee70694a18de1aa3587cd214b631565c307187550fe6280",
+  "release_replay": true,
+  "schema": "bolt.direct-read/1",
+  "script": "f96f84768f92a56687eab48de56367069fcd384fb9e221657ddd17b113b7e0e9",
+  "source": "93da17f5c28c2471c2f9e1e9ed7292820da45426df702d218538cea7589be2f9",
+  "trials": {
+    "focus": {
+      "bodies": [
+        4514
+      ],
+      "task": "e27df269404f00fb7cfefc4c42466e96"
+    },
+    "group": {
+      "bodies": [
+        4043,
+        5515
+      ],
+      "task": "783b6c62175a41360c177da06271b321"
+    },
+    "read": {
+      "bodies": [
+        4019,
+        4514
+      ],
+      "task": "28fdfde4e67de3abe1c76c7be8fadad0"
+    },
+    "single": {
+      "bodies": [
+        4043,
+        4484,
+        4903,
+        5359,
+        5543
+      ],
+      "task": "820e066d628b763588a4aaf9e99cd3d4"
+    }
+  },
+  "unit": "b890d872da0ffb40bfc4a295e7cc4cbc1f10ac01df3aa9f74034e7af6b4423ca"
+}

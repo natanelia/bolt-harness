@@ -23,15 +23,15 @@ LAB = ROOT/"evidence/alpha5"
 PLATFORMS = LAB/"platforms"
 
 
-def revision(sources):
-    """Rebuild each read-only base including original private fixture modes."""
+def revision(sources, writable=()):
+    """Rebuild a base including original private fixture modes and grants."""
     manifest = []
     for path,data in sorted(sources.items()):
         content = digest("bolt.file/1",data)
         mode = 0o600
         rev = digest("bolt.working/1",path.encode(),b"file",mode.to_bytes(4,"big"),content.encode())
         manifest.append([dict(present=True,path=path,bytes=len(data),mode=mode,
-                              content=content,revision=rev),False])
+                              content=content,revision=rev),path in writable])
     return digest("bolt.project/1",json.dumps(manifest,separators=(",",":")).encode())
 
 
@@ -92,7 +92,7 @@ def check_row(r, case, arm, index, expected, bases, ref, checkers, tasks):
                 sum(r["calls_ns"]) <= r["wall_ns"], "Incomplete preview observations")
 
 
-def audit(rows, ctx):
+def audit(rows, ctx, *, previous=True):
     h,*samples,end = rows
     work = ctx["fixtures"]
     expected = {name:identity(b,t) for name,(_,b,t) in work.items()}
@@ -108,7 +108,7 @@ def audit(rows, ctx):
     report = {}
     for case in NAMES:
         arms = {}
-        for i,arm in plan(case,N,True):
+        for i,arm in plan(case,N,previous):
             row = next(it,None)
             check_row(row,case,arm,i,expected[case],bases,ref,ctx["checkers"],tasks)
             if i:
@@ -118,16 +118,16 @@ def audit(rows, ctx):
             require(len(group) == N,"Unbalanced file trials")
             metrics[arm] = {key:distribution([r[key] for r in group]) for key in
                             ("wall_ns","open_ns","process_ns","pss_kib") if key in group[0]}
-        for arm in ("codex","previous"):
+        for arm in (("codex","previous") if previous else ("codex",)):
             metrics[arm]["p50_ratio_to_bolt"] = metrics[arm]["wall_ns"]["p50"]/metrics["bolt"]["wall_ns"]["p50"]
             metrics[arm]["bolt_wins"] = sum(b["wall_ns"] < c["wall_ns"] for b,c in zip(arms["bolt"],arms[arm]))
         report[case] = metrics
-    require(next(it,None) is None and len(tasks)==6*(N+1),"Unaccounted records")
+    require(next(it,None) is None and len(tasks)==(6 if previous else 3)*(N+1),"Unaccounted records")
     return report
 
 
-def check_quick(ctx):
-    h,*rows,end = read(LAB/"quick.jsonl")
+def check_quick(ctx, lab=LAB):
+    h,*rows,end = read(lab/"quick.jsonl")
     work = ctx["fixtures"]
     targets = {name:identity(files,target) for name,(_,files,target) in work.items()}
     bases = {name:revision(files) for name,(_,files,_) in work.items()}
@@ -141,7 +141,7 @@ def check_quick(ctx):
     for name in NAMES:
         for i,arm in plan(name,3,False):
             check_row(next(it,None),name,arm,i,targets[name],bases,ref,ctx["checkers"],tasks)
-    reported, = re.findall(r"Completed 3 cycles in ([0-9.]+) s",(LAB/"quick.log").read_text())
+    reported, = re.findall(r"Completed 3 cycles in ([0-9.]+) s",(lab/"quick.log").read_text())
     require(next(it,None) is None and 0<(end["end"]["time_ns"]-h["start"]["time_ns"])/1e9<=float(reported)+0.01,
             "Incomplete quick diagnostic")
 
@@ -284,25 +284,25 @@ def check_models():
                 and model["config"]==sha(ROOT/"formal"/(name+".cfg")), "Model inputs changed")
 
 
-def check_lanes(ctx):
-    report = json.loads((LAB/"lanes/report.json").read_bytes())
+def check_lanes(ctx, lab=LAB):
+    report = json.loads((lab/"lanes/report.json").read_bytes())
     require(report["binary"] == ctx["exes"]["bolt"]["sha256"] and report["checker"] == ctx["checkers"]["bolt"]
             and report["source"] == sha(FIXTURE/"graph.py") and report["contract"] == sha(CONTRACT)
             and report["script"] == sha(ROOT/"scripts/check_lanes.py"), "Wrong stale-link fixture")
     outcomes = {}
     for label,status,code in (("clear","failed",1),("mutate","failed",1),("scripted","verified",0),
                               ("correct","verified",0),("stale","stale",5)):
-        rows = events("alpha5/lanes/"+label+".jsonl",status,code)
+        rows = events(lab.name+"/lanes/"+label+".jsonl",status,code)
         r = outcomes[label] = inspect_outcome(rows,label)
         require(r["checker"] == report["checker"] and r["task"] == report["tasks"][label],
                 "Wrong task or verifier")
         if status == "verified":
-            trace = events("alpha5/lanes/"+label+".trace.jsonl",status,code)
+            trace = events(lab.name+"/lanes/"+label+".trace.jsonl",status,code)
             require(trace[-1]["receipt"] == r,"Different replay and live answers")
     require(all(outcomes["scripted"][k]==outcomes["correct"][k] for k in
                 ("base","checker","contract","candidate","after","before","patch_digest")),
             "Different fix and independent check evidence")
-    require("test guest::profile::multi_file_profiles ... ok" in (LAB/"guest-imports.txt").read_text(),
+    require("test guest::profile::multi_file_profiles ... ok" in (lab/"guest-imports.txt").read_text(),
             "Missing multi-file project check")
 
 

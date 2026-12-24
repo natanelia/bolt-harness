@@ -1,0 +1,13 @@
+Saving results to a new temporary directory under HOME
+Quick diagnostic · metadata only · no release claim
+Search and return one line
+  bolt          p50   1.173 ms   p95   3.311 ms
+  codex         p50  66.329 ms   p95  87.101 ms
+Nine files (99,000 bytes)
+  bolt          p50   1.678 ms   p95   1.872 ms
+  codex         p50   5.839 ms   p95   5.924 ms
+  codex_serial  p50   9.616 ms   p95   9.686 ms
+One file (128 KiB)
+  bolt          p50   1.387 ms   p95   2.155 ms
+  codex         p50   4.722 ms   p95   5.286 ms
+Completed 3 cycles in 1.13 s. No model or project code ran.

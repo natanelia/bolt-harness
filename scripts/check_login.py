@@ -90,7 +90,7 @@ def controlling_terminal():
     fcntl.ioctl(0,termios.TIOCSCTTY,0)
 
 
-def interact(command,env,cwd,server,mode,returning,can_auth,wrong_phrase,barrier=None):
+def interact(command,env,cwd,server,mode,returning,can_auth,wrong_phrase,barrier=None,deadline_seconds=30):
     master,slave=pty.openpty()
     try:
         proc=subprocess.Popen(command,cwd=cwd,env=env,stdin=slave,stdout=slave,stderr=slave,
@@ -102,7 +102,7 @@ def interact(command,env,cwd,server,mode,returning,can_auth,wrong_phrase,barrier
         os.close(slave)
     data=bytearray()
     responded=sent=0
-    deadline=time.monotonic()+30
+    deadline=time.monotonic()+deadline_seconds
     try:
         while True:
             readable,_,_=select.select([master],[],[],max(0,deadline-time.monotonic()))

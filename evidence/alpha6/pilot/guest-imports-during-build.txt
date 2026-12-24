@@ -1,0 +1,24 @@
+    Finished `test` profile [unoptimized] target(s) in 0.30s
+     Running unittests src/main.rs (target/debug/build/bolt-harness/58f22119292ce11d/out/bh-58f22119292ce11d)
+
+running 1 test
+Starting py • 1eb39577d51d93704d002b4bf11ee4e6
+py • two exact observations • Some(7551327) μs
+Starting js • 8345778c652c982daab629c4ea1a8c27
+js • two exact observations • Some(19253905) μs
+Starting ts • 8597995798d07bb89e6d3bf9df72bab8
+test guest::profile::multi_file_profiles has been running for over 60 seconds
+
+thread 'guest::profile::multi_file_profiles' (629113) panicked at src/guest.rs:885:71:
+called `Result::unwrap()` on an `Err` value: Problem { status: Partial, reason: "The observation stream is incomplete or invalid. No result was certified." }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test guest::profile::multi_file_profiles ... FAILED
+
+failures:
+
+failures:
+    guest::profile::multi_file_profiles
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 19 filtered out; finished in 81.74s
+
+error: test failed, to rerun pass `--bin bh`

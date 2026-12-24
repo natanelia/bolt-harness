@@ -2,7 +2,21 @@
 
 All example projects and case definitions in this folder are development fixtures. The attached Codex conversation supplied coding decisions through the same local tools exposed to another client. The examples are visible. They are not a blind evaluation, an external code review or evidence of a production success rate.
 
-## Current file tools and compiler output · alpha.5
+## ChatGPT sign-in, grouped search and first decisions · alpha.6
+
+The [measurements](alpha6/RESULTS.md) separate [complete local tasks](alpha6/paired.jsonl), [native client tools](alpha6/files.jsonl), [multi-pattern search](alpha6/queries.jsonl) and [repairs inside Codex](alpha6/client-focus.jsonl). [Single-error injections](alpha6/barriers.json) test whether review can accept a receipt after a reported storage failure. See the [TLA+ results](alpha6/formal.json), [build records](alpha6/platforms/builds.jsonl) and [LLVM manifests](alpha6/ir/).
+
+The [local account checks](alpha6/login.json) use pseudo-terminals, an empty executable search path, a temporary vault, locally signed identity tokens and a synthetic model stream. No real sign-in or inference is part of this run. [Local status samples](alpha6/login-timing.jsonl) include the previous and current ordering on a synthetic signed-out repair. An [attached investigation](alpha6/self.jsonl) cites four definitions in Bolt. The [focused repair](alpha6/witness.jsonl) has a [review](alpha6/witness.review.jsonl), [trace](alpha6/witness.trace.jsonl) and [inert export](alpha6/witness-export/). Its six outcomes must match the independent [external patch check](alpha6/lanes/correct.jsonl).
+
+In [signed-out Linux traces](alpha6/standalone.json), each command launched only Bolt. The [direct provider repair](alpha6/direct/fix.jsonl) combines a synthetic sign-in and two scripted Responses with a real isolated checker. The [fixture report](alpha6/direct/report.json) records the exact paths requested on the local peer. Compare the three grades with the [scripted client](alpha6/lanes/scripted.jsonl) and the final patch with the external check. Usage counts on the local peer are test values.
+
+The [two direct read comparisons](alpha6/decisions/report.json) count complete serialized model request bodies. Compare [four separate searches](alpha6/decisions/single.jsonl) with [one grouped request](alpha6/decisions/group.jsonl) and [an initial read](alpha6/decisions/read.jsonl) with [an opening excerpt](alpha6/decisions/focus.jsonl).
+
+Run `python3 scripts/check_alpha6.py` for the consistency audit. Add `--json` to obtain the distributions. Use `python3 -m unittest discover -s scripts` for the negative controls.
+
+The [charts](alpha6/report.html) are generated from those distributions. Switch between median and p95 locally. The separate [process memory breakdown](alpha6/residency.jsonl) and [connection comparison](alpha6/connection.jsonl) preserve both warm-ups and all measured pairs. The first [fresh-client series](alpha6/attached-pairs.log) and the [connection experiment](alpha6/connection.log) retained abnormal exits. User-facing test transcripts omit trailing empty lines.
+
+## File tools and compiler output · alpha.5
 
 [Read the results](alpha5/RESULTS.md) alongside the [file protocol](../docs/FILE_TOOLS.md) and [LLVM build guide](../docs/LLVM.md).
 

@@ -14,9 +14,9 @@ import tempfile
 from check_evidence import digest
 from compare import distribution
 from compare_codex import PROGRAMS, timeout
-from compare_files import review
+from compare_files import fingerprint, review
 from search_codex import Files
-from search_fixtures import clean_env, environment, header, inputs, record, require, sha, tree
+from search_fixtures import clean_env, environment, header, inputs, record, require, tree
 from search_sessions import clock, close, encode, response, start_peer, stop
 
 SEED = 61704
@@ -59,12 +59,20 @@ def oracle(bodies):
     return expected,refs,sorted(lines),fingerprint
 
 
-def native(peer, witness):
+def parameters(rg, project):
     # One fixed, multi-pattern command against the generated tree. No user input.
-    args = [str(peer.rg),"--no-config","--no-ignore","--hidden","-nHF",
+    args = [str(rg),"--no-config","--no-ignore","--hidden","-nHF",
             "--no-heading","--color","never","-j1",*[a for w in WORDS for a in ("-e",w)],"--","."]
-    r,start = peer.rpc("command/exec",command=args,cwd=str(peer.project),timeoutMs=7000,
-                       sandboxPolicy=dict(type="readOnly",networkAccess=False))
+    return dict(command=args,cwd=str(project),timeoutMs=7000,
+                sandboxPolicy=dict(type="readOnly",networkAccess=False))
+
+
+def native(peer,witness):
+    r,start = peer.rpc("command/exec",**parameters(peer.rg,peer.project))
+    return verified(r,start,witness)
+
+
+def verified(r,start,witness):
     lines = sorted(line.removeprefix("./") for line in r["stdout"].splitlines())
     ready = clock()
     require(r["exitCode"]==0 and not r["stderr"] and lines==witness[2],"Wrong rg output")
@@ -136,7 +144,7 @@ def bench(exes,root,log,n):
     try:
         peer.initialize()
         exes["rg"] = peer.rg
-        binaries = {k:sha(p) for k,p in exes.items()}
+        binaries = {k:fingerprint(p,True)["sha256"] for k,p in exes.items()}
         meta.update(seed=SEED,trials=n,queries=WORDS,executables=binaries,ready_ns=clock()-start,
                     expected=witness[3])
         record(log,meta)
@@ -165,7 +173,7 @@ def bench(exes,root,log,n):
         require(os.waitstatus_to_exitcode(status)==0,"Unexpected child exit")
         reaped += 1
     signal.alarm(0)
-    require(original==tree(project) and binaries=={k:sha(p) for k,p in exes.items()},"Changed executable or data")
+    require(original==tree(project) and binaries=={k:fingerprint(p,True)["sha256"] for k,p in exes.items()},"Changed executable or data")
     record(log,dict(reaped=reaped,end=environment()))
     for arm in ("single","group","codex"):
         dist = distribution([r["wall_ns"] for name,r in rows if name==arm])

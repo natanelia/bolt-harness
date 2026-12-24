@@ -1,0 +1,33 @@
+{
+  "file_bytes": 320253624,
+  "linux": "6.18.64",
+  "python": "3.12.14",
+  "runs": [
+    {
+      "method": "whole",
+      "peak_python_bytes": 320258162,
+      "peak_rss_kib": 326016,
+      "sha256": "b8c20a7af7f4608bd02dea61981fa42de10e49101ae19bfa9bff1ed6bc400ec0"
+    },
+    {
+      "method": "stream",
+      "peak_python_bytes": 267377,
+      "peak_rss_kib": 13568,
+      "sha256": "b8c20a7af7f4608bd02dea61981fa42de10e49101ae19bfa9bff1ed6bc400ec0"
+    },
+    {
+      "method": "stream",
+      "peak_python_bytes": 267377,
+      "peak_rss_kib": 13568,
+      "sha256": "b8c20a7af7f4608bd02dea61981fa42de10e49101ae19bfa9bff1ed6bc400ec0"
+    },
+    {
+      "method": "whole",
+      "peak_python_bytes": 320258162,
+      "peak_rss_kib": 326016,
+      "sha256": "b8c20a7af7f4608bd02dea61981fa42de10e49101ae19bfa9bff1ed6bc400ec0"
+    }
+  ],
+  "schema": "bolt.driver-buffers/1",
+  "script": "11a861a13162969e485e435718f8336b82e8e01f1eb6b6b4237efca7d8c47e4e"
+}

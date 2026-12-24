@@ -118,25 +118,10 @@ class Service(ThreadingHTTPServer):
               and SECRET.encode() not in encode(request),"Invalid direct inference request")
         context=json.loads(request["input"][0]["content"])
         check("secret-fixture" not in json.dumps(context),"Unexpected project access")
-        if context["mode"]=="ask" and self.mode in ("grouped","single"):
+        if context["mode"]=="ask":
             shapes=request["text"]["format"]["schema"]["properties"]["action"]["anyOf"]
             check(any("queries" in q["properties"] for q in shapes),"No grouped schema")
-            grouped=self.mode=="grouped"
-            if not context["recent"]:
-                action=(dict(op="inspect",queries=["label","saved","absent"],include_line=True)
-                        if grouped else dict(op="inspect",query="label",path="",start=0,end=0))
-            else:
-                result=context["recent"][0]["result"]
-                rows=result["results"] if grouped else [result]
-                check([r["matches"] for r in rows]==([1,1,0] if grouped else [1]),"Wrong search results")
-                action=dict(op="finish",answer="The selected text names the label.",
-                            refs=[r["citation"]["span"] for r in rows if r["matches"]])
-        elif context["mode"]=="ask":
-            action=(dict(op="finish",answer="See the label in names.ts.",refs=["s1"])
-                    if context["recent"] else dict(op="inspect",path="names.ts",start=1,end=0,query=""))
-        else:
-            check(context["base"]=="r0" and context["recent"],"Lost focused span")
-            action=dict(op="change",base="r0",edits=[dict(span="s1",old="Grey",new="Gray")])
+        action=self.decision(context)
         text=json.dumps(dict(action=action))
         identifier="response-"+secrets.token_hex(5)
         start=dict(id=identifier,status="in_progress")
@@ -199,6 +184,26 @@ class Service(ThreadingHTTPServer):
             if self.mode=="done":
                 data.append(b"data: [DONE]\r\n\r\n")
         return b": offline\r\n\r\n"+b"".join(data)
+
+    def decision(self,context):
+        if context["mode"]=="ask" and self.mode in ("grouped","single"):
+            grouped=self.mode=="grouped"
+            if not context["recent"]:
+                action=(dict(op="inspect",queries=["label","saved","absent"],include_line=True)
+                        if grouped else dict(op="inspect",query="label",path="",start=0,end=0))
+            else:
+                result=context["recent"][0]["result"]
+                rows=result["results"] if grouped else [result]
+                check([r["matches"] for r in rows]==([1,1,0] if grouped else [1]),"Wrong search results")
+                action=dict(op="finish",answer="The selected text names the label.",
+                            refs=[r["citation"]["span"] for r in rows if r["matches"]])
+        elif context["mode"]=="ask":
+            action=(dict(op="finish",answer="See the label in names.ts.",refs=["s1"])
+                    if context["recent"] else dict(op="inspect",path="names.ts",start=1,end=0,query=""))
+        else:
+            check(context["base"]=="r0" and context["recent"],"Lost focused span")
+            action=dict(op="change",base="r0",edits=[dict(span="s1",old="Grey",new="Gray")])
+        return action
 
 
 class Handler(BaseHTTPRequestHandler):

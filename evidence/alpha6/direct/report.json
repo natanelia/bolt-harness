@@ -1,0 +1,24 @@
+{
+  "binary": "c0e57802356ffbc848f2593c1c718ef5f68de9d087ef99fde42bf1b923071cf3",
+  "calls": [
+    "/api/accounts/oauth/token",
+    "/.well-known/jwks.json",
+    "/v1/responses",
+    "/v1/responses",
+    "/api/accounts/oauth/revoke"
+  ],
+  "checkout_changed": false,
+  "contract": "868fd23889c445ba0183c5eca57e7c1cea3399a3106b67dd3bbbd6f971d1035c",
+  "external_network": false,
+  "guest_attempts": 3,
+  "live_login": false,
+  "matching_export": true,
+  "model": "synthetic",
+  "patch": "a3484b96cd51440aba29118a8d06aa471c0eefb33cbae52116c839afb5bb1f0e",
+  "peer": "a01cbd80df1ad7b2fee70694a18de1aa3587cd214b631565c307187550fe6280",
+  "schema": "bolt.direct-repair/1",
+  "script": "f96f84768f92a56687eab48de56367069fcd384fb9e221657ddd17b113b7e0e9",
+  "source": "93da17f5c28c2471c2f9e1e9ed7292820da45426df702d218538cea7589be2f9",
+  "task": "a4381178ebfc67210a34ed3d3d0160be",
+  "unit": "b890d872da0ffb40bfc4a295e7cc4cbc1f10ac01df3aa9f74034e7af6b4423ca"
+}

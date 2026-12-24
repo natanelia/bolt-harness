@@ -1,0 +1,72 @@
+{
+  "binary": "c0e57802356ffbc848f2593c1c718ef5f68de9d087ef99fde42bf1b923071cf3",
+  "cases": [
+    {
+      "case": "doctor",
+      "exit": 0,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "status",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "login",
+      "exit": 2,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "logout",
+      "exit": 0,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "models",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "ask",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "fix",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "run",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "ci",
+      "exit": 2,
+      "observed": [
+        "execve"
+      ]
+    }
+  ],
+  "empty_path": true,
+  "live_account": false,
+  "schema": "bolt.standalone/1",
+  "script": "994405701e87b27bae0620449b2ce074b65ff2ea3c034b9b6aed3bd5ade8359f"
+}

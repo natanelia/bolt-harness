@@ -4,10 +4,15 @@ set -eu
 umask 077
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 cycles=3
+mode=auto
+case "${1-}" in
+    --local) mode=local; shift ;;
+    --codex) mode=codex; shift ;;
+esac
 if [ "$#" -eq 2 ] && [ "$1" = "--cycles" ]; then
     cycles=$2
 elif [ "$#" -ne 0 ]; then
-    printf '%s\n' 'Usage: ./compare.sh [--cycles 100]' >&2
+    printf '%s\n' 'Usage: ./compare.sh [--local | --codex] [--cycles 100]' >&2
     exit 2
 fi
 case "$cycles" in ""|*[!0-9]*) printf '%s\n' 'Choose 1 to 1000 cycles.' >&2; exit 2;; esac
@@ -19,12 +24,14 @@ if [ "$(uname -s)" != Linux ]; then
     printf '%s\n' 'The measured file comparison needs Linux.' >&2
     exit 2
 fi
-for tool in python3 codex rg; do
-    command -v "$tool" >/dev/null 2>&1 || {
-        printf 'Missing local executable %s\n' "$tool" >&2
+command -v python3 >/dev/null 2>&1 || { printf '%s\n' 'Python 3 is required for this benchmark.' >&2; exit 2; }
+if [ "$mode" != local ] && { ! command -v codex >/dev/null 2>&1 || ! command -v rg >/dev/null 2>&1; }; then
+    if [ "$mode" = codex ]; then
+        printf '%s\n' 'The comparison needs Codex and ripgrep. Use --local to time Bolt alone.' >&2
         exit 2
-    }
-done
+    fi
+    mode=local
+fi
 case "$(uname -m)" in
     x86_64) platform=linux-x86_64 ;;
     aarch64|arm64) platform=linux-arm64 ;;
@@ -44,5 +51,8 @@ fi
 lab=$(mktemp -d "$HOME/bolt-files.XXXXXXXX")
 printf 'Saving results to %s/files.jsonl\n' "$lab"
 export TMPDIR="$lab"
+if [ "$mode" = local ]; then
+    exec python3 -EsB "$here/scripts/bench_local.py" "$binary" --cycles "$cycles" --out "$lab/files.jsonl"
+fi
 exec python3 -EsB "$here/scripts/compare_codex.py" "$binary" \
     --codex "$(command -v codex)" --cycles "$cycles" --out "$lab/files.jsonl"

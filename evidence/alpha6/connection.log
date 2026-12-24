@@ -1,0 +1,8 @@
+20/100 pairs completed
+40/100 pairs completed
+60/100 pairs completed
+80/100 pairs completed
+100/100 pairs completed
+global startup p50 528.170 ms, p95 663.199 ms, abnormal child exits on trials [32, 100]
+scoped startup p50 490.067 ms, p95 658.791 ms, abnormal child exits on trials []
+Complete comparisons retained with child exit incidents.

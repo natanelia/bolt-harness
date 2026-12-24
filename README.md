@@ -1,31 +1,36 @@
 # Bolt
 
-**An agentic coding harness for Codex** · Rust CLI · `bh` · 5.0.0-alpha.5
+**An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.6
 
-Give Bolt a task, a set of files and a way to check the result. Codex inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
+Give Bolt a task, a set of files and a way to check the result. The agent inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
 
-An attached Codex conversation can now [cite a single search hit or read a group of files](docs/FILE_TOOLS.md) in one request. The [Linux measurements](evidence/alpha5/RESULTS.md) separate Bolt’s direct tool latency, the time to finish a fresh investigation and what changes when the Codex client calls Bolt over MCP. On Linux, run `./compare.sh` from a binary package for the short, local comparison.
+If the starting file is known, add `--focus PATH` to give the agent an opening excerpt before its first decision. During an investigation the agent can [search for up to four literals together and cite a unique hit](docs/FILE_TOOLS.md). Attached clients can also read groups of files. The [Linux measurements](evidence/alpha6/RESULTS.md) report direct tool time, complete local tasks and Codex client overhead separately. Run `./compare.sh` from a Linux binary package for a short local comparison.
 
 Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code. With the checkpoint profile, each Linux x86-64 project check starts in a fresh guest restored from an input-free checkpoint.
 
-## Start with your Codex conversation
+## Sign in with ChatGPT
 
-1. Choose the executable for your platform below. Run `bh doctor` to see what works locally. No sign-in probe, inference or project code runs.
-2. Point Codex at [the Bolt skill](integrations/codex/bolt/SKILL.md) and the trusted executable. Use your project’s actual paths in a request like this.
+Choose the [Bolt binary for your platform](#choose-a-build) and run these commands in your own terminal. Bolt talks directly to OpenAI. You need only `bh` and a browser for sign-in. No Codex CLI, API key, MCP setup or copied token is required.
 
-> Use the Bolt skill in this conversation. In my store project, fix vouchers incorrectly discounting shipping. You can edit shop/pricing.py privately and read shop/shipping.py. Run tests/test_checkout.py. Show me the failing case, the diff and anything still uncertain. Leave the checkout alone.
+```sh
+bh login
+bh login status
+bh models
+```
 
-The current conversation can provide decisions through local MCP tools or the JSON Lines session protocol. You do not need to copy credentials into Bolt. [Connect Codex](docs/CODEX.md) covers both methods and the separate standalone CLI option.
+Choose your ChatGPT account and workspace in the browser. Review the plan permission before accepting. `bh login status` reads local metadata only. `bh models` asks OpenAI for the visible model IDs. Use `--model ID` on an investigation or repair to select one. Eligible requests can consume your [ChatGPT plan or credits](https://chatgpt.com/settings/usage). Availability depends on the account and workspace.
 
-## From a terminal
+Bolt keeps its own encrypted profile. It uses the operating system’s credential store where available. On Linux without a desktop key store, create a local vault passphrase when prompted. Keep this separate from your account password. Use `bh logout` to end the session. See [direct sign-in, SSH and troubleshooting](docs/CHATGPT.md) for additional profiles, `--no-browser` and consent recovery.
 
-With an independently working ChatGPT login in the official Codex CLI, run these inside your own project. Each standalone model decision may use subscription quota. The examples assume a `shop` package and a Python test file.
+## Run an investigation or repair
+
+The default `--provider chatgpt` can use subscription quota for each decision. Try these inside your own project. The examples assume a `shop` package and a Python test file.
 
 ```sh
 bh ask "Where do we calculate the shipping charge?" --context shop
 
 bh fix "Apply vouchers to merchandise only" \
-  --file shop/pricing.py --read shop/shipping.py \
+  --file shop/pricing.py --read shop/shipping.py --focus shop/pricing.py \
   --test tests/test_checkout.py --max-decisions 8 --max-edits 3
 
 bh tasks
@@ -36,7 +41,7 @@ bh export TASK_ID --out /absolute/path/to/new-review-folder
 
 Replace `TASK_ID` with the 32-character ID from the result. The export destination must be new and outside the project. It contains `change.patch`, `base.json`, `receipt.json` and a final `COMPLETE` marker. A missing marker means incomplete. Bolt has no command to apply a patch to your working files, commit or push.
 
-If the required test fails, Codex receives the exact assertion and bounded fresh excerpts for the changed files. If no test or contract is supplied, the result is an **unverified proposal**. Use `bh export TASK_ID --unverified --out ABSOLUTE_NEW_DIR` only after reviewing a partial patch. Confirmed failures cannot be exported.
+If the required test fails, the model receives the exact assertion and bounded fresh excerpts for the changed files. If no test or contract is supplied, the result is an **unverified proposal**. Use `bh export TASK_ID --unverified --out ABSOLUTE_NEW_DIR` only after reviewing a partial patch. Confirmed failures cannot be exported.
 
 ### Continue an unfinished proposal
 
@@ -59,6 +64,15 @@ bh check --base examples/checkout --scope shop \
 ```
 
 Use `--expected-revision FULL_CANDIDATE_ID` to require the reviewed candidate. A change to the selected sources or the acceptance contract invalidates the previous claim. Use [acceptance contracts](docs/CONTRACTS.md) for independent input/output examples or portable literal checks.
+
+## Connect an existing Codex conversation (optional)
+
+1. Choose the executable for your platform below. Run `bh doctor` to see what works locally. No sign-in probe, inference or project code runs.
+2. Point Codex at [the Bolt skill](integrations/codex/bolt/SKILL.md) and the trusted executable. Use your project’s actual paths in a request like this.
+
+> Use the Bolt skill in this conversation. In my store project, fix vouchers incorrectly discounting shipping. You can edit shop/pricing.py privately and read shop/shipping.py. Run tests/test_checkout.py. Show me the failing case, the diff and anything still uncertain. Leave the checkout alone.
+
+The current conversation can provide decisions through local MCP tools or the JSON Lines session protocol. You do not need to copy credentials into Bolt. [Connect Codex](docs/CODEX.md) covers both methods and the optional CLI adapter.
 
 ## Choose a build
 
@@ -84,20 +98,22 @@ Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-F
 | `--file PATH` | One source file that may change privately. |
 | `--scope DIR` | Recursively select supported code files. Recognized tests and control files stay read-only. |
 | `--read PATH` or `--context DIR` | Read-only file or code tree. `--read` wins over an edit grant. |
+| `--focus PATH` | Inspect the first 100 lines, up to 12 KiB, of an already selected path before the first decision. Adds no file access. |
 | `--create PATH` | New private file at one exact absent path under an existing parent. |
 | `--test PATH` | One immutable unittest or node:test file under `--base`. |
 | `--contract FILE` | Frozen examples supplied by the operator. Choose this or `--test`. |
 
 Selection includes working bytes, even local edits or untracked code in an approved directory. It does not evaluate ignore rules. Use exact files for sensitive projects. Scope is bounded to 64 files, 128 KiB each and 384 KiB total. No package installation, free-form shell, general build system or hosted worker is enabled.
 
-Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a task. Memory limits on the foreground client are admission checks. Guest limits are separate. Bolt cannot measure or cap an external client’s subscription bill. It has no API-key billing route.
+Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a task. Memory limits on the foreground client are admission checks. Guest limits are separate. Bolt reports usage when OpenAI supplies it. The decision limit cannot cap your subscription bill. It has no API-key billing route.
 
 ## Technical guide
 
-- [Codex connection and account boundaries](docs/CODEX.md)
+- [Sign in with ChatGPT and manage profiles](docs/CHATGPT.md)
+- [Optional Codex connections](docs/CODEX.md)
 - [Acceptance criteria, revisions and exit codes](docs/CONTRACTS.md)
 - [Guest installation, isolation and recovery](docs/RUNNER.md)
-- [File search and large reads against the Codex client](evidence/alpha5/RESULTS.md)
+- [File search, large reads and repair times against alpha.5 and the Codex client](evidence/alpha6/RESULTS.md) · [Interactive charts](evidence/alpha6/report.html)
 - [Grouped reads, citations and the quick Codex benchmark](docs/FILE_TOOLS.md)
 - [LLVM IR, function indexes and verification](docs/LLVM.md)
 - [Source builds and validation](docs/BUILD.md)

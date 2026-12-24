@@ -1,6 +1,10 @@
-# Use your Codex subscription
+# Connect an existing Codex client
 
-Bolt can accept decisions from your current Codex conversation. It also supports a standalone CLI that invokes the official Codex executable. Choose one route per task. The harness never asks for a token and has no API-key fallback.
+For the default standalone provider, follow [Sign in with ChatGPT](CHATGPT.md). The connections below are optional.
+
+## Optional CLI adapter
+
+`--provider codex` explicitly selects the older Codex CLI route. Only this adapter accepts `--codex /absolute/path/to/codex`. The CLI controls its own sign-in and receives a bounded prompt in an empty staging directory. Bolt's direct profile and the CLI's profile stay independent. Selecting `--provider session` attaches an existing caller without invoking a second model in Bolt.
 
 ## Attach the current client
 
@@ -13,10 +17,12 @@ If the current client can hold an interactive process, it starts a local stdio t
 ```sh
 bh --json fix "Vouchers should discount merchandise only" \
   --provider session --base examples/checkout \
-  --file shop/pricing.py --read shop/shipping.py --test tests/test_checkout.py
+  --file shop/pricing.py --read shop/shipping.py --focus shop/pricing.py --test tests/test_checkout.py
 ```
 
-The command waits for structured decisions on stdin. The connected Codex conversation supplies them. Running this command in a plain terminal leaves the controller waiting for input. Use the standalone route below for a terminal that has no controlling client.
+The command waits for structured decisions on stdin. The connected Codex conversation supplies them. Running this command in a plain terminal leaves the controller waiting for input. Use the standalone route above for a terminal that has no controlling client.
+
+When you know the starting file, supply `--focus` alongside its existing read or edit grant. Bolt runs the baseline first, then sends up to the first 100 lines or 12 KiB as an ordinary inspection. The connected client can act on the returned handle in its first decision. Check the base and use the actual span in the observation. An unselected focus path stops the task before model or guest work. Omitting focus leaves the initial selection to the client.
 
 ### Pick up a private patch
 
@@ -29,7 +35,7 @@ bh --json fix "Keep delivery charges separate from vouchers" \
   --contract examples/checkout/acceptance.json
 ```
 
-This works when the earlier task used those exact files and either had no contract or had the same contract. A task using `--test` must continue with that exact `--test` selection. A client must inspect the restored private revision for new handles. Bolt's `--from` never reruns old decisions.
+This works when the earlier task used those exact files and either had no contract or had the same contract. A task using `--test` must continue with that exact `--test` selection. The client needs fresh handles from the restored revision. An optional focus inspection runs after restoration. Bolt's `--from` never reruns old decisions.
 
 ## MCP tools
 
@@ -55,36 +61,24 @@ The grant is scoped to one task per server connection. Start a new connection to
 
 | Tool | What it can do |
 | --- | --- |
-| `bolt_start` | Begin a single `ask` or `fix` with a goal. The launch command has already fixed the project, paths, limits and checks. |
-| `bolt_inspect` | Return exact lines, a handle or bounded literal matches. An attached `ask` can request a short, unique matching line or grouped full-file reads. |
+| `bolt_start` | Begin one `ask` or `fix` with a goal. Optional `focus` selects the first inspection inside the launcher's fixed grant. |
+| `bolt_inspect` | Return exact lines, a handle or bounded literal matches. An attached `ask` can group 2–4 independent literal searches in `queries`, request a short, unique matching line or read whole files with `files`. |
 | `bolt_change` | Validate a batch, seal a private revision and run its required checks. |
 | `bolt_run` | Read the current registered evidence using `name = required`. |
 | `bolt_discover` | Show workspace, checks or tool schema. |
 | `bolt_finish` | Deliver a cited answer or stop with open work. This cannot certify a change. |
 
-[Read-only examples](FILE_TOOLS.md) show how to use `include_line`, verify paged output and cite `files`. A JSON Lines client must wait for the next `decision_required` after the final page. A tool result over MCP delivers the pages together.
+For a known starting point, send `{"mode":"fix","goal":"Preserve the delivery charge","focus":"shop/pricing.py"}` to `bolt_start`. Its result can contain an `inspect` observation before the first decision. [Read-only examples](FILE_TOOLS.md) show how to group searches, use `include_line`, verify paged output and cite `files`. A JSON Lines client must wait for the next `decision_required` after the final page. A tool result over MCP delivers the pages together.
 
 MCP stdio supports protocol versions 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25. Each JSON-RPC request fits on one line up to 48 KiB. Use unique IDs and serialize decisions. Each tool response includes a text content item with a JSON object containing events or a rejection. A small diff can arrive inline. Use `bh review` for the full patch. Disconnecting stops the local task.
 
 The outer client owns its own account, tools, transcript, retention, quota and exposure. Bolt constrains what its own tools return and change. An attached client may have independent capabilities. Give the client only the permissions you intend it to use. Token totals are unavailable to Bolt on this route.
 
-## Standalone terminal
-
-Install the official Codex CLI and use its ChatGPT sign-in. Use `codex login status` to inspect the local sign-in method. If the provider rejects the sign-in, reauthenticate with the official client in your own terminal. Never paste credentials into this project, chat, a log or a test.
-
-```sh
-bh doctor
-bh doctor --live
-bh ask "Where is delivery calculated?" --base examples/checkout --context shop
-bh fix "Keep shipping separate from vouchers" --base examples/checkout \
-  --scope shop --test tests/test_checkout.py --max-decisions 8 --max-edits 3
-```
-
-The default `--provider codex` starts a fresh ephemeral Codex process per decision. Bolt runs it in an empty staging directory and passes a small JSON schema, instructions, your goal, approved file metadata, recent excerpts and check summaries. The subprocess inherits a minimal environment with user account locations, without API-key environment variables. It requests ChatGPT sign-in, read-only mode, no shell, no web search, and disabled external tool features. An unexpected tool event, lost acknowledgement or ambiguous completion blocks another dispatch. Code inside the project never selects the executable.
-
-Use `--codex /absolute/path/to/codex` for a trusted executable outside the checkout. An explicit `--model ID` pins the requested model. Otherwise your CLI chooses its default. Version and sign-in checks are local observations. They cannot establish live entitlement, quota or the final invoice. Use the standalone route only for your own authorized interactive tasks. Do not use a consumer sign-in in unattended evaluation or CI. `bh check` can run independently without a model.
-
 ## Test the local connection
+
+See the [direct sign-in tests](BUILD.md) for a loopback-only OAuth issuer, model catalog and streamed repair fixture. They run with an empty executable search path and no real account.
+
+For a client that has already opened a thread, send `mcpServerStatus/list` with both `threadId` and `serverName`. Codex can then reuse that thread’s server connection. A global inventory request can start another helper. Releasing a thread with `thread/unsubscribe` does not confirm helper termination. The [lifecycle comparison](../evidence/alpha6/RESULTS.md#cost-of-going-through-codex) records abnormal helper exits, including after successful reviews.
 
 With a trusted native Codex CLI installed, test tool discovery and a complete local MCP round trip from the package directory. The interoperability test is experimental and follows the app-server protocol exposed by `codex-cli 0.172.0-alpha.2`.
 
@@ -97,4 +91,4 @@ Both scripts run the official CLI in a temporary profile and use an ephemeral th
 
 ## Local development evidence
 
-The current Codex conversation drove Python and JavaScript repairs using JSON Lines, a two-attempt TypeScript repair using MCP and a read-only investigation of Bolt’s Rust source. See [session evidence](../evidence/README.md). A separate minimal standalone CLI probe was rejected with HTTP 401. The successful CLI-protocol tests use an offline stand-in. No live standalone model success or subscription charge is claimed.
+The current Codex conversation drove Python and JavaScript repairs using JSON Lines, a two-attempt TypeScript repair using MCP and a read-only investigation of Bolt’s Rust source. See [session evidence](../evidence/README.md). An earlier probe of the optional CLI route returned HTTP 401. The direct provider has been exercised with synthetic signed tokens and model streams. No successful live sign-in, model call or charge is claimed.

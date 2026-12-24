@@ -1,6 +1,8 @@
-# File tools for an attached Codex session
+# File search and source reads
 
 During an investigation, Bolt can return the one matching line and its citation together. When the task needs complete files, the client can request a group in one decision. Use a line range for a focused question. Sending whole files to a model can increase context use and exposure even when the local read is fast.
+
+The direct ChatGPT provider can use these search shortcuts without an attached client. Run `bh login`, then try `bh ask "Where are shipping and pricing calculated?" --base examples/checkout --context shop`. A literal search in this mode includes a citation when a unique short line qualifies. A grouped request can explicitly ask for those lines. Only the approved selection can be searched. Whole-file group reads stay local to the attached session interface.
 
 ## Find a specific line
 
@@ -23,6 +25,18 @@ A line request is one-based and inclusive. The normal maximum is 200 lines and 1
 {"op":"inspect","path":"shop/pricing.py","query":"","start":1,"end":10}
 ```
 
+## Search for several independent names
+
+When all the names are known up front, use one `inspect` with 2–4 distinct, single-line literals. On MCP, omit `op` and pass the remaining arguments to `bolt_inspect`.
+
+```json
+{"op":"inspect","queries":["def invoice_total","def delivery_fee"],"include_line":true}
+```
+
+The grouped form searches all selected files. Do not add `path`, `files`, `query` or line numbers. Each item in `result.results` has its own `query`, count, first 24 hits and optional citation in the request order. A missing match is a separate result. The same span can serve two literals on one line. Cite only returned handles.
+
+Bolt validates the group before searching. It checks the approved snapshot once for this action and runs the usual literal matcher for each query. When a second query depends on what the first one found, wait for the first result. Reordering old queries supplies no new evidence.
+
 ## Retrieve complete files
 
 For a grouped read, send only `op` and `files`. This example uses the same selection in a fresh investigation. On MCP, use `bolt_inspect` with just the `files` argument.
@@ -43,7 +57,13 @@ For example, if the response assigned `s1` and `s2`, a final decision can cite b
 {"op":"finish","answer":"The pricing function and shipping helper are defined in the two selected files.","refs":["s1","s2"]}
 ```
 
-These extra fields are available for attached read-only decisions. Private changes still require exact handles and preimages. Model-controlled standalone invocations retain the strict original schema. Read [the connection guide](CODEX.md) for account and permission boundaries.
+The examples above show the attached JSON protocol. Direct ChatGPT uses a separate strict schema for investigations, with an additional `queries` and `include_line` form. The optional CLI adapter keeps its single-search schema. Private changes still require exact handles and preimages. Read about [direct sign-in](CHATGPT.md) and [attached sessions](CODEX.md) for account and permission boundaries.
+
+## Run the short diagnostic without a client
+
+On Linux with Python 3.11+, use `./compare.sh --local` from the package or source root. The default three cycles check a single citation, four grouped citations, nine files and one 128 KiB file. Each local run replays the saved receipt and checks the requested bytes. Process time includes source selection, checks and shutdown. Tool time starts after the selected files are ready. The separate review subprocess is outside both intervals. This is a quick diagnostic. Use `--cycles 100` for a timing series.
+
+The script chooses the local diagnostic automatically when Codex or ripgrep is missing. Use `--codex` to insist on the paired comparison.
 
 ## Compare with the Codex CLI
 
@@ -59,16 +79,27 @@ The default uses three measured cycles per workload after a warm-up. It reuses o
 ./compare.sh --cycles 100
 ```
 
-At 100 cycles or more the driver hashes every executable before and after the trial. A short diagnostic checks file metadata and version only. Use the Python entry point to include a previous Bolt build as a control.
+At 100 cycles or more the driver hashes every executable before and after the trial. A short diagnostic checks file metadata and version only. To compare two releases with the same grouped file API, use the paired driver. `PREVIOUS` points to alpha.5 and `BH` to alpha.6. Use private fixture permissions to reproduce the recorded revisions.
 
 ```sh
+umask 077
 lab=$(mktemp -d "$HOME/bolt-files.XXXXXXXX")
-TMPDIR="$lab" python3 -EsB scripts/compare_codex.py "$BH" \
-  --previous "$PREVIOUS" --codex "$(command -v codex)" \
-  --cycles 100 --out "$lab/files.jsonl"
+export TMPDIR="$lab"
+python3 -EsB scripts/compare_releases.py "$PREVIOUS" "$BH" --out "$lab/paired.jsonl"
+python3 -EsB scripts/bench_queries.py "$BH" --out "$lab/queries.jsonl"
 ```
 
-To measure the extra cost of calling Bolt through Codex MCP, run the separate paired client trial below. `BH` is the path to the trusted Linux executable. Each iteration uses a fresh client and temporary profile. Both read paths share that client and the same synthetic inputs. The default runs two cycles. Use `--cycles 100` for the longer series.
+Both scripts default to three cycles. Use `--cycles 100` for a longer series. The first compares local tasks including repair and receipt delivery. The second compares separate Bolt lookups, one grouped Bolt request and one fixed multi-pattern ripgrep command through Codex. The legacy `compare_codex.py --previous` path uses alpha.4's older read protocol.
+
+For an interactive client, measure calls in one open Codex app-server. Each trial still gets a new ephemeral thread, a fresh Bolt task, independent review and a thread unsubscribe. The focus trial checks the same one-edit repair with and without the initial excerpt. These scripts send no model requests.
+
+```sh
+python3 -EsB scripts/bench_client.py "$BH" --case search --out "$lab/client-search.jsonl"
+python3 -EsB scripts/bench_client.py "$BH" --case read --out "$lab/client-read.jsonl"
+python3 -EsB scripts/bench_client.py "$BH" --case focus --out "$lab/client-focus.jsonl"
+```
+
+For a comparison that includes client restarts, run the separate paired trial below. `BH` is the path to the trusted Linux executable. Each iteration uses a fresh client and temporary profile. Both read paths share that client and the same synthetic inputs. The default runs two cycles. Use `--cycles 100` for the longer series.
 
 ```sh
 python3 -EsB scripts/measure_attached.py "$BH" --out new-attached-pairs.jsonl
@@ -80,4 +111,18 @@ The paired driver records each observed child exit and returns a nonzero status 
 python3 -EsB scripts/measure_transports.py "$BH" --cycles 100 --out new-transports.jsonl
 ```
 
-[Results, timings and limitations](../evidence/alpha5/RESULTS.md) · [Earlier file experiments](SEARCH.md) · [Release LLVM IR](LLVM.md)
+[Results, timings and limitations](../evidence/alpha6/RESULTS.md) · [Earlier file experiments](SEARCH.md) · [Release LLVM IR](LLVM.md)
+
+### Isolate startup and controller memory
+
+The discovery experiment changes only the order and scope of tool inventory. The control discovers tools globally before opening the ephemeral thread. The second opens that thread first and supplies its ID to `mcpServerStatus/list` so Codex can reuse the connection. It pairs the same file operations and requires all ten citations to survive review. Check the recorded child statuses even if the answer matches. The default is two measured pairs. A full run starts 202 local app-server processes, including warm-ups.
+
+```sh
+python3 -EsB scripts/bench_connection.py "$BH" --cycles 100 --out connection.jsonl
+```
+
+For memory attribution, supply the previous and current Bolt executables. This experiment runs without Codex and reads Linux `smaps_rollup` while each fresh Bolt process waits for the first decision and again after returning one line. The previous and current controllers must find and cite the same bytes. Timings from instrumented reads are discarded.
+
+```sh
+python3 -EsB scripts/bench_residency.py "$PREVIOUS" "$BH" --cycles 100 --out residency.jsonl
+```
