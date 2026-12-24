@@ -1,0 +1,162 @@
+{
+  "tla-ts": {
+    "models": {
+      "Regrade": {
+        "config": "4f25bd1f7949f3ab1684bbe2cc174d28fe1318fc44729344449fcb26e064363a",
+        "counterexamples": {
+          "drop_check": {
+            "steps": 5,
+            "violated": "Superset"
+          },
+          "edit_parent": {
+            "steps": 8,
+            "violated": "Isolated"
+          },
+          "flake": {
+            "steps": 8,
+            "violated": "Agreement"
+          },
+          "missing_sync": {
+            "steps": 8,
+            "violated": "Durable"
+          },
+          "pending": {
+            "steps": 5,
+            "violated": "Eligible"
+          },
+          "prefix": {
+            "steps": 8,
+            "violated": "Sufficient"
+          },
+          "provider": {
+            "steps": 5,
+            "violated": "Independent"
+          },
+          "reuse_base": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "revoked": {
+            "steps": 8,
+            "violated": "Durable"
+          },
+          "unstable": {
+            "steps": 5,
+            "violated": "Identity"
+          }
+        },
+        "depth": 9,
+        "generated": 57,
+        "model": "abe98e232c2cfd51fa7b61b4a788fa57e10051486981efecc1c0cbc8d5828516",
+        "states": 30,
+        "witnesses": {
+          "Counterexample": {
+            "steps": 8,
+            "violated": "UnreachableCounterexample"
+          },
+          "Drift": {
+            "steps": 8,
+            "violated": "UnreachableDrift"
+          },
+          "FreshDelivery": {
+            "steps": 9,
+            "violated": "UnreachableFreshDelivery"
+          },
+          "Revoked": {
+            "steps": 9,
+            "violated": "UnreachableRevoked"
+          },
+          "Unconfirmed": {
+            "steps": 8,
+            "violated": "UnreachableUnconfirmed"
+          },
+          "Withheld": {
+            "steps": 4,
+            "violated": "UnreachableWithheld"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "Regrade": {
+        "config": "4f25bd1f7949f3ab1684bbe2cc174d28fe1318fc44729344449fcb26e064363a",
+        "counterexamples": {
+          "drop_check": {
+            "steps": 5,
+            "violated": "Superset"
+          },
+          "edit_parent": {
+            "steps": 8,
+            "violated": "Isolated"
+          },
+          "flake": {
+            "steps": 8,
+            "violated": "Agreement"
+          },
+          "missing_sync": {
+            "steps": 8,
+            "violated": "Durable"
+          },
+          "pending": {
+            "steps": 5,
+            "violated": "Eligible"
+          },
+          "prefix": {
+            "steps": 8,
+            "violated": "Sufficient"
+          },
+          "provider": {
+            "steps": 5,
+            "violated": "Independent"
+          },
+          "reuse_base": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "revoked": {
+            "steps": 8,
+            "violated": "Durable"
+          },
+          "unstable": {
+            "steps": 5,
+            "violated": "Identity"
+          }
+        },
+        "depth": 9,
+        "generated": 57,
+        "model": "abe98e232c2cfd51fa7b61b4a788fa57e10051486981efecc1c0cbc8d5828516",
+        "states": 30,
+        "witnesses": {
+          "Counterexample": {
+            "steps": 8,
+            "violated": "UnreachableCounterexample"
+          },
+          "Drift": {
+            "steps": 8,
+            "violated": "UnreachableDrift"
+          },
+          "FreshDelivery": {
+            "steps": 9,
+            "violated": "UnreachableFreshDelivery"
+          },
+          "Revoked": {
+            "steps": 9,
+            "violated": "UnreachableRevoked"
+          },
+          "Unconfirmed": {
+            "steps": 8,
+            "violated": "UnreachableUnconfirmed"
+          },
+          "Withheld": {
+            "steps": 4,
+            "violated": "UnreachableWithheld"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

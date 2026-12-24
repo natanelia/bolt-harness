@@ -26,11 +26,23 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "Guidance": (447, 273, 10), "Cleanup": (142, 79, 8),
             "Inverse": (145, 82, 12), "Session": (175, 83, 7),
             "ScanBinding": (341, 180, 5), "SharedPool": (3612, 1092, 10),
-            "TaskLauncher": (150, 95, 15)}
+            "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Regrade": {
+        "pending": ("IF allowed THEN", "IF TRUE THEN", "Eligible"),
+        "unstable": ("IF same THEN", "IF TRUE THEN", "Identity"),
+        "drop_check": ("IF kept THEN", "IF TRUE THEN", "Superset"),
+        "provider": ("!.dispatched = TRUE", "!.dispatched = TRUE, !.provider = TRUE", "Independent"),
+        "edit_parent": ("!.durable = synchronized", "!.durable = synchronized, !.parent = 2", "Isolated"),
+        "reuse_base": ("IF fresh THEN", "IF TRUE THEN", "Fresh"),
+        "flake": (r"IF prior /\ current", r"IF TRUE /\ current", "Agreement"),
+        "prefix": (r"current /\ complete THEN", "current THEN", "Sufficient"),
+        "revoked": (r"!.ok = ~revoked /\ synchronized", "!.ok = synchronized", "Durable"),
+        "missing_sync": (r"!.ok = ~revoked /\ synchronized", "!.ok = ~revoked", "Durable"),
+    },
     "TaskLauncher": {
         "missing_lease": ("!.held = TRUE", "!.held = FALSE", "Recorded"),
         "missing_intent": ("!.recorded = @ + 1", "!.recorded = @", "Recorded"),
@@ -281,6 +293,14 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Regrade": {
+        "FreshDelivery": r'r.ok /\ r.pc = "done"',
+        "Drift": r'r.pc = "done" /\ r.base /\ ~r.oldSeen /\ r.full /\ ~r.ok',
+        "Unconfirmed": r'r.pc = "done" /\ r.oldSeen /\ ~r.newSeen /\ ~r.ok',
+        "Counterexample": r'r.pc = "done" /\ r.oldSeen /\ r.newSeen /\ ~r.full /\ ~r.ok',
+        "Revoked": r'r.pc = "done" /\ r.late /\ r.durable /\ ~r.ok',
+        "Withheld": r'r.pc = "done" /\ r.exact /\ ~r.kept /\ ~r.dispatched',
+    },
     "TaskLauncher": {
         "Repair": r't.accepted',
         "TwoRisks": r't.pc = "done" /\ t.unknown /\ t.held /\ ~t.lost',
