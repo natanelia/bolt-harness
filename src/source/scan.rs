@@ -73,6 +73,26 @@ fn newlines(s: &str) -> u64 {
     memchr_iter(b'\n', s.as_bytes()).count() as u64
 }
 
+// At most three bytes can be an incomplete UTF-8 suffix. Test that
+// suffix first. Calling from_utf8 on the whole page before trimming it
+// would validate every previous byte twice on a split character.
+fn source_text(bytes: &[u8], eof: bool) -> Result<&str> {
+    let mut end = bytes.len();
+    if !eof && bytes.last().is_some_and(|b| !b.is_ascii()) {
+        let from = end.saturating_sub(3);
+        if let Some(lead) = bytes[from..].iter().rposition(|b| b & 0xc0 != 0x80) {
+            let at = from + lead;
+            if let Err(e) = std::str::from_utf8(&bytes[at..])
+                && e.error_len().is_none()
+            {
+                end = at;
+            }
+        }
+    }
+    std::str::from_utf8(&bytes[..end])
+        .map_err(|_| Problem::blocked("Read-only investigation requires complete UTF-8 sources."))
+}
+
 fn boundary(s: &str, mut n: usize) -> usize {
     while !s.is_char_boundary(n) {
         n -= 1;
@@ -208,17 +228,7 @@ impl Scan<'_> {
                     continue;
                 }
                 let last = offset + filled == len;
-                let text = match std::str::from_utf8(buf) {
-                    Ok(s) => s,
-                    Err(e) if !last && e.error_len().is_none() => {
-                        std::str::from_utf8(&buf[..e.valid_up_to()]).unwrap()
-                    }
-                    Err(_) => {
-                        return Err(Problem::blocked(
-                            "Read-only investigation requires complete UTF-8 sources.",
-                        ));
-                    }
-                };
+                let text = source_text(buf, last)?;
                 let take = if last {
                     filled
                 } else {
@@ -539,6 +549,48 @@ mod tests {
     use super::*;
     use crate::runtime::Limits;
     use std::sync::{Arc, atomic::AtomicBool};
+
+    #[test]
+    fn split_utf8_agrees_with_the_complete_page_validator() {
+        let compare = |input: &[u8]| {
+            for eof in [false, true] {
+                let reference = match std::str::from_utf8(input) {
+                    Ok(s) => Some(s),
+                    Err(e) if !eof && e.error_len().is_none() => {
+                        Some(std::str::from_utf8(&input[..e.valid_up_to()]).unwrap())
+                    }
+                    Err(_) => None,
+                };
+                assert_eq!(
+                    source_text(input, eof).ok(),
+                    reference,
+                    "{input:?} eof {eof}"
+                );
+            }
+        };
+        for suffix in 0..=u16::MAX {
+            compare(&suffix.to_le_bytes());
+        }
+        for sample in ["", "漢字", "α€📦", "Aab\n文📦身", "💡𝄞£"] {
+            let mut bytes = sample.as_bytes().to_owned();
+            for i in 0..=bytes.len() {
+                compare(&bytes[..i]);
+                if i < bytes.len() {
+                    let saved = bytes[i];
+                    for b in [
+                        0x00, 0x7f, 0x80, 0xbf, 0xc0, 0xc1, 0xc2, 0xdf, 0xe0, 0xed, 0xef, 0xf0,
+                        0xf4, 0xf5, 0xff,
+                    ] {
+                        bytes[i] = b;
+                        for end in i + 1..=bytes.len() {
+                            compare(&bytes[..end]);
+                        }
+                    }
+                    bytes[i] = saved;
+                }
+            }
+        }
+    }
 
     #[test]
     fn changed_second_walk_exposes_a_different_revision_even_without_a_hit() {

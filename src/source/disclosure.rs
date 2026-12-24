@@ -302,7 +302,52 @@ impl Screen {
 }
 
 fn unsafe_unicode(s: &str) -> bool {
-    s.chars().any(|c| c.is_control() && !matches!(c,'\n'|'\r'|'\t')
+    // This input is already valid UTF-8. Check 16 possible *starts* at a
+    // time, with two bytes of lookahead. No continuation can be a start.
+    // Keep the second pass off ordinary ASCII pages (see Screen::words).
+    let b = s.as_bytes();
+    let end = b.len().saturating_sub(2) / 16 * 16;
+    for pos in (0..end).step_by(16) {
+        let first = &b[pos..pos + 16];
+        let second = &b[pos + 1..pos + 17];
+        let mut mask = [0u8; 16];
+        for i in 0..16 {
+            let x = first[i];
+            let y = second[i];
+            // C0 except tab, LF and CR, DEL, C1 and U+061C are decisive.
+            // E2 80/81 and EF BB still need their third byte.
+            let control = (x < 9)
+                | (x.wrapping_sub(11) < 2)
+                | (x.wrapping_sub(14) < 18)
+                | (x == 127)
+                | ((x == 0xc2) & (y < 0xa0))
+                | ((x == 0xd8) & (y == 0x9c));
+            let prefix = ((x == 0xe2) & ((y | 1) == 0x81)) | ((x == 0xef) & (y == 0xbb));
+            mask[i] = u8::from(control | prefix);
+        }
+        if mask != [0; 16] {
+            let third = &b[pos + 2..pos + 18];
+            for i in 0..16 {
+                let x = first[i];
+                let y = second[i];
+                let z = third[i];
+                // U+200B..200F, U+202A..202E, U+2060..206F and U+FEFF.
+                let restricted = ((y == 0x80)
+                    & ((z.wrapping_sub(0x8b) < 5) | (z.wrapping_sub(0xaa) < 5)))
+                    | ((y == 0x81) & (z.wrapping_sub(0xa0) < 16));
+                mask[i] &= u8::from(
+                    ((x != 0xe2) & (x != 0xef))
+                        | ((x == 0xe2) & restricted)
+                        | ((x == 0xef) & (z == 0xbf)),
+                );
+            }
+            if mask != [0; 16] {
+                return true;
+            }
+        }
+    }
+    // A scalar straddling the last block was checked at its leading byte.
+    s[s.ceil_char_boundary(end)..].chars().any(|c| c.is_control() && !matches!(c,'\n'|'\r'|'\t')
         || matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}'))
 }
 fn display_error() -> Problem {
@@ -566,6 +611,43 @@ mod tests {
                 .words::<false>(&text[..at])
                 .and_then(|_| stream.words::<false>(&text[at..]));
             assert_eq!(result.is_ok(), expected, "mask {pattern} split {at}");
+        }
+    }
+
+    #[test]
+    fn every_unicode_scalar_matches_the_display_policy_in_a_full_block() {
+        let mut bytes = [b'.'; 34];
+        let mut count = 0;
+        for scalar in 0..=0x10ffff {
+            let Some(c) = char::from_u32(scalar) else {
+                continue;
+            };
+            let pos = scalar as usize % 16;
+            let len = c.encode_utf8(&mut bytes[pos..]).len();
+            let text = std::str::from_utf8(&bytes).unwrap();
+            let banned = c.is_control() && !matches!(c, '\t' | '\n' | '\r')
+                || matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}');
+            assert_eq!(unsafe_unicode(text), banned, "U+{scalar:04X}");
+            bytes[pos..pos + len].fill(b'.');
+            count += 1;
+        }
+        assert_eq!(count, 1_112_064);
+    }
+
+    #[test]
+    fn unicode_prefixes_and_neighbors_agree_at_every_block_and_tail_offset() {
+        let cases = [0x80..=0xbf, 0x610..=0x61f, 0x2000..=0x207f, 0xfec0..=0xfeff];
+        for c in cases.into_iter().flatten().filter_map(char::from_u32) {
+            for lane in 0..32 {
+                for tail in ["", "Ω", "Arabic ت … 📦 £", "\u{2060}"] {
+                    let text = format!("{}{c}{tail}", ".".repeat(lane));
+                    assert_eq!(
+                        safe_text(&text).is_ok(),
+                        original_allowed(&text),
+                        "{text:?}"
+                    );
+                }
+            }
         }
     }
 

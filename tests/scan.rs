@@ -136,3 +136,52 @@ fn scope_and_budget_controls_apply_to_large_read_mode_too() {
         repo.run(&["read", "src/view.ts"], &[]).expect("blocked", 2);
     }
 }
+
+#[test]
+fn multibyte_page_splits_preserve_offsets_and_withhold_incomplete_input() {
+    let repo = Repo::new();
+    for symbol in ["é", "録", "📦"] {
+        for split in 1..symbol.len() {
+            let start = 65536 - split;
+            let body = format!(
+                "{}{}alpha\n{}{}",
+                " ".repeat(start),
+                symbol,
+                "文".repeat(23200),
+                symbol
+            );
+            repo.write("text.py", &body);
+            let result = repo.run(&["search", "--read", "text.py", symbol], &[]);
+            let hits = &page(&result)["results"][0];
+            assert_eq!(hits["matches"], 2);
+            assert_eq!(hits["hits"][0]["byte"], start);
+            assert_eq!(hits["hits"][0]["line"], 1);
+            assert_eq!(hits["hits"][1]["byte"], body.len() - symbol.len());
+            assert_eq!(hits["hits"][1]["line"], 2);
+            let offset = start.to_string();
+            let selected = repo.run(
+                &["read", "text.py", "--offset", &offset, "--bytes", "4"],
+                &[],
+            );
+            assert!(
+                page(&selected)["page"]["text"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with(symbol)
+            );
+
+            let mut damaged = body.as_bytes().to_vec();
+            damaged[..13].copy_from_slice(b"NEVER_PUBLISH");
+            damaged[65536] = 0xff;
+            repo.write("text.py", &damaged);
+            let attempt = repo.run(&["read", "text.py"], &[]);
+            attempt.expect("blocked", 2);
+            assert_eq!(attempt.events.len(), 1);
+            assert!(!attempt.text.contains("NEVER_PUBLISH"));
+            repo.write("text.py", &damaged[..65536]);
+            let cut = repo.run(&["search", "--read", "text.py", "NEVER_PUBLISH"], &[]);
+            cut.expect("blocked", 2);
+            assert!(!cut.text.contains("NEVER_PUBLISH"));
+        }
+    }
+}
