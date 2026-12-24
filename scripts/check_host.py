@@ -53,10 +53,22 @@ def verify(binary, root):
 
     doctor = run("doctor", "answered", 0, ["doctor"])["result"]
     require(doctor["inference"] is False and doctor["host_apply"] is False, "Unexpected profile")
+    require(doctor["chatgpt_direct"] and not doctor["codex_required"],"Unexpected CLI dependency")
+    # Redirected sign-in must fail before unlocking credentials or opening a browser.
+    for kind,flags in (("browser", []), ("manual", ["--no-browser"])):
+        denial = run("deny_redirected_"+kind, "blocked", 2, ["login", *flags])
+        require(any(t in denial.get("reason","") for t in
+                    ("interactive terminal", "disabled in CI")), "Unexpected sign-in denial")
     question = ["ask", "Locate the spelling", "--provider", "session", "--context", "."]
     answer = run("ask", "answered", 0, question, [inspect("names.ts"),
                  {"op": "finish", "answer": "In the colour constant.", "refs": ["s1"]}])
     require(answer["receipt"]["references"][0]["line"] == 1, "Missing citation")
+    lookup = run("grouped_search", "answered", 0, [*question, "--max-decisions", "2"],
+                 [{"op":"inspect", "queries":["Grey","absent","working changes","colour"], "include_line":True},
+                  {"op":"finish", "answer":"The spelling is on line one. Existing changes are on line two.",
+                   "refs":["s1","s2"]}])["receipt"]
+    require([ref["line"] for ref in lookup["references"]] == [1,2] and
+            lookup["usage"]["decisions"] == 2, "Grouped citations differ")
     scope = ["--file", "names.ts", "--contract", cases]
     fix = ["fix", "Use Gray", "--provider", "session", *scope]
     failed = run("reject_wrong_edit", "failed", 1, [*fix, "--max-edits", "1"],
@@ -66,6 +78,11 @@ def verify(binary, root):
     receipt = fixed["receipt"]
     require(receipt["parent"]["task"] == failed["task"] and receipt["usage"]["checks"] == 3
             and receipt["usage"]["codex_invocations"] == 0, "Unexpected task lineage")
+    focused = run("focused_repair", "verified", 0, [*fix, "--focus", "names.ts", "--max-decisions", "1"],
+                  [edit("r0", "s1", "Grey", "Gray")])["receipt"]
+    require(focused["usage"]["checks"] == 2 and focused["usage"]["decisions"] == 1
+            and all(focused[k] == receipt[k] for k in ("base","contract","candidate","patch_digest")),
+            "Focused repair and independently continued result differ")
     run("review", "verified", 0, ["review", fixed["task"]])
     out = root/"export"
     run("export", "answered", 0, ["export", fixed["task"], "--out", out])

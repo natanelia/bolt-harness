@@ -5,7 +5,7 @@ use crate::{
     edit::{ReadGroup, Workspace},
     guest,
     problem::{Problem, Result, Status, digest, hash_json, short},
-    provider::{self, Action, Codex, Inspection, Route, Session},
+    provider::{self, Action, Codex, Inspection, Route, Session, chatgpt},
     runtime::{Clock, Metrics, Trace},
     source::{self, Scope},
     store::{self, Journal, Receipt, Record, Store, Usage},
@@ -29,6 +29,7 @@ pub struct Request {
     pub patch: Option<PathBuf>,
     pub provider: Option<Route>,
     pub codex: Option<PathBuf>,
+    pub account: Option<String>,
     pub model: Option<String>,
     pub expected_revision: Option<String>,
 }
@@ -38,6 +39,7 @@ enum Observation {
     Files(ReadGroup),
 }
 enum Driver {
+    ChatGpt(Box<chatgpt::ChatGpt>),
     Codex(Codex),
     Session(Session),
 }
@@ -55,7 +57,16 @@ struct Agent<'a> {
 }
 
 fn plan(req: &Request, r: &Receipt) -> Value {
+    let direct = format!(
+        "ChatGPT · {} · {}",
+        req.account.as_deref().unwrap_or("default"),
+        req.model.as_deref().unwrap_or(chatgpt::DEFAULT_MODEL)
+    );
     let (account, exposure) = match req.provider {
+        Some(Route::ChatGpt) => (
+            direct.as_str(),
+            "goal, approved paths, requested excerpts and check summaries to api.openai.com/v1/responses",
+        ),
         Some(Route::Codex) => (
             "Codex CLI · ChatGPT sign-in required · no API keys",
             "goal, selected paths, check summaries and requested excerpts to Codex",
@@ -74,6 +85,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
     let mut preview = json!({"intent":req.intent,"selection":r.scope.paths(),"inventory":r.scope.inventory,"base":r.scope.revision,
         "account":account,"model":req.model,"exposure":exposure,"sandbox":sandbox,"limits":r.limits,
         "billing":match req.provider{
+            Some(Route::ChatGpt)=>chatgpt::BILLING,
             Some(Route::Codex)=>"Codex subscription. No API key. Quota and actual charges depend on the account.",
             Some(Route::Session)=>"Client controls billing. Bolt makes no inference requests and cannot observe client charges.",
             None=>"none"
@@ -94,7 +106,7 @@ pub fn run(
     ui: &mut Ui,
 ) -> Result<Status> {
     clock.admit_controller(matches!(req.provider, Some(Route::Codex)))?;
-    if matches!(req.provider, Some(Route::Codex)) && provider::in_ci() {
+    if matches!(req.provider, Some(Route::Codex | Route::ChatGpt)) && provider::in_ci() {
         return Err(Problem::blocked(
             "ChatGPT subscription dispatch is disabled in CI. Use bh check for independent verification.",
         ));
@@ -121,9 +133,21 @@ pub fn run(
             "An investigation cannot run project code.",
         ));
     }
-    if (req.model.is_some() || req.codex.is_some()) && !matches!(req.provider, Some(Route::Codex)) {
+    if req.codex.is_some() && !matches!(req.provider, Some(Route::Codex)) {
         return Err(Problem::blocked(
-            "A Codex executable or model requires the ChatGPT provider.",
+            "An explicit executable requires --provider codex. Direct ChatGPT never runs it.",
+        ));
+    }
+    if matches!(req.provider, Some(Route::ChatGpt)) {
+        let model = req
+            .model
+            .get_or_insert_with(|| chatgpt::DEFAULT_MODEL.to_owned());
+        chatgpt::validate(req.account.as_deref().unwrap_or("default"), model)?;
+    } else if req.account.is_some()
+        || (req.model.is_some() && !matches!(req.provider, Some(Route::Codex)))
+    {
+        return Err(Problem::blocked(
+            "Use --account for direct ChatGPT. Model selection requires a standalone provider.",
         ));
     }
     if let Some(path) = &req.test {
@@ -194,6 +218,18 @@ pub fn run(
         },
         intent: req.intent.into(),
         provider: req.provider.map(Route::name).unwrap_or("none").into(),
+        chatgpt: if matches!(req.provider, Some(Route::ChatGpt)) {
+            Some(store::ChatGptPlan {
+                profile: req.account.as_deref().unwrap_or("default").into(),
+                model: req
+                    .model
+                    .as_deref()
+                    .unwrap_or(chatgpt::DEFAULT_MODEL)
+                    .into(),
+            })
+        } else {
+            None
+        },
         checker: contract::checker_id(),
         revision: scope.revision.clone(),
         scope: scope.clone(),
@@ -441,6 +477,19 @@ impl Agent<'_> {
         Ok(())
     }
 
+    fn direct(&mut self, req: &Request) -> Result<Box<chatgpt::ChatGpt>> {
+        self.timed("account", |s, _| {
+            chatgpt::ChatGpt::open(
+                req.account.as_deref().unwrap_or("default"),
+                req.model.as_deref().unwrap_or(chatgpt::DEFAULT_MODEL),
+                s.r.intent == "ask",
+                Some(&s.r.scope.root),
+                s.clock,
+            )
+            .map(Box::new)
+        })
+    }
+
     fn account(&mut self, req: &Request) -> Result<Codex> {
         self.timed("account", |s, _| {
             let bin = provider::find_cli(req.codex.as_deref(), Some(&s.r.scope.root))?;
@@ -480,17 +529,22 @@ impl Agent<'_> {
             })?);
         }
         let mut prepared = None;
+        let mut direct = None;
         if self.r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
             // Do not boot a guest just to discover a missing subscription.
             // A continuation or an external diff may finish without a model.
             // An early local check cannot authorize dispatch after the guest.
-            if matches!(req.provider, Some(Route::Codex))
+            if matches!(req.provider, Some(Route::Codex | Route::ChatGpt))
                 && seed.is_none()
                 && external.is_none()
                 && guest::supported_host()
             {
                 self.clock.admit()?;
-                prepared = Some(self.account(&req)?);
+                if matches!(req.provider, Some(Route::ChatGpt)) {
+                    direct = Some(self.direct(&req)?);
+                } else {
+                    prepared = Some(self.account(&req)?);
+                }
             }
             self.timed("isolation", |s, _| {
                 s.clock.admit()?;
@@ -556,6 +610,14 @@ impl Agent<'_> {
             .ok_or_else(|| Problem::blocked("Select a decision source."))?
         {
             Route::Session => Driver::Session(self.ui.session()?),
+            Route::ChatGpt => {
+                let client = if let Some(client) = direct {
+                    client
+                } else {
+                    self.direct(&req)?
+                };
+                Driver::ChatGpt(client)
+            }
             Route::Codex => {
                 let client = if let Some(client) = prepared {
                     self.timed("account_recheck", |s, _| client.check_login(s.clock))?;
@@ -596,6 +658,9 @@ impl Agent<'_> {
                 json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
                 "baseline":self.r.grade(true).ok(),"candidate":self.r.grade(false).ok()}),
             ),
+            "tools" if self.r.provider == "chatgpt" => {
+                Ok(provider::direct_schema(self.r.intent == "ask"))
+            }
             "tools" if self.attached_read() => Ok(provider::session_schema(true)),
             "tools" => Ok(provider::schema(self.r.intent == "ask")),
             _ => Err(Problem::partial(
@@ -642,11 +707,25 @@ impl Agent<'_> {
                 self.ui.event(
                     "decision_required",
                     msg,
-                    &format!("  Codex      turn {turn} · {alias} · waiting for one JSON action"),
+                    &format!("  Session    turn {turn} · {alias} · waiting for one JSON action"),
                 )?;
                 let action = self.timed("session", |s, m| session.decide(s.clock, m))?;
                 self.r.usage.decisions = turn;
                 Ok(action)
+            }
+            Driver::ChatGpt(client) => {
+                let context = self.context(goal)?;
+                let ready = self.timed("authorize", |s, _| client.prepare(&context, s.clock))?;
+                self.ui.progress(
+                    "decision",
+                    json!({"turn":turn,"bytes":ready.body.len()}),
+                    &format!("{turn} · {} bytes to ChatGPT", ready.body.len()),
+                )?;
+                let effect = self.intent("chatgpt", ready.digest.clone())?;
+                self.r.usage.decisions = turn;
+                let result = self.timed("chatgpt", |s, m| ready.decide(s.clock, m, &mut s.r.usage));
+                self.settle(effect, &result)?;
+                result
             }
             Driver::Codex(codex) => {
                 self.clock.admit_controller(true)?;
@@ -813,8 +892,8 @@ impl Agent<'_> {
                 Ok(Some(Observation::Files(group)))
             }),
             Action::Inspect(Inspection::Literals { queries, include_line }) => self.timed(op, |s, m| {
-                if !s.attached_read() {
-                    return Err(Problem::blocked("Grouped searches require an attached JSON ask."));
+                if !(s.attached_read() || readonly && s.r.provider == "chatgpt") {
+                    return Err(Problem::blocked("Grouped searches require a direct ChatGPT or attached JSON ask."));
                 }
                 // One validated snapshot and one request. Keep the proven
                 // single-literal semantics, including overlap and hit limits.
@@ -840,7 +919,9 @@ impl Agent<'_> {
                 include_line,
             }) => self.timed(op, |s, m| {
                 let attached = s.attached_read();
-                let value = if include_line {
+                let value = if readonly && s.r.provider == "chatgpt" && !query.is_empty() {
+                    s.workspace.search(&path, &query, true)?
+                } else if include_line {
                     if !attached || query.is_empty() || start != 0 || end != 0 {
                         return Err(Problem::blocked(
                             "include_line needs an attached ask, a literal query and start = end = 0.",

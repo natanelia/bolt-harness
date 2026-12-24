@@ -1,0 +1,552 @@
+//! Direct Sign in with ChatGPT for local open-source clients. Bolt is its
+//! own public client. No Codex credential, MCP or API key is involved.
+mod browser;
+mod identity;
+mod key;
+mod stream;
+mod vault;
+mod wire;
+
+use super::{in_ci, provider_error};
+use crate::{
+    problem::{Problem, Result, Status, digest},
+    runtime::{Clock, Metrics},
+    store::{Usage, id},
+    ui::Ui,
+};
+use identity::{Failure, exchange, form, now};
+use key::Key;
+use serde_json::{Value, json};
+use std::{
+    env,
+    io::{self, IsTerminal},
+    path::Path,
+};
+use vault::{Profile, Vault, signed_out};
+use wire::{Client, Endpoint, USAGE};
+use zeroize::Zeroizing;
+
+pub const DEFAULT_MODEL: &str = "gpt-6.2-sol";
+pub const BILLING: &str = "Using ChatGPT plan · subscription or credits may apply. Manage usage at https://chatgpt.com/settings/usage";
+
+#[derive(clap::Args)]
+pub struct Login {
+    #[command(subcommand)]
+    action: Option<LoginAction>,
+    /// Local Bolt profile for this ChatGPT account and workspace.
+    #[arg(long, global = true, default_value = "default")]
+    account: String,
+    /// Display the private sign-in link in this terminal instead of opening the browser.
+    #[arg(long)]
+    no_browser: bool,
+    /// Fixed 127.0.0.1 callback port for SSH forwarding. Defaults to a free port.
+    #[arg(long,value_parser=clap::value_parser!(u16).range(1024..))]
+    port: Option<u16>,
+    /// Repeat authorization for the current registration without switching users.
+    #[arg(long)]
+    reauthorize: bool,
+    /// Ask again for ChatGPT plan permission after a previous decline.
+    #[arg(long)]
+    enable_plan: bool,
+    /// Protect a new vault with an interactive local passphrase.
+    #[arg(long)]
+    passphrase: bool,
+}
+
+#[derive(clap::Subcommand)]
+enum LoginAction {
+    /// Inspect the local Bolt profile. No network request or credential unlock.
+    Status,
+}
+
+fn local_vault(account: &str, create: bool) -> Result<Option<Vault>> {
+    let cwd = env::current_dir()
+        .map_err(|_| Problem::blocked("Cannot identify the current directory."))?;
+    let home = env::home_dir().and_then(|p| p.canonicalize().ok());
+    let project = if home.is_some() && home == cwd.canonicalize().ok() {
+        None
+    } else {
+        Some(cwd.as_path())
+    };
+    Vault::locate(account, project, create)
+}
+
+pub fn validate(account: &str, model: &str) -> Result<()> {
+    vault::check_name(account)?;
+    if model.len() > 80 || !identity::id(model) {
+        return Err(Problem::blocked("Invalid ChatGPT model ID. Run bh models."));
+    }
+    Ok(())
+}
+
+fn policy(clock: &Clock) -> Result<()> {
+    if in_ci() {
+        return Err(Problem::blocked(
+            "ChatGPT subscription access is disabled in CI.",
+        ));
+    }
+    clock.admit_controller(false)
+}
+
+fn local_status(vault: Option<&Vault>) -> Result<(&'static str, &'static str)> {
+    let Some(vault) = vault else {
+        return Ok((
+            "signed_out",
+            "Signed out. Run bh login to continue with ChatGPT.",
+        ));
+    };
+    let Some(p) = vault.profile()? else {
+        return local_status(None);
+    };
+    if p.uncertain {
+        if p.session.is_none() {
+            return Ok((
+                "signed_out_unconfirmed",
+                "Signed out locally. Remote revocation is unconfirmed. Check ChatGPT settings.",
+            ));
+        }
+        return Ok((
+            "unknown",
+            "A credential change was interrupted. Check ChatGPT settings and sign in again.",
+        ));
+    }
+    let Some(s) = p.session else {
+        return local_status(None);
+    };
+    if vault.host()?.is_none() {
+        return Err(Problem::blocked(
+            "The protected profile is missing its host record.",
+        ));
+    }
+    Ok(if !s.plan {
+        (
+            "plan_disabled",
+            "Signed in without plan access. Use bh login --enable-plan to request permission.",
+        )
+    } else if s.expires <= now() && !s.renewable {
+        (
+            "expired",
+            "ChatGPT access expired. Run bh login --reauthorize.",
+        )
+    } else if s.expires <= now() {
+        (
+            "renewal_due",
+            "A ChatGPT registration is stored. It needs renewal before the next request.",
+        )
+    } else {
+        (
+            "chatgpt",
+            "A ChatGPT plan grant is stored. Live model access and remaining usage are untested.",
+        )
+    })
+}
+
+pub fn diagnose() -> &'static str {
+    local_vault("default", false)
+        .and_then(|v| local_status(v.as_ref()))
+        .map(|(_, message)| message)
+        .unwrap_or("unknown · local profile unavailable")
+}
+
+fn report(ui: &mut Ui, account: &str, vault: Option<&Vault>) -> Result<Status> {
+    let (login, message) = local_status(vault)?;
+    let ok = matches!(login, "chatgpt" | "renewal_due");
+    let status = if ok {
+        Status::Answered
+    } else {
+        Status::Provider
+    };
+    let protection = vault
+        .map(Vault::host)
+        .transpose()?
+        .flatten()
+        .map(|h| h.source.label());
+    ui.event(
+        "terminal",
+        json!({"status":status,"exit":status.code(),"result":{
+            "login":login,"account":account,"credential_owner":"bolt","protection":protection,
+            "direct":true,"entitlement":"unknown","plan_grant":ok,"manage_usage":USAGE,
+            "api_key_route":false,"mcp":false,"codex_cli":false,"inference":false
+        }}),
+        &format!("Bolt · {account} · {message}"),
+    )?;
+    Ok(status)
+}
+
+pub fn login(opts: Login, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+    policy(clock)?;
+    let name = &opts.account;
+    if opts.action.is_some() {
+        if opts.no_browser
+            || opts.port.is_some()
+            || opts.passphrase
+            || opts.enable_plan
+            || opts.reauthorize
+        {
+            return Err(Problem::blocked(
+                "Login flags cannot modify a status check.",
+            ));
+        }
+        return report(ui, name, local_vault(name, false)?.as_ref());
+    }
+    if ui.json
+        || !io::stdin().is_terminal()
+        || !io::stdout().is_terminal()
+        || !io::stderr().is_terminal()
+    {
+        return Err(Problem::blocked(
+            "Sign-in needs an interactive terminal. Use bh login status --json for a local check.",
+        ));
+    }
+    let vault = local_vault(name, true)?.ok_or_else(signed_out)?;
+    let locked = vault.lock(clock)?;
+    let prior = vault.profile()?;
+    if prior.as_ref().is_some_and(|p| p.allowed().is_ok()) && !opts.reauthorize && !opts.enable_plan
+    {
+        return report(ui, name, Some(&vault));
+    }
+    if prior
+        .as_ref()
+        .is_some_and(|p| p.active().is_ok_and(|s| !s.plan))
+        && !opts.enable_plan
+    {
+        return report(ui, name, Some(&vault));
+    }
+    let (host, key) = locked.host_key(clock, opts.passphrase)?;
+    let http = Client::new();
+    let auth = browser::authorize(
+        clock,
+        &host.id,
+        prior.as_ref().map(|p| p.client.as_str()),
+        opts.port,
+        opts.no_browser,
+        opts.enable_plan,
+    )?;
+    let issued = now();
+    let grant = exchange(&http, clock, auth.exchange).map_err(|err| err.problem)?;
+    let identity = grant.identity(&http, clock, &auth.client, Some(&auth.nonce))?;
+    let mut profile = match prior {
+        Some(p) if p.client == auth.client && p.identity == identity => p,
+        Some(_) => {
+            return Err(provider_error(
+                "This ChatGPT account does not match the selected registration. Use a new --account name.",
+            ));
+        }
+        None => Profile::new(auth.client, identity),
+    };
+    profile.seal(name, &host.id, &key, &grant, id()?, issued)?;
+    let welcome = grant.permits() && !profile.welcomed;
+    profile.welcomed |= welcome;
+    clock.guard()?;
+    locked.save(&profile)?;
+    if welcome {
+        ui.event("progress",json!({"operation":"chatgpt_plan"}),&format!("You're using your ChatGPT plan. Eligible requests in Bolt use your plan or credits.\nManage usage at {USAGE}"))?;
+    }
+    report(ui, name, Some(&vault))
+}
+
+pub fn logout(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+    policy(clock)?;
+    let Some(vault) = local_vault(account, false)? else {
+        return ui.answer(
+            "Already signed out of Bolt.",
+            json!({"login":"signed_out","revocation":"not_required"}),
+        );
+    };
+    let locked = vault.lock(clock)?;
+    let Some(mut profile) = vault.profile()? else {
+        return ui.answer(
+            "Already signed out of Bolt.",
+            json!({"login":"signed_out","revocation":"not_required"}),
+        );
+    };
+    if profile.session.is_none() && !profile.uncertain {
+        return ui.answer(
+            "Already signed out of Bolt.",
+            json!({"login":"signed_out","revocation":"not_required"}),
+        );
+    }
+    let unconfirmed = || {
+        Problem::recovery(
+            "Signed out locally. Remote revocation was not confirmed. Disconnect Bolt in ChatGPT settings.",
+        )
+    };
+    if profile.session.is_none() {
+        return Err(unconfirmed());
+    }
+    let host = vault.host()?.ok_or_else(signed_out)?;
+    let key = host.unlock(clock)?;
+    // Never replay an unacknowledged refresh or discard an account on
+    // failed unlock. A pending refresh already prevents local use.
+    if profile.uncertain {
+        locked.retire(&mut profile, true)?;
+        return Err(unconfirmed());
+    }
+    let grant = profile.open(account, &host.id, &key)?;
+    clock.guard()?;
+    // Local logout is durable before revoking the remote session. A lost
+    // acknowledgement never revives the previous credentials on disk.
+    locked.retire(&mut profile, true)?;
+    let revoked = if let Some(token) = grant.refresh_token.as_deref() {
+        let body = form(&[
+            ("token", token),
+            ("token_type_hint", "refresh_token"),
+            ("client_id", &profile.client),
+        ]);
+        Client::new()
+            .small(clock, Endpoint::Revoke, body, None)
+            .is_ok_and(|(status, data)| status == 200 && data.is_empty())
+    } else {
+        false
+    };
+    if revoked {
+        locked.retire(&mut profile, false)?;
+        return ui.answer(
+            "Signed out of Bolt. ChatGPT confirmed revocation of the renewable session.",
+            json!({"login":"signed_out","account":account,"revocation":"confirmed"}),
+        );
+    }
+    Err(unconfirmed())
+}
+
+pub struct ChatGpt {
+    vault: Vault,
+    key: Key,
+    host: String,
+    name: String,
+    identity: String,
+    session: String,
+    http: Client,
+    model: String,
+    read_only: bool,
+}
+
+pub struct Ready<'a> {
+    lock: vault::Locked<'a>,
+    http: &'a Client,
+    grant: identity::Grant,
+    pub body: String,
+    pub digest: String,
+}
+
+impl ChatGpt {
+    pub fn open(
+        name: &str,
+        model: &str,
+        read_only: bool,
+        project: Option<&Path>,
+        clock: &Clock,
+    ) -> Result<Self> {
+        policy(clock)?;
+        validate(name, model)?;
+        let vault = match project {
+            Some(root) => Vault::locate(name, Some(root), false)?,
+            None => local_vault(name, false)?,
+        }
+        .ok_or_else(signed_out)?;
+        let p = vault.profile()?.ok_or_else(signed_out)?;
+        let session = p.allowed()?.id.clone();
+        let host = vault.host()?.ok_or_else(signed_out)?;
+        let key = host.unlock(clock)?;
+        p.open(name, &host.id, &key)?;
+        Ok(Self {
+            vault,
+            key,
+            host: host.id,
+            name: name.into(),
+            identity: p.identity,
+            session,
+            http: Client::new(),
+            model: model.into(),
+            read_only,
+        })
+    }
+    fn acquire(&self, clock: &Clock) -> Result<(vault::Locked<'_>, identity::Grant)> {
+        policy(clock)?;
+        let locked = self.vault.lock(clock)?;
+        let mut p = self.vault.profile()?.ok_or_else(signed_out)?;
+        let active = p.allowed()?;
+        if active.id != self.session
+            || p.identity != self.identity
+            || self.vault.host()?.is_none_or(|h| h.id != self.host)
+        {
+            return Err(provider_error(
+                "The selected ChatGPT session changed. No request was sent.",
+            ));
+        }
+        let old = p.open(&self.name, &self.host, &self.key)?;
+        let time = now();
+        if active.expires > time.saturating_add(90) {
+            return Ok((locked, old));
+        }
+        let Some(secret) = old.refresh_token.as_deref() else {
+            if active.expires > time {
+                return Ok((locked, old));
+            }
+            return Err(signed_out());
+        };
+        if old
+            .earliest_refresh_at
+            .as_ref()
+            .and_then(Value::as_u64)
+            .is_some_and(|t| t > time)
+        {
+            if active.expires > time {
+                return Ok((locked, old));
+            }
+            return Err(provider_error(
+                "ChatGPT authorization expired before its renewal window.",
+            ));
+        }
+        // Serialize across processes and durably mark one-use refresh
+        // intent. An ambiguous response blocks use of this refresh token.
+        p.uncertain = true;
+        locked.save(&p)?;
+        let mut new = match exchange(&self.http, clock, identity::refresh_form(&p.client, secret)) {
+            Ok(new) => new,
+            Err(err) => {
+                match err.kind {
+                    Failure::Invalid => locked.retire(&mut p, false)?,
+                    Failure::Unavailable => {
+                        p.uncertain = false;
+                        locked.save(&p)?;
+                    }
+                    Failure::Unknown => {
+                        return Err(Problem::recovery(
+                            "ChatGPT renewal is unconfirmed. No retry. Sign in again.",
+                        ));
+                    }
+                }
+                return Err(err.problem);
+            }
+        };
+        new.validate_refresh(&self.http, clock, &p.client, &p.identity, &old)
+            .map_err(|_| {
+                Problem::recovery(
+                    "The renewed ChatGPT credentials could not be validated. Sign in again.",
+                )
+            })?;
+        p.seal(
+            &self.name,
+            &self.host,
+            &self.key,
+            &new,
+            self.session.clone(),
+            time,
+        )?;
+        locked.save(&p)?;
+        p.allowed()?;
+        Ok((locked, new))
+    }
+    pub fn prepare(&self, context: &Value, clock: &Clock) -> Result<Ready<'_>> {
+        let body = stream::body(context, &self.model, self.read_only)?;
+        let (lock, grant) = self.acquire(clock)?;
+        let digest = digest(
+            "bolt.chatgpt.request/1",
+            &[
+                self.identity.as_bytes(),
+                self.session.as_bytes(),
+                body.as_bytes(),
+            ],
+        );
+        Ok(Ready {
+            lock,
+            http: &self.http,
+            grant,
+            body,
+            digest,
+        })
+    }
+}
+impl Ready<'_> {
+    pub fn decide(
+        mut self,
+        clock: &Clock,
+        metrics: &mut Metrics,
+        usage: &mut Usage,
+    ) -> Result<String> {
+        let access = Zeroizing::new(std::mem::take(&mut self.grant.access_token));
+        stream::decide(
+            self.http, self.body, access, clock, metrics, usage, &self.lock,
+        )
+    }
+}
+
+pub fn models(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+    let c = ChatGpt::open(account, DEFAULT_MODEL, true, None, clock)?;
+    let (lock, mut grant) = c.acquire(clock)?;
+    let (status, data) = c.http.small(
+        clock,
+        Endpoint::Models,
+        Zeroizing::new(String::new()),
+        Some(Zeroizing::new(std::mem::take(&mut grant.access_token))),
+    )?;
+    if status != 200 {
+        if identity::disconnected(status, &data) {
+            return Err(lock.disconnected()?);
+        }
+        return Err(provider_error(
+            "ChatGPT model list unavailable. Check the account and workspace permissions.",
+        ));
+    }
+    let invalid = || provider_error("The ChatGPT model catalog was incomplete.");
+    let catalog: Value = serde_json::from_slice(&data).map_err(|_| invalid())?;
+    let mut list = Vec::new();
+    let mut text = format!("ChatGPT · {account} · use --model ID\n");
+    for entry in catalog["models"].as_array().ok_or_else(invalid)? {
+        if entry["visibility"] != "list" {
+            continue;
+        }
+        let slug = entry["slug"].as_str().ok_or_else(invalid)?;
+        let label = entry["display_name"].as_str().unwrap_or(slug);
+        if list.len() >= 128
+            || !identity::id(slug)
+            || slug.len() > 80
+            || label.len() > 160
+            || label.chars().any(char::is_control)
+        {
+            return Err(invalid());
+        }
+        text.push_str(&format!("  {slug}   {}\n", label));
+        list.push(json!({"slug":slug,"display_name":label}));
+    }
+    if list.is_empty() {
+        return Err(provider_error(
+            "The selected ChatGPT account reported no available models.",
+        ));
+    }
+    ui.answer(
+        &text,
+        json!({"account":account,"models":list,"inference":false}),
+    )
+}
+
+// Only the unit-test executable has this entrypoint. It talks to a
+// temporary, locally signed fixture and never to the production hosts.
+#[cfg(all(test, unix))]
+#[test]
+#[ignore = "run scripts/check_login.py with the unit-test executable"]
+fn isolated_broker_process() {
+    use clap::Parser;
+    let home = env::home_dir().unwrap().canonicalize().unwrap();
+    let cwd = env::current_dir().unwrap().canonicalize().unwrap();
+    let root = cwd.parent().unwrap();
+    assert!(
+        root.file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("bolt-login-test-")
+    );
+    assert_eq!(home, root.join("home"));
+    assert!(root.join("temporary-fixture").is_file());
+    let args: Vec<String> = serde_json::from_str(&env::var("BOLT_UNIT_ARGS").unwrap()).unwrap();
+    let port: u16 = env::var("BOLT_UNIT_PORT").unwrap().parse().unwrap();
+    wire::FIXTURE_PORT.set(port).unwrap();
+    let cli = crate::Cli::try_parse_from(args).unwrap();
+    let code = crate::run_cli(cli);
+    let n = (0..=255u8)
+        .find(|n| std::process::ExitCode::from(*n) == code)
+        .unwrap();
+    std::process::exit(n.into());
+}

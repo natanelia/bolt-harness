@@ -4,7 +4,7 @@ version = "5.0.0-alpha.6"
 edition = "2024"
 rust-version = "1.91"
 publish = false
-description = "An agentic coding harness for Codex"
+description = "An agentic coding harness with direct ChatGPT sign-in"
 
 [[bin]]
 name = "bh"
@@ -18,6 +18,12 @@ checkpoint = []
 sha2 = "0.10"
 
 [dependencies]
+base64 = "0.22"
+form_urlencoded = "1.2"
+ring = "0.17.14"
+rustls = {version="0.23.48",default-features=false,features=["ring","std","tls12"]}
+ureq = {version="3.6",default-features=false,features=["rustls-no-provider","rustls-webpki-roots"]}
+zeroize = "1"
 memchr = "2.8"
 cap-std = "4"
 cap-fs-ext = "4"
@@ -36,7 +42,8 @@ libc = "0.2"
 signal-hook = "0.3"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = {version="0.61",features=["Win32_System_Console"]}
+rpassword = "7"
+windows-sys = {version="0.61",features=["Win32_System_Console","Win32_Security_Cryptography","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"]}
 
 
 [profile.release]

@@ -1,4 +1,4 @@
-//! Bolt. Codex makes decisions. The harness owns state, effects and acceptance.
+//! Bolt. The selected model proposes actions. The harness owns state, effects and acceptance.
 mod agent;
 mod console;
 mod contract;
@@ -17,7 +17,7 @@ mod wire;
 use agent::Request;
 use clap::{Args, Parser, Subcommand, ValueEnum, error::ErrorKind};
 use problem::{Problem, Result, Status};
-use provider::Route;
+use provider::{Route, chatgpt};
 use runtime::{Clock, Limits};
 use serde_json::json;
 use std::{
@@ -32,8 +32,8 @@ use ui::Ui;
     name = "bh",
     version,
     about = "Bolt · coding agent with ChatGPT sign-in",
-    long_about = "Sign in with ChatGPT using bh login. Run a coding task with a sealed source selection, bounded actions and a private diff. The official Codex CLI manages authentication and model access. An existing client can use --provider session. The checkout stays untouched.",
-    after_help = "Examples\n  bh login\n  bh login status\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy"
+    long_about = "Sign in with ChatGPT using bh login. Run a coding task with a sealed source selection, bounded actions and a private diff. ChatGPT sign-in and model requests are direct. No API key or Codex CLI required. An existing client can use --provider session. The checkout stays untouched.",
+    after_help = "Examples\n  bh login\n  bh login status\n  bh models\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy\n  bh logout"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -89,13 +89,16 @@ struct Task {
     focus: Option<String>,
     #[command(flatten)]
     scope: Selection,
-    /// ChatGPT uses the official Codex CLI. Session consumes actions from stdin.
+    /// ChatGPT connects directly. Session reads actions on stdin. Codex selects the optional CLI adapter.
     #[arg(long, value_enum, default_value = "chatgpt")]
     provider: Route,
-    /// Choose a specific installed Codex executable outside the project.
+    /// Local ChatGPT profile. The default name is default.
+    #[arg(long)]
+    account: Option<String>,
+    /// Choose a trusted executable only with --provider codex.
     #[arg(long, value_name = "ABSOLUTE_PATH")]
     codex: Option<PathBuf>,
-    /// Optional explicit Codex model. Otherwise the CLI selects its account default.
+    /// ChatGPT model ID. Use bh models for choices. Default gpt-6.2-sol.
     #[arg(long, value_name = "MODEL_ID")]
     model: Option<String>,
 }
@@ -112,6 +115,7 @@ impl Task {
             from: self.scope.from,
             provider: Some(self.provider),
             codex: self.codex,
+            account: self.account,
             model: self.model,
             expected_revision: None,
             patch: None,
@@ -127,11 +131,21 @@ enum Judgment {
 }
 #[derive(Subcommand)]
 enum Command {
-    /// Sign in with ChatGPT via the official Codex CLI. No MCP setup or API key.
-    Login(provider::login::Login),
+    /// Sign in directly with ChatGPT in your browser. No API key or Codex CLI.
+    Login(chatgpt::Login),
+    /// End this Bolt session locally and revoke the renewable session at OpenAI.
+    Logout {
+        #[arg(long, default_value = "default")]
+        account: String,
+    },
+    /// Fetch the current model catalog for the selected ChatGPT account.
+    Models {
+        #[arg(long, default_value = "default")]
+        account: String,
+    },
     /// Investigate approved files and answer with versioned citations. No project execution.
     Ask(Task),
-    /// Give Codex a goal. Inspect, propose edits and use check failures as feedback.
+    /// Give Bolt a goal. Inspect, propose edits and use check failures as feedback.
     Fix(Task),
     /// Run a bounded agent session noninteractively. Use --json for a client.
     Run(Task),
@@ -183,13 +197,11 @@ enum Command {
     },
     /// Show local capabilities without contacting a model or starting a guest.
     Doctor {
-        /// Check local CLI login status and rootless guest configuration.
+        /// Check local Bolt sign-in status and rootless guest configuration.
         #[arg(long)]
         live: bool,
-        #[arg(long)]
-        codex: Option<PathBuf>,
     },
-    /// Print the Codex structured response schema.
+    /// Print the structured response schema.
     Protocol {
         #[arg(long)]
         read_only: bool,
@@ -199,7 +211,9 @@ enum Command {
 fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
     let state = cli.state.as_deref();
     match cli.command {
-        Command::Login(options) => provider::login::run(options, ui, clock),
+        Command::Login(options) => chatgpt::login(options, ui, clock),
+        Command::Logout { account } => chatgpt::logout(&account, ui, clock),
+        Command::Models { account } => chatgpt::models(&account, ui, clock),
         Command::Mcp(_) => unreachable!("MCP owns the stdio transport"),
         Command::Ask(task) => agent::run(task.request("ask"), state, clock, ui),
         Command::Fix(task) => agent::run(task.request("fix"), state, clock, ui),
@@ -220,6 +234,7 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 from: scope.from,
                 provider: None,
                 codex: None,
+                account: None,
                 model: None,
                 expected_revision,
                 patch: Some(patch),
@@ -298,13 +313,11 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
             let v = provider::schema(read_only);
             ui.answer(&serde_json::to_string_pretty(&v).unwrap(), v)
         }
-        Command::Doctor { live, codex } => {
-            let binary = provider::find_cli(codex.as_deref(), None);
-            let found = binary.is_ok();
+        Command::Doctor { live } => {
             let login = if provider::in_ci() {
                 "subscription sign-in disabled in CI"
             } else if live {
-                provider::login::diagnose(codex.as_deref(), clock)
+                chatgpt::diagnose()
             } else {
                 "not probed"
             };
@@ -320,8 +333,8 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 "not probed"
             };
             let host = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-            ui.answer(&format!("Bolt {}   ·   {host}\n  Codex CLI     {}\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  API keys      disabled\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),if found{"found"}else{"not found"},guest::PROFILE),
-                json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"codex_installed":found,"login":login,
+            ui.answer(&format!("Bolt {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  API keys      disabled\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
+                json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"chatgpt_direct":true,"codex_required":false,"login":login,
                     "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,"guest_profile":guest::PROFILE,
                     "api_key_route":false,"host_apply":false,"inference":false}))
         }
@@ -379,6 +392,10 @@ fn main() -> ExitCode {
             return ExitCode::from(if info { 0 } else { 2 });
         }
     };
+    run_cli(cli)
+}
+
+fn run_cli(cli: Cli) -> ExitCode {
     let flag = Arc::new(AtomicBool::new(false));
     if !console::install(flag.clone()) {
         if matches!(cli.command, Command::Mcp(_)) {

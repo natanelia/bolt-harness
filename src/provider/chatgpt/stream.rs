@@ -1,0 +1,528 @@
+//! Decode a single Responses SSE stream. No actions leave this module
+//! until the complete response, usage and message agree.
+use super::wire::{Client, Endpoint, USAGE, wait};
+use crate::{
+    problem::{Problem, Result, Status},
+    provider::{self, ACTION_BYTES, Action, provider_error},
+    runtime::{Clock, Metrics},
+    store::Usage,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read};
+use zeroize::Zeroizing;
+
+const TOTAL: usize = 2 * 1024 * 1024;
+const EVENT: usize = 192 * 1024;
+const COUNT: usize = 8192;
+
+fn lost() -> Problem {
+    Problem::recovery(
+        "ChatGPT request sent without a trustworthy final response. Usage may have accrued. Bolt will not retry.",
+    )
+}
+
+fn failure(code: Option<&str>, status: u16) -> Problem {
+    match code.unwrap_or("") {
+        "subscription_sharing_usage_limit_exceeded" | "rate_limit_exceeded" => provider_error(
+            &format!("ChatGPT usage limit reached. Manage usage at {USAGE}"),
+        ),
+        "subscription_sharing_user_not_eligible" => provider_error(
+            "ChatGPT plan usage is unavailable for the selected account or workspace.",
+        ),
+        "subscription_sharing_usage_unavailable" | "subscription_sharing_user_unavailable" => {
+            provider_error(
+                "ChatGPT usage or workspace information is temporarily unavailable. Try later.",
+            )
+        }
+        "subscription_sharing_unsupported_capability"
+        | "subscription_sharing_route_not_supported" => provider_error(
+            "ChatGPT plan access does not support this model or request. Run bh models.",
+        ),
+        "chatpass_v2_scope_not_authorized" | "chatpass_v2_invalid_authorization_context" => {
+            provider_error(
+                "This ChatGPT plan grant does not authorize the request. Check the selected workspace.",
+            )
+        }
+        "model_not_found" => {
+            provider_error("This model is unavailable. Choose an available model from bh models.")
+        }
+        _ => match status {
+            401 => provider_error(
+                "ChatGPT did not accept the current authorization. Sign in again with bh login --reauthorize.",
+            ),
+            403 => provider_error(
+                "ChatGPT declined this request. Check model access and workspace permissions.",
+            ),
+            429 => provider_error(&format!("ChatGPT limit reached. Manage usage at {USAGE}")),
+            500..=599 => provider_error("OpenAI is temporarily unavailable. No retry was made."),
+            _ => provider_error("OpenAI did not complete this request. No retry was made."),
+        },
+    }
+}
+
+pub(super) fn body(input: &Value, model: &str, read_only: bool) -> Result<String> {
+    let text = provider::prompt(input)?;
+    let content = text.strip_prefix(provider::POLICY).ok_or_else(lost)?.trim();
+    let policy = if read_only {
+        format!(
+            "{}\nFor independent searches, inspect 2 to 4 distinct single-line literals together with queries and include_line true. A single-literal query also requests a citation. When a unique short line supplies enough evidence, cite its citation.span directly in finish.",
+            provider::POLICY
+        )
+    } else {
+        provider::POLICY.to_owned()
+    };
+    let bytes = serde_json::to_string(&json!({
+        "model":model,"store":false,"stream":true,"instructions":policy,
+        "input":[{"role":"user","content":content}],
+        "text":{"format":{"type":"json_schema","name":"bolt_decision","strict":true,
+                         "schema":provider::direct_schema(read_only)}}
+    }))
+    .map_err(|_| Problem::blocked("Cannot encode the ChatGPT request."))?;
+    if bytes.len() > 128 * 1024 {
+        return Err(Problem::exhausted(
+            "ChatGPT request exceeds its byte budget.",
+        ));
+    }
+    Ok(bytes)
+}
+
+struct Complete {
+    text: String,
+    input: u64,
+    cached: u64,
+    output: u64,
+    refused: bool,
+}
+
+fn finish(response: &Value) -> Result<Complete> {
+    let u = &response["usage"];
+    let input = u["input_tokens"].as_u64().ok_or_else(lost)?;
+    let output = u["output_tokens"].as_u64().ok_or_else(lost)?;
+    let cached = match u["input_tokens_details"].get("cached_tokens") {
+        None => 0,
+        Some(value) => value.as_u64().ok_or_else(lost)?,
+    };
+    if input > 100_000_000
+        || output > 100_000_000
+        || cached > input
+        || u.get("total_tokens")
+            .is_some_and(|n| n.as_u64() != Some(input + output))
+        || response["status"] != "completed"
+        || !response["error"].is_null()
+    {
+        return Err(lost());
+    }
+    let mut text = None;
+    let mut refused = false;
+    for item in response["output"].as_array().ok_or_else(lost)? {
+        match item["type"].as_str() {
+            Some("reasoning") => continue,
+            Some("message")
+                if text.is_none()
+                    && item["role"] == "assistant"
+                    && item["status"] == "completed" =>
+            {
+                let [part] = item["content"].as_array().ok_or_else(lost)?.as_slice() else {
+                    return Err(lost());
+                };
+                let s = match part["type"].as_str() {
+                    Some("output_text") => part["text"].as_str().ok_or_else(lost)?,
+                    Some("refusal") => {
+                        refused = true;
+                        ""
+                    }
+                    _ => return Err(lost()),
+                };
+                if s.len() > ACTION_BYTES {
+                    return Err(lost());
+                }
+                text = Some(s.to_owned());
+            }
+            _ => return Err(lost()),
+        }
+    }
+    Ok(Complete {
+        text: text.ok_or_else(lost)?,
+        input,
+        output,
+        cached,
+        refused,
+    })
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    #[default]
+    Waiting,
+    Writing,
+    TextDone,
+    PartDone,
+    Closed,
+}
+
+struct Slot {
+    id: String,
+    done: bool,
+}
+fn event_index(event: &Value) -> Result<usize> {
+    event["output_index"]
+        .as_u64()
+        .filter(|&n| n < 32)
+        .map(|n| n as usize)
+        .ok_or_else(lost)
+}
+fn identifier(v: &Value) -> Result<&str> {
+    v.as_str()
+        .filter(|s| !s.is_empty() && s.len() <= 160)
+        .ok_or_else(lost)
+}
+
+#[derive(Default)]
+struct Decoder {
+    response: Option<String>,
+    sequence: Option<u64>,
+    text: String,
+    items: Vec<Slot>,
+    message: Option<usize>,
+    phase: Phase,
+    refused: bool,
+    done: Option<Complete>,
+    closed: bool,
+    events: usize,
+}
+
+impl Decoder {
+    fn verify_part(&self, part: &Value) -> Result<()> {
+        let (kind, key) = if self.refused {
+            ("refusal", "refusal")
+        } else {
+            ("output_text", "text")
+        };
+        if part["type"] != kind || part[key] != self.text {
+            return Err(lost());
+        }
+        Ok(())
+    }
+
+    fn item(&mut self, event: &Value, added: bool) -> Result<()> {
+        let item = &event["item"];
+        let index = event_index(event)?;
+        let id = identifier(&item["id"])?;
+        let is_message = match item["type"].as_str() {
+            Some("message") if item["role"] == "assistant" => true,
+            Some("reasoning") => false,
+            _ => return Err(lost()),
+        };
+        if added {
+            if index != self.items.len() || self.items.iter().any(|s| s.id == id) {
+                return Err(lost());
+            }
+            self.items.push(Slot {
+                id: id.into(),
+                done: false,
+            });
+            if is_message && self.message.replace(index).is_some() {
+                return Err(lost());
+            }
+        } else {
+            let slot = self.items.get_mut(index).ok_or_else(lost)?;
+            if slot.id != id || slot.done || is_message != (self.message == Some(index)) {
+                return Err(lost());
+            }
+            slot.done = true;
+            if is_message {
+                if self.phase != Phase::PartDone
+                    || item["status"] != "completed"
+                    || item["content"].as_array().is_none_or(|c| c.len() != 1)
+                {
+                    return Err(lost());
+                }
+                self.verify_part(&item["content"][0])?;
+                self.phase = Phase::Closed;
+            }
+        }
+        Ok(())
+    }
+
+    fn content(&mut self, event: &Value, kind: &str) -> Result<()> {
+        let index = event_index(event)?;
+        let slot = self.items.get(index).ok_or_else(lost)?;
+        if self.message != Some(index)
+            || event["item_id"] != slot.id
+            || event["content_index"] != 0
+            || slot.done
+        {
+            return Err(lost());
+        }
+        match (kind, self.phase) {
+            ("response.content_part.added", Phase::Waiting) => {
+                self.refused = event["part"]["type"] == "refusal";
+                self.verify_part(&event["part"])?;
+                self.phase = Phase::Writing;
+            }
+            ("response.output_text.delta" | "response.refusal.delta", Phase::Writing) => {
+                let chunk = event["delta"].as_str().ok_or_else(lost)?;
+                if self.refused != (kind == "response.refusal.delta")
+                    || self.text.len() + chunk.len() > ACTION_BYTES
+                {
+                    return Err(lost());
+                }
+                self.text.push_str(chunk);
+            }
+            ("response.output_text.done" | "response.refusal.done", Phase::Writing) => {
+                let key = if self.refused { "refusal" } else { "text" };
+                if self.refused != (kind == "response.refusal.done") || event[key] != self.text {
+                    return Err(lost());
+                }
+                self.phase = Phase::TextDone;
+            }
+            ("response.content_part.done", Phase::TextDone) => {
+                self.verify_part(&event["part"])?;
+                self.phase = Phase::PartDone;
+            }
+            _ => return Err(lost()),
+        }
+        Ok(())
+    }
+
+    fn event(&mut self, tag: &[u8], body: &[u8]) -> Result<()> {
+        self.events += 1;
+        if self.events > COUNT || self.closed {
+            return Err(lost());
+        }
+        if body == b"[DONE]" && self.done.is_some() {
+            self.closed = true;
+            return Ok(());
+        }
+        if self.done.is_some() {
+            return Err(lost());
+        }
+        let event: Value = crate::wire::parse(body).map_err(|_| lost())?;
+        let kind = event["type"].as_str().ok_or_else(lost)?;
+        if !tag.is_empty() && tag != kind.as_bytes() {
+            return Err(lost());
+        }
+        if let Some(n) = event.get("sequence_number") {
+            let number = n.as_u64().ok_or_else(lost)?;
+            if self
+                .sequence
+                .is_some_and(|prev| prev.checked_add(1) != Some(number))
+                || (self.sequence.is_none() && (self.events != 1 || number > 1))
+            {
+                return Err(lost());
+            }
+            self.sequence = Some(number);
+        } else if self.sequence.is_some() {
+            return Err(lost());
+        }
+        if kind == "error" {
+            return Err(failure(
+                event["code"]
+                    .as_str()
+                    .or_else(|| event["error"]["code"].as_str()),
+                0,
+            ));
+        }
+        if let Some(r) = event.get("response") {
+            let id = identifier(&r["id"])?;
+            if kind == "response.created" && self.events == 1 {
+                self.response = Some(id.to_owned())
+            }
+            if self.response.as_deref() != Some(id) {
+                return Err(lost());
+            }
+        }
+        if self.response.is_none() {
+            return Err(lost());
+        }
+        match kind {
+            "response.created" if self.events == 1 => {}
+            "response.in_progress" if event["response"]["status"] == "in_progress" => {}
+            "response.reasoning_text.delta"
+            | "response.reasoning_text.done"
+            | "response.reasoning_summary_part.added"
+            | "response.reasoning_summary_part.done"
+            | "response.reasoning_summary_text.delta"
+            | "response.reasoning_summary_text.done" => {
+                let index = event_index(&event)?;
+                let slot = self.items.get(index).ok_or_else(lost)?;
+                if slot.done || self.message == Some(index) || event["item_id"] != slot.id {
+                    return Err(lost());
+                }
+            }
+            "response.output_item.added" | "response.output_item.done" => {
+                self.item(&event, kind == "response.output_item.added")?;
+            }
+            "response.content_part.added"
+            | "response.content_part.done"
+            | "response.refusal.delta"
+            | "response.refusal.done"
+            | "response.output_text.delta"
+            | "response.output_text.done" => self.content(&event, kind)?,
+            "response.failed" if event["response"]["status"] == "failed" => {
+                return Err(failure(event["response"]["error"]["code"].as_str(), 0));
+            }
+            "response.incomplete" if event["response"]["status"] == "incomplete" => {
+                return Err(provider_error(
+                    "ChatGPT reported an incomplete decision. No action was used.",
+                ));
+            }
+            "response.completed" => {
+                let response = &event["response"];
+                let output = response["output"].as_array().ok_or_else(lost)?;
+                if self.phase != Phase::Closed || output.len() != self.items.len() {
+                    return Err(lost());
+                }
+                for (index, (slot, item)) in self.items.iter().zip(output).enumerate() {
+                    if !slot.done
+                        || item["id"] != slot.id
+                        || (self.message == Some(index)) != (item["type"] == "message")
+                    {
+                        return Err(lost());
+                    }
+                    if self.message == Some(index) {
+                        self.verify_part(&item["content"][0])?;
+                    }
+                }
+                let complete = finish(response)?;
+                if self.refused != complete.refused || (!self.refused && self.text != complete.text)
+                {
+                    return Err(lost());
+                }
+                self.done = Some(complete);
+            }
+            _ => return Err(lost()),
+        }
+        Ok(())
+    }
+}
+
+fn read(stream: impl Read, clock: &Clock, metrics: &mut Metrics, start: u64) -> Result<Complete> {
+    let mut reader = BufReader::with_capacity(16 * 1024, stream);
+    let mut line = Vec::with_capacity(2048);
+    let mut data = Vec::new();
+    let mut tag = Vec::new();
+    let mut state = Decoder::default();
+    loop {
+        clock.guard()?;
+        line.clear();
+        let n = Read::by_ref(&mut reader)
+            .take((EVENT + 1) as u64)
+            .read_until(b'\n', &mut line)
+            .map_err(|_| lost())?;
+        if n == 0 {
+            break;
+        }
+        metrics
+            .first_byte_us
+            .get_or_insert_with(|| clock.elapsed().saturating_sub(start));
+        metrics.bytes_out += n as u64;
+        if n > EVENT || metrics.bytes_out > TOTAL as u64 || line.last() != Some(&b'\n') {
+            return Err(lost());
+        }
+        line.pop();
+        if line.last() == Some(&b'\r') {
+            line.pop();
+        }
+        if line.is_empty() {
+            if !data.is_empty() {
+                state.event(&tag, &data)?;
+            }
+            data.clear();
+            tag.clear();
+        } else if !line.starts_with(b":") {
+            let Some(i) = memchr::memchr(b':', &line) else {
+                return Err(lost());
+            };
+            let value = line[i + 1..].strip_prefix(b" ").unwrap_or(&line[i + 1..]);
+            match &line[..i] {
+                b"data" => {
+                    if data.len() + value.len() + 1 > EVENT {
+                        return Err(lost());
+                    }
+                    if !data.is_empty() {
+                        data.push(b'\n')
+                    }
+                    data.extend_from_slice(value);
+                }
+                b"event" if tag.is_empty() && value.len() <= 128 => tag.extend_from_slice(value),
+                b"id" | b"retry" => {}
+                _ => return Err(lost()),
+            }
+        }
+    }
+    if !data.is_empty() || !tag.is_empty() {
+        return Err(lost());
+    }
+    state.done.ok_or_else(lost)
+}
+
+pub(super) fn decide(
+    http: &Client,
+    body: String,
+    access: Zeroizing<String>,
+    clock: &Clock,
+    metrics: &mut Metrics,
+    usage: &mut Usage,
+    lock: &super::vault::Locked<'_>,
+) -> Result<String> {
+    let client = http.clone();
+    let start = clock.elapsed();
+    usage.chatgpt_requests += 1;
+    metrics.bytes_in = body.len() as u64;
+    let (result, observed, disconnected) = wait(clock, 150, move |clock| {
+        let mut m = Metrics::default();
+        let reply = client
+            .request(Endpoint::Responses, &body, Some(&access))
+            .map_err(|_| lost())?;
+        if reply.status != 200 {
+            let status = reply.status;
+            let bytes = reply.data(32 * 1024).unwrap_or_default();
+            let invalid = super::identity::disconnected(status, &bytes);
+            let v: Value = crate::wire::parse(&bytes).unwrap_or_default();
+            m.bytes_out = bytes.len() as u64;
+            return Ok((
+                Err(failure(v["error"]["code"].as_str(), status)),
+                m,
+                invalid,
+            ));
+        }
+        if !reply.stream {
+            return Err(lost());
+        }
+        let decoded = read(reply.body.into_reader(), clock, &mut m, start);
+        Ok((decoded, m, false))
+    })
+    .map_err(|_| lost())?;
+    metrics.first_byte_us = observed.first_byte_us;
+    metrics.bytes_out = observed.bytes_out;
+    if disconnected {
+        return Err(lock.disconnected()?);
+    }
+    let done = result.map_err(|e| {
+        if e.status == Status::Provider {
+            e
+        } else {
+            lost()
+        }
+    })?;
+    usage.input_tokens += done.input;
+    usage.cached_input_tokens += done.cached;
+    usage.output_tokens += done.output;
+    usage.reported_turns += 1;
+    if done.refused {
+        return Err(provider_error("ChatGPT declined the request."));
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Envelope {
+        action: Action,
+    }
+    let envelope: Envelope = crate::wire::parse(done.text.as_bytes()).map_err(|_| {
+        Problem::partial(
+            "The ChatGPT decision did not match the action schema. Return exactly one action.",
+        )
+    })?;
+    serde_json::to_string(&envelope.action).map_err(|_| lost())
+}

@@ -603,11 +603,18 @@ impl Ui {
             if r.usage.guest_attempts == 1 { "" } else { "s" }
         ));
         if r.provider != "none" {
-            msg.push_str(if r.provider == "session" {
-                "\n  Account   current client · usage unavailable to Bolt"
-            } else {
-                "\n  Account   Codex via ChatGPT · actual billing unknown"
-            });
+            match &r.chatgpt {
+                Some(plan) => msg.push_str(&format!(
+                    "\n  Account   ChatGPT · {} · {} · {} request(s) · actual billing unknown",
+                    printable(&plan.profile),
+                    printable(&plan.model),
+                    r.usage.chatgpt_requests
+                )),
+                None if r.provider == "session" => {
+                    msg.push_str("\n  Account   current client · usage unavailable to Bolt")
+                }
+                None => msg.push_str("\n  Account   Codex via ChatGPT · actual billing unknown"),
+            }
             if r.usage.reported_turns > 0 {
                 msg.push_str(&format!(
                     " · {} input / {} output tokens",

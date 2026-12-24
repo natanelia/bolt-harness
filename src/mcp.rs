@@ -108,6 +108,7 @@ impl Worker {
             scope: selection,
             provider: Route::Session,
             codex: None,
+            account: None,
             model: None,
         };
         let handle = thread::Builder::new()

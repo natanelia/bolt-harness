@@ -1,6 +1,7 @@
 //! The model supplies one proposal at a time. No model owns the checkout,
 //! command dispatcher, guest credentials, checker, approval or task verdict.
-pub mod login;
+pub mod chatgpt;
+mod legacy;
 use crate::{
     edit::Edit,
     problem::{Problem, Result, Status, digest},
@@ -28,13 +29,15 @@ pub const NAME: &str = "codex";
 #[derive(Copy, Clone, Debug, clap::ValueEnum, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Route {
-    #[value(name = "chatgpt", alias = "codex")]
+    #[value(name = "chatgpt")]
+    ChatGpt,
     Codex,
     Session,
 }
 impl Route {
     pub fn name(self) -> &'static str {
         match self {
+            Self::ChatGpt => "chatgpt",
             Self::Codex => NAME,
             Self::Session => "session",
         }
@@ -163,6 +166,21 @@ pub fn schema(read_only: bool) -> Value {
     action_schema(read_only, false)
 }
 
+// Native requests use strict Structured Outputs. One inspect can answer
+// several independent questions without additional remote round trips.
+pub fn direct_schema(read_only: bool) -> Value {
+    let mut schema = schema(read_only);
+    if read_only {
+        schema["properties"]["action"]["anyOf"]
+            .as_array_mut()
+            .unwrap()
+            .push(object(json!({"op":{"type":"string","enum":["inspect"]},
+                "queries":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":4},
+                "include_line":{"type":"boolean"}})));
+    }
+    schema
+}
+
 pub fn session_schema(read_only: bool) -> Value {
     action_schema(read_only, true)
 }
@@ -218,7 +236,7 @@ pub fn prompt(input: &Value) -> Result<String> {
         return Err(Problem::exhausted("Current model context exceeds 64 KiB."));
     }
     // All untrusted fields are already scanned individually. Scan the full
-    // serialized projection again before dispatching a Codex request.
+    // serialized projection again before dispatching a provider request.
     source::safe_text(&text)?;
     Ok(text)
 }
@@ -270,7 +288,7 @@ pub fn find_cli(selected: Option<&Path>, root: Option<&Path>) -> Result<PathBuf>
         .next()
         .ok_or_else(|| {
             provider_error(
-                "Codex CLI unavailable. Install the official CLI, then run bh login. For an attached client use --provider session.",
+                "The explicit Codex CLI adapter is unavailable. For direct ChatGPT access run bh login and omit --provider codex.",
             )
         })
 }
@@ -476,7 +494,7 @@ fn outside_project(root: Option<&Path>, path: &Path) -> Result<()> {
     let Some(root) = root else { return Ok(()) };
     let problem = || {
         Problem::blocked(
-            "Select trusted Codex home, temporary and executable locations outside the project.",
+            "Select trusted credential, temporary and executable locations outside the project.",
         )
     };
     if !path.is_absolute()
@@ -563,7 +581,7 @@ impl Codex {
             return Err(Problem::blocked("Unsupported Codex model ID."));
         }
         let (directory, version) = stage(&binary, root, clock)?;
-        login::probe(&binary, directory.path(), clock)?.require_chatgpt()?;
+        legacy::probe(&binary, directory.path(), clock)?.require_chatgpt()?;
         let location = directory.path().join("action.schema.json");
         fs::write(&location, serde_json::to_vec(&schema(read_only)).unwrap())
             .map_err(|e| Problem::io("Cannot stage Codex schema", e))?;
@@ -577,7 +595,7 @@ impl Codex {
     }
 
     pub fn check_login(&self, clock: &Clock) -> Result<()> {
-        login::probe(&self.binary, self.directory.path(), clock)?.require_chatgpt()
+        legacy::probe(&self.binary, self.directory.path(), clock)?.require_chatgpt()
     }
 
     pub fn decide(

@@ -19,7 +19,14 @@ const INPUTS: &[&str] = &[
     "src/mcp.rs",
     "src/problem.rs",
     "src/provider.rs",
-    "src/provider/login.rs",
+    "src/provider/chatgpt.rs",
+    "src/provider/chatgpt/browser.rs",
+    "src/provider/chatgpt/identity.rs",
+    "src/provider/chatgpt/key.rs",
+    "src/provider/chatgpt/stream.rs",
+    "src/provider/chatgpt/vault.rs",
+    "src/provider/chatgpt/wire.rs",
+    "src/provider/legacy.rs",
     "src/runtime.rs",
     "src/sink.rs",
     "src/source.rs",
@@ -31,7 +38,34 @@ const INPUTS: &[&str] = &[
     "src/wire.rs",
 ];
 
+// Zig ships libSystem for SDK-free macOS cross builds. Describe just
+// the three public Keychain imports we use. At runtime the system Security
+// framework supplies them. Native builds use the installed SDK.
+fn keychain_imports() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") || cfg!(target_os = "macos") {
+        return;
+    }
+    println!("cargo::rerun-if-env-changed=SDKROOT");
+    if std::env::var_os("SDKROOT").is_some() {
+        return;
+    }
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let framework = out.join("Security.framework");
+    std::fs::create_dir_all(&framework).unwrap();
+    std::fs::write(framework.join("Security.tbd"), r#"--- !tapi-tbd
+tbd-version: 4
+targets: [ x86_64-macos, arm64-macos ]
+install-name: '/System/Library/Frameworks/Security.framework/Versions/A/Security'
+exports:
+  - targets: [ x86_64-macos, arm64-macos ]
+    symbols: [ _SecKeychainAddGenericPassword, _SecKeychainFindGenericPassword, _SecKeychainItemFreeContent ]
+...
+"#).unwrap();
+    println!("cargo::rustc-link-search=framework={}", out.display());
+}
+
 fn main() {
+    keychain_imports();
     let mut root = Sha256::new();
     let mut part = |bytes: &[u8]| {
         root.update((bytes.len() as u64).to_le_bytes());

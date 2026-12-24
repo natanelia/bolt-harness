@@ -47,7 +47,7 @@ pub fn default_root() -> Result<PathBuf> {
         .join("bolt-harness"))
 }
 
-fn sync_dir(dir: &Dir) -> Result<()> {
+pub(crate) fn sync_dir(dir: &Dir) -> Result<()> {
     #[cfg(unix)]
     {
         // cap-std may use an O_PATH descriptor. Reopen '.' for directory sync.
@@ -119,7 +119,7 @@ fn fresh(path: &Path, source: Option<&Path>) -> Result<Dir> {
     create_directory(&parent, name)
 }
 
-fn create_file(dir: &Dir, name: &str, readback: bool) -> Result<File> {
+pub(crate) fn create_file(dir: &Dir, name: &str, readback: bool) -> Result<File> {
     if !component_ok(name) {
         return Err(Problem::blocked("Invalid storage file name."));
     }
@@ -255,6 +255,10 @@ pub struct Store {
     dir: Dir,
 }
 impl Store {
+    pub(crate) fn into_dir(self) -> Dir {
+        self.dir
+    }
+
     pub fn open(location: Option<&Path>, source: Option<&Path>, create: bool) -> Result<Self> {
         let path = match location {
             Some(path) => path.to_path_buf(),
@@ -486,6 +490,8 @@ impl Store {
 pub struct Usage {
     pub decisions: u8,
     pub codex_invocations: u8,
+    #[serde(default)]
+    pub chatgpt_requests: u8,
     pub reported_turns: u8,
     pub input_tokens: u64,
     pub cached_input_tokens: u64,
@@ -508,6 +514,14 @@ pub struct Parent {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ChatGptPlan {
+    // The user-selected local alias and requested model. No account
+    // identifier, access credentials or inference response are persisted.
+    pub profile: String,
+    pub model: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Receipt {
     pub task: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -515,6 +529,8 @@ pub struct Receipt {
     pub goal_digest: String,
     pub intent: String,
     pub provider: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chatgpt: Option<ChatGptPlan>,
     pub checker: String,
     pub scope: std::sync::Arc<Scope>,
     pub frozen: Option<Frozen>,
@@ -549,6 +565,7 @@ impl Receipt {
             && self.usage.checks == 0
             && self.usage.guest_attempts == 0
             && self.usage.codex_invocations == 0
+            && self.usage.chatgpt_requests == 0
             && self.usage.api_key_calls == 0
     }
     fn binding(&self) -> String {
@@ -566,6 +583,10 @@ impl Receipt {
                 self.started_ms,
             ),
         );
+        let base = match &self.chatgpt {
+            Some(plan) => hash_json("bolt.chatgpt.plan/1", &(&base, plan)),
+            None => base,
+        };
         match &self.parent {
             Some(origin) => hash_json("bolt.fork/1", &(&base, origin)),
             None => base,
@@ -721,6 +742,7 @@ impl Receipt {
             && self.checker == contract::checker_id();
         let billing = match self.provider.as_str() {
             "none" => "No provider.",
+            "chatgpt" => crate::provider::chatgpt::BILLING,
             "codex" => {
                 "ChatGPT login required. CLI reports usage separately. Account charges and remaining quota unknown."
             }
@@ -728,7 +750,7 @@ impl Receipt {
                 "Client controls the account. Client inference, tokens and billing are unobserved by Bolt."
             }
         };
-        json!({"schema":"bolt.receipt/1","task":self.task,"parent":self.parent,"intent":self.intent,"provider":self.provider,
+        let mut result = json!({"schema":"bolt.receipt/1","task":self.task,"parent":self.parent,"intent":self.intent,"provider":self.provider,
             "policy":contract::POLICY,"checker":self.checker,"contract":self.frozen.as_ref().map(|f|&f.id),
             "scope":self.scope.paths(),"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
             "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
@@ -740,7 +762,11 @@ impl Receipt {
             "guest_profile":known_guest.then_some(crate::guest::PROFILE),
             "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
             "answer":self.answer,"references":self.refs,
-            "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")})
+            "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if let Some(plan) = &self.chatgpt {
+            result["chatgpt"] = json!(plan);
+        }
+        result
     }
 }
 
@@ -921,6 +947,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
     let mut revisions = std::collections::BTreeSet::new();
     let mut guest_attempts = std::collections::BTreeSet::new();
     let mut codex_attempts = 0usize;
+    let mut chatgpt_attempts = 0usize;
     let mut edits = 0;
     let mut first_revision = None;
     while !data.is_empty() && seq < 192 {
@@ -966,13 +993,15 @@ fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
                 && prepared.is_none()
                 && valid_hex(&request, 64)
                 && valid_hex(&effect, 32)
-                && matches!(operation.as_str(), "codex" | "guest")
+                && matches!(operation.as_str(), "codex" | "chatgpt" | "guest")
                 && effects.insert(effect.clone()) =>
             {
                 if operation == "guest" {
                     if !guest_attempts.insert(revision) {
                         return Err(damaged());
                     }
+                } else if operation == "chatgpt" {
+                    chatgpt_attempts += 1;
                 } else {
                     codex_attempts += 1;
                 }
@@ -1017,7 +1046,14 @@ fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
                     && (pending.is_none() || r.status == Status::Unresolved)
                     && guest_attempts.len() == usize::from(r.usage.guest_attempts)
                     && codex_attempts == usize::from(r.usage.codex_invocations)
-                    && r.usage.reported_turns <= r.usage.codex_invocations
+                    && chatgpt_attempts == usize::from(r.usage.chatgpt_requests)
+                    && (r.provider == "chatgpt" || chatgpt_attempts == 0)
+                    && r.chatgpt.as_ref().is_none_or(|plan| {
+                        r.provider == "chatgpt"
+                            && crate::provider::chatgpt::validate(&plan.profile, &plan.model)
+                                .is_ok()
+                    })
+                    && usize::from(r.usage.reported_turns) <= codex_attempts + chatgpt_attempts
                     && checked.len() <= usize::from(r.usage.checks)
                     && (r.provider == "codex" || codex_attempts == 0)
                     && r.task == task

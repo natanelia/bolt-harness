@@ -31,6 +31,8 @@ fn client(repo: &Repo, name: &str, ask: bool) -> (Command, PathBuf) {
         "src/view.ts",
         "--model",
         "test-coding",
+        "--provider",
+        "codex",
         "--codex",
     ])
     .arg(&path)
@@ -198,56 +200,67 @@ fn a_focused_approved_file_can_be_fixed_in_one_synthetic_turn() {
     }
 }
 
+fn direct(repo: &Repo) -> Command {
+    let mut cmd = repo.command();
+    clear_ci(&mut cmd);
+    cmd.env("HOME", repo.outside("private-home"))
+        .env("PATH", repo.outside("bin"))
+        .env("CODEX_HOME", repo.work.join(".codex"))
+        .env("OPENAI_API_KEY", "withheld-demo")
+        .env("CODEX_API_KEY", "withheld-demo")
+        .env("OPENAI_BASE_URL", "http://127.0.0.1:1");
+    cmd
+}
+
 #[test]
-fn chatgpt_is_the_default_and_the_old_codex_spelling_still_works() {
-    for provider in ["chatgpt", "codex"] {
+fn chatgpt_is_direct_by_default_without_codex_cli_mcp_or_api_keys() {
+    for explicit in [true, false] {
         let repo = Repo::new();
-        let (mut cmd, log) = client(&repo, "focused", false);
-        cmd.args([
-            "--provider",
-            provider,
-            "--focus",
-            "src/view.ts",
-            "--max-decisions",
-            "1",
-        ]);
+        let mut cmd = direct(&repo);
+        cmd.args(["ask", "Find the label", "--read", "src/view.ts"]);
+        if explicit {
+            cmd.args(["--provider", "chatgpt"]);
+        }
         let r = execute(cmd, &[]);
-        r.expect("verified", 0);
-        assert_eq!(fs::read_to_string(log).unwrap(), "r0\n");
-        assert_eq!(r.receipt()["provider"], "codex");
-        assert_eq!(r.receipt()["usage"]["api_key_calls"], 0);
+        r.expect("provider", 4);
+        assert!(r.text.contains("bh login"));
+        assert!(!r.text.contains("withheld-demo"));
+        assert_eq!(r.receipt()["provider"], "chatgpt");
+        for key in [
+            "codex_invocations",
+            "api_key_calls",
+            "decisions",
+            "chatgpt_requests",
+        ] {
+            assert_eq!(r.receipt()["usage"][key], 0);
+        }
+        assert!(!repo.work.join(".codex").exists());
+        assert_eq!(repo.source(), SRC);
     }
 }
 
 #[test]
-fn sign_in_status_is_local_and_never_discards_a_different_login() {
-    for (name, status, code, login) in [
-        ("wrong-login", "provider", 4, "other"),
-        ("eligible", "answered", 0, "chatgpt"),
-    ] {
-        let repo = Repo::new();
-        let (_, audit) = client(&repo, name, false);
-        let mut command = repo.command();
-        clear_ci(&mut command);
-        command
-            .args(["login", "status", "--codex"])
-            .arg(repo.outside(name));
-        let r = execute(command, &[]);
-        r.expect(status, code);
-        let result = &r.last()["result"];
-        assert_eq!(result["login"], login);
-        assert_eq!(result["credential_owner"], "codex");
-        assert_eq!(result["entitlement"], "unknown");
-        assert_eq!(result["inference"], false);
-        assert_eq!(result["mcp"], false);
-        assert!(!repo.state.exists() && !audit.exists());
+fn sign_in_status_is_local_and_never_contacts_a_cli() {
+    let repo = Repo::new();
+    let mut cmd = direct(&repo);
+    cmd.args(["login", "status"]);
+    let r = execute(cmd, &[]);
+    r.expect("provider", 4);
+    let result = &r.last()["result"];
+    assert_eq!(result["login"], "signed_out");
+    assert_eq!(result["credential_owner"], "bolt");
+    for k in ["inference", "codex_cli", "api_key_route", "mcp"] {
+        assert_eq!(result[k], false);
     }
+    assert!(!repo.state.exists() && !repo.outside("private-home").exists());
 }
 
 #[test]
 fn login_never_runs_with_redirected_output_or_in_ci() {
     for args in [
         &["login"][..],
+        &["login", "--no-browser"],
+        &["login", "--passphrase"],
         &["login", "--device-auth"],
         &["login", "--device-auth", "status"],
         &["login", "--with-api-key"],
@@ -278,7 +291,15 @@ fn missing_login_stops_new_standalone_repairs_before_guest_setup() {
         return;
     }
     let repo = Repo::new();
-    let (cmd, audit) = client(&repo, "wrong-login", false);
+    let mut cmd = direct(&repo);
+    cmd.args([
+        "fix",
+        "Fix the price",
+        "--file",
+        "src/view.ts",
+        "--contract",
+        "cases.json",
+    ]);
     repo.write(
         "cases.json",
         serde_json::json!({"kind":"function","entry":"src/view.ts","function":"price",
@@ -298,47 +319,45 @@ fn missing_login_stops_new_standalone_repairs_before_guest_setup() {
             .unwrap()
             .is_empty()
     );
-    assert!(!audit.exists());
+    assert_eq!(usage["chatgpt_requests"], 0);
     assert_eq!(repo.source(), SRC);
 }
 
 #[test]
-fn login_excludes_the_checkout_and_only_accepts_explicit_user_installs_from_home() {
+fn direct_login_rejects_project_storage_and_untrusted_account_names() {
     let repo = Repo::new();
-    let bin = repo.work.join("bin");
-    let path = bin.join("codex");
-    repo.write("bin/codex", include_bytes!("fixtures/codex_cli.py"));
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
-    for home in [false, true] {
-        for explicit in [false, true] {
-            let mut cmd = repo.command();
-            clear_ci(&mut cmd);
-            cmd.args(["login", "status"]).env("PATH", &bin).env(
-                "HOME",
-                if home {
-                    &repo.work
-                } else {
-                    repo.work.parent().unwrap()
-                },
-            );
-            if explicit {
-                cmd.arg("--codex").arg(&path);
-            }
-            let run = execute(cmd, &[]);
-            match (home, explicit) {
-                (true, true) => run.expect("answered", 0),
-                (false, true) => run.expect("blocked", 2),
-                _ => run.expect("provider", 4),
-            }
-            assert!(!repo.state.exists());
-        }
-    }
-    let (_, _) = client(&repo, "eligible", true);
-    let mut cmd = repo.command();
-    clear_ci(&mut cmd);
-    cmd.args(["login", "status", "--codex"])
-        .arg(repo.outside("eligible"))
-        .env("CODEX_HOME", repo.work.join(".codex"));
+    let mut cmd = direct(&repo);
+    cmd.args(["ask", "Locate the label", "--read", "src/view.ts"])
+        .env("HOME", &repo.work);
     execute(cmd, &[]).expect("blocked", 2);
-    assert!(!repo.work.join(".codex").exists());
+    assert!(!repo.work.join(".bolt-auth").exists());
+    for name in [
+        "../escape",
+        "/tmp",
+        "x.y",
+        "work space",
+        "",
+        "Personal",
+        "a/../b",
+    ] {
+        let mut cmd = direct(&repo);
+        cmd.args(["login", "status", "--account", name]);
+        execute(cmd, &[]).expect("blocked", 2);
+    }
+}
+
+#[test]
+fn direct_provider_never_starts_a_configured_cli() {
+    let repo = Repo::new();
+    let mut cmd = direct(&repo);
+    cmd.args([
+        "ask",
+        "Locate the label",
+        "--read",
+        "src/view.ts",
+        "--codex",
+    ])
+    .arg(repo.outside("other"));
+    execute(cmd, &[]).expect("blocked", 2);
+    assert!(!repo.state.exists());
 }

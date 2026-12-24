@@ -79,7 +79,8 @@ def notices(zig):
 
 def pe_imports(data, offset):
     """Read imported DLL names without loading a Windows executable."""
-    allowed = {"ntdll.dll", "kernel32.dll", "bcryptprimitives.dll", "ws2_32.dll", "userenv.dll"}
+    allowed = {"ntdll.dll", "kernel32.dll", "bcryptprimitives.dll", "ws2_32.dll", "userenv.dll",
+               "advapi32.dll", "bcrypt.dll", "crypt32.dll", "shell32.dll"}
     count, = struct.unpack_from("<H", data, offset+6)
     width, = struct.unpack_from("<H", data, offset+20)
     require(struct.unpack_from("<H", data, offset+24)[0] == 0x20B, "Expect PE32+")
@@ -120,7 +121,9 @@ def macho_profile(data, arm):
         if tag in (0xC, 0xE, 0x80000018):
             name, = struct.unpack_from("<I", data, pos+8)
             path = data[pos+name:pos+size].split(b"\0", 1)[0].decode("ascii")
-            require(path.startswith("/usr/lib/") and ".." not in path, "Unexpected Apple library")
+            require((path.startswith("/usr/lib/") and ".." not in path) or path ==
+                    "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+                    "Unexpected Apple library")
             if tag == 0xE:
                 loader = path
             else:
