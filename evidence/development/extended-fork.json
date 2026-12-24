@@ -1,0 +1,194 @@
+{
+  "tla-ts": {
+    "models": {
+      "ExtendedFork": {
+        "config": "3fa46230b2a7597aa75e3fb2cc32547e0e138e717c7e7201954e537d4a2c002e",
+        "counterexamples": {
+          "base": {
+            "steps": 6,
+            "violated": "Reproduced"
+          },
+          "changed_profile": {
+            "steps": 2,
+            "violated": "Selected"
+          },
+          "failed": {
+            "steps": 8,
+            "violated": "Specific"
+          },
+          "late": {
+            "steps": 8,
+            "violated": "Durable"
+          },
+          "lost_seed": {
+            "steps": 6,
+            "violated": "Recovery"
+          },
+          "no_sync": {
+            "steps": 8,
+            "violated": "Durable"
+          },
+          "old_revision": {
+            "steps": 8,
+            "violated": "Specific"
+          },
+          "overspend": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "parent_write": {
+            "steps": 6,
+            "violated": "Private"
+          },
+          "resume": {
+            "steps": 2,
+            "violated": "Selected"
+          },
+          "revoked": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "seed": {
+            "steps": 6,
+            "violated": "Reproduced"
+          },
+          "weaken": {
+            "steps": 2,
+            "violated": "Selected"
+          }
+        },
+        "depth": 8,
+        "generated": 57,
+        "model": "8c5cdba3aaf10efbc8a32cb0183a3da29f48917fc06c890cf419f46a287d0266",
+        "states": 31,
+        "witnesses": {
+          "ChangedSeed": {
+            "steps": 4,
+            "violated": "UnreachableChangedSeed"
+          },
+          "LostGrant": {
+            "steps": 8,
+            "violated": "UnreachableLostGrant"
+          },
+          "LostSync": {
+            "steps": 8,
+            "violated": "UnreachableLostSync"
+          },
+          "NewPatch": {
+            "steps": 8,
+            "violated": "UnreachableNewPatch"
+          },
+          "NoCredit": {
+            "steps": 5,
+            "violated": "UnreachableNoCredit"
+          },
+          "Unchanged": {
+            "steps": 8,
+            "violated": "UnreachableUnchanged"
+          },
+          "WrongRevision": {
+            "steps": 7,
+            "violated": "UnreachableWrongRevision"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "ExtendedFork": {
+        "config": "3fa46230b2a7597aa75e3fb2cc32547e0e138e717c7e7201954e537d4a2c002e",
+        "counterexamples": {
+          "base": {
+            "steps": 6,
+            "violated": "Reproduced"
+          },
+          "changed_profile": {
+            "steps": 2,
+            "violated": "Selected"
+          },
+          "failed": {
+            "steps": 8,
+            "violated": "Specific"
+          },
+          "late": {
+            "steps": 8,
+            "violated": "Durable"
+          },
+          "lost_seed": {
+            "steps": 6,
+            "violated": "Recovery"
+          },
+          "no_sync": {
+            "steps": 8,
+            "violated": "Durable"
+          },
+          "old_revision": {
+            "steps": 8,
+            "violated": "Specific"
+          },
+          "overspend": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "parent_write": {
+            "steps": 6,
+            "violated": "Private"
+          },
+          "resume": {
+            "steps": 2,
+            "violated": "Selected"
+          },
+          "revoked": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "seed": {
+            "steps": 6,
+            "violated": "Reproduced"
+          },
+          "weaken": {
+            "steps": 2,
+            "violated": "Selected"
+          }
+        },
+        "depth": 8,
+        "generated": 57,
+        "model": "8c5cdba3aaf10efbc8a32cb0183a3da29f48917fc06c890cf419f46a287d0266",
+        "states": 31,
+        "witnesses": {
+          "ChangedSeed": {
+            "steps": 4,
+            "violated": "UnreachableChangedSeed"
+          },
+          "LostGrant": {
+            "steps": 8,
+            "violated": "UnreachableLostGrant"
+          },
+          "LostSync": {
+            "steps": 8,
+            "violated": "UnreachableLostSync"
+          },
+          "NewPatch": {
+            "steps": 8,
+            "violated": "UnreachableNewPatch"
+          },
+          "NoCredit": {
+            "steps": 5,
+            "violated": "UnreachableNoCredit"
+          },
+          "Unchanged": {
+            "steps": 8,
+            "violated": "UnreachableUnchanged"
+          },
+          "WrongRevision": {
+            "steps": 7,
+            "violated": "UnreachableWrongRevision"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

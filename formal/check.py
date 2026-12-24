@@ -26,11 +26,27 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "Guidance": (447, 273, 10), "Cleanup": (142, 79, 8),
             "Inverse": (145, 82, 12), "Session": (175, 83, 7),
             "ScanBinding": (341, 180, 5), "SharedPool": (3612, 1092, 10),
-            "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9)}
+            "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9),
+            "ExtendedFork": (57, 31, 8)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "ExtendedFork": {
+        "resume": (r"IF explicit /\ kept", "IF kept", "Selected"),
+        "weaken": (r"kept /\ exact THEN", "exact THEN", "Selected"),
+        "changed_profile": (r"kept /\ exact THEN", "kept THEN", "Selected"),
+        "base": ("IF reproduced THEN", "IF TRUE THEN", "Reproduced"),
+        "seed": ("IF matches THEN", "IF TRUE THEN", "Reproduced"),
+        "revoked": (r"IF grant /\ budget", "IF budget", "Authorized"),
+        "overspend": (r"IF grant /\ budget", "IF grant", "Authorized"),
+        "lost_seed": ("!.saved = change", "!.saved = FALSE", "Recovery"),
+        "old_revision": (r"IF specific /\ complete", "IF complete", "Specific"),
+        "failed": (r"IF specific /\ complete", "IF specific", "Specific"),
+        "parent_write": ("!.changed = change", "!.changed = change, !.original = 2", "Private"),
+        "no_sync": (r"!.published = sync /\ now", "!.published = now", "Durable"),
+        "late": (r"!.published = sync /\ now", "!.published = sync", "Durable"),
+    },
     "Regrade": {
         "pending": ("IF allowed THEN", "IF TRUE THEN", "Eligible"),
         "unstable": ("IF same THEN", "IF TRUE THEN", "Identity"),
@@ -293,6 +309,15 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "ExtendedFork": {
+        "NewPatch": r'f.published /\ f.changed /\ f.saved',
+        "Unchanged": r'f.published /\ ~f.changed',
+        "WrongRevision": r'f.pc = "done" /\ f.pass /\ ~f.checked /\ ~f.published',
+        "ChangedSeed": r'f.pc = "done" /\ f.baseline /\ ~f.seed /\ ~f.sent',
+        "NoCredit": r'f.pc = "done" /\ f.fresh /\ ~f.funded /\ ~f.sent',
+        "LostGrant": r'f.pc = "done" /\ f.recorded /\ ~f.current /\ ~f.published',
+        "LostSync": r'f.pc = "done" /\ f.current /\ ~f.recorded /\ ~f.published',
+    },
     "Regrade": {
         "FreshDelivery": r'r.ok /\ r.pc = "done"',
         "Drift": r'r.pc = "done" /\ r.base /\ ~r.oldSeen /\ r.full /\ ~r.ok',
