@@ -29,6 +29,11 @@ check_result() {
   fi
 }
 bh --version
+bh login --help > login-help.txt
+grep -q -- '--device-auth' login-help.txt
+if bh --json login > denied.jsonl; then exit 1; else test "$?" = 2; fi
+check_result blocked denied.jsonl
+echo 'ChatGPT sign-in help and noninteractive denial passed'
 bh doctor
 bh --state state --json ask 'Find the label' --provider session --base checkout --context src < inspect > ask.jsonl || { tail -c 650 ask.jsonl; exit 1; }
 check_result answered ask.jsonl

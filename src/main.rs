@@ -31,9 +31,9 @@ use ui::Ui;
 #[command(
     name = "bh",
     version,
-    about = "Bolt · agentic coding harness for Codex",
-    long_about = "Run a coding task through Codex with a sealed source selection, bounded actions and a private diff. Choose --provider session to connect your current coding client over JSON Lines. The checkout stays untouched.",
-    after_help = "Examples\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy"
+    about = "Bolt · coding agent with ChatGPT sign-in",
+    long_about = "Sign in with ChatGPT using bh login. Run a coding task with a sealed source selection, bounded actions and a private diff. The official Codex CLI manages authentication and model access. An existing client can use --provider session. The checkout stays untouched.",
+    after_help = "Examples\n  bh login\n  bh login status\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -89,8 +89,8 @@ struct Task {
     focus: Option<String>,
     #[command(flatten)]
     scope: Selection,
-    /// Codex uses the official ChatGPT login. Session consumes actions from stdin.
-    #[arg(long, value_enum, default_value = "codex")]
+    /// ChatGPT uses the official Codex CLI. Session consumes actions from stdin.
+    #[arg(long, value_enum, default_value = "chatgpt")]
     provider: Route,
     /// Choose a specific installed Codex executable outside the project.
     #[arg(long, value_name = "ABSOLUTE_PATH")]
@@ -127,6 +127,8 @@ enum Judgment {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Sign in with ChatGPT via the official Codex CLI. No MCP setup or API key.
+    Login(provider::login::Login),
     /// Investigate approved files and answer with versioned citations. No project execution.
     Ask(Task),
     /// Give Codex a goal. Inspect, propose edits and use check failures as feedback.
@@ -197,6 +199,7 @@ enum Command {
 fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
     let state = cli.state.as_deref();
     match cli.command {
+        Command::Login(options) => provider::login::run(options, ui, clock),
         Command::Mcp(_) => unreachable!("MCP owns the stdio transport"),
         Command::Ask(task) => agent::run(task.request("ask"), state, clock, ui),
         Command::Fix(task) => agent::run(task.request("fix"), state, clock, ui),
@@ -301,10 +304,7 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
             let login = if provider::in_ci() {
                 "subscription sign-in disabled in CI"
             } else if live {
-                match binary.and_then(|b| provider::Codex::open(b, None, true, clock, None)) {
-                    Ok(_) => "ChatGPT sign-in reported · entitlement untested",
-                    Err(_) => "unknown · no ChatGPT login confirmed",
-                }
+                provider::login::diagnose(codex.as_deref(), clock)
             } else {
                 "not probed"
             };

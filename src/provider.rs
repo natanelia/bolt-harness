@@ -1,5 +1,6 @@
 //! The model supplies one proposal at a time. No model owns the checkout,
 //! command dispatcher, guest credentials, checker, approval or task verdict.
+pub mod login;
 use crate::{
     edit::Edit,
     problem::{Problem, Result, Status, digest},
@@ -27,6 +28,7 @@ pub const NAME: &str = "codex";
 #[derive(Copy, Clone, Debug, clap::ValueEnum, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Route {
+    #[value(name = "chatgpt", alias = "codex")]
     Codex,
     Session,
 }
@@ -268,7 +270,7 @@ pub fn find_cli(selected: Option<&Path>, root: Option<&Path>) -> Result<PathBuf>
         .next()
         .ok_or_else(|| {
             provider_error(
-                "Codex CLI unavailable. Install the official CLI or select --provider session.",
+                "Codex CLI unavailable. Install the official CLI, then run bh login. For an attached client use --provider session.",
             )
         })
 }
@@ -496,6 +498,53 @@ fn outside_project(root: Option<&Path>, path: &Path) -> Result<()> {
     Ok(())
 }
 
+fn stage(binary: &Path, root: Option<&Path>, clock: &Clock) -> Result<(tempfile::TempDir, String)> {
+    outside_project(root, binary)?;
+    outside_project(root, &std::env::temp_dir())?;
+    for key in [
+        "HOME",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "CODEX_HOME",
+        "TMPDIR",
+        "TEMP",
+        "TMP",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+    ] {
+        if let Some(value) = std::env::var_os(key).filter(|v| !v.is_empty()) {
+            outside_project(root, Path::new(&value))?;
+        }
+    }
+    let directory = tempfile::Builder::new()
+        .prefix("bolt-codex-")
+        .tempdir()
+        .map_err(|e| Problem::io("Cannot create private Codex staging directory", e))?;
+    outside_project(root, directory.path())?;
+    let mut version = command(binary, directory.path());
+    version.arg("--version");
+    let out = exchange(
+        version,
+        String::new(),
+        clock,
+        &mut Metrics::default(),
+        8,
+        false,
+    )?;
+    let version = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    if !out.success
+        || !version.starts_with("codex-cli ")
+        || version.len() > 96
+        || !version
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b" ._-+".contains(&b))
+    {
+        return Err(provider_error("Use a compatible official Codex CLI."));
+    }
+    Ok((directory, version))
+}
+
 impl Codex {
     pub fn open(
         binary: PathBuf,
@@ -513,79 +562,22 @@ impl Codex {
         }) {
             return Err(Problem::blocked("Unsupported Codex model ID."));
         }
-        outside_project(root, &binary)?;
-        outside_project(root, &std::env::temp_dir())?;
-        for key in [
-            "HOME",
-            "USERPROFILE",
-            "LOCALAPPDATA",
-            "APPDATA",
-            "CODEX_HOME",
-            "TMPDIR",
-            "TEMP",
-            "TMP",
-            "SSL_CERT_FILE",
-            "SSL_CERT_DIR",
-        ] {
-            if let Some(value) = std::env::var_os(key).filter(|v| !v.is_empty()) {
-                outside_project(root, Path::new(&value))?;
-            }
-        }
-        let directory = tempfile::Builder::new()
-            .prefix("bolt-codex-")
-            .tempdir()
-            .map_err(|e| Problem::io("Cannot create private Codex staging directory", e))?;
-        outside_project(root, directory.path())?;
-        let mut version = command(&binary, directory.path());
-        version.arg("--version");
-        let out = exchange(
-            version,
-            String::new(),
-            clock,
-            &mut Metrics::default(),
-            8,
-            false,
-        )?;
-        let version = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-        if !out.success
-            || !version.starts_with("codex-cli ")
-            || version.len() > 96
-            || !version
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b" ._-+".contains(&b))
-        {
-            return Err(provider_error("Use a compatible official Codex CLI."));
-        }
+        let (directory, version) = stage(&binary, root, clock)?;
+        login::probe(&binary, directory.path(), clock)?.require_chatgpt()?;
         let location = directory.path().join("action.schema.json");
         fs::write(&location, serde_json::to_vec(&schema(read_only)).unwrap())
             .map_err(|e| Problem::io("Cannot stage Codex schema", e))?;
-        let client = Self {
+        Ok(Self {
             binary,
             model,
             directory,
             location,
             version,
-        };
-        client.check_login(clock)?;
-        Ok(client)
+        })
     }
 
     pub fn check_login(&self, clock: &Clock) -> Result<()> {
-        let mut cmd = command(&self.binary, self.directory.path());
-        cmd.args(["login", "status"]);
-        let out = exchange(cmd, String::new(), clock, &mut Metrics::default(), 8, false)?;
-        let logged_in = out.success
-            && [out.stdout, out.stderr].iter().any(|raw| {
-                String::from_utf8_lossy(raw)
-                    .lines()
-                    .any(|line| line.trim() == "Logged in using ChatGPT")
-            });
-        if !logged_in {
-            return Err(provider_error(
-                "Codex did not confirm ChatGPT sign-in. Use codex login or select the current-session bridge. API keys are not used.",
-            ));
-        }
-        Ok(())
+        login::probe(&self.binary, self.directory.path(), clock)?.require_chatgpt()
     }
 
     pub fn decide(
@@ -718,7 +710,7 @@ fn parse_output(output: &Output, usage: &mut Usage) -> Result<String> {
             Some("turn.failed") if active => {
                 if auth_problem || authentication_error(&v) {
                     return Err(provider_error(
-                        "Codex rejected the ChatGPT session. Reauthenticate in the official CLI or use --provider session. No fallback was used.",
+                        "Codex rejected the ChatGPT session. Check bh login status and reauthenticate in the official CLI if needed. No fallback was used.",
                     ));
                 }
                 return Err(provider_error(

@@ -123,7 +123,7 @@ pub fn run(
     }
     if (req.model.is_some() || req.codex.is_some()) && !matches!(req.provider, Some(Route::Codex)) {
         return Err(Problem::blocked(
-            "A Codex executable or model requires the codex provider.",
+            "A Codex executable or model requires the ChatGPT provider.",
         ));
     }
     if let Some(path) = &req.test {
@@ -441,6 +441,19 @@ impl Agent<'_> {
         Ok(())
     }
 
+    fn account(&mut self, req: &Request) -> Result<Codex> {
+        self.timed("account", |s, _| {
+            let bin = provider::find_cli(req.codex.as_deref(), Some(&s.r.scope.root))?;
+            Codex::open(
+                bin,
+                req.model.clone(),
+                s.r.intent == "ask",
+                s.clock,
+                Some(&s.r.scope.root),
+            )
+        })
+    }
+
     fn execute(&mut self, req: Request, seed: Option<String>) -> Result<()> {
         // A local read-only client gets a prompt for the already sealed
         // revision. It cannot see source or run an action until the guard
@@ -452,9 +465,9 @@ impl Agent<'_> {
             self.guard()?;
         }
         let mut external = None;
-        if let Some(path) = req.patch {
+        if let Some(path) = req.patch.as_deref() {
             external = Some(self.timed("import", |s, m| {
-                let patch = source::external(&path, source::PATCH_CAP)?;
+                let patch = source::external(path, source::PATCH_CAP)?;
                 m.bytes_in = patch.len() as u64;
                 let candidate = crate::edit::apply(&s.r.scope, &s.workspace.original, &patch)?;
                 let id = s.r.scope.private_id(&candidate, &s.workspace.original)?;
@@ -466,7 +479,19 @@ impl Agent<'_> {
                 Ok(patch)
             })?);
         }
+        let mut prepared = None;
         if self.r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
+            // Do not boot a guest just to discover a missing subscription.
+            // A continuation or an external diff may finish without a model.
+            // An early local check cannot authorize dispatch after the guest.
+            if matches!(req.provider, Some(Route::Codex))
+                && seed.is_none()
+                && external.is_none()
+                && guest::supported_host()
+            {
+                self.clock.admit()?;
+                prepared = Some(self.account(&req)?);
+            }
             self.timed("isolation", |s, _| {
                 s.clock.admit()?;
                 guest::ready(s.clock)
@@ -532,16 +557,12 @@ impl Agent<'_> {
         {
             Route::Session => Driver::Session(self.ui.session()?),
             Route::Codex => {
-                let client = self.timed("account", |s, _| {
-                    let bin = provider::find_cli(req.codex.as_deref(), Some(&s.r.scope.root))?;
-                    Codex::open(
-                        bin,
-                        req.model,
-                        s.r.intent == "ask",
-                        s.clock,
-                        Some(&s.r.scope.root),
-                    )
-                })?;
+                let client = if let Some(client) = prepared {
+                    self.timed("account_recheck", |s, _| client.check_login(s.clock))?;
+                    client
+                } else {
+                    self.account(&req)?
+                };
                 self.ui.progress(
                     "codex",
                     json!({"version":client.version,"account":"chatgpt"}),

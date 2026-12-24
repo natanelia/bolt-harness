@@ -291,7 +291,8 @@ def checked_builds(capture, source, evidence, checkpoint):
                     "Grouped 128 KiB read and two citations passed" in smoke,
                     "No matching portable smoke test for "+label)
             if checkpoint:
-                require("Four independent literal searches passed" in smoke and
+                require("ChatGPT sign-in help and noninteractive denial passed" in smoke and
+                        "Four independent literal searches passed" in smoke and
                         "Focused first decision and two checks passed" in smoke,
                         "Missing focused and grouped inspection tests for "+label)
         binaries[label] = data

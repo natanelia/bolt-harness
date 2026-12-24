@@ -3,12 +3,7 @@ mod common;
 use common::*;
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 
-fn client(repo: &Repo, name: &str, ask: bool) -> (Command, PathBuf) {
-    let path = repo.outside(name);
-    fs::write(&path, include_bytes!("fixtures/codex_cli.py")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
-    let mut cmd = repo.command();
-    // Only the test peer is exercised here. No real Codex CLI is involved.
+fn clear_ci(cmd: &mut Command) {
     for key in [
         "CI",
         "GITHUB_ACTIONS",
@@ -20,6 +15,15 @@ fn client(repo: &Repo, name: &str, ask: bool) -> (Command, PathBuf) {
     ] {
         cmd.env_remove(key);
     }
+}
+
+fn client(repo: &Repo, name: &str, ask: bool) -> (Command, PathBuf) {
+    let path = repo.outside(name);
+    fs::write(&path, include_bytes!("fixtures/codex_cli.py")).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    let mut cmd = repo.command();
+    // Only the test peer is exercised here. No real Codex CLI is involved.
+    clear_ci(&mut cmd);
     cmd.args([
         if ask { "ask" } else { "fix" },
         "Use Gray in the label",
@@ -192,4 +196,149 @@ fn a_focused_approved_file_can_be_fixed_in_one_synthetic_turn() {
         assert_eq!(usage["api_key_calls"], 0);
         assert_eq!(repo.source(), SRC);
     }
+}
+
+#[test]
+fn chatgpt_is_the_default_and_the_old_codex_spelling_still_works() {
+    for provider in ["chatgpt", "codex"] {
+        let repo = Repo::new();
+        let (mut cmd, log) = client(&repo, "focused", false);
+        cmd.args([
+            "--provider",
+            provider,
+            "--focus",
+            "src/view.ts",
+            "--max-decisions",
+            "1",
+        ]);
+        let r = execute(cmd, &[]);
+        r.expect("verified", 0);
+        assert_eq!(fs::read_to_string(log).unwrap(), "r0\n");
+        assert_eq!(r.receipt()["provider"], "codex");
+        assert_eq!(r.receipt()["usage"]["api_key_calls"], 0);
+    }
+}
+
+#[test]
+fn sign_in_status_is_local_and_never_discards_a_different_login() {
+    for (name, status, code, login) in [
+        ("wrong-login", "provider", 4, "other"),
+        ("eligible", "answered", 0, "chatgpt"),
+    ] {
+        let repo = Repo::new();
+        let (_, audit) = client(&repo, name, false);
+        let mut command = repo.command();
+        clear_ci(&mut command);
+        command
+            .args(["login", "status", "--codex"])
+            .arg(repo.outside(name));
+        let r = execute(command, &[]);
+        r.expect(status, code);
+        let result = &r.last()["result"];
+        assert_eq!(result["login"], login);
+        assert_eq!(result["credential_owner"], "codex");
+        assert_eq!(result["entitlement"], "unknown");
+        assert_eq!(result["inference"], false);
+        assert_eq!(result["mcp"], false);
+        assert!(!repo.state.exists() && !audit.exists());
+    }
+}
+
+#[test]
+fn login_never_runs_with_redirected_output_or_in_ci() {
+    for args in [
+        &["login"][..],
+        &["login", "--device-auth"],
+        &["login", "--device-auth", "status"],
+        &["login", "--with-api-key"],
+        &["login", "--with-access-token"],
+    ] {
+        let repo = Repo::new();
+        let mut command = repo.command();
+        clear_ci(&mut command);
+        command.args(args);
+        execute(command, &[]).expect("blocked", 2);
+        assert!(!repo.state.exists());
+    }
+    let repo = Repo::new();
+    let mut command = repo.command();
+    command.env("CI", "true").args(["login", "status"]);
+    execute(command, &[]).expect("blocked", 2);
+    assert!(!repo.state.exists());
+}
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[test]
+fn missing_login_stops_new_standalone_repairs_before_guest_setup() {
+    if fs::read_to_string("/proc/sys/kernel/osrelease")
+        .unwrap_or_default()
+        .to_lowercase()
+        .contains("microsoft")
+    {
+        return;
+    }
+    let repo = Repo::new();
+    let (cmd, audit) = client(&repo, "wrong-login", false);
+    repo.write(
+        "cases.json",
+        serde_json::json!({"kind":"function","entry":"src/view.ts","function":"price",
+        "cases":[{"name":"bug","args":[1],"before":0,"after":1},
+                 {"name":"preserve","args":[2],"before":2,"after":2}]})
+        .to_string(),
+    );
+    let result = execute(cmd, &[]);
+    result.expect("provider", 4);
+    let usage = &result.receipt()["usage"];
+    assert_eq!(usage["guest_attempts"], 0);
+    assert_eq!(usage["checks"], 0);
+    assert_eq!(usage["codex_invocations"], 0);
+    assert!(
+        result.receipt()["unresolved_effects"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert!(!audit.exists());
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn login_excludes_the_checkout_and_only_accepts_explicit_user_installs_from_home() {
+    let repo = Repo::new();
+    let bin = repo.work.join("bin");
+    let path = bin.join("codex");
+    repo.write("bin/codex", include_bytes!("fixtures/codex_cli.py"));
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    for home in [false, true] {
+        for explicit in [false, true] {
+            let mut cmd = repo.command();
+            clear_ci(&mut cmd);
+            cmd.args(["login", "status"]).env("PATH", &bin).env(
+                "HOME",
+                if home {
+                    &repo.work
+                } else {
+                    repo.work.parent().unwrap()
+                },
+            );
+            if explicit {
+                cmd.arg("--codex").arg(&path);
+            }
+            let run = execute(cmd, &[]);
+            match (home, explicit) {
+                (true, true) => run.expect("answered", 0),
+                (false, true) => run.expect("blocked", 2),
+                _ => run.expect("provider", 4),
+            }
+            assert!(!repo.state.exists());
+        }
+    }
+    let (_, _) = client(&repo, "eligible", true);
+    let mut cmd = repo.command();
+    clear_ci(&mut cmd);
+    cmd.args(["login", "status", "--codex"])
+        .arg(repo.outside("eligible"))
+        .env("CODEX_HOME", repo.work.join(".codex"));
+    execute(cmd, &[]).expect("blocked", 2);
+    assert!(!repo.work.join(".codex").exists());
 }

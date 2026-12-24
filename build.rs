@@ -19,6 +19,7 @@ const INPUTS: &[&str] = &[
     "src/mcp.rs",
     "src/problem.rs",
     "src/provider.rs",
+    "src/provider/login.rs",
     "src/runtime.rs",
     "src/sink.rs",
     "src/source.rs",
