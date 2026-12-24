@@ -5,6 +5,7 @@ pub mod chatgpt;
 mod https;
 mod legacy;
 pub mod local;
+pub mod projection;
 use crate::{
     edit::Edit,
     problem::{Problem, Result, Status, digest},
@@ -27,7 +28,7 @@ use std::{
 pub const ACTION_BYTES: usize = 32 * 1024;
 const RESPONSE_BYTES: usize = 256 * 1024;
 pub const PROMPT_BYTES: usize = 64 * 1024;
-const POLICY: &str = include_str!("codex.txt");
+pub const POLICY: &str = include_str!("codex.txt");
 pub const NAME: &str = "codex";
 #[derive(Copy, Clone, Debug, clap::ValueEnum, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -254,20 +255,6 @@ fn action_schema(read_only: bool, session: bool) -> Value {
         actions.push(object(json!({"op":op("run"),"name":op("required")})));
     }
     object(json!({"action":{"anyOf":actions}}))
-}
-
-pub fn prompt(input: &Value) -> Result<String> {
-    let text = format!(
-        "{POLICY}\n{}\n",
-        serde_json::to_string(input).map_err(|_| Problem::blocked("Cannot serialize request."))?
-    );
-    if text.len() > PROMPT_BYTES {
-        return Err(Problem::exhausted("Current model context exceeds 64 KiB."));
-    }
-    // All untrusted fields are already scanned individually. Scan the full
-    // serialized projection again before dispatching a provider request.
-    source::safe_text(&text)?;
-    Ok(text)
 }
 
 /// Keep personal subscription credentials out of detected CI environments.

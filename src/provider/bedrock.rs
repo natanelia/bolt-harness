@@ -83,6 +83,7 @@ impl Plan {
     }
 }
 pub struct Client {
+    codec: super::projection::Codec,
     plan: Plan,
     token: Arc<Zeroizing<String>>,
     agent: ureq::Agent,
@@ -93,6 +94,20 @@ pub struct Ready {
     url: String,
     pub body: String,
     pub digest: String,
+}
+fn template(read_only: bool) -> Value {
+    json!({
+        "messages":[{"role":"user","content":[{"text":null}]}],
+        "inferenceConfig":{"maxTokens":MAX_OUTPUT},
+        "toolConfig":{
+            "tools":[{"toolSpec":{
+                "name":"bolt_action",
+                "description":"Propose exactly one coding action for Bolt to validate.",
+                "inputSchema":{"json":super::schema(read_only)}
+            }}],
+            "toolChoice":{"tool":{"name":"bolt_action"}}
+        }
+    })
 }
 impl Client {
     #[inline(never)]
@@ -105,13 +120,14 @@ impl Client {
             ));
         }
         Ok(Self {
+            codec: Default::default(),
             plan,
             token: Arc::new(token),
             agent: https::agent(!cfg!(test)),
         })
     }
     #[inline(never)]
-    pub fn prepare(&self, context: &Value, read_only: bool) -> Result<Ready> {
+    pub fn prepare(&self, context: super::projection::Prompt, read_only: bool) -> Result<Ready> {
         let url = self.plan.url();
         #[cfg(test)]
         let url = {
@@ -121,19 +137,16 @@ impl Client {
             let (_, path) = url.split_once(".amazonaws.com").unwrap();
             format!("http://127.0.0.1:{port}{path}")
         };
-        let body = json!({
-            "messages":[{"role":"user","content":[{"text":super::prompt(context)?}]}],
-            "inferenceConfig":{"maxTokens":MAX_OUTPUT},
-            "toolConfig":{
-                "tools":[{"toolSpec":{
-                    "name":"bolt_action",
-                    "description":"Propose exactly one coding action for Bolt to validate.",
-                    "inputSchema":{"json":super::schema(read_only)}
-                }}],
-                "toolChoice":{"tool":{"name":"bolt_action"}}
-            }
-        })
-        .to_string();
+        let body = self
+            .codec
+            .render(
+                read_only,
+                "/messages/0/content/0/text",
+                context.as_str(),
+                || template(read_only),
+            )
+            .ok_or_else(|| Problem::exhausted("Bedrock request exceeds its byte budget."))?;
+        drop(context);
         crate::source::safe_text(&body)?;
         if body.contains(self.token.as_str()) {
             return Err(Problem::blocked(

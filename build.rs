@@ -41,6 +41,7 @@ const INPUTS: &[&str] = &[
     "src/provider/local.rs",
     "src/provider/local/unix.rs",
     "src/provider/pages.ld",
+    "src/provider/projection.rs",
     "src/recipe.rs",
     "src/recipe/esm.rs",
     "src/recipe/python.rs",

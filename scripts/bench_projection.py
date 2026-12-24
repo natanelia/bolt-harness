@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Pair the original prompt construction with Bolt's task-local fragments. No inference."""
+import argparse
+import hashlib
+import json
+import math
+import os
+import platform
+from pathlib import Path
+import statistics
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def command(target, output, allocations):
+    deps = [target / "deps", *sorted((target / "build").glob("*/*/out"))]
+    libraries = [p for folder in deps for p in folder.glob("libserde_json-*.rlib")]
+    if len(libraries) != 1:
+        raise RuntimeError("Use a separate, single-profile native release target with one locked serde_json build.")
+    args = ["rustc", "--edition=2024", "-O", "--extern", f"serde_json={libraries[0]}"]
+    for folder in deps:
+        if folder.is_dir():
+            args.extend(["-L", f"dependency={folder}"])
+    if allocations:
+        args.extend(["--cfg", "measure_allocations"])
+    return args + [str(ROOT / "scripts/bench_projection.rs"), "-o", str(output)]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path, help="Matching Bolt build supplying the read-only schema")
+    parser.add_argument("--release", type=Path, default=Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release")
+    parser.add_argument("--pairs", type=int, default=100)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    if not 1 <= args.pairs <= 10_000:
+        parser.error("Choose 1 to 10,000 pairs.")
+    binary = args.binary.resolve(strict=True)
+    schema = subprocess.check_output([binary, "protocol", "--read-only"], timeout=10)
+    digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    meta = dict(host=platform.platform(), rustc=subprocess.check_output(["rustc", "-V"], text=True).strip(),
+                pairs=args.pairs, binary=digest(binary), schema=hashlib.sha256(schema).hexdigest(),
+                benchmark=digest(ROOT / "scripts/bench_projection.rs"),
+                implementation=digest(ROOT / "src/provider/projection.rs"),
+                scope="serialization only, all output compared byte for byte, complete synthetic history per sample")
+    with tempfile.TemporaryDirectory() as temp:
+        timing, allocations = Path(temp) / "timing", Path(temp) / "allocations"
+        for binary, tracked in [(timing, False), (allocations, True)]:
+            subprocess.run(command(args.release, binary, tracked), check=True, timeout=180)
+
+        def sample(exe, n):
+            rows = subprocess.check_output([exe, str(n)], input=schema, timeout=300).splitlines()
+            assert len(rows) == n * 8
+            return [json.loads(line) for line in rows]
+
+        data, memory = sample(timing, args.pairs), sample(allocations, 3)
+
+    summary = {}
+    for name in sorted({r["case"] for r in data}):
+        summary[name] = {}
+        for arm in ("original", "fragments"):
+            match = lambda r: r["case"] == name and r["arm"] == arm
+            elapsed = sorted(r["results"]["ns"] for r in data if match(r))
+            measured = [r["results"] for r in memory if match(r)]
+            assert len(elapsed) == args.pairs and len(measured) == 3
+            assert measured[0] == measured[1] == measured[2]
+            summary[name][arm] = dict(**measured[0], p50_us=statistics.median(elapsed) / 1000,
+                                      p95_us=elapsed[math.ceil(.95 * len(elapsed)) - 1] / 1000)
+        assert len({r["bytes"] for r in data + memory if r["case"] == name}) == 1
+    with args.out.open("x") as out:
+        json.dump(dict(meta=meta, summary=summary, timings=data, allocation_samples=memory), out, separators=(",", ":"))
+        out.write("\n")
+    for name, row in summary.items():
+        print(name, *(f"{arm} {d['p50_us']:.2f}/{d['p95_us']:.2f} µs, {d['peak_bytes']} B peak" for arm, d in row.items()))
+
+
+if __name__ == "__main__":
+    main()

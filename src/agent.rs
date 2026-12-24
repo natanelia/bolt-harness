@@ -15,7 +15,7 @@ use crate::{
 };
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeSet, VecDeque},
+    collections::BTreeSet,
     path::{Path, PathBuf},
 };
 
@@ -62,7 +62,7 @@ struct Agent<'a> {
     meter: Option<store::meter::Meter>,
     ui: &'a mut Ui,
     clock: &'a Clock,
-    recent: VecDeque<(Option<usize>, Value)>,
+    recent: provider::projection::History,
     last_lookup: Option<usize>,
     results: BTreeSet<String>,
     no_progress: u8,
@@ -512,7 +512,7 @@ pub fn run(
         meter,
         ui,
         clock,
-        recent: VecDeque::new(),
+        recent: provider::projection::History::default(),
         last_lookup: None,
         results: BTreeSet::new(),
         no_progress: 0,
@@ -916,9 +916,8 @@ impl Agent<'_> {
         for lookup in &mut self.r.lookups {
             lookup.invalidate(&self.workspace);
         }
-        self.recent.retain_mut(|(index, view)| {
-            index.is_some_and(|i| self.r.lookups[i].refresh(&mut self.workspace, view))
-        });
+        self.recent
+            .refresh(|i, view| self.r.lookups[i].refresh(&mut self.workspace, view));
         self.ui.progress("change",json!({"base":self.workspace.alias(),"revision":self.r.revision,"patch_bytes":self.r.patch.len()}),
             &format!("{} · {} · private patch {} bytes",self.workspace.alias(),short(&self.r.revision),self.r.patch.len()))
     }
@@ -1191,7 +1190,14 @@ impl Agent<'_> {
     fn explaining(&self) -> bool {
         self.r.explain_change && self.r.trace.first_valid_candidate_us.is_some()
     }
-    fn context(&mut self, goal: &str) -> Result<Value> {
+    fn context(&mut self, goal: &str) -> Result<provider::projection::Prompt> {
+        self.timed("context", |s, m| {
+            let prompt = s.project(goal)?;
+            m.bytes_out = prompt.as_str().len() as u64;
+            Ok(prompt)
+        })
+    }
+    fn project(&mut self, goal: &str) -> Result<provider::projection::Prompt> {
         let mut context = json!({
             "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":self.r.scope.paths(),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
             "remaining_decisions":self.r.limits.max_model_calls-self.r.usage.decisions,
@@ -1207,20 +1213,21 @@ impl Agent<'_> {
                 );
             }
         }
-        loop {
-            context["recent"] = json!(self.recent.iter().map(|(_, v)| v).collect::<Vec<_>>());
-            let size = serde_json::to_vec(&context).unwrap().len();
-            if size <= 54 * 1024 {
-                guidance::attach(&mut self.r, &mut context, 54 * 1024 - size);
-                return Ok(context);
-            }
-            if self.recent.len() <= 1 {
-                return Err(Problem::exhausted(
-                    "The active observation cannot fit the model context.",
-                ));
-            }
-            self.recent.pop_front();
+        let prompt = self
+            .recent
+            .render(context, provider::POLICY, |view, free| {
+                guidance::attach(&mut self.r, view, free)
+            })
+            .ok_or_else(|| {
+                Problem::exhausted("The active observation cannot fit the model context.")
+            })?;
+        if prompt.as_str().len() > provider::PROMPT_BYTES {
+            return Err(Problem::exhausted("Current model context exceeds 64 KiB."));
         }
+        // Repeat full screening on every outgoing projection, including
+        // fragments already inspected on a previous turn.
+        source::safe_text(prompt.as_str())?;
+        Ok(prompt)
     }
 
     fn request(&mut self, driver: &mut Driver, goal: &str) -> Result<String> {
@@ -1257,7 +1264,7 @@ impl Agent<'_> {
             Driver::Local(client) => {
                 let context = self.context(goal)?;
                 let ready = self.timed("authorize", |s, _| {
-                    client.prepare(&context, s.r.intent == "ask", s.clock)
+                    client.prepare(context, s.r.intent == "ask", s.clock)
                 })?;
                 self.ui.progress(
                     "decision",
@@ -1277,7 +1284,7 @@ impl Agent<'_> {
             Driver::Bedrock(client) => {
                 let context = self.context(goal)?;
                 let ready = self.timed("authorize", |s, _| {
-                    client.prepare(&context, s.r.intent == "ask")
+                    client.prepare(context, s.r.intent == "ask")
                 })?;
                 self.ui.progress(
                     "decision",
@@ -1299,7 +1306,7 @@ impl Agent<'_> {
             }
             Driver::ChatGpt(client) => {
                 let context = self.context(goal)?;
-                let ready = self.timed("authorize", |s, _| client.prepare(&context, s.clock))?;
+                let ready = self.timed("authorize", |s, _| client.prepare(context, s.clock))?;
                 self.ui.progress(
                     "decision",
                     json!({"turn":turn,"bytes":ready.body.len()}),
@@ -1314,7 +1321,7 @@ impl Agent<'_> {
             }
             Driver::Codex(codex) => {
                 self.clock.admit_controller(true)?;
-                let input = provider::prompt(&self.context(goal)?)?;
+                let input = self.context(goal)?.into_string();
                 self.ui.progress(
                     "decision",
                     json!({"turn":turn,"bytes":input.len()}),
@@ -1490,13 +1497,17 @@ impl Agent<'_> {
         if session {
             self.ui.event("observation", observation, &text)?;
         } else {
-            let display = json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":serde_json::to_vec(&observation).unwrap().len()});
+            let bytes = self
+                .recent
+                .push(self.last_lookup.take(), &observation)
+                .ok_or_else(|| {
+                    Problem::exhausted(
+                        "The active observation exceeds the 54 KiB context allowance.",
+                    )
+                })?;
+            let display =
+                json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":bytes});
             self.ui.event("observation", display, &text)?;
-            self.recent
-                .push_back((self.last_lookup.take(), observation));
-            if self.recent.len() > 8 {
-                self.recent.pop_front();
-            }
         }
         Ok(())
     }

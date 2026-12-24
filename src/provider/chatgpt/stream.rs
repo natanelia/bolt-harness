@@ -61,9 +61,7 @@ fn failure(code: Option<&str>, status: u16) -> Problem {
     }
 }
 
-pub(super) fn body(input: &Value, model: &str, read_only: bool) -> Result<String> {
-    let text = provider::prompt(input)?;
-    let content = text.strip_prefix(provider::POLICY).ok_or_else(lost)?.trim();
+fn template(model: &str, read_only: bool) -> Value {
     let policy = if read_only {
         format!(
             "{}\nFor independent searches, inspect 2 to 4 distinct single-line literals together with queries and include_line true. A single-literal query also requests a citation. When a unique short line supplies enough evidence, cite its citation.span directly in finish.",
@@ -72,18 +70,26 @@ pub(super) fn body(input: &Value, model: &str, read_only: bool) -> Result<String
     } else {
         provider::POLICY.to_owned()
     };
-    let bytes = serde_json::to_string(&json!({
+    json!({
         "model":model,"store":false,"stream":true,"instructions":policy,
-        "input":[{"role":"user","content":content}],
+        "input":[{"role":"user","content":null}],
         "text":{"format":{"type":"json_schema","name":"bolt_decision","strict":true,
                          "schema":provider::direct_schema(read_only)}}
-    }))
-    .map_err(|_| Problem::blocked("Cannot encode the ChatGPT request."))?;
-    if bytes.len() > 128 * 1024 {
-        return Err(Problem::exhausted(
-            "ChatGPT request exceeds its byte budget.",
-        ));
-    }
+    })
+}
+
+pub(super) fn body(
+    content: &str,
+    model: &str,
+    read_only: bool,
+    codec: &provider::projection::Codec,
+) -> Result<String> {
+    let bytes = codec
+        .render(read_only, "/input/0/content", content, || {
+            template(model, read_only)
+        })
+        .ok_or_else(|| Problem::exhausted("ChatGPT request exceeds its byte budget."))?;
+    crate::source::safe_text(&bytes)?;
     Ok(bytes)
 }
 

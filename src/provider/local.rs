@@ -36,6 +36,7 @@ pub struct Plan {
 }
 
 pub struct Client {
+    codec: super::projection::Codec,
     pub plan: Plan,
     #[cfg(unix)]
     config: Config,
@@ -114,6 +115,7 @@ impl Client {
                 memory_mib: config.memory_mib,
             };
             Ok(Self {
+                codec: Default::default(),
                 plan,
                 profile: profile.to_owned(),
                 project: project.to_owned(),
@@ -157,20 +159,24 @@ impl Client {
             Err(unsupported())
         }
     }
-    pub fn prepare(&self, context: &Value, read_only: bool, clock: &Clock) -> Result<Ready> {
+    pub fn prepare(
+        &self,
+        context: super::projection::Prompt,
+        read_only: bool,
+        clock: &Clock,
+    ) -> Result<Ready> {
         self.plan.admit(clock, false)?;
         self.guard()?;
-        let request = serde_json::to_vec(
-            &json!({"model":self.plan.model,"prompt":super::prompt(context)?,
-            "response_schema":super::schema(read_only),"max_tokens":4096}),
-        )
-        .map_err(|_| Problem::exhausted("Cannot encode local request."))?;
-        if request.len() > 128 * 1024 {
-            return Err(Problem::exhausted(
-                "Local request exceeds its byte allowance.",
-            ));
-        }
-        source::safe_text(std::str::from_utf8(&request).unwrap())?;
+        let request = self
+            .codec
+            .render(read_only, "/prompt", context.as_str(), || {
+                json!({"model":self.plan.model,"prompt":null,
+            "response_schema":super::schema(read_only),"max_tokens":4096})
+            })
+            .ok_or_else(|| Problem::exhausted("Local request exceeds its byte allowance."))?;
+        drop(context);
+        source::safe_text(&request)?;
+        let request = request.into_bytes();
         let digest = digest(
             "bolt.local.request/1",
             &[self.plan.endpoint.as_bytes(), &request],

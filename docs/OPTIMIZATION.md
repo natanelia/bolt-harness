@@ -149,3 +149,9 @@ python3 scripts/check_examples.py /opt/old/bh /opt/preview/bh --out regraded
 ```
 
 Use `python3 scripts/compare.py --help` for the full list. The Codex client case needs a compatible official CLI. The sync count uses Linux `strace`. The four project execution conditions, example verification and stale-link checks require the matching guest images and local isolation profile. Regrading reads the bundled trial identities and requires the two exact recorded executables. It attempts six model-free commands, each in two fresh VMs. It stops on an unexpected result. Use a quiet machine. Software emulation can take several hours for the complete paired trial.
+
+## Model context and request assembly
+
+Each provider-backed task stores up to eight serialized recent observations in a 54 KiB window. The controller drops the oldest complete observations first. If the current result and mandatory fields do not fit, the next request stops. At a private edit Bolt removes outdated evidence and reissues eligible handles against the new revision. Requests preserve the original instructions, goal, scope, agreed checks, active revision, remaining allowances and any pending explanation. An attached session keeps the transcript in its own client.
+
+The provider client compiles its own fixed request fields on first use. Every turn fills one JSON string field with the current projection. An unchanged fragment on disk or in another process grants no reuse. Bolt repeats outgoing screening, authorization and request hashing. `bh explain` records model context assembly separately from provider preparation and response time. See [serialization measurements](../evidence/development/projection.md) for the benchmark, overheads and limits.

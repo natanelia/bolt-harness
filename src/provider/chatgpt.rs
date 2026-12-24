@@ -310,6 +310,7 @@ pub fn logout(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
 }
 
 pub struct ChatGpt {
+    codec: super::projection::Codec,
     vault: Vault,
     key: Key,
     host: String,
@@ -350,6 +351,7 @@ impl ChatGpt {
         let key = host.unlock(clock)?;
         p.open(name, &host.id, &key)?;
         Ok(Self {
+            codec: Default::default(),
             vault,
             key,
             host: host.id,
@@ -450,8 +452,9 @@ impl ChatGpt {
         p.allowed()?;
         Ok((locked, new))
     }
-    pub fn prepare(&self, context: &Value, clock: &Clock) -> Result<Ready<'_>> {
-        let body = stream::body(context, &self.model, self.read_only)?;
+    pub fn prepare(&self, context: super::projection::Prompt, clock: &Clock) -> Result<Ready<'_>> {
+        let body = stream::body(context.content(), &self.model, self.read_only, &self.codec)?;
+        drop(context);
         let (lock, grant) = self.acquire(clock)?;
         let digest = digest(
             "bolt.chatgpt.request/1",

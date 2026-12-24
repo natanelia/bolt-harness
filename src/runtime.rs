@@ -469,7 +469,7 @@ impl Trace {
         // adjacent bookkeeping spans. Sample the actual producer, then exit.
         if !matches!(
             mark.op,
-            "plan" | "journal_open" | "seal" | "record_check" | "grade" | "authorize"
+            "plan" | "journal_open" | "seal" | "record_check" | "grade" | "authorize" | "context"
         ) {
             self.memory.sample(&metrics);
         }
