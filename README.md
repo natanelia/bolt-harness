@@ -22,6 +22,31 @@ Choose your ChatGPT account and workspace in the browser. Review the plan permis
 
 Bolt keeps its own encrypted profile. It uses the operating system’s credential store where available. On Linux without a desktop key store, create a local vault passphrase when prompted. Keep this separate from your account password. Use `bh logout` to end the session. See [direct sign-in, SSH and troubleshooting](docs/CHATGPT.md) for additional profiles, `--no-browser` and consent recovery.
 
+## Amazon Bedrock preview
+
+Build the current source with `cargo build --locked --release`. The published alpha.6 binaries predate this route. ChatGPT remains the default. Bedrock works independently of ChatGPT sign-in.
+
+Provide a short-lived [Amazon Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) through the process environment variable `AWS_BEARER_TOKEN_BEDROCK`. Use a trusted secret manager and restrict the key to the intended model. Keep it out of command arguments, source files and shell history. Bolt does not read AWS profiles, sign requests with IAM credentials or consult endpoint overrides. It cannot identify the AWS account behind a key.
+
+Choose an enabled model that supports [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) with a named tool choice. Replace `MODEL_ID` with its model or inference profile ID. This example authorizes **billable** inference.
+
+```sh
+bh ask "Where do we round prices?" --read shop/pricing.py --focus shop/pricing.py \
+  --provider bedrock --region us-east-1 --model MODEL_ID --allow-metered --max-decisions 2
+```
+
+The same flags work on `fix` and `run`. Each decision sends the goal, selected paths, available excerpts and check summaries to the regional AWS Bedrock Runtime endpoint. An inference profile can route across regions. The [region allowlist](src/provider/bedrock.rs) covers selected commercial regions. Model access and feature support depend on AWS.
+
+`--allow-metered` applies to this task only. Each call requests at most 4,096 output tokens. There is **no dollar cap**. The receipt records the region, model, attempted calls and reported tokens. A lost response can still incur charges. Bolt retains an unresolved effect and stops without retrying. Check AWS usage before starting another task.
+
+To test the integration offline, run the following from the source checkout on a machine with loopback sockets. The fixture uses a fake key and a test-only HTTP server. It exercises a checked private repair, denied access, an unresolved request and durable replay.
+
+```sh
+cargo test --locked --bin bh -- --ignored --exact provider::bedrock::tests::converse_and_replay
+```
+
+Linux release builds group provider functions into a separate executable section so the OS can page them in on demand. Local search still uses a single executable. No sidecar, runtime plugin or background connection is required. Other targets use the native linker layout.
+
 ## Run an investigation or repair
 
 The default `--provider chatgpt` can use subscription quota for each decision. Try these inside your own project. The examples assume a `shop` package and a Python test file.
@@ -105,7 +130,7 @@ Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-F
 
 Selection includes working bytes, even local edits or untracked code in an approved directory. It does not evaluate ignore rules. Use exact files for sensitive projects. Scope is bounded to 64 files, 128 KiB each and 384 KiB total. No package installation, free-form shell, general build system or hosted worker is enabled.
 
-Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a task. Memory limits on the foreground client are admission checks. Guest limits are separate. Bolt reports usage when OpenAI supplies it. The decision limit cannot cap your subscription bill. It has no API-key billing route.
+Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a task. Memory limits on the foreground client are admission checks. Guest limits are separate. Bolt reports usage when the provider supplies it. A decision limit cannot cap a subscription or AWS bill.
 
 ## Technical guide
 

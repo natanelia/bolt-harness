@@ -25,6 +25,7 @@ const MARKERS: &[&str] = &[
     "api_key =",
     "api-key:",
     "aws_secret_access_key",
+    "aws_bearer_token_bedrock=",
     "session_token",
     "set-cookie:",
 ];
@@ -69,7 +70,9 @@ fn marker(input: &[u8]) -> bool {
 
 fn token(word: &[u8]) -> bool {
     (word.len() >= 20
-        && (word[..3].eq_ignore_ascii_case(b"sk-") || word[..4].eq_ignore_ascii_case(b"akia")))
+        && (word[..3].eq_ignore_ascii_case(b"sk-")
+            || word[..4].eq_ignore_ascii_case(b"akia")
+            || word[..4].eq_ignore_ascii_case(b"absk")))
         || (word.len() >= 44
             && word.iter().filter(|b| b.is_ascii_digit()).count() > 5
             && word.iter().filter(|b| b.is_ascii_alphabetic()).count() > 7
@@ -128,7 +131,7 @@ mod tests {
                 .split(|c: char| !c.is_ascii_alphanumeric() && !"_-/+".contains(c))
                 .any(|s| {
                     (s.starts_with("sk-") && s.len() >= 20)
-                        || (s.starts_with("akia") && s.len() >= 20)
+                        || ((s.starts_with("akia") || s.starts_with("absk")) && s.len() >= 20)
                         || (s.len() >= 44
                             && s.bytes().filter(|b| b.is_ascii_digit()).count() > 5
                             && s.bytes().filter(|b| b.is_ascii_lowercase()).count() > 7
@@ -138,7 +141,7 @@ mod tests {
 
     #[test]
     fn marker_scans_cover_every_possible_split_and_case() {
-        assert_eq!(MARKERS.len(), 22);
+        assert_eq!(MARKERS.len(), 23);
         for &pattern in MARKERS {
             for at in 0..=pattern.len() {
                 let input = format!(
@@ -168,7 +171,7 @@ mod tests {
             ])
             .collect();
         for c in alphabet {
-            for prefix in ["", "AkIA", "sK-", "exactly123456/abcdefgh+", "aB9f"] {
+            for prefix in ["", "AkIA", "ABSK", "sK-", "exactly123456/abcdefgh+", "aB9f"] {
                 for n in [15, 16, 17, 20, 21, 40, 44, 45] {
                     let input = format!(
                         "{prefix}{}{}{}",

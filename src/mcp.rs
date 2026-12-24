@@ -109,6 +109,8 @@ impl Worker {
             provider: Route::Session,
             codex: None,
             account: None,
+            region: None,
+            allow_metered: false,
             model: None,
         };
         let handle = thread::Builder::new()

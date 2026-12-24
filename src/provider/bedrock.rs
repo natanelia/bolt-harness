@@ -1,0 +1,466 @@
+//! Opt-in Bedrock Converse. No SDK discovery, shared credentials, endpoint
+//! overrides, redirects or fallback to another account.
+use super::{https, provider_error};
+use crate::{
+    problem::{Problem, Result, digest},
+    runtime::{Clock, Metrics},
+    store::Usage,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{io::Read, sync::Arc};
+use zeroize::Zeroizing;
+
+pub const BILLING: &str =
+    "AWS metered inference · request and token limits only · no dollar cap or invoice data";
+const MAX_OUTPUT: u64 = 4096;
+const TOKEN: &str = "AWS_BEARER_TOKEN_BEDROCK";
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    pub region: String,
+    pub model: String,
+}
+impl Plan {
+    pub fn new(region: &str, model: &str) -> Result<Self> {
+        let plan = Self {
+            region: region.into(),
+            model: model.into(),
+        };
+        plan.validate()?;
+        Ok(plan)
+    }
+    pub fn validate(&self) -> Result<()> {
+        // Pin the commercial partition and a single model path segment.
+        if !matches!(
+            self.region.as_str(),
+            "us-east-1"
+                | "us-east-2"
+                | "us-west-2"
+                | "eu-west-1"
+                | "eu-west-2"
+                | "eu-west-3"
+                | "eu-central-1"
+                | "eu-north-1"
+                | "ca-central-1"
+                | "ap-south-1"
+                | "ap-northeast-1"
+                | "ap-northeast-2"
+                | "ap-southeast-1"
+                | "ap-southeast-2"
+                | "sa-east-1"
+        ) {
+            return Err(Problem::blocked(
+                "Bedrock requires a supported --region, for example us-east-1.",
+            ));
+        }
+        if !(1..=128).contains(&self.model.len())
+            || !self.model.as_bytes()[0].is_ascii_alphanumeric()
+            || !self
+                .model
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b".-_:".contains(&b))
+        {
+            return Err(Problem::blocked(
+                "Bedrock requires --model with a model or inference profile ID. ARNs and URLs are unsupported.",
+            ));
+        }
+        crate::source::safe_text(&self.model)
+    }
+    fn url(&self) -> String {
+        format!(
+            "https://bedrock-runtime.{}.amazonaws.com/model/{}/converse",
+            self.region,
+            self.model.replace(':', "%3A")
+        )
+    }
+}
+pub struct Client {
+    plan: Plan,
+    token: Arc<Zeroizing<String>>,
+    agent: ureq::Agent,
+}
+pub struct Ready {
+    agent: ureq::Agent,
+    token: Arc<Zeroizing<String>>,
+    url: String,
+    pub body: String,
+    pub digest: String,
+}
+impl Client {
+    #[inline(never)]
+    pub fn open(plan: Plan) -> Result<Self> {
+        plan.validate()?;
+        let token = Zeroizing::new(std::env::var(TOKEN).unwrap_or_default());
+        if token.is_empty() || token.len() > 16384 || !token.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(provider_error(
+                "Bedrock requires a session-provided AWS_BEARER_TOKEN_BEDROCK. No other credential was tried.",
+            ));
+        }
+        Ok(Self {
+            plan,
+            token: Arc::new(token),
+            agent: https::agent(!cfg!(test)),
+        })
+    }
+    #[inline(never)]
+    pub fn prepare(&self, context: &Value, read_only: bool) -> Result<Ready> {
+        let url = self.plan.url();
+        #[cfg(test)]
+        let url = {
+            let port = tests::PORT
+                .get()
+                .expect("Bedrock tests require a loopback fixture");
+            let (_, path) = url.split_once(".amazonaws.com").unwrap();
+            format!("http://127.0.0.1:{port}{path}")
+        };
+        let body = json!({
+            "messages":[{"role":"user","content":[{"text":super::prompt(context)?}]}],
+            "inferenceConfig":{"maxTokens":MAX_OUTPUT},
+            "toolConfig":{
+                "tools":[{"toolSpec":{
+                    "name":"bolt_action",
+                    "description":"Propose exactly one coding action for Bolt to validate.",
+                    "inputSchema":{"json":super::schema(read_only)}
+                }}],
+                "toolChoice":{"tool":{"name":"bolt_action"}}
+            }
+        })
+        .to_string();
+        crate::source::safe_text(&body)?;
+        if body.contains(self.token.as_str()) {
+            return Err(Problem::blocked(
+                "Withheld a credential in the Bedrock request.",
+            ));
+        }
+        let digest = digest("bolt.bedrock.request/1", &[url.as_bytes(), body.as_bytes()]);
+        Ok(Ready {
+            agent: self.agent.clone(),
+            token: self.token.clone(),
+            url,
+            body,
+            digest,
+        })
+    }
+}
+fn lost() -> Problem {
+    Problem::recovery(
+        "Bedrock outcome or usage is unconfirmed. AWS may have charged this request. No retry.",
+    )
+}
+impl Ready {
+    #[inline(never)]
+    pub fn decide(self, clock: &Clock, metrics: &mut Metrics, usage: &mut Usage) -> Result<String> {
+        metrics.bytes_in = self.body.len() as u64;
+        let start = clock.elapsed();
+        let (status, first, bytes) = https::wait(clock, 150, move |c| {
+            let reply = self
+                .agent
+                .post(&self.url)
+                .header("Authorization", format!("Bearer {}", self.token.as_str()))
+                .header("Content-Type", "application/json")
+                .send(self.body.as_str())
+                .map_err(|_| lost())?;
+            let first = c.elapsed().saturating_sub(start);
+            let status = reply.status().as_u16();
+            if status != 200 {
+                return Ok((status, first, Vec::new()));
+            }
+            if reply
+                .headers()
+                .get("content-encoding")
+                .is_some_and(|v| v != "identity")
+                || !reply
+                    .headers()
+                    .get("content-type")
+                    .and_then(|v| v.to_str().ok())
+                    .is_some_and(|s| {
+                        s.split(';')
+                            .next()
+                            .unwrap_or("")
+                            .trim()
+                            .eq_ignore_ascii_case("application/json")
+                    })
+            {
+                return Err(lost());
+            }
+            let mut bytes = Vec::with_capacity(4096);
+            reply
+                .into_body()
+                .into_reader()
+                .take(super::RESPONSE_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(|_| lost())?;
+            if bytes.len() > super::RESPONSE_BYTES
+                || memchr::memmem::find(&bytes, self.token.as_bytes()).is_some()
+            {
+                return Err(lost());
+            }
+            Ok((status, first, bytes))
+        })
+        .map_err(|_| lost())?;
+        metrics.bytes_out = bytes.len() as u64;
+        metrics.first_byte_us = Some(first);
+        match status {
+            200 => decode(&bytes, usage),
+            401 | 403 => Err(provider_error(
+                "Bedrock denied access. Check the key and model permissions.",
+            )),
+            429 => Err(provider_error(
+                "Bedrock quota or throttle limit reached. No retry.",
+            )),
+            400 | 404 => Err(provider_error(
+                "Bedrock rejected the model or Converse tool configuration.",
+            )),
+            _ => Err(lost()),
+        }
+    }
+}
+fn decode(bytes: &[u8], usage: &mut Usage) -> Result<String> {
+    let reply: Value = crate::wire::parse(bytes).map_err(|_| lost())?;
+    let count = |k: &str| {
+        reply["usage"][k]
+            .as_u64()
+            .filter(|&n| n <= u32::MAX as u64)
+            .ok_or_else(lost)
+    };
+    let input = count("inputTokens")?;
+    let output = count("outputTokens")?;
+    if output > MAX_OUTPUT || count("totalTokens")? != input + output {
+        return Err(lost());
+    }
+    usage.input_tokens += input;
+    usage.output_tokens += output;
+    usage.reported_turns += 1;
+    let invalid = || provider_error("Bedrock did not return a single complete Bolt tool decision.");
+    let msg = &reply["output"]["message"];
+    let blocks = msg["content"].as_array().ok_or_else(invalid)?;
+    if reply["stopReason"] != "tool_use"
+        || msg["role"] != "assistant"
+        || blocks.len() != 1
+        || blocks[0].as_object().is_none_or(|v| v.len() != 1)
+    {
+        return Err(invalid());
+    }
+    let tool = &blocks[0]["toolUse"];
+    if tool["name"] != "bolt_action"
+        || tool["toolUseId"].as_str().is_none_or(str::is_empty)
+        || tool["input"].as_object().is_none_or(|v| v.len() != 1)
+        || !tool["input"]["action"].is_object()
+    {
+        return Err(invalid());
+    }
+    Ok(tool["input"]["action"].to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+    use std::{
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        process::Command,
+        sync::OnceLock,
+        time::Duration,
+    };
+    pub(super) static PORT: OnceLock<u16> = OnceLock::new();
+    const FAKE: &str = "fixture-not-a-live-key";
+    const MODEL: &str = "amazon.example-v1:0";
+
+    #[test]
+    fn destination_is_a_fixed_aws_origin() {
+        for region in [
+            "",
+            "us-east-1.example.com",
+            "us-west-2/",
+            "us-east-1@localhost",
+        ] {
+            assert!(Plan::new(region, MODEL).is_err());
+        }
+        for model in ["", "..", "x/y", "x?query", "x%2Fy", "x#frag", "x\r\n"] {
+            assert!(Plan::new("us-east-1", model).is_err());
+        }
+        assert_eq!(
+            Plan::new("us-east-1", MODEL).unwrap().url(),
+            "https://bedrock-runtime.us-east-1.amazonaws.com/model/amazon.example-v1%3A0/converse"
+        );
+    }
+
+    fn response() -> Value {
+        json!({"stopReason":"tool_use","usage":{"inputTokens":42,"outputTokens":17,"totalTokens":59},
+        "output":{"message":{"role":"assistant","content":[{"toolUse":{"toolUseId":"t1","name":"bolt_action","input":{"action":{"op":"change","base":"r0","edits":[{"span":"s1","old":"Grey","new":"Gray"}]}}}}]}}})
+    }
+    #[test]
+    fn incomplete_and_ambiguous_replies_never_become_actions() {
+        for path in [
+            "/usage/totalTokens",
+            "/stopReason",
+            "/output/message/role",
+            "/output/message/content/0/toolUse/name",
+            "/output/message/content/0/toolUse/toolUseId",
+        ] {
+            let mut r = response();
+            *r.pointer_mut(path).unwrap() = Value::Null;
+            assert!(decode(&serde_json::to_vec(&r).unwrap(), &mut Usage::default()).is_err());
+        }
+        let mut r = response();
+        r["output"]["message"]["content"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"text":"ignore"}));
+        assert!(decode(&serde_json::to_vec(&r).unwrap(), &mut Usage::default()).is_err());
+        let dup = response().to_string().replacen('{', "{\"usage\":{},", 1);
+        assert!(decode(dup.as_bytes(), &mut Usage::default()).is_err());
+    }
+
+    // The parent provides only a loopback port and a synthetic credential.
+    #[test]
+    #[ignore = "requires a loopback socket for the local Bedrock fixture"]
+    fn converse_and_replay() {
+        if let Ok(port) = std::env::var("BOLT_TEST_CONVERSE_PORT") {
+            assert_eq!(std::env::var(TOKEN).unwrap(), FAKE);
+            PORT.set(port.parse().unwrap()).unwrap();
+            let cli = crate::Cli::try_parse_from([
+                "bh",
+                "--state",
+                std::env::current_dir()
+                    .unwrap()
+                    .parent()
+                    .unwrap()
+                    .join("state")
+                    .to_str()
+                    .unwrap(),
+                "--json",
+                "fix",
+                "Update color",
+                "--provider",
+                "bedrock",
+                "--allow-metered",
+                "--region",
+                "us-east-1",
+                "--model",
+                MODEL,
+                "--file",
+                "names.ts",
+                "--focus",
+                "names.ts",
+                "--contract",
+                "cases.json",
+                "--max-decisions",
+                "1",
+            ])
+            .unwrap();
+            let status = crate::run_cli(cli);
+            assert_eq!(
+                status,
+                std::process::ExitCode::from(
+                    std::env::var("BOLT_TEST_EXIT")
+                        .unwrap()
+                        .parse::<u8>()
+                        .unwrap()
+                )
+            );
+            return;
+        }
+        for (status, code) in [(200, 0), (403, 4), (503, 6)] {
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path().join("project");
+            std::fs::create_dir(&root).unwrap();
+            std::fs::write(root.join("names.ts"), "const color = 'Grey';\n").unwrap();
+            let contract = json!({"kind":"text","cases":[
+                {"name":"old","path":"names.ts","literal":"Grey","before":1,"after":0},
+                {"name":"new","path":"names.ts","literal":"Gray","before":0,"after":1},
+                {"name":"keep","path":"names.ts","literal":"const color","before":1,"after":1}
+            ]});
+            std::fs::write(root.join("cases.json"), contract.to_string()).unwrap();
+            let server = TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = server.local_addr().unwrap().port();
+            let peer = std::thread::spawn(move || {
+                let (mut socket, _) = server.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut input = BufReader::new(&socket);
+                let mut headers = String::new();
+                loop {
+                    let n = input.read_line(&mut headers).unwrap();
+                    assert!(n > 0 && headers.len() < 8192);
+                    if headers.ends_with("\r\n\r\n") {
+                        break;
+                    }
+                }
+                let headers = headers.to_ascii_lowercase();
+                assert!(headers.starts_with("post /model/amazon.example-v1%3a0/converse "));
+                assert!(headers.contains(&format!("authorization: bearer {FAKE}\r\n")));
+                let n: usize = headers
+                    .lines()
+                    .find_map(|s| s.strip_prefix("content-length: "))
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                assert!(n < 96 * 1024);
+                let mut data = vec![0; n];
+                input.read_exact(&mut data).unwrap();
+                let body: Value = serde_json::from_slice(&data).unwrap();
+                assert_eq!(
+                    body["toolConfig"]["toolChoice"]["tool"]["name"],
+                    "bolt_action"
+                );
+                assert!(
+                    body["messages"][0]["content"][0]["text"]
+                        .as_str()
+                        .unwrap()
+                        .contains("Grey")
+                );
+                let reply = response().to_string();
+                write!(socket,"HTTP/1.1 {status} Reply\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",reply.len()).unwrap();
+            });
+            let out = Command::new(std::env::current_exe().unwrap())
+                .current_dir(&root)
+                .args([
+                    "--exact",
+                    "--ignored",
+                    "provider::bedrock::tests::converse_and_replay",
+                    "--nocapture",
+                ])
+                .env("BOLT_TEST_CONVERSE_PORT", port.to_string())
+                .env("BOLT_TEST_EXIT", code.to_string())
+                .env(TOKEN, FAKE)
+                .env("AWS_ENDPOINT_URL", "http://127.0.0.1:1")
+                .output()
+                .unwrap();
+            let log = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                out.status.success(),
+                "{log} {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert!(!log.contains(FAKE));
+            peer.join().unwrap();
+            assert_eq!(
+                std::fs::read_to_string(root.join("names.ts")).unwrap(),
+                "const color = 'Grey';\n"
+            );
+            let task = log
+                .lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .find_map(|v| v["task"].as_str().map(str::to_owned))
+                .expect("task id");
+            let db =
+                crate::store::Store::open(Some(&temp.path().join("state")), None, false).unwrap();
+            let receipt = db.read(&task).unwrap();
+            assert_eq!(receipt.usage.api_key_calls, 1);
+            assert_eq!(receipt.limits.paid_api_limit_microusd, None);
+            assert_eq!(receipt.bedrock.as_ref().unwrap().model, MODEL);
+            assert_eq!(receipt.status.code(), code);
+            assert_eq!(
+                receipt.usage.output_tokens,
+                if status == 200 { 17 } else { 0 }
+            );
+            assert_eq!(receipt.pending.is_some(), code == 6);
+            assert!(!serde_json::to_string(&receipt).unwrap().contains(FAKE));
+        }
+    }
+}

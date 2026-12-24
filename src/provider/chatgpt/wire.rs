@@ -1,11 +1,12 @@
 //! The complete list of destinations. The project, process environment,
 //! model, redirects and OpenID discovery cannot add a host or change a path.
+pub(super) use crate::provider::https::wait;
 use crate::{
     problem::{Problem, Result},
     provider::provider_error,
     runtime::Clock,
 };
-use std::{io::Read, sync::mpsc, thread, time::Duration};
+use std::io::Read;
 use zeroize::Zeroizing;
 
 pub(super) const ISSUER: &str = "https://auth.openai.com";
@@ -69,24 +70,7 @@ impl Client {
         let secure = FIXTURE_PORT.get().is_none();
         #[cfg(not(test))]
         let secure = true;
-        // The cross-platform build uses ring for TLS and OIDC verification.
-        // This provider does not advertise hybrid post-quantum key exchange.
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let config = ureq::Agent::config_builder()
-            .proxy(None)
-            .https_only(secure)
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .max_response_header_size(32 * 1024)
-            .max_idle_connections(2)
-            .max_idle_connections_per_host(1)
-            .user_agent(concat!("Bolt/", env!("CARGO_PKG_VERSION")))
-            .timeout_connect(Some(Duration::from_secs(10)))
-            .timeout_global(Some(Duration::from_secs(150)))
-            .timeout_per_read(Some(Duration::from_secs(60)))
-            .build();
-        Self(ureq::Agent::new_with_config(config))
+        Self(crate::provider::https::agent(secure))
     }
 
     pub fn request(&self, endpoint: Endpoint, data: &str, bearer: Option<&str>) -> Result<Reply> {
@@ -169,34 +153,5 @@ impl Client {
             };
             Ok((status, response.data(limit)?))
         })
-    }
-}
-
-pub(super) fn wait<T: Send + 'static>(
-    clock: &Clock,
-    seconds: u64,
-    work: impl FnOnce(&Clock) -> Result<T> + Send + 'static,
-) -> Result<T> {
-    clock.guard()?;
-    let (tx, rx) = mpsc::sync_channel(1);
-    let started = clock.elapsed();
-    let copy = clock.clone();
-    thread::Builder::new()
-        .name("bolt-https".into())
-        .spawn(move || {
-            let result = copy.guard().and_then(|_| work(&copy));
-            let _ = tx.send(result);
-        })
-        .map_err(|_| provider_error("Cannot start an HTTPS worker."))?;
-    loop {
-        clock.guard()?;
-        if clock.elapsed().saturating_sub(started) >= seconds * 1_000_000 {
-            return Err(provider_error("The OpenAI request timed out."));
-        }
-        match rx.recv_timeout(Duration::from_millis(25)) {
-            Ok(v) => return v,
-            Err(mpsc::RecvTimeoutError::Timeout) => continue,
-            Err(_) => return Err(provider_error("The HTTPS worker stopped unexpectedly.")),
-        }
     }
 }

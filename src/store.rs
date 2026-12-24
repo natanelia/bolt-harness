@@ -410,6 +410,7 @@ impl Store {
         ) || parent.patch.is_empty()
             || !matches!(parent.intent.as_str(), "fix" | "run")
             || parent.provider != child.provider
+            || parent.bedrock != child.bedrock
             || parent.problems.iter().any(|p| {
                 !matches!(
                     p.status,
@@ -531,6 +532,8 @@ pub struct Receipt {
     pub provider: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chatgpt: Option<ChatGptPlan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bedrock: Option<crate::provider::bedrock::Plan>,
     pub checker: String,
     pub scope: std::sync::Arc<Scope>,
     pub frozen: Option<Frozen>,
@@ -585,6 +588,10 @@ impl Receipt {
         );
         let base = match &self.chatgpt {
             Some(plan) => hash_json("bolt.chatgpt.plan/1", &(&base, plan)),
+            None => base,
+        };
+        let base = match &self.bedrock {
+            Some(p) => hash_json("bolt.bedrock.plan/1", &(&base, p)),
             None => base,
         };
         match &self.parent {
@@ -703,7 +710,7 @@ impl Receipt {
                 || self.usage.decisions > self.limits.max_model_calls
                 || self.usage.edits > self.limits.max_changes
                 || self.usage.guest_attempts > self.limits.max_guest_runs
-                || self.usage.api_key_calls != 0
+                || (self.usage.api_key_calls != 0 && self.provider != "bedrock")
                 || self
                     .frozen
                     .as_ref()
@@ -742,6 +749,7 @@ impl Receipt {
             && self.checker == contract::checker_id();
         let billing = match self.provider.as_str() {
             "none" => "No provider.",
+            "bedrock" => crate::provider::bedrock::BILLING,
             "chatgpt" => crate::provider::chatgpt::BILLING,
             "codex" => {
                 "ChatGPT login required. CLI reports usage separately. Account charges and remaining quota unknown."
@@ -763,6 +771,9 @@ impl Receipt {
             "memory":self.trace.memory,"longest":self.trace.longest(),"review":"pending",
             "answer":self.answer,"references":self.refs,
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if let Some(p) = &self.bedrock {
+            result["bedrock"] = json!(p);
+        }
         if let Some(plan) = &self.chatgpt {
             result["chatgpt"] = json!(plan);
         }
@@ -947,6 +958,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
     let mut revisions = std::collections::BTreeSet::new();
     let mut guest_attempts = std::collections::BTreeSet::new();
     let mut codex_attempts = 0usize;
+    let mut bedrock_attempts = 0usize;
     let mut chatgpt_attempts = 0usize;
     let mut edits = 0;
     let mut first_revision = None;
@@ -993,13 +1005,18 @@ fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
                 && prepared.is_none()
                 && valid_hex(&request, 64)
                 && valid_hex(&effect, 32)
-                && matches!(operation.as_str(), "codex" | "chatgpt" | "guest")
+                && matches!(
+                    operation.as_str(),
+                    "codex" | "chatgpt" | "bedrock" | "guest"
+                )
                 && effects.insert(effect.clone()) =>
             {
                 if operation == "guest" {
                     if !guest_attempts.insert(revision) {
                         return Err(damaged());
                     }
+                } else if operation == "bedrock" {
+                    bedrock_attempts += 1;
                 } else if operation == "chatgpt" {
                     chatgpt_attempts += 1;
                 } else {
@@ -1053,7 +1070,13 @@ fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
                             && crate::provider::chatgpt::validate(&plan.profile, &plan.model)
                                 .is_ok()
                     })
-                    && usize::from(r.usage.reported_turns) <= codex_attempts + chatgpt_attempts
+                    && bedrock_attempts == usize::from(r.usage.api_key_calls)
+                    && (r.provider == "bedrock" || bedrock_attempts == 0)
+                    && (r.provider == "bedrock") == r.bedrock.is_some()
+                    && (r.provider == "bedrock") == r.limits.paid_api_limit_microusd.is_none()
+                    && r.bedrock.as_ref().is_none_or(|p| p.validate().is_ok())
+                    && usize::from(r.usage.reported_turns)
+                        <= codex_attempts + chatgpt_attempts + bedrock_attempts
                     && checked.len() <= usize::from(r.usage.checks)
                     && (r.provider == "codex" || codex_attempts == 0)
                     && r.task == task

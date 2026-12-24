@@ -5,7 +5,7 @@ use crate::{
     edit::{ReadGroup, Workspace},
     guest,
     problem::{Problem, Result, Status, digest, hash_json, short},
-    provider::{self, Action, Codex, Inspection, Route, Session, chatgpt},
+    provider::{self, Action, Codex, Inspection, Route, Session, bedrock, chatgpt},
     runtime::{Clock, Metrics, Trace},
     source::{self, Scope},
     store::{self, Journal, Receipt, Record, Store, Usage},
@@ -31,6 +31,7 @@ pub struct Request {
     pub codex: Option<PathBuf>,
     pub account: Option<String>,
     pub model: Option<String>,
+    pub region: Option<String>,
     pub expected_revision: Option<String>,
 }
 enum Observation {
@@ -40,6 +41,7 @@ enum Observation {
 }
 enum Driver {
     ChatGpt(Box<chatgpt::ChatGpt>),
+    Bedrock(Box<bedrock::Client>),
     Codex(Codex),
     Session(Session),
 }
@@ -57,16 +59,24 @@ struct Agent<'a> {
 }
 
 fn plan(req: &Request, r: &Receipt) -> Value {
-    let direct = format!(
-        "ChatGPT · {} · {}",
-        req.account.as_deref().unwrap_or("default"),
-        req.model.as_deref().unwrap_or(chatgpt::DEFAULT_MODEL)
-    );
+    let label;
     let (account, exposure) = match req.provider {
-        Some(Route::ChatGpt) => (
-            direct.as_str(),
-            "goal, approved paths, requested excerpts and check summaries to api.openai.com/v1/responses",
-        ),
+        Some(Route::Bedrock) => {
+            let p = r.bedrock.as_ref().expect("validated Bedrock plan");
+            label = format!("AWS Bedrock · {} · {} · environment key", p.region, p.model);
+            (
+                label.as_str(),
+                "goal, approved paths, requested excerpts and check summaries to AWS Bedrock Converse. Inference profiles may route across regions",
+            )
+        }
+        Some(Route::ChatGpt) => {
+            let p = r.chatgpt.as_ref().expect("validated ChatGPT plan");
+            label = format!("ChatGPT · {} · {}", p.profile, p.model);
+            (
+                label.as_str(),
+                "goal, approved paths, requested excerpts and check summaries to api.openai.com/v1/responses",
+            )
+        }
         Some(Route::Codex) => (
             "Codex CLI · ChatGPT sign-in required · no API keys",
             "goal, selected paths, check summaries and requested excerpts to Codex",
@@ -86,6 +96,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         "account":account,"model":req.model,"exposure":exposure,"sandbox":sandbox,"limits":r.limits,
         "billing":match req.provider{
             Some(Route::ChatGpt)=>chatgpt::BILLING,
+            Some(Route::Bedrock)=>bedrock::BILLING,
             Some(Route::Codex)=>"Codex subscription. No API key. Quota and actual charges depend on the account.",
             Some(Route::Session)=>"Client controls billing. Bolt makes no inference requests and cannot observe client charges.",
             None=>"none"
@@ -93,6 +104,9 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
         "host_apply":false,"checker":r.checker,"parent":r.parent,
         "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)});
+    if let Some(plan) = &r.bedrock {
+        preview["bedrock"] = json!(plan);
+    }
     if let Some(path) = &req.focus {
         preview["focus"] = json!({"path":path,"start":1,"lines":100,"max_bytes":12*1024});
     }
@@ -138,13 +152,32 @@ pub fn run(
             "An explicit executable requires --provider codex. Direct ChatGPT never runs it.",
         ));
     }
+    let bedrock = if matches!(req.provider, Some(Route::Bedrock)) {
+        if clock.limits.paid_api_limit_microusd.is_some() {
+            return Err(Problem::blocked(
+                "No verified AWS price ceiling is available.",
+            ));
+        }
+        if req.account.is_some() {
+            return Err(Problem::blocked("--account is only for ChatGPT."));
+        }
+        Some(bedrock::Plan::new(
+            req.region.as_deref().unwrap_or_default(),
+            req.model.as_deref().unwrap_or_default(),
+        )?)
+    } else {
+        if req.region.is_some() {
+            return Err(Problem::blocked("--region requires --provider bedrock."));
+        }
+        None
+    };
     if matches!(req.provider, Some(Route::ChatGpt)) {
         let model = req
             .model
             .get_or_insert_with(|| chatgpt::DEFAULT_MODEL.to_owned());
         chatgpt::validate(req.account.as_deref().unwrap_or("default"), model)?;
     } else if req.account.is_some()
-        || (req.model.is_some() && !matches!(req.provider, Some(Route::Codex)))
+        || (req.model.is_some() && !matches!(req.provider, Some(Route::Codex | Route::Bedrock)))
     {
         return Err(Problem::blocked(
             "Use --account for direct ChatGPT. Model selection requires a standalone provider.",
@@ -218,6 +251,7 @@ pub fn run(
         },
         intent: req.intent.into(),
         provider: req.provider.map(Route::name).unwrap_or("none").into(),
+        bedrock,
         chatgpt: if matches!(req.provider, Some(Route::ChatGpt)) {
             Some(store::ChatGptPlan {
                 profile: req.account.as_deref().unwrap_or("default").into(),
@@ -609,6 +643,9 @@ impl Agent<'_> {
             .provider
             .ok_or_else(|| Problem::blocked("Select a decision source."))?
         {
+            Route::Bedrock => Driver::Bedrock(Box::new(bedrock::Client::open(
+                self.r.bedrock.as_ref().unwrap().clone(),
+            )?)),
             Route::Session => Driver::Session(self.ui.session()?),
             Route::ChatGpt => {
                 let client = if let Some(client) = direct {
@@ -712,6 +749,23 @@ impl Agent<'_> {
                 let action = self.timed("session", |s, m| session.decide(s.clock, m))?;
                 self.r.usage.decisions = turn;
                 Ok(action)
+            }
+            Driver::Bedrock(client) => {
+                let context = self.context(goal)?;
+                let ready = self.timed("authorize", |s, _| {
+                    client.prepare(&context, s.r.intent == "ask")
+                })?;
+                self.ui.progress(
+                    "decision",
+                    json!({"turn":turn,"bytes":ready.body.len()}),
+                    &format!("{turn} · {} bytes to AWS Bedrock", ready.body.len()),
+                )?;
+                let effect = self.intent("bedrock", ready.digest.clone())?;
+                self.r.usage.decisions = turn;
+                self.r.usage.api_key_calls += 1;
+                let result = self.timed("bedrock", |s, m| ready.decide(s.clock, m, &mut s.r.usage));
+                self.settle(effect, &result)?;
+                result
             }
             Driver::ChatGpt(client) => {
                 let context = self.context(goal)?;

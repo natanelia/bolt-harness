@@ -1,6 +1,8 @@
 //! The model supplies one proposal at a time. No model owns the checkout,
 //! command dispatcher, guest credentials, checker, approval or task verdict.
+pub mod bedrock;
 pub mod chatgpt;
+mod https;
 mod legacy;
 use crate::{
     edit::Edit,
@@ -31,6 +33,7 @@ pub const NAME: &str = "codex";
 pub enum Route {
     #[value(name = "chatgpt")]
     ChatGpt,
+    Bedrock,
     Codex,
     Session,
 }
@@ -38,6 +41,7 @@ impl Route {
     pub fn name(self) -> &'static str {
         match self {
             Self::ChatGpt => "chatgpt",
+            Self::Bedrock => "bedrock",
             Self::Codex => NAME,
             Self::Session => "session",
         }

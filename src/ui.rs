@@ -610,6 +610,15 @@ impl Ui {
                     printable(&plan.model),
                     r.usage.chatgpt_requests
                 )),
+                None if r.bedrock.is_some() => {
+                    let p = r.bedrock.as_ref().unwrap();
+                    msg.push_str(&format!(
+                        "\n  Account   Bedrock · {} · {} · {} request(s) · actual billing unknown",
+                        printable(&p.region),
+                        printable(&p.model),
+                        r.usage.api_key_calls
+                    ))
+                }
                 None if r.provider == "session" => {
                     msg.push_str("\n  Account   current client · usage unavailable to Bolt")
                 }

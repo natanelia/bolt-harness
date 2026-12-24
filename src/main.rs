@@ -89,7 +89,7 @@ struct Task {
     focus: Option<String>,
     #[command(flatten)]
     scope: Selection,
-    /// ChatGPT connects directly. Session reads actions on stdin. Codex selects the optional CLI adapter.
+    /// ChatGPT connects directly. Bedrock uses AWS_BEARER_TOKEN_BEDROCK. Session reads actions on stdin. Codex selects the optional CLI adapter.
     #[arg(long, value_enum, default_value = "chatgpt")]
     provider: Route,
     /// Local ChatGPT profile. The default name is default.
@@ -98,7 +98,13 @@ struct Task {
     /// Choose a trusted executable only with --provider codex.
     #[arg(long, value_name = "ABSOLUTE_PATH")]
     codex: Option<PathBuf>,
-    /// ChatGPT model ID. Use bh models for choices. Default gpt-6.2-sol.
+    /// Permit AWS charges for this task without a dollar cap. Required only for Bedrock.
+    #[arg(long)]
+    allow_metered: bool,
+    /// AWS commercial region. Required only for --provider bedrock.
+    #[arg(long)]
+    region: Option<String>,
+    /// Bedrock requires an explicit model ID. For ChatGPT, use bh models for choices. Default gpt-6.2-sol.
     #[arg(long, value_name = "MODEL_ID")]
     model: Option<String>,
 }
@@ -117,6 +123,7 @@ impl Task {
             codex: self.codex,
             account: self.account,
             model: self.model,
+            region: self.region,
             expected_revision: None,
             patch: None,
         }
@@ -236,6 +243,7 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 codex: None,
                 account: None,
                 model: None,
+                region: None,
                 expected_revision,
                 patch: Some(patch),
             },
@@ -333,10 +341,10 @@ fn dispatch(cli: Cli, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 "not probed"
             };
             let host = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-            ui.answer(&format!("Bolt {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  API keys      disabled\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
+            ui.answer(&format!("Bolt {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  Bedrock       opt-in · AWS bearer token\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
                 json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"chatgpt_direct":true,"codex_required":false,"login":login,
                     "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,"guest_profile":guest::PROFILE,
-                    "api_key_route":false,"host_apply":false,"inference":false}))
+                    "bedrock":true,"api_key_route":true,"host_apply":false,"inference":false}))
         }
     }
 }
@@ -411,6 +419,23 @@ fn run_cli(cli: Cli) -> ExitCode {
         );
     }
     let mut limits = Limits::new(cli.timeout, cli.memory_mib);
+    if let Command::Ask(t) | Command::Fix(t) | Command::Run(t) = &cli.command {
+        if t.allow_metered != matches!(t.provider, Route::Bedrock) {
+            let message = if t.allow_metered {
+                "--allow-metered is only valid with --provider bedrock."
+            } else {
+                "Bedrock requires --allow-metered to authorize AWS charges without a dollar cap."
+            };
+            return ExitCode::from(
+                Ui::new(cli.json, cli.plain)
+                    .fail(&Problem::blocked(message))
+                    .code(),
+            );
+        }
+        if t.allow_metered {
+            limits.paid_api_limit_microusd = None;
+        }
+    }
     limits.max_model_calls = cli.max_decisions;
     limits.max_changes = cli.max_edits;
     limits.max_guest_runs = cli.max_edits + 1;

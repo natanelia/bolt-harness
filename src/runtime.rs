@@ -20,7 +20,9 @@ pub const MAX_GUEST_S: u64 = 50;
 pub struct Limits {
     pub seconds: u64,
     pub memory_mib: u64,
-    pub paid_api_limit_microusd: u64,
+    /// None only for an explicitly authorized metered task without a dollar ceiling.
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub paid_api_limit_microusd: Option<u64>,
     pub max_model_calls: u8,
     pub max_changes: u8,
     pub max_guest_runs: u8,
@@ -30,7 +32,7 @@ impl Limits {
         Self {
             seconds,
             memory_mib,
-            paid_api_limit_microusd: 0,
+            paid_api_limit_microusd: Some(0),
             max_model_calls: 12,
             max_changes: 4,
             max_guest_runs: 5,

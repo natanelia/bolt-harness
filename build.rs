@@ -19,6 +19,9 @@ const INPUTS: &[&str] = &[
     "src/mcp.rs",
     "src/problem.rs",
     "src/provider.rs",
+    "src/provider/pages.ld",
+    "src/provider/bedrock.rs",
+    "src/provider/https.rs",
     "src/provider/chatgpt.rs",
     "src/provider/chatgpt/browser.rs",
     "src/provider/chatgpt/identity.rs",
@@ -66,6 +69,13 @@ exports:
 
 fn main() {
     keychain_imports();
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
+        && std::env::var("PROFILE").as_deref() == Ok("release")
+    {
+        let script = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
+            .join("src/provider/pages.ld");
+        println!("cargo:rustc-link-arg-bin=bh=-Wl,-T,{}", script.display());
+    }
     let mut root = Sha256::new();
     let mut part = |bytes: &[u8]| {
         root.update((bytes.len() as u64).to_le_bytes());
