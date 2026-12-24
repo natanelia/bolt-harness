@@ -480,6 +480,11 @@ impl Ui {
             ));
         }
         if let Some(origin) = &r.parent {
+            if origin.extension.is_some() {
+                text.push_str(
+                    "\n  Fork      added checks · comparing earlier results before any decision",
+                );
+            }
             if origin.regrade.is_some() {
                 text.push_str(
                     "\n  Recheck   independent grade · original observations compared · no model",
@@ -675,6 +680,9 @@ impl Ui {
             ));
         }
         if let Some(origin) = &r.parent {
+            if origin.extension.is_some() {
+                msg.push_str("\n  Fork      expanded checks · original task unchanged");
+            }
             if origin.regrade.is_some() {
                 msg.push_str(
                     "\n  Recheck   new result for this contract · original task unchanged",

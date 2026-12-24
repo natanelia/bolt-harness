@@ -178,3 +178,142 @@ fn torn_or_missing_candidate_cannot_start_a_check() {
     let missing = check(&r, &"0".repeat(32), "cases.json", &[]);
     assert!(missing.code != 0 && missing.events.len() == 1);
 }
+
+fn branch<'a>(parent: &'a str, plan: &'a str) -> Vec<&'a str> {
+    vec![
+        "fix",
+        "Keep Gray but make the label private.",
+        "--provider",
+        "session",
+        "--scope",
+        "src",
+        "--fork",
+        parent,
+        "--contract",
+        plan,
+    ]
+}
+
+#[test]
+fn a_new_goal_can_repair_a_retained_patch_under_an_expanded_contract() {
+    let repo = Repo::new();
+    let parent = repo.fix();
+    parent.expect("verified", 0);
+    let path = repo.state.join(format!("{}.bolt", parent.task()));
+    let original = fs::read(&path).unwrap();
+
+    expanded(&repo, 0);
+    let args = branch(parent.task(), "additional.json");
+    let budget = repo.run(&[args.as_slice(), &["--max-edits", "1"]].concat(), &[]);
+    budget.expect("failed", 1);
+    assert_eq!(budget.receipt()["usage"]["decisions"], 0);
+    assert_eq!(budget.receipt()["after"]["passed"], 3);
+    let result = repo.run(
+        &args,
+        &[
+            inspect("src/view.ts"),
+            change("r1", "s1", "export const label", "const label"),
+        ],
+    );
+    result.expect("verified", 0);
+    let r = result.receipt();
+    assert_ne!(parent.revision(), result.revision());
+    assert_eq!(r["parent"]["task"], parent.task());
+    assert_eq!(r["parent"]["revision"], parent.revision());
+    assert_eq!(
+        r["parent"]["extension"]["contract"],
+        parent.receipt()["contract"]
+    );
+    assert_eq!(r["parent"]["extension"]["counts"], 3);
+    assert_eq!(result.events[0]["parent"], r["parent"]);
+    assert_eq!(r["usage"]["checks"], 3);
+    assert_eq!(r["usage"]["decisions"], 2);
+    assert_eq!(r["after"]["passed"], 4);
+    let grades: Vec<_> = result
+        .events
+        .iter()
+        .filter(|e| e["operation"] == "evidence")
+        .map(|e| e["data"]["passed"].as_u64().unwrap())
+        .collect();
+    assert_eq!(grades, vec![4, 3, 4]);
+    assert_eq!(repo.run(&["review", result.task()], &[]).receipt(), r);
+    check(&repo, result.task(), "additional.json", &[]).expect("verified", 0);
+    assert_eq!(
+        repo.run(&["review", parent.task()], &[]).receipt(),
+        parent.receipt()
+    );
+    assert_eq!(fs::read(&path).unwrap(), original);
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn append_to_a_selected_earlier_attempt_and_replay_every_later_edit() {
+    let repo = Repo::new();
+    let original = repo.run(
+        FIX,
+        &[
+            inspect("src/view.ts"),
+            change("r0", "s1", "Grey", "Blue"),
+            change("r1", "s2", "Blue", "Gray"),
+        ],
+    );
+    original.expect("verified", 0);
+    expanded(&repo, 0);
+    let mut args = branch(original.task(), "additional.json");
+    args.extend(["--at", "r1", "--max-edits", "3"]);
+    let result = repo.run(
+        &args,
+        &[
+            inspect("src/view.ts"),
+            change("r1", "s1", "Blue", "Gray"),
+            change("r2", "s2", "export const label", "const label"),
+        ],
+    );
+    result.expect("verified", 0);
+    let r = result.receipt();
+    assert_eq!(r["parent"]["branch"], 1);
+    assert_eq!(r["usage"]["checks"], 4);
+    assert_eq!(r["usage"]["edits"], 3);
+    assert_ne!(r["parent"]["revision"], original.revision());
+    assert_eq!(repo.run(&["review", result.task()], &[]).receipt(), r);
+}
+
+#[test]
+fn only_an_explicit_fork_can_add_checks_and_it_cannot_substitute_expectations() {
+    let repo = Repo::new();
+    let parent = repo.run(
+        &[FIX, &["--max-edits", "1"]].concat(),
+        &[inspect("src/view.ts"), change("r0", "s1", "Grey", "Blue")],
+    );
+    parent.expect("failed", 1);
+    expanded(&repo, 0);
+    let mut continuation = branch(parent.task(), "additional.json");
+    let pos = continuation
+        .iter()
+        .position(|&arg| arg == "--fork")
+        .unwrap();
+    continuation[pos] = "--from";
+    let denied = repo.run(&continuation, &[]);
+    denied.expect("blocked", 2);
+    assert_eq!(denied.events.len(), 1);
+    for variant in 0..5 {
+        let mut plan: Value =
+            serde_json::from_slice(&fs::read(repo.work.join("additional.json")).unwrap()).unwrap();
+        let cases = plan["cases"].as_array_mut().unwrap();
+        match variant {
+            0 => cases[0]["after"] = json!(1),
+            1 => cases.swap(1, 2),
+            2 => {
+                cases.remove(0);
+            }
+            3 => cases[1]["name"] = json!("renamed"),
+            _ => {
+                cases.pop();
+            }
+        }
+        repo.write("changed.json", plan.to_string());
+        let denied = repo.run(&branch(parent.task(), "changed.json"), &[]);
+        denied.expect("blocked", 2);
+        assert_eq!(denied.events.len(), 1);
+    }
+}

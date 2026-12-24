@@ -223,3 +223,19 @@ The new task has fresh limits, zero model requests and its own receipt. `parent.
 The checker validates the source journal through delivery and revalidates the current grant, policy, scope and original checks. It reconstructs the candidate and compares its full revision before starting project code. A proposal without a contract can receive its first check. Existing checks may be extended by appending calls, structural counts or previously selected regression files. Entry point, purpose, arguments, names, order, filters and all existing expected values must remain intact. Newly selected files require a separate, explicitly reviewed task.
 
 The checker runs both baseline and candidate from scratch. It compares the original part of each new observation with any recorded evidence for that exact revision. An inconsistent observation withholds verification. An added failing requirement gives a failed grade and leaves the original patch available. An unresolved effect, stale source or incomplete journal cannot authorize a new run. The fresh result covers the selected checks and confers no authority to apply the patch.
+
+### Repair under additional checks
+
+A counterexample can lead to a new repair. Keep the original contract and the saved patch. Put the new **development** example in a separate contract, appending it to the existing list without editing earlier examples. Make a new request with the original provider, profile, model and source permissions. Use a separate budget for this branch. For example, with the public JavaScript fixture and a client connected on standard input, run the following from the repository root.
+
+```sh
+bh fix "Handle combining marks at digits and separators too" \
+  --fork ORIGINAL_FIX_TASK_ID --base tests/fixtures/camelcase --file index.js \
+  --contract tests/fixtures/camelcase/extended.json --provider session --max-edits 2
+```
+
+Use the original repair ID, even if an independent `bh check --candidate` helped identify the issue. Add `--at r1` to select its first attempt. An extended fork requires an earlier complete baseline and a checked private revision. It refuses a changed selector, reordered case, different expectation or replaced fixture. An ordinary `--from` continuation still requires the same frozen inputs. For additional regression files the original scope must already include them as read-only inputs.
+
+The first edit allowance restores the patch. The new task runs the full extended contract on the sealed base and the selected private revision. Bolt checks every prior observation against the original digests, even if appending a function call shifts the row numbers of the structural checks. A discrepancy blocks the decision. New failures can inform a repair. A later edit gets another complete check. Its new receipt records `parent.extension` and keeps the restored observations in private history for replay. The original patch, reviews and receipt stay unchanged.
+
+Keep independent grading examples separate. Include only examples approved for use in the repair loop. A provider may see their failure descriptions. Add fresh holdouts to judge the resulting repair.

@@ -293,3 +293,67 @@ fn provider_reservation_outlives_a_torn_or_completed_task_launcher_removal() {
     reject(&frames, request("guest", &"b".repeat(32)));
     assert_eq!(r.source(), SRC);
 }
+
+#[test]
+fn a_repaired_fork_still_depends_on_the_restored_attempts_check_record() {
+    let r = Repo::new();
+    let original = r.fix();
+    let mut extended: Value =
+        serde_json::from_slice(&fs::read(r.work.join("cases.json")).unwrap()).unwrap();
+    extended["cases"].as_array_mut().unwrap().push(json!({
+        "name":"make label private","path":"src/view.ts",
+        "literal":"export const label","before":1,"after":0
+    }));
+    r.write("fork.json", extended.to_string());
+    let child = r.run(
+        &[
+            "fix",
+            "Keep Gray on the private label",
+            "--fork",
+            original.task(),
+            "--provider",
+            "session",
+            "--scope",
+            "src",
+            "--contract",
+            "fork.json",
+        ],
+        &[
+            inspect("src/view.ts"),
+            change("r1", "s1", "export const label", "const label"),
+        ],
+    );
+    child.expect("verified", 0);
+    assert!(child.receipt().get("restored").is_none());
+    let path = r.state.join(format!("{}.bolt", child.task()));
+    let body = fs::read(&path).unwrap();
+    let frames = split(&body);
+    for change in [false, true] {
+        let mut matches = 0;
+        let mut out = vec![frames[0].to_vec()];
+        for frame in &frames[1..] {
+            let mut row: Value = serde_json::from_slice(&frame[44..frame.len() - 4]).unwrap();
+            // Keep the delivery and the final check intact. Only change
+            // the observation ID on the superseded, restored revision.
+            if row["event"] == "check" && row["revision"] == original.revision() {
+                matches += 1;
+                if change {
+                    row["evidence"] = json!("0".repeat(64));
+                }
+            }
+            append(&mut out, row);
+        }
+        assert_eq!(matches, 1);
+        fs::write(&path, out.concat()).unwrap();
+        let review = r.run(&["review", child.task()], &[]);
+        if change {
+            review.expect("unresolved", 6);
+            r.run(&["recover", child.task()], &[])
+                .expect("unresolved", 6);
+        } else {
+            review.expect("verified", 0);
+        }
+    }
+    r.run(&["review", original.task()], &[])
+        .expect("verified", 0);
+}

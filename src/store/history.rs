@@ -118,11 +118,16 @@ impl Store {
                 "Reconfirm the unchanged project, selected paths and permissions to continue.",
             ));
         }
-        if parent.frozen.is_some() && parent.frozen != child.frozen {
-            return Err(Problem::blocked(
-                "Keep the original checks and their exact inputs when continuing a task.",
-            ));
-        }
+        let extension = if parent.frozen.is_some() && parent.frozen != child.frozen {
+            if !fork {
+                return Err(Problem::blocked(
+                    "Keep the original checks and their exact inputs when continuing a task. Use --fork for additional cases.",
+                ));
+            }
+            Some(regrade::Prefix::for_fork(parent, child, history.chosen()?)?)
+        } else {
+            None
+        };
         if let Some(note) = self.feedback(parent)?
             && note["action"] != "revise"
         {
@@ -141,6 +146,7 @@ impl Store {
             branch: fork.then_some(row.index),
             prior_check: row.check_digest.clone(),
             regrade: None,
+            extension,
         };
         let patch = history.patch.take().unwrap_or(history.receipt.patch);
         Ok((origin, patch))

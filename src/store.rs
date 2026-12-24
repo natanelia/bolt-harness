@@ -486,6 +486,8 @@ pub struct Parent {
     pub prior_check: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regrade: Option<regrade::Regrade>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extension: Option<regrade::Prefix>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -530,6 +532,10 @@ pub struct Receipt {
     pub patch: String,
     pub before: Option<Evidence>,
     pub after: Option<Evidence>,
+    // An expanded fork must retain the fresh observations on the restored
+    // revision after a subsequent edit replaces the final candidate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restored: Option<Box<Evidence>>,
     pub usage: Usage,
     pub trace: Trace,
     pub status: Status,
@@ -1429,7 +1435,10 @@ fn validate_frames(
                 {
                     return Err(damaged());
                 }
-                for e in [r.before.as_ref(), r.after.as_ref()].into_iter().flatten() {
+                for e in [r.before.as_ref(), r.restored.as_deref(), r.after.as_ref()]
+                    .into_iter()
+                    .flatten()
+                {
                     if checked.get(&e.revision) != Some(&hash_json("bolt.evidence/1", e)) {
                         return Err(damaged());
                     }

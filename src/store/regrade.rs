@@ -71,6 +71,26 @@ impl Prefix {
         self.plan == hash_json("bolt.original-plan/1", &retained)
     }
 
+    fn extended(&self, plan: &Contract) -> bool {
+        self.baseline.is_some() && self.kept(plan) && inventory(plan) != (self.primary, self.counts)
+    }
+
+    pub(super) fn for_fork(
+        source: &Receipt,
+        child: &Receipt,
+        row: &history::Revision,
+    ) -> Result<Self> {
+        if let (Some(earlier), Some(new)) = (&source.frozen, &child.frozen) {
+            let prefix = Self::from(earlier, source.before.as_ref());
+            if row.check_digest.is_some() && prefix.extended(&new.plan) {
+                return Ok(prefix);
+            }
+        }
+        Err(Problem::blocked(
+            "A fork requires the original checks or an appended set of cases on a previously checked revision. Keep the original inputs, selectors, order and expectations.",
+        ))
+    }
+
     fn compare(&self, plan: &Contract, evidence: &Evidence, prior: &str) -> Result<()> {
         let (primary, counts) = inventory(plan);
         if primary < self.primary
@@ -99,7 +119,47 @@ impl Prefix {
 }
 
 impl Receipt {
+    fn validate_extension(&self, parent: &Parent, prefix: &Prefix) -> Result<()> {
+        let frozen = self.frozen.as_ref().ok_or_else(damaged)?;
+        let prior = parent.prior_check.as_ref().ok_or_else(damaged)?;
+        if !matches!(self.intent.as_str(), "fix" | "run")
+            || self.provider == "none"
+            || parent.branch.is_none()
+            || parent.regrade.is_some()
+            || !prefix.extended(&frozen.plan)
+            || self.restored.is_some() != (self.usage.edits > 1)
+            || (self.usage.edits == 1 && self.revision != parent.revision)
+        {
+            return Err(damaged());
+        }
+        if let Some(base) = &self.before {
+            prefix.compare(
+                &frozen.plan,
+                base,
+                prefix.baseline.as_ref().ok_or_else(damaged)?,
+            )?;
+        }
+        // Compare the selected attempt, never a different revision that
+        // happens to be the last patch in either receipt.
+        let held = self.restored.as_deref().or(self.after.as_ref());
+        if let Some(evidence) = held {
+            frozen.grade(evidence, &parent.revision, false, self.before.as_ref())?;
+            prefix.compare(&frozen.plan, evidence, prior)?;
+        } else if self.usage.edits > 1 || self.status == Status::Verified {
+            return Err(damaged());
+        }
+        Ok(())
+    }
+
     pub(crate) fn validate_regrade(&self) -> Result<()> {
+        if let Some(parent) = self.parent.as_ref()
+            && let Some(prefix) = &parent.extension
+        {
+            return self.validate_extension(parent, prefix);
+        }
+        if self.restored.is_some() {
+            return Err(damaged());
+        }
         let Some(parent) = self.parent.as_ref() else {
             return Ok(());
         };
@@ -202,6 +262,7 @@ impl Store {
             branch: Some(row.index),
             prior_check: row.check_digest.clone(),
             regrade: Some(Regrade { original: prior }),
+            extension: None,
         };
         let patch = history.patch.unwrap_or(history.receipt.patch);
         let files = edit::apply(&child.scope, original, &patch)?;

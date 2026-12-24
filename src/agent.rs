@@ -495,6 +495,7 @@ pub fn run(
         patch: String::new(),
         before: None,
         after: None,
+        restored: None,
         usage: Usage {
             billed_microusd: req.provider.is_none().then_some(0),
             ..Usage::default()
@@ -539,6 +540,7 @@ pub fn run(
             req.at.as_deref(),
         )?;
         r.parent = Some(parent);
+        r.validate_regrade()?;
         r.trace.finish(
             clock,
             &task,
@@ -1147,6 +1149,15 @@ impl Agent<'_> {
                 revision: self.workspace.revision.clone(),
                 patch: self.workspace.patch.clone(),
             })?;
+        if self.r.usage.edits == 1
+            && self
+                .r
+                .parent
+                .as_ref()
+                .is_some_and(|p| p.extension.is_some())
+        {
+            self.r.restored = self.r.after.take().map(Box::new);
+        }
         self.r.usage.edits += 1;
         self.r.revision = self.workspace.revision.clone();
         self.r.patch = self.workspace.patch.clone();
@@ -1339,7 +1350,9 @@ impl Agent<'_> {
             self.seal()?;
             if self.r.frozen.is_some() {
                 let grade = self.check(false)?;
-                if let Some(expected) = &origin.prior_check
+                // An expanded fork compared the original rows in validate_regrade.
+                if origin.extension.is_none()
+                    && let Some(expected) = &origin.prior_check
                     && self
                         .r
                         .after

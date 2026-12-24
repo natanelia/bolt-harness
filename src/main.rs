@@ -105,7 +105,7 @@ struct Selection {
     /// Start fix or run from a previous private proposal. Reconfirm scope and checks.
     #[arg(long, value_name = "TASK_ID")]
     from: Option<String>,
-    /// Start a new goal on a retained private patch, rechecking all original inputs.
+    /// Start a new goal on a retained patch. Preserve the original checks or append cases.
     #[arg(long, conflicts_with = "from", value_name = "TASK_ID")]
     fork: Option<String>,
     /// Exact candidate ID from bh revisions, or a task-local rN.

@@ -178,6 +178,8 @@ Use `bh explain TASK_ID --json` to inspect the recorded dependency chain. `criti
 
 `bh revisions TASK_ID` lists retained patches. Inspect an earlier diff with `bh revisions TASK_ID --at r1`. Use `--fork TASK_ID --at r1` with a new fix or run to branch at that patch. A fork requires a fresh decision even if the seed passes its old checks. An ordinary `--from` continuation can finish mechanically when the supplied contract settles the original task.
 
+To investigate a newly reported risk, supply a separate extended contract with `--fork`. Keep all existing cases and append the new development examples. Bolt checks both the source and the restored patch against the expanded list before it asks for a decision. See [repair under additional checks](docs/CONTRACTS.md#repair-under-additional-checks).
+
 For a one-off investigation use `bh ask "Where is the label?" --read src/view.ts --provider session --no-history`. Bolt emits the answer and its scope to the attached client without opening private state. The client controls its own logging and billing. Search and read also work without a journal. Other modes reject `--no-history` before dispatch because they require durable recovery or credentials.
 
 Manage private storage with `bh gc` for a preview and `bh pin TASK_ID` to protect a task. Use `bh gc --task TASK_ID --forget` to preview early removal. [Retention and holds](docs/RETENTION.md) describes the separate confirmation step and limits.
