@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reconstruct and audit the alpha.6 samples offline, without running Bolt or Codex."""
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -27,11 +28,22 @@ PLATFORMS = LAB/"platforms"
 CODE = "7e7893ca3a0dfac1b4a05c26e59c2bd87fe58e01"
 
 
+def historical_inputs():
+    # Read the reviewed blobs as data only. New controller and protocol
+    # changes must never acquire credit for an old binary's measurements.
+    raw = (LAB/"inputs.json.gz").read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == "c92d2b77aaef19767a1ddc1bb3ffc65da0369b45eb381dbd5f3a930649df6e12",
+            "Changed alpha.6 checker or synthetic protocol inputs")
+    saved = json.loads(gzip.decompress(raw))
+    require(saved["controller"] == CODE and saved["lab"] == "dec68b8a3f4639ccab0d78600ce86c99d6346672",
+            "Unexpected historical revisions")
+    return ({k: v.encode() for k,v in saved["source"].items()},
+            {k: hashlib.sha256(v.encode()).hexdigest() for k,v in saved["scripts"].items()})
+
+
 def context():
     previous = prior.context()
-    files = [*sorted(p for p in (ROOT/"src").rglob("*") if p.is_file()),
-             *(ROOT/p for p in ("build.rs","Cargo.toml","Cargo.lock","guest/suite.py","guest/suite.mjs"))]
-    source = {p.relative_to(ROOT).as_posix():p.read_bytes() for p in files}
+    source, archived = historical_inputs()
     image, = re.findall(rb'const CHECKPOINT_IMAGE: &str =\s*"(sha256:[a-f0-9]{64})";',source["src/guest.rs"])
     build, current = check_fingerprint(source,image.decode(),True)
     host = json.loads((PLATFORMS/"native-linux.json").read_bytes())
@@ -61,7 +73,7 @@ def context():
         after["label.ts"] = after["label.ts"].replace(b"Grey",b"Gray")
         repairs[name] = (prior.revision(tree,labelled),prior.revision(after,labelled))
     support = audit_support()
-    return dict(fixtures=work,exes=exes,previous=old,previous_checker=previous["checkers"]["bolt"],
+    return dict(archived=archived,fixtures=work,exes=exes,previous=old,previous_checker=previous["checkers"]["bolt"],
                 bases=bases,checkers={"bolt":current},repairs=repairs,observed=support["observed"],
                 patch=support["syncs"]["candidate"]["patch"],image=image.decode(),
                 ref=reference(bodies,"single",bases["search"]),
@@ -435,7 +447,8 @@ def self_search(ctx):
     r = live[-1]["receipt"]
     paths = ["src/edit.rs","src/agent.rs","src/source.rs","src/store.rs"]
     names = ["validate_literal","note_search","guard_siblings","local_read"]
-    files = {p:(ROOT/p).read_bytes() for p in paths}
+    source, _ = historical_inputs()
+    files = {p:source[p] for p in paths}
     base = prior.revision(files)
     require(r==trace[-1]["receipt"] and r["checker"]==ctx["checkers"]["bolt"] and r["base"]==base
             and r["usage"]["decisions"]==2 and not r["host_changes"] and not r["unresolved_effects"]
@@ -469,8 +482,8 @@ def login(data,ctx):
             and not data["live_login"] and not data["external_network"] and data["empty_path"]
             and data["binary"]==ctx["exes"]["bolt"]["sha256"]
             and re.fullmatch(r"[a-f0-9]{64}",data["unit"]) and data["unit"]!=data["binary"]
-            and data["script"]==sha(ROOT/"scripts/check_login.py")
-            and data["peer"]==sha(ROOT/"tests/fixtures/chatgpt_server.py")
+            and data["script"]==ctx["archived"]["scripts/check_login.py"]
+            and data["peer"]==ctx["archived"]["tests/fixtures/chatgpt_server.py"]
             and data["local_status"]==LOCAL_STATUS,"Unexpected sign-in, controller or account")
     token="/api/accounts/oauth/token"
     auth=[token,"/.well-known/jwks.json"]
@@ -623,7 +636,7 @@ def direct_reads(ctx,report):
                 "Unequal paired conditions")
     require(len({t["task"] for t in trials.values()})==4 and report==dict(schema="bolt.direct-read/1",
             binary=ctx["exes"]["bolt"]["sha256"],unit=auth["unit"],script=sha(ROOT/"scripts/check_direct_repair.py"),
-            peer=sha(ROOT/"tests/fixtures/chatgpt_server.py"),source=sha(FIXTURE/"graph.py"),
+            peer=ctx["archived"]["tests/fixtures/chatgpt_server.py"],source=sha(FIXTURE/"graph.py"),
             trials=trials,model="synthetic",external_network=False,live_login=False,checkout_changed=False,
             release_replay=True),"Changed request sizes or peer identity")
     signed_out("decisions")
@@ -638,7 +651,7 @@ def direct_repair(ctx,report,live):
     auth=json.loads((LAB/"login.json").read_bytes())
     require(report==dict(schema="bolt.direct-repair/1",binary=ctx["exes"]["bolt"]["sha256"],
             unit=auth["unit"],script=sha(ROOT/"scripts/check_direct_repair.py"),
-            peer=sha(ROOT/"tests/fixtures/chatgpt_server.py"),source=sha(FIXTURE/"graph.py"),
+            peer=ctx["archived"]["tests/fixtures/chatgpt_server.py"],source=sha(FIXTURE/"graph.py"),
             patch=sha(FIXTURE/"correct.patch"),contract=sha(FIXTURE/"acceptance.json"),task=r["task"],
             calls=["/api/accounts/oauth/token","/.well-known/jwks.json","/v1/responses",
                    "/v1/responses","/api/accounts/oauth/revoke"],

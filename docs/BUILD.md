@@ -161,3 +161,7 @@ python3 scripts/package.py --capture /absolute/new-capture \
 ```
 
 `BUILD.json` records the checker ID, source identity and exact source and build revisions. The resulting ZIP and TAR archives use a fixed timestamp derived from the source commit. Every member is read back and compared. The separate guest archive is checked against the compiled image ID and all uncompressed layer digests. `SHA256SUMS` is an integrity list. It is not a publisher signature.
+
+### Historical alpha.6 inputs
+
+`scripts/check_alpha6.py` audits older samples using `evidence/alpha6/inputs.json.gz`. This pinned data holds the controller input blobs from `7e7893ca3a0dfac1b4a05c26e59c2bd87fe58e01` and the sign-in test and fixture from `dec68b8a3f4639ccab0d78600ce86c99d6346672`. The offline audit reads those bytes without executing them. Measurements apply only to the binary and harness identified by the corresponding report. For a working source build, `python3 scripts/test_inputs.py` independently checks the sorted checker inputs, including the pinned guest probe.
