@@ -42,6 +42,19 @@ def report(event, **data):
 
 report("thread.started", thread_id="fixture-thread")
 report("turn.started")
+if mode in ("hold-4","left-4"):
+    import fcntl
+    import time
+    sys.stdout.flush()
+    if os.fork()==0:
+        with program.with_suffix(".lease").open("xb") as lease:
+            fcntl.flock(lease, fcntl.LOCK_EX)
+            program.with_suffix(".ready").touch()
+            time.sleep(14)
+        os._exit(0)
+    if mode=="hold-4":
+        time.sleep(14)
+    sys.exit(1)
 if mode == "auth":
     report("error",message="unauthorized HTTP 401 withheld-message")
     report("turn.failed",error={"message":"access token invalid"})

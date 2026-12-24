@@ -1,0 +1,25 @@
+{
+  "schema": "bolt.adapter-shutdown/1",
+  "binary": "74e7871798364cd1a24cbd8c163a836cf23d5c423913eda7e1467d0dc992da1b",
+  "scope": "Synthetic Unix CLI process group and pipes only",
+  "trials": [
+    {
+      "mode": "hold",
+      "delay_us": 25731,
+      "lock_released": true,
+      "terminal": "unresolved",
+      "attempted": 1,
+      "pending": 1,
+      "review_confirmed": true
+    },
+    {
+      "mode": "left",
+      "delay_us": 816125,
+      "lock_released": true,
+      "terminal": "unresolved",
+      "attempted": 1,
+      "pending": 1,
+      "review_confirmed": true
+    }
+  ]
+}

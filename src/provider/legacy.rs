@@ -6,6 +6,44 @@ use crate::{
 };
 use std::path::Path;
 
+// Observe the direct child without reaping it. While this controller owns
+// that waitable child, its PID cannot be reassigned as another group ID.
+// A daemon that deliberately detaches is outside this adapter's contract.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(super) fn exited(child: &std::process::Child) -> std::io::Result<bool> {
+    // SAFETY: waitid accepts a writable zero-initialized siginfo buffer.
+    // P_PID selects only our own child. WNOWAIT leaves final reaping to Child.
+    unsafe {
+        let mut info: libc::siginfo_t = std::mem::zeroed();
+        let rc = libc::waitid(
+            libc::P_PID,
+            child.id() as libc::id_t,
+            &mut info,
+            libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+        );
+        if rc != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(info.si_pid() == child.id() as libc::pid_t)
+    }
+}
+
+pub(super) fn cancel(child: &mut std::process::Child) {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if let Ok(id) = libc::pid_t::try_from(child.id())
+        && id > 1
+        && exited(child).is_ok()
+    {
+        // SAFETY: process_group(0) made this still-owned child the leader.
+        // Never signal a group after wait or after losing child ownership.
+        unsafe {
+            libc::kill(-id, libc::SIGKILL);
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(super) enum Method {
     ChatGpt,

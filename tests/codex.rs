@@ -416,3 +416,37 @@ fn fresh_model_context_keeps_unaffected_reads_and_retires_changed_handles() {
     assert_eq!(r.receipt()["usage"]["decisions"], 4);
     assert_eq!(r.receipt()["obligations"]["stale"], 1);
 }
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn parent_exit_cannot_leave_an_inherited_pipe_or_silently_repeat_a_turn() {
+    use std::time::{Duration, Instant};
+    let repo = Repo::new();
+    let (mut cmd, log) = client(&repo, "left-4", true);
+    cmd.args(["--timeout", "8"]);
+    let start = Instant::now();
+    let run = execute(cmd, &[]);
+    run.expect("unresolved", 6);
+    assert!(start.elapsed() < Duration::from_secs(6));
+    assert_eq!(run.receipt()["usage"]["codex_invocations"], 1);
+    assert_eq!(
+        run.receipt()["unresolved_effects"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(fs::read_to_string(&log).unwrap(), "r0\n");
+    let lease = fs::File::open(log.with_extension("lease")).unwrap();
+    let poll = Instant::now();
+    while lease.try_lock().is_err() {
+        assert!(
+            poll.elapsed() < Duration::from_secs(1),
+            "The CLI child retained the lock"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    repo.run(&["review", run.task()], &[])
+        .expect("unresolved", 6);
+    assert_eq!(fs::read_to_string(&log).unwrap(), "r0\n");
+}

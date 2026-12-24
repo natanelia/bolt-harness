@@ -409,6 +409,11 @@ fn exchange(
     live: bool,
 ) -> Result<Output> {
     clock.guard()?;
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
     let launch = clock.elapsed();
     let mut child = cmd
         .spawn()
@@ -462,6 +467,8 @@ fn exchange(
             return Err(unknown());
         }
         let mut pending = 3;
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let mut exited_at = None;
         let mut result = Output {
             stdout: vec![],
             stderr: vec![],
@@ -512,14 +519,24 @@ fn exchange(
                         _ => metrics.bytes_in = captured.count,
                     }
                 }
-                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    // A descendant may still own a pipe after the client
+                    // exited. Give bounded readers a chance to drain bytes
+                    // already in the kernel before declaring a lost reply.
+                    #[cfg(any(target_os = "linux", target_os = "macos"))]
+                    if legacy::exited(&child).unwrap_or(false)
+                        && exited_at.get_or_insert_with(Instant::now).elapsed()
+                            >= Duration::from_millis(750)
+                    {
+                        return Err(unknown());
+                    }
+                }
                 _ => return Err(unknown()),
             }
         }
     })();
     if result.is_err() {
-        let _ = child.kill();
-        let _ = child.wait();
+        legacy::cancel(&mut child);
     } else {
         for thread in pipes.into_iter().flatten() {
             let _ = thread.join();
