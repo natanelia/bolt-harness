@@ -29,6 +29,30 @@ impl Pins {
             .saturating_add(self.expect_tree.len())
     }
 
+    /// Explicit arguments are never overwritten by a more recent scan.
+    pub fn require(&mut self, pin: &Pin) -> Result<()> {
+        if self.expect_read.iter().chain(&self.expect_tree).any(|raw| {
+            raw.rsplit_once('=')
+                .is_some_and(|(path, _)| path == pin.path)
+        }) {
+            return Err(Problem::blocked(
+                "This path already has a required revision. No requirement was replaced.",
+            ));
+        }
+        if self.len() >= 8 {
+            return Err(Problem::blocked(
+                "Choose at most eight read or tree revisions.",
+            ));
+        }
+        let set = if pin.directory {
+            &mut self.expect_tree
+        } else {
+            &mut self.expect_read
+        };
+        set.push(format!("{}={}", pin.path, pin.revision));
+        Ok(())
+    }
+
     pub fn reconcile(&self, scope: &Scope, original: &Original, clock: &Clock) -> Result<Vec<Pin>> {
         if self.len() == 0 {
             return Ok(Vec::new());

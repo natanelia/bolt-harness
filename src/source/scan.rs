@@ -83,7 +83,11 @@ pub enum Lookup {
     More(Cursor),
 }
 
-type Answer = (Status, Option<Cursor>);
+pub struct Answer {
+    pub status: Status,
+    pub cursor: Option<Cursor>,
+    pub scan: Option<Pin>,
+}
 
 pub struct Page {
     pub text: String,
@@ -531,7 +535,15 @@ impl Scan<'_> {
         self.clock
             .limits
             .permit(Some(base), &[crate::policy::Right::Read])?;
-        Ok((ui.answer(&text, result)?, cursor))
+        Ok(Answer {
+            status: ui.answer(&text, result)?,
+            cursor,
+            scan: Some(Pin {
+                path: path.to_owned(),
+                directory: folder,
+                revision: first,
+            }),
+        })
     }
 }
 
@@ -587,7 +599,7 @@ impl Search {
                 self.expected_revision.as_deref(),
                 ui,
             )
-            .map(|(status, _)| status)
+            .map(|answer| answer.status)
     }
 }
 impl ReadPage {
@@ -605,7 +617,7 @@ impl ReadPage {
                 self.expected_revision.as_deref(),
                 ui,
             )
-            .map(|(status, _)| status)
+            .map(|answer| answer.status)
     }
 }
 

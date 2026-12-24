@@ -12,7 +12,7 @@ use crate::{
     runtime::{Clock, Limits},
     source::{
         self, Scope,
-        scan::{Cursor, Lookup},
+        scan::{Answer, Cursor, Lookup, Pin},
     },
     ui::{Ui, printable},
 };
@@ -35,6 +35,7 @@ const GUIDE: &str =
   /regression PATH  add a required test          /checks       show acceptance inputs
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /find TEXT    local literal search             /view PATH    local excerpt
+  /require      keep last live scan              /require clear  drop chat requirements
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
   /session      checkpoint and recent turns     /more         next source page
   /tasks        recent tasks                     /review [ID]  inspect results and diff
@@ -53,6 +54,8 @@ struct Session {
     plain: bool,
     last: Option<String>,
     cursor: Option<Cursor>,
+    last_scan: Option<Pin>,
+    required: Vec<Pin>,
 }
 enum Action {
     Done,
@@ -110,6 +113,14 @@ impl Session {
             println!(
                 "  Required   {} earlier scans must match before a task can start",
                 setup.scope.pins.len()
+            );
+        }
+        for pin in &self.required {
+            println!(
+                "  Require    {} · {} · {}",
+                if pin.directory { "tree" } else { "file" },
+                printable(&pin.path),
+                short(&pin.revision)
             );
         }
         if grants.is_empty() {
@@ -174,11 +185,34 @@ impl Session {
                 | "ask"
         ) {
             self.cursor = None;
+            self.last_scan = None;
         }
         let mut setup = self.setup.clone();
         let command = match op {
             "help" => {
                 println!("{GUIDE}");
+                return Ok(Action::Done);
+            }
+            "require" if arg == "clear" => {
+                self.required.clear();
+                println!("  Chat scan requirements cleared. Startup conditions still apply.");
+                self.show();
+                return Ok(Action::Done);
+            }
+            "require" if arg.is_empty() => {
+                let scan = self.last_scan.as_ref().ok_or_else(|| Problem::blocked(
+                    "First use /view or /find with one live source grant. A private view cannot be a live requirement.",
+                ))?;
+                if !self.required.contains(scan) {
+                    for pin in self.required.iter().chain(std::iter::once(scan)) {
+                        setup.scope.pins.require(pin)?;
+                    }
+                    self.required.push(scan.clone());
+                }
+                println!(
+                    "  Later tasks must match this scan. Use /require clear to remove chat requirements."
+                );
+                self.show();
                 return Ok(Action::Done);
             }
             "show" => {
@@ -218,6 +252,7 @@ impl Session {
             "clear" if arg.is_empty() => {
                 self.setup.scope.clear_checks();
                 self.setup.scope.grant = Default::default();
+                self.required.clear();
                 self.setup.focus = None;
                 self.setup.scope.from = None;
                 self.setup.scope.fork = None;
@@ -342,6 +377,9 @@ impl Session {
                         "Select project files first. Use /read PATH or /file PATH.",
                     ));
                 }
+                for pin in &self.required {
+                    setup.scope.pins.require(pin)?;
+                }
                 if op == "ask" {
                     setup.explain_change = false;
                     setup.scope.test = None;
@@ -369,12 +407,7 @@ impl Session {
         };
         Ok(Action::Command(Box::new(command)))
     }
-    fn lookup(
-        &self,
-        request: Lookup,
-        ui: &mut Ui,
-        clock: &Clock,
-    ) -> Result<(Status, Option<Cursor>)> {
+    fn lookup(&self, request: Lookup, ui: &mut Ui, clock: &Clock) -> Result<Answer> {
         clock
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
@@ -444,7 +477,11 @@ impl Session {
         clock
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
-        Ok((ui.answer(&text, value)?, cursor))
+        Ok(Answer {
+            status: ui.answer(&text, value)?,
+            cursor,
+            scan: None,
+        })
     }
 
     fn perform(&mut self, action: Action, cancel: &Arc<AtomicBool>) -> Status {
@@ -463,12 +500,14 @@ impl Session {
             let _stop = Stop(&done, watcher.thread().clone());
             match action {
                 Action::Lookup(request) => {
-                    self.lookup(request, &mut ui, &clock).map(|(status, next)| {
-                        self.cursor = next;
+                    self.last_scan = None;
+                    self.lookup(request, &mut ui, &clock).map(|answer| {
+                        self.cursor = answer.cursor;
+                        self.last_scan = answer.scan;
                         if self.cursor.is_some() {
                             println!("  /more  next page of this revision");
                         }
-                        status
+                        answer.status
                     })
                 }
                 Action::Command(command) => {
@@ -514,6 +553,8 @@ pub fn run(
         plain,
         last: None,
         cursor: None,
+        last_scan: None,
+        required: vec![],
     };
     if let Some(id) = &session.setup.session {
         let clock = Clock::new(session.limits.clone(), cancel.clone());
@@ -588,6 +629,7 @@ pub fn run(
                 editor.forget();
                 session.last = None;
                 session.cursor = None;
+                session.last_scan = None;
                 println!("  In-memory prompt history cleared. Task receipts are retained.");
                 continue;
             }

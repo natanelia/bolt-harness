@@ -80,6 +80,8 @@ bh fix "Rename the label" --scope src --contract ../labels.json \
 
 Set `TREE_REVISION` and `FILE_REVISION` from the respective results you reviewed. Use up to eight distinct paths. Each must already be selected. A tree needs the exact directory grant. The checker hashes the sealed contents in scan order, compares path identities, modes and tree membership and rechecks the working view. A mismatch stops before a model, guest, journal or private edit starts. The plan and receipt list `matched_scans`. They describe the match at capture time. A later task must supply its own conditions.
 
+In chat, run `/require` after `/view` or `/find` on one live source grant. A view requires the file. A directory search requires the entire selected tree, even when it found no matches. `/show` lists these conditions. They persist for tasks in this chat until `/require clear` or `/clear`. Neither command removes startup conditions. A later scan cannot replace a required revision silently. This shortcut holds a path and full revision, grants no additional rights and cannot turn a private patch into a working-view requirement.
+
 ## Sign in with ChatGPT
 
 Choose the [Bolt binary for your platform](#choose-a-build) and run these commands in your own terminal. Bolt talks directly to OpenAI. You need only `bh` and a browser for sign-in. No Codex CLI, API key, MCP setup or copied token is required.

@@ -66,6 +66,10 @@ def run(exe, root, session=False):
             require(b"focused.py" not in choose("/clear","Checks and branch"), "Clear retained a test grant")
             choose("/fix Correct the spelling","Select project files","/edit")
             choose("/scope src","edit tree")
+            choose("/view src/label.ts","Grey")
+            choose("/require","Later tasks must match","file")
+            choose("/find absent_symbol","0 matches")
+            choose("/require","Later tasks must match","tree")
             choose("/contract ../acceptance rules.json","Contract","No check has run")
             choose("/test focused.py","already selected")
             choose("/checks","acceptance rules.json")
@@ -73,7 +77,7 @@ def run(exe, root, session=False):
                     "Selection began a task")
             choose("/edit")
             start=time.monotonic_ns()
-            choose("", "Verified for this contract","Shared","checkout untouched")
+            choose("", "Verified for this contract","Shared","Matched","checkout untouched")
             elapsed=(time.monotonic_ns()-start)//1000
             choose("/review","impact","src/label.ts","Gray")
             choose("/preview","Preimages match","exclusive access unavailable","checkout untouched")
@@ -81,6 +85,7 @@ def run(exe, root, session=False):
             require(b"Grey" not in choose("/view src/label.ts","Gray","next page of this revision"),
                     "Private view mixed in working bytes")
             choose("/more","end retained")
+            choose("/require","First use")
             choose("/view src/label.ts","Gray","next page of this revision")
             choose("/base","working view")
             choose("/more","No next page")
@@ -116,6 +121,8 @@ def run(exe, root, session=False):
                 and r["usage"]["checks"]==2 and r["usage"]["edits"]==1 and r["local"]["fixture"]
                 and r["memory"]["pool"]["reserved_mib"]==160 and not r["host_changes"],
                 "A private operation or check was skipped")
+        require([(s["directory"],s["path"]) for s in r["matched_scans"]]==[(False,"src/label.ts"),(True,"src")],
+                "Missing evidence of the required file and tree scans")
         require(before=={f:sha(f) for f in work.rglob("*") if f.is_file()}, "Working files changed")
         if session:
             require(r.get("session")=={"id":session_id,"turn":1},"Session locator missing from receipt")
