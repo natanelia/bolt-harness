@@ -80,3 +80,24 @@ The live adapter drains stdout into one line buffer at a time, with limits of 96
 Usage is recorded after an unambiguous success and before validating the proposed action. A complete, chargeable reply with the wrong action schema can receive the normal correction. Stderr cannot confirm subscription usage or establish a verdict.
 
 The [paired offline check](../evidence/development/cli-ack.json) runs a synthetic executable against two controller builds. The older binary answered after an update without a start, an unfinished item and a reused item ID with a different type. It also accepted three inconsistent failure acknowledgements. The new binary held all six, dispatched no second request and recorded no confirmed turn. These checks cover the optional CLI only. They establish no remote protocol or invoice behavior. Repeat with `python3 scripts/check_ack.py NEW_BINARY --control PRIOR_BINARY --out FILE`.
+
+## Repeated large reads on Linux
+
+The [raw terminal samples](../evidence/development/churn.jsonl) cover a release build of `7147246` on Linux x86-64. Each plain terminal requested a 12 KiB page of a 4 MiB UTF-8 source. Bolt reread and revalidated the full file each time. The driver verified the exposed bytes, source identity and absence of local writes. After five warmups, it measured 100 more rounds and sampled each waiting controller at every prompt.
+
+| Independent terminals | Total warm PSS | Total final PSS | Maximum growth per process | Extra descriptors at prompts | Median to last prompt | p95 to last prompt |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 3,212 KiB | 3,284 KiB | 72 KiB | 0 | 28.74 ms | 41.78 ms |
+| 10 | 4,586 KiB | 5,306 KiB | 72 KiB | 0 | 171.02 ms | 244.23 ms |
+
+Anonymous PSS rose and fell during the trial. It returned to the starting level on rounds 37, 61 and 85 in the single-controller run. The file-backed code pages were shared across simultaneous controllers. No helper was present at sample time. Approximate individual RSS high-water marks came from Linux VmHWM. The driver and kernel PTY buffers are outside controller PSS. The ambient counters include unrelated work. There was no provider or guest. Additional evidence is required for long sessions, dedicated workload isolation and a 48-hour soak.
+
+In [100 fresh interactive starts](../evidence/development/editor-framed.json), prompt readiness was 2.252 ms at p50 and 4.740 ms at p95. A single editor key took 0.129 ms and 1.539 ms respectively. The separate [500 MiB exercise](../evidence/development/streams-framed.json) measured a p95 of 0.410 ms for 100 cooked terminal echoes during a live task. Controller PSS at those echoes ranged from 3,836 to 3,856 KiB. Concurrent oversized stdout and stderr left the required result unresolved.
+
+Repeat on a quiet Linux host with a static release build. Reserve a fresh output name for each run.
+
+```sh
+python3 scripts/bench_churn.py ./bh --out reads.jsonl
+python3 scripts/check_chat.py ./bh --samples 100 --out editor.json
+python3 scripts/check_streams.py ./bh --mib 500 --samples 100 --out stream.json
+```
