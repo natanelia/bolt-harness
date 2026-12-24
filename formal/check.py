@@ -25,11 +25,25 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "Launcher": (212, 128, 12), "Acknowledgement": (967, 681, 7),
             "Guidance": (447, 273, 10), "Cleanup": (142, 79, 8),
             "Inverse": (145, 82, 12), "Session": (175, 83, 7),
-            "ScanBinding": (341, 180, 5), "SharedPool": (3612, 1092, 10)}
+            "ScanBinding": (341, 180, 5), "SharedPool": (3612, 1092, 10),
+            "TaskLauncher": (150, 95, 15)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "TaskLauncher": {
+        "missing_lease": ("!.held = TRUE", "!.held = FALSE", "Recorded"),
+        "missing_intent": ("!.recorded = @ + 1", "!.recorded = @", "Recorded"),
+        "revocation": ("ok == valid", "ok == TRUE", "Current"),
+        "changed": (r"t.started = 0 \/ t.clean", "TRUE", "Cold"),
+        "stale": ('success == result = "fresh"', r'success == result \in {"fresh","old"}', "Quiescent"),
+        "unreserved": ("!.paid = TRUE", "!.paid = FALSE", "Meter"),
+        "unknown_reply": ("!.paid = unknown", "!.paid = FALSE", "Outstanding"),
+        "forgot_on_crash": ("!.lost = TRUE", "!.lost = TRUE, !.held = FALSE", "Recovered"),
+        "unconfirmed_removal": ("!.held = ~absent", "!.held = FALSE", "Held"),
+        "premature": ("!.accepted = t.closed", "!.accepted = TRUE", "Closed"),
+        "one_grade": (r"t.evidence = 2 /\ ~t.paid", r"t.evidence >= 1 /\ ~t.paid", "Complete"),
+    },
     "ScanBinding": {
         "tail": ('visible == view = "ok"', 'visible == view # "lostBytes"', "Disclosure"),
         "split_page": (r'continued == op = "more" /\ ~s.tree', r'continued == op = "more"', "Page"),
@@ -267,6 +281,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "TaskLauncher": {
+        "Repair": r't.accepted',
+        "TwoRisks": r't.pc = "done" /\ t.unknown /\ t.held /\ ~t.lost',
+        "PaidOnly": r't.pc = "done" /\ t.unknown /\ t.closed',
+        "Crashed": r't.lost /\ t.issued /\ t.paid /\ ~t.unknown',
+        "Revoked": r't.pc = "remove" /\ t.started = 1 /\ ~t.current',
+        "Changed": r't.pc = "remove" /\ t.current /\ ~t.clean /\ t.recorded = 2 /\ t.started = 1',
+        "Failed": r't.pc = "done" /\ t.closed /\ t.started = 2 /\ t.evidence = 1 /\ ~t.accepted',
+        "Unconfirmed": r't.pc = "done" /\ t.held /\ ~t.lost /\ t.evidence = 2 /\ ~t.accepted',
+    },
     "ScanBinding": {
         "File": r's.sent /\ ~s.tree /\ s.change = "peer"',
         "Absence": r's.sent /\ s.tree /\ s.change = "same"',

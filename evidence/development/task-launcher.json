@@ -1,0 +1,186 @@
+{
+  "tla-ts": {
+    "models": {
+      "TaskLauncher": {
+        "config": "20c14a87f452a723e98ed8beef8c00ba7929cbc760d8a1e2c61d85bf4d29b170",
+        "counterexamples": {
+          "changed": {
+            "steps": 11,
+            "violated": "Cold"
+          },
+          "forgot_on_crash": {
+            "steps": 3,
+            "violated": "Recovered"
+          },
+          "missing_intent": {
+            "steps": 4,
+            "violated": "Recorded"
+          },
+          "missing_lease": {
+            "steps": 2,
+            "violated": "Recorded"
+          },
+          "one_grade": {
+            "steps": 11,
+            "violated": "Complete"
+          },
+          "premature": {
+            "steps": 15,
+            "violated": "Closed"
+          },
+          "revocation": {
+            "steps": 4,
+            "violated": "Current"
+          },
+          "stale": {
+            "steps": 6,
+            "violated": "Quiescent"
+          },
+          "unconfirmed_removal": {
+            "steps": 6,
+            "violated": "Held"
+          },
+          "unknown_reply": {
+            "steps": 9,
+            "violated": "Outstanding"
+          },
+          "unreserved": {
+            "steps": 7,
+            "violated": "Meter"
+          }
+        },
+        "depth": 15,
+        "generated": 150,
+        "model": "a77c125f922f02172bb19f2fe98be566466debcfe5469f0fcbe45e79b2f234f0",
+        "states": 95,
+        "witnesses": {
+          "Changed": {
+            "steps": 11,
+            "violated": "UnreachableChanged"
+          },
+          "Crashed": {
+            "steps": 9,
+            "violated": "UnreachableCrashed"
+          },
+          "Failed": {
+            "steps": 15,
+            "violated": "UnreachableFailed"
+          },
+          "PaidOnly": {
+            "steps": 11,
+            "violated": "UnreachablePaidOnly"
+          },
+          "Repair": {
+            "steps": 15,
+            "violated": "UnreachableRepair"
+          },
+          "Revoked": {
+            "steps": 11,
+            "violated": "UnreachableRevoked"
+          },
+          "TwoRisks": {
+            "steps": 11,
+            "violated": "UnreachableTwoRisks"
+          },
+          "Unconfirmed": {
+            "steps": 15,
+            "violated": "UnreachableUnconfirmed"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "TaskLauncher": {
+        "config": "20c14a87f452a723e98ed8beef8c00ba7929cbc760d8a1e2c61d85bf4d29b170",
+        "counterexamples": {
+          "changed": {
+            "steps": 11,
+            "violated": "Cold"
+          },
+          "forgot_on_crash": {
+            "steps": 3,
+            "violated": "Recovered"
+          },
+          "missing_intent": {
+            "steps": 4,
+            "violated": "Recorded"
+          },
+          "missing_lease": {
+            "steps": 2,
+            "violated": "Recorded"
+          },
+          "one_grade": {
+            "steps": 11,
+            "violated": "Complete"
+          },
+          "premature": {
+            "steps": 15,
+            "violated": "Closed"
+          },
+          "revocation": {
+            "steps": 4,
+            "violated": "Current"
+          },
+          "stale": {
+            "steps": 6,
+            "violated": "Quiescent"
+          },
+          "unconfirmed_removal": {
+            "steps": 6,
+            "violated": "Held"
+          },
+          "unknown_reply": {
+            "steps": 9,
+            "violated": "Outstanding"
+          },
+          "unreserved": {
+            "steps": 7,
+            "violated": "Meter"
+          }
+        },
+        "depth": 15,
+        "generated": 150,
+        "model": "a77c125f922f02172bb19f2fe98be566466debcfe5469f0fcbe45e79b2f234f0",
+        "states": 95,
+        "witnesses": {
+          "Changed": {
+            "steps": 11,
+            "violated": "UnreachableChanged"
+          },
+          "Crashed": {
+            "steps": 9,
+            "violated": "UnreachableCrashed"
+          },
+          "Failed": {
+            "steps": 15,
+            "violated": "UnreachableFailed"
+          },
+          "PaidOnly": {
+            "steps": 11,
+            "violated": "UnreachablePaidOnly"
+          },
+          "Repair": {
+            "steps": 15,
+            "violated": "UnreachableRepair"
+          },
+          "Revoked": {
+            "steps": 11,
+            "violated": "UnreachableRevoked"
+          },
+          "TwoRisks": {
+            "steps": 11,
+            "violated": "UnreachableTwoRisks"
+          },
+          "Unconfirmed": {
+            "steps": 15,
+            "violated": "UnreachableUnconfirmed"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
