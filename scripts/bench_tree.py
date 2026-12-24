@@ -83,9 +83,18 @@ def read_rg(stdout):
     return sorted(rows)
 
 
-def bolt(binary, project, env, count, width, state):
-    args = ["--json", "--no-history", "--state", state, "search", "--context", ".", *QUERIES]
-    data, elapsed = native(binary, args, project, env)
+def bolt(binary, project, env, count, width, state, workers=1, launcher=None):
+    mode = ["--workers", str(workers)] if workers > 1 else []
+    args = ["--json", "--no-history", "--state", state, "search", "--context", ".", *mode, *QUERIES]
+    if launcher:
+        proc = subprocess.run([launcher, binary, *args], env=env, cwd=project, stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=25, check=True)
+        data, stats = proc.stdout.decode(), json.loads(proc.stderr)
+        require(stats["maxrss_kib"] > 0 and stats["cpu_us"] > 0 and stats["wall_ns"] > 0,
+                "No child counters")
+    else:
+        data, elapsed = native(binary, args, project, env)
+        stats = dict(wall_ns=elapsed)
     events = [json.loads(line) for line in data.splitlines()]
     require(len(events) == 1 and events[0]["event"] == "terminal"
             and events[0]["status"] == "answered", "Incomplete Bolt search")
@@ -94,13 +103,16 @@ def bolt(binary, project, env, count, width, state):
             and not result["host_changes"] and result["view"] == "live, rechecked"
             and not result["model_calls"] and not state.exists(), "Different Bolt scope")
     require([r["query"] for r in result["results"]] == list(QUERIES), "Unstable query order")
+    if workers > 1:
+        require(0 < result.get("queued_file_reads", 0) <= 2*count, "No bounded read-ahead")
+        stats["queued_file_reads"] = result["queued_file_reads"]
     rows = []
     for entry in result["results"]:
         require(not entry["truncated"] and entry["matches"] == len(entry["hits"]), "Partial search")
         for h in entry["hits"]:
             require(h["excerpt"].startswith(entry["query"]), "Wrong excerpt")
             rows.append((entry["query"], h["path"], h["line"], h["byte"]))
-    return sorted(rows), dict(wall_ns=elapsed, revision=result["revision"],
+    return sorted(rows), dict(**stats, revision=result["revision"],
                               observed_us=result["observed_us"], recheck_us=result["recheck_us"])
 
 
@@ -123,14 +135,25 @@ def benchmark(args, root, out):
     home = root/"home"
     home.mkdir()
     env = dict(clean_env(home), CODEX_HOME=str(home))
-    tools = {"bolt": args.binary.resolve(strict=True),
-             "rg": Path(shutil.which("rg", path=env["PATH"])).resolve(strict=True)}
+    tools = {"bolt": args.binary.resolve(strict=True)}
+    launcher = None
+    driver = {}
+    if args.counters:
+        launcher = root/"measure"
+        source = Path(__file__).with_name("measure_child.cpp")
+        subprocess.run(["g++", "-std=c++23", "-O2", source, "-o", launcher], check=True, timeout=60)
+        driver = dict(wait4=True, launcher=digest(source))
+    else:
+        tools["rg"] = Path(shutil.which("rg", path=env["PATH"])).resolve(strict=True)
     if args.control:
         tools["control"] = args.control.resolve(strict=True)
     if args.codex:
         tools["codex"] = args.codex.resolve(strict=True)
     labels = {k: describe(p, env, root) for k, p in tools.items()}
-    arms = [k for k in tools if k in {"bolt", "control"}] + ["rg1", "rg4"]
+    variants = {f"bolt{count}": count for count in args.workers}
+    arms = [k for k in tools if k in {"bolt", "control"}] + list(variants)
+    if not args.counters:
+        arms.extend(["rg1", "rg4"])
     live = None
     startup = None
     if args.codex:
@@ -154,11 +177,14 @@ def benchmark(args, root, out):
                          cpu=next(x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text()
                                   .splitlines() if x.startswith("model name")),
                          quota=Path("/sys/fs/cgroup/cpu.max").read_text().strip(),
-                         affinity=sorted(os.sched_getaffinity(0)), start=environment()))
+                         affinity=sorted(os.sched_getaffinity(0)), start=environment(),
+                         workers=variants, **driver))
         for trial in range(args.cycles + 1):
             for arm in order.sample(arms, len(arms)):
-                if arm in ("bolt", "control"):
-                    rows, result = bolt(tools[arm], project, env, args.files, args.width, root/"state")
+                if arm in ("bolt", "control") or arm in variants:
+                    binary = tools["bolt" if arm in variants else arm]
+                    rows, result = bolt(binary, project, env, args.files, args.width, root/"state",
+                                        variants.get(arm, 1), launcher)
                     revision = revision or result["revision"]
                     require(revision == result["revision"], "Changed live revision")
                 else:
@@ -207,12 +233,17 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("binary", type=Path)
     p.add_argument("--control", type=Path)
+    p.add_argument("--workers", type=int, action="append", choices=(2, 3, 4), default=[],
+                   help="Include an explicit parallel Bolt arm. Repeat for multiple counts.")
+    p.add_argument("--counters", action="store_true",
+                   help="Only run Bolt arms with a small wait4 launcher. No Codex or raw rg.")
     p.add_argument("--codex", type=Path, help="Optional official CLI for a disposable app-server. No model calls.")
     p.add_argument("--files", type=int, default=1024)
     p.add_argument("--width", type=int, default=512)
     p.add_argument("--cycles", type=int, default=3)
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
+    require(not (args.counters and args.codex), "Measure child counters separately from Codex")
     require(8 <= args.files <= 25000 and 96 <= args.width <= 65536
             and args.files * args.width <= 128 * 1024 * 1024 and 1 <= args.cycles <= 500,
             "Choose 8–25,000 files, 96–65,536 bytes each, up to 128 MiB total and 1–500 trials")

@@ -56,6 +56,14 @@ class SearchTrials(unittest.TestCase):
                     tree.bolt(None, root, {}, 10, 512, root/"state")
             encoded = json.dumps(event)
             run(encoded)
+            with patch.object(tree, "native", return_value=(encoded, 2500)):
+                with self.assertRaises(ValueError):
+                    tree.bolt(None, root, {}, 10, 512, root/"state", 4)
+            result["queued_file_reads"] = 20
+            with patch.object(tree, "native", return_value=(json.dumps(event), 2500)) as call:
+                _, stats = tree.bolt(None, root, {}, 10, 512, root/"state", 4)
+                self.assertEqual(stats["queued_file_reads"], 20)
+                self.assertIn("--workers", call.call_args.args[1])
             for bad in [encoded+"\n"+encoded, encoded.replace('"matches": 0', '"matches": 1'),
                         encoded.replace("answered", "partial"),
                         encoded.replace('"truncated": false', '"truncated": true'),

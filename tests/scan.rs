@@ -401,3 +401,92 @@ fn revisions_never_expand_authority_or_resolve_conflicting_guards() {
     blocked(&["--expect-tree", "src"]);
     blocked(&["--expect-read", f.as_str()].repeat(9));
 }
+
+fn parallel_run(repo: &Repo, workers: &str, expected: Option<&str>) -> Run {
+    let mut args = vec![
+        "--no-history",
+        "search",
+        "--context",
+        "src",
+        "--workers",
+        workers,
+    ];
+    if let Some(id) = expected {
+        args.extend(["--expected-revision", id]);
+    }
+    args.extend(["tag", "東京", "pair", "irregular", "missing"]);
+    repo.run(&args, &[])
+}
+
+#[test]
+fn parallel_sibling_reads_preserve_a_serial_revision_and_hit_order() {
+    let repo = Repo::new();
+    for index in 0..92 {
+        let body = match index % 9 {
+            0 => String::new(),
+            1 => format!("{}tag", " ".repeat(8189)),
+            2 => format!("{}東京", " ".repeat(8187)),
+            3 => format!("{}pair\ntag", " ".repeat(65_535)),
+            4 => "irregular\n東京".into(),
+            _ => "tag pair\r\ntag".into(),
+        };
+        repo.write(&format!("src/s{index:04}.py"), body);
+    }
+    repo.write("src/s0055-more/source.ts", "pair");
+    repo.write("src/other.ignore", "missing");
+    repo.write("src/s0018-dir/vendor/test.py", "missing");
+    let normalize = |r: &Run| {
+        let mut value = page(r).clone();
+        for key in ["observed_us", "recheck_us", "queued_file_reads"] {
+            value.as_object_mut().unwrap().remove(key);
+        }
+        value
+    };
+    let serial = parallel_run(&repo, "1", None);
+    let expected = page(&serial)["revision"].as_str().unwrap();
+    for count in ["2", "3", "4"] {
+        let run = parallel_run(&repo, count, Some(expected));
+        assert!(page(&run)["queued_file_reads"].as_u64().unwrap() > 120);
+        assert_eq!(normalize(&serial), normalize(&run));
+    }
+    repo.write("src/new.ts", "unchanged query");
+    let stale = parallel_run(&repo, "4", Some(expected));
+    stale.expect("stale", 5);
+    assert_eq!(stale.events.len(), 1);
+    assert!(!stale.text.contains("irregular"));
+    assert!(!repo.state.exists());
+}
+
+#[test]
+fn worker_failures_never_expose_earlier_matches_or_hang() {
+    let repo = Repo::new();
+    for i in 0..70 {
+        repo.write(&format!("src/q{i:03}.ts"), "tag PROTECTED_FIRST_HIT");
+    }
+    for (index, bad) in [
+        (2, b"\xff".to_vec()),
+        (18, b"Authorization: withheld".to_vec()),
+        (60, format!("{}\u{202e}", " ".repeat(9000)).into_bytes()),
+    ] {
+        let path = format!("src/q{index:03}.ts");
+        repo.write(&path, bad);
+        let failed = parallel_run(&repo, "4", None);
+        failed.expect("blocked", 2);
+        assert_eq!(failed.events.len(), 1);
+        assert!(!failed.text.contains("PROTECTED_FIRST_HIT"));
+        repo.write(&path, "tag");
+    }
+    std::fs::hard_link(repo.work.join("src/q041.ts"), repo.work.join("other.ts")).unwrap();
+    let denied = parallel_run(&repo, "4", None);
+    denied.expect("blocked", 2);
+    assert_eq!(denied.events.len(), 1);
+    assert!(!denied.text.contains("PROTECTED_FIRST_HIT"));
+    for workers in ["0", "5", "100"] {
+        parallel_run(&repo, workers, None).expect("blocked", 2);
+    }
+    repo.run(
+        &["search", "--workers", "2", "--read", "src/view.ts", "x"],
+        &[],
+    )
+    .expect("blocked", 2);
+}
