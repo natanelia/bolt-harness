@@ -22,11 +22,24 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "ReviewGate": (82, 46, 7), "Retention": (403, 213, 6),
             "Launcher": (212, 128, 12), "Acknowledgement": (967, 681, 7),
             "Guidance": (447, 273, 10), "Cleanup": (142, 79, 8),
-            "Inverse": (145, 82, 12)}
+            "Inverse": (145, 82, 12), "Session": (175, 83, 7)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Session": {
+        "invalid_roster": (r'can == ok /\ permit', r'can == TRUE /\ permit', "Identity"),
+        "unauthorized": (r'ok /\ permit /\ single', r'ok /\ TRUE /\ single', "Identity"),
+        "two_writers": (r'permit /\ single /\ tail', r'permit /\ TRUE /\ tail', "Identity"),
+        "pending": (r'tail \in {"empty","delivered"}', r'tail \in {"empty","delivered","open"}', "Parent"),
+        "missing_start": ('IF durable THEN "attach"', 'IF TRUE THEN "attach"', "Barrier"),
+        "incomplete_sync": ('IF good THEN "dispatch"', 'IF TRUE THEN "dispatch"', "Barrier"),
+        "revocation": ('!.effect = fresh', '!.effect = TRUE', "Revocation"),
+        "stale_resume": ('ready == s.attached /\\ view = "valid"', 'ready == s.attached', "FreshRead"),
+        "lost_response": ('!.released = ready /\\ s.receipt = "delivered"', '!.released = ready', "Settled"),
+        "restore_grants": ('!.restored = ready,', '!.restored = ready, !.copied = ready,', "Inert"),
+        "retry_effect": ('!.restored = ready,', '!.restored = ready, !.replayed = s.effect,', "Inert"),
+    },
     "Cleanup": {
         "active": ('Safe(t) == t \\in {"unused","stopped"}', 'Safe(t) == t \\in {"unused","stopped","active"}', "Identity"),
         "past_grant": ('ok == approval = "exact"', r'ok == approval \in {"exact","oldInvocation"}', "Explicit"),
@@ -220,6 +233,14 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Session": {
+        "New": r's.prior = "empty" /\ s.released',
+        "Advance": r's.prior = "delivered" /\ s.released',
+        "Hold": r's.pc = "done" /\ s.prior = "open" /\ ~s.effect /\ s.valid /\ s.lease /\ s.rights',
+        "Lost": r's.restored /\ s.receipt = "unresolved" /\ ~s.released',
+        "Torn": r's.restored /\ s.receipt = "torn" /\ ~s.released',
+        "Stale": r's.pc = "done" /\ s.effect /\ ~s.restored /\ s.receipt = "delivered"',
+    },
     "Cleanup": {
         "Unused": r'c.resolved /\ c.target = "unused"',
         "Stopped": r'c.resolved /\ c.target = "stopped"',

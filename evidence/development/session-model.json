@@ -1,0 +1,170 @@
+{
+  "tla-ts": {
+    "models": {
+      "Session": {
+        "config": "c3a690097355fb7603588e7a62b5330a664d26977513f8f54b081b5b10aebe8d",
+        "counterexamples": {
+          "incomplete_sync": {
+            "steps": 5,
+            "violated": "Barrier"
+          },
+          "invalid_roster": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "lost_response": {
+            "steps": 6,
+            "violated": "Settled"
+          },
+          "missing_start": {
+            "steps": 5,
+            "violated": "Barrier"
+          },
+          "pending": {
+            "steps": 3,
+            "violated": "Parent"
+          },
+          "restore_grants": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "retry_effect": {
+            "steps": 7,
+            "violated": "Inert"
+          },
+          "revocation": {
+            "steps": 5,
+            "violated": "Revocation"
+          },
+          "stale_resume": {
+            "steps": 6,
+            "violated": "FreshRead"
+          },
+          "two_writers": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "unauthorized": {
+            "steps": 3,
+            "violated": "Identity"
+          }
+        },
+        "depth": 7,
+        "generated": 175,
+        "model": "64f89d799216c79c86b64a930256085c0b1ed20aadef01b351acc7bdd6b5cb42",
+        "states": 83,
+        "witnesses": {
+          "Advance": {
+            "steps": 7,
+            "violated": "UnreachableAdvance"
+          },
+          "Hold": {
+            "steps": 2,
+            "violated": "UnreachableHold"
+          },
+          "Lost": {
+            "steps": 7,
+            "violated": "UnreachableLost"
+          },
+          "New": {
+            "steps": 7,
+            "violated": "UnreachableNew"
+          },
+          "Stale": {
+            "steps": 7,
+            "violated": "UnreachableStale"
+          },
+          "Torn": {
+            "steps": 7,
+            "violated": "UnreachableTorn"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "Session": {
+        "config": "c3a690097355fb7603588e7a62b5330a664d26977513f8f54b081b5b10aebe8d",
+        "counterexamples": {
+          "incomplete_sync": {
+            "steps": 5,
+            "violated": "Barrier"
+          },
+          "invalid_roster": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "lost_response": {
+            "steps": 6,
+            "violated": "Settled"
+          },
+          "missing_start": {
+            "steps": 5,
+            "violated": "Barrier"
+          },
+          "pending": {
+            "steps": 3,
+            "violated": "Parent"
+          },
+          "restore_grants": {
+            "steps": 6,
+            "violated": "Inert"
+          },
+          "retry_effect": {
+            "steps": 7,
+            "violated": "Inert"
+          },
+          "revocation": {
+            "steps": 5,
+            "violated": "Revocation"
+          },
+          "stale_resume": {
+            "steps": 6,
+            "violated": "FreshRead"
+          },
+          "two_writers": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "unauthorized": {
+            "steps": 3,
+            "violated": "Identity"
+          }
+        },
+        "depth": 7,
+        "generated": 175,
+        "model": "64f89d799216c79c86b64a930256085c0b1ed20aadef01b351acc7bdd6b5cb42",
+        "states": 83,
+        "witnesses": {
+          "Advance": {
+            "steps": 7,
+            "violated": "UnreachableAdvance"
+          },
+          "Hold": {
+            "steps": 2,
+            "violated": "UnreachableHold"
+          },
+          "Lost": {
+            "steps": 7,
+            "violated": "UnreachableLost"
+          },
+          "New": {
+            "steps": 7,
+            "violated": "UnreachableNew"
+          },
+          "Stale": {
+            "steps": 7,
+            "violated": "UnreachableStale"
+          },
+          "Torn": {
+            "steps": 7,
+            "violated": "UnreachableTorn"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

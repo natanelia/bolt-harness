@@ -24,10 +24,13 @@ The [additional two-engine report](../evidence/development/controls.json) covers
 
 The [cleanup and inverse report](../evidence/development/publication-guard.json) checks post-crash guest reconciliation and inert export. Each engine must reach ten outcomes and reject 27 individual changes to the guards. `Cleanup` begins with a validated unresolved guest receipt. A possible previous removal has a durable intent. An absent guest by itself cannot settle a lost creation reply. `Inverse` distinguishes making a pair before a change from observing the installed revision later. Its barrier models the final readback, authorization, destination and source checks together. Mutation probes test the distinction between a receipt for the forward change and evidence about the inverse. Actual directory races, faithful daemon replies, disk persistence and the patch parser need implementation checks.
 
+The [session report](../evidence/development/session-model.json) covers 83 abstract states. Both engines reject eleven separate broken guards and reach six completion and failure outcomes. The model treats file identity, the durability barrier, policy enforcement and receipt integrity as external predicates. Platform tests must establish how Bolt obtains those inputs.
+
 ## What the models check
 
 | Model | State and decisions | Bounds |
 | --- | --- | --- |
+| [Session](Session.tla) | Check the prior task, authority and writer lease. A new effect requires a durable start and task reference. Recovery copies no grants and replays no effects. | One prior turn, one attachment, one effect and one restart. |
 | [Cleanup](Cleanup.tla) | Require an exact observed invocation and current approval to remove one stopped or unused guest. Confirm absence of ID and effect on the original engine. | One observation, one removal, an optional prior intent. 79 states at depth 8. |
 | [Inverse](Inverse.tla) | Match the correct revision and round-trip the pair before writing artifacts. Only complete packages can receive a marker. | Three or six parts, one final barrier. 82 states at depth 12. |
 | [Acknowledgement](Acknowledgement.tla) | Keep usage unresolved until item order, terminal signal, EOF and exit agree. Account for complete invalid proposals. Check action authority separately. | One intent, seven item cases and four exit types. [681 states at depth 7](../evidence/development/ack-guidance.json). |
