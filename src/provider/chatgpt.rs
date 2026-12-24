@@ -34,8 +34,8 @@ pub struct Login {
     #[command(subcommand)]
     action: Option<LoginAction>,
     /// Local Bolt profile for this ChatGPT account and workspace.
-    #[arg(long, global = true, default_value = "default")]
-    account: String,
+    #[arg(long, global = true)]
+    account: Option<String>,
     /// Display the private sign-in link in this terminal instead of opening the browser.
     #[arg(long)]
     no_browser: bool,
@@ -175,7 +175,7 @@ fn report(ui: &mut Ui, account: &str, vault: Option<&Vault>) -> Result<Status> {
 
 pub fn login(opts: Login, ui: &mut Ui, clock: &Clock) -> Result<Status> {
     policy(clock)?;
-    let name = &opts.account;
+    let name = clock.limits.account(opts.account.as_deref())?;
     if opts.action.is_some() {
         if opts.no_browser
             || opts.port.is_some()

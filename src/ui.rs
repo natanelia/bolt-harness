@@ -496,6 +496,12 @@ impl Ui {
         } else if r.intent != "ask" {
             text.push_str("\n  Contract  none · the patch will need independent checks");
         }
+        if let Some(id) = &r.limits.policy_id {
+            text.push_str(&format!("\n  Policy    managed · {}", short(id)));
+        }
+        if r.limits.bare {
+            text.push_str("\n  Mode      bare · implicit account discovery disabled");
+        }
         if r.explain_change {
             text.push_str("\n  Delivery  retain first passing candidate and require an explanation with citations");
         }

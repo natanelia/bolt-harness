@@ -8,6 +8,8 @@ If the starting file is known, add `--focus PATH` to give the agent an opening e
 
 Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code. With the checkpoint profile, each Linux x86-64 project check starts in a fresh guest restored from an input-free checkpoint.
 
+A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use `--bare` to exclude implicit account selection and external CLI discovery.
+
 ## Interactive terminal
 
 Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits and supply `--test` or `--contract` at startup for verification. Each submission has its own task budget.

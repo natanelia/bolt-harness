@@ -20,6 +20,10 @@ pub const MAX_GUEST_S: u64 = 50;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Limits {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_id: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bare: bool,
     pub seconds: u64,
     pub memory_mib: u64,
     /// None only for an explicitly authorized metered task without a dollar ceiling.
@@ -32,6 +36,8 @@ pub struct Limits {
 impl Limits {
     pub fn new(seconds: u64, memory_mib: u64) -> Self {
         Self {
+            policy_id: None,
+            bare: false,
             seconds,
             memory_mib,
             paid_api_limit_microusd: Some(0),

@@ -7,6 +7,7 @@ mod edit;
 mod guest;
 mod mcp;
 mod obligation;
+mod policy;
 mod problem;
 mod provider;
 mod runtime;
@@ -46,6 +47,9 @@ struct Cli {
     /// Use plain scrollback without color.
     #[arg(long = "print", short = 'p', global = true)]
     plain: bool,
+    /// Keep managed restrictions. Exclude implicit model accounts and external CLI discovery.
+    #[arg(long, global = true)]
+    bare: bool,
     /// Private directory outside the selected project.
     #[arg(long, global = true, value_name = "DIR")]
     state: Option<PathBuf>,
@@ -192,8 +196,8 @@ enum Command {
     },
     /// Fetch the current model catalog for the selected ChatGPT account.
     Models {
-        #[arg(long, default_value = "default")]
-        account: String,
+        #[arg(long)]
+        account: Option<String>,
     },
     /// Investigate approved files and answer with versioned citations. No project execution.
     Ask(Task),
@@ -278,6 +282,7 @@ fn dispatch(
 ) -> Result<Status> {
     match command {
         Command::Budget { id } => {
+            clock.limits.permit(None, &[policy::Right::Bedrock])?;
             let db = store::Store::open(state, None, false)?;
             let value = store::meter::show(&db, &id)?;
             let text = format!(
@@ -295,9 +300,15 @@ fn dispatch(
         }
         Command::Search(options) => options.execute(ui, clock),
         Command::Read(options) => options.execute(ui, clock),
-        Command::Login(options) => chatgpt::login(options, ui, clock),
+        Command::Login(options) => {
+            clock.limits.permit(None, &[policy::Right::Chatgpt])?;
+            chatgpt::login(options, ui, clock)
+        }
         Command::Logout { account } => chatgpt::logout(&account, ui, clock),
-        Command::Models { account } => chatgpt::models(&account, ui, clock),
+        Command::Models { account } => {
+            clock.limits.permit(None, &[policy::Right::Chatgpt])?;
+            chatgpt::models(clock.limits.account(account.as_deref())?, ui, clock)
+        }
         Command::Chat(_) => unreachable!("chat owns the terminal"),
         Command::Mcp(_) => unreachable!("MCP owns the stdio transport"),
         Command::Ask(task) => agent::run(task.request("ask"), state, clock, ui),
@@ -428,18 +439,30 @@ fn dispatch(
             if let Some(path) = probe_local {
                 let project =
                     std::env::current_dir().map_err(|e| Problem::io("Cannot locate project", e))?;
+                clock
+                    .limits
+                    .permit(Some(&project), &[policy::Right::Local])?;
                 let peer = provider::local::Client::open(&path, &project)?;
                 peer.probe(clock)?;
                 return ui.answer("Authenticated local model peer · no prompt or inference",json!({"route":"local","plan":peer.plan,"authenticated":true,"inference":false,"entitlement":"not applicable"}));
             }
-            let login = if provider::in_ci() {
+            let login = if clock.limits.bare
+                || clock
+                    .limits
+                    .permit(None, &[policy::Right::Chatgpt])
+                    .is_err()
+            {
+                "implicit account lookup excluded"
+            } else if provider::in_ci() {
                 "subscription sign-in disabled in CI"
             } else if live {
                 chatgpt::diagnose()
             } else {
                 "not probed"
             };
-            let vm = if !guest::supported_host() {
+            let vm = if clock.limits.permit(None, &[policy::Right::Guest]).is_err() {
+                "blocked by managed policy"
+            } else if !guest::supported_host() {
                 "unsupported host profile"
             } else if live {
                 if guest::ready(clock).is_ok() {
@@ -562,6 +585,11 @@ fn run_cli(cli: Cli) -> ExitCode {
     limits.max_model_calls = cli.max_decisions;
     limits.max_changes = cli.max_edits;
     limits.max_guest_runs = cli.max_edits + 1;
+    if !matches!(cli.command, Command::Logout { .. })
+        && let Err(p) = limits.restrict(cli.bare)
+    {
+        return ExitCode::from(Ui::new(cli.json, cli.plain).fail(&p).code());
+    }
     if let Command::Chat(setup) = cli.command {
         return match chat::run(setup, cli.state, limits, flag, cli.plain, cli.json) {
             Ok(()) => ExitCode::SUCCESS,

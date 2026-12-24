@@ -360,6 +360,9 @@ impl Scan<'_> {
 
     fn run(&mut self, base: &Path, path: &str, folder: bool, ui: &mut Ui) -> Result<Status> {
         self.clock.admit_controller(false)?;
+        self.clock
+            .limits
+            .permit(Some(base), &[crate::policy::Right::Read])?;
         safe_text(path)?;
         let first = self.pass(base, path, folder)?;
         if self.files == 0 {
@@ -417,6 +420,9 @@ impl Scan<'_> {
             result["results"] = json!(results);
         }
         self.clock.guard()?;
+        self.clock
+            .limits
+            .permit(Some(base), &[crate::policy::Right::Read])?;
         ui.answer(&text, result)
     }
 }

@@ -390,7 +390,9 @@ impl Store {
         Ok(writer)
     }
     pub fn read(&self, task: &str) -> Result<Receipt> {
-        self.load(task).map(|(r, _)| r)
+        let (r, _) = self.load(task)?;
+        r.authority()?;
+        Ok(r)
     }
     fn load(&self, task: &str) -> Result<(Receipt, Option<Dispatch>)> {
         if !valid_hex(task, 32) {
@@ -619,6 +621,7 @@ impl Receipt {
     }
 
     fn current_with(&self, live: Option<&Original>) -> Result<()> {
+        self.authority()?;
         if self.pending.is_some() {
             return Err(Problem::recovery(
                 "Unresolved external effect. No retry or export.",
@@ -1247,6 +1250,8 @@ pub fn export(r: &Receipt, path: &Path, unverified: bool) -> Result<()> {
             "Export requires a current verified patch, or explicit --unverified for an incomplete private patch.",
         ));
     }
+    r.limits
+        .permit(Some(&r.scope.root), &[crate::policy::Right::Export])?;
     let dir = fresh(path, Some(&r.scope.root))?;
     let base = serde_json::to_vec_pretty(
         &r.scope

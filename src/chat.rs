@@ -218,6 +218,8 @@ impl Session {
                 {
                     grant.pin_test(path)?;
                 }
+                self.limits
+                    .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
                 let (current, _) = Scope::seal(&self.setup.scope.base, &grant)?;
                 if current != *history.receipt.scope {
                     return Err(Problem::stale(
@@ -283,6 +285,9 @@ impl Session {
         Ok(Action::Command(Box::new(command)))
     }
     fn lookup(&self, arg: &str, find: bool, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+        clock
+            .limits
+            .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
         clock.admit_controller(false)?;
         let mut grant = self.setup.scope.grant.clone();
         let selected = self
@@ -360,6 +365,9 @@ impl Session {
                 value["text"].as_str().unwrap_or("")
             ));
         }
+        clock
+            .limits
+            .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
         ui.answer(&text, value)
     }
 

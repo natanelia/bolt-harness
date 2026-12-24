@@ -150,6 +150,7 @@ pub fn run(
     clock: &Clock,
     ui: &mut Ui,
 ) -> Result<Status> {
+    clock.limits.authorize_request(&req)?;
     clock.admit_controller(matches!(req.provider, Some(Route::Codex)))?;
     if matches!(req.provider, Some(Route::Codex | Route::ChatGpt)) && provider::in_ci() {
         return Err(Problem::blocked(
@@ -259,6 +260,9 @@ pub fn run(
         (None, None) => None,
         _ => return Err(Problem::blocked("Select one acceptance source.")),
     };
+    clock
+        .limits
+        .authorize_frozen(&scope.root, frozen.as_ref())?;
     if let Some(path) = frozen.as_ref().and_then(|f| f.path.as_ref()) {
         let contract_path = path
             .canonicalize()
@@ -372,6 +376,7 @@ pub fn run(
         None
     };
     ui.bind(&task);
+    r.authority()?;
     let mut preview = plan(&req, &r);
     let meter = if let (Some(rates), Some(path)) = (
         r.bedrock.as_ref().and_then(|p| p.rates.as_ref()),
@@ -441,6 +446,12 @@ pub fn run(
     agent
         .log
         .commit(r, clock, &store, &agent.workspace.original)?;
+    if let Err(mut problem) = r.authority() {
+        if r.status.priority() < problem.status.priority() {
+            problem.status = r.status;
+        }
+        return Err(problem);
+    }
     if !r.patch.is_empty() && agent.ui.inline_patch(r.patch.len()) {
         agent.ui.diff(&r.patch)?;
     }
@@ -455,6 +466,7 @@ impl Agent<'_> {
                 "Resolve pending work before any new dispatch.",
             ));
         }
+        self.r.authority()?;
         self.r.scope.guard(&self.workspace.original)?;
         if let Some(f) = &self.r.frozen {
             f.current(&self.workspace.original)?;
@@ -472,7 +484,18 @@ impl Agent<'_> {
             metrics.effect_id = self.r.pending.clone();
             metrics.decision = Some(self.r.usage.decisions + u8::from(name == "session"));
         }
-        let outcome = work(self, &mut metrics);
+        let outcome = if self.r.pending.is_some()
+            || matches!(
+                name,
+                "account" | "account_recheck" | "authorize" | "isolation"
+            ) {
+            self.clock
+                .guard()
+                .and_then(|_| self.r.authority())
+                .and_then(|_| work(self, &mut metrics))
+        } else {
+            work(self, &mut metrics)
+        };
         self.r.trace.finish(
             self.clock,
             &self.r.task,
@@ -786,6 +809,7 @@ impl Agent<'_> {
         if self.attached_read() && req.patch.is_none() && seed.is_none() && self.r.frozen.is_none()
         {
             self.clock.guard()?;
+            self.r.authority()?;
         } else {
             self.guard()?;
         }
@@ -1004,6 +1028,7 @@ impl Agent<'_> {
             // The prompt contains only the current revision, remaining
             // allowance and operation names. It grants no authority.
             self.clock.guard()?;
+            self.r.authority()?;
         } else {
             self.guard()?;
         }
@@ -1177,6 +1202,7 @@ impl Agent<'_> {
                 Err(p) => return Err(p),
             };
             self.no_progress = if progress { 0 } else { self.no_progress + 1 };
+            self.r.authority()?;
             match payload {
                 Observation::Files(group) => self.timed("render", |s, _| {
                     s.ui.read_group(&s.workspace.alias(), &group, s.clock)
@@ -1199,6 +1225,7 @@ impl Agent<'_> {
     // An attached client owns its history. Keep its edit handles and
     // progress digests here, without retaining another copy of source.
     fn deliver(&mut self, driver: &Driver, op: &str, payload: Value, progress: bool) -> Result<()> {
+        self.r.authority()?;
         let session = matches!(driver, Driver::Session(_));
         let text = if self.ui.json {
             String::new()

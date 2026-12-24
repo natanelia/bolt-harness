@@ -62,6 +62,7 @@ impl Store {
             }
             _ => {}
         })?;
+        receipt.authority()?;
         if at.is_some() && selected.is_none() {
             return Err(Problem::blocked(
                 "No matching revision in this task. Use a full ID or rN.",
