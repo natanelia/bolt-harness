@@ -29,6 +29,7 @@ pub struct Request {
     pub local_profile: Option<PathBuf>,
     pub base: PathBuf,
     pub grant: source::Approval,
+    pub pins: source::scan::Pins,
     pub contract: Option<PathBuf>,
     pub test: Option<String>,
     pub regressions: Vec<String>,
@@ -261,6 +262,7 @@ pub fn run(
     // The workspace and receipt refer to one immutable seal. No second
     // allocation of all paths, manifest strings and identity digests.
     let scope = std::sync::Arc::new(scope);
+    let pins = req.pins.reconcile(&scope, &base, clock)?;
     // Focus selects an ordinary inspect within the grant. Reject a missing
     // path before opening an account, creating a journal or starting a guest.
     if let Some(path) = &req.focus
@@ -396,6 +398,7 @@ pub fn run(
         .then(|| Store::open(location, Some(&scope.root), true))
         .transpose()?;
     let mut r = Receipt {
+        pins,
         session: None,
         recipe,
         task: task.clone(),
@@ -502,6 +505,9 @@ pub fn run(
         None
     };
     let mut preview = plan(&req, &r);
+    if !r.pins.is_empty() {
+        preview["matched_scans"] = json!(r.pins);
+    }
     if let Some(session) = &session {
         preview["session"] = session.plan();
     }

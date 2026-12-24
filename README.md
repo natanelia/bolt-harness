@@ -67,6 +67,19 @@ The controller screens each complete file before releasing a page, so a later se
 
 Each local input can reach 1 GiB, with 4 GiB total, 250,000 directory entries and a 1 MiB active name budget. The same code extensions and directory exclusions apply as in task selection. Unexpected links, special files, suspicious contents or insufficient capacity stop the operation. For edits or project checks, narrow the selection to the smaller task limits.
 
+### Carry a reviewed scan into a repair
+
+A search for missing callers depends on every eligible file in the selected tree. Use the full `result.revision` when you want the task to stop if that view has changed. These flags are optional on `ask`, `fix`, `run` and `check`. They apply to tasks started in `chat` as well.
+
+```sh
+bh search --context src 'oldName' --json
+bh read src/view.ts --json
+bh fix "Rename the label" --scope src --contract ../labels.json \
+  --expect-tree "src=$TREE_REVISION" --expect-read "src/view.ts=$FILE_REVISION"
+```
+
+Set `TREE_REVISION` and `FILE_REVISION` from the respective results you reviewed. Use up to eight distinct paths. Each must already be selected. A tree needs the exact directory grant. The checker hashes the sealed contents in scan order, compares path identities, modes and tree membership and rechecks the working view. A mismatch stops before a model, guest, journal or private edit starts. The plan and receipt list `matched_scans`. They describe the match at capture time. A later task must supply its own conditions.
+
 ## Sign in with ChatGPT
 
 Choose the [Bolt binary for your platform](#choose-a-build) and run these commands in your own terminal. Bolt talks directly to OpenAI. You need only `bh` and a browser for sign-in. No Codex CLI, API key, MCP setup or copied token is required.

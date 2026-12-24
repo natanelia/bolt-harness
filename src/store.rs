@@ -492,6 +492,8 @@ pub struct ChatGptPlan {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Receipt {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pins: Vec<crate::source::scan::Pin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<session::Anchor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -585,6 +587,11 @@ impl Receipt {
         let base = match &self.bedrock {
             Some(p) => hash_json("bolt.bedrock.plan/1", &(&base, p)),
             None => base,
+        };
+        let base = if self.pins.is_empty() {
+            base
+        } else {
+            hash_json("bolt.matched-scans/1", &(&base, &self.pins))
         };
         let base = match &self.session {
             Some(anchor) => hash_json("bolt.session-turn/1", &(&base, anchor)),
@@ -832,6 +839,9 @@ impl Receipt {
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if !self.pins.is_empty() {
+            result["matched_scans"] = json!(self.pins);
+        }
         if let Some(session) = &self.session {
             result["session"] = session.public();
         }

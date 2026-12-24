@@ -277,3 +277,127 @@ fn repeated_search_binds_absence_to_directory_membership() {
     assert!(!stale.text.contains("NEVER_RELEASE"));
     assert!(!repo.state.exists());
 }
+
+fn revision(run: &Run) -> String {
+    page(run)["revision"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn scanned_results_bind_to_a_sealed_task_and_replayed_receipt() {
+    let repo = Repo::new();
+    repo.write("src/sub/data.py", "print('keep')\n");
+    repo.write("src/vendor/omitted.py", "not part of this search");
+    repo.write("src/notes.txt", "not in scope");
+    let file = revision(&repo.run(&["read", "src/view.ts"], &[]));
+    let tree = revision(&repo.run(&["search", "--context", "src", "Grey", "other"], &[]));
+    let file_arg = format!("src/view.ts={file}");
+    let tree_arg = format!("src={tree}");
+    let conditions = ["--expect-read", &file_arg, "--expect-tree", &tree_arg];
+    let run = repo.run(
+        &[FIX, &conditions].concat(),
+        &[inspect("src/view.ts"), change("r0", "s1", "Grey", "Gray")],
+    );
+    run.expect("verified", 0);
+    let pins = &run.receipt()["matched_scans"];
+    assert_eq!(pins[0]["revision"], file);
+    assert_eq!(pins[0]["directory"], false);
+    assert_eq!(pins[1]["revision"], tree);
+    assert_eq!(pins[1]["directory"], true);
+    assert_eq!(pins[1]["path"], "src");
+    assert!(
+        run.events
+            .iter()
+            .any(|e| e["event"] == "plan" && e["matched_scans"] == *pins)
+    );
+    let replay = repo.run(&["review", run.task()], &[]);
+    replay.expect("verified", 0);
+    assert_eq!(replay.receipt()["matched_scans"], *pins);
+    let patch = repo.outside("saved.patch");
+    std::fs::write(&patch, "--- a/src/view.ts\n+++ b/src/view.ts\n@@ -1,2 +1,2 @@\n-export const label = \"Grey\";\n+export const label = \"Gray\";\n export const saved = 42;\n").unwrap();
+    let check = repo.run(
+        &[
+            &[
+                "check",
+                "--scope",
+                "src",
+                "--contract",
+                "cases.json",
+                "--patch",
+                patch.to_str().unwrap(),
+                "--expected-revision",
+                run.revision(),
+            ][..],
+            &conditions,
+        ]
+        .concat(),
+        &[],
+    );
+    check.expect("verified", 0);
+    assert_eq!(check.receipt()["matched_scans"], *pins);
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn stale_scans_stop_before_a_task_provider_or_project_execution() {
+    let repo = Repo::new();
+    let path = "src/view.ts";
+    let file = revision(&repo.run(&["read", path], &[]));
+    let tree = revision(&repo.run(&["search", "--context", "src", "Grey", "other"], &[]));
+    let f = format!("{path}={file}");
+    let d = format!("src={tree}");
+    let stale = |args: &[&str]| {
+        let result = repo.run(args, &[]);
+        result.expect("stale", 5);
+        assert_eq!(result.events.len(), 1);
+        assert!(!repo.state.exists());
+    };
+    repo.write("src/new.py", "other = 1\n");
+    stale(&[ASK, &["--expect-tree", &d]].concat());
+    stale(&[
+        "fix",
+        "Stop on stale",
+        "--scope",
+        "src",
+        "--test",
+        "src/new.py",
+        "--expect-tree",
+        &d,
+    ]);
+    // The file itself is unchanged, but the earlier absence result no longer holds.
+    stale(&[FIX, &["--expect-read", &f, "--expect-tree", &d]].concat());
+    repo.write(path, SRC.replace("42", "43"));
+    stale(&[FIX, &["--expect-read", &f]].concat());
+    std::fs::rename(repo.work.join(path), repo.work.join("retired.ts")).unwrap();
+    repo.write(path, SRC);
+    stale(&[
+        "run",
+        "Do not call the service",
+        "--file",
+        path,
+        "--expect-read",
+        &f,
+    ]);
+}
+
+#[test]
+fn revisions_never_expand_authority_or_resolve_conflicting_guards() {
+    let repo = Repo::new();
+    let file = revision(&repo.run(&["read", "src/view.ts"], &[]));
+    let f = format!("src/view.ts={file}");
+    let outside = format!("../view.ts={file}");
+    let dir = format!("sub={file}");
+    let unselected = format!("other.py={file}");
+    let blocked = |args: &[&str]| {
+        let result = repo.run(&[FIX, args].concat(), &[]);
+        result.expect("blocked", 2);
+        assert_eq!(result.events.len(), 1);
+        assert!(!repo.state.exists());
+    };
+    blocked(&["--expect-read", &outside]);
+    blocked(&["--expect-tree", &dir]);
+    blocked(&["--expect-read", &unselected]);
+    blocked(&["--expect-read", &f, "--expect-read", &f]);
+    blocked(&["--expect-read", "src/view.ts=1234"]);
+    blocked(&["--expect-tree", "src"]);
+    blocked(&["--expect-read", f.as_str()].repeat(9));
+}

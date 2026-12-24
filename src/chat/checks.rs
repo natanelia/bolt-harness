@@ -91,6 +91,7 @@ mod tests {
         Selection {
             base: ".".into(),
             grant: Default::default(),
+            pins: Default::default(),
             contract: None,
             test: None,
             regressions: vec![],

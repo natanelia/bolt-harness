@@ -106,6 +106,12 @@ impl Session {
         if grants.len() > 12 {
             println!("  … and {} more grants", grants.len() - 12);
         }
+        if setup.scope.pins.len() != 0 {
+            println!(
+                "  Required   {} earlier scans must match before a task can start",
+                setup.scope.pins.len()
+            );
+        }
         if grants.is_empty() {
             println!("  No files selected. Start with /read PATH or /context DIR.");
         }

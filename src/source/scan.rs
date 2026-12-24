@@ -1,6 +1,7 @@
 //! Bounded local investigation. No index, model, journal or project code.
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
+mod pins;
 use super::*;
 use crate::{
     edit::validate_literal,
@@ -10,6 +11,7 @@ use crate::{
 };
 use clap::Args;
 use memchr::{memchr_iter, memmem::Finder};
+pub use pins::{Pin, Pins};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -234,6 +236,7 @@ struct Scan<'a> {
     patterns: Vec<Pattern<'a>>,
     output: Option<Window>,
     buffer: Box<[u8]>,
+    sealed: Option<(&'a Scope, &'a Original)>,
     verify: bool,
     tree: Sha256,
     files: usize,
@@ -254,7 +257,29 @@ impl Scan<'_> {
 
     fn file(&mut self, dir: &Dir, name: &str, path: &str) -> Result<()> {
         self.clock.guard()?;
+        if let Some((scope, original)) = self.sealed {
+            let entry = scope.entries.get(path).ok_or_else(stale_source)?;
+            let text = original.get(path).ok_or_else(stale_source)?;
+            let meta = dir.symlink_metadata(name).map_err(|_| stale_source())?;
+            if !entry.manifest.present
+                || !ordinary(&meta)
+                || identity(&meta) != entry.id
+                || mode(&meta) != entry.manifest.mode
+                || text.len() as u64 != meta.len()
+            {
+                return Err(stale_source());
+            }
+            self.mark(b'f', path, &meta);
+            self.tree.update(meta.len().to_le_bytes());
+            self.tree.update(text.as_bytes());
+            self.files += 1;
+            self.bytes += meta.len();
+            return Ok(());
+        }
         let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
+        if self.buffer.is_empty() {
+            self.buffer = vec![0; PAGE].into_boxed_slice();
+        }
         self.mark(b'f', path, &meta);
         self.bytes += meta.len();
         if self.bytes > MAX_TOTAL {
@@ -406,12 +431,16 @@ impl Scan<'_> {
         self.omitted = 0;
         self.tree.update(b"bolt.live-scan/1");
         let (_, dir) = root(base)?;
-        self.mark(
-            b'r',
-            ".",
-            &dir.dir_metadata()
-                .map_err(|e| Problem::io("Cannot identify source root", e))?,
-        );
+        let root_meta = dir
+            .dir_metadata()
+            .map_err(|e| Problem::io("Cannot identify source root", e))?;
+        if self
+            .sealed
+            .is_some_and(|(scope, _)| scope.root_id != identity(&root_meta))
+        {
+            return Err(stale_source());
+        }
+        self.mark(b'r', ".", &root_meta);
         if folder {
             self.directory(
                 &selection::select_dir(&dir, selected)?,
@@ -531,8 +560,9 @@ fn scanner<'a>(
     Ok(Scan {
         clock,
         patterns,
+        buffer: Box::default(),
         output,
-        buffer: vec![0; PAGE].into_boxed_slice(),
+        sealed: None,
         verify: false,
         tree: Sha256::new(),
         files: 0,

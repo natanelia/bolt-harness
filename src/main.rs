@@ -88,6 +88,8 @@ struct Selection {
     base: PathBuf,
     #[command(flatten)]
     grant: source::Approval,
+    #[command(flatten)]
+    pins: source::scan::Pins,
     /// User-selected JSON acceptance examples. Omit for an explicitly unverified patch.
     #[arg(long, value_name = "FILE")]
     contract: Option<PathBuf>,
@@ -171,6 +173,7 @@ impl Setup {
             focus: self.focus,
             base: self.scope.base,
             grant: self.scope.grant,
+            pins: self.scope.pins,
             contract: self.scope.contract,
             test: self.scope.test,
             regressions: self.scope.regressions,
@@ -345,6 +348,7 @@ impl Selection {
             local_profile: None,
             base: self.base,
             grant: self.grant,
+            pins: self.pins,
             contract: self.contract,
             test: self.test,
             regressions: self.regressions,
@@ -563,6 +567,7 @@ fn dispatch(
                 let selection = Selection {
                     base: root.clone(),
                     grant,
+                    pins: Default::default(),
                     contract: Some(root.join("acceptance.json")),
                     test: None,
                     regressions: vec![],
@@ -796,4 +801,10 @@ fn run_cli(cli: Cli) -> ExitCode {
         Ok(s) => ExitCode::from(s.code()),
         Err(p) => ExitCode::from(ui.fail(&p).code()),
     }
+}
+
+#[test]
+fn all_cli_options_and_groups_have_consistent_bindings() {
+    use clap::CommandFactory;
+    Cli::command().debug_assert();
 }

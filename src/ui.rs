@@ -446,6 +446,13 @@ impl Ui {
                 pool.participants_before
             ));
         }
+        for pin in &r.pins {
+            text.push_str(&format!(
+                "\n  Matched   {} · {}",
+                short(&pin.revision),
+                printable(&pin.path)
+            ));
+        }
         if let Some(id) = selection["session"]["id"].as_str() {
             text.push_str(&format!(
                 "\n  Session   {id} · turn {} · fresh permissions",
