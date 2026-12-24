@@ -295,3 +295,190 @@ fn explicit_connection_can_fork_a_private_proposal_but_model_arguments_cannot() 
     assert_eq!(c.close(), 0);
     assert_eq!(repo.source(), SRC);
 }
+
+#[test]
+fn a_fully_escaped_attached_read_fits_both_transport_frames() {
+    let repo = Repo::new();
+    let source = format!("{}\n", "\\".repeat(63)).repeat(512);
+    repo.write("src/book.ts", &source);
+    let mut c = start(&repo, "--scope", "2025-11-25");
+    let opened = call(&mut c, 2, "start", json!({"mode":"ask","goal":"Q"}));
+    assert_eq!(last(&opened)["event"], "decision_required");
+    let response = call(
+        &mut c,
+        3,
+        "inspect",
+        json!({"path":"src/book.ts","start":1,"end":512,"query":""}),
+    );
+    assert_eq!(response["events"][0]["result"]["text"], source);
+    assert_eq!(response["events"][0]["result"]["editable"], false);
+    let finished = call(
+        &mut c,
+        4,
+        "finish",
+        json!({"answer":"Full excerpt.","refs":["s1"]}),
+    );
+    assert_eq!(last(&finished)["status"], "answered");
+    assert_eq!(last(&finished)["receipt"]["references"][0]["to"], 32768);
+    assert_eq!(c.close(), 0);
+}
+
+#[test]
+fn ask_offers_a_single_line_citation_without_changing_required_fields() {
+    let repo = Repo::new();
+    let mut c = start(&repo, "--context", "2025-11-25");
+    let tools = rpc(&mut c, 2, "tools/list", json!({}));
+    let schema = &tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "bolt_inspect")
+        .unwrap()["inputSchema"];
+    assert_eq!(schema["properties"]["include_line"]["type"], "boolean");
+    assert!(
+        !schema["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("include_line"))
+    );
+    let opened = call(
+        &mut c,
+        3,
+        "start",
+        json!({"mode":"ask","goal":"Find the colour"}),
+    );
+    assert_eq!(last(&opened)["event"], "decision_required");
+    let found = call(
+        &mut c,
+        4,
+        "inspect",
+        json!({"path":"","start":0,"end":0,"query":"Grey","include_line":true}),
+    );
+    let hit = &found["events"][0]["result"]["citation"];
+    assert_eq!(hit["span"], "s1");
+    assert_eq!(hit["text"], "export const label = \"Grey\";\n");
+    let done = call(
+        &mut c,
+        5,
+        "finish",
+        json!({"answer":"See the label.","refs":["s1"]}),
+    );
+    assert_eq!(last(&done)["status"], "answered");
+    assert_eq!(last(&done)["receipt"]["usage"]["decisions"], 2);
+    assert_eq!(c.close(), 0);
+}
+
+#[test]
+fn mcp_groups_bound_double_escaping_and_reject_the_entire_oversize_request() {
+    let repo = Repo::new();
+    let paths: Vec<_> = (0..16)
+        .map(|i| format!("src/{i}_{}.py", "a".repeat(220)))
+        .collect();
+    let source = "\\\"\t\n".repeat(512);
+    for p in &paths {
+        repo.write(p, &source);
+    }
+    let mut c = start(&repo, "--context", "2025-11-25");
+    let tools = rpc(&mut c, 2, "tools/list", json!({}));
+    let schema = &tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "bolt_inspect")
+        .unwrap()["inputSchema"];
+    assert_eq!(schema["properties"]["files"]["maxItems"], 16);
+    let opened = call(
+        &mut c,
+        3,
+        "start",
+        json!({"mode":"ask","goal":"Read selected sources."}),
+    );
+    assert_eq!(last(&opened)["event"], "decision_required");
+    let read = call(&mut c, 4, "inspect", json!({"files":paths}));
+    let parts = read["events"][0]["result"]["files"].as_array().unwrap();
+    assert_eq!(parts.len(), 16);
+    for (i, item) in parts.iter().enumerate() {
+        assert_eq!(item["text"], source);
+        assert_eq!(item["span"], format!("s{}", i + 1));
+    }
+    let done = call(
+        &mut c,
+        5,
+        "finish",
+        json!({"answer":"Done.","refs":["s1","s16"]}),
+    );
+    assert_eq!(last(&done)["status"], "answered");
+    assert_eq!(c.close(), 0);
+
+    repo.write("src/large.ts", "\\".repeat(34305));
+    let mut c = start(&repo, "--context", "2025-11-25");
+    call(&mut c, 2, "start", json!({"mode":"ask","goal":"Read."}));
+    let denied = call(&mut c, 3, "inspect", json!({"files":["src/large.ts"]}));
+    assert!(denied["events"][0]["result"]["rejected"].is_string());
+    let smaller = call(&mut c, 4, "inspect", json!({"files":["src/view.ts"]}));
+    assert_eq!(smaller["events"][0]["result"]["files"][0]["span"], "s1");
+    let done = call(&mut c, 5, "finish", json!({"answer":"One.","refs":["s1"]}));
+    assert_eq!(last(&done)["status"], "answered");
+    assert_eq!(c.close(), 0);
+}
+
+#[test]
+fn largest_mcp_read_fits_even_with_nested_paths_splits_and_escaped_id() {
+    let repo = Repo::new();
+    let prefix = format!("src/{}", "t".repeat(112));
+    let paths: Vec<_> = (0..16)
+        .map(|i| format!("{prefix}/{i}_{}.js", "c".repeat(236)))
+        .collect();
+    let mut bodies = Vec::new();
+    for (i, path) in paths.iter().enumerate() {
+        let body = if i == 0 {
+            format!("{}{}", "\n".repeat(3072), "z".repeat(131072 - 3072 - 15))
+        } else {
+            "z".to_owned()
+        };
+        repo.write(path, &body);
+        bodies.push(body);
+    }
+    let mut c = start(&repo, "--context", "2025-11-25");
+    call(
+        &mut c,
+        2,
+        "start",
+        json!({"goal":"Read files","mode":"ask"}),
+    );
+    let id = "\\".repeat(128);
+    c.send(json!({"jsonrpc":"2.0","id":id,"method":"tools/call",
+        "params":{"name":"bolt_inspect","arguments":{"files":paths}}}));
+    let rpc = c.read();
+    assert_eq!(rpc["id"], id);
+    assert_eq!(rpc["result"]["isError"], false);
+    assert!(rpc.to_string().len() < 150 * 1024);
+    let data: Value =
+        serde_json::from_str(rpc["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let pages = data["events"].as_array().unwrap();
+    assert_eq!(pages.len(), 5);
+    let mut joined = vec![String::new(); 16];
+    let mut index = 0;
+    for (i, page) in pages[..4].iter().enumerate() {
+        assert_eq!(page["result"]["part"], i);
+        assert_eq!(page["result"]["more"], i < 3);
+        for part in page["result"]["files"].as_array().unwrap() {
+            assert_eq!(part["path"], paths[index]);
+            assert_eq!(part["offset"], joined[index].len());
+            joined[index].push_str(part["text"].as_str().unwrap());
+            if joined[index].len() == bodies[index].len() {
+                index += 1
+            }
+        }
+    }
+    assert_eq!(joined, bodies);
+    assert_eq!(pages[4]["event"], "decision_required");
+    let closed = call(
+        &mut c,
+        3,
+        "finish",
+        json!({"answer":"Cited.","refs":["s1","s16"]}),
+    );
+    assert_eq!(last(&closed)["status"], "answered");
+    assert_eq!(c.close(), 0);
+}

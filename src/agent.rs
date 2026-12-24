@@ -2,10 +2,10 @@
 //! untrusted. Only a fresh grade of the delivered revision can close a fix.
 use crate::{
     contract::{self, Evidence, Frozen, Grade, REQUIRED},
-    edit::Workspace,
+    edit::{ReadGroup, Workspace},
     guest,
     problem::{Problem, Result, Status, digest, hash_json, short},
-    provider::{self, Action, Codex, Route, Session},
+    provider::{self, Action, Codex, Inspection, Route, Session},
     runtime::{Clock, Metrics, Trace},
     source::{self, Scope},
     store::{self, Journal, Receipt, Record, Store, Usage},
@@ -30,6 +30,10 @@ pub struct Request {
     pub codex: Option<PathBuf>,
     pub model: Option<String>,
     pub expected_revision: Option<String>,
+}
+enum Observation {
+    Data(Value),
+    Files(ReadGroup),
 }
 enum Driver {
     Codex(Codex),
@@ -203,7 +207,7 @@ pub fn run(
         None
     };
     ui.bind(&task);
-    ui.plan(&r, &req.goal, &plan(&req, &r))?;
+    ui.plan(&r, &req.goal, plan(&req, &r))?;
     let log = store.begin(&r)?;
     let mut agent = Agent {
         workspace: Workspace::new(scope, base),
@@ -526,6 +530,7 @@ impl Agent<'_> {
                 json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
                 "baseline":self.r.grade(true).ok(),"candidate":self.r.grade(false).ok()}),
             ),
+            "tools" if self.attached_read() => Ok(provider::session_schema(true)),
             "tools" => Ok(provider::schema(self.r.intent == "ask")),
             _ => Err(Problem::partial(
                 "Discover one of workspace, tools or checks.",
@@ -614,15 +619,20 @@ impl Agent<'_> {
             };
             let (payload, progress) = match result {
                 Ok(None) => return Ok(()),
-                Ok(Some(v)) => {
+                Ok(Some(observation)) => {
                     self.mistakes = 0;
-                    let new = self
-                        .results
-                        .insert(hash_json("bolt.observation/1", &(&self.r.revision, op, &v)));
+                    let new = match &observation {
+                        Observation::Data(v) => self
+                            .results
+                            .insert(hash_json("bolt.observation/1", &(&self.r.revision, op, v))),
+                        // Exact handles already bind bytes, file and revision.
+                        // Reordering or regrouping old handles is not progress.
+                        Observation::Files(group) => group.fresh,
+                    };
                     if !new && op == "inspect" {
                         self.r.usage.repeated_reads += 1;
                     }
-                    (v, new)
+                    (observation, new)
                 }
                 Err(p)
                     if matches!(p.status, Status::Partial | Status::Stale)
@@ -637,40 +647,20 @@ impl Agent<'_> {
                         "Send one complete action. Discover tools to see the schema."
                     };
                     (
-                        json!({"rejected":p.reason,"hint":hint,"base":self.workspace.alias(),"fresh":std::mem::take(&mut self.conflict)}),
+                        Observation::Data(
+                            json!({"rejected":p.reason,"hint":hint,"base":self.workspace.alias(),"fresh":std::mem::take(&mut self.conflict)}),
+                        ),
                         false,
                     )
                 }
                 Err(p) => return Err(p),
             };
             self.no_progress = if progress { 0 } else { self.no_progress + 1 };
-            // An attached client owns its history. Keep its edit handles and
-            // progress digests here, without retaining another copy of source.
-            let session = matches!(driver, Driver::Session(_));
-            let text = if self.ui.json {
-                String::new()
-            } else if session {
-                format!("  {op:<10} {payload}")
-            } else if let Some(reason) = payload.get("rejected") {
-                format!("  {op:<10} {reason}")
-            } else {
-                format!(
-                    "  {op:<10} {} {}",
-                    payload["path"].as_str().unwrap_or(""),
-                    payload["span"].as_str().unwrap_or("")
-                )
-            };
-            let mut observation = json!({"op":op,"base":self.workspace.alias()});
-            observation["result"] = payload;
-            if session {
-                self.ui.event("observation", observation, &text)?;
-            } else {
-                let display = json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":serde_json::to_vec(&observation).unwrap().len()});
-                self.ui.event("observation", display, &text)?;
-                self.recent.push_back(observation);
-                if self.recent.len() > 8 {
-                    self.recent.pop_front();
-                }
+            match payload {
+                Observation::Files(group) => self.timed("render", |s, _| {
+                    s.ui.read_group(&s.workspace.alias(), &group, s.clock)
+                })?,
+                Observation::Data(value) => self.deliver(driver, op, value, progress)?,
             }
             if self.no_progress >= 2 || self.mistakes >= 2 {
                 return Err(Problem::partial(
@@ -683,21 +673,76 @@ impl Agent<'_> {
         ))
     }
 
-    fn act(&mut self, action: Action) -> Result<Option<Value>> {
+    // An attached client owns its history. Keep its edit handles and
+    // progress digests here, without retaining another copy of source.
+    fn deliver(&mut self, driver: &Driver, op: &str, payload: Value, progress: bool) -> Result<()> {
+        let session = matches!(driver, Driver::Session(_));
+        let text = if self.ui.json {
+            String::new()
+        } else if session {
+            format!("  {op:<10} {payload}")
+        } else if let Some(reason) = payload.get("rejected") {
+            format!("  {op:<10} {reason}")
+        } else {
+            format!(
+                "  {op:<10} {} {}",
+                payload["path"].as_str().unwrap_or(""),
+                payload["span"].as_str().unwrap_or("")
+            )
+        };
+        let mut observation = json!({"op":op,"base":self.workspace.alias()});
+        observation["result"] = payload;
+        if session {
+            self.ui.event("observation", observation, &text)?;
+        } else {
+            let display = json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":serde_json::to_vec(&observation).unwrap().len()});
+            self.ui.event("observation", display, &text)?;
+            self.recent.push_back(observation);
+            if self.recent.len() > 8 {
+                self.recent.pop_front();
+            }
+        }
+        Ok(())
+    }
+
+    fn attached_read(&self) -> bool {
+        self.r.intent == "ask" && self.ui.json && self.r.provider == "session"
+    }
+
+    fn act(&mut self, action: Action) -> Result<Option<Observation>> {
         let readonly = self.r.intent == "ask";
         let op = action.name();
         match action {
-            Action::Inspect {
+            Action::Inspect(Inspection::Files { files }) => self.timed(op, |s, m| {
+                if !s.attached_read() {
+                    return Err(Problem::blocked("Whole-file reads require an attached JSON ask."));
+                }
+                let group = s.workspace.read_group(files, s.ui.read_budget())?;
+                m.bytes_out = group.bytes as u64;
+                Ok(Some(Observation::Files(group)))
+            }),
+            Action::Inspect(Inspection::Range {
                 path,
                 start,
                 end,
                 query,
-            } => self.timed(op, |s, m| {
-                let value = s.workspace.inspect(&path, start, end, &query)?;
+                include_line,
+            }) => self.timed(op, |s, m| {
+                let attached = s.attached_read();
+                let value = if include_line {
+                    if !attached || query.is_empty() || start != 0 || end != 0 {
+                        return Err(Problem::blocked(
+                            "include_line needs an attached ask, a literal query and start = end = 0.",
+                        ));
+                    }
+                    s.workspace.search(&path, &query, true)?
+                } else {
+                    s.workspace.inspect_window(&path, start, end, &query, attached)?
+                };
                 m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
-                Ok(Some(value))
+                Ok(Some(Observation::Data(value)))
             }),
-            Action::Discover { name } => self.timed(op, |s, _| s.describe(&name).map(Some)),
+            Action::Discover { name } => self.timed(op, |s, _| s.describe(&name).map(Observation::Data).map(Some)),
             Action::Run { .. } | Action::Change { .. } if readonly => Err(Problem::blocked(
                 "A read-only investigation cannot change or execute code.",
             )),
@@ -708,9 +753,9 @@ impl Agent<'_> {
                     ));
                 }
                 let grade = self.r.grade(self.r.patch.is_empty())?;
-                Ok(Some(
+                Ok(Some(Observation::Data(
                     json!({"check":grade,"source":"current task observation","new_guest":false}),
-                ))
+                )))
             }
             Action::Change { base, edits } => {
                 if self.r.usage.edits >= self.r.limits.max_changes {
@@ -753,7 +798,7 @@ impl Agent<'_> {
                 }
                 self.guard()?;
                 value["fresh"] = json!(self.workspace.refresh_edited(&edits));
-                Ok(Some(value))
+                Ok(Some(Observation::Data(value)))
             }
             Action::Finish { answer, refs } => {
                 if answer.trim().is_empty() {

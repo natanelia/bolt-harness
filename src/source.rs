@@ -1,5 +1,6 @@
 //! Bounded, non-executing workspace reads. Directory handles confine each
 //! operation. There is no repository discovery or evaluation on this path.
+mod disclosure;
 mod selection;
 use crate::problem::{Problem, Result, digest};
 use cap_fs_ext::{DirExt, FollowSymlinks, MetadataExt, OpenOptionsFollowExt};
@@ -7,6 +8,7 @@ use cap_std::{
     ambient_authority,
     fs::{Dir, Metadata, OpenOptions},
 };
+pub use disclosure::safe_text;
 pub use selection::{Approval, Inventory};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -286,57 +288,6 @@ pub const PATH_CAP: usize = 64;
 pub const PATCH_CAP: usize = 160 * 1024;
 use crate::problem::hash_json;
 use std::collections::{BTreeMap, BTreeSet};
-
-pub fn safe_text(s: &str) -> Result<()> {
-    // Conservative guard, never a confidentiality proof. Disallow opaque data,
-    // terminal controls, text direction overrides and common credential forms.
-    if s.chars().any(|c| c.is_control() && !matches!(c,'\n'|'\r'|'\t')
-        || matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}')) {
-        return Err(Problem::blocked("Withheld binary content, a control character or an invisible display override."));
-    }
-    let l = s.to_ascii_lowercase();
-    if [
-        "-----begin private",
-        "-----begin openssh",
-        "-----begin rsa",
-        "-----begin ec private",
-        "authorization:",
-        "bearer ",
-        "ghp_",
-        "github_pat_",
-        "sk-proj-",
-        "sk-ant-",
-        "xoxb-",
-        "password=",
-        "password: ",
-        "client_secret",
-        "access_token",
-        "refresh_token",
-        "api_key=",
-        "api_key =",
-        "api-key:",
-        "aws_secret_access_key",
-        "session_token",
-        "set-cookie:",
-    ]
-    .iter()
-    .any(|needle| l.contains(needle))
-        || l.split(|c: char| !c.is_ascii_alphanumeric() && !"_-/+".contains(c))
-            .any(|s| {
-                (s.starts_with("sk-") && s.len() >= 20)
-                    || (s.starts_with("akia") && s.len() >= 20)
-                    || (s.len() >= 44
-                        && s.bytes().filter(|b| b.is_ascii_digit()).count() > 5
-                        && s.bytes().filter(|b| b.is_ascii_lowercase()).count() > 7
-                        && !s.bytes().all(|b| b.is_ascii_hexdigit()))
-            })
-    {
-        return Err(Problem::blocked(
-            "Withheld potential credentials. Narrow the approved input or remove sensitive data.",
-        ));
-    }
-    Ok(())
-}
 
 pub fn valid_path(path: &str) -> Result<()> {
     if path.len() > 384

@@ -34,6 +34,25 @@ bh --state state --json ask 'Find the label' --provider session --base checkout 
 check_result answered ask.jsonl
 grep -q '"line":1' ask.jsonl
 echo 'Investigation and versioned citation passed'
+mkdir pages
+i=0
+while [ "$i" -lt 1024 ]; do
+  printf '%063d\n' "$i"
+  i=$((i + 1))
+done > pages/first.ts
+cp pages/first.ts pages/second.py
+cat > reads <<'ACTIONS'
+{"op":"inspect","files":["second.py","first.ts"]}
+{"op":"finish","answer":"Read both files.","refs":["s1","s2"]}
+ACTIONS
+bh --state state --json ask 'Read both' --max-decisions 2 --provider session --base pages --context . < reads > pages.jsonl || { tail -c 650 pages.jsonl; exit 1; }
+check_result answered pages.jsonl
+test "$(grep -c '"event":"observation"' pages.jsonl)" = 4
+grep -q '"bytes":131072' pages.jsonl
+grep -q '"offset":40960' pages.jsonl
+grep -q '"more":false' pages.jsonl
+grep -q '"decisions":2' pages.jsonl
+echo 'Grouped 128 KiB read and two citations passed'
 bh --state state --json fix 'Correct label' --provider session --base checkout --scope src --contract cases.json < actions > fix.jsonl || { tail -c 650 fix.jsonl; exit 1; }
 check_result verified fix.jsonl
 grep -q '"edits":2' fix.jsonl

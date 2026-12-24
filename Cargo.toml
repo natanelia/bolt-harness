@@ -1,6 +1,6 @@
 [package]
 name = "bolt-harness"
-version = "5.0.0-alpha.4"
+version = "5.0.0-alpha.5"
 edition = "2024"
 rust-version = "1.91"
 publish = false
@@ -18,7 +18,7 @@ checkpoint = []
 sha2 = "0.10"
 
 [dependencies]
-aho-corasick = "1.1"
+memchr = "2.8"
 cap-std = "4"
 cap-fs-ext = "4"
 getrandom = "0.4"

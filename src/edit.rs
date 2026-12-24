@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
+    sync::Arc,
     time::Duration,
 };
 
@@ -27,6 +28,18 @@ struct Span {
     line: usize,
     last: usize,
     hash: String,
+}
+/// An ordered, validated selection from a single private revision. The
+/// controller retains references to the already approved immutable bytes.
+pub struct ReadGroup {
+    pub files: Vec<ReadFile>,
+    pub bytes: usize,
+    pub fresh: bool,
+}
+pub struct ReadFile {
+    pub path: String,
+    pub span: String,
+    pub text: Arc<str>,
 }
 pub struct Workspace {
     pub scope: Scope,
@@ -57,7 +70,7 @@ impl Workspace {
     pub fn alias(&self) -> String {
         format!("r{}", self.generation)
     }
-    pub fn search(&self, path: &str, query: &str) -> Result<Value> {
+    pub fn search(&mut self, path: &str, query: &str, include_line: bool) -> Result<Value> {
         if query.is_empty() || query.contains(['\n', '\r']) || query.len() > 160 {
             return Err(Problem::blocked(
                 "Search for one nonempty literal up to 160 bytes.",
@@ -66,27 +79,34 @@ impl Workspace {
         if !path.is_empty() && !self.files.contains_key(path) {
             return Err(Problem::blocked("Search path is outside the approval."));
         }
-        let pattern = aho_corasick::AhoCorasick::new([query])
-            .map_err(|_| Problem::blocked("Cannot compile the literal."))?;
+        // The request carries one literal. Compile its finder once and reuse
+        // it across the approved files. UTF-8 literals start on code points.
+        let pattern = memchr::memmem::Finder::new(query.as_bytes());
         let mut hits = vec![];
         let mut total = 0;
+        let mut candidate = None;
         for (p, text) in &self.files {
             if path.is_empty() || path == p {
                 let mut line = 1;
                 let mut next = 0;
-                for m in pattern.find_iter(text.as_ref()) {
+                for start in pattern.find_iter(text.as_bytes()) {
                     if hits.len() < 24 {
-                        line += text[next..m.start()]
-                            .bytes()
-                            .filter(|&b| b == b'\n')
-                            .count();
-                        next = m.start();
+                        line += memchr::memchr_iter(b'\n', &text.as_bytes()[next..start]).count();
+                        next = start;
+                        if include_line && total == 0 && !self.scope.entries[p].writable {
+                            // Normal search counts non-overlapping hits. Withhold the shortcut
+                            // even for an overlapping second occurrence, e.g. "aba" in "ababa".
+                            let from = text[..next].rfind('\n').map_or(0, |i| i + 1);
+                            let to = text[next..].find('\n').map_or(text.len(), |i| next + i + 1);
+                            if to - from <= 1024 && text[from..to].rfind(query) == Some(next - from)
+                            {
+                                candidate = Some((p.clone(), line));
+                            }
+                        }
                         let sample: String = text[next..]
-                            .split('\n')
-                            .next()
-                            .unwrap_or_default()
                             .chars()
                             .take(96)
+                            .take_while(|&ch| ch != '\n')
                             .collect();
                         hits.push(json!({"path":p,"line":line,"byte":next,"excerpt":sample}));
                     }
@@ -94,14 +114,31 @@ impl Workspace {
                 }
             }
         }
-        Ok(
-            json!({"matches":total,"truncated":total>hits.len(),"hits":hits,"scope":"selected files only","edit":"inspect the exact lines to obtain a span"}),
-        )
+        let mut answer = json!({"matches":total,"truncated":total>hits.len(),"hits":hits,"scope":"selected files only","edit":"inspect the exact lines to obtain a span"});
+        if total == 1
+            && let Some((path, line)) = candidate
+        {
+            // Reuse the ordinary inspection code, including handle reuse and byte bounds.
+            answer["citation"] = self.inspect(&path, line, line, "")?;
+            answer["edit"] = json!("read only");
+        }
+        Ok(answer)
     }
 
     pub fn inspect(&mut self, path: &str, start: usize, end: usize, query: &str) -> Result<Value> {
+        self.inspect_window(path, start, end, query, false)
+    }
+
+    pub fn inspect_window(
+        &mut self,
+        path: &str,
+        start: usize,
+        end: usize,
+        query: &str,
+        attached_read: bool,
+    ) -> Result<Value> {
         if !query.is_empty() {
-            return self.search(path, query);
+            return self.search(path, query, false);
         }
         let text = self.files.get(path).ok_or_else(|| {
             Problem::blocked("Specify one approved path or search for a literal.")
@@ -112,11 +149,18 @@ impl Workspace {
         } else {
             end
         };
-        if to < from || to.saturating_sub(from) > 199 {
-            return Err(Problem::blocked(
-                "Choose an inclusive range of 1–200 lines.",
-            ));
+        // Only a deliberately larger read in an attached investigation opts in.
+        // Keep ordinary snippets, edits, model prompts and refreshes at 12 KiB.
+        // Approved control characters need at most 2x expansion in JSON and
+        // 4x when quoted again by MCP, below the 95/150 KiB frame limits.
+        let wide = attached_read && !self.scope.entries[path].writable;
+        let max_lines = if wide { 512 } else { 200 };
+        if to < from || to - from >= max_lines {
+            return Err(Problem::blocked(format!(
+                "Choose an inclusive range of 1–{max_lines} lines."
+            )));
         }
+        let kib = if wide && to - from >= 200 { 32 } else { 12 };
         let mut bytes = 0;
         let mut range = None;
         let mut last = 0;
@@ -126,7 +170,7 @@ impl Workspace {
             }
             if i + 1 >= from {
                 let begin = *range.get_or_insert(bytes);
-                if bytes + line.len() - begin > 12 * 1024 {
+                if bytes + line.len() - begin > kib * 1024 {
                     break;
                 }
                 last = i + 1;
@@ -138,10 +182,28 @@ impl Workspace {
             last = 1;
         }
         let begin = range.filter(|_| last > 0).ok_or_else(|| {
-            Problem::partial("No complete line fit the requested range or 12 KiB span allowance.")
+            Problem::partial(format!(
+                "No complete line fit the requested range or {kib} KiB span allowance."
+            ))
         })?;
+        let name = self.handle(path, begin, bytes, from, last);
+        let text = &self.files[path];
         let body = &text[begin..bytes];
-        let name = if let Some((id, _)) = self.spans.iter().find(|(_, s)| {
+        Ok(
+            json!({"path":path,"start":from,"end":last,"more":bytes<text.len(),"span":name,"base":self.alias(),
+            "editable":self.scope.entries[path].writable,"new_file":!self.scope.entries[path].manifest.present,"text":body}),
+        )
+    }
+
+    fn handle(
+        &mut self,
+        path: &str,
+        begin: usize,
+        bytes: usize,
+        from: usize,
+        last: usize,
+    ) -> String {
+        if let Some((id, _)) = self.spans.iter().find(|(_, s)| {
             s.path == path && s.start == begin && s.end == bytes && s.revision == self.revision
         }) {
             id.clone()
@@ -157,15 +219,53 @@ impl Workspace {
                     end: bytes,
                     line: from,
                     last,
-                    hash: digest("bolt.span/1", &[body.as_bytes()]),
+                    hash: digest("bolt.span/1", &[&self.files[path].as_bytes()[begin..bytes]]),
                 },
             );
             handle
-        };
-        Ok(
-            json!({"path":path,"start":from,"end":last,"more":bytes<text.len(),"span":name,"base":self.alias(),
-            "editable":self.scope.entries[path].writable,"new_file":!self.scope.entries[path].manifest.present,"text":body}),
-        )
+        }
+    }
+
+    pub fn read_group(
+        &mut self,
+        paths: Vec<String>,
+        mut admit: impl FnMut(&str) -> Result<()>,
+    ) -> Result<ReadGroup> {
+        let mut seen = BTreeSet::new();
+        let mut bytes = 0;
+        // Validate every precondition before allocating a single handle. A
+        // denied or oversized last file must not reveal an authorized prefix.
+        for path in &paths {
+            let Some(entry) = self.scope.entries.get(path) else {
+                return Err(Problem::blocked("Read outside the approved selection."));
+            };
+            if !seen.insert(path) || entry.writable || !entry.manifest.present {
+                return Err(Problem::blocked("Use distinct, existing read-only files."));
+            }
+            bytes += self.files[path].len();
+        }
+        if bytes > FILE_CAP {
+            return Err(Problem::partial(
+                "Selected files exceed 128 KiB in total. Request fewer files or a line range.",
+            ));
+        }
+        for path in &paths {
+            admit(&self.files[path])?;
+        }
+        let initial = self.next_handle;
+        let mut files = Vec::with_capacity(paths.len());
+        for path in paths {
+            let text = Arc::clone(&self.files[&path]);
+            let last = memchr::memchr_iter(b'\n', text.as_bytes()).count()
+                + usize::from(!text.ends_with('\n'));
+            let span = self.handle(&path, 0, text.len(), 1, last);
+            files.push(ReadFile { path, span, text });
+        }
+        Ok(ReadGroup {
+            files,
+            bytes,
+            fresh: initial != self.next_handle,
+        })
     }
 
     pub fn reference(&self, id: &str) -> Result<Value> {

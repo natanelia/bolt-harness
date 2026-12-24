@@ -5,6 +5,7 @@ The working tree is never reset or cleaned. Each binary goes into a new capture
 directory. Use native toolchains for final OS validation and signing.
 """
 import argparse
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ import re
 import shutil
 import subprocess
 import time
+import tempfile
 
 from package import TARGETS, command, inspect_native, require
 
@@ -41,6 +43,8 @@ def main():
     parser.add_argument("--out", required=True, type=Path, help="Fresh output folder")
     parser.add_argument("--target", choices=tuple(TARGETS), action="append", help="Select a platform. Default is all six.")
     parser.add_argument("--checkpoint", action="store_true", help="Build the separately pinned checkpoint preview")
+    parser.add_argument("--llvm-ir", action="store_true",
+                        help="Emit and verify ThinLTO IR with the matching Linux rustc LLVM library")
     args = parser.parse_args()
     revision = command("git", "rev-parse", "--verify", "--end-of-options", args.revision+"^{commit}")
     out = args.out.absolute()
@@ -52,7 +56,9 @@ def main():
     # Start the slowest compatibility lane first so its VM can run during later builds.
     builds = sorted(TARGETS.items(), key=lambda item: item[0] != "windows-arm64")
     if args.target:
-        builds = [item for item in builds if item[0] in args.target]
+        builds = [(name,TARGETS[name]) for name in dict.fromkeys(args.target)]
+    elif args.llvm_ir:
+        builds.sort(key=lambda item: item[0]!="linux-x86_64")
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", out/"target")).absolute()
     with (out/"builds.jsonl").open("x", encoding="utf-8") as trace:
         def log(row):
@@ -71,20 +77,36 @@ def main():
             print(f"Building {folder}", flush=True)
             start = time.monotonic_ns()
             path = out/("build-"+folder+".log")
-            with path.open("xb") as handle:
-                process = subprocess.run(["cargo", "zigbuild", "--offline", "--locked", "--release", "--target", target, *features],
-                                         env=env, cwd=source, stdout=handle, stderr=subprocess.STDOUT, check=False)
-            elapsed = (time.monotonic_ns()-start)//1000
-            if process.returncode:
-                log(dict(label=label, target=target, exit=process.returncode, elapsed_us=elapsed))
-                raise SystemExit("Build stopped. Inspect "+str(path))
-            binary = dest/name
-            shutil.copyfile(target_dir/target/"release"/name, binary)
-            binary.chmod(0o500)
-            data = binary.read_bytes()
-            binary_info = inspect_native(label, data)
-            log(dict(label=label, target=target, exit=0, elapsed_us=elapsed, sha256=hashlib.sha256(data).hexdigest(),
-                     bytes=len(data), image_override=env.get("BOLT_TRUSTED_GUEST"), **binary_info))
+            common = ["--offline", "--locked", "--release", "--target", target, *features]
+            command_line = ["cargo", "zigbuild", *common]
+            directory = nullcontext(target_dir)
+            if args.llvm_ir:
+                # No stale modules from a previous build. Bound retained disk
+                # space to one compiler workspace plus the verified ZIP files.
+                from capture_ir import capture_ir
+                directory = tempfile.TemporaryDirectory(prefix="bolt-llvm-", dir=out)
+                command_line = ["cargo-zigbuild", "rustc", "--bin", "bh", *common, "--", "--emit=llvm-ir"]
+            with directory as work:
+                env["CARGO_TARGET_DIR"] = str(work)
+                with path.open("xb") as handle:
+                    process = subprocess.run(command_line, env=env, cwd=source, stdout=handle,
+                                             stderr=subprocess.STDOUT, check=False)
+                elapsed = (time.monotonic_ns()-start)//1000
+                if process.returncode:
+                    log(dict(label=label, target=target, exit=process.returncode, elapsed_us=elapsed))
+                    raise SystemExit("Build stopped. Inspect "+str(path))
+                release = Path(work)/target/"release"
+                binary = dest/name
+                shutil.copyfile(release/name, binary)
+                binary.chmod(0o500)
+                data = binary.read_bytes()
+                binary_info = inspect_native(label, data)
+                binary_sha = hashlib.sha256(data).hexdigest()
+                if args.llvm_ir:
+                    binary_info["llvm_ir"] = capture_ir(release, out/"ir"/(label+".zip"),
+                                                        revision, label, target, binary_sha, args.checkpoint)
+                log(dict(label=label, target=target, exit=0, elapsed_us=elapsed, sha256=binary_sha,
+                         bytes=len(data), image_override=env.get("BOLT_TRUSTED_GUEST"), **binary_info))
             print(f"  {elapsed/1e6:.1f} s   {len(data):,} bytes", flush=True)
 
 

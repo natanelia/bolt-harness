@@ -40,9 +40,9 @@ impl Route {
 }
 
 #[derive(Serialize, Deserialize, Debug)]
-#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Action {
-    Inspect {
+#[serde(untagged, deny_unknown_fields)]
+pub enum Inspection {
+    Range {
         path: String,
         #[serde(default)]
         start: usize,
@@ -50,7 +50,18 @@ pub enum Action {
         end: usize,
         #[serde(default)]
         query: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        include_line: bool,
     },
+    Files {
+        files: Vec<String>,
+    },
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Action {
+    Inspect(Inspection),
     Change {
         base: String,
         edits: Vec<Edit>,
@@ -70,7 +81,7 @@ pub enum Action {
 impl Action {
     pub fn name(&self) -> &'static str {
         match self {
-            Self::Inspect { .. } => "inspect",
+            Self::Inspect(_) => "inspect",
             Self::Change { .. } => "change",
             Self::Run { .. } => "run",
             Self::Discover { .. } => "discover",
@@ -90,9 +101,19 @@ impl Action {
             Problem::partial(format!("Decision rejected at line {}, column {} ({class}). Use one complete action. Example {{\"op\":\"discover\",\"name\":\"workspace\"}}.",e.line(),e.column()))
         })?;
         match &action {
-            Self::Inspect { path, query, .. } => {
+            Self::Inspect(Inspection::Range { path, query, .. }) => {
                 source::safe_text(path)?;
                 source::safe_text(query)?;
+            }
+            Self::Inspect(Inspection::Files { files }) => {
+                if !(1..=16).contains(&files.len()) {
+                    return Err(Problem::blocked(
+                        "Select 1–16 distinct files for an inspection.",
+                    ));
+                }
+                for path in files {
+                    source::safe_text(path)?;
+                }
             }
             Self::Finish { answer, refs } => {
                 source::safe_text(answer)?;
@@ -119,11 +140,34 @@ fn object(fields: Value) -> Value {
     json!({"type":"object","additionalProperties":false,"properties":fields,"required":required})
 }
 pub fn schema(read_only: bool) -> Value {
+    action_schema(read_only, false)
+}
+
+pub fn session_schema(read_only: bool) -> Value {
+    action_schema(read_only, true)
+}
+
+fn action_schema(read_only: bool, session: bool) -> Value {
     let text = json!({"type":"string"});
     let number = json!({"type":"integer"});
     let op = |name: &str| json!({"type":"string","enum":[name]});
+    let mut inspect =
+        object(json!({"op":op("inspect"),"path":text,"start":number,"end":number,"query":text}));
+    if session {
+        // Optional on the attached transport. Keep the provider's strict schema unchanged.
+        inspect["properties"]["include_line"] = json!({"type":"boolean","description":"During ask only, set start and end to 0 with a literal query. If exactly one occurrence matches and its line fits 1 KiB, citation contains its exact text and span. Otherwise inspect a location separately."});
+        inspect["properties"]["files"] = json!({
+            "type":"array","items":text,"minItems":1,"maxItems":16,"uniqueItems":true,
+            "description":"During ask only, supply files alone for a complete read of up to 128 KiB total. On MCP, heavily escaped groups may require a smaller request. Join file parts in offset order until result.more is false. Cite their span handles."
+        });
+        inspect["required"] = json!(["op"]);
+        inspect["oneOf"] = json!([
+            {"required":["path"],"not":{"required":["files"]}},
+            {"required":["files"],"not":{"anyOf":[{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]}]}}
+        ]);
+    }
     let mut actions = vec![
-        object(json!({"op":op("inspect"),"path":text,"start":number,"end":number,"query":text})),
+        inspect,
         object(
             json!({"op":op("discover"),"name":{"type":"string","enum":["workspace","tools","checks"]}}),
         ),

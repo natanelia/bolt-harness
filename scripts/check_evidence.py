@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Audit the bundled development records. Does not run Bolt, a model or project code."""
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +12,15 @@ EVIDENCE = ROOT/"evidence"
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def alpha4_inputs():
+    """Historical controller and two pilot test inputs, retained as data only."""
+    raw = (EVIDENCE/"optimization/alpha4-inputs.json.gz").read_bytes()
+    require(hashlib.sha256(raw).hexdigest() ==
+            "f1e8d40d5d873d4f4e6a69c996b4f891c7b5e35369f99340efe89f764e7f9683",
+            "Historical build inputs changed")
+    return {k: v.encode("utf-8") for k, v in json.loads(gzip.decompress(raw)).items()}
 
 
 def digest(domain, *chunks):
@@ -97,6 +107,7 @@ def main():
             and exhausted["after"] is None and not exhausted["unresolved_effects"], "Unexpected action after timeout")
     print("Guest timeout and lost acknowledgement both withheld the verdict")
 
+    historical = alpha4_inputs()
     investigations = {}
     for folder in ("release", "optimization"):
         rows = events(folder+"/harness-ask.jsonl", "answered", 0)
@@ -112,10 +123,10 @@ def main():
                     and ref["path"] == seen["path"] and ref["line"] == seen["start"]
                     and ref["to"]-ref["from"] == len(data) and not seen["editable"], "Citation mismatch")
             if folder == "optimization":
-                source = (ROOT/ref["path"]).read_bytes()
+                source = historical[ref["path"]]
                 require(source[ref["from"]:ref["to"]] == data and
                         source[:ref["from"]].count(b"\n")+1 == ref["line"], "Source drift")
-    print("Historical citations matched their captured spans and current citations matched the source")
+    print("Historical citations matched their spans and the frozen alpha.4 source")
 
     fix = verified("release/python-fix.jsonl", 3, 4)
     bundle("release/python-patch", fix)

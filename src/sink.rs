@@ -15,13 +15,14 @@ use std::{
 const CAPACITY: usize = 256 * 1024;
 const CONTROL: usize = 96 * 1024;
 enum Message {
-    Text(String),
-    Barrier(SyncSender<()>),
+    Text(Vec<u8>),
+    Barrier,
     Stop,
 }
 pub struct Sink {
     pending: Arc<AtomicUsize>,
     tx: SyncSender<Message>,
+    flushed: mpsc::Receiver<()>,
     broken: Arc<AtomicBool>,
     worker: Option<thread::JoinHandle<()>>,
 }
@@ -51,6 +52,7 @@ impl Sink {
     }
     fn new(mut out: impl Write + Send + 'static) -> Self {
         let (tx, rx) = mpsc::sync_channel(32);
+        let (done, flushed) = mpsc::sync_channel(1);
         let pending = Arc::new(AtomicUsize::new(0));
         let broken = Arc::new(AtomicBool::new(false));
         let count = pending.clone();
@@ -62,15 +64,15 @@ impl Sink {
                 for msg in rx {
                     match msg {
                         Message::Text(text) => {
-                            let result = out.write_all(text.as_bytes()).and_then(|_| out.flush());
-                            count.fetch_sub(text.len(), Ordering::Release);
+                            let result = out.write_all(&text).and_then(|_| out.flush());
+                            count.fetch_sub(text.capacity(), Ordering::Release);
                             if result.is_err() {
                                 fail.store(true, Ordering::Release);
                                 break;
                             }
                         }
                         Message::Stop => break,
-                        Message::Barrier(done) => {
+                        Message::Barrier => {
                             let _ = done.try_send(());
                         }
                     }
@@ -81,13 +83,38 @@ impl Sink {
         }
         Self {
             tx,
+            flushed,
             pending,
             broken,
             worker: worker.ok(),
         }
     }
-    pub fn write(&self, text: &str, control: bool) {
-        let bytes = text.len() + 1;
+    pub fn write(&self, text: String, control: bool) {
+        let cap = if control {
+            CAPACITY
+        } else {
+            CAPACITY - CONTROL
+        };
+        if text.len() >= cap || self.broken.load(Ordering::Acquire) {
+            self.broken.store(true, Ordering::Release);
+            return;
+        }
+        let mut frame = text.into_bytes();
+        frame.reserve_exact(1);
+        frame.push(b'\n');
+        if frame.capacity() > cap {
+            frame.shrink_to_fit();
+        }
+        self.enqueue(frame, control);
+    }
+    /// Only read pages may be pipelined. The following prompt or terminal
+    /// event acknowledges the entire ordered stream before accepting input.
+    pub fn page(&self, frame: Vec<u8>) -> bool {
+        self.enqueue(frame, false);
+        !self.broken.load(Ordering::Acquire)
+    }
+    fn enqueue(&self, frame: Vec<u8>, control: bool) {
+        let bytes = frame.capacity();
         let cap = if control {
             CAPACITY
         } else {
@@ -97,16 +124,15 @@ impl Sink {
             return;
         }
         // One foreground producer. The writer can only lower the count.
-        if self.pending.load(Ordering::Acquire).saturating_add(bytes) > cap {
+        if bytes > cap {
             self.broken.store(true, Ordering::Release);
             return;
         }
+        if self.pending.load(Ordering::Acquire).saturating_add(bytes) > cap && !self.sync() {
+            return;
+        }
         self.pending.fetch_add(bytes, Ordering::AcqRel);
-        if self
-            .tx
-            .try_send(Message::Text(format!("{text}\n")))
-            .is_err()
-        {
+        if self.tx.try_send(Message::Text(frame)).is_err() {
             self.pending.fetch_sub(bytes, Ordering::Release);
             self.broken.store(true, Ordering::Release);
         }
@@ -115,9 +141,13 @@ impl Sink {
         if self.broken.load(Ordering::Acquire) {
             return false;
         }
-        let (tx, rx) = mpsc::sync_channel(1);
-        let ok = self.tx.try_send(Message::Barrier(tx)).is_ok()
-            && rx.recv_timeout(Duration::from_millis(1250)).is_ok();
+        // Only one producer can call sync. A timeout permanently closes it,
+        // so a late acknowledgement can never satisfy a second barrier.
+        let ok = self.tx.try_send(Message::Barrier).is_ok()
+            && self
+                .flushed
+                .recv_timeout(Duration::from_millis(1250))
+                .is_ok();
         if !ok {
             self.broken.store(true, Ordering::Release)
         }
@@ -175,7 +205,7 @@ mod tests {
                 release: wait,
                 done: end,
             });
-            sink.write("last frame", true);
+            sink.write("last frame".into(), true);
             started.recv_timeout(Duration::from_secs(5)).unwrap();
             if stalled {
                 drop(sink);
@@ -202,10 +232,10 @@ mod tests {
             }
         }
         let sink = Sink::new(Closed);
-        sink.write("hello", true);
+        sink.write("hello".into(), true);
         assert!(!sink.sync());
         let sink = Sink::new(io::sink());
-        sink.write(&"z".repeat(CAPACITY), false);
+        sink.write("z".repeat(CAPACITY), false);
         assert!(!sink.sync());
     }
 }

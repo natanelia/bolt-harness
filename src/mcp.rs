@@ -14,7 +14,7 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
+        mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     thread::{self, JoinHandle},
     time::Duration,
@@ -35,7 +35,7 @@ fn definitions(readonly: bool) -> Value {
         "name":"bolt_start","description":"Start one coding task with the operator's preselected files, checks and limits. An ask is read only. Return plan, baseline if applicable and next decision.",
         "inputSchema":{"type":"object","properties":{"goal":{"type":"string"},"mode":{"type":"string","enum":modes}},"required":["goal","mode"],"additionalProperties":false}
     })];
-    let schema = provider::schema(readonly);
+    let schema = provider::session_schema(readonly);
     for item in schema["properties"]["action"]["anyOf"].as_array().unwrap() {
         let mut input = item.clone();
         let op = item["properties"]["op"]["enum"][0].as_str().unwrap();
@@ -46,7 +46,7 @@ fn definitions(readonly: bool) -> Value {
             .retain(|key| key != "op");
         let description = match op {
             "inspect" => {
-                "Read exact source lines (1-based inclusive, end 0 for a page, query empty) and obtain a span handle. For literal search provide query and use empty path across the selection."
+                "Read exact source lines (1-based inclusive, end 0 for a page, query empty) and obtain a span handle. During ask, explicitly request 201–512 lines for a read of up to 32 KiB. Otherwise use up to 200 lines and 12 KiB. For literal search provide query and use empty path across the selection. During ask, use files alone for a group of complete files up to 128 KiB total. Any group up to 32 KiB fits the escaping limit."
             }
             "change" => {
                 "On the latest base alias, replace exact unique old text inside freshly inspected span handles. Submit all edits together. Frozen checks run automatically. Respond to failures on the new base."
@@ -78,7 +78,7 @@ struct Start {
 
 struct Worker {
     actions: SyncSender<Result<String>>,
-    events: Receiver<Value>,
+    events: Receiver<crate::ui::Frame>,
     handle: JoinHandle<()>,
 }
 impl Worker {
@@ -87,6 +87,7 @@ impl Worker {
         state: Option<PathBuf>,
         limits: Limits,
         kill: Arc<AtomicBool>,
+        notify: SyncSender<()>,
         start: Start,
     ) -> io::Result<Self> {
         let (actions, rx) = mpsc::sync_channel(1);
@@ -109,7 +110,7 @@ impl Worker {
             .name("bh-agent".into())
             .spawn(move || {
                 let clock = Clock::new(limits, kill);
-                let mut ui = Ui::connected(tx, rx);
+                let mut ui = Ui::connected(tx, rx, notify);
                 if let Err(p) = agent::run(task.request(mode), state.as_deref(), &clock, &mut ui) {
                     ui.fail(&p);
                 }
@@ -131,10 +132,11 @@ struct Server {
     ready: bool,
     worker: Option<Worker>,
     active: Option<Value>,
-    last: Option<Value>,
+    last: Option<String>,
     ids: Vec<Value>,
-    frames: Vec<Value>,
+    frames: Vec<String>,
     output: Sink,
+    notify: SyncSender<()>,
 }
 
 fn ok(id: &Value, result: Value) -> Value {
@@ -143,14 +145,13 @@ fn ok(id: &Value, result: Value) -> Value {
 fn error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
-fn tool(id: &Value, body: &Value, failed: bool) -> Value {
-    ok(
-        id,
-        json!({"content":[{"type":"text","text":body.to_string()}],"isError":failed}),
-    )
+fn tool(id: &Value, body: String, failed: bool) -> Value {
+    let mut response = ok(id, json!({"content":[{"type":"text"}],"isError":failed}));
+    response["result"]["content"][0]["text"] = Value::String(body);
+    response
 }
 fn refused(id: &Value, reason: &str) -> Value {
-    tool(id, &json!({"rejected":reason}), true)
+    tool(id, json!({"rejected":reason}).to_string(), true)
 }
 fn valid_id(id: &Value) -> bool {
     id.is_i64()
@@ -162,7 +163,8 @@ fn valid_id(id: &Value) -> bool {
 impl Server {
     fn send(&self, msg: Value) -> bool {
         let mut body = msg.to_string();
-        if body.len() > OUTPUT {
+        let fits = body.len() <= OUTPUT;
+        if !fits {
             body = error(
                 &msg["id"],
                 -32603,
@@ -170,8 +172,8 @@ impl Server {
             )
             .to_string();
         }
-        self.output.write(&body, true);
-        self.output.sync()
+        self.output.write(body, true);
+        self.output.sync() && fits
     }
     fn call(&mut self, id: &Value, params: &Value) -> Option<Value> {
         if self.active.is_some() {
@@ -208,6 +210,7 @@ impl Server {
                 self.state.take(),
                 self.limits.clone(),
                 self.kill.clone(),
+                self.notify.clone(),
                 start,
             ) else {
                 return Some(error(id, -32603, "Agent startup failed."));
@@ -226,7 +229,7 @@ impl Server {
                 return Some(refused(id, "Only inspection is authorized."));
             }
             if let Some(last) = &self.last {
-                return Some(tool(id, last, true));
+                return Some(tool(id, last.clone(), true));
             }
             let Some(worker) = &self.worker else {
                 return Some(refused(id, "Call bolt_start before a decision."));
@@ -310,28 +313,39 @@ impl Server {
                     return false;
                 }
             };
-            let waiting = value["event"] == "decision_required";
-            let terminal = value["event"] == "terminal";
-            let failed = terminal && value["exit"] != 0;
-            self.frames.push(value);
-            if self.frames.len() > 16 {
+            self.frames.push(value.json);
+            let bytes: usize = self.frames.iter().map(String::len).sum();
+            if self.frames.len() > 16 || bytes > OUTPUT {
+                if let Some(id) = self.active.take() {
+                    self.send(error(&id, -32603, "Response exceeds the transport limit."));
+                }
                 return false;
             }
-            if waiting || terminal {
-                let body = json!({"events":std::mem::take(&mut self.frames)});
+            if value.waiting || value.terminal {
+                // Only complete serializer-produced JSON frames enter the
+                // envelope. Model strings are never treated as raw JSON.
+                let mut body = String::with_capacity(bytes + self.frames.len() + 16);
+                body.push_str("{\"events\":[");
+                for (i, frame) in self.frames.drain(..).enumerate() {
+                    if i != 0 {
+                        body.push(',');
+                    }
+                    body.push_str(&frame);
+                }
+                body.push_str("]}");
+                if value.terminal {
+                    self.last = Some(body.clone());
+                }
                 if let Some(id) = self.active.take()
-                    && !self.send(tool(&id, &body, failed))
+                    && !self.send(tool(&id, body, value.failed))
                 {
                     return false;
-                }
-                if terminal {
-                    self.last = Some(body);
                 }
                 return true;
             }
         }
     }
-    fn run(&mut self, input: Receiver<Vec<u8>>) -> bool {
+    fn run(&mut self, input: Receiver<Vec<u8>>, wake: Receiver<()>) -> bool {
         loop {
             if !self.collect() {
                 return false;
@@ -339,8 +353,7 @@ impl Server {
             if self.kill.load(Ordering::SeqCst) && self.active.is_none() {
                 return true;
             }
-            let timeout = if self.active.is_some() { 5 } else { 80 };
-            match input.recv_timeout(Duration::from_millis(timeout)) {
+            match input.try_recv() {
                 Ok(bytes) => {
                     let message = match crate::wire::parse::<Value>(&bytes) {
                         Ok(v) => self.dispatch(&v),
@@ -352,8 +365,13 @@ impl Server {
                         return false;
                     }
                 }
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return true,
+                Err(TryRecvError::Empty) => {
+                    // Check both bounded queues before parking. One retained
+                    // wakeup covers any number of already queued messages.
+                    // The timeout only services signals and abnormal exits.
+                    let _ = wake.recv_timeout(Duration::from_millis(80));
+                }
+                Err(TryRecvError::Disconnected) => return true,
             }
         }
     }
@@ -366,6 +384,8 @@ pub fn serve(
     kill: Arc<AtomicBool>,
 ) -> ExitCode {
     let (tx, rx) = mpsc::sync_channel(4);
+    let (notify, wake) = mpsc::sync_channel(1);
+    let ready = notify.clone();
     if thread::Builder::new()
         .name("bh-mcp-input".into())
         .spawn(move || {
@@ -382,7 +402,10 @@ pub fn serve(
                 {
                     break;
                 }
+                let _ = ready.try_send(());
             }
+            drop(tx);
+            let _ = ready.try_send(());
         })
         .is_err()
     {
@@ -402,8 +425,9 @@ pub fn serve(
         ids: vec![],
         frames: vec![],
         output: Sink::stdout(),
+        notify,
     };
-    let good = server.run(rx);
+    let good = server.run(rx, wake);
     kill.store(true, Ordering::SeqCst);
     if let Some(worker) = server.worker.take() {
         drop(worker.actions);

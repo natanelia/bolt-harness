@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 import page_memory
+from check_evidence import alpha4_inputs
 from check_performance import DIR, ROOT, read
 from compare import require, sha
 from package import check_fingerprint
@@ -42,9 +43,7 @@ def window_sources():
     require(sha(EXPERIMENT)=="f404ae0262f12203acafbb5c58946e8878bef42d84685f6fa1367f2931ec9cb1",
             "Different proposed change")
     files = ["src/agent.rs","src/edit.rs","src/mcp.rs","tests/agent_cli.rs","tests/mcp.rs"]
-    names = ["Cargo.toml","Cargo.lock","build.rs","guest/suite.py","guest/suite.mjs",*files[-2:]]
-    names.extend(p.relative_to(ROOT).as_posix() for p in (ROOT/"src").rglob("*") if p.is_file())
-    source = {name:(ROOT/name).read_bytes() for name in names}
+    source = alpha4_inputs()
     return apply_exact(source,EXPERIMENT,files)
 
 

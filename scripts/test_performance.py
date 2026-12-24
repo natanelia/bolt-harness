@@ -5,6 +5,7 @@ import unittest
 import check_examples
 import finish_trial
 from check_performance import DIR, ROOT, TS_LIMIT, audit_exhausted_example, audit_pairs, audit_support, read, summary
+from check_evidence import alpha4_inputs
 from package import check_fingerprint
 from report_performance import completed_pairs, mean_differences
 
@@ -22,11 +23,10 @@ class EvidenceChecks(unittest.TestCase):
             audit_pairs(name,rows,self.support)
 
     def test_build_binds_all_inputs_and_guest_profile(self):
-        sources = {p.relative_to(ROOT).as_posix():p.read_bytes() for p in (ROOT/"src").rglob("*") if p.is_file()}
-        for name in ("Cargo.toml","Cargo.lock","build.rs","guest/suite.mjs","guest/suite.py"):
-            sources[name] = (ROOT/name).read_bytes()
+        sources = {k:v for k,v in alpha4_inputs().items() if not k.startswith("tests/")}
         image = self.support["runners"]["candidate"]
         expected = self.support["checkers"]["candidate"]
+        self.assertEqual(check_fingerprint(sources,image,True)[1],expected)
         for name in sources:
             modified = {**sources,name:sources[name]+b"\n"}
             self.assertNotEqual(check_fingerprint(modified,image,True)[1],expected)

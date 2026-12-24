@@ -287,7 +287,8 @@ def checked_builds(capture, source, evidence, checkpoint):
         if not label.startswith("macos"):
             smoke = source[evidence+label+".txt"].decode()
             require(sha(data) in smoke and "BOLT-PORTABLE-PASS" in smoke and
-                    "Private continuation under fresh grants and checks passed" in smoke,
+                    "Private continuation under fresh grants and checks passed" in smoke and
+                    "Grouped 128 KiB read and two citations passed" in smoke,
                     "No matching portable smoke test for "+label)
         binaries[label] = data
     return revision, binaries
@@ -342,7 +343,7 @@ def main():
     require(not command("git", "status", "--porcelain", "--untracked-files=no"),
             "Commit the intended source, tests and release evidence before packaging")
     source = frozen_source()
-    evidence = "evidence/optimization/platforms/" if args.checkpoint else "evidence/platforms/"
+    evidence = "evidence/alpha5/platforms/" if args.checkpoint else "evidence/platforms/"
     revision, builds = checked_builds(args.capture, source, evidence, args.checkpoint)
     profile = b"CHECKPOINT_IMAGE" if args.checkpoint else b"COLD_IMAGE"
     image_id, = re.findall(rb'const '+profile+rb': &str =\s*"(sha256:[a-f0-9]{64})";',source["src/guest.rs"])

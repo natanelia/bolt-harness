@@ -8,7 +8,7 @@ import re
 
 from package import check_fingerprint
 
-from check_evidence import EVIDENCE, ROOT, digest, events, require, verified
+from check_evidence import EVIDENCE, ROOT, alpha4_inputs, digest, events, require, verified
 import check_examples
 import finish_trial
 from compare import ARMS, CASES, LOCAL, SUCCESS, TIMEOUT, sha, summary
@@ -112,7 +112,7 @@ def audit_support():
     require(syncs["script"] == sha(ROOT/"scripts/check_syncs.py"), "Sync trial changed")
     checkers, witnesses, runners = {}, {}, {}
     for arm,pin,total in zip(ARMS, ("COLD_IMAGE","CHECKPOINT_IMAGE"), (10,8)):
-        source = (ROOT/"src/guest.rs").read_text()
+        source = alpha4_inputs()["src/guest.rs"].decode()
         runners[arm], = re.findall(r'const '+pin+r': &str =\s*"(sha256:[a-f0-9]{64})";',source)
         trace = events("optimization/syncs/"+arm+".jsonl","verified",0)
         outcome = trace[-1]["receipt"]
@@ -130,14 +130,12 @@ def audit_support():
                 for t in probes["trials"]) and witnesses["control"] == witnesses["candidate"] and
             all(syncs["control"][k] == syncs["candidate"][k] for k in ("base","patch","revision")),
             "Mismatched proof or checker")
-    names = ["Cargo.toml","Cargo.lock","build.rs","guest/suite.py","guest/suite.mjs"]
-    names += [p.relative_to(ROOT).as_posix() for p in (ROOT/"src").rglob("*") if p.is_file()]
-    source = {name:(ROOT/name).read_bytes() for name in names}
+    source = alpha4_inputs()
     identity, expected = check_fingerprint(source,runners["candidate"],True)
     require(checkers["candidate"] == expected, "Checker does not belong to these sources")
     if (ROOT/"BUILD.json").is_file():
         manifest = json.loads((ROOT/"BUILD.json").read_bytes())
-        if manifest.get("checkpoint"):
+        if manifest.get("checkpoint") and manifest["version"] == "5.0.0-alpha.4":
             require(manifest["checker"] == expected and manifest["checker_source"] == identity
                     and manifest["executables"]["linux-x86_64"]["sha256"] == binaries["candidate"],
                     "Unmatched distribution metadata")

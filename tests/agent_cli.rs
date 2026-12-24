@@ -356,3 +356,457 @@ fn an_attached_session_keeps_early_handles_after_many_large_reads() {
     assert_eq!(fixed.receipt()["usage"]["checks"], 2);
     assert_eq!(repo.source(), SRC);
 }
+
+fn read_page(start: u32, end: u32) -> Value {
+    json!({"op":"inspect","path":"src/book.ts","start":start,"end":end})
+}
+
+#[test]
+fn an_explicit_long_read_does_not_widen_edits_or_ordinary_pages() {
+    let repo = Repo::new();
+    let body = format!("{}\n", "a".repeat(63)).repeat(2048);
+    repo.write("src/book.ts", &body);
+    for (end, lines) in [(0, 100), (200, 192), (201, 201), (512, 512)] {
+        let run = repo.run(ASK, &[read_page(1, end), finish()]);
+        run.expect("answered", 0);
+        let page = &run
+            .events
+            .iter()
+            .find(|e| e["event"] == "observation")
+            .unwrap()["result"];
+        assert_eq!(page["editable"], false);
+        assert_eq!(page["end"], lines);
+        assert_eq!(page["more"], true);
+        assert_eq!(page["text"], &body[..lines * 64]);
+        assert_eq!(run.receipt()["references"][0]["to"], lines * 64);
+    }
+    repo.run(ASK, &[read_page(1, 513)]).expect("blocked", 2);
+    repo.run(FIX, &[read_page(1, 201)]).expect("blocked", 2);
+}
+
+#[test]
+fn wide_pages_preserve_exact_bytes_and_end_of_file() {
+    let repo = Repo::new();
+    let prefix = format!("{}\r\n", "é".repeat(31)).repeat(512);
+    let source = format!("{prefix}last line");
+    repo.write("src/book.ts", &source);
+    let run = repo.run(
+        ASK,
+        &[
+            read_page(1, 512),
+            read_page(513, 1024),
+            json!({"op":"finish","answer":"covered both spans","refs":["s1","s2"]}),
+        ],
+    );
+    run.expect("answered", 0);
+    let pages: Vec<_> = run
+        .events
+        .iter()
+        .filter(|e| e["event"] == "observation")
+        .map(|e| &e["result"])
+        .collect();
+    assert_eq!(pages[0]["text"], prefix);
+    assert_eq!(pages[1]["text"], "last line");
+    assert_eq!(pages[1]["more"], false);
+    let refs = &run.receipt()["references"];
+    assert_eq!(refs[0]["to"], 32768);
+    assert_eq!(refs[1]["from"], 32768);
+    assert_eq!(refs[1]["to"], source.len());
+}
+
+#[test]
+fn wide_reads_still_check_the_unread_tail_before_returning_more() {
+    let repo = Repo::new();
+    let data = format!("{}\n", "a".repeat(63)).repeat(1024);
+    repo.write("src/book.ts", &data);
+    let mut client = repo.duplex(ASK);
+    client.wait_for("decision_required");
+    client.send(read_page(1, 512));
+    client.wait_for("decision_required");
+    let mut changed = data.into_bytes();
+    changed[65534] = b'b';
+    repo.write("src/book.ts", &changed);
+    client.send(read_page(513, 1024));
+    assert_eq!(client.wait_for("terminal")["status"], "stale");
+    assert_eq!(client.close(), 5);
+}
+
+fn locate(path: &str, query: &str) -> Value {
+    json!({"op":"inspect","path":path,"start":0,"end":0,"query":query,"include_line":true})
+}
+
+fn observation(run: &Run) -> &Value {
+    &run.events
+        .iter()
+        .find(|v| v["event"] == "observation")
+        .unwrap()["result"]
+}
+
+#[test]
+fn a_unique_literal_can_supply_the_same_citation_as_a_separate_inspection() {
+    let repo = Repo::new();
+    for (body, text) in [
+        (
+            "one\n  let café = \"天\";\r\nlast",
+            "  let café = \"天\";\r\n",
+        ),
+        ("µ\nlet café = \"天\";", "let café = \"天\";"),
+    ] {
+        repo.write("src/view.ts", body);
+        let ordinary = repo.run(
+            ASK,
+            &[
+                json!({"op":"inspect","path":"","query":"天"}),
+                json!({"op":"inspect","path":"src/view.ts","start":2,"end":2}),
+                finish(),
+            ],
+        );
+        let one = repo.run(ASK, &[locate("", "天"), finish()]);
+        ordinary.expect("answered", 0);
+        one.expect("answered", 0);
+        assert_eq!(ordinary.receipt()["usage"]["decisions"], 3);
+        assert_eq!(one.receipt()["usage"]["decisions"], 2);
+        assert_eq!(
+            one.receipt()["references"],
+            ordinary.receipt()["references"]
+        );
+        assert_eq!(one.receipt()["references"][0]["line"], 2);
+        assert_eq!(one.receipt()["usage"]["checks"], 0);
+        assert_eq!(one.receipt()["host_changes"], false);
+        assert!(observation(&ordinary).get("citation").is_none());
+        assert_eq!(observation(&one)["hits"], observation(&ordinary)["hits"]);
+        let line = &observation(&one)["citation"];
+        assert_eq!(line["span"], "s1");
+        assert_eq!(line["text"], text);
+        assert_eq!(line["editable"], false);
+        assert_eq!(repo.source(), body);
+        let reviewed = repo.run(&["review", one.task()], &[]);
+        reviewed.expect("answered", 0);
+        assert_eq!(
+            reviewed.receipt()["references"],
+            one.receipt()["references"]
+        );
+    }
+}
+
+#[test]
+fn uncertain_or_large_hits_create_no_implicit_handles() {
+    let repo = Repo::new();
+    let cases = [
+        ("no match".to_owned(), 0),
+        ("ababa\n".to_owned(), 1), // one non-overlapping hit, two possible sites
+        ("aba aba\n".to_owned(), 2),
+        ("aba\n".repeat(30), 30),
+        (format!("{}aba\n", "a".repeat(1021)), 1),
+    ];
+    for (body, count) in cases {
+        repo.write("src/view.ts", body);
+        let run = repo.run(ASK, &[locate("", "aba"), finish()]);
+        // The client tried to use s1 without having received a handle.
+        run.expect("blocked", 2);
+        assert!(run.receipt()["references"].as_array().unwrap().is_empty());
+        let result = observation(&run);
+        assert_eq!(result["matches"], count);
+        assert_eq!(result["truncated"], count > 24);
+        assert!(result.get("citation").is_none());
+    }
+    repo.write("src/view.ts", format!("{}aba\n", "a".repeat(1020)));
+    let at_limit = repo.run(ASK, &[locate("", "aba"), finish()]);
+    at_limit.expect("answered", 0);
+    assert_eq!(at_limit.receipt()["references"][0]["to"], 1024);
+}
+
+#[test]
+fn literal_citations_are_scoped_and_optional() {
+    let repo = Repo::new();
+    repo.write("src/second.ts", "const other = 'Grey';\n");
+    let many = repo.run(ASK, &[locate("", "Grey"), inspect("src/view.ts"), finish()]);
+    many.expect("answered", 0);
+    assert_eq!(observation(&many)["matches"], 2);
+    assert!(observation(&many).get("citation").is_none());
+    let one = repo.run(ASK, &[locate("src/second.ts", "Grey"), finish()]);
+    one.expect("answered", 0);
+    assert_eq!(one.receipt()["references"][0]["path"], "src/second.ts");
+    let repeat = repo.run(
+        ASK,
+        &[
+            locate("src/second.ts", "Grey"),
+            inspect("src/second.ts"),
+            finish(),
+        ],
+    );
+    repeat.expect("answered", 0);
+    assert!(
+        repeat
+            .events
+            .iter()
+            .filter(|v| v["event"] == "observation")
+            .all(|v| {
+                let hit = &v["result"];
+                hit["span"] == "s1" || hit["citation"]["span"] == "s1"
+            })
+    );
+    repo.run(ASK, &[locate("../outside.ts", "secret")])
+        .expect("blocked", 2);
+    repo.run(ASK, &[locate("src/view.ts", "")])
+        .expect("blocked", 2);
+    let mut mixed = locate("src/view.ts", "Grey");
+    mixed["end"] = json!(1);
+    repo.run(ASK, &[mixed]).expect("blocked", 2);
+    repo.run(FIX, &[locate("src/view.ts", "Grey")])
+        .expect("blocked", 2);
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn a_change_elsewhere_invalidates_a_unique_match_before_delivery() {
+    let repo = Repo::new();
+    repo.write("src/other.ts", "// Gray\n");
+    let mut client = repo.duplex(ASK);
+    client.wait_for("decision_required");
+    client.send(locate("", "Grey"));
+    let hit = client.wait_for("observation");
+    assert_eq!(hit["result"]["citation"]["span"], "s1");
+    client.wait_for("decision_required");
+    repo.write("src/other.ts", "// Grey\n");
+    client.send(finish());
+    let end = client.wait_for("terminal");
+    assert_eq!(end["status"], "stale");
+    assert_eq!(client.close(), 5);
+}
+
+fn group(names: &[&str]) -> Value {
+    json!({"op":"inspect","files":names})
+}
+
+#[test]
+fn a_full_group_preserves_requested_order_exact_offsets_and_current_references() {
+    let repo = Repo::new();
+    let paths = ["src/c.ts", "src/blank.py", "src/a.js", "src/end.ts"];
+    let awkward = format!("{}😀{}", "k".repeat(40 * 1024 - 1), "🚊".repeat(10240));
+    let tiny = "\"\\\t\r\n日é";
+    let escaped = "\\".repeat(128 * 1024 - awkward.len() - tiny.len());
+    let bodies = [awkward.as_str(), "", tiny, escaped.as_str()];
+    for (path, body) in paths.iter().zip(bodies) {
+        repo.write(path, body);
+    }
+    let run = repo.run(
+        ASK,
+        &[
+            group(&paths),
+            json!({"op":"finish","answer":"Four files.","refs":["s1","s2","s3","s4"]}),
+        ],
+    );
+    run.expect("answered", 0);
+    let mut parts = 0;
+    let mut index = 0;
+    let mut offset = 0;
+    for event in run.events.iter().filter(|v| v["event"] == "observation") {
+        assert!(event.to_string().len() <= 95 * 1024);
+        let page = &event["result"];
+        assert_eq!(event["op"], "inspect");
+        assert_eq!(event["base"], "r0");
+        assert_eq!(page["bytes"], 128 * 1024);
+        assert_eq!(page["part"], parts);
+        for entry in page["files"].as_array().unwrap() {
+            assert_eq!(entry["path"], paths[index]);
+            assert_eq!(entry["span"], format!("s{}", index + 1));
+            assert_eq!(entry["bytes"], bodies[index].len());
+            assert_eq!(entry["offset"], offset);
+            let text = entry["text"].as_str().unwrap();
+            assert_eq!(text, &bodies[index][offset..offset + text.len()]);
+            offset += text.len();
+            if offset == bodies[index].len() {
+                offset = 0;
+                index += 1;
+            }
+        }
+        assert_eq!(page["more"], index != bodies.len());
+        parts += 1;
+    }
+    assert_eq!((index, offset, parts), (4, 0, 4));
+    assert_eq!(run.receipt()["usage"]["decisions"], 2);
+    for (i, r) in run.receipt()["references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(r["path"], paths[i]);
+        assert_eq!(r["revision"], run.receipt()["base"]);
+        assert_eq!(r["line"], 1);
+        assert_eq!(r["from"], 0);
+        assert_eq!(r["to"], bodies[i].len());
+    }
+    let reviewed = repo.run(&["review", run.task()], &[]);
+    reviewed.expect("answered", 0);
+    assert_eq!(reviewed.receipt(), run.receipt());
+}
+
+#[test]
+fn group_validation_never_grants_a_prefix_handle() {
+    let repo = Repo::new();
+    let one = "src/view.ts";
+    let two = "src/other.ts";
+    repo.write(two, "q".repeat(128 * 1024));
+    for names in [&[one, one][..], &[one, "../outside.ts"], &[], &[one; 17]] {
+        let denied = repo.run(ASK, &[group(names)]);
+        denied.expect("blocked", 2);
+        assert!(!denied.events.iter().any(|e| e["event"] == "observation"));
+    }
+    let over = repo.run(ASK, &[group(&[one, two]), finish()]);
+    over.expect("blocked", 2);
+    assert_eq!(over.receipt()["usage"]["invalid_actions"], 1);
+    assert!(!over.text.contains("export const label"));
+    let corrected = repo.run(ASK, &[group(&[one, two]), group(&[two]), finish()]);
+    corrected.expect("answered", 0);
+    assert_eq!(corrected.receipt()["references"][0]["path"], two);
+    repo.run(FIX, &[group(&[one])]).expect("blocked", 2);
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn mixed_or_malformed_file_requests_are_unavailable_until_corrected() {
+    let repo = Repo::new();
+    for invalid in [
+        json!({"op":"inspect","path":"src/view.ts","files":["src/view.ts"]}),
+        json!({"op":"inspect","files":["src/view.ts"],"query":"label"}),
+        json!({"op":"inspect","files":["src/view.ts"],"start":1}),
+        json!({"op":"inspect","files":["src/view.ts"],"include_line":false}),
+        json!({"op":"inspect","files":null}),
+        json!({"op":"inspect","files":["src/view.ts",true]}),
+        json!({"op":"inspect"}),
+    ] {
+        let r = repo.run(ASK, &[invalid, inspect("src/view.ts"), finish()]);
+        r.expect("answered", 0);
+        assert_eq!(r.receipt()["usage"]["invalid_actions"], 1);
+        assert!(
+            r.events
+                .iter()
+                .find(|e| e["event"] == "observation")
+                .unwrap()["result"]["rejected"]
+                .is_string()
+        );
+    }
+}
+
+#[test]
+fn a_group_reuses_spans_and_reordering_is_not_progress() {
+    let repo = Repo::new();
+    repo.write("src/y.py", "a = 1\n");
+    let both = ["src/view.ts", "src/y.py"];
+    let reverse = ["src/y.py", "src/view.ts"];
+    let run = repo.run(
+        ASK,
+        &[
+            inspect(both[0]),
+            group(&both),
+            group(&reverse),
+            group(&both),
+            finish(),
+        ],
+    );
+    run.expect("partial", 5);
+    assert_eq!(run.receipt()["usage"]["decisions"], 4);
+    assert_eq!(run.receipt()["usage"]["repeated_reads"], 2);
+    let mut groups = run
+        .events
+        .iter()
+        .filter_map(|e| e["result"]["files"].as_array());
+    assert_eq!(groups.next().unwrap()[0]["span"], "s1");
+    assert_eq!(groups.next().unwrap()[0]["span"], "s2");
+}
+
+#[test]
+fn the_whole_selection_is_checked_even_for_one_requested_file() {
+    let repo = Repo::new();
+    repo.write("src/unread.ts", "const x = 1;");
+    for change_first in [true, false] {
+        repo.write("src/unread.ts", "const x = 1;");
+        let mut client = repo.duplex(ASK);
+        client.wait_for("decision_required");
+        if !change_first {
+            client.send(group(&["src/view.ts"]));
+            client.wait_for("decision_required");
+        }
+        repo.write("src/unread.ts", "const x = 2;");
+        client.send(if change_first {
+            group(&["src/view.ts"])
+        } else {
+            finish()
+        });
+        let next = client.read();
+        assert_eq!(next["event"], "terminal");
+        assert_eq!(next["status"], "stale");
+        assert_eq!(client.close(), 5);
+    }
+}
+
+#[test]
+fn a_buffered_finish_cannot_turn_a_broken_source_stream_into_an_answer() {
+    use std::io::{BufRead, BufReader, Write};
+    let repo = Repo::new();
+    repo.write("src/full.py", "\\".repeat(128 * 1024));
+    let mut child = repo.command().args(ASK).spawn().unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let mut task = String::new();
+    for line in lines.by_ref() {
+        let event: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        if event["event"] == "decision_required" {
+            task = event["task"].as_str().unwrap().into();
+            break;
+        }
+    }
+    assert!(!task.is_empty());
+    drop(lines);
+    writeln!(input, "{}\n{}", group(&["src/full.py"]), finish()).unwrap();
+    drop(input);
+    let result = child.wait_with_output().unwrap();
+    assert_eq!(result.status.code(), Some(5));
+    let saved = repo.run(&["review", &task], &[]);
+    saved.expect("partial", 5);
+    assert_eq!(saved.receipt()["usage"]["decisions"], 1);
+    assert_eq!(saved.receipt()["references"], json!([]));
+    assert_eq!(saved.receipt()["answer"], "");
+}
+
+#[test]
+fn literal_offsets_and_bounded_excerpts_agree_with_str_match_indices() {
+    let repo = Repo::new();
+    let sample = "𐐀a𐐀 aaa aa\r\n月月日 /\n--<>a𐐀é\n".repeat(260);
+    repo.write("src/mixed.ts", &sample);
+    for needle in ["a𐐀", "月月", "aa", "𐐀", "<>", "a", "absent", "a𐐀é"] {
+        let run = repo.run(
+            ASK,
+            &[
+                json!({"op":"inspect","path":"src/mixed.ts","query":needle}),
+                inspect("src/view.ts"),
+                finish(),
+            ],
+        );
+        run.expect("answered", 0);
+        let result = &run
+            .events
+            .iter()
+            .find(|v| v["event"] == "observation")
+            .unwrap()["result"];
+        let expected: Vec<_> = sample.match_indices(needle).map(|(at, _)| at).collect();
+        assert_eq!(result["matches"], expected.len());
+        assert_eq!(result["truncated"], expected.len() > 24);
+        let hits = result["hits"].as_array().unwrap();
+        assert_eq!(hits.len(), expected.len().min(24));
+        for (hit, at) in hits.iter().zip(expected) {
+            assert_eq!(hit["byte"], at);
+            assert_eq!(hit["line"], 1 + sample[..at].matches('\n').count());
+            let excerpt: String = sample[at..]
+                .split('\n')
+                .next()
+                .unwrap()
+                .chars()
+                .take(96)
+                .collect();
+            assert_eq!(hit["excerpt"], excerpt);
+        }
+    }
+}
