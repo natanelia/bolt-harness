@@ -293,6 +293,17 @@ impl GuestIntervals {
     }
 }
 
+/// All timestamps with this accompanying field are durations from the
+/// request or subprocess launch. Older records mixed task and request time.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ResponseClock {
+    HttpBody,
+    CliStdout,
+    LocalFrame,
+    GuestStdout,
+}
+
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Metrics {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -304,7 +315,14 @@ pub struct Metrics {
     pub bytes_in: u64,
     pub bytes_out: u64,
     pub bytes_err: u64,
+    /// A missing basis means legacy/unknown. Never sum those samples.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response_clock: Option<ResponseClock>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headers_us: Option<u64>,
     pub first_byte_us: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_text_us: Option<u64>,
     pub qemu_elapsed_us: Option<u64>,
     pub qemu_cpu_us: Option<u64>,
     pub qemu_rss_kib: Option<u64>,
@@ -335,6 +353,37 @@ pub struct Span {
     pub memory_scope: String,
 }
 impl Span {
+    fn response_valid(&self) -> bool {
+        use ResponseClock::*;
+        let m = &self.metrics;
+        let Some(source) = m.response_clock else {
+            // The first_byte_us field from old controllers had no common
+            // epoch. Preserve it for inspection but exclude it from totals.
+            return m.headers_us.is_none() && m.first_text_us.is_none();
+        };
+        if !match source {
+            HttpBody => matches!(self.operation.as_str(), "chatgpt" | "bedrock"),
+            CliStdout => self.operation == "codex",
+            LocalFrame => self.operation == "local",
+            GuestStdout => matches!(self.operation.as_str(), "baseline" | "candidate"),
+        } || (m.headers_us.is_some() && source != HttpBody)
+            || (m.first_text_us.is_some()
+                && (self.operation != "chatgpt" || m.first_byte_us.is_none()))
+        {
+            return false;
+        }
+        let mut last = 0;
+        for time in [m.headers_us, m.first_byte_us, m.first_text_us]
+            .into_iter()
+            .flatten()
+        {
+            if time < last || time > self.duration() {
+                return false;
+            }
+            last = time;
+        }
+        true
+    }
     pub fn duration(&self) -> u64 {
         self.finish_us.saturating_sub(self.start_us)
     }
@@ -457,6 +506,7 @@ impl Trace {
                 || s.finish_us < s.start_us
                 || s.finish_us > elapsed
                 || s.decision_gap_us != s.start_us - ready
+                || !s.response_valid()
                 || s.metrics
                     .guest
                     .as_ref()

@@ -68,6 +68,8 @@ impl Trace {
         let mut gaps = 0;
         let mut first_byte = 0u64;
         let mut observed_bytes = 0;
+        let (mut headers, mut header_samples) = (0u64, 0usize);
+        let (mut text, mut text_samples) = (0u64, 0usize);
         while node != 0 {
             path.push(node);
             let s = &self.spans[node - 1];
@@ -79,7 +81,17 @@ impl Trace {
             match s.operation.as_str() {
                 "codex" | "chatgpt" | "bedrock" | "local" => {
                     model += d;
-                    if let Some(first) = s.metrics.first_byte_us {
+                    if let Some(at) = s.metrics.headers_us {
+                        headers += at;
+                        header_samples += 1;
+                    }
+                    if let Some(at) = s.metrics.first_text_us {
+                        text += at;
+                        text_samples += 1;
+                    }
+                    if s.metrics.response_clock.is_some()
+                        && let Some(first) = s.metrics.first_byte_us
+                    {
                         first_byte = first_byte.saturating_add(first);
                         observed_bytes += 1;
                     }
@@ -111,7 +123,9 @@ impl Trace {
             "outside_path_us":elapsed.saturating_sub(busy),"decision_gaps_us":gaps,
             "model_request_us":model,"client_wait_us":attached,"guest_stages_us":guest,
             "controller_us":controller,"failed_operations":failed,
-            "included_in_model":{"observed_first_byte_us":(observed_bytes>0).then_some(first_byte),"samples":observed_bytes},
+            "included_in_model":{"observed_first_byte_us":(observed_bytes>0).then_some(first_byte),"samples":observed_bytes,
+                "response_headers_us":(header_samples>0).then_some(headers),"header_samples":header_samples,
+                "first_decoded_text_us":(text_samples>0).then_some(text),"text_samples":text_samples},
             "guest_host_intervals":(samples>0).then(||json!({"samples":samples,"pack_us":packs,"create_us":creates,"restarts":restarts,"restart_check_us":restart_checks,
                 "attach_us":attached_guests,"cleanup_us":cleanup})),
             "included_in_guest":{"qemu_us":(qemu>0).then_some(qemu),"driver_us":(driver>0).then_some(driver)},
@@ -159,6 +173,35 @@ mod tests {
         for create in [Some(100), Some(u64::MAX), None] {
             trace.spans[0].metrics.guest.as_mut().unwrap().create_us = create;
             assert!(trace.validate("id", 115).is_err());
+        }
+    }
+    #[test]
+    fn response_phases_are_nested_and_unknown_legacy_epochs_are_excluded() {
+        let c = Clock::new(Limits::new(20, 2048), Arc::new(AtomicBool::new(false)));
+        let mut trace = Trace::new();
+        for (i, start) in [0, 100, 200].into_iter().enumerate() {
+            let mut m = Metrics {
+                first_byte_us: Some(250),
+                ..Default::default()
+            };
+            if i < 2 {
+                m.response_clock = Some(ResponseClock::HttpBody);
+                m.headers_us = Some(10);
+                m.first_byte_us = Some(30);
+                m.first_text_us = Some(60);
+            }
+            let parents = if i == 0 { vec![] } else { vec![i] };
+            trace.finish(&c, "id", mark("chatgpt", start, parents), m, None);
+            trace.spans[i].finish_us = start + 100;
+        }
+        let results = &trace.path(300)["included_in_model"];
+        assert_eq!(results["observed_first_byte_us"], 60);
+        assert_eq!(results["samples"], 2);
+        assert_eq!(results["response_headers_us"], 20);
+        assert_eq!(results["first_decoded_text_us"], 120);
+        for invalid in [Some(9), None, Some(61), Some(u64::MAX)] {
+            trace.spans[0].metrics.first_byte_us = invalid;
+            assert!(trace.validate("id", 300).is_err());
         }
     }
     #[test]

@@ -54,6 +54,30 @@ fn codex_route_runs_from_an_empty_staging_directory_and_tracks_reported_tokens()
     let r = execute(cmd, &[]);
     r.expect("verified", 0);
     assert_eq!(fs::read_to_string(log).unwrap(), "r0\nr0\nr1\nr1\n");
+    let path = &r.receipt()["critical_path"];
+    let timing = &path["included_in_model"];
+    assert_eq!(timing["samples"], 4);
+    assert!(
+        timing["observed_first_byte_us"].as_u64().unwrap()
+            <= path["model_request_us"].as_u64().unwrap()
+    );
+    assert!(timing["first_decoded_text_us"].is_null());
+    let trace = repo.run(&["explain", r.task()], &[]);
+    let mut count = 0;
+    for event in trace
+        .events
+        .iter()
+        .filter(|ev| ev["operation"] == "timing" && ev["data"]["operation"] == "codex")
+    {
+        let s = &event["data"];
+        assert_eq!(s["metrics"]["response_clock"], "cli_stdout");
+        assert!(
+            s["metrics"]["first_byte_us"].as_u64().unwrap()
+                <= s["finish_us"].as_u64().unwrap() - s["start_us"].as_u64().unwrap()
+        );
+        count += 1;
+    }
+    assert_eq!(count, 4);
     let usage = &r.receipt()["usage"];
     for (field, count) in [
         ("decisions", 4),

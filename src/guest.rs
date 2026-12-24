@@ -266,6 +266,7 @@ fn client(
         .ok_or_else(|| Problem::blocked("The pinned local Docker socket changed or is missing."))?;
     let mut cmd = Command::new(program);
     restrict_handles(&mut cmd);
+    let launch = clock.elapsed();
     let mut child = cmd
         .env_clear()
         .env("PATH", "/usr/local/bin:/usr/bin:/bin")
@@ -360,8 +361,12 @@ fn client(
                 match n {
                     Ok(0) => pipe.fd = -1,
                     Ok(n) => match i {
-                        0 => out.accept(&buf[..n], OUT_LIMIT, clock.elapsed()),
-                        1 => err.accept(&buf[..n], ERR_LIMIT, clock.elapsed()),
+                        0 => {
+                            out.accept(&buf[..n], OUT_LIMIT, clock.elapsed().saturating_sub(launch))
+                        }
+                        1 => {
+                            err.accept(&buf[..n], ERR_LIMIT, clock.elapsed().saturating_sub(launch))
+                        }
                         _ => sent += n,
                     },
                     Err(e)
@@ -556,6 +561,7 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
     m.bytes_out = response.out.bytes;
     m.bytes_err = response.err.bytes;
     m.command_exit = response.code;
+    m.response_clock = Some(crate::runtime::ResponseClock::GuestStdout);
     m.first_byte_us = response.out.first;
     m.truncated = response.out.truncated() || response.err.truncated();
     let missing = || {

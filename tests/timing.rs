@@ -52,6 +52,7 @@ fn path_preserves_an_unsuccessful_attempt_and_distinguishes_wait_from_compute() 
         if span["operation"] == "session" {
             seen += 1;
             assert_eq!(span["metrics"]["decision"], seen);
+            assert!(span["metrics"]["first_byte_us"].is_null());
             assert!(span["charge_microusd"].is_null());
         }
         for p in span["parents"].as_array().unwrap() {

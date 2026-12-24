@@ -253,8 +253,10 @@ impl Channel {
         send(&mut self.socket, body, clock, deadline)?;
         m.bytes_in = body.len() as u64;
         let mut size = [0; 4];
-        receive(&mut self.socket, &mut size, clock, deadline)?;
+        receive(&mut self.socket, &mut size[..1], clock, deadline)?;
+        m.response_clock = Some(crate::runtime::ResponseClock::LocalFrame);
         m.first_byte_us = Some(clock.elapsed().saturating_sub(start));
+        receive(&mut self.socket, &mut size[1..], clock, deadline)?;
         let len = u32::from_be_bytes(size) as usize;
         if !(1..=64 * 1024).contains(&len) {
             return Err(refused());

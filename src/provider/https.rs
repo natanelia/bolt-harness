@@ -1,6 +1,29 @@
 use super::provider_error;
 use crate::{problem::Result, runtime::Clock};
-use std::{sync::mpsc, thread, time::Duration};
+use std::{
+    io::{self, Read},
+    sync::mpsc,
+    thread,
+    time::Duration,
+};
+
+/// Time the first positive body read below all buffering and frame parsing.
+/// This is when the HTTP library delivers bytes, independent of headers.
+pub(super) struct Body<'a, R> {
+    pub stream: R,
+    pub clock: &'a Clock,
+    pub start: u64,
+    pub first: &'a mut Option<u64>,
+}
+impl<R: Read> Read for Body<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.stream.read(buf)?;
+        if n > 0 && self.first.is_none() {
+            *self.first = Some(self.clock.elapsed().saturating_sub(self.start));
+        }
+        Ok(n)
+    }
+}
 
 #[inline(never)]
 pub(super) fn agent(secure: bool) -> ureq::Agent {

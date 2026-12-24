@@ -399,6 +399,12 @@ impl Decoder {
 }
 
 fn read(stream: impl Read, clock: &Clock, metrics: &mut Metrics, start: u64) -> Result<Complete> {
+    let stream = provider::https::Body {
+        stream,
+        clock,
+        start,
+        first: &mut metrics.first_byte_us,
+    };
     let mut reader = BufReader::with_capacity(16 * 1024, stream);
     let mut line = Vec::with_capacity(2048);
     let mut data = Vec::new();
@@ -414,9 +420,6 @@ fn read(stream: impl Read, clock: &Clock, metrics: &mut Metrics, start: u64) -> 
         if n == 0 {
             break;
         }
-        metrics
-            .first_byte_us
-            .get_or_insert_with(|| clock.elapsed().saturating_sub(start));
         metrics.bytes_out += n as u64;
         if n > EVENT || metrics.bytes_out > TOTAL as u64 || line.last() != Some(&b'\n') {
             return Err(lost());
@@ -428,6 +431,9 @@ fn read(stream: impl Read, clock: &Clock, metrics: &mut Metrics, start: u64) -> 
         if line.is_empty() {
             if !data.is_empty() {
                 state.event(&tag, &data)?;
+                if metrics.first_text_us.is_none() && !state.text.is_empty() {
+                    metrics.first_text_us = Some(clock.elapsed().saturating_sub(start));
+                }
             }
             data.clear();
             tag.clear();
@@ -476,6 +482,7 @@ pub(super) fn decide(
         let reply = client
             .request(Endpoint::Responses, &body, Some(&access))
             .map_err(|_| lost())?;
+        m.headers_us = Some(clock.elapsed().saturating_sub(start));
         if reply.status != 200 {
             let status = reply.status;
             let bytes = reply.data(32 * 1024).unwrap_or_default();
@@ -495,7 +502,10 @@ pub(super) fn decide(
         Ok((decoded, m, false))
     })
     .map_err(|_| lost())?;
+    metrics.response_clock = Some(crate::runtime::ResponseClock::HttpBody);
+    metrics.headers_us = observed.headers_us;
     metrics.first_byte_us = observed.first_byte_us;
+    metrics.first_text_us = observed.first_text_us;
     metrics.bytes_out = observed.bytes_out;
     if disconnected {
         return Err(lock.disconnected()?);

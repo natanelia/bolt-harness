@@ -10,6 +10,14 @@
 - First-byte measurements are subsets of request durations. A model request includes inference, client processing and transport. Billing can remain unknown. QEMU and its driver execute inside the guest interval. Do not add their times to it or subtract timestamps from different clocks.
 - A failed grade remains in the trace after a successful repair. First eligibility measures the first fully passing private revision. Qualification and time to human acceptance need independent review.
 
+### Request timing
+
+In `bh explain`, `response_clock` identifies where a response was observed. Each duration starts at the corresponding request, CLI launch or guest attachment. A missing clock means the timing is unavailable or from an older controller with a different epoch. Bolt excludes it from aggregates.
+
+- `http_body` records when the HTTP reader first returns nonempty bytes. `headers_us` separately records receipt of the response headers. For direct ChatGPT, `first_text_us` records the first nonempty decoded text event. A heartbeat can arrive earlier. Bolt waits for complete, checked output before accepting any action.
+- `local_frame` records the first byte of a local peer's reply length, before content authentication. `cli_stdout` and `guest_stdout` refer to the first observed stdout bytes. An attached session only reports a whole-message wait.
+- `critical_path.included_in_model` contains separate sums and sample counts. All these phases overlap. Missing values are unknown. These counters measure when Bolt observes data. Provider computation and visible terminal rendering need separate observations.
+
 ## Memory
 
 At task start and finish, the controller records a platform sample. Missing counters are JSON null. Peak counters have different time windows and memory domains.

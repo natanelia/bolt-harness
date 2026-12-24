@@ -350,7 +350,12 @@ struct Captured {
     count: u64,
     first: Option<u64>,
 }
-fn drain(mut stream: impl Read, clock: Clock, limit: usize) -> std::io::Result<Captured> {
+fn drain(
+    mut stream: impl Read,
+    clock: Clock,
+    start: u64,
+    limit: usize,
+) -> std::io::Result<Captured> {
     let mut data = Vec::new();
     let mut count = 0;
     let mut first = None;
@@ -360,7 +365,7 @@ fn drain(mut stream: impl Read, clock: Clock, limit: usize) -> std::io::Result<C
         if n == 0 {
             break;
         }
-        first.get_or_insert(clock.elapsed());
+        first.get_or_insert_with(|| clock.elapsed().saturating_sub(start));
         count += n as u64;
         let keep = (limit - data.len()).min(n);
         data.extend_from_slice(&scratch[..keep]);
@@ -384,6 +389,7 @@ fn exchange(
     live: bool,
 ) -> Result<Output> {
     clock.guard()?;
+    let launch = clock.elapsed();
     let mut child = cmd
         .spawn()
         .map_err(|_| provider_error("Cannot start the selected Codex CLI."))?;
@@ -399,14 +405,14 @@ fn exchange(
         thread::Builder::new()
             .stack_size(256 * 1024)
             .spawn(move || {
-                let _ = tx.send((0, drain(stdout, c, max)));
+                let _ = tx.send((0, drain(stdout, c, launch, max)));
             }),
         {
             let tx = send.clone();
             thread::Builder::new()
                 .stack_size(256 * 1024)
                 .spawn(move || {
-                    let _ = tx.send((1, drain(stderr, d, 12 * 1024)));
+                    let _ = tx.send((1, drain(stderr, d, launch, 12 * 1024)));
                 })
         },
         thread::Builder::new()
@@ -459,7 +465,11 @@ fn exchange(
                     pending -= 1;
                     match index {
                         0 => {
-                            metrics.first_byte_us = captured.first;
+                            if live {
+                                metrics.response_clock =
+                                    Some(crate::runtime::ResponseClock::CliStdout);
+                                metrics.first_byte_us = captured.first;
+                            }
                             metrics.bytes_out = captured.count;
                             metrics.truncated = captured.count > max as u64;
                             result.stdout = captured.data;
@@ -848,7 +858,8 @@ impl Session {
                 Ok(r) => {
                     let s = r?;
                     metrics.bytes_in = s.len() as u64;
-                    metrics.first_byte_us = Some(clock.elapsed());
+                    // The channel delivers a complete action. We cannot
+                    // observe the sending client's first byte or token.
                     return Ok(s);
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => continue,

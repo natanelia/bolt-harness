@@ -160,7 +160,7 @@ impl Ready {
     pub fn decide(self, clock: &Clock, metrics: &mut Metrics, usage: &mut Usage) -> Result<String> {
         metrics.bytes_in = self.body.len() as u64;
         let start = clock.elapsed();
-        let (status, first, bytes) = https::wait(clock, 150, move |c| {
+        let (status, headers, first, bytes) = https::wait(clock, 150, move |c| {
             let reply = self
                 .agent
                 .post(&self.url)
@@ -168,10 +168,11 @@ impl Ready {
                 .header("Content-Type", "application/json")
                 .send(self.body.as_str())
                 .map_err(|_| lost())?;
-            let first = c.elapsed().saturating_sub(start);
+            let headers = c.elapsed().saturating_sub(start);
+            let mut first = None;
             let status = reply.status().as_u16();
             if status != 200 {
-                return Ok((status, first, Vec::new()));
+                return Ok((status, headers, first, Vec::new()));
             }
             if reply
                 .headers()
@@ -192,22 +193,27 @@ impl Ready {
                 return Err(lost());
             }
             let mut bytes = Vec::with_capacity(4096);
-            reply
-                .into_body()
-                .into_reader()
-                .take(super::RESPONSE_BYTES as u64 + 1)
-                .read_to_end(&mut bytes)
-                .map_err(|_| lost())?;
+            https::Body {
+                stream: reply.into_body().into_reader(),
+                clock: c,
+                start,
+                first: &mut first,
+            }
+            .take(super::RESPONSE_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| lost())?;
             if bytes.len() > super::RESPONSE_BYTES
                 || memchr::memmem::find(&bytes, self.token.as_bytes()).is_some()
             {
                 return Err(lost());
             }
-            Ok((status, first, bytes))
+            Ok((status, headers, first, bytes))
         })
         .map_err(|_| lost())?;
         metrics.bytes_out = bytes.len() as u64;
-        metrics.first_byte_us = Some(first);
+        metrics.response_clock = Some(crate::runtime::ResponseClock::HttpBody);
+        metrics.headers_us = Some(headers);
+        metrics.first_byte_us = first;
         match status {
             200 => decode(&bytes, usage),
             401 | 403 => Err(provider_error(
