@@ -2,8 +2,8 @@
 //! request objects before normal typed decoding. Frames are byte-bounded
 //! by the adapter that owns each input stream.
 use serde::{
-    Deserializer,
-    de::{self, DeserializeOwned, DeserializeSeed, MapAccess, SeqAccess, Visitor},
+    Deserialize, Deserializer,
+    de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor},
 };
 use std::{collections::BTreeSet, fmt};
 
@@ -62,7 +62,7 @@ impl<'de> Visitor<'de> for Scan {
         Ok(())
     }
 }
-pub fn parse<T: DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
+pub fn parse<'de, T: Deserialize<'de>>(bytes: &'de [u8]) -> serde_json::Result<T> {
     let mut scanner = serde_json::Deserializer::from_slice(bytes);
     Scan(0).deserialize(&mut scanner)?;
     scanner.end()?;

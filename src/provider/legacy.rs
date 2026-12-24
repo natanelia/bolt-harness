@@ -1,4 +1,5 @@
 //! Local method check for the explicitly selected legacy Codex CLI provider.
+pub(super) mod stream;
 use super::{command, exchange, provider_error};
 use crate::{
     problem::Result,

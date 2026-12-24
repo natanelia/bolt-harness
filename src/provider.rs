@@ -345,8 +345,15 @@ fn command(program: &Path, cwd: &Path) -> Command {
     cmd
 }
 
+enum Capture {
+    Plain(usize),
+    Events,
+    Diagnostic,
+}
 struct Captured {
     data: Vec<u8>,
+    reply: Option<Result<legacy::stream::Reply>>,
+    received: u64,
     count: u64,
     first: Option<u64>,
     diagnostics: Option<crate::runtime::diagnostics::Evidence>,
@@ -355,10 +362,11 @@ fn drain(
     mut stream: impl Read,
     clock: Clock,
     start: u64,
-    limit: usize,
-    optional: bool,
+    capture: Capture,
 ) -> std::io::Result<Captured> {
-    let mut preview = optional.then(crate::runtime::diagnostics::Preview::default);
+    let mut decoder = matches!(capture, Capture::Events).then(legacy::stream::Decoder::default);
+    let mut preview =
+        matches!(capture, Capture::Diagnostic).then(crate::runtime::diagnostics::Preview::default);
     let mut data = Vec::new();
     let mut count = 0;
     let mut first = None;
@@ -375,7 +383,9 @@ fn drain(
         count += n as u64;
         if let Some(v) = &mut preview {
             v.push(&scratch[..n]);
-        } else {
+        } else if let Some(v) = &mut decoder {
+            v.push(&scratch[..n]);
+        } else if let Capture::Plain(limit) = capture {
             let keep = (limit - data.len()).min(n);
             data.extend_from_slice(&scratch[..keep]);
         }
@@ -386,6 +396,8 @@ fn drain(
         evidence
     });
     Ok(Captured {
+        received: decoder.as_ref().map_or(data.len() as u64, |d| d.received()),
+        reply: decoder.map(|v| v.finish()),
         data,
         count,
         first,
@@ -394,6 +406,7 @@ fn drain(
 }
 struct Output {
     stdout: Vec<u8>,
+    reply: Option<Result<legacy::stream::Reply>>,
     stderr: Vec<u8>,
     success: bool,
 }
@@ -425,19 +438,28 @@ fn exchange(
     let d = clock.clone();
     let (send, recv) = mpsc::sync_channel(3);
     let tx = send.clone();
-    let max = if live { RESPONSE_BYTES } else { 4096 };
+    let protocol = if live {
+        Capture::Events
+    } else {
+        Capture::Plain(4096)
+    };
+    let diagnostic = if live {
+        Capture::Diagnostic
+    } else {
+        Capture::Plain(12 * 1024)
+    };
     let pipes = [
         thread::Builder::new()
             .stack_size(256 * 1024)
             .spawn(move || {
-                let _ = tx.send((0, drain(stdout, c, launch, max, false)));
+                let _ = tx.send((0, drain(stdout, c, launch, protocol)));
             }),
         {
             let tx = send.clone();
             thread::Builder::new()
                 .stack_size(256 * 1024)
                 .spawn(move || {
-                    let _ = tx.send((1, drain(stderr, d, launch, 12 * 1024, live)));
+                    let _ = tx.send((1, drain(stderr, d, launch, diagnostic)));
                 })
         },
         thread::Builder::new()
@@ -445,6 +467,8 @@ fn exchange(
             .spawn(move || {
                 let result = stdin.write_all(input.as_bytes()).map(|_| Captured {
                     data: vec![],
+                    received: 0,
+                    reply: None,
                     count: input.len() as u64,
                     first: None,
                     diagnostics: None,
@@ -472,6 +496,7 @@ fn exchange(
         let mut result = Output {
             stdout: vec![],
             stderr: vec![],
+            reply: None,
             success: false,
         };
         let start = Instant::now();
@@ -499,8 +524,9 @@ fn exchange(
                                 metrics.first_byte_us = captured.first;
                             }
                             metrics.bytes_out = captured.count;
-                            metrics.stdout_lost = (captured.count > max as u64)
-                                .then_some([max as u64, captured.count]);
+                            metrics.stdout_lost = (captured.count > captured.received)
+                                .then_some([captured.received, captured.count]);
+                            result.reply = captured.reply;
                             metrics.truncated |= metrics.stdout_lost.is_some();
                             result.stdout = captured.data;
                         }
@@ -712,133 +738,13 @@ impl Codex {
         cmd.arg("--output-schema").arg(&self.location).arg("-");
         usage.codex_invocations += 1;
         let output = exchange(cmd, input, clock, metrics, 150, true)?;
-        if metrics.stdout_lost.is_some() {
-            return Err(Problem::recovery(
-                "Codex event stream exceeded the limit. Usage and result remain unknown.",
-            ));
-        }
-        parse_output(&output, usage)
+        output
+            .reply
+            .ok_or_else(|| {
+                Problem::recovery("The CLI provided no usable acknowledgement. Usage is unknown.")
+            })??
+            .settle(metrics.command_exit, usage)
     }
-}
-
-fn parse_output(output: &Output, usage: &mut Usage) -> Result<String> {
-    let incomplete = || {
-        Problem::recovery(
-            "Codex response was incomplete or unexpected. No tool execution or automatic retry.",
-        )
-    };
-    if !output.success && output.stdout.is_empty() {
-        let err = String::from_utf8_lossy(&output.stderr);
-        if err.contains("failed to initialize")
-            || err.contains("unexpected argument")
-            || err.contains("not a git repository")
-            || err.contains("error: invalid value")
-        {
-            return Err(provider_error(
-                "Codex could not initialize. Check CLI compatibility, local file access and ChatGPT sign-in.",
-            ));
-        }
-        return Err(incomplete());
-    }
-    let mut started = false;
-    let mut active = false;
-    let mut result = None;
-    let mut settled = false;
-    let mut auth_problem = false;
-    if !output.stdout.ends_with(b"\n") {
-        return Err(incomplete());
-    }
-    for (i, line) in output.stdout.split_inclusive(|b| *b == b'\n').enumerate() {
-        if i >= 512 || line.len() > 96 * 1024 || settled {
-            return Err(incomplete());
-        }
-        let v: Value = crate::wire::parse(line).map_err(|_| incomplete())?;
-        match v["type"].as_str() {
-            Some("thread.started")
-                if !started
-                    && v["thread_id"].as_str().is_some_and(|s| {
-                        !s.is_empty() && s.len() <= 128 && !s.chars().any(char::is_control)
-                    }) =>
-            {
-                started = true
-            }
-            Some("turn.started") if started && !active => active = true,
-            Some("item.started" | "item.completed" | "item.updated") if active => {
-                let item = &v["item"];
-                match item["type"].as_str() {
-                    Some("reasoning" | "error") => (),
-                    Some("agent_message") if active => {
-                        if v["type"] == "item.completed" {
-                            if result.is_some() {
-                                return Err(incomplete());
-                            }
-                            result = Some(item["text"].as_str().ok_or_else(incomplete)?.to_owned());
-                        }
-                    }
-                    _ => {
-                        return Err(Problem::recovery(
-                            "Unexpected Codex tool activity. No further operations permitted.",
-                        ));
-                    }
-                }
-            }
-            Some("error") => {
-                auth_problem |= authentication_error(&v);
-            }
-            Some("turn.failed") if active => {
-                if auth_problem || authentication_error(&v) {
-                    return Err(provider_error(
-                        "Codex rejected the ChatGPT session. Check bh login status and reauthenticate in the official CLI if needed. No fallback was used.",
-                    ));
-                }
-                return Err(provider_error(
-                    "Codex declined or failed the turn. No automatic retry or model switch.",
-                ));
-            }
-            Some("turn.completed") if active && result.is_some() && !auth_problem => {
-                let u = &v["usage"];
-                let input = u["input_tokens"].as_u64().ok_or_else(incomplete)?;
-                let cached = u["cached_input_tokens"].as_u64().unwrap_or(0);
-                let emitted = u["output_tokens"].as_u64().ok_or_else(incomplete)?;
-                if input > 100_000_000 || emitted > 100_000_000 || cached > input {
-                    return Err(incomplete());
-                }
-                usage.input_tokens += input;
-                usage.output_tokens += emitted;
-                usage.cached_input_tokens += cached;
-                usage.reported_turns += 1;
-                settled = true;
-            }
-            _ => return Err(incomplete()),
-        }
-    }
-    if !settled || !output.success {
-        return Err(incomplete());
-    }
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Envelope {
-        action: Action,
-    }
-    let envelope: Envelope = crate::wire::parse(result.ok_or_else(incomplete)?.as_bytes())
-        .map_err(|_| {
-            Problem::partial(
-                "Invalid Codex response. Return one action matching the supplied schema.",
-            )
-        })?;
-    Ok(serde_json::to_string(&envelope.action).unwrap())
-}
-fn authentication_error(event: &Value) -> bool {
-    let msg = event.to_string().to_ascii_lowercase();
-    [
-        "unauthorized",
-        "access token",
-        "sign in",
-        "authentication",
-        "401",
-    ]
-    .iter()
-    .any(|s| msg.contains(s))
 }
 
 pub struct Session {

@@ -147,11 +147,29 @@ fn login_is_checked_again_and_failure_never_selects_another_account() {
 
 #[test]
 fn missing_or_ambiguous_acknowledgement_blocks_all_further_work() {
-    for mode in ["lost", "duplicate", "tail", "oversize", "unexpected"] {
+    for mode in [
+        "lost",
+        "duplicate",
+        "tail",
+        "oversize",
+        "unexpected",
+        "failed-tail",
+        "failed-signal",
+        "failed-zero",
+        "contradict-exit",
+        "bad-id",
+        "unfinished",
+        "mismatch",
+        "dupe-field",
+        "deep",
+    ] {
         let repo = Repo::new();
         let (cmd, log) = client(&repo, mode, false);
         let run = execute(cmd, &[]);
         run.expect("unresolved", 6);
+        assert_eq!(run.receipt()["usage"]["reported_turns"], 0);
+        assert!(run.receipt()["usage"]["input_tokens"].is_null());
+        assert!(!run.text.contains("withheld-message"));
         let denied = repo.run(
             &[
                 "reconcile",
@@ -176,6 +194,17 @@ fn missing_or_ambiguous_acknowledgement_blocks_all_further_work() {
             .expect("unresolved", 6);
         assert_eq!(repo.source(), SRC);
     }
+}
+
+#[test]
+fn accepts_complete_frames_and_discards_intermediate_text() {
+    let repo = Repo::new();
+    let (cmd, log) = client(&repo, "framed", true);
+    let run = execute(cmd, &[]);
+    run.expect("answered", 0);
+    assert_eq!(run.receipt()["usage"]["reported_turns"], 2);
+    assert_eq!(fs::read_to_string(log).unwrap().lines().count(), 2);
+    assert!(!run.text.contains("withheld-message"));
 }
 
 #[test]

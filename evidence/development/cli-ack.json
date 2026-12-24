@@ -1,0 +1,268 @@
+{
+  "schema": "bolt.cli-ack/1",
+  "peer": "cf6406c5b2904b07d090cca7662ae59297d7fa19c257c08b0aa4f5b01701c3b5",
+  "binaries": {
+    "candidate": "d225f57922b1ba493cc07284ee1a9b8125142bb8001175a4d797fa880930fbc8",
+    "control": "80d5abfb50f76ac3f7086fdf9e1ce06245cbe0009db8b6de90678eaf066be9fd"
+  },
+  "script": "f57d29d9a515c4c53178a0757f5dfc02ef707c03a9b2790c0353fd719139a21b",
+  "scope": "Offline synthetic CLI. No model, credentials, guest or external network.",
+  "cases": {
+    "framed": {
+      "control": {
+        "status": "answered",
+        "exit": 0,
+        "calls": 2,
+        "reported": 2,
+        "pending": 0
+      },
+      "candidate": {
+        "status": "answered",
+        "exit": 0,
+        "calls": 2,
+        "reported": 2,
+        "pending": 0
+      }
+    },
+    "auth": {
+      "candidate": {
+        "status": "provider",
+        "exit": 4,
+        "calls": 1,
+        "reported": 0,
+        "pending": 0
+      },
+      "control": {
+        "status": "provider",
+        "exit": 4,
+        "calls": 1,
+        "reported": 0,
+        "pending": 0
+      }
+    },
+    "bad-id": {
+      "control": {
+        "status": "answered",
+        "exit": 0,
+        "calls": 2,
+        "reported": 2,
+        "pending": 0
+      },
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "unfinished": {
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "control": {
+        "status": "answered",
+        "exit": 0,
+        "calls": 2,
+        "reported": 2,
+        "pending": 0
+      }
+    },
+    "mismatch": {
+      "control": {
+        "status": "answered",
+        "exit": 0,
+        "calls": 2,
+        "reported": 2,
+        "pending": 0
+      },
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "failed-tail": {
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "control": {
+        "status": "provider",
+        "exit": 4,
+        "calls": 1,
+        "reported": 0,
+        "pending": 0
+      }
+    },
+    "failed-signal": {
+      "control": {
+        "status": "provider",
+        "exit": 4,
+        "calls": 1,
+        "reported": 0,
+        "pending": 0
+      },
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "failed-zero": {
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "control": {
+        "status": "provider",
+        "exit": 4,
+        "calls": 1,
+        "reported": 0,
+        "pending": 0
+      }
+    },
+    "contradict-exit": {
+      "control": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 1,
+        "pending": 1
+      },
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "dupe-field": {
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "control": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "deep": {
+      "control": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "duplicate": {
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "control": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "tail": {
+      "control": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 1,
+        "pending": 1
+      },
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "unexpected": {
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "control": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "oversize": {
+      "control": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    },
+    "lost": {
+      "candidate": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      },
+      "control": {
+        "status": "unresolved",
+        "exit": 6,
+        "calls": 1,
+        "reported": 0,
+        "pending": 1
+      }
+    }
+  }
+}

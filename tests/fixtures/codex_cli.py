@@ -55,6 +55,28 @@ if mode in ("hold-4","left-4"):
     if mode=="hold-4":
         time.sleep(14)
     sys.exit(1)
+if mode=="bad-id":
+    report("item.updated",item={"type":"agent_message","id":"m1","text":"withheld-message"})
+if mode=="unfinished":
+    report("item.started",item={"type":"reasoning","id":"r1"})
+if mode=="mismatch":
+    report("item.started",item={"type":"reasoning","id":"m1"})
+if mode=="dupe-field":
+    print('{"type":"bad","type":"error","message":"withheld-message"}')
+if mode=="deep":
+    print('{"type":"error","message":"'+"X"*128+'","unknown":'+"["*35+"0"+"]"*35+'}')
+if mode=="failed-tail":
+    report("turn.failed",error={"message":"access token invalid withheld-message"})
+    report("turn.started")
+    sys.exit(1)
+if mode=="failed-signal":
+    import signal
+    report("turn.failed",error={"message":"error"})
+    sys.stdout.flush()
+    os.kill(os.getpid(),signal.SIGKILL)
+if mode=="failed-zero":
+    report("turn.failed",error={"message":"error"})
+    sys.exit(0)
 if mode == "auth":
     report("error",message="unauthorized HTTP 401 withheld-message")
     report("turn.failed",error={"message":"access token invalid"})
@@ -84,6 +106,9 @@ if mode.startswith(("stream-", "duplex-")) and not ctx["recent"]:
                 pulse.write(b"+")
             stream.flush()
     if mode.startswith("duplex-"):
+        # The protocol preamble is text. Flush it before the raw writer
+        # takes over so byte offsets match the order of the events.
+        sys.stdout.flush()
         worker = threading.Thread(target=produce,args=(sys.stdout.buffer,False))
         worker.start()
     produce(sys.stderr.buffer,True)
@@ -123,6 +148,12 @@ else:
     after = "Blue" if mode in {"retry","preserve"} and ctx["base"]=="r0" else "Gray"
     action = {"op":"change","base":ctx["base"],"edits":[{"span":span["span"],"old":before,"new":after}]}
 
+if mode=="framed":
+    report("item.started",item={"id":"r1","type":"reasoning","text":"withheld-message"})
+    report("item.updated",item={"id":"r1","type":"reasoning","text":"withheld-message"})
+    report("item.completed",item={"id":"r1","type":"reasoning","text":"withheld-message"})
+    report("item.started",item={"id":"m1","type":"agent_message","text":""})
+    report("item.updated",item={"id":"m1","type":"agent_message","text":"withheld-message"})
 item = {"id":"m1", "type":"agent_message", "text":json.dumps({"action":action})}
 report("item.completed",item=item)
 if mode == "lost":
@@ -132,3 +163,5 @@ if mode == "duplicate":
 report("turn.completed",usage={"input_tokens":120,"cached_input_tokens":60,"output_tokens":24})
 if mode == "tail":
     print("{}")
+if mode=="contradict-exit":
+    sys.exit(7)

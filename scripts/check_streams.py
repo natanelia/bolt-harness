@@ -75,7 +75,9 @@ def evidence(binary, root, mib, duplex):
     assert diag["focus"] == [offset, offset+16384]
     assert diag["lost"] == [[4096,offset],[offset+16384,size-32768]]
     if duplex:
-        assert m["bytes_out"] >= size and m["stdout_lost"] == [262144,m["bytes_out"]]
+        header = sum(len(json.dumps(event).encode())+1 for event in [
+            dict(type="thread.started",thread_id="fixture-thread"), dict(type="turn.started")])
+        assert m["bytes_out"] >= size and m["stdout_lost"] == [header+96*1024,m["bytes_out"]]
         assert len(v["unresolved_effects"])==1 and v["usage"]["edits"]==0
     else:
         assert not m.get("stdout_lost") and not v["unresolved_effects"]
