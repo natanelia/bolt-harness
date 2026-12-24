@@ -568,6 +568,7 @@ fn approved_siblings_are_checked_after_each_wait_including_finish() {
         assert_eq!(next["event"], "terminal", "{next}");
         assert_eq!(next["status"], "stale");
         assert_eq!(next["receipt"]["references"], json!([]));
+        assert_eq!(next["receipt"]["answer"], "");
         assert_eq!(c.close(), 5);
     }
 }
@@ -597,4 +598,42 @@ fn concurrent_review_cannot_accept_a_delivery_before_the_writer_releases_it() {
     drop(file);
     assert_eq!(before, fs::read(&path).unwrap());
     repo.run(&["review", run.task()], &[]).expect("verified", 0);
+}
+
+#[test]
+fn attached_finish_checks_every_input_before_durable_or_volatile_delivery() {
+    for volatile in [false, true] {
+        for valid in [true, false] {
+            let repo = Repo::new();
+            repo.write("src/peer.py", "version=1");
+            let mut args = ASK.to_vec();
+            if volatile {
+                args.push("--no-history");
+            }
+            let mut c = repo.duplex(&args);
+            c.wait_for("decision_required");
+            c.send(inspect("src/view.ts"));
+            c.wait_for("decision_required");
+            repo.write("src/peer.py", "version=2");
+            let mut answer = finish();
+            if !valid {
+                answer["refs"] = json!(["s999"]);
+            }
+            c.send(answer);
+            let t = c.read();
+            assert_eq!(t["event"], "terminal");
+            assert_eq!(t["status"], "stale");
+            assert_eq!(t["receipt"]["references"], json!([]));
+            assert_eq!(t["receipt"]["answer"], "");
+            assert_eq!(c.close(), 5);
+            if !volatile {
+                let review = repo.run(&["review", t["task"].as_str().unwrap()], &[]);
+                review.expect("stale", 5);
+                assert_eq!(review.receipt()["answer"], "");
+                assert_eq!(review.receipt()["references"], json!([]));
+            } else {
+                assert!(!repo.state.exists());
+            }
+        }
+    }
 }
