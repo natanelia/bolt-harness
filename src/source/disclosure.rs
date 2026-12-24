@@ -68,8 +68,11 @@ fn marker(input: &[u8]) -> bool {
     }
 }
 
+const MIN_WORD: usize = 20;
+const _: () = assert!(MIN_WORD > 16);
+
 fn token(word: &[u8]) -> bool {
-    (word.len() >= 20
+    (word.len() >= MIN_WORD
         && (word[..3].eq_ignore_ascii_case(b"sk-")
             || word[..4].eq_ignore_ascii_case(b"akia")
             || word[..4].eq_ignore_ascii_case(b"absk")))
@@ -99,7 +102,7 @@ impl Screen {
         self.digits += s.iter().filter(|b| b.is_ascii_digit()).count();
         self.letters += s.iter().filter(|b| b.is_ascii_alphabetic()).count();
         self.non_hex |= s.iter().any(|b| !b.is_ascii_hexdigit());
-        if self.length >= 20
+        if self.length >= MIN_WORD
             && (self.prefix[..3].eq_ignore_ascii_case(b"sk-")
                 || self.prefix.eq_ignore_ascii_case(b"akia")
                 || self.prefix.eq_ignore_ascii_case(b"absk"))
@@ -109,34 +112,90 @@ impl Screen {
         }
         Ok(())
     }
-    /// The caller keeps at least OVERLAP bytes of lookahead except at EOF.
-    /// Count words once, but scan ASCII markers across the lookahead too.
-    pub(crate) fn page(&mut self, window: &str, consume: usize) -> Result<()> {
-        debug_assert!(consume == window.len() || window.len() - consume >= OVERLAP);
-        let s = &window[..consume];
-        let mut start = 0;
-        let mut unicode = false;
+    #[inline]
+    fn complete<const FINAL: bool>(
+        &mut self,
+        bytes: &[u8],
+        start: usize,
+        end: usize,
+    ) -> Result<bool> {
+        if !FINAL && start == 0 && self.length != 0 {
+            self.append(&bytes[..end])?;
+            *self = Self::default();
+            Ok(false)
+        } else {
+            Ok(end - start >= MIN_WORD && token(&bytes[start..end]))
+        }
+    }
+
+    /// Classify each 16-byte block by its first and last separators.
+    /// Every word strictly between those two is shorter than the minimum
+    /// 20-byte credential. Any longer word has to cross a block boundary.
+    /// A separator never belongs to the unfinished word on either side.
+    fn words<const FINAL: bool>(&mut self, s: &str) -> Result<()> {
         let bytes = s.as_bytes();
-        for (i, &b) in bytes.iter().enumerate() {
+        let mut start = 0;
+        let mut credential = false;
+        let mut full_character_check = false;
+        let (blocks, tail) = bytes.as_chunks::<16>();
+        for (index, block) in blocks.iter().enumerate() {
+            let mut separators = [0u8; 16];
+            let mut plain = [0u8; 16];
+            for i in 0..16 {
+                let b = block[i];
+                // Independent lanes allow auto-vectorization with no
+                // target-specific instructions or unaligned pointer loads.
+                plain[i] =
+                    u8::from((b.wrapping_sub(32) < 95) | (b == 13) | (b.wrapping_sub(9) < 2));
+                let word = ((b | 32).wrapping_sub(b'a') < 26)
+                    | (b.wrapping_sub(b'0') < 10)
+                    | (b == b'-')
+                    | (b == b'_')
+                    | (b == b'/')
+                    | (b == b'+');
+                separators[i] = u8::from(!word);
+            }
+            if plain != [1; 16] {
+                full_character_check = true; // validate the original UTF-8 string once
+            }
+            let mask = u128::from_le_bytes(separators);
+            if mask == 0 {
+                continue;
+            }
+            let end = index * 16 + mask.trailing_zeros() as usize / 8;
+            credential |= self.complete::<FINAL>(bytes, start, end)?;
+            start = (index + 1) * 16 - mask.leading_zeros() as usize / 8;
+        }
+        // The final short block uses the reference byte classification.
+        for (offset, &b) in tail.iter().enumerate() {
             if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/' | b'+') {
                 continue;
             }
             if b.is_ascii_control() && !matches!(b, b'\n' | b'\r' | b'\t') {
                 return Err(display_error());
             }
-            unicode |= !b.is_ascii();
-            if start == 0 && self.length != 0 {
-                self.append(&bytes[..i])?;
-                *self = Self::default();
-            } else if i - start >= 20 && token(&bytes[start..i]) {
-                return Err(credential_error());
-            }
-            start = i + 1;
+            full_character_check |= !b.is_ascii();
+            let end = bytes.len() - tail.len() + offset;
+            credential |= self.complete::<FINAL>(bytes, start, end)?;
+            start = end + 1;
         }
-        self.append(&bytes[start..])?;
-        if unicode && unsafe_unicode(s) {
+        if full_character_check && unsafe_unicode(s) {
             return Err(display_error());
         }
+        if credential || FINAL && token(&bytes[start..]) {
+            return Err(credential_error());
+        }
+        if !FINAL {
+            self.append(&bytes[start..])?;
+        }
+        Ok(())
+    }
+
+    /// The caller keeps at least OVERLAP bytes of lookahead except at EOF.
+    /// Count words once, but scan ASCII markers across the lookahead too.
+    pub(crate) fn page(&mut self, window: &str, consume: usize) -> Result<()> {
+        debug_assert!(consume == window.len() || window.len() - consume >= OVERLAP);
+        self.words::<false>(&window[..consume])?;
         if marker(window.as_bytes()) {
             return Err(credential_error());
         }
@@ -160,29 +219,8 @@ fn credential_error() -> Problem {
 }
 
 pub fn safe_text(s: &str) -> Result<()> {
-    let bytes = s.as_bytes();
-    let mut start = 0;
-    let mut unicode = false;
-    let mut credential = false;
-    // Check complete tokens against the original bytes, regardless of the
-    // number of pages they cross. Every non-ASCII character separates words.
-    for (i, &b) in bytes.iter().enumerate() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/' | b'+') {
-            continue;
-        }
-        if b.is_ascii_control() && !matches!(b, b'\n' | b'\r' | b'\t') {
-            return Err(display_error());
-        }
-        unicode |= !b.is_ascii();
-        if i - start >= 20 && token(&bytes[start..i]) {
-            credential = true;
-        }
-        start = i + 1;
-    }
-    if unicode && unsafe_unicode(s) {
-        return Err(display_error());
-    }
-    if credential || token(&bytes[start..]) || marker(bytes) {
+    Screen::default().words::<true>(s)?;
+    if marker(s.as_bytes()) {
         return Err(credential_error());
     }
     Ok(())
@@ -273,6 +311,49 @@ mod tests {
             ] {
                 let input = format!("{}{word}", " ".repeat(n));
                 assert_eq!(safe_text(&input).is_ok(), original_allowed(&input));
+            }
+        }
+    }
+
+    #[test]
+    fn every_separator_mask_agrees_with_complete_scalar_words() {
+        let mut data =
+            *b"sk-aaaaaaaaaaaaa________________1234567890abcdefghijklmnopqrstuvwxyzABCDE";
+        for pattern in 0..=u16::MAX {
+            for (i, c) in data[16..32].iter_mut().enumerate() {
+                *c = if pattern & (1 << i) == 0 { b'x' } else { b'.' };
+            }
+            let text = std::str::from_utf8(&data).unwrap();
+            let expected = !data.split(|&b| b == b'.').any(token);
+            assert_eq!(
+                Screen::default().words::<true>(text).is_ok(),
+                expected,
+                "mask {pattern}"
+            );
+            let mut stream = Screen::default();
+            let at = usize::from(pattern) % text.len();
+            let result = stream
+                .words::<false>(&text[..at])
+                .and_then(|_| stream.words::<false>(&text[at..]));
+            assert_eq!(result.is_ok(), expected, "mask {pattern} split {at}");
+        }
+    }
+
+    #[test]
+    fn all_ascii_controls_separators_and_non_ascii_are_checked_in_every_lane() {
+        for lane in 0..16 {
+            for c in (0..=127u8).map(char::from).chain([
+                '界', '☕', '\u{0080}', '\u{061c}', '\u{202e}', '\u{200b}', '\u{feff}',
+            ]) {
+                let prefix = format!("{}.Sk-{}", " ".repeat(12), "x".repeat(lane));
+                let text = format!("{prefix}{c}{}! End.", "y".repeat(16 - lane));
+                let expected = original_allowed(&text);
+                assert_eq!(safe_text(&text).is_ok(), expected, "lane {lane} {c:?}");
+                let mut stream = Screen::default();
+                let result = stream
+                    .words::<false>(&text[..prefix.len()])
+                    .and_then(|_| stream.words::<false>(&text[prefix.len()..]));
+                assert_eq!(result.is_ok(), expected, "lane {lane} split at {c:?}");
             }
         }
     }

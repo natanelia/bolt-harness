@@ -126,3 +126,5 @@ For memory attribution, supply the previous and current Bolt executables. This e
 ```sh
 python3 -EsB scripts/bench_residency.py "$PREVIOUS" "$BH" --cycles 100 --out residency.jsonl
 ```
+
+See the [paired full scan experiment](../evidence/development/word-blocks.md) for the screening change, repeated small-command trials, raw samples and interpretation limits. To repeat the terminal memory exercise, see [repeated reads](RUNTIME.md#repeated-large-reads-on-linux).
