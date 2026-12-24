@@ -1,0 +1,32 @@
+Profile  windows-arm64  compatibility only
+Executable SHA-256  1832fe4b80bcb41a33e74f4b8f134b29ce2427a16f3a28a5dc8e0e731febab84
+Carrier  sha256:00f192b3578f4c3ec076089055f90ce7e465bda971d3894bb6dc12a63ee38d02
+
+Linux 6.12.123-0-virt aarch64
+ARM64 Wine preloader installed
+wine-10.0 (Debian 10.0~repack-6)
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: failed to open L"C:\\windows\\syswow64\\rundll32.exe": c0000135
+bh 5.0.0-alpha.5
+Bolt 5.0.0-alpha.5   ·   windows-aarch64
+  Codex CLI     not found
+  ChatGPT       not probed
+  Session       JSON Lines · local MCP stdio
+  Source        private edits and inspection
+  Text checks   available
+  Linux guest   unsupported host profile
+  Profile       linux-amd64/qemu-checkpoint/1
+  API keys      disabled
+  Host apply    disabled
+  No inference or project code ran.
+Investigation and versioned citation passed
+Grouped 128 KiB read and two citations passed
+Two private revisions and three checks passed
+Private continuation under fresh grants and checks passed
+Review, export, independent check and preserved working bytes passed
+Denied traversal and stale directory checks passed
+BOLT-PORTABLE-PASS

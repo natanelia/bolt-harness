@@ -1,0 +1,17 @@
+Completed 10/100 pairs
+Trial 16 had an abnormal child exit [{'name': 'bh', 'exit': -9}]
+Completed 20/100 pairs
+Completed 30/100 pairs
+Completed 40/100 pairs
+Completed 50/100 pairs
+Trial 60 had an abnormal child exit [{'name': 'bh', 'exit': -9}]
+Completed 60/100 pairs
+Completed 70/100 pairs
+Completed 80/100 pairs
+Completed 90/100 pairs
+Completed 100/100 pairs
+reads  Bolt MCP   p50 12.316 ms   p95 23.554 ms
+reads  Codex FS   p50 7.966 ms   p95 14.800 ms
+large  Bolt MCP   p50 11.570 ms   p95 24.082 ms
+large  Codex FS   p50 4.530 ms   p95 10.708 ms
+Measurements complete with child exit incidents. See abnormal_exit_trials in the final record.

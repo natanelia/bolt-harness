@@ -1,4 +1,6 @@
-# Bolt and Codex file performance
+# Historical file experiments on alpha.4
+
+For alpha.5 use [the current file tools and benchmark](FILE_TOOLS.md). The pilot changes described below have already been incorporated into this version. The archived patches and their compile instructions refer to the alpha.4 inputs only.
 
 [Results and raw samples](../evidence/optimization/SEARCH.md) · [Controller and VM timings](OPTIMIZATION.md)
 

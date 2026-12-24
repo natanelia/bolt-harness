@@ -1,10 +1,12 @@
 # Bolt
 
-**An agentic coding harness for Codex** · Rust CLI · `bh` · 5.0.0-alpha.4
+**An agentic coding harness for Codex** · Rust CLI · `bh` · 5.0.0-alpha.5
 
 Give Bolt a task, a set of files and a way to check the result. Codex inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
 
-The [performance preview](docs/OPTIMIZATION.md) shares unchanged source between private edits. [Paired measurements](evidence/optimization/RESULTS.md) cover the controller, the local Codex connection and project tests. On Linux x86-64 its optional offline runner starts each check from a clean boot checkpoint. Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code.
+An attached Codex conversation can now [cite a single search hit or read a group of files](docs/FILE_TOOLS.md) in one request. The [Linux measurements](evidence/alpha5/RESULTS.md) separate Bolt’s direct tool latency, the time to finish a fresh investigation and what changes when the Codex client calls Bolt over MCP. On Linux, run `./compare.sh` from a binary package for the short, local comparison.
+
+Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code. With the checkpoint profile, each Linux x86-64 project check starts in a fresh guest restored from an input-free checkpoint.
 
 ## Start with your Codex conversation
 
@@ -95,8 +97,9 @@ Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a 
 - [Codex connection and account boundaries](docs/CODEX.md)
 - [Acceptance criteria, revisions and exit codes](docs/CONTRACTS.md)
 - [Guest installation, isolation and recovery](docs/RUNNER.md)
-- [File search and large reads against the Codex client](evidence/optimization/SEARCH.md)
-- [Quick Codex benchmark and optional read-only pilot](docs/SEARCH.md)
+- [File search and large reads against the Codex client](evidence/alpha5/RESULTS.md)
+- [Grouped reads, citations and the quick Codex benchmark](docs/FILE_TOOLS.md)
+- [LLVM IR, function indexes and verification](docs/LLVM.md)
 - [Source builds and validation](docs/BUILD.md)
 - [TLA+ models checked with tla-ts and TLC](formal/README.md)
 - [Recorded sessions, release checks and limitations](evidence/README.md)

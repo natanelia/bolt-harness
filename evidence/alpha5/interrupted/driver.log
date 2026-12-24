@@ -1,0 +1,11 @@
+Completed 10/100 pairs
+Completed 20/100 pairs
+Completed 30/100 pairs
+Traceback (most recent call last):
+  File "scripts/measure_attached.py", line 119, in <module>
+    main()
+  File "scripts/measure_attached.py", line 103, in main
+    require(os.waitstatus_to_exitcode(status)==0,"Local helper failed")
+  File "scripts/measure_cli.py", line 17, in require
+    raise ValueError(message)
+ValueError: Local helper failed

@@ -16,11 +16,21 @@ TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
 COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
-            "Citation": (1600, 1200, 6)}
+            "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "GroupRead": {
+        "expose_outside_ask": ('Allowed(a) == a.mode = "attached"', 'Allowed(a) == TRUE', "Authorized"),
+        "omit_second_grant": ('Whole(a) == a.files = "both"', 'Whole(a) == a.files # "firstDenied"', "Authorized"),
+        "ignore_escaping": ('Fits(a) == a.bytes = "fits"', 'Fits(a) == a.bytes # "rawOver"', "Authorized"),
+        "only_one_handle": ('!.handles = 2', '!.handles = 1', "AllOrNone"),
+        "borrow_control": ('a.posted - a.flushed < 2', 'a.posted - a.flushed < 3', "ControlReserve"),
+        "prompt_before_flush": ('Drained(a) == a.flushed = 3', 'Drained(a) == TRUE', "Complete"),
+        "ignore_unread_input": ('Current(a) == a.change = "none"', 'Current(a) == a.change # "first"', "CurrentAnswer"),
+        "lose_complete_read": ('!.answered = Current(g)', '!.answered = FALSE', "NoSilentLoss"),
+    },
     "Citation": {
         "skip_explicit_request": ('Allowed(a) == a.mode = "requested"', 'Allowed(a) == TRUE', "Explicit"),
         "omit_line_limit": ('Fits(s) == s # "long"', 'Fits(s) == TRUE', "Exact"),
@@ -79,6 +89,12 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "GroupRead": {
+        "CompleteGroup": r'g.pc = "done" /\ g.answered /\ g.flushed = 3',
+        "DeniedTail": r'g.pc = "done" /\ g.files = "secondDenied" /\ g.posted = 0 /\ g.handles = 0',
+        "LostWriter": r'g.pc = "done" /\ g.posted = 3 /\ g.flushed = 1 /\ g.stopped /\ ~g.prompt',
+        "StaleNeighbor": r'g.pc = "done" /\ g.prompt /\ g.change = "unread" /\ ~g.answered',
+    },
     "Citation": {
         "OneLine": r'c.pc = "done" /\ c.delivered = 2',
         "Overlapping": r'c.pc = "wait" /\ c.mode = "requested" /\ c.one = "overlap" /\ c.count = 1 /\ c.disclosed = 0',

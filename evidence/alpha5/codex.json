@@ -1,0 +1,32 @@
+{
+  "binary_sha256": "8be23a79635ff689fdffa904bf3ee9973038ea3723912d8f130a582e165ecf18",
+  "case_count": 3,
+  "checker": "9fe8eccb7e7070984fcb35fcaf06137a0bde39d36c8aab388097f4afb59e85da",
+  "checkout_changed": false,
+  "checks": 3,
+  "codex": "codex-cli 0.172.0-alpha.2",
+  "credentials_supplied": false,
+  "decisions": 3,
+  "edits": 2,
+  "first_failure": [
+    "unit"
+  ],
+  "inference_requested": false,
+  "provider": "session",
+  "schema": "bolt.codex-client/1",
+  "sequence": [
+    "bolt_start",
+    "bolt_inspect",
+    "bolt_change",
+    "bolt_change"
+  ],
+  "task_status": "verified",
+  "tools": [
+    "bolt_change",
+    "bolt_discover",
+    "bolt_finish",
+    "bolt_inspect",
+    "bolt_run",
+    "bolt_start"
+  ]
+}

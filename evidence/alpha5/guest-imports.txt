@@ -1,0 +1,13 @@
+    Finished `test` profile [unoptimized] target(s) in 0.50s
+     Running unittests src/main.rs (target/debug/build/bolt-harness/3c27fb4829473ab1/out/bh-3c27fb4829473ab1)
+
+running 1 test
+Starting py • 074c093d3a2a3555839c8a735ee0520d
+py • two exact observations • Some(14775628) μs
+Starting js • 7b59b2c5a44af6f19679c39ddf7a4275
+js • two exact observations • Some(12651007) μs
+Starting ts • 9bbb3ae97f2b940b1233add15dafc9bb
+ts • two exact observations • Some(13902451) μs
+test guest::profile::multi_file_profiles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 58.42s

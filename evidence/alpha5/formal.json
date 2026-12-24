@@ -1,0 +1,752 @@
+{
+  "tla-ts": {
+    "models": {
+      "BoltAgent": {
+        "config": "6ac44e1d6484676edae99cfc8cad5591a28eaddcae6c74b4500a943a510d4c04",
+        "counterexamples": {
+          "accept_old_check": {
+            "steps": 5,
+            "violated": "NoFalseGreen"
+          },
+          "accept_uncited_answer": {
+            "steps": 7,
+            "violated": "Cited"
+          },
+          "call_before_baseline": {
+            "steps": 4,
+            "violated": "BaselineFirst"
+          },
+          "call_without_intent": {
+            "steps": 2,
+            "violated": "IntentFirst"
+          },
+          "continue_after_success": {
+            "steps": 11,
+            "violated": "FirstRetained"
+          },
+          "drop_unresolved": {
+            "steps": 4,
+            "violated": "UncertainStops"
+          },
+          "edit_read_only": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "edit_without_inspection": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "extra_call": {
+            "steps": 23,
+            "violated": "WithinBudget"
+          },
+          "forget_failed_candidate": {
+            "steps": 5,
+            "violated": "RequiredFailure"
+          },
+          "ignore_cancel": {
+            "steps": 3,
+            "violated": "NothingAfterStop"
+          },
+          "stale_delivery": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "trust_finish": {
+            "steps": 17,
+            "violated": "NoFalseGreen"
+          }
+        },
+        "depth": 27,
+        "generated": 8069,
+        "model": "66c9c11098b885c5abc2d81da2d049b1f334e978cf3f66eaec3daf342ea4a8d7",
+        "states": 5616,
+        "witnesses": {
+          "AmbiguousCharge": {
+            "steps": 6,
+            "violated": "UnreachableAmbiguousCharge"
+          },
+          "Cancelled": {
+            "steps": 5,
+            "violated": "UnreachableCancelled"
+          },
+          "CertifiedExternal": {
+            "steps": 5,
+            "violated": "UnreachableCertifiedExternal"
+          },
+          "DeniedAfterPrepare": {
+            "steps": 5,
+            "violated": "UnreachableDeniedAfterPrepare"
+          },
+          "DirectCorrection": {
+            "steps": 18,
+            "violated": "UnreachableDirectCorrection"
+          },
+          "Repair": {
+            "steps": 18,
+            "violated": "UnreachableRepair"
+          }
+        }
+      },
+      "Citation": {
+        "config": "35af3b1b5b3e72563b20f2cf145ff7eac30db8a6a58c0f46663d09748c8fd912",
+        "counterexamples": {
+          "accept_late_change": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "first_match_wins": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_line_limit": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_overlap_check": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_second_file": {
+            "steps": 4,
+            "violated": "Available"
+          },
+          "skip_explicit_request": {
+            "steps": 4,
+            "violated": "Explicit"
+          }
+        },
+        "depth": 6,
+        "generated": 1600,
+        "model": "3b2c686d63a463c171dea0d2f22d365024383b0c75c975e7982f0a966f0f0ca9",
+        "states": 1200,
+        "witnesses": {
+          "NewPeer": {
+            "steps": 6,
+            "violated": "UnreachableNewPeer"
+          },
+          "OneLine": {
+            "steps": 6,
+            "violated": "UnreachableOneLine"
+          },
+          "Overlapping": {
+            "steps": 4,
+            "violated": "UnreachableOverlapping"
+          }
+        }
+      },
+      "CleanBoot": {
+        "config": "d52d4f75850f03cc1b3bbc775917621129b28c6aa3551e0b2513d21b67293dad",
+        "counterexamples": {
+          "omit_grade": {
+            "steps": 11,
+            "violated": "CompleteEvidence"
+          },
+          "reuse_prior_instance": {
+            "steps": 9,
+            "violated": "FreshGuest"
+          },
+          "skip_final_read": {
+            "steps": 12,
+            "violated": "FreshDelivery"
+          },
+          "trust_metadata": {
+            "steps": 6,
+            "violated": "FreshAuthority"
+          },
+          "trust_unpinned_state": {
+            "steps": 5,
+            "violated": "NoContamination"
+          },
+          "unchecked_frame": {
+            "steps": 5,
+            "violated": "FullInput"
+          }
+        },
+        "depth": 12,
+        "generated": 408,
+        "model": "95e63fb82a72e4963f863ea2f72b31f538a6107c714e96f9d743b660625c1354",
+        "states": 227,
+        "witnesses": {
+          "LateChange": {
+            "steps": 12,
+            "violated": "UnreachableLateChange"
+          },
+          "TwoPristineChecks": {
+            "steps": 11,
+            "violated": "UnreachableTwoPristineChecks"
+          },
+          "Unseeded": {
+            "steps": 5,
+            "violated": "UnreachableUnseeded"
+          }
+        }
+      },
+      "Flush": {
+        "config": "fc1b768527736d3383faacf3934c6bca6248ff33f94e2e19570a346a1da7e573",
+        "counterexamples": {
+          "announce_before_sync": {
+            "steps": 7,
+            "violated": "DurableReceipt"
+          },
+          "coalesce_failure": {
+            "steps": 2,
+            "violated": "Protected"
+          },
+          "dispatch_before_sync": {
+            "steps": 4,
+            "violated": "DispatchAfterSync"
+          },
+          "ignore_journal_hole": {
+            "steps": 7,
+            "violated": "Intact"
+          }
+        },
+        "depth": 10,
+        "generated": 285,
+        "model": "1b7f4f5d5d98e7b5c126d22347801d6ed0f6dd9781d15609fd5ac6e9b4a1ab12",
+        "states": 156,
+        "witnesses": {
+          "Deferred": {
+            "steps": 3,
+            "violated": "UnreachableDeferred"
+          },
+          "LostCheck": {
+            "steps": 3,
+            "violated": "UnreachableLostCheck"
+          },
+          "Published": {
+            "steps": 9,
+            "violated": "UnreachablePublished"
+          }
+        }
+      },
+      "GroupRead": {
+        "config": "a840b884f34c32e208c9a02c4e06ef5eb49994f8ab83ab593de4a3a783c9aa1f",
+        "counterexamples": {
+          "borrow_control": {
+            "steps": 5,
+            "violated": "ControlReserve"
+          },
+          "expose_outside_ask": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "ignore_escaping": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "ignore_unread_input": {
+            "steps": 11,
+            "violated": "CurrentAnswer"
+          },
+          "lose_complete_read": {
+            "steps": 11,
+            "violated": "NoSilentLoss"
+          },
+          "omit_second_grant": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "only_one_handle": {
+            "steps": 2,
+            "violated": "AllOrNone"
+          },
+          "prompt_before_flush": {
+            "steps": 7,
+            "violated": "Complete"
+          }
+        },
+        "depth": 11,
+        "generated": 178,
+        "model": "a6a0b76cd3730c75581a9db2fb8f5662d32c8583ec96cdf5de28d69b9c43ff1d",
+        "states": 118,
+        "witnesses": {
+          "CompleteGroup": {
+            "steps": 11,
+            "violated": "UnreachableCompleteGroup"
+          },
+          "DeniedTail": {
+            "steps": 2,
+            "violated": "UnreachableDeniedTail"
+          },
+          "LostWriter": {
+            "steps": 7,
+            "violated": "UnreachableLostWriter"
+          },
+          "StaleNeighbor": {
+            "steps": 11,
+            "violated": "UnreachableStaleNeighbor"
+          }
+        }
+      },
+      "PrivateFork": {
+        "config": "e36c05cc641d1f2302a9e137f746550ccdab8271019a9ac33c2a26480f57be7e",
+        "counterexamples": {
+          "carry_evidence": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "different_scope": {
+            "steps": 3,
+            "violated": "Selected"
+          },
+          "ignore_pending": {
+            "steps": 2,
+            "violated": "PendingBlocks"
+          },
+          "missing_baseline": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "old_handle": {
+            "steps": 7,
+            "violated": "FreshEdit"
+          },
+          "promote_flake": {
+            "steps": 6,
+            "violated": "NoRetryToGreen"
+          },
+          "restore_for_free": {
+            "steps": 4,
+            "violated": "Charged"
+          },
+          "revoked_delivery": {
+            "steps": 8,
+            "violated": "FreshResult"
+          }
+        },
+        "depth": 10,
+        "generated": 478,
+        "model": "48540587876d966e5d5132e2de9066bf29ad13ebfb5ed3e50640b4c25d0c4e2d",
+        "states": 322,
+        "witnesses": {
+          "DraftChecked": {
+            "steps": 7,
+            "violated": "UnreachableDraftChecked"
+          },
+          "FlakeBlocked": {
+            "steps": 7,
+            "violated": "UnreachableFlakeBlocked"
+          },
+          "RepairedChild": {
+            "steps": 10,
+            "violated": "UnreachableRepairedChild"
+          }
+        }
+      }
+    },
+    "replay": {
+      "depth": 26,
+      "duplicate_baseline": {
+        "steps": 2,
+        "violated": "ValidStep"
+      },
+      "false_verdict": {
+        "steps": 13,
+        "violated": "MatchesRun"
+      },
+      "files": [
+        "first-session/session-ask-1.jsonl",
+        "first-session/session-fix-1.jsonl",
+        "first-session/recheck.jsonl",
+        "mcp-session/responses.jsonl",
+        "test-files/py.jsonl",
+        "test-files/js.jsonl",
+        "test-files/ts.jsonl",
+        "release/web-session.jsonl",
+        "release/web-recheck.jsonl",
+        "release/harness-ask.jsonl",
+        "release/python-fix.jsonl",
+        "release/python-recheck.jsonl",
+        "release/js-check.jsonl",
+        "release/ts-check.jsonl",
+        "optimization/harness-ask.jsonl",
+        "optimization/syncs/control.jsonl",
+        "optimization/syncs/candidate.jsonl",
+        "optimization/lanes/agent.jsonl",
+        "optimization/lanes/checks/scripted.jsonl",
+        "optimization/lanes/checks/correct.jsonl"
+      ],
+      "generated": 271,
+      "projection": "2a1d7675f975a9496e9a0e62635e2146b8af5f6ac01e023bde7cfebbe13c38b1",
+      "states": 234
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "BoltAgent": {
+        "config": "6ac44e1d6484676edae99cfc8cad5591a28eaddcae6c74b4500a943a510d4c04",
+        "counterexamples": {
+          "accept_old_check": {
+            "steps": 5,
+            "violated": "NoFalseGreen"
+          },
+          "accept_uncited_answer": {
+            "steps": 7,
+            "violated": "Cited"
+          },
+          "call_before_baseline": {
+            "steps": 4,
+            "violated": "BaselineFirst"
+          },
+          "call_without_intent": {
+            "steps": 2,
+            "violated": "IntentFirst"
+          },
+          "continue_after_success": {
+            "steps": 11,
+            "violated": "FirstRetained"
+          },
+          "drop_unresolved": {
+            "steps": 4,
+            "violated": "UncertainStops"
+          },
+          "edit_read_only": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "edit_without_inspection": {
+            "steps": 6,
+            "violated": "Authorized"
+          },
+          "extra_call": {
+            "steps": 23,
+            "violated": "WithinBudget"
+          },
+          "forget_failed_candidate": {
+            "steps": 5,
+            "violated": "RequiredFailure"
+          },
+          "ignore_cancel": {
+            "steps": 3,
+            "violated": "NothingAfterStop"
+          },
+          "stale_delivery": {
+            "steps": 6,
+            "violated": "Current"
+          },
+          "trust_finish": {
+            "steps": 17,
+            "violated": "NoFalseGreen"
+          }
+        },
+        "depth": 27,
+        "generated": 8069,
+        "model": "66c9c11098b885c5abc2d81da2d049b1f334e978cf3f66eaec3daf342ea4a8d7",
+        "states": 5616,
+        "witnesses": {
+          "AmbiguousCharge": {
+            "steps": 6,
+            "violated": "UnreachableAmbiguousCharge"
+          },
+          "Cancelled": {
+            "steps": 5,
+            "violated": "UnreachableCancelled"
+          },
+          "CertifiedExternal": {
+            "steps": 5,
+            "violated": "UnreachableCertifiedExternal"
+          },
+          "DeniedAfterPrepare": {
+            "steps": 5,
+            "violated": "UnreachableDeniedAfterPrepare"
+          },
+          "DirectCorrection": {
+            "steps": 18,
+            "violated": "UnreachableDirectCorrection"
+          },
+          "Repair": {
+            "steps": 18,
+            "violated": "UnreachableRepair"
+          }
+        }
+      },
+      "Citation": {
+        "config": "35af3b1b5b3e72563b20f2cf145ff7eac30db8a6a58c0f46663d09748c8fd912",
+        "counterexamples": {
+          "accept_late_change": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "first_match_wins": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_line_limit": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_overlap_check": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "omit_second_file": {
+            "steps": 4,
+            "violated": "Available"
+          },
+          "skip_explicit_request": {
+            "steps": 4,
+            "violated": "Explicit"
+          }
+        },
+        "depth": 6,
+        "generated": 1600,
+        "model": "3b2c686d63a463c171dea0d2f22d365024383b0c75c975e7982f0a966f0f0ca9",
+        "states": 1200,
+        "witnesses": {
+          "NewPeer": {
+            "steps": 6,
+            "violated": "UnreachableNewPeer"
+          },
+          "OneLine": {
+            "steps": 6,
+            "violated": "UnreachableOneLine"
+          },
+          "Overlapping": {
+            "steps": 4,
+            "violated": "UnreachableOverlapping"
+          }
+        }
+      },
+      "CleanBoot": {
+        "config": "d52d4f75850f03cc1b3bbc775917621129b28c6aa3551e0b2513d21b67293dad",
+        "counterexamples": {
+          "omit_grade": {
+            "steps": 11,
+            "violated": "CompleteEvidence"
+          },
+          "reuse_prior_instance": {
+            "steps": 9,
+            "violated": "FreshGuest"
+          },
+          "skip_final_read": {
+            "steps": 12,
+            "violated": "FreshDelivery"
+          },
+          "trust_metadata": {
+            "steps": 6,
+            "violated": "FreshAuthority"
+          },
+          "trust_unpinned_state": {
+            "steps": 5,
+            "violated": "NoContamination"
+          },
+          "unchecked_frame": {
+            "steps": 5,
+            "violated": "FullInput"
+          }
+        },
+        "depth": 12,
+        "generated": 408,
+        "model": "95e63fb82a72e4963f863ea2f72b31f538a6107c714e96f9d743b660625c1354",
+        "states": 227,
+        "witnesses": {
+          "LateChange": {
+            "steps": 12,
+            "violated": "UnreachableLateChange"
+          },
+          "TwoPristineChecks": {
+            "steps": 11,
+            "violated": "UnreachableTwoPristineChecks"
+          },
+          "Unseeded": {
+            "steps": 5,
+            "violated": "UnreachableUnseeded"
+          }
+        }
+      },
+      "Flush": {
+        "config": "fc1b768527736d3383faacf3934c6bca6248ff33f94e2e19570a346a1da7e573",
+        "counterexamples": {
+          "announce_before_sync": {
+            "steps": 7,
+            "violated": "DurableReceipt"
+          },
+          "coalesce_failure": {
+            "steps": 2,
+            "violated": "Protected"
+          },
+          "dispatch_before_sync": {
+            "steps": 4,
+            "violated": "DispatchAfterSync"
+          },
+          "ignore_journal_hole": {
+            "steps": 7,
+            "violated": "Intact"
+          }
+        },
+        "depth": 10,
+        "generated": 285,
+        "model": "1b7f4f5d5d98e7b5c126d22347801d6ed0f6dd9781d15609fd5ac6e9b4a1ab12",
+        "states": 156,
+        "witnesses": {
+          "Deferred": {
+            "steps": 3,
+            "violated": "UnreachableDeferred"
+          },
+          "LostCheck": {
+            "steps": 3,
+            "violated": "UnreachableLostCheck"
+          },
+          "Published": {
+            "steps": 9,
+            "violated": "UnreachablePublished"
+          }
+        }
+      },
+      "GroupRead": {
+        "config": "a840b884f34c32e208c9a02c4e06ef5eb49994f8ab83ab593de4a3a783c9aa1f",
+        "counterexamples": {
+          "borrow_control": {
+            "steps": 5,
+            "violated": "ControlReserve"
+          },
+          "expose_outside_ask": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "ignore_escaping": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "ignore_unread_input": {
+            "steps": 11,
+            "violated": "CurrentAnswer"
+          },
+          "lose_complete_read": {
+            "steps": 11,
+            "violated": "NoSilentLoss"
+          },
+          "omit_second_grant": {
+            "steps": 2,
+            "violated": "Authorized"
+          },
+          "only_one_handle": {
+            "steps": 2,
+            "violated": "AllOrNone"
+          },
+          "prompt_before_flush": {
+            "steps": 7,
+            "violated": "Complete"
+          }
+        },
+        "depth": 11,
+        "generated": 178,
+        "model": "a6a0b76cd3730c75581a9db2fb8f5662d32c8583ec96cdf5de28d69b9c43ff1d",
+        "states": 118,
+        "witnesses": {
+          "CompleteGroup": {
+            "steps": 11,
+            "violated": "UnreachableCompleteGroup"
+          },
+          "DeniedTail": {
+            "steps": 2,
+            "violated": "UnreachableDeniedTail"
+          },
+          "LostWriter": {
+            "steps": 7,
+            "violated": "UnreachableLostWriter"
+          },
+          "StaleNeighbor": {
+            "steps": 11,
+            "violated": "UnreachableStaleNeighbor"
+          }
+        }
+      },
+      "PrivateFork": {
+        "config": "e36c05cc641d1f2302a9e137f746550ccdab8271019a9ac33c2a26480f57be7e",
+        "counterexamples": {
+          "carry_evidence": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "different_scope": {
+            "steps": 3,
+            "violated": "Selected"
+          },
+          "ignore_pending": {
+            "steps": 2,
+            "violated": "PendingBlocks"
+          },
+          "missing_baseline": {
+            "steps": 4,
+            "violated": "NewBasis"
+          },
+          "old_handle": {
+            "steps": 7,
+            "violated": "FreshEdit"
+          },
+          "promote_flake": {
+            "steps": 6,
+            "violated": "NoRetryToGreen"
+          },
+          "restore_for_free": {
+            "steps": 4,
+            "violated": "Charged"
+          },
+          "revoked_delivery": {
+            "steps": 8,
+            "violated": "FreshResult"
+          }
+        },
+        "depth": 10,
+        "generated": 478,
+        "model": "48540587876d966e5d5132e2de9066bf29ad13ebfb5ed3e50640b4c25d0c4e2d",
+        "states": 322,
+        "witnesses": {
+          "DraftChecked": {
+            "steps": 7,
+            "violated": "UnreachableDraftChecked"
+          },
+          "FlakeBlocked": {
+            "steps": 7,
+            "violated": "UnreachableFlakeBlocked"
+          },
+          "RepairedChild": {
+            "steps": 10,
+            "violated": "UnreachableRepairedChild"
+          }
+        }
+      }
+    },
+    "replay": {
+      "depth": 26,
+      "duplicate_baseline": {
+        "steps": 2,
+        "violated": "ValidStep"
+      },
+      "false_verdict": {
+        "steps": 13,
+        "violated": "MatchesRun"
+      },
+      "files": [
+        "first-session/session-ask-1.jsonl",
+        "first-session/session-fix-1.jsonl",
+        "first-session/recheck.jsonl",
+        "mcp-session/responses.jsonl",
+        "test-files/py.jsonl",
+        "test-files/js.jsonl",
+        "test-files/ts.jsonl",
+        "release/web-session.jsonl",
+        "release/web-recheck.jsonl",
+        "release/harness-ask.jsonl",
+        "release/python-fix.jsonl",
+        "release/python-recheck.jsonl",
+        "release/js-check.jsonl",
+        "release/ts-check.jsonl",
+        "optimization/harness-ask.jsonl",
+        "optimization/syncs/control.jsonl",
+        "optimization/syncs/candidate.jsonl",
+        "optimization/lanes/agent.jsonl",
+        "optimization/lanes/checks/scripted.jsonl",
+        "optimization/lanes/checks/correct.jsonl"
+      ],
+      "generated": 271,
+      "projection": "2a1d7675f975a9496e9a0e62635e2146b8af5f6ac01e023bde7cfebbe13c38b1",
+      "states": 234
+    },
+    "version": "1.8.0"
+  }
+}

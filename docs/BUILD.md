@@ -11,7 +11,7 @@ cargo build --release --locked --offline
 python3 scripts/check_host.py ./target/release/bh
 ```
 
-The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.4 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [performance report](OPTIMIZATION.md) covers the preview build.
+The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.5 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [measurements](../evidence/alpha5/RESULTS.md) cover the preview build. See [LLVM IR](LLVM.md) to emit, index and verify the compiler output.
 
 For a Windows PowerShell session with an installed Rust toolchain and C++ build tools, use the native executable name.
 
@@ -37,7 +37,9 @@ cargo test --locked --offline --features checkpoint
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
 
-The [paired trial audit](../scripts/check_performance.py) and its negative controls use only the bundled evidence. Run `python3 scripts/check_performance.py` and `python3 scripts/test_performance.py`. The second command damages copies in memory to check whether the audit rejects lost trials, stale identities, skipped cases and misreported timings.
+To validate the current file benchmark and release records, run `python3 scripts/check_alpha5.py`. Run `python3 -m unittest discover -s scripts` for the corresponding negative controls and earlier regression tests. These commands work without a model or a guest.
+
+The historical [paired trial audit](../scripts/check_performance.py) and its negative controls use only the bundled evidence. Run `python3 scripts/check_performance.py` and `python3 scripts/test_performance.py`. The second command damages copies in memory to check whether the audit rejects lost trials, stale identities, skipped cases and misreported timings.
 
 The recorded Rust suite ran on Linux. The provider integration tests substitute a local CLI peer. They cover quota provenance, refusal, interrupted responses, unexpected tools, sign-in revocation and ambiguous completion. No subscription credentials are used for those tests. The [formal checks](../formal/README.md) use `tla-ts` with an optional second run on TLC.
 
@@ -68,7 +70,7 @@ python3 scripts/check_lanes.py ./target/release/bh --out lanes
 
 ### Measure a local turn
 
-For a short read-only comparison with the official Codex app-server, see [Quick local check](SEARCH.md). The default is three measured cycles with one shared, disposable file client. It starts no guest or inference. Use the separate text-repair driver below for the larger trial.
+For a short read-only comparison with the official Codex app-server, see [the quick comparison](FILE_TOOLS.md). The default is three measured cycles with one shared, disposable file client. It starts no guest or inference. Use the separate text-repair driver below for the larger trial.
 
 ```sh
 python3 scripts/measure_cli.py ./target/release/bh --pairs 100 --out cli-runs.jsonl
@@ -108,7 +110,7 @@ cargo fetch --locked
 python3 scripts/build_matrix.py --out /absolute/new-capture
 ```
 
-For the preview, add `--checkpoint` to both `build_matrix.py` and `package.py`. A new preview capture needs its own directory. Store the reviewed preview reports under `evidence/optimization/platforms/`. The archive names include `-preview`.
+For the preview, add `--checkpoint` to both `build_matrix.py` and `package.py`. A new preview capture needs its own directory. Store the reviewed preview reports under `evidence/alpha5/platforms/`. Add `--llvm-ir` to `build_matrix.py` for [verified LLVM output](LLVM.md). The archive names include `-preview`.
 
 The process reads tracked build inputs directly from the named Git revision into a fresh directory, clears any guest image override and runs Cargo offline. Keep `build.rs` with Cargo.toml and the lockfile. It binds the trusted source bytes at compile time. When adding a controller source file, include its name in the sorted list. The packager independently enumerates the tracked source set and checks that all binaries contain its identity. Select one lane with `--target linux-x86_64`, for example. The platform metadata check parses Linux ELF headers, Windows PE imports and macOS Mach-O slices, load commands and ARM64 ad-hoc page digests. The universal archive combines both unmodified macOS slices on 16 KiB boundaries.
 

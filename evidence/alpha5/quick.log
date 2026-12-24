@@ -1,0 +1,12 @@
+Quick diagnostic · metadata only · no release claim
+Search and return one line
+  bolt          p50   6.176 ms   p95   6.674 ms
+  codex         p50  94.687 ms   p95 257.085 ms
+Nine files (99,000 bytes)
+  bolt          p50   2.532 ms   p95   6.140 ms
+  codex         p50   5.173 ms   p95   6.021 ms
+  codex_serial  p50  14.746 ms   p95  15.128 ms
+One file (128 KiB)
+  bolt          p50   2.628 ms   p95   3.404 ms
+  codex         p50   4.494 ms   p95   9.940 ms
+Completed 3 cycles in 1.69 s. No model or project code ran.

@@ -2,6 +2,16 @@
 
 All example projects and case definitions in this folder are development fixtures. The attached Codex conversation supplied coding decisions through the same local tools exposed to another client. The examples are visible. They are not a blind evaluation, an external code review or evidence of a production success rate.
 
+## Current file tools and compiler output · alpha.5
+
+[Read the results](alpha5/RESULTS.md) alongside the [file protocol](../docs/FILE_TOOLS.md) and [LLVM build guide](../docs/LLVM.md).
+
+- [The file trial](alpha5/files.jsonl) used fresh Bolt controllers and one open official Codex app-server. [Paired client trials](alpha5/attached-pairs.jsonl) used a different process boundary. Each pair called both MCP and native file tools inside the same new client. The [Codex correction](alpha5/codex.json) checks a failed patch followed by a successful one.
+- [Platform records](alpha5/platforms/builds.jsonl) and [LLVM manifests](alpha5/ir/) identify six Rust targets. Native Linux ran the CLI, the [stale-link checks](alpha5/lanes/) and [project imports](alpha5/guest-imports.txt). Other runtime reports cover compatibility under emulation or Wine. The Mac builds have structural checks only.
+- [Default tests](alpha5/test-default.txt) and [checkpoint tests](alpha5/test-checkpoint.txt) include 83 passes per configuration. The extra guest test was invoked separately. The [first interrupted guest creation](alpha5/guest-interrupted.txt) is retained separately from the fresh fixture run.
+- [TLA+ results](alpha5/formal.json) cover six bounded designs and twenty recorded replays with both tla-ts and TLC. The group model checks selection, byte allowances, progress, source validity and completion.
+- Run `python3 scripts/check_alpha5.py` for a consistency audit. This verifies recorded manifests, not the contents of a separate download. The [IR packager](../scripts/package_ir.py) checks actual module digests. To run the negative controls use `python3 -m unittest discover -s scripts`.
+
 ## Performance preview · alpha.4
 
 Read the [measurements](optimization/RESULTS.md) alongside the [methods and limitations](../docs/OPTIMIZATION.md). Separate [pilot records](optimization/pilot/) show the intermediate changes and unsuccessful attempts. The [preview platform records](optimization/platforms/builds.jsonl) are for the compiled inputs in revision `38e38eb2bb5ca0f1533c2595ea1add780e27e1a2`.

@@ -1,0 +1,19 @@
+    Finished `test` profile [unoptimized] target(s) in 0.13s
+     Running unittests src/main.rs (target/debug/build/bolt-harness/3c27fb4829473ab1/out/bh-3c27fb4829473ab1)
+
+running 1 test
+Starting py • f48d33dbc3f54380786a683d8ef7a5fd
+
+thread 'guest::profile::multi_file_profiles' (558836) panicked at src/guest.rs:885:71:
+called `Result::unwrap()` on an `Err` value: Problem { status: Unresolved, reason: "Guest creation was not acknowledged. The task must be reconciled." }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test guest::profile::multi_file_profiles ... FAILED
+
+failures:
+
+failures:
+    guest::profile::multi_file_profiles
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 6.60s
+
+error: test failed, to rerun pass `--bin bh`

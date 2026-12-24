@@ -1,0 +1,26 @@
+search 25/100
+search 50/100
+search 75/100
+search 100/100
+Search and return one line
+  bolt          p50   3.805 ms   p95   6.646 ms
+  codex         p50  60.586 ms   p95  90.673 ms
+  previous      p50   8.025 ms   p95  18.091 ms
+reads 25/100
+reads 50/100
+reads 75/100
+reads 100/100
+Nine files (99,000 bytes)
+  bolt          p50   1.800 ms   p95   4.825 ms
+  codex         p50   4.166 ms   p95   8.285 ms
+  codex_serial  p50  11.321 ms   p95  18.740 ms
+  previous      p50  14.900 ms   p95  24.982 ms
+large 25/100
+large 50/100
+large 75/100
+large 100/100
+One file (128 KiB)
+  bolt          p50   2.290 ms   p95   5.813 ms
+  codex         p50   4.037 ms   p95   9.114 ms
+  previous      p50  16.828 ms   p95  25.328 ms
+Completed 100 cycles in 36.21 s. No model or project code ran.

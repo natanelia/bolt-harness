@@ -56,11 +56,13 @@ The grant is scoped to one task per server connection. Start a new connection to
 | Tool | What it can do |
 | --- | --- |
 | `bolt_start` | Begin a single `ask` or `fix` with a goal. The launch command has already fixed the project, paths, limits and checks. |
-| `bolt_inspect` | Return exact lines, a handle or bounded literal matches. |
+| `bolt_inspect` | Return exact lines, a handle or bounded literal matches. An attached `ask` can request a short, unique matching line or grouped full-file reads. |
 | `bolt_change` | Validate a batch, seal a private revision and run its required checks. |
 | `bolt_run` | Read the current registered evidence using `name = required`. |
 | `bolt_discover` | Show workspace, checks or tool schema. |
 | `bolt_finish` | Deliver a cited answer or stop with open work. This cannot certify a change. |
+
+[Read-only examples](FILE_TOOLS.md) show how to use `include_line`, verify paged output and cite `files`. A JSON Lines client must wait for the next `decision_required` after the final page. A tool result over MCP delivers the pages together.
 
 MCP stdio supports protocol versions 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25. Each JSON-RPC request fits on one line up to 48 KiB. Use unique IDs and serialize decisions. Each tool response includes a text content item with a JSON object containing events or a rejection. A small diff can arrive inline. Use `bh review` for the full patch. Disconnecting stops the local task.
 
@@ -88,9 +90,10 @@ With a trusted native Codex CLI installed, test tool discovery and a complete lo
 
 ```sh
 python3 scripts/check_codex.py /absolute/path/to/bh
+python3 scripts/check_attached.py /absolute/path/to/bh
 ```
 
-The script runs the official CLI in a temporary profile and uses an ephemeral thread. It sends a scripted inspection and two edits against an isolated synthetic text fixture. The first edit must fail its check and the correction must pass. It does not call `turn/start`, request login or load your normal Codex home. This checks the client and server protocol. It cannot establish subscription access.
+Both scripts run the official CLI in a temporary profile and use an ephemeral thread. The second checks grouped reads, ten citations and the durable review. The first sends a scripted inspection and two edits against an isolated synthetic text fixture. The first edit must fail its check and the correction must pass. It does not call `turn/start`, request login or load your normal Codex home. This checks the client and server protocol. It cannot establish subscription access.
 
 ## Local development evidence
 

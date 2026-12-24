@@ -1,0 +1,111 @@
+{
+  "base": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+  "binary_sha256": "8be23a79635ff689fdffa904bf3ee9973038ea3723912d8f130a582e165ecf18",
+  "checker": "9fe8eccb7e7070984fcb35fcaf06137a0bde39d36c8aab388097f4afb59e85da",
+  "connect_ns": 373172614,
+  "decisions": 3,
+  "measurements": {
+    "large": {
+      "bytes": 131072,
+      "pages": 4,
+      "spans": 1,
+      "wall_ns": 18020178
+    },
+    "reads": {
+      "bytes": 99000,
+      "pages": 3,
+      "spans": 9,
+      "wall_ns": 16732403
+    }
+  },
+  "model_calls": 0,
+  "open_ns": 16605851,
+  "process_ns": 466451729,
+  "references": [
+    {
+      "content": "af9f4315bbf66375b05a287b03dd778060912af76938735dcc9f435dc3fe7052",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input0.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "4a35c86ae6811728caef6464936173b8e82b9f669b62c083161835ad471fbf5d",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input1.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "0b0664095329f24e1863b6bbc6b38781bc229427eb17a902fe7b3d843ef1ec03",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input2.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "97c3dd3900277973fb71fa3763d9a1f3cefaa80f33dc71701d5567e77c1a5be3",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input3.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "4855933518bff499a64578cc2ecd28ca7ca89f7ad53d74485f353ac1064d1599",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input4.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "d1ea6c313052d73c46142cfe3a29393fa67fc4220b1b294f96958e66bcd7ed29",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input5.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "267a1b80db01f3c50cec06240c6af83f8e533f37d825ea642cdd7d9a2d7a069b",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input6.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "12c948d8f61c2594e3c19421aa88385a30d47045d4b6740c053e60e4b41f4c56",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input7.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "5b22cf4576c575498bcfecb9c89a0839d7a86061ef79a30e9ff406dea108be96",
+      "from": 0,
+      "line": 1,
+      "path": "reads/input8.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 11000
+    },
+    {
+      "content": "606333cb8e401be96fc5a5be60dd6a8a6bb6853249d168aa5a9cd7f2d28fb078",
+      "from": 0,
+      "line": 1,
+      "path": "large/large.ts",
+      "revision": "260c99b4536c3438884a455d5f63b9bb1b377ca0a0576ffba550ab1ad8573584",
+      "to": 131072
+    }
+  ],
+  "review": true,
+  "schema": "bolt.attached/1",
+  "status": "answered",
+  "task": "b4f6267c00e0ebe538bf0e3fea25feca",
+  "version": "codex-cli 0.172.0-alpha.2"
+}

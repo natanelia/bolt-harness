@@ -11,7 +11,7 @@ The guest archive is a private Docker image backup. Verify its SHA-256 against t
 ```sh
 socket="/run/user/$(id -u)/docker.sock"
 docker --host="unix://$socket" info --format '{{json .SecurityOptions}}'
-docker --host="unix://$socket" image load -i Bolt-5.0.0-alpha.4-preview-linux-guest.tar.gz
+docker --host="unix://$socket" image load -i Bolt-5.0.0-alpha.5-preview-linux-guest.tar.gz
 bh doctor --live
 ```
 
@@ -19,7 +19,7 @@ Choose the image named by `bh doctor --json`. Image IDs are pinned at build time
 
 | Profile | Image for the supplied builds |
 | --- | --- |
-| `linux-amd64/qemu-checkpoint/1` · alpha.4 preview | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
+| `linux-amd64/qemu-checkpoint/1` · alpha.4 and alpha.5 previews | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
 | `linux-amd64/qemu-project/1` · default Cargo build and earlier release | `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3` |
 
 The preview requires the separate preview guest archive. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `bh doctor --live` checks the engine, image metadata and the reported Codex login locally. It never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
