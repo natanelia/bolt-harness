@@ -139,3 +139,28 @@ Two paired Linux x86-64 runs with a fresh set of 10,000 short journals each comp
 | [Repeat](../evidence/development/history-names-repeat.json) | 33.74 / 42.24 ms | 25.90 / 35.91 ms |
 
 Both arms met the 50 ms p95 target under these conditions. Older samples on this host exceeded that threshold. This result covers a warm synthetic directory on this Linux host. It leaves cold storage, higher load, other operating systems and long-history recovery unqualified.
+
+## Journal replay memory
+
+Review, recovery, revision selection, journal delivery, retention and Bedrock budget recovery share a bounded frame reader. A read pins and locks its file. A writer validates through its existing locked handle. Both paths check the directory entry, file identity, size, metadata and final EOF again. Retention computes the same full removal digest while replaying and checks every byte again under the maintenance lease before removing the task.
+
+The reader starts with at most 16 KiB and grows to fit the largest encoded frame, capped at 768 KiB plus 48 bytes. A 4 MiB journal can pass through the same allocation. This bound covers the input window only. Decoded receipts, the reducer, display, temporary JSON allocations, executable pages and other runtime state have separate costs. A torn last frame cannot establish delivery. An unexpected short read before the recorded EOF is an integrity failure.
+
+### Linux measurements
+
+The following measurements compare release builds of `40e256e` and the sliding window reader with the checkpoint feature. Each pair runs both complete `bh recover` commands in balanced randomized order on the same warm synthetic journal. One fixture is a single cited read. The other is a private, unverified proposal with eight revisions and long quoted context lines. Both journals come from the ordinary attached session path. The test requires equal historical events and rejects a bad CRC, a wrong sequence, a changed previous-frame link and two interrupted deliveries for each program and case.
+
+| Task and sample | Time p50 / p95, whole file | Time p50 / p95, sliding window | Median peak RSS, whole file → window |
+| --- | ---: | ---: | ---: |
+| [Read, CPU 2, 100 pairs](../evidence/development/journal-100.json) | 3.19 / 5.20 ms | 3.42 / 5.10 ms | 4,080 → 4,196 KiB |
+| [Read, CPU 3, 200 pairs](../evidence/development/journal-repeat.json) | 3.13 / 5.08 ms | 2.96 / 4.87 ms | 4,080 → 4,196 KiB |
+| Eight edits, CPU 2, 100 pairs | 27.29 / 50.95 ms | 25.54 / 36.67 ms | 6,760 → 4,716 KiB |
+| Eight edits, CPU 3, 200 pairs | 24.33 / 36.18 ms | 22.79 / 31.61 ms | 6,760 → 4,716 KiB |
+
+The 2.27 MiB journal used 30% less median peak RSS on both runs. The 7.7 KiB journal used 116 KiB more, with inconsistent median latency movement. Peak RSS includes resident executable and runtime pages. The small result cannot be attributed to a particular allocation from this counter. These commands cover historical task recovery on one Linux x86-64 machine. They exclude model time and human review.
+
+```sh
+python3 scripts/bench_journal.py ./bh --control ./bh-40e256e --cpu 2 --cycles 100 --out /tmp/recovery.json
+```
+
+The fixture compiles a small C++23 launcher with `g++`. The launcher times from fork to wait and reads the child's Linux `wait4` counters. Forking from the same small image avoids carrying a large Python driver's pre-exec high-water mark into these samples. The launcher is only used for benchmarking. Bolt has no runtime dependency on it.

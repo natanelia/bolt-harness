@@ -53,7 +53,6 @@ impl Store {
             return Err(Problem::blocked("Use the full task ID."));
         }
         clock.guard()?;
-        let data = crate::source::read_journal(&self.dir, &format!("{id}.bolt"), LIMIT)?;
         let mut watermark = 0u32;
         let mut guard = None;
         let mut rows = Vec::new();
@@ -61,7 +60,7 @@ impl Store {
         let mut outstanding = None;
         let mut next = after;
         let mut lines = String::new();
-        let replay = validate_frames(id, &data, |record| {
+        let replay = self.read_records(id, |record| {
             watermark += 1;
             let kind = match record {
                 Record::Start {

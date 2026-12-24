@@ -1,8 +1,9 @@
 //! Explicit private-state maintenance. Preview is read-only. A single
 //! confirmation covers one task and the current preimages of its artifacts.
 use super::*;
-use crate::{policy::Right, problem::digest, ui::Ui};
-use std::collections::BTreeSet;
+use crate::{policy::Right, ui::Ui};
+use sha2::{Digest, Sha256};
+use std::{collections::BTreeSet, io::Read};
 
 const DAY: u64 = 86_400_000;
 const PAGE: usize = 32;
@@ -53,6 +54,56 @@ pub(super) fn remove(dir: &Dir, name: &str, original: &[u8], limit: usize) -> Re
         .map_err(|e| Problem::io("Cannot remove a private artifact", e))?;
     sync_dir(dir)
 }
+// Same length-prefixed digest as problem::digest("bolt.removal-bytes/1", &[file]).
+// Bind every original byte, including framing and JSON whitespace, while
+// replaying. The private maintenance lock excludes cooperating writers.
+struct Observed<R> {
+    input: R,
+    hash: Sha256,
+}
+impl<R: Read> Read for Observed<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let count = self.input.read(buf)?;
+        self.hash.update(&buf[..count]);
+        Ok(count)
+    }
+}
+fn observe<T>(
+    dir: &Dir,
+    name: &str,
+    consume: impl FnOnce(&mut dyn Read, usize) -> Result<T>,
+) -> Result<(T, String)> {
+    crate::source::with_journal(dir, name, LIMIT, |input, length| {
+        let domain = b"bolt.removal-bytes/1";
+        let hash = Sha256::new()
+            .chain_update((domain.len() as u64).to_le_bytes())
+            .chain_update(domain)
+            .chain_update((length as u64).to_le_bytes());
+        let mut reader = Observed { input, hash };
+        let value = consume(&mut reader, length)?;
+        Ok((value, hex::encode(reader.hash.finalize())))
+    })
+}
+
+fn remove_journal(dir: &Dir, name: &str, expected: &str) -> Result<()> {
+    let (_, actual) = observe(dir, name, |file, len| {
+        let n = std::io::copy(&mut Read::take(file, len as u64), &mut std::io::sink())
+            .map_err(|_| damaged())?;
+        if n != len as u64 {
+            return Err(damaged());
+        }
+        Ok(())
+    })?;
+    if actual != expected {
+        return Err(Problem::recovery(
+            "The journal changed during maintenance. Preview again.",
+        ));
+    }
+    dir.remove_file(name)
+        .map_err(|e| Problem::io("Cannot remove a private artifact", e))?;
+    sync_dir(dir)
+}
+
 fn pin_bytes(r: &Receipt) -> Vec<u8> {
     hash_json("bolt.pin/1", &(&r.task, r.binding(), &r.revision)).into_bytes()
 }
@@ -146,7 +197,7 @@ struct Plan {
     task: String,
     action: Action,
     report: Value,
-    journal: Option<Vec<u8>>,
+    journal: Option<String>,
     review: Option<Vec<u8>>,
     retained: Option<Vec<u8>>,
     summary: Vec<u8>,
@@ -186,8 +237,8 @@ impl Plan {
         {
             remove(dir, &retained, &old, 2048)?;
         }
-        if let Some(body) = self.journal {
-            remove(dir, &format!("{id}.bolt"), &body, LIMIT)?;
+        if let Some(digest) = self.journal {
+            remove_journal(dir, &format!("{id}.bolt"), &digest)?;
         }
         Ok(
             json!({"applied":self.action,"task":id,"external_retention":"unknown","accounting_ledger":"preserved"}),
@@ -223,11 +274,11 @@ impl Store {
         let file = format!("{task}.bolt");
         let retained = bytes(&self.dir, &format!("{task}.retained"), 2048)?;
         let mut hold = hold;
-        let journal = exists(&self.dir, &file)?
-            .then(|| crate::source::read_journal(&self.dir, &file, LIMIT))
-            .transpose()?;
-        let summary = if let Some(data) = journal.as_ref() {
-            let (r, _) = replay(task, data)?;
+        let full = exists(&self.dir, &file)?;
+        let summary = if full {
+            let ((r, _), journal_digest) = observe(&self.dir, &file, |file, length| {
+                validate_frames(task, Frames::new(file, length), |_| {})?.complete()
+            })?;
             r.authority()?;
             if r.pending.is_some() || r.status == Status::Unresolved {
                 hold = Some("unresolved effect");
@@ -247,7 +298,7 @@ impl Store {
                 policy: r.limits.policy_id,
                 decisions: r.usage.decisions,
                 billed_microusd: r.usage.billed_microusd,
-                journal_digest: digest("bolt.removal-bytes/1", &[data]),
+                journal_digest,
             };
             if retained.as_ref().is_some_and(|v| *v != summary.encode()) {
                 return Err(damaged());
@@ -273,7 +324,7 @@ impl Store {
             }
         }
         let review = bytes(&self.dir, &format!("{task}.review"), 2048)?;
-        if journal.is_none() && review.is_some() {
+        if !full && review.is_some() {
             return Err(damaged());
         }
         let now = wall_ms();
@@ -282,7 +333,7 @@ impl Store {
         }
         let action = choose(
             now.saturating_sub(summary.ended_ms),
-            journal.is_some(),
+            full,
             forget,
             hold.is_some(),
         );
@@ -290,26 +341,18 @@ impl Store {
         let confirmation = (action != Action::Keep).then(|| {
             hash_json(
                 "bolt.removal/1",
-                &(
-                    &summary,
-                    action,
-                    &review,
-                    &derived,
-                    &retained,
-                    forget,
-                    journal.is_some(),
-                ),
+                &(&summary, action, &review, &derived, &retained, forget, full),
             )
         });
         let report = json!({"task":task,"action":action,"hold":hold,"confirm":confirmation,
-            "journal":journal.is_some(),"feedback":review.is_some(),"derived_files":derived.len(),"recorded":summary.recorded,
+            "journal":full,"feedback":review.is_some(),"derived_files":derived.len(),"recorded":summary.recorded,
             "evidence_until_ms":summary.ended_ms.saturating_add(7*DAY),"receipt_until_ms":summary.ended_ms.saturating_add(30*DAY)});
         Ok(Plan {
             task: task.into(),
             action,
             derived,
             report,
-            journal,
+            journal: full.then(|| summary.journal_digest.clone()),
             review,
             retained,
             summary: summary.encode(),
@@ -417,6 +460,25 @@ impl Gc {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use crate::problem::digest;
+
+    #[cfg(unix)]
+    #[test]
+    fn removal_requires_the_digest_of_every_original_byte() {
+        let work = tempfile::tempdir().unwrap();
+        let store = Store::open_with(Some(&work.path().join("state")), None, true, true).unwrap();
+        let file = "held.bolt";
+        let body = vec![b'x'; 64 * 1024 + 1];
+        put(&store.dir, file, &body).unwrap();
+        let mut changed = body.clone();
+        changed[32768] = b'y';
+        let key = |bytes: &[u8]| digest("bolt.removal-bytes/1", &[bytes]);
+        assert!(remove_journal(&store.dir, file, &key(&changed)).is_err());
+        assert_eq!(read_checked(&store.dir, file, LIMIT).unwrap(), body);
+        remove_journal(&store.dir, file, &key(&body)).unwrap();
+        assert!(!exists(&store.dir, file).unwrap());
+    }
     #[test]
     #[cfg(unix)]
     fn redaction_preserves_a_minimal_summary_and_can_resume_a_dual_copy() {
@@ -450,7 +512,7 @@ mod tests {
                 action: Action::Redact,
                 derived: vec![],
                 report: json!({"confirm":"test"}),
-                journal: Some(journal),
+                journal: Some(digest("bolt.removal-bytes/1", &[&journal])),
                 review: Some(note),
                 retained: resumed.then(|| summary.clone()),
                 summary,

@@ -27,41 +27,39 @@ impl History {
 
 impl Store {
     pub fn history(&self, task: &str, at: Option<&str>) -> Result<History> {
-        if !valid_hex(task, 32) {
-            return Err(Problem::blocked("Use the full task ID."));
-        }
-        let data = crate::source::read_journal(&self.dir, &format!("{task}.bolt"), LIMIT)?;
         let mut rows = Vec::new();
         let mut patch = None;
         let mut selected = None;
-        let (receipt, _) = replay_with(task, &data, |record| match record {
-            Record::Revision {
-                revision,
-                patch: body,
-            } => {
-                let index = rows.len() as u8 + 1;
-                if at.is_none_or(|v| v == revision || v == format!("r{index}")) {
-                    selected = Some(rows.len());
-                    if at.is_some() {
-                        patch = Some(body.clone());
+        let (receipt, _) = self
+            .read_records(task, |record| match record {
+                Record::Revision {
+                    revision,
+                    patch: body,
+                } => {
+                    let index = rows.len() as u8 + 1;
+                    if at.is_none_or(|v| v == revision || v == format!("r{index}")) {
+                        selected = Some(rows.len());
+                        if at.is_some() {
+                            patch = Some(body.clone());
+                        }
+                    }
+                    rows.push(Revision {
+                        index,
+                        revision: revision.clone(),
+                        bytes: body.len(),
+                        check_digest: None,
+                    });
+                }
+                Record::Check { revision, evidence } => {
+                    if let Some(row) = rows.last_mut()
+                        && *revision == row.revision
+                    {
+                        row.check_digest = Some(evidence.clone());
                     }
                 }
-                rows.push(Revision {
-                    index,
-                    revision: revision.clone(),
-                    bytes: body.len(),
-                    check_digest: None,
-                });
-            }
-            Record::Check { revision, evidence } => {
-                if let Some(row) = rows.last_mut()
-                    && *revision == row.revision
-                {
-                    row.check_digest = Some(evidence.clone());
-                }
-            }
-            _ => {}
-        })?;
+                _ => {}
+            })?
+            .complete()?;
         receipt.authority()?;
         if at.is_some() && selected.is_none() {
             return Err(Problem::blocked(

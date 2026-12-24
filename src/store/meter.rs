@@ -170,17 +170,17 @@ struct Balance {
 }
 
 impl Balance {
-    fn restore(mut bytes: &[u8]) -> Result<Self> {
+    fn restore(mut bytes: Frames<impl std::io::Read>) -> Result<Self> {
         let mut state = Self::default();
         while !bytes.is_empty() {
             if state.seq >= 192 {
                 return Err(damaged());
             }
             state.seq += 1;
-            let frame = decode_frame(bytes, state.seq, &state.previous)?;
-            let entry: Entry = serde_json::from_slice(frame.body).map_err(|_| damaged())?;
-            state.previous = chain(&bytes[..frame.end]);
-            bytes = &bytes[frame.end..];
+            let raw = bytes.next()?;
+            let body = frames::decode(raw, state.seq, &state.previous)?;
+            let entry: Entry = serde_json::from_slice(body).map_err(|_| damaged())?;
+            state.previous = chain(raw);
             match entry {
                 Entry::Open { rates } if state.seq == 1 => {
                     rates.validate(&Plan::new(&rates.region, &rates.model)?)?;
@@ -227,8 +227,9 @@ impl Balance {
 }
 
 pub fn show(store: &Store, id: &str) -> Result<Value> {
-    let data = crate::source::read_journal(&store.dir, &name(id)?, LIMIT)?;
-    let balance = Balance::restore(&data)?;
+    let balance = crate::source::with_journal(&store.dir, &name(id)?, LIMIT, |file, length| {
+        Balance::restore(Frames::new(file, length))
+    })?;
     let rates = balance.rates.unwrap();
     if rates.budget_id != id {
         return Err(damaged());
@@ -271,8 +272,13 @@ impl Meter {
         let state = if created {
             Balance::default()
         } else {
-            let data = crate::source::read_written(dir, &key, &mut file, meta.len() as usize)?;
-            let state = Balance::restore(&data)?;
+            let state = crate::source::with_written(
+                dir,
+                &key,
+                &mut file,
+                meta.len() as usize,
+                |file, length| Balance::restore(Frames::new(file, length)),
+            )?;
             if state.rates.as_ref() != Some(&rates) {
                 return Err(Problem::blocked(
                     "The budget ID is already bound to different rates or a different destination.",

@@ -1,4 +1,6 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
+mod frames;
+use frames::Frames;
 mod history;
 mod impact;
 pub use impact::Apply;
@@ -189,31 +191,6 @@ fn encode_frame(record: &impl Serialize, seq: u32, previous: &[u8; 32]) -> Resul
     frame[8..12].copy_from_slice(&(length as u32).to_le_bytes());
     frame.extend_from_slice(&crc32fast::hash(&frame).to_le_bytes());
     Ok(frame)
-}
-struct Frame<'a> {
-    body: &'a [u8],
-    end: usize,
-}
-fn decode_frame<'a>(data: &'a [u8], seq: u32, previous: &[u8; 32]) -> Result<Frame<'a>> {
-    if data.len() < HEADER + 4
-        || &data[..4] != MAGIC
-        || data[4..8] != seq.to_le_bytes()
-        || data[12..HEADER] != *previous
-    {
-        return Err(damaged());
-    }
-    let size = u32::from_le_bytes(data[8..12].try_into().unwrap()) as usize;
-    let end = HEADER + size;
-    if size > FRAME_LIMIT
-        || end + 4 > data.len()
-        || crc32fast::hash(&data[..end]).to_le_bytes() != data[end..end + 4]
-    {
-        return Err(damaged());
-    }
-    Ok(Frame {
-        body: &data[HEADER..end],
-        end: end + 4,
-    })
 }
 impl Journal {
     pub fn append(&mut self, record: &Record) -> Result<()> {
@@ -416,11 +393,15 @@ impl Store {
         Ok(r)
     }
     fn load(&self, task: &str) -> Result<(Receipt, Option<Dispatch>)> {
+        self.read_records(task, |_| {})?.complete()
+    }
+    fn read_records(&self, task: &str, visit: impl FnMut(&Record)) -> Result<Replay> {
         if !valid_hex(task, 32) {
             return Err(Problem::blocked("Use the full task ID."));
         }
-        let body = crate::source::read_journal(&self.dir, &format!("{task}.bolt"), LIMIT)?;
-        replay(task, &body)
+        crate::source::with_journal(&self.dir, &format!("{task}.bolt"), LIMIT, |file, length| {
+            validate_frames(task, Frames::new(file, length), visit)
+        })
     }
     pub fn note(&self, r: &Receipt, action: &str, revision: &str, review_ms: u64) -> Result<()> {
         r.current()?;
@@ -964,8 +945,14 @@ impl Journal {
 
     fn validate(&mut self, store: &Store, receipt: &Receipt) -> Result<()> {
         let name = format!("{}.bolt", receipt.task);
-        let bytes = crate::source::read_written(&store.dir, &name, &mut self.file, self.written)?;
-        if replay(&receipt.task, &bytes)?.0 != *receipt {
+        let replay = crate::source::with_written(
+            &store.dir,
+            &name,
+            &mut self.file,
+            self.written,
+            |file, length| validate_frames(&receipt.task, Frames::new(file, length), |_| {}),
+        )?;
+        if replay.complete()?.0 != *receipt {
             return Err(damaged());
         }
         Ok(())
@@ -1059,22 +1046,17 @@ struct Dispatch {
     operation: String,
     request: String,
 }
-fn replay(task: &str, data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
-    replay_with(task, data, |_| {})
-}
-fn replay_with(
-    task: &str,
-    data: &[u8],
-    visit: impl FnMut(&Record),
-) -> Result<(Receipt, Option<Dispatch>)> {
-    match validate_frames(task, data, visit)? {
-        Replay::Complete(receipt, dispatch) => Ok((*receipt, dispatch)),
-        Replay::Prefix {
-            pending: Some(id), ..
-        } => Err(Problem::recovery(format!(
-            "Unconfirmed effect {id}. No automatic retry."
-        ))),
-        Replay::Prefix { .. } => Err(damaged()),
+impl Replay {
+    fn complete(self) -> Result<(Receipt, Option<Dispatch>)> {
+        match self {
+            Replay::Complete(receipt, dispatch) => Ok((*receipt, dispatch)),
+            Replay::Prefix {
+                pending: Some(id), ..
+            } => Err(Problem::recovery(format!(
+                "Unconfirmed effect {id}. No automatic retry."
+            ))),
+            Replay::Prefix { .. } => Err(damaged()),
+        }
     }
 }
 
@@ -1086,7 +1068,11 @@ enum Replay {
     Prefix { pending: Option<String>, torn: bool },
 }
 
-fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) -> Result<Replay> {
+fn validate_frames(
+    task: &str,
+    mut data: Frames<impl std::io::Read>,
+    mut visit: impl FnMut(&Record),
+) -> Result<Replay> {
     let mut managed_root = None;
     let mut dispatch = None;
     let mut seq = 0;
@@ -1112,9 +1098,10 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
     let mut first_revision = None;
     while !data.is_empty() && seq < 192 {
         seq += 1;
-        let frame = match decode_frame(data, seq, &previous) {
+        let raw = data.next()?;
+        let body = match frames::decode(raw, seq, &previous) {
             Ok(frame) => frame,
-            Err(_) if seq > 1 && watermark::truncated(data, seq, &previous) => {
+            Err(_) if seq > 1 && watermark::truncated(raw, seq, &previous) => {
                 return Ok(Replay::Prefix {
                     pending,
                     torn: true,
@@ -1122,9 +1109,8 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
             }
             Err(e) => return Err(e),
         };
-        let record: Record = serde_json::from_slice(frame.body).map_err(|_| damaged())?;
-        previous = chain(&data[..frame.end]);
-        data = &data[frame.end..];
+        let record: Record = serde_json::from_slice(body).map_err(|_| damaged())?;
+        previous = chain(raw);
         visit(&record);
         if let Some(mut released) = delivered.take() {
             if let Record::Withheld {

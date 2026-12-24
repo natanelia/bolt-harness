@@ -215,7 +215,12 @@ pub fn read_checked(dir: &Dir, name: &str, limit: usize) -> Result<Vec<u8>> {
 }
 /// Journal readers must not consume a delivery that is still being synced.
 /// A nonblocking shared lock also keeps review responsive during a slow write.
-pub fn read_journal(dir: &Dir, name: &str, limit: usize) -> Result<Vec<u8>> {
+pub fn with_journal<T>(
+    dir: &Dir,
+    name: &str,
+    limit: usize,
+    consume: impl FnOnce(&mut cap_std::fs::File, usize) -> Result<T>,
+) -> Result<T> {
     if !component_ok(name) {
         return Err(Problem::blocked("Unsupported journal name."));
     }
@@ -225,18 +230,19 @@ pub fn read_journal(dir: &Dir, name: &str, limit: usize) -> Result<Vec<u8>> {
         .try_lock_shared()
         .map_err(|_| Problem::recovery("Journal busy or unavailable. No delivery."))?;
     let mut file = cap_std::fs::File::from_std(handle);
-    read_handle(dir, name, limit, &mut file, &meta, read_bytes)
+    checked_read(dir, name, limit, &mut file, &meta, consume)
 }
 
 /// Read through the writer's own locked handle, including on Windows where
 /// a second handle cannot read an exclusively locked byte range. Bind the
 /// handle to the directory entry and leave the cursor at the validated EOF.
-pub fn read_written(
+pub fn with_written<T>(
     dir: &Dir,
     name: &str,
     file: &mut cap_std::fs::File,
     written: usize,
-) -> Result<Vec<u8>> {
+    consume: impl FnOnce(&mut cap_std::fs::File, usize) -> Result<T>,
+) -> Result<T> {
     let unavailable = || Problem::recovery("Cannot validate the new journal.");
     let meta = file.metadata().map_err(|_| unavailable())?;
     if meta.len() != written as u64
@@ -248,7 +254,7 @@ pub fn read_written(
         return Err(unavailable());
     }
     file.rewind().map_err(|_| unavailable())?;
-    read_handle(dir, name, written, file, &meta, read_bytes)
+    checked_read(dir, name, written, file, &meta, consume)
 }
 
 fn read_bytes(file: &mut cap_std::fs::File, length: usize) -> std::io::Result<Vec<u8>> {
