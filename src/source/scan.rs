@@ -296,7 +296,7 @@ impl Scan<'_> {
         name: &str,
         path: &str,
         meta: Metadata,
-        body: Body,
+        body: Body<'_>,
     ) -> Result<()> {
         self.mark(b'f', path, &meta);
         self.bytes += meta.len();
@@ -307,9 +307,9 @@ impl Scan<'_> {
         self.tree.update(meta.len().to_le_bytes());
         let mut file = match body {
             Body::Small(bytes) => {
-                self.tree.update(&bytes);
+                self.tree.update(bytes);
                 if !self.verify {
-                    let text = source_text(&bytes, true)?;
+                    let text = source_text(bytes, true)?;
                     disclosure::Screen::default().page(text, bytes.len())?;
                     for pattern in &mut self.patterns {
                         pattern.next = 0;

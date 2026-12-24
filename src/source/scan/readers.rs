@@ -12,13 +12,13 @@ use std::{
     thread::{Builder, JoinHandle},
 };
 
-const PER_READER: usize = 8;
+const PER_READER: usize = 16;
 const SMALL: usize = 8192;
 pub(super) const MAX_WORKERS: u8 = 4;
 
-pub(super) enum Body {
+pub(super) enum Body<'a> {
     // The name and open handle have passed the full post-read check.
-    Small(Vec<u8>),
+    Small(&'a [u8]),
     // Do not queue arbitrarily large payloads. Return the open, pinned
     // handle and its metadata to the normal streaming path.
     Stream(File),
@@ -27,15 +27,29 @@ pub(super) enum Body {
 struct Job {
     dir: Arc<Dir>,
     paths: Vec<String>,
+    block: Block,
+}
+struct Block {
+    items: Vec<Item>,
+    bytes: Box<[u8]>,
+}
+impl Block {
+    fn new() -> Self {
+        Self {
+            items: Vec::with_capacity(PER_READER),
+            bytes: vec![0; PER_READER * SMALL].into_boxed_slice(),
+        }
+    }
 }
 struct Item {
     path: String,
     meta: Metadata,
-    body: Body,
+    file: Option<File>,
 }
 
-fn fetch(job: Job, clock: &Clock, stop: &AtomicBool) -> Result<Vec<Item>> {
-    let mut replies = Vec::with_capacity(job.paths.len());
+fn fetch(job: Job, clock: &Clock, stop: &AtomicBool) -> Result<Block> {
+    let mut block = job.block;
+    let mut offset = 0;
     for path in job.paths {
         clock.guard()?;
         if stop.load(Ordering::Acquire) {
@@ -43,17 +57,23 @@ fn fetch(job: Job, clock: &Clock, stop: &AtomicBool) -> Result<Vec<Item>> {
         }
         let name = leaf(&path);
         let (mut file, meta) = checked_leaf(&job.dir, name, MAX_FILE)?;
-        let body = if meta.len() <= SMALL as u64 {
-            let bytes = checked_read(&job.dir, name, MAX_FILE, &mut file, &meta, |f, length| {
-                read_bytes(f, length).map_err(|e| Problem::io("Cannot read source page", e))
+        let file = if meta.len() <= SMALL as u64 {
+            checked_read(&job.dir, name, MAX_FILE, &mut file, &meta, |f, length| {
+                let buf = block
+                    .bytes
+                    .get_mut(offset..offset + length)
+                    .ok_or_else(stopped)?;
+                offset += length;
+                f.read_exact(buf)
+                    .map_err(|e| Problem::io("Cannot read source page", e))
             })?;
-            Body::Small(bytes)
+            None
         } else {
-            Body::Stream(file)
+            Some(file)
         };
-        replies.push(Item { path, meta, body });
+        block.items.push(Item { path, meta, file });
     }
-    Ok(replies)
+    Ok(block)
 }
 
 fn leaf(path: &str) -> &str {
@@ -64,7 +84,7 @@ struct Worker {
     // At most one outstanding job and one result per helper, including
     // when the controller returns early or a sibling encounters an error.
     tasks: Option<SyncSender<Job>>,
-    replies: Receiver<Result<Vec<Item>>>,
+    replies: Receiver<Result<Block>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -75,6 +95,7 @@ fn stopped() -> Problem {
 pub(super) struct Readers {
     count: usize,
     helpers: Vec<Worker>,
+    free: Vec<Block>,
     stop: Arc<AtomicBool>,
     pub(super) queued: usize,
 }
@@ -84,6 +105,7 @@ impl Readers {
         Self {
             count: count.into(),
             helpers: Vec::new(),
+            free: Vec::new(),
             stop: Arc::new(AtomicBool::new(false)),
             queued: 0,
         }
@@ -122,7 +144,7 @@ impl Readers {
         Ok(())
     }
 
-    fn load(&mut self, dir: &Dir, paths: Vec<String>, clock: &Clock) -> Result<Vec<Item>> {
+    fn load(&mut self, dir: &Dir, paths: Vec<String>, clock: &Clock) -> Result<Vec<Block>> {
         clock.guard()?;
         self.start(clock)?;
         let dir = Arc::new(
@@ -137,6 +159,7 @@ impl Readers {
             let job = Job {
                 dir: dir.clone(),
                 paths: paths.by_ref().take(n).collect(),
+                block: self.free.pop().unwrap_or_else(Block::new),
             };
             worker
                 .tasks
@@ -150,16 +173,17 @@ impl Readers {
             Job {
                 dir,
                 paths: paths.collect(),
+                block: self.free.pop().unwrap_or_else(Block::new),
             },
             clock,
             &self.stop,
         );
-        let mut result = Vec::with_capacity(count);
+        let mut result = Vec::with_capacity(self.count);
         for worker in &self.helpers {
-            result.extend(worker.replies.recv().map_err(|_| stopped())??);
+            result.push(worker.replies.recv().map_err(|_| stopped())??);
         }
-        result.extend(tail?);
-        if result.len() != count {
+        result.push(tail?);
+        if result.iter().map(|b| b.items.len()).sum::<usize>() != count {
             return Err(stopped());
         }
         self.queued += count;
@@ -196,14 +220,30 @@ impl Scan<'_> {
         if paths.len() > readers.batch() || self.sealed.is_some() || self.output.is_some() {
             return Err(stopped());
         }
-        let items = readers.load(dir, paths, self.clock)?;
-        let declared = items.iter().map(|i| i.meta.len()).sum::<u64>();
+        let blocks = readers.load(dir, paths, self.clock)?;
+        let declared = blocks
+            .iter()
+            .flat_map(|b| &b.items)
+            .map(|i| i.meta.len())
+            .sum::<u64>();
         if declared + self.bytes > MAX_TOTAL {
             return Err(Problem::exhausted("Read-only selection exceeds 4 GiB."));
         }
-        for item in items {
-            self.clock.guard()?;
-            self.consume(dir, leaf(&item.path), &item.path, item.meta, item.body)?;
+        for mut block in blocks {
+            let mut offset = 0;
+            for item in block.items.drain(..) {
+                self.clock.guard()?;
+                let body = if let Some(file) = item.file {
+                    Body::Stream(file)
+                } else {
+                    let end = offset + item.meta.len() as usize;
+                    let bytes = block.bytes.get(offset..end).ok_or_else(stopped)?;
+                    offset = end;
+                    Body::Small(bytes)
+                };
+                self.consume(dir, leaf(&item.path), &item.path, item.meta, body)?;
+            }
+            self.readers.as_mut().ok_or_else(stopped)?.free.push(block);
         }
         Ok(())
     }
