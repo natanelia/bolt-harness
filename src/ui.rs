@@ -499,6 +499,9 @@ impl Ui {
         if let Some(id) = &r.limits.policy_id {
             text.push_str(&format!("\n  Policy    managed · {}", short(id)));
         }
+        if r.limits.no_history {
+            text.push_str("\n  History   off · client retention is separate");
+        }
         if r.limits.bare {
             text.push_str("\n  Mode      bare · implicit account discovery disabled");
         }
@@ -588,6 +591,9 @@ impl Ui {
                 origin.elapsed_us as f64 / 1e6,
                 origin.decisions
             ));
+        }
+        if r.limits.no_history {
+            msg.push_str("\n  History   off · no journal or replay");
         }
         if !r.answer.is_empty() {
             msg.push_str(&format!("\n\n{}\n", printable(&r.answer)));

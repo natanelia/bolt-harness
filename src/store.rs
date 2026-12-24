@@ -355,7 +355,7 @@ impl Store {
     }
 
     pub fn begin(&self, r: &Receipt) -> Result<Journal> {
-        if !valid_hex(&r.task, 32) {
+        if r.limits.no_history || !valid_hex(&r.task, 32) {
             return Err(damaged());
         }
         let file = create_file(&self.dir, &format!("{}.bolt", r.task), true)?.into_std();
@@ -526,7 +526,7 @@ pub struct Receipt {
 impl Receipt {
     // One immutable selection and no execution, billing, or mutation. An
     // interrupted lookup can only be rerun, never resumed as a delivery.
-    fn local_read(&self) -> bool {
+    pub(crate) fn local_read(&self) -> bool {
         self.intent == "ask"
             && self.provider == "session"
             && self.frozen.is_none()
@@ -540,6 +540,7 @@ impl Receipt {
             && self.usage.guest_attempts == 0
             && self.usage.codex_invocations == 0
             && self.usage.chatgpt_requests == 0
+            && self.usage.local_requests == 0
             && self.usage.api_key_calls == 0
     }
     fn binding(&self) -> String {
@@ -784,7 +785,7 @@ impl Receipt {
                 "Client controls the account. Client inference, tokens and billing are unobserved by Bolt."
             }
         };
-        let mut result = json!({"schema":"bolt.receipt/1","task":self.task,"parent":self.parent,"intent":self.intent,"provider":self.provider,
+        let mut result = json!({"schema":"bolt.receipt/1","history":if self.limits.no_history {"none"} else {"journal"},"task":self.task,"parent":self.parent,"intent":self.intent,"provider":self.provider,
             "policy":contract::POLICY,"checker":self.checker,"contract":self.frozen.as_ref().map(|f|&f.id),
             "scope":self.scope.paths(),"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
             "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
@@ -1179,6 +1180,7 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
             }
             Record::Prepared { receipt: r }
                 if prepared.is_none()
+                    && !r.limits.no_history
                     && managed_root == watermark::ManagedRoot::from_receipt(&r)
                     && r.pending == pending
                     && (pending.is_none() || r.status == Status::Unresolved)

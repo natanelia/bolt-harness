@@ -24,6 +24,8 @@ pub struct Limits {
     pub policy_id: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bare: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_history: bool,
     pub seconds: u64,
     pub memory_mib: u64,
     /// None only for an explicitly authorized metered task without a dollar ceiling.
@@ -38,6 +40,7 @@ impl Limits {
         Self {
             policy_id: None,
             bare: false,
+            no_history: false,
             seconds,
             memory_mib,
             paid_api_limit_microusd: Some(0),

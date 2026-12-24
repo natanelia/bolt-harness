@@ -56,7 +56,7 @@ enum Driver {
 struct Agent<'a> {
     workspace: Workspace,
     r: Receipt,
-    log: Journal,
+    log: Option<Journal>,
     meter: Option<store::meter::Meter>,
     ui: &'a mut Ui,
     clock: &'a Clock,
@@ -144,12 +144,28 @@ fn plan(req: &Request, r: &Receipt) -> Value {
     preview
 }
 
+pub fn history_required() -> Problem {
+    Problem::blocked(
+        "--no-history supports only read, search and ask --provider session. Other operations require durable state.",
+    )
+}
+
 pub fn run(
     mut req: Request,
     location: Option<&Path>,
     clock: &Clock,
     ui: &mut Ui,
 ) -> Result<Status> {
+    if clock.limits.no_history
+        && (req.intent != "ask"
+            || !matches!(req.provider, Some(Route::Session))
+            || req.budget.is_some()
+            || req.patch.is_some()
+            || req.from.is_some()
+            || req.fork.is_some())
+    {
+        return Err(history_required());
+    }
     clock.limits.authorize_request(&req)?;
     clock.admit_controller(matches!(req.provider, Some(Route::Codex)))?;
     if matches!(req.provider, Some(Route::Codex | Route::ChatGpt)) && provider::in_ci() {
@@ -295,7 +311,9 @@ pub fn run(
         rates.fits(0)?;
         plan.rates = Some(rates);
     }
-    let store = Store::open(location, Some(&scope.root), true)?;
+    let store = (!clock.limits.no_history)
+        .then(|| Store::open(location, Some(&scope.root), true))
+        .transpose()?;
     let bytes = base.values().map(|s| s.len() as u64).sum();
     trace.finish(
         clock,
@@ -359,7 +377,12 @@ pub fn run(
         .saturating_mul((1 + req.regressions.len()) as u8);
     let seed = if let Some(id) = req.from.as_ref().or(req.fork.as_ref()) {
         let mark = r.trace.start(clock, "restore", &r.revision);
-        let (parent, patch) = store.continuation(id, &r, req.fork.is_some(), req.at.as_deref())?;
+        let (parent, patch) = store.as_ref().ok_or_else(history_required)?.continuation(
+            id,
+            &r,
+            req.fork.is_some(),
+            req.at.as_deref(),
+        )?;
         r.parent = Some(parent);
         r.trace.finish(
             clock,
@@ -382,7 +405,12 @@ pub fn run(
         r.bedrock.as_ref().and_then(|p| p.rates.as_ref()),
         &req.budget,
     ) {
-        let meter = store::meter::Meter::open(&store, rates.clone(), path.clone(), &scope.root)?;
+        let meter = store::meter::Meter::open(
+            store.as_ref().ok_or_else(history_required)?,
+            rates.clone(),
+            path.clone(),
+            &scope.root,
+        )?;
         rates.fits(meter.committed())?;
         preview["billing"] = json!(format!(
             "AWS · {} · {} of {} micro-USD committed · reserve {} per request · local estimates only, invoice unknown",
@@ -400,10 +428,15 @@ pub fn run(
     ui.plan(&r, &req.goal, preview)?;
     r.trace
         .finish(clock, &r.task, mark, Metrics::default(), None);
-    let mark = r.trace.start(clock, "journal_open", &r.revision);
-    let log = store.begin(&r)?;
-    r.trace
-        .finish(clock, &r.task, mark, Metrics::default(), None);
+    let log = if let Some(store) = store.as_ref() {
+        let mark = r.trace.start(clock, "journal_open", &r.revision);
+        let log = store.begin(&r)?;
+        r.trace
+            .finish(clock, &r.task, mark, Metrics::default(), None);
+        Some(log)
+    } else {
+        None
+    };
     let mut agent = Agent {
         workspace: Workspace::new(scope, base),
         r,
@@ -442,10 +475,13 @@ pub fn run(
     if r.problems.is_empty() && !matches!(r.status, Status::Answered | Status::Verified) {
         r.issue(Problem::partial("No accepted result was produced."));
     }
-    // Never announce success before the final receipt has crossed the durable barrier.
-    agent
-        .log
-        .commit(r, clock, &store, &agent.workspace.original)?;
+    // The only volatile delivery is an explicitly selected, effect-free
+    // lookup. All other outcomes pass the receipt's durability barrier.
+    match (agent.log, store.as_ref()) {
+        (Some(log), Some(store)) => log.commit(r, clock, store, &agent.workspace.original)?,
+        (None, None) if r.limits.no_history && r.local_read() => (),
+        _ => return Err(Problem::recovery("Missing required task journal.")),
+    }
     if let Err(mut problem) = r.authority() {
         if r.status.priority() < problem.status.priority() {
             problem.status = r.status;
@@ -518,13 +554,16 @@ impl Agent<'_> {
         } else {
             None
         };
-        self.log.append(&Record::Intent {
-            reservation,
-            effect: effect.clone(),
-            operation: name.into(),
-            revision: self.r.revision.clone(),
-            request,
-        })?;
+        self.log
+            .as_mut()
+            .ok_or_else(history_required)?
+            .append(&Record::Intent {
+                reservation,
+                effect: effect.clone(),
+                operation: name.into(),
+                revision: self.r.revision.clone(),
+                request,
+            })?;
         self.r.pending = Some(effect.clone());
         Ok(effect)
     }
@@ -572,16 +611,19 @@ impl Agent<'_> {
         } else {
             None
         };
-        self.log.append(&Record::Settled {
-            estimate,
-            effect,
-            outcome: outcome
-                .as_ref()
-                .err()
-                .map(|p| p.status.title())
-                .unwrap_or("observed")
-                .into(),
-        })?;
+        self.log
+            .as_mut()
+            .ok_or_else(history_required)?
+            .append(&Record::Settled {
+                estimate,
+                effect,
+                outcome: outcome
+                    .as_ref()
+                    .err()
+                    .map(|p| p.status.title())
+                    .unwrap_or("observed")
+                    .into(),
+            })?;
         self.r.pending = None;
         Ok(())
     }
@@ -690,7 +732,11 @@ impl Agent<'_> {
             .r
             .trace
             .start(self.clock, "record_check", &self.r.revision);
-        let result = self.log.check(f, &evidence, &grade);
+        let result = self
+            .log
+            .as_mut()
+            .ok_or_else(history_required)?
+            .check(f, &evidence, &grade);
         self.r.trace.finish(
             self.clock,
             &self.r.task,
@@ -725,10 +771,13 @@ impl Agent<'_> {
     }
     fn install_revision(&mut self) -> Result<()> {
         self.guard()?;
-        self.log.append(&Record::Revision {
-            revision: self.workspace.revision.clone(),
-            patch: self.workspace.patch.clone(),
-        })?;
+        self.log
+            .as_mut()
+            .ok_or_else(history_required)?
+            .append(&Record::Revision {
+                revision: self.workspace.revision.clone(),
+                patch: self.workspace.patch.clone(),
+            })?;
         self.r.usage.edits += 1;
         self.r.revision = self.workspace.revision.clone();
         self.r.patch = self.workspace.patch.clone();

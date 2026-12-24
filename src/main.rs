@@ -50,6 +50,9 @@ struct Cli {
     /// Keep managed restrictions. Exclude implicit model accounts and external CLI discovery.
     #[arg(long, global = true)]
     bare: bool,
+    /// Read-only session ask, search or read without a task journal.
+    #[arg(long, global = true)]
+    no_history: bool,
     /// Private directory outside the selected project.
     #[arg(long, global = true, value_name = "DIR")]
     state: Option<PathBuf>,
@@ -572,6 +575,19 @@ fn run_cli(cli: Cli) -> ExitCode {
         );
     }
     let mut limits = Limits::new(cli.timeout, cli.memory_mib);
+    if cli.no_history
+        && !matches!(
+            cli.command,
+            Command::Ask(_) | Command::Read(_) | Command::Search(_)
+        )
+    {
+        return ExitCode::from(
+            Ui::new(cli.json, cli.plain)
+                .fail(&agent::history_required())
+                .code(),
+        );
+    }
+    limits.no_history = cli.no_history;
     if let Command::Ask(Task { setup: t, .. })
     | Command::Fix(Task { setup: t, .. })
     | Command::Run(Task { setup: t, .. })
