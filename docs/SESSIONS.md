@@ -56,3 +56,15 @@ The [Linux x86-64 run](../evidence/development/session-5000.json) created 5,000 
 | JSON command peak RSS, Linux wait4 | 4,216 KiB | 4,220 KiB |
 
 Each launch checked the entire index and replayed the latest journal. No prior file grants were restored. Changes in the first entry, a short last entry, deletion of a whole entry and a torn final task all failed closed. The 150 ms p95 checkpoint target held on this warm Linux host for the implemented navigation and control state. The benchmark excludes model history, live dispatch, arbitrary conversation replay, cold storage and other operating systems.
+
+### Full replay cost
+
+A [separate release run](../evidence/development/session-full-audit.json) at `5b53d18` prepared 5,000 fresh tasks in 98.71 s. Each condition used one warmup and 100 measured launches. The full replay phase followed the checkpoint measurements. Load and cache state can differ across phases.
+
+| Warm condition | Median | p95 | Median peak RSS |
+| --- | ---: | ---: | ---: |
+| Launch to usable interactive prompt | 4.93 ms | 13.17 ms | Unmeasured |
+| Complete JSON checkpoint and latest task | 7.06 ms | 18.64 ms | 4,156 KiB |
+| Complete JSON audit of all 5,000 task journals | 1,399.19 ms | 1,951.55 ms | 4,156 KiB |
+
+Removing the last byte of the earliest task stopped the audit. Ordinary navigation continued to describe its more limited scope. The same four checkpoint and latest-task corruption controls from the earlier run also passed. These are short synthetic investigations on Linux. Results depend on journal size, storage, activity and the hardware recorded with the raw samples.
