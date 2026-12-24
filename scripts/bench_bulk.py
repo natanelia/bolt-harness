@@ -11,6 +11,11 @@ import subprocess
 import tempfile
 import time
 
+try:
+    import resource
+except ImportError:
+    resource = None
+
 from compare import distribution, environment, require, sha
 from search_fixtures import clean_env
 
@@ -64,13 +69,27 @@ def add_mixed_inputs(cases, root, mib):
                       data[:PAGE].decode("utf-8", "ignore"), path, len(data))
 
 
+def child_counters():
+    # No concurrent children in this driver. Only counters that accumulate
+    # across waited-for children can be attributed by subtraction. In
+    # particular, the inherited high-water mark is not a process RSS sample.
+    if resource is None:
+        return {}
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return dict(cpu_us=round((usage.ru_utime + usage.ru_stime) * 1_000_000),
+                voluntary=usage.ru_nvcsw, preemptions=usage.ru_nivcsw,
+                minor_faults=usage.ru_minflt, major_faults=usage.ru_majflt)
+
+
 def run(exe, home, task):
     args,expected,path,length=task
     cmd=[exe,"--no-history","--json","--state",home/"unused",*args]
     env=clean_env(home)
+    before=child_counters()
     start=time.monotonic_ns()
     res=subprocess.run(cmd,cwd=path.parent,env=env,capture_output=True,timeout=40)
     elapsed=time.monotonic_ns()-start
+    counters={k:v-before[k] for k,v in child_counters().items()}
     rows=list(map(json.loads,res.stdout.splitlines()))
     require(res.returncode==0 and not res.stderr and rows[-1]["event"]=="terminal" and
             sum(r["event"]=="terminal" for r in rows)==1 and rows[-1]["status"]=="answered",
@@ -84,6 +103,8 @@ def run(exe, home, task):
         require(data["page"]==dict(path=path.name,offset=0,line=1,next_offset=len(expected.encode()),
                                    more=True,text=expected),"Different page")
     row=dict(wall_ns=elapsed,observed_us=data.pop("observed_us"),recheck_us=data.pop("recheck_us"))
+    if counters:
+        row["child"]=counters
     return row,hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
 
 
@@ -94,6 +115,8 @@ def main():
     parser.add_argument("--mib",type=int,default=4)
     parser.add_argument("--cycles",type=int,default=100)
     parser.add_argument("--mixed-inputs",action="store_true", help="Include local study code and punctuation-rich controls")
+    parser.add_argument("--case",action="append",choices=("python","typescript","mixed","identifier",
+                        "python_tools","punctuation","dense"),help="Time one case. Repeat to select several.")
     parser.add_argument("--out",type=Path,required=True)
     args=parser.parse_args()
     require(1<=args.mib<=32 and 1<=args.cycles<=1000,"Choose 1–32 MiB and 1–1000 cycles")
@@ -105,8 +128,10 @@ def main():
         root=home/"work"
         root.mkdir()
         cases=setup(root,args.mib)
-        if args.mixed_inputs:
+        if args.mixed_inputs or (args.case and set(args.case) - cases.keys()):
             add_mixed_inputs(cases,root,args.mib)
+        if args.case:
+            cases = {k: cases[k] for k in args.case}
         def record(**data):
             print(json.dumps(data,separators=(",",":")),file=log,flush=True)
         def inputs():
@@ -114,8 +139,10 @@ def main():
         inventory=inputs()
         record(schema="bolt.bulk/1",start=environment(),architecture=platform.machine(),kernel=platform.release(),
                inputs=inventory,seed=SEED,cycles=args.cycles,script=sha(Path(__file__)),
+               affinity=sorted(os.sched_getaffinity(0)) if hasattr(os,"sched_getaffinity") else None,
+               counters="waited child deltas" if resource else "unavailable",
                binaries={k:sha(p) for k,p in arms.items()},
-               scope="Warm OS cache, one warmup per arm. Synthetic files, fresh process to exit. "
+               scope="Warm OS cache, one warmup per arm. Generated or repeated local fixture files, fresh process to exit. "
                      "Time includes both complete source passes, rendering and pipe reads.")
         identity={}
         results={k:{a:[] for a in arms} for k in cases}

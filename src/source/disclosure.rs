@@ -49,7 +49,7 @@ const OVERLAP: usize = {
 // out. The chosen byte set affects work, never the final verdict.
 const _: () = assert!(!MARKERS.is_empty() && MARKERS.len() <= u32::BITS as usize);
 const MARKER_MASK: u32 = u32::MAX >> (32 - MARKERS.len());
-const KEYS: &[u8] = b"-_: =kxzwjp";
+const KEYS: &[u8] = b"-_: =kxzwp";
 const REQUIRED: [u32; KEYS.len()] = {
     let mut masks = [0; KEYS.len()];
     let mut i = 0;
@@ -82,6 +82,49 @@ fn candidates(block: &[u8]) -> u32 {
     possible
 }
 
+// Common fragments cheaply rule out several literals even in code that
+// contains every selected byte. Membership comes from the actual rules.
+// Omit a search when it cannot save at least two exact matcher calls.
+const FRAGMENTS: [&str; 7] = [
+    "-----begin",
+    "_token",
+    "api",
+    "password",
+    "sk-",
+    "_secret",
+    "bearer",
+];
+struct Group {
+    members: u32,
+    finder: Finder<'static>,
+}
+static GROUPS: LazyLock<[Group; FRAGMENTS.len()]> = LazyLock::new(|| {
+    FRAGMENTS.map(|fragment| {
+        let mut members = 0;
+        for (i, rule) in MARKERS.iter().enumerate() {
+            if rule.contains(fragment) {
+                members |= 1 << i;
+            }
+        }
+        Group {
+            members,
+            finder: Finder::new(fragment.as_bytes()),
+        }
+    })
+});
+
+fn prune(block: &[u8], mut possible: u32) -> u32 {
+    let multiple = |bits: u32| bits & bits.wrapping_sub(1) != 0;
+    if multiple(possible) {
+        for group in GROUPS.iter() {
+            if multiple(group.members & possible) && group.finder.find(block).is_none() {
+                possible &= !group.members;
+            }
+        }
+    }
+    possible
+}
+
 fn marker(input: &[u8]) -> bool {
     // Always check a complete folded block, including enough overlap for
     // the longest literal. Apply the same mask to this exact block alone.
@@ -95,19 +138,13 @@ fn marker(input: &[u8]) -> bool {
         for (out, original) in block.iter_mut().zip(rest) {
             *out = original.to_ascii_lowercase();
         }
-        let mut possible = candidates(block);
-        if possible == MARKER_MASK {
-            if MATCHERS.iter().any(|f| f.find(block).is_some()) {
+        let mut possible = prune(block, candidates(block));
+        while possible != 0 {
+            let index = possible.trailing_zeros() as usize;
+            if MATCHERS[index].find(block).is_some() {
                 return true;
             }
-        } else {
-            while possible != 0 {
-                let index = possible.trailing_zeros() as usize;
-                if MATCHERS[index].find(block).is_some() {
-                    return true;
-                }
-                possible &= possible - 1;
-            }
+            possible &= possible - 1;
         }
         if n == rest.len() {
             return false;
@@ -374,6 +411,34 @@ mod tests {
                     .iter()
                     .all(|ch| bytes.contains(ch) || !rule.as_bytes().contains(ch));
                 assert_eq!(possible & (1 << i) != 0, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn fragment_filter_handles_overlapping_groups_and_never_accepts_a_fragment_as_a_match() {
+        for (fragment, group) in FRAGMENTS.iter().zip(GROUPS.iter()) {
+            assert!(group.members.count_ones() >= 2);
+            for (i, rule) in MARKERS.iter().enumerate() {
+                assert_eq!(rule.contains(fragment), group.members & (1 << i) != 0);
+            }
+        }
+        for mask in 0..1_usize << FRAGMENTS.len() {
+            let mut text = KEYS.to_vec();
+            for (i, part) in FRAGMENTS.iter().enumerate() {
+                if mask & (1 << i) != 0 {
+                    text.push(b'.');
+                    text.extend_from_slice(part.as_bytes());
+                }
+            }
+            assert!(!marker(&text));
+            // Insert each full marker beside each set of unrelated fragments.
+            let start = text.len();
+            for (i, item) in MARKERS.iter().enumerate() {
+                text.extend_from_slice(item.as_bytes());
+                assert_ne!(prune(&text, candidates(&text)) & (1 << i), 0);
+                assert!(marker(&text));
+                text.truncate(start);
             }
         }
     }
