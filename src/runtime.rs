@@ -26,6 +26,8 @@ pub struct Limits {
     pub bare: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_history: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub group_launcher: bool,
     pub seconds: u64,
     pub memory_mib: u64,
     /// None only for an explicitly authorized metered task without a dollar ceiling.
@@ -41,6 +43,7 @@ impl Limits {
             policy_id: None,
             bare: false,
             no_history: false,
+            group_launcher: false,
             seconds,
             memory_mib,
             paid_api_limit_microusd: Some(0),
@@ -260,6 +263,10 @@ impl Memory {
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GuestIntervals {
     pub pack_us: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub restarted: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restart_check_us: Option<u64>,
     pub create_us: Option<u64>,
     pub attach_us: Option<u64>,
     pub cleanup_us: Option<u64>,
@@ -268,6 +275,7 @@ impl GuestIntervals {
     fn valid(&self, span: u64) -> bool {
         let duration = [
             Some(self.pack_us),
+            self.restart_check_us,
             self.create_us,
             self.attach_us,
             self.cleanup_us,
@@ -277,7 +285,11 @@ impl GuestIntervals {
         .try_fold(0u64, u64::checked_add);
         duration.is_some_and(|d| d <= span)
             && (self.cleanup_us.is_none() || self.attach_us.is_some())
-            && (self.attach_us.is_none() || self.create_us.is_some())
+            && (self.restart_check_us.is_none() || self.restarted)
+            && (self.create_us.is_none() || !self.restarted)
+            && (self.attach_us.is_none()
+                || self.create_us.is_some()
+                || self.restart_check_us.is_some())
     }
 }
 

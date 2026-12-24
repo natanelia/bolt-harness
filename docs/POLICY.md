@@ -26,6 +26,7 @@ All fields are required. Unknown fields and rights, relative paths, expired rule
 | `read` | Source lookups, task inspection and project access |
 | `edit` | Make or check a private patch |
 | `guest` | Run isolated code or probe the guest profile |
+| `group_launcher` | Also allow the opt-in same-runtime launcher restart experiment |
 | `session` | Exchange decisions with an attached client |
 | `chatgpt` | Direct ChatGPT account and model requests |
 | `local` | Authenticated local peer |

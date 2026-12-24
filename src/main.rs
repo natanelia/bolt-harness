@@ -54,6 +54,9 @@ struct Cli {
     /// Read-only session ask, search or read without a task journal.
     #[arg(long, global = true)]
     no_history: bool,
+    /// Experimental. Restart one stopped read-only launcher within each same-runtime test group.
+    #[arg(long, global = true)]
+    group_launcher: bool,
     /// Private directory outside the selected project.
     #[arg(long, global = true, value_name = "DIR")]
     state: Option<PathBuf>,
@@ -618,6 +621,7 @@ fn run_cli(cli: Cli) -> ExitCode {
         );
     }
     limits.no_history = cli.no_history;
+    limits.group_launcher = cli.group_launcher;
     if let Command::Ask(Task { setup: t, .. })
     | Command::Fix(Task { setup: t, .. })
     | Command::Run(Task { setup: t, .. })

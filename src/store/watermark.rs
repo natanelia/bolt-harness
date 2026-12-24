@@ -83,6 +83,7 @@ impl Store {
                         "reserved_microusd":reservation.as_ref().map(|item| item.reserved_microusd)}));
                     "intent"
                 }
+                Record::GuestMember { .. } => "guest_member",
                 Record::Settled { .. } => {
                     outstanding = None;
                     "settled"
@@ -102,6 +103,10 @@ impl Store {
             let mut row = json!({"sequence":watermark,"kind":kind,"revision":revision});
             if let Record::Intent { effect, .. } | Record::Settled { effect, .. } = record {
                 row["effect"] = json!(effect);
+            }
+            if let Record::GuestMember { effect, index, .. } = record {
+                row["effect"] = json!(effect);
+                row["index"] = json!(index);
             }
             if let Record::Intent { operation, .. } = record {
                 row["operation"] = json!(operation);

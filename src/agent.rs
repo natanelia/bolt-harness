@@ -280,6 +280,16 @@ pub fn run(
     clock
         .limits
         .authorize_frozen(&scope.root, frozen.as_ref())?;
+    if clock.limits.group_launcher
+        && frozen
+            .as_ref()
+            .and_then(|f| f.group_digest(&scope.revision))
+            .is_none()
+    {
+        return Err(Problem::blocked(
+            "--group-launcher requires two to four test files for the same runtime.",
+        ));
+    }
     if let Some(path) = frozen.as_ref().and_then(|f| f.path.as_ref()) {
         let contract_path = path
             .canonicalize()
@@ -535,6 +545,9 @@ impl Agent<'_> {
                 "Resolve pending work before any new dispatch.",
             ));
         }
+        self.recheck()
+    }
+    fn recheck(&self) -> Result<()> {
         self.r.authority()?;
         self.r.scope.guard(&self.workspace.original)?;
         if let Some(f) = &self.r.frozen {
@@ -660,8 +673,20 @@ impl Agent<'_> {
         self.r.pending = None;
         Ok(())
     }
-    fn observe(&mut self, index: usize, m: &mut Metrics) -> Result<Evidence> {
-        self.guard()?;
+    fn observe(
+        &mut self,
+        index: usize,
+        m: &mut Metrics,
+        launcher: Option<&mut guest::Launcher>,
+    ) -> Result<Evidence> {
+        if let Some(holder) = launcher.as_deref() {
+            if self.r.pending.as_deref() != Some(holder.effect()) {
+                return Err(Problem::recovery("Guest group intent mismatch."));
+            }
+            self.recheck()?;
+        } else {
+            self.guard()?;
+        }
         let f = self
             .r
             .frozen
@@ -677,16 +702,35 @@ impl Agent<'_> {
                 &(&task, &self.r.revision, &f.id, guest::IMAGE),
             );
             let adapter = f.plan.adapter(index);
-            let effect = self.intent("guest", request)?;
+            let last = index + 1 == f.plan.members();
+            let effect = if let Some(holder) = launcher.as_deref() {
+                let effect = holder.effect().to_owned();
+                self.log
+                    .as_mut()
+                    .ok_or_else(history_required)?
+                    .append(&Record::GuestMember {
+                        effect: effect.clone(),
+                        index,
+                        request,
+                        revision: self.r.revision.clone(),
+                    })?;
+                effect
+            } else {
+                self.intent("guest", request)?
+            };
             m.effect_id = Some(effect.clone());
             self.r.usage.guest_attempts += 1;
             let mut files = self.r.scope.for_guest(&self.workspace.files);
             if let Some((name, src)) = adapter {
                 files.to_mut().insert(name.to_owned(), src.into());
             }
-            let outcome = guest::run(&effect, &task, &files, self.clock, m, || {});
-            self.settle(effect, &outcome)?;
-            outcome?
+            if let Some(holder) = launcher {
+                holder.invoke(&task, &files, self.clock, m, last, || self.recheck())?
+            } else {
+                let outcome = guest::run(&effect, &task, &files, self.clock, m, || self.recheck());
+                self.settle(effect, &outcome)?;
+                outcome?
+            }
         } else {
             f.plan.observe_text(&self.workspace.files)?
         };
@@ -695,6 +739,45 @@ impl Agent<'_> {
             .as_ref()
             .unwrap()
             .evidence(&self.r.revision, body)
+    }
+    fn collect_group(
+        &mut self,
+        key: &'static str,
+        members: usize,
+        mut launcher: Option<&mut guest::Launcher>,
+    ) -> Result<Evidence> {
+        let mut evidence = self.timed(key, |s, m| s.observe(0, m, launcher.as_deref_mut()))?;
+        if members > 1 {
+            for i in 1..members {
+                if evidence.observed.rows.len() != i {
+                    return Err(Problem::partial("Missing test file result."));
+                }
+                let name = self.r.frozen.as_ref().unwrap().plan.member(i).unwrap();
+                self.ui.progress(
+                    "required",
+                    json!({"member":i+1,"path":name,"revision":self.r.revision}),
+                    &format!(
+                        "{} · regression {} of {} · {name}",
+                        short(&self.r.revision),
+                        i,
+                        members - 1
+                    ),
+                )?;
+                let mut member =
+                    self.timed(key, |s, m| s.observe(i, m, launcher.as_deref_mut()))?;
+                if member.observed.line.is_some() || member.observed.rows.len() != 1 {
+                    return Err(Problem::partial("Invalid regression inventory."));
+                }
+                evidence.observed.rows.append(&mut member.observed.rows);
+            }
+            evidence = self
+                .r
+                .frozen
+                .as_ref()
+                .unwrap()
+                .evidence(&self.r.revision, evidence.observed)?;
+        }
+        Ok(evidence)
     }
     fn check(&mut self, base: bool) -> Result<Grade> {
         let key = if base { "baseline" } else { "candidate" };
@@ -712,36 +795,26 @@ impl Agent<'_> {
                 "Insufficient guest allowance for the required group.",
             ));
         }
-        let mut evidence = self.timed(key, |s, m| s.observe(0, m))?;
-        if members > 1 {
-            for i in 1..members {
-                if evidence.observed.rows.len() != i {
-                    return Err(Problem::partial("Missing test file result."));
-                }
-                let name = self.r.frozen.as_ref().unwrap().plan.member(i).unwrap();
-                self.ui.progress(
-                    "required",
-                    json!({"member":i+1,"path":name,"revision":self.r.revision}),
-                    &format!(
-                        "{} · regression {} of {} · {name}",
-                        short(&self.r.revision),
-                        i,
-                        members - 1
-                    ),
-                )?;
-                let mut member = self.timed(key, |s, m| s.observe(i, m))?;
-                if member.observed.line.is_some() || member.observed.rows.len() != 1 {
-                    return Err(Problem::partial("Invalid regression inventory."));
-                }
-                evidence.observed.rows.append(&mut member.observed.rows);
-            }
-            evidence = self
+        let evidence = if self.clock.limits.group_launcher {
+            let request = self
                 .r
                 .frozen
                 .as_ref()
-                .unwrap()
-                .evidence(&self.r.revision, evidence.observed)?;
-        }
+                .and_then(|f| f.group_digest(&self.r.revision))
+                .ok_or_else(|| {
+                    Problem::blocked("Frozen group does not support a common launcher.")
+                })?;
+            let effect = self.intent("guest_group", request)?;
+            let mut launcher = guest::Launcher::new(&effect, true)?;
+            let result = self.collect_group(key, members, Some(&mut launcher));
+            // A guard can fail between members. Always close the outer
+            // launcher before settling the durable group effect.
+            launcher.close(self.clock)?;
+            self.settle(effect, &result)?;
+            result?
+        } else {
+            self.collect_group(key, members, None)?
+        };
         let f = self.r.frozen.as_ref().unwrap();
         let mark = self.r.trace.start(self.clock, "grade", &self.r.revision);
         let grade = f.grade(&evidence, &self.r.revision, base, self.r.before.as_ref());

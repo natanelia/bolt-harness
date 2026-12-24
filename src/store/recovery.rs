@@ -19,15 +19,20 @@ fn guest_effect(r: &Receipt, dispatch: Option<Dispatch>) -> Result<(&str, String
         .as_deref()
         .ok_or_else(|| Problem::blocked("This task has no pending effect."))?;
     let record = dispatch.ok_or_else(damaged)?;
-    if record.operation != "guest" {
+    if !matches!(record.operation.as_str(), "guest" | "guest_group") {
         return Err(Problem::recovery(
             "Subscription usage requires separate reconciliation with the provider. No retry.",
         ));
     }
     let plan = r.frozen.as_ref().ok_or_else(damaged)?;
     let request = record.request;
-    let matched = (0..plan.plan.members())
-        .any(|index| plan.guest_digest(index, &r.revision).as_ref() == Some(&request));
+    let matched = if record.operation == "guest_group" {
+        r.limits.group_launcher && plan.group_digest(&r.revision).as_ref() == Some(&request)
+    } else {
+        !r.limits.group_launcher
+            && (0..plan.plan.members())
+                .any(|index| plan.guest_digest(index, &r.revision).as_ref() == Some(&request))
+    };
     if !matched || r.status != Status::Unresolved || !valid_hex(effect, 32) {
         return Err(Problem::recovery(
             "The original guest dispatch does not match this runtime.",

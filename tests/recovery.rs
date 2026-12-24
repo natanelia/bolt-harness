@@ -139,3 +139,71 @@ fn lost_acknowledgement_keeps_reservation_and_never_retries() {
     assert_eq!(fs::read(file).unwrap(), input);
     assert_eq!(r.source(), SRC);
 }
+
+#[test]
+fn restart_never_revives_or_skips_a_group_member() {
+    let repo = Repo::new();
+    let result = repo.fix();
+    let file = repo.state.join(format!("{}.bolt", result.task()));
+    let original = fs::read(&file).unwrap();
+    let mut frames = vec![split(&original)[0].to_vec()];
+    let revision = &result.receipt()["base"];
+    let effect = "e".repeat(32);
+    append(
+        &mut frames,
+        json!({"event":"intent","operation":"guest_group","effect":effect,"request":"f".repeat(64),"revision":revision}),
+    );
+    append(
+        &mut frames,
+        json!({"event":"guest_member","index":0,"effect":effect,"request":"a".repeat(64),"revision":revision}),
+    );
+    fs::write(&file, frames.concat()).unwrap();
+    let status = repo.run(&["recover", result.task()], &[]);
+    status.expect("unresolved", 6);
+    assert_eq!(status.last()["result"]["pending"]["effect"], effect);
+    assert_eq!(status.last()["result"]["events"][2]["kind"], "guest_member");
+    for (i, token, id) in [
+        (0, 'b', effect.clone()),
+        (2, 'b', effect.clone()),
+        (1, 'a', effect.clone()),
+        (1, 'b', "2".repeat(32)),
+    ] {
+        let mut bad = frames.clone();
+        append(
+            &mut bad,
+            json!({"event":"guest_member","index":i,"effect":id,"request":token.to_string().repeat(64),"revision":revision}),
+        );
+        fs::write(&file, bad.concat()).unwrap();
+        let bad = repo.run(&["recover", result.task()], &[]);
+        bad.expect("unresolved", 6);
+        assert!(bad.last()["result"].is_null());
+    }
+}
+
+#[test]
+fn experimental_container_restarts_are_only_for_homogeneous_groups() {
+    let repo = Repo::new();
+    repo.run(&[FIX, &["--group-launcher"]].concat(), &[])
+        .expect("blocked", 2);
+    repo.write("test_primary.py", "import unittest\n");
+    repo.write("test_other.js", "import test from 'node:test';\n");
+    let failure = repo.run(
+        &[
+            "fix",
+            "go",
+            "--file",
+            "src/view.ts",
+            "--provider",
+            "session",
+            "--test",
+            "test_primary.py",
+            "--regression",
+            "test_other.js",
+            "--group-launcher",
+        ],
+        &[],
+    );
+    failure.expect("blocked", 2);
+    assert!(failure.text.contains("same runtime"));
+    assert!(!repo.state.exists());
+}

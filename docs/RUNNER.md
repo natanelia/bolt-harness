@@ -84,3 +84,11 @@ A cleanup receipt is an answer about the unused guest. The original check remain
 ## Image provenance
 
 The included image is provided separately for this private development workspace. It contains Alpine packages, Linux, QEMU, Python, Node.js and their dependencies under their respective licenses. Build inputs are in [guest](../guest/). Before redistributing a guest, review package licenses, preserve required notices and supply corresponding source for copyleft components as required. The source archive includes Bolt's build recipes and drivers. It does not bundle upstream source distributions.
+
+## Experimental per-group launcher
+
+`--group-launcher` is an explicit option for two to four Python test files or two to four JavaScript and TypeScript test files. The default creates a new container and a new VM for every file. The experiment reduces Docker storage setup on hosts where that cost is significant. It only reuses the stopped, read-only outer container within one frozen group on one revision. Each start has a fresh PID 1, QEMU process, scratch mount, guest and interpreter. The baseline and candidate use different launchers. There is no live pool.
+
+A durable effect identifies the complete ordered group. Each permitted member has its own journal entry, reservation against the group limit, and source, contract, memory and policy checks before launch. A restart requires the exact stopped container, successful prior exit, matching start and finish records, private tmpfs configuration, no persistent mounts, the pinned image and expected user and network isolation. A reused start must produce different process timestamps. The effect remains outstanding until teardown is confirmed. Cancellation, startup failure, missing records or changed source withhold verification.
+
+An abrupt host failure can leave a stopped container because the experiment needs to restart it. Keep the state directory. Use `bh recover TASK_ID` to inspect the latest durable effect. The ordinary recovery path only removes a positively identified, never-started guest after explicit approval. An ambiguous or previously running container requires operator reconciliation. This is one reason the experiment is opt-in. A daemon administrator is outside the threat model.

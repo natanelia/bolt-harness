@@ -338,6 +338,25 @@ impl Frozen {
             plan,
         })
     }
+    pub fn group_digest(&self, revision: &str) -> Option<String> {
+        let count = self.plan.members();
+        if !(2..=4).contains(&count) {
+            return None;
+        }
+        let py = self.plan.member(0)?.ends_with(".py");
+        let mut requests = Vec::with_capacity(count);
+        for i in 0..count {
+            if self.plan.member(i)?.ends_with(".py") != py {
+                return None;
+            }
+            requests.push(self.guest_digest(i, revision)?);
+        }
+        Some(hash_json(
+            "bolt.guest-group/1",
+            &(&self.id, revision, requests, guest::IMAGE),
+        ))
+    }
+
     pub fn guest_digest(&self, index: usize, revision: &str) -> Option<String> {
         let task = self.plan.request(index)?;
         Some(hash_json(

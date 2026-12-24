@@ -57,6 +57,8 @@ impl Trace {
         let mut guest = 0;
         let mut packs = 0;
         let mut creates = 0;
+        let mut restart_checks = 0;
+        let mut restarts = 0;
         let mut attached_guests = 0;
         let mut cleanup = 0;
         let mut samples = 0;
@@ -91,6 +93,8 @@ impl Trace {
                         samples += 1;
                         packs += g.pack_us;
                         creates += g.create_us.unwrap_or_default();
+                        restart_checks += g.restart_check_us.unwrap_or_default();
+                        restarts += usize::from(g.restarted && g.attach_us.is_some());
                         attached_guests += g.attach_us.unwrap_or_default();
                         cleanup += g.cleanup_us.unwrap_or_default();
                     }
@@ -108,7 +112,7 @@ impl Trace {
             "model_request_us":model,"client_wait_us":attached,"guest_stages_us":guest,
             "controller_us":controller,"failed_operations":failed,
             "included_in_model":{"observed_first_byte_us":(observed_bytes>0).then_some(first_byte),"samples":observed_bytes},
-            "guest_host_intervals":(samples>0).then(||json!({"samples":samples,"pack_us":packs,"create_us":creates,
+            "guest_host_intervals":(samples>0).then(||json!({"samples":samples,"pack_us":packs,"create_us":creates,"restarts":restarts,"restart_check_us":restart_checks,
                 "attach_us":attached_guests,"cleanup_us":cleanup})),
             "included_in_guest":{"qemu_us":(qemu>0).then_some(qemu),"driver_us":(driver>0).then_some(driver)},
             "post_eligible_us":self.first_valid_candidate_us.map(|at|elapsed.saturating_sub(at))})
@@ -134,6 +138,8 @@ mod tests {
         let m = Metrics {
             guest: Some(GuestIntervals {
                 pack_us: 2,
+                restarted: false,
+                restart_check_us: None,
                 create_us: Some(30),
                 attach_us: Some(45),
                 cleanup_us: Some(9),

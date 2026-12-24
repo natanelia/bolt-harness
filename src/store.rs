@@ -896,6 +896,12 @@ pub enum JournalRecord<R> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reservation: Option<meter::Reservation>,
     },
+    GuestMember {
+        effect: String,
+        index: usize,
+        request: String,
+        revision: String,
+    },
     Settled {
         effect: String,
         outcome: String,
@@ -1083,6 +1089,7 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
     let mut effects = std::collections::BTreeSet::new();
     let mut delivered = None;
     let mut revisions = std::collections::BTreeSet::new();
+    let mut guest_groups = std::collections::BTreeMap::<String, String>::new();
     let mut guest_attempts = std::collections::BTreeMap::<String, Vec<String>>::new();
     let mut codex_attempts = 0usize;
     let mut bedrock_attempts = 0usize;
@@ -1149,7 +1156,7 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
                 && valid_hex(&effect, 32)
                 && matches!(
                     operation.as_str(),
-                    "codex" | "chatgpt" | "bedrock" | "local" | "guest"
+                    "codex" | "chatgpt" | "bedrock" | "local" | "guest" | "guest_group"
                 )
                 && effects.insert(effect.clone()) =>
             {
@@ -1163,7 +1170,16 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
                         observed: None,
                     });
                 }
-                if operation == "guest" {
+                if operation == "guest_group" {
+                    if guest_attempts.contains_key(&revision)
+                        || guest_groups.insert(revision, request.clone()).is_some()
+                    {
+                        return Err(damaged());
+                    }
+                } else if operation == "guest" {
+                    if guest_groups.contains_key(&revision) {
+                        return Err(damaged());
+                    }
                     let attempts = guest_attempts.entry(revision).or_default();
                     if attempts.len() >= 4 || attempts.contains(&request) {
                         return Err(damaged());
@@ -1180,6 +1196,26 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
                 }
                 dispatch = Some(Dispatch { operation, request });
                 pending = Some(effect)
+            }
+            Record::GuestMember {
+                effect,
+                index,
+                request,
+                revision,
+            } if pending.as_ref() == Some(&effect)
+                && prepared.is_none()
+                && current == revision
+                && guest_groups.contains_key(&revision)
+                && dispatch
+                    .as_ref()
+                    .is_some_and(|d| d.operation == "guest_group")
+                && valid_hex(&request, 64) =>
+            {
+                let attempts = guest_attempts.entry(revision).or_default();
+                if index >= 4 || index != attempts.len() || attempts.contains(&request) {
+                    return Err(damaged());
+                }
+                attempts.push(request);
             }
             Record::Settled {
                 effect,
@@ -1228,6 +1264,17 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
                     && managed_root == watermark::ManagedRoot::from_receipt(&r)
                     && r.pending == pending
                     && (pending.is_none() || r.status == Status::Unresolved)
+                    && guest_groups.iter().all(|(revision, request)| {
+                        r.limits.group_launcher
+                            && r.frozen
+                                .as_ref()
+                                .and_then(|f| f.group_digest(revision))
+                                .as_ref()
+                                == Some(request)
+                    })
+                    && guest_attempts.keys().all(|revision| {
+                        r.limits.group_launcher == guest_groups.contains_key(revision)
+                    })
                     && guest_attempts.values().map(Vec::len).sum::<usize>()
                         == usize::from(r.usage.guest_attempts)
                     && guest_attempts.iter().all(|(revision, requests)| {

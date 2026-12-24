@@ -625,24 +625,16 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
 
 /// Callers must sync the effect intent before entry and store settlement
 /// before dispatching a subsequent guest.
-pub fn run(
+mod launcher;
+pub use launcher::Launcher;
+
+fn create(
     effect: &str,
     task: &Request,
-    files: &Files,
     clock: &Clock,
     m: &mut Metrics,
-    created_notice: impl FnOnce(),
-) -> Result<ResponseBody> {
-    if !valid_hex(effect, 32) {
-        return Err(Problem::blocked("Invalid effect binding."));
-    }
-    let start = clock.elapsed();
-    let body = input(task, files)?;
-    m.guest = Some(crate::runtime::GuestIntervals {
-        pack_us: clock.elapsed().saturating_sub(start),
-        ..Default::default()
-    });
-    clock.admit()?;
+    grouped: bool,
+) -> Result<String> {
     let name = format!("bh-{effect}");
     let label = format!("org.bolt.effect={effect}");
     let create = clock.elapsed();
@@ -650,7 +642,7 @@ pub fn run(
         &[
             "container",
             "create",
-            "--rm",
+            if grouped { "--rm=false" } else { "--rm" },
             "--pull=never",
             "--name",
             &name,
@@ -698,23 +690,19 @@ pub fn run(
             ));
         }
     };
-    created_notice();
-    let start = clock.elapsed();
-    let result = client(
-        &["container", "start", "--attach", "--interactive", &id],
-        &body,
-        clock,
-        MAX_GUEST_S,
-        false,
-    );
-    let cleanup = clock.elapsed();
-    m.guest.as_mut().unwrap().attach_us = Some(cleanup.saturating_sub(start));
-    let removed = settle(effect, &id, clock);
-    m.guest.as_mut().unwrap().cleanup_us = Some(clock.elapsed().saturating_sub(cleanup));
-    removed?;
-    let rows = decode(result?, body.len(), m)?;
-    clock.guard()?;
-    Ok(rows)
+    Ok(id)
+}
+
+pub fn run(
+    effect: &str,
+    task: &Request,
+    files: &Files,
+    clock: &Clock,
+    m: &mut Metrics,
+    authorize: impl FnOnce() -> Result<()>,
+) -> Result<ResponseBody> {
+    let mut launcher = Launcher::new(effect, false)?;
+    launcher.invoke(task, files, clock, m, true, authorize)
 }
 
 #[cfg(test)]
@@ -894,7 +882,7 @@ mod profile {
             let id = hex::encode(raw);
             let mut m = Metrics::default();
             eprintln!("Starting {suffix} • {id}");
-            let body = run(&id, &task, &files, &clock, &mut m, || {}).unwrap();
+            let body = run(&id, &task, &files, &clock, &mut m, || Ok(())).unwrap();
             assert_eq!(body.error, None);
             assert_eq!(
                 body.rows,
