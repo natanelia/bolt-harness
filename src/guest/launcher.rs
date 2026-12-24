@@ -9,6 +9,8 @@ pub struct Launcher {
     id: Option<String>,
     python: Option<bool>,
     starts: u8,
+    limit: u8,
+    engine: Option<String>,
     stopped: Option<String>,
     // Cleanup is a one-way transition. An unacknowledged create or remove
     // can never become success just because a caller runs close again.
@@ -25,10 +27,22 @@ impl Launcher {
             id: None,
             python: None,
             starts: 0,
+            limit: if group { 4 } else { 1 },
+            engine: None,
             stopped: None,
             retired: None,
         })
     }
+    pub fn for_task(effect: &str, engine: &str, limit: u8) -> Result<Self> {
+        if !(1..=36).contains(&limit) || !valid_hex(engine, 64) {
+            return Err(Problem::blocked("Invalid task launcher limit or engine."));
+        }
+        let mut holder = Self::new(effect, true)?;
+        holder.limit = limit;
+        holder.engine = Some(engine.into());
+        Ok(holder)
+    }
+
     pub fn effect(&self) -> &str {
         &self.effect
     }
@@ -56,7 +70,22 @@ impl Launcher {
     }
 
     pub fn close(&mut self, clock: &Clock) -> Result<()> {
-        self.close_with(|effect, id| settle(effect, id, clock))
+        let engine = self.engine.clone();
+        self.close_with(|effect, id| {
+            let Some(engine) = engine else {
+                return settle(effect, id, clock);
+            };
+            // This hold can span a long decision or an interrupted stream.
+            // Never accept an empty listing on another engine as proof.
+            if read_engine(clock, true).as_ref() != Ok(&engine) {
+                return Err(Problem::recovery(
+                    "Task launcher engine changed. No removal.",
+                ));
+            }
+            settle(effect, id, clock)?;
+            check_absent(effect, id, &engine, clock, true)
+                .map_err(|_| Problem::recovery("Task launcher removal remains unconfirmed."))
+        })
     }
 
     fn close_with(&mut self, remove: impl FnOnce(&str, &str) -> Result<()>) -> Result<()> {
@@ -88,18 +117,24 @@ impl Launcher {
     fn prepare(&mut self, task: &Request, clock: &Clock, m: &mut Metrics) -> Result<()> {
         clock.admit()?;
         let python = task.entry.ends_with(".py");
+        if self.starts >= self.limit {
+            return Err(Problem::exhausted("Launcher start allowance exhausted."));
+        }
         if self.starts == 0 {
             self.created(create(&self.effect, task, clock, m, self.group))?;
             self.python = Some(python);
         } else {
-            if !self.group
-                || self.python != Some(python)
-                || self.starts >= 4
-                || self.stopped.is_none()
-            {
+            if !self.group || self.python != Some(python) || self.stopped.is_none() {
                 return Err(Problem::blocked("Incompatible launcher restart."));
             }
             let start = clock.elapsed();
+            if let Some(engine) = &self.engine
+                && engine_binding(clock)? != *engine
+            {
+                return Err(Problem::blocked(
+                    "Task launcher engine changed. No restart.",
+                ));
+            }
             let checked = self.check_stopped(clock)?;
             m.guest.as_mut().unwrap().restart_check_us =
                 Some(clock.elapsed().saturating_sub(start));

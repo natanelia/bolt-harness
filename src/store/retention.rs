@@ -280,7 +280,7 @@ impl Store {
                 validate_frames(task, Frames::new(file, length), |_| {})?.complete()
             })?;
             r.authority()?;
-            if r.pending.is_some() || r.status == Status::Unresolved {
+            if r.outstanding() || r.status == Status::Unresolved {
                 hold = Some("unresolved effect");
             }
             if let Some(pin) = bytes(&self.dir, &format!("{task}.pin"), 128)? {

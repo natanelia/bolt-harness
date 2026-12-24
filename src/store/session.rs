@@ -206,7 +206,7 @@ impl Checkpoint {
             || receipt.scope.root != project
             || receipt.limits.policy_id != limits.policy_id
             || hex::encode(&last[16..]) != receipt.binding()
-            || receipt.pending.is_some()
+            || receipt.outstanding()
             || receipt.status == Status::Unresolved
         {
             return Err(unavailable());

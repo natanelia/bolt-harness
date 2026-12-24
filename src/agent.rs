@@ -62,6 +62,8 @@ struct Agent<'a> {
     workspace: Workspace,
     r: Receipt,
     log: Option<Journal>,
+    launcher: Option<guest::Launcher>,
+    launch_error: Option<Problem>,
     meter: Option<store::meter::Meter>,
     ui: &'a mut Ui,
     clock: &'a Clock,
@@ -138,6 +140,11 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
         "host_apply":false,"recipe":r.recipe,"explain_change":r.explain_change,"checker":r.checker,"parent":r.parent,
         "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)});
+    if r.limits.task_launcher {
+        preview["launcher"] = json!(
+            "experimental · stopped read-only container retained across this task · fresh isolated guest per check"
+        );
+    }
     if let Some(plan) = &r.local {
         preview["local"] = json!(plan);
     }
@@ -381,6 +388,17 @@ pub fn run(
     limits.max_guest_runs = limits
         .max_guest_runs
         .saturating_mul((1 + req.regressions.len()) as u8);
+    if limits.task_launcher
+        && (limits.group_launcher
+            || frozen
+                .as_ref()
+                .and_then(|f| f.task_digest(&scope.revision, limits.max_guest_runs))
+                .is_none())
+    {
+        return Err(Problem::blocked(
+            "--task-launcher requires guest checks for the same runtime and a separate task allowance.",
+        ));
+    }
     let (recipe, materialized) = if let Some(operation) = req.recipe.as_ref() {
         if req.intent != "recipe" || req.provider.is_some() || req.patch.is_some() {
             return Err(Problem::blocked("A recipe has one deterministic input."));
@@ -475,6 +493,7 @@ pub fn run(
         refs: vec![],
         lookups: vec![],
         pending: None,
+        launcher: None,
     };
     let seed = if let Some(id) = req.from.as_ref().or(req.fork.as_ref()) {
         let mark = r.trace.start(clock, "restore", &r.revision);
@@ -584,6 +603,8 @@ pub fn run(
         workspace: Workspace::new(scope, base),
         r,
         log,
+        launcher: None,
+        launch_error: None,
         meter,
         ui,
         clock,
@@ -598,7 +619,18 @@ pub fn run(
     if let Err(p) = agent.execute(req, seed, local, materialized) {
         agent.r.issue(p);
     }
+    // A lost model reply and a failed launcher removal are independent.
+    // Cancellation, revocation and exhaustion must still take this path.
+    if let Err(problem) = agent.retire_launcher() {
+        agent.r.issue(problem);
+    }
     let r = &mut agent.r;
+    if let Some(lease) = &r.launcher {
+        r.issue(Problem::recovery(format!(
+            "Unconfirmed task launcher {}. Reconcile independently of provider usage.",
+            lease.effect
+        )));
+    }
     if let Some(effect) = &r.pending {
         let id = effect.clone();
         r.issue(Problem::recovery(format!(
@@ -641,6 +673,9 @@ pub fn run(
 impl Agent<'_> {
     fn guard(&self) -> Result<()> {
         self.clock.guard()?;
+        if let Some(problem) = &self.launch_error {
+            return Err(problem.clone());
+        }
         if self.r.pending.is_some() {
             return Err(Problem::recovery(
                 "Resolve pending work before any new dispatch.",
@@ -774,6 +809,65 @@ impl Agent<'_> {
         self.r.pending = None;
         Ok(())
     }
+    fn open_launcher(&mut self) -> Result<()> {
+        self.timed("launcher_open", |s, metrics| {
+            s.guard()?;
+            let engine = guest::engine_binding(s.clock)?;
+            let lease = store::LauncherLease::new(&s.r, engine)?;
+            let holder =
+                guest::Launcher::for_task(&lease.effect, &lease.engine, s.r.limits.max_guest_runs)?;
+            s.guard()?;
+            s.log
+                .as_mut()
+                .ok_or_else(history_required)?
+                .append(&Record::Launcher {
+                    lease: lease.clone(),
+                })?;
+            metrics.effect_id = Some(lease.effect.clone());
+            s.r.launcher = Some(lease);
+            s.launcher = Some(holder);
+            Ok(())
+        })
+    }
+
+    fn retire_launcher(&mut self) -> Result<()> {
+        let Some(mut holder) = self.launcher.take() else {
+            return Ok(());
+        };
+        let effect = holder.effect().to_owned();
+        let mark = self
+            .r
+            .trace
+            .start(self.clock, "launcher_cleanup", &self.r.revision);
+        // Do not call timed() here. A pending provider dispatch or a spent
+        // foreground deadline cannot prevent bounded cleanup of our own ID.
+        let result = holder.close(self.clock).and_then(|()| {
+            if self.r.launcher.as_ref().is_none_or(|l| l.effect != effect) {
+                return Err(Problem::recovery("Task launcher binding lost."));
+            }
+            self.log
+                .as_mut()
+                .ok_or_else(history_required)?
+                .append(&Record::Retired {
+                    effect: effect.clone(),
+                })
+                .map_err(|_| Problem::recovery("Task launcher retirement was not recorded."))?;
+            self.r.launcher = None;
+            Ok(())
+        });
+        self.r.trace.finish(
+            self.clock,
+            &self.r.task,
+            mark,
+            Metrics {
+                effect_id: Some(effect),
+                ..Default::default()
+            },
+            result.as_ref().err(),
+        );
+        result
+    }
+
     fn observe(
         &mut self,
         index: usize,
@@ -827,6 +921,30 @@ impl Agent<'_> {
             }
             if let Some(holder) = launcher {
                 holder.invoke(&task, &files, self.clock, m, last, || self.recheck())?
+            } else if self.r.limits.task_launcher {
+                let mut holder = self
+                    .launcher
+                    .take()
+                    .ok_or_else(|| Problem::recovery("Missing task launcher."))?;
+                let outcome = holder.invoke(&task, &files, self.clock, m, false, || self.recheck());
+                // A failed start cannot be followed by another decision.
+                // Only settle this logical run after a proven stop or removal.
+                let stopped = if outcome.is_err() {
+                    holder.close(self.clock)
+                } else {
+                    Ok(())
+                };
+                self.launcher = Some(holder);
+                stopped?;
+                if outcome
+                    .as_ref()
+                    .is_err_and(|e| e.status == Status::Unresolved)
+                {
+                    self.settle::<()>(effect, &Err(Problem::blocked("Stopped without a result.")))?;
+                } else {
+                    self.settle(effect, &outcome)?;
+                }
+                outcome?
             } else {
                 let outcome = guest::run(&effect, &task, &files, self.clock, m, || self.recheck());
                 self.settle(effect, &outcome)?;
@@ -911,6 +1029,15 @@ impl Agent<'_> {
             // launcher before settling the durable group effect.
             launcher.close(self.clock)?;
             self.settle(effect, &result)?;
+            result?
+        } else if self.r.limits.task_launcher {
+            if base {
+                self.open_launcher()?;
+            }
+            let result = self.collect_group(key, members, None);
+            if let Err(problem) = &result {
+                self.launch_error = Some(problem.clone());
+            }
             result?
         } else {
             self.collect_group(key, members, None)?
@@ -1008,6 +1135,13 @@ impl Agent<'_> {
             return Err(Problem::partial(
                 "Required baseline and candidate evidence is incomplete.",
             ));
+        }
+        self.retire_launcher()?;
+        if self.r.launcher.is_some() {
+            return Err(Problem::recovery("Missing task launcher retirement."));
+        }
+        if self.r.limits.task_launcher {
+            self.guard()?;
         }
         self.r
             .trace

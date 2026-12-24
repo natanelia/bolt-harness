@@ -113,7 +113,11 @@ impl Trace {
                     driver = driver.saturating_add(s.metrics.guest_driver_us.unwrap_or_default());
                     qemu = qemu.saturating_add(s.metrics.qemu_elapsed_us.unwrap_or_default());
                 }
-                "isolation" => guest += d,
+                "isolation" | "launcher_open" => guest += d,
+                "launcher_cleanup" => {
+                    guest += d;
+                    cleanup += d;
+                }
                 _ => controller += d,
             }
             node = via[node];
@@ -175,6 +179,38 @@ mod tests {
             assert!(trace.validate("id", 115).is_err());
         }
     }
+    #[test]
+    fn task_launcher_overhead_is_on_the_guest_path_once() {
+        let c = Clock::new(Limits::new(20, 2048), Arc::new(AtomicBool::new(false)));
+        let mut trace = Trace::new();
+        for (op, start, end) in [
+            ("launcher_open", 0, 5),
+            ("baseline", 5, 25),
+            ("session", 25, 30),
+            ("launcher_cleanup", 30, 40),
+        ] {
+            let prior = trace.spans.len();
+            let mut m = Metrics::default();
+            if op == "baseline" {
+                m.effect_id = Some("d".repeat(32));
+                m.guest = Some(GuestIntervals {
+                    create_us: Some(3),
+                    attach_us: Some(12),
+                    cleanup_us: Some(2),
+                    ..Default::default()
+                });
+            }
+            let parents = (prior > 0).then_some(prior).into_iter().collect();
+            trace.finish(&c, "id", mark(op, start, parents), m, None);
+            trace.spans.last_mut().unwrap().finish_us = end;
+        }
+        let path = trace.path(40);
+        assert_eq!(path["guest_stages_us"], 35);
+        assert_eq!(path["client_wait_us"], 5);
+        assert_eq!(path["guest_host_intervals"]["cleanup_us"], 12);
+        assert_eq!(path["guest_host_intervals"]["samples"], 1);
+    }
+
     #[test]
     fn response_phases_are_nested_and_unknown_legacy_epochs_are_excluded() {
         let c = Clock::new(Limits::new(20, 2048), Arc::new(AtomicBool::new(false)));

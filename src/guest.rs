@@ -483,7 +483,11 @@ pub(crate) fn list(label: &str, clock: &Clock) -> Result<String> {
 /// Cleanup after a crash is deliberately narrower than the teardown
 /// performed by a controller that owns a running launcher.
 pub(crate) fn engine_binding(clock: &Clock) -> Result<String> {
-    let name = command(&["info", "--format", "{{.ID}}"], clock, false)?;
+    read_engine(clock, false)
+}
+
+fn read_engine(clock: &Clock, cleanup: bool) -> Result<String> {
+    let name = command(&["info", "--format", "{{.ID}}"], clock, cleanup)?;
     if !(32..=128).contains(&name.len())
         || !name
             .bytes()
@@ -544,6 +548,10 @@ fn matches_created(actual: &str, effect: &str, id: &str) -> bool {
 }
 
 pub(crate) fn confirm_absent(effect: &str, id: &str, engine: &str, clock: &Clock) -> Result<()> {
+    check_absent(effect, id, engine, clock, false)
+}
+
+fn check_absent(effect: &str, id: &str, engine: &str, clock: &Clock, cleanup: bool) -> Result<()> {
     if !valid_hex(id, 64)
         || !valid_hex(effect, 32)
         || !list(effect, clock)?.is_empty()
@@ -559,10 +567,10 @@ pub(crate) fn confirm_absent(effect: &str, id: &str, engine: &str, clock: &Clock
                 "{{.ID}}",
             ],
             clock,
-            false,
+            cleanup,
         )?
         .is_empty()
-        || engine_binding(clock)? != engine
+        || read_engine(clock, cleanup)? != engine
     {
         return Err(Problem::recovery(
             "Local guest removal was not confirmed on the same engine. Inspect again.",

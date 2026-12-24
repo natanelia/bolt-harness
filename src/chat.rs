@@ -347,8 +347,7 @@ impl Session {
                 };
                 let db = crate::store::Store::open(self.state.as_deref(), None, false)?;
                 let history = db.history(&task, at)?;
-                if history.receipt.pending.is_some() || history.receipt.status == Status::Unresolved
-                {
+                if history.receipt.outstanding() || history.receipt.status == Status::Unresolved {
                     return Err(Problem::recovery(
                         "Unresolved effect. Branch selection blocked.",
                     ));

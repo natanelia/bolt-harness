@@ -58,6 +58,7 @@ impl Store {
         let mut rows = Vec::new();
         let mut revision = String::new();
         let mut outstanding = None;
+        let mut launcher = None;
         let mut next = after;
         let mut lines = String::new();
         let replay = self.read_records(id, |record| {
@@ -71,6 +72,14 @@ impl Store {
                     guard = binding.clone();
                     revision = base.clone();
                     "start"
+                }
+                Record::Launcher { lease } => {
+                    launcher = Some(lease.effect.clone());
+                    "launcher"
+                }
+                Record::Retired { .. } => {
+                    launcher = None;
+                    "retired"
                 }
                 Record::Intent {
                     operation,
@@ -101,6 +110,12 @@ impl Store {
             }
             let mut row = json!({"sequence":watermark,"kind":kind,"revision":revision});
             if let Record::Intent { effect, .. } | Record::Settled { effect, .. } = record {
+                row["effect"] = json!(effect);
+            }
+            if let Record::Launcher { lease } = record {
+                row["effect"] = json!(lease.effect);
+            }
+            if let Record::Retired { effect } = record {
                 row["effect"] = json!(effect);
             }
             if let Record::GuestMember { effect, index, .. } = record {
@@ -134,7 +149,7 @@ impl Store {
                 (
                     "complete",
                     Some(r.status),
-                    r.status == Status::Unresolved || r.pending.is_some(),
+                    r.status == Status::Unresolved || r.outstanding(),
                 )
             }
             Replay::Prefix { torn, .. } => {
@@ -149,6 +164,9 @@ impl Store {
         };
         let mut text =
             format!("Task {id} · {state} · through {next} of {watermark} durable records{lines}");
+        if let Some(effect) = launcher.as_ref() {
+            text.push_str(&format!("\n  Unconfirmed launcher {effect}"));
+        }
         if let Some(value) = outstanding.as_ref() {
             text.push_str(&format!(
                 "\n  Unconfirmed {} effect {}",
@@ -171,7 +189,7 @@ impl Store {
         );
         ui.report(status,&text,json!({"schema":"bolt.recovery/1","task":id,"state":state,"recorded":recorded,
             "watermark":watermark,"through":next,"more":next<watermark,"revision":revision,"events":rows,
-            "pending":outstanding,"grants_restored":0,"effects_replayed":0,"current":false}))
+            "pending":outstanding,"launcher":launcher,"grants_restored":0,"effects_replayed":0,"current":false}))
     }
 }
 

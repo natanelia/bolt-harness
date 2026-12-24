@@ -183,27 +183,113 @@ fn restart_never_revives_or_skips_a_group_member() {
 #[test]
 fn experimental_container_restarts_are_only_for_homogeneous_groups() {
     let repo = Repo::new();
-    repo.run(&[FIX, &["--group-launcher"]].concat(), &[])
-        .expect("blocked", 2);
+    for flags in [
+        &["--task-launcher"][..],
+        &["--group-launcher"],
+        &["--task-launcher", "--group-launcher"],
+    ] {
+        repo.run(&[FIX, flags].concat(), &[]).expect("blocked", 2);
+    }
     repo.write("test_primary.py", "import unittest\n");
     repo.write("test_other.js", "import test from 'node:test';\n");
-    let failure = repo.run(
-        &[
-            "fix",
-            "go",
-            "--file",
-            "src/view.ts",
-            "--provider",
-            "session",
-            "--test",
-            "test_primary.py",
-            "--regression",
-            "test_other.js",
-            "--group-launcher",
-        ],
-        &[],
-    );
-    failure.expect("blocked", 2);
-    assert!(failure.text.contains("same runtime"));
+    for flag in ["--group-launcher", "--task-launcher"] {
+        let failure = repo.run(
+            &[
+                "fix",
+                "go",
+                "--file",
+                "src/view.ts",
+                "--provider",
+                "session",
+                "--test",
+                "test_primary.py",
+                "--regression",
+                "test_other.js",
+                flag,
+            ],
+            &[],
+        );
+        failure.expect("blocked", 2);
+        assert!(failure.text.contains("same runtime"));
+    }
     assert!(!repo.state.exists());
+}
+
+#[test]
+fn provider_reservation_outlives_a_torn_or_completed_task_launcher_removal() {
+    let r = Repo::new();
+    let done = r.fix();
+    let file = r.state.join(format!("{}.bolt", done.task()));
+    let original = fs::read(&file).unwrap();
+    let mut frames = vec![split(&original)[0].to_vec()];
+    let launcher = "c".repeat(32);
+    let model = "d".repeat(32);
+    let active = "a".repeat(32);
+    let lease = json!({"event":"launcher","lease":{"effect":launcher,"request":"2".repeat(64),"engine":"3".repeat(64)}});
+    append(&mut frames, lease.clone());
+    let request = |verb, effect: &str| {
+        json!({"event":"intent","operation":verb,"effect":effect,
+        "revision":done.receipt()["base"],"request":"1".repeat(64)})
+    };
+    let close = json!({"event":"retired","effect":launcher});
+    let verify = |data: Vec<u8>| {
+        fs::write(&file, &data).unwrap();
+        let result = r.run(&["recover", done.task()], &[]);
+        result.expect("unresolved", 6);
+        assert_eq!(fs::read(&file).unwrap(), data);
+        result.last()["result"].clone()
+    };
+    let reject = |at: &Vec<Vec<u8>>, row: Value| {
+        let mut bad = at.clone();
+        append(&mut bad, row);
+        assert!(verify(bad.concat()).is_null());
+    };
+    for invalid in [
+        lease.clone(),
+        request("guest", &launcher),
+        request("guest_group", &active),
+        json!({"event":"retired","effect":model}),
+    ] {
+        reject(&frames, invalid);
+    }
+    append(&mut frames, request("guest", &active));
+    reject(&frames, close.clone());
+    append(
+        &mut frames,
+        json!({"event":"settled","effect":active,"outcome":"observed"}),
+    );
+    let stopped = verify(frames.concat());
+    assert_eq!(stopped["launcher"], launcher);
+    assert!(stopped["pending"].is_null());
+    let mut paid = request("bedrock", &model);
+    paid["reservation"] =
+        json!({"budget_id":"demo","committed_before_microusd":0,"reserved_microusd":4100});
+    append(&mut frames, paid);
+    let both = verify(frames.concat());
+    assert_eq!(both["launcher"], launcher);
+    assert_eq!(both["pending"]["effect"], model);
+    assert_eq!(both["pending"]["reserved_microusd"], 4100);
+    assert_eq!(both["events"][1]["effect"], launcher);
+    append(&mut frames, close.clone());
+    let mut cut = frames.concat();
+    cut.pop();
+    let torn = verify(cut);
+    assert_eq!(torn["state"], "truncated");
+    assert_eq!(torn["launcher"], launcher);
+    assert_eq!(torn["pending"]["effect"], model);
+    let released = verify(frames.concat());
+    assert!(released["launcher"].is_null());
+    assert_eq!(released["events"][5]["kind"], "retired");
+    assert_eq!(released["pending"], both["pending"]);
+    assert_eq!(released["effects_replayed"], 0);
+    assert_eq!(released["grants_restored"], 0);
+    reject(&frames, close);
+    reject(&frames, lease);
+    append(
+        &mut frames,
+        json!({"event":"settled","effect":model,"outcome":"ok",
+                      "estimate":{"input":1,"output":1,"estimated_microusd":1}}),
+    );
+    reject(&frames, request("guest", &"b".repeat(32)));
+    assert_eq!(r.source(), SRC);
 }

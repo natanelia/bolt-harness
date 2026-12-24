@@ -83,7 +83,7 @@ impl Store {
     ) -> Result<(Parent, String)> {
         let mut history = self.history(id, at)?;
         let parent = &history.receipt;
-        if parent.pending.is_some() || parent.status == Status::Unresolved {
+        if parent.outstanding() || parent.status == Status::Unresolved {
             return Err(Problem::recovery(
                 "Resolve the previous task before continuing.",
             ));

@@ -83,13 +83,13 @@ bh reconcile TASK_ID --remove-unstarted FULL_CONTAINER_ID
 bh reconcile TASK_ID
 ```
 
-A group launcher with a completed, clean exit can remain after an interruption between two checks. For this case the preview reports both its full container ID and an observation digest. A subsequent start changes that digest, even if it reuses the same container ID. A stopped launcher needs both values.
+A group or task launcher with a completed, clean exit can remain after an interruption between two checks. For this case the preview reports both its full container ID and an observation digest. A subsequent start changes that digest, even if it reuses the same container ID. A stopped launcher needs both values.
 
 ```sh
 bh reconcile TASK_ID --remove-stopped FULL_CONTAINER_ID --observed STATE_DIGEST
 ```
 
-Bolt accepts only the pinned homogeneous group with a stopped PID, clean exit, no OOM or automatic restart and the expected runtime, isolated storage, image, networking, timestamps, name and labels. A running, paused, restarting, dead, failed or ambiguous launcher requires separate investigation. A creation approval cannot remove a previously started launcher. This path never starts a container or reads its test output.
+Bolt accepts only a pinned, same-runtime launcher with a stopped PID, clean exit, no OOM or automatic restart and the expected runtime, isolated storage, image, networking, timestamps, name and labels. A running, paused, restarting, dead, failed or ambiguous launcher requires separate investigation. A creation approval cannot remove a previously started launcher. This path never starts a container or reads its test output.
 
 Reconciliation acquires the private-state maintenance lock on Linux. The controller writes a durable cleanup intent bound to the engine identity, rechecks policy, the original pending request and exact container state, removes only that ID without force, confirms absence by label and ID on the same engine and saves a separate resolution. A repeated inspection can read that resolution without a new removal. A changed ID, a running guest, an unavailable engine or a lone observation of absence without an earlier confirmed identity cannot authorize deletion. A torn or damaged journal needs separate investigation.
 
@@ -105,7 +105,20 @@ The included image is provided separately for this private development workspace
 
 A durable effect identifies the complete ordered group. Each permitted member has its own journal entry, reservation against the group limit, and source, contract, memory and policy checks before launch. A restart requires the exact stopped container, successful prior exit, matching start and finish records, private tmpfs configuration, no persistent mounts, the pinned image and expected user and network isolation. A reused start must produce different process timestamps. The effect remains outstanding until teardown is confirmed. Cancellation, startup failure, missing records or changed source withhold verification.
 
-An abrupt host failure can leave a stopped container because the experiment needs to restart it. Keep the state directory. Use `bh recover TASK_ID` to inspect the latest durable effect. The ordinary recovery path only removes a positively identified, never-started guest after explicit approval. An ambiguous or previously running container requires operator reconciliation. This is one reason the experiment is opt-in. A daemon administrator is outside the threat model.
+An abrupt host failure can leave a stopped container because the experiment needs to restart it. Keep the state directory. Use `bh recover TASK_ID` to inspect the latest durable effect. Reconciliation requires the exact never-started or cleanly stopped state and explicit approval. An ambiguous or running container requires operator investigation. This is one reason the experiment is opt-in. A daemon administrator is outside the threat model.
+
+## Experimental per-task launcher
+
+`--task-launcher` can retain the stopped outer container between baseline, model decisions and candidate checks. Use a single language runtime and either a function contract or a selected test suite. Never combine it with `--group-launcher`. Under managed policy both `guest` and `task_launcher` must be allowed. Ordinary tasks still use a new container per check.
+
+```sh
+bh check --task-launcher --base tests/fixtures/cpython --file Lib/textwrap.py \
+  --contract tests/fixtures/cpython/acceptance.json --patch tests/fixtures/cpython/codex.patch
+```
+
+Each run still starts a new VM and has a distinct request, revision, journal intent and resource check. A stopped launcher consumes storage until the task finishes. No VM or writable scratch survives between starts. Bolt checks the engine, the complete stopped profile and the preceding start and finish timestamps before restarting. A failed observation ends this path. A complete observation of an incorrect result can support another edit within budget. The maximum is the number of test files times the original revision plus the permitted edits, capped at 36 starts. Confirmed removal and a durable retirement record are required before a candidate can be eligible.
+
+`bh recover TASK_ID` lists the physical launcher in `launcher` separately from a logical guest run or model dispatch in `pending`. A missing creation reply keeps the hold open. Cleanup never consumes a provider reservation. If a complete unresolved receipt exists, `bh reconcile` inspects only the physical launcher on the original engine. Removing it leaves any independent pending request unresolved. A torn receipt grants no cleanup rights. See the [finite model](../formal/TaskLauncher.tla) for the modeled failure cases.
 
 ## Probe evidence
 

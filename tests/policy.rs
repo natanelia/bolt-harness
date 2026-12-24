@@ -243,3 +243,20 @@ fn session_ids_never_restore_permissions_or_cross_a_policy_change() {
     r.run(&["session", id], &[]).expect("blocked", 2);
     assert_eq!(fs::read(&path).unwrap(), before);
 }
+
+#[test]
+fn grouped_guest_permission_does_not_grant_cross_revision_launcher_holds() {
+    let r = Repo::new();
+    let mut rule = rules(&r);
+    rule["allow"] = json!(["read", "edit", "session", "guest", "group_launcher"]);
+    let args = [FIX, &["--task-launcher", "--bare"]].concat();
+    let denied = run(&r, &rule, &args, &[]);
+    denied.expect("blocked", 2);
+    assert!(denied.text.contains("Managed policy denied"));
+    assert!(!r.state.exists());
+    rule["allow"] = json!(["read", "edit", "session", "guest", "task_launcher"]);
+    let non_guest = run(&r, &rule, &args, &[]);
+    non_guest.expect("blocked", 2);
+    assert!(non_guest.text.contains("requires guest checks"));
+    assert!(!r.state.exists());
+}

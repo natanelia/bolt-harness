@@ -556,6 +556,9 @@ impl Ui {
         if let Some(id) = &r.limits.policy_id {
             text.push_str(&format!("\n  Policy    managed · {}", short(id)));
         }
+        if r.limits.task_launcher {
+            text.push_str("\n  Launcher  experimental · stopped container retained for this task · fresh guest per check");
+        }
         if r.limits.group_launcher {
             text.push_str("\n  Launcher  experimental · stopped container restarted per group · fresh guest per test file");
         }
@@ -781,7 +784,9 @@ impl Ui {
                 rates.budget_id
             ));
         }
-        if r.pending.is_some() && r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
+        if (r.launcher.is_some() || (r.pending.is_some() && !r.limits.task_launcher))
+            && r.frozen.as_ref().is_some_and(|f| f.plan.vm())
+        {
             msg.push_str(&format!(
                 "\n  Recovery  bh reconcile {} · guest inspection only",
                 r.task

@@ -58,6 +58,9 @@ struct Cli {
     /// Experimental. Restart one stopped read-only launcher within each same-runtime test group.
     #[arg(long, global = true)]
     group_launcher: bool,
+    /// Experimental. Keep one stopped read-only launcher across private revisions of this task.
+    #[arg(long, global = true, conflicts_with = "group_launcher")]
+    task_launcher: bool,
     /// Optional assistance after a rejected or repeated action. Auto starts minimal.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     help_level: guidance::Level,
@@ -483,10 +486,10 @@ fn dispatch(
                     item.index, item.revision, item.bytes
                 ));
             }
-            if journal.receipt.pending.is_some() {
+            if journal.receipt.outstanding() {
                 summary.push_str("\n  Unresolved effect · selection is blocked");
             }
-            ui.answer(&summary,json!({"task":id,"revisions":journal.rows,"pending":journal.receipt.pending,"freshness":"historical"}))
+            ui.answer(&summary,json!({"task":id,"revisions":journal.rows,"pending":journal.receipt.pending,"unresolved_effects":journal.receipt.unresolved_effects(),"freshness":"historical"}))
         }
         Command::Review {
             id,
@@ -765,6 +768,7 @@ fn run_cli(cli: Cli) -> ExitCode {
     limits.help_level = cli.help_level;
     limits.no_history = cli.no_history;
     limits.group_launcher = cli.group_launcher;
+    limits.task_launcher = cli.task_launcher;
     if let Command::Ask(Task { setup: t, .. })
     | Command::Fix(Task { setup: t, .. })
     | Command::Run(Task { setup: t, .. })

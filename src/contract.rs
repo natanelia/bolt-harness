@@ -456,6 +456,36 @@ impl Frozen {
         ))
     }
 
+    /// The task may reuse an empty, stopped container. Every invocation
+    /// still has a distinct intent bound to its own revision and inputs.
+    pub fn task_digest(&self, base: &str, runs: u8) -> Option<String> {
+        let members = self.plan.members();
+        if !(1..=4).contains(&members)
+            || !(members..=36).contains(&usize::from(runs))
+            || !usize::from(runs).is_multiple_of(members)
+        {
+            return None;
+        }
+        let python = self.plan.request(0)?.entry.ends_with(".py");
+        for member in 1..members {
+            if self.plan.request(member)?.entry.ends_with(".py") != python {
+                return None;
+            }
+        }
+        Some(hash_json(
+            "bolt.task-launcher/1",
+            &(
+                &self.id,
+                base,
+                guest::IMAGE,
+                guest::PROFILE,
+                python,
+                members,
+                runs,
+            ),
+        ))
+    }
+
     pub fn guest_digest(&self, index: usize, revision: &str) -> Option<String> {
         let task = self.plan.request(index)?;
         Some(hash_json(

@@ -4,7 +4,9 @@ mod frames;
 use frames::Frames;
 mod history;
 mod impact;
+mod launcher;
 pub use impact::Apply;
+pub use launcher::LauncherLease;
 pub mod learn;
 pub mod meter;
 mod pool;
@@ -342,7 +344,7 @@ impl Store {
                 Ok(r) => json!({"task":id,"intent":r.intent,"provider":r.provider,
                     "recorded":r.status,"started_ms":r.started_ms,"patch_bytes":r.patch.len(),
                     "files":r.scope.entries.len(),"first_path":r.scope.entries.keys().next(),
-                    "pending":r.pending.is_some(),"same_build":r.checker==contract::checker_id()}),
+                    "pending":r.outstanding(),"same_build":r.checker==contract::checker_id()}),
                 Err(_) => {
                     json!({"task":id,"recorded":"unknown","note":"Running, incomplete or unreadable journal. Inspect with bh review."})
                 }
@@ -532,6 +534,8 @@ pub struct Receipt {
     pub answer: String,
     pub refs: Vec<Value>,
     pub pending: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launcher: Option<LauncherLease>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lookups: Vec<crate::obligation::Lookup>,
 }
@@ -543,7 +547,7 @@ impl Receipt {
             && self.provider == "session"
             && self.frozen.is_none()
             && self.parent.is_none()
-            && self.pending.is_none()
+            && !self.outstanding()
             && self.patch.is_empty()
             && self.revision == self.scope.revision
             && self.scope.entries.values().all(|e| !e.writable)
@@ -656,7 +660,7 @@ impl Receipt {
 
     fn basis(&self) -> Result<()> {
         self.authority()?;
-        if self.pending.is_some() {
+        if self.outstanding() {
             return Err(Problem::recovery(
                 "Unresolved external effect. No retry or export.",
             ));
@@ -843,7 +847,7 @@ impl Receipt {
             "scope":self.scope.paths(),"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
             "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
             "before":self.grade(true).ok(),"after":self.grade(false).ok(),"status":self.status,"exit":self.status.code(),
-            "host_changes":false,"reasons":self.problems,"unresolved_effects":self.pending.iter().collect::<Vec<_>>(),
+            "host_changes":false,"reasons":self.problems,"unresolved_effects":self.unresolved_effects(),
             "elapsed_us":self.elapsed_us,"first_eligible_us":self.trace.first_valid_candidate_us,
             "started_ms":self.started_ms,"limits":self.limits,"usage":usage,"billing":billing,
             "runner":known_guest.then_some(crate::guest::IMAGE),
@@ -915,6 +919,12 @@ pub enum JournalRecord<R> {
         guard: Option<watermark::ManagedRoot>,
         binding: String,
         base: String,
+    },
+    Launcher {
+        lease: LauncherLease,
+    },
+    Retired {
+        effect: String,
     },
     Intent {
         effect: String,
@@ -1069,7 +1079,7 @@ fn add_issues(r: &mut Receipt, elapsed_us: u64, issues: Vec<Problem>) -> Result<
         r.issue(issue);
     }
     if matches!(r.status, Status::Verified | Status::Answered)
-        && (r.pending.is_some()
+        && (r.outstanding()
             || !r.problems.is_empty()
             || r.elapsed_us >= r.limits.seconds.saturating_mul(1_000_000))
     {
@@ -1087,6 +1097,18 @@ impl Replay {
         match self {
             Replay::Complete(receipt, dispatch) => Ok((*receipt, dispatch)),
             Replay::Prefix {
+                launcher: Some(id),
+                pending,
+                ..
+            } => {
+                let other = pending
+                    .map(|p| format!(" and effect {p}"))
+                    .unwrap_or_default();
+                Err(Problem::recovery(format!(
+                    "Unconfirmed launcher {id}{other}. No automatic retry."
+                )))
+            }
+            Replay::Prefix {
                 pending: Some(id), ..
             } => Err(Problem::recovery(format!(
                 "Unconfirmed effect {id}. No automatic retry."
@@ -1101,7 +1123,11 @@ impl Replay {
 // state but can never convert a prefix into a delivery.
 enum Replay {
     Complete(Box<Receipt>, Option<Dispatch>),
-    Prefix { pending: Option<String>, torn: bool },
+    Prefix {
+        pending: Option<String>,
+        launcher: Option<String>,
+        torn: bool,
+    },
 }
 
 fn validate_frames(
@@ -1115,6 +1141,8 @@ fn validate_frames(
     let mut previous = [0; 32];
     let mut binding = None;
     let mut current = String::new();
+    let mut original = None;
+    let mut holds = launcher::Holds::default();
     let mut pending = None;
     let mut candidate = None;
     let mut checked = std::collections::BTreeMap::new();
@@ -1140,6 +1168,7 @@ fn validate_frames(
             Err(_) if seq > 1 && watermark::truncated(raw, seq, &previous) => {
                 return Ok(Replay::Prefix {
                     pending,
+                    launcher: holds.held().map(|l| l.effect.clone()),
                     torn: true,
                 });
             }
@@ -1174,7 +1203,16 @@ fn validate_frames(
                 managed_root = guard;
                 revisions.insert(base.clone());
                 binding = Some(key);
+                original = Some(base.clone());
                 current = base;
+            }
+            Record::Launcher { lease }
+                if seq == 2 && binding.is_some() && effects.insert(lease.effect.clone()) =>
+            {
+                holds.open(lease)?;
+            }
+            Record::Retired { effect } if prepared.is_none() => {
+                holds.close(&effect, dispatch.as_ref())?;
             }
             Record::Intent {
                 effect,
@@ -1194,6 +1232,7 @@ fn validate_frames(
                 )
                 && effects.insert(effect.clone()) =>
             {
+                holds.intent(&operation, &effect, &revision)?;
                 if let Some(reservation) = reservation {
                     if operation != "bedrock" {
                         return Err(damaged());
@@ -1304,7 +1343,8 @@ fn validate_frames(
                     && crate::guidance::valid(&r)
                     && managed_root == watermark::ManagedRoot::from_receipt(&r)
                     && r.pending == pending
-                    && (pending.is_none() || r.status == Status::Unresolved)
+                    && original.as_ref() == Some(&r.scope.revision)
+                    && holds.valid(&r)
                     && guest_groups.iter().all(|(revision, request)| {
                         r.limits.group_launcher
                             && r.frozen
@@ -1414,6 +1454,7 @@ fn validate_frames(
     }
     Ok(Replay::Prefix {
         pending,
+        launcher: holds.held().map(|l| l.effect.clone()),
         torn: false,
     })
 }

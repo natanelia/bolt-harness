@@ -26,7 +26,7 @@ pub struct Reconcile {
         conflicts_with = "remove_stopped"
     )]
     remove_unstarted: Option<String>,
-    /// Remove one quiescent group launcher from a prior inspection.
+    /// Remove one quiescent group or task launcher from a prior inspection.
     #[arg(long, value_name = "FULL_CONTAINER_ID", requires = "observed")]
     remove_stopped: Option<String>,
     /// Digest of the exact stopped invocation shown by reconcile.
@@ -95,6 +95,12 @@ impl Cleanup {
 }
 
 fn guest_effect(r: &Receipt, dispatch: Option<Dispatch>) -> Result<(&str, String)> {
+    if let Some(lease) = &r.launcher {
+        if r.status != Status::Unresolved || !lease.matches(r) {
+            return Err(damaged());
+        }
+        return Ok((&lease.effect, lease.request.clone()));
+    }
     let effect = r
         .pending
         .as_deref()
@@ -102,7 +108,12 @@ fn guest_effect(r: &Receipt, dispatch: Option<Dispatch>) -> Result<(&str, String
     let record = dispatch.ok_or_else(damaged)?;
     if !matches!(record.operation.as_str(), "guest" | "guest_group") {
         return Err(Problem::recovery(
-            "Subscription usage requires separate reconciliation with the provider. No retry.",
+            "Provider usage requires separate reconciliation with the provider. No retry.",
+        ));
+    }
+    if r.limits.task_launcher {
+        return Err(Problem::recovery(
+            "A logical guest run cannot identify a task launcher. No removal.",
         ));
     }
     let plan = r.frozen.as_ref().ok_or_else(damaged)?;
@@ -170,7 +181,7 @@ impl Store {
         let (r, dispatch) = self.load(task)?;
         r.authority()?;
         let (effect, request) = guest_effect(&r, dispatch)?;
-        let group_python = if r.limits.group_launcher {
+        let group_python = if r.limits.group_launcher || r.limits.task_launcher {
             Some(
                 r.frozen
                     .as_ref()
@@ -200,17 +211,30 @@ impl Store {
             json!({"effect":a.effect,"container":a.container,
             "resolution":if a.stopped.is_some() {"stopped_launcher_absent"} else {"unused_guest_absent"},
             "observed":a.stopped,"original_status":r.status,"verified":false,
+            "other_pending":r.pending.as_deref().filter(|id| *id != effect),
             "retried":false,"host_changes":false,"next":"Use a new check for any verification claim."})
         };
-        let done = "Guest cleanup recorded · original check remains unverified · no retry";
+        let done = if r.pending.as_deref().is_some_and(|id| id != effect) {
+            "Guest cleanup recorded · the other effect remains unresolved · no verification or retry"
+        } else {
+            "Guest cleanup recorded · original check remains unverified · no retry"
+        };
+        let report = |ui: &mut Ui, a: &Cleanup| {
+            if r.pending.as_deref().is_some_and(|id| id != effect) {
+                ui.report(Status::Unresolved, done, resolved(a))
+            } else {
+                ui.answer(done, resolved(a))
+            }
+        };
         if let Some(a) = proof {
-            return ui.answer(done, resolved(&a));
+            return report(ui, &a);
         }
         guest::ready(clock)?;
         let engine = guest::engine_binding(clock)?;
-        if intent
-            .as_ref()
-            .is_some_and(|a| a.engine.as_ref() != Some(&engine))
+        if r.launcher.as_ref().is_some_and(|l| l.engine != engine)
+            || intent
+                .as_ref()
+                .is_some_and(|a| a.engine.as_ref() != Some(&engine))
         {
             return Err(Problem::recovery(
                 "A cleanup is pending on an unknown or different engine. No removal.",
@@ -224,7 +248,7 @@ impl Store {
                 guest::confirm_absent(effect, &a.container, &engine, clock)?;
                 r.authority()?;
                 self.persist_cleanup(&a, "resolved")?;
-                return ui.answer(done, resolved(&a));
+                return report(ui, &a);
             }
             return Err(Problem::recovery(
                 "No matching guest was observed. A missing creation reply is still unresolved.",
@@ -289,7 +313,7 @@ impl Store {
             },
         )?;
         self.persist_cleanup(&action, "resolved")?;
-        ui.answer(done, resolved(&action))
+        report(ui, &action)
     }
 }
 

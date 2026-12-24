@@ -164,8 +164,8 @@ impl Receipt {
         emit(
             json!({"id":"effects","origin":"policy","criterion":"no unresolved effects","scope":self.task,
             "inputs":[self.provider],"verifier":"durable effect ledger",
-            "state":if self.pending.is_some(){"unavailable"}else{"supported"},
-            "evidence_refs":self.pending.iter().collect::<Vec<_>>()}),
+            "state":if self.outstanding(){"unavailable"}else{"supported"},
+            "evidence_refs":self.unresolved_effects()}),
         )?;
         if self.explain_change {
             emit(
