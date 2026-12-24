@@ -483,7 +483,7 @@ fn bare_lf(text: &str) -> bool {
         .any(|(i, &byte)| byte == b'\n' && (i == 0 || text.as_bytes()[i - 1] != b'\r'))
 }
 
-fn diff(scope: &Scope, base: &Files, files: &Files) -> Result<String> {
+pub(crate) fn diff(scope: &Scope, base: &Files, files: &Files) -> Result<String> {
     let mut out = String::new();
     for (path, old) in base {
         let new = &files[path];

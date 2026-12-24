@@ -109,6 +109,8 @@ Repeat the original scope, provider and checks. This creates a child task with i
 
 ### Branch or rewind
 
+Use [reviewed import redirects](docs/RECIPES.md) for a deterministic migration with no model turns. `bh recipe imports --old pkg.v1 --new pkg.v2 --scope src --contract ../cases.json --diff` previews the complete private edit before any checks run.
+
 Add `--explain-change` to `fix` or `run` when the delivery needs an explanation. A passing patch is retained immediately. Further edits stop and the remaining decisions can inspect it and cite a changed file. If the budget expires, a new `--from` continuation must retain that requirement. The explanation remains subject to review. Use `--fork` with a named new goal and its own limits for residual risk.
 
 `bh explain TASK_ID` shows each recorded obligation and its evidence. A file read survives an unrelated private edit. A search over all selected files depends on the entire selection, including when nothing matched. Changed spans expire, and a standalone model sees refreshed handles for unchanged files. Checks always bind the complete private revision. A passing example establishes only that example. The developer decides whether the result addresses the goal. Use `--json` for individual evidence digests and scope.

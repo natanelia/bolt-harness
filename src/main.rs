@@ -10,6 +10,7 @@ mod obligation;
 mod policy;
 mod problem;
 mod provider;
+mod recipe;
 mod runtime;
 mod sink;
 mod source;
@@ -169,6 +170,7 @@ impl Setup {
             region: self.region,
             expected_revision: None,
             patch: None,
+            recipe: None,
         }
     }
 }
@@ -210,6 +212,9 @@ enum Command {
     Run(Task),
     /// Connect an existing Codex client over local MCP stdio. One task per process.
     Mcp(Selection),
+    /// Preview or run a checked, deterministic source operation.
+    #[command(subcommand)]
+    Recipe(recipe::Operation),
     /// Independently check a unified patch without a model.
     Check {
         #[command(flatten)]
@@ -290,6 +295,35 @@ enum Command {
     },
 }
 
+impl Selection {
+    fn independent(self) -> Request {
+        Request {
+            intent: "check",
+            goal: "Check a supplied patch independently".into(),
+            focus: None,
+            explain_change: false,
+            budget: None,
+            local_profile: None,
+            base: self.base,
+            grant: self.grant,
+            contract: self.contract,
+            test: self.test,
+            regressions: self.regressions,
+            from: self.from,
+            fork: self.fork,
+            at: self.at,
+            provider: None,
+            codex: None,
+            account: None,
+            model: None,
+            region: None,
+            expected_revision: None,
+            patch: None,
+            recipe: None,
+        }
+    }
+}
+
 fn dispatch(
     command: Command,
     state: Option<&std::path::Path>,
@@ -330,33 +364,16 @@ fn dispatch(
         Command::Ask(task) => agent::run(task.request("ask"), state, clock, ui),
         Command::Fix(task) => agent::run(task.request("fix"), state, clock, ui),
         Command::Run(task) => agent::run(task.request("run"), state, clock, ui),
+        Command::Recipe(op) => op.run(state, clock, ui),
         Command::Check {
             scope,
             patch,
             expected_revision,
         } => agent::run(
             Request {
-                intent: "check",
-                goal: "Check a supplied patch independently".into(),
-                focus: None,
-                explain_change: false,
-                budget: None,
-                local_profile: None,
-                base: scope.base,
-                grant: scope.grant,
-                contract: scope.contract,
-                test: scope.test,
-                regressions: scope.regressions,
-                from: scope.from,
-                fork: scope.fork,
-                at: scope.at,
-                provider: None,
-                codex: None,
-                account: None,
-                model: None,
-                region: None,
-                expected_revision,
                 patch: Some(patch),
+                expected_revision,
+                ..scope.independent()
             },
             state,
             clock,

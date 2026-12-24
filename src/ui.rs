@@ -496,6 +496,14 @@ impl Ui {
         } else if r.intent != "ask" {
             text.push_str("\n  Contract  none · the patch will need independent checks");
         }
+        if let Some(rule) = &r.recipe {
+            text.push_str(&format!(
+                "\n  Approved  {} sites · {} files · {}",
+                rule.sites,
+                rule.files,
+                short(&rule.approval)
+            ));
+        }
         if let Some(id) = &r.limits.policy_id {
             text.push_str(&format!("\n  Policy    managed · {}", short(id)));
         }
@@ -584,6 +592,14 @@ impl Ui {
             short(&r.revision),
             r.task
         );
+        if let Some(rule) = &r.recipe {
+            msg.push_str(&format!(
+                "\n  Recipe    {} approved sites · {} files · {} · no model charges",
+                rule.sites,
+                rule.files,
+                short(&rule.approval)
+            ));
+        }
         if let Some(origin) = &r.parent {
             msg.push_str(&format!(
                 "\n  From      {} · previous {:.3} s and {} decisions counted separately",

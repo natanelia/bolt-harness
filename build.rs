@@ -37,6 +37,8 @@ const INPUTS: &[&str] = &[
     "src/provider/legacy.rs",
     "src/provider/local.rs",
     "src/provider/local/unix.rs",
+    "src/recipe.rs",
+    "src/recipe/python.rs",
     "src/runtime.rs",
     "src/runtime/path.rs",
     "src/runtime/pressure.rs",

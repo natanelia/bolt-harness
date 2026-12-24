@@ -522,6 +522,8 @@ pub struct ChatGptPlan {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Receipt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe: Option<Box<crate::recipe::Binding>>,
     pub task: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Parent>,
@@ -591,6 +593,10 @@ impl Receipt {
                 self.started_ms,
             ),
         );
+        let base = match &self.recipe {
+            Some(rule) => hash_json("bolt.recipe/1", &(&base, rule)),
+            None => base,
+        };
         let base = if self.explain_change {
             hash_json("bolt.explain/1", &base)
         } else {
@@ -690,6 +696,9 @@ impl Receipt {
         }
         if !self.patch.is_empty() {
             let files = edit::apply(&self.scope, base, &self.patch)?;
+            if let Some(recipe) = self.recipe.as_ref() {
+                recipe.verify(self, base, &files)?;
+            }
             let id = match live {
                 Some(original) => self.scope.private_id(&files, original)?,
                 None => self.scope.version(&files)?,
@@ -819,7 +828,7 @@ impl Receipt {
             }
         };
         let mut result = json!({"schema":"bolt.receipt/1","history":if self.limits.no_history {"none"} else {"journal"},"task":self.task,"parent":self.parent,"intent":self.intent,"provider":self.provider,
-            "policy":contract::POLICY,"checker":self.checker,"contract":self.frozen.as_ref().map(|f|&f.id),
+            "policy":contract::POLICY,"recipe":self.recipe,"checker":self.checker,"contract":self.frozen.as_ref().map(|f|&f.id),
             "scope":self.scope.paths(),"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
             "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
             "before":self.grade(true).ok(),"after":self.grade(false).ok(),"status":self.status,"exit":self.status.code(),
@@ -1213,6 +1222,7 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
             }
             Record::Prepared { receipt: r }
                 if prepared.is_none()
+                    && ((r.intent == "recipe") == r.recipe.is_some())
                     && !r.limits.no_history
                     && managed_root == watermark::ManagedRoot::from_receipt(&r)
                     && r.pending == pending

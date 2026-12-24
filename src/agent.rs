@@ -34,6 +34,7 @@ pub struct Request {
     pub fork: Option<String>,
     pub at: Option<String>,
     pub patch: Option<PathBuf>,
+    pub recipe: Option<crate::recipe::Options>,
     pub provider: Option<Route>,
     pub codex: Option<PathBuf>,
     pub account: Option<String>,
@@ -130,7 +131,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
             None=>"none"
         },
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
-        "host_apply":false,"explain_change":r.explain_change,"checker":r.checker,"parent":r.parent,
+        "host_apply":false,"recipe":r.recipe,"explain_change":r.explain_change,"checker":r.checker,"parent":r.parent,
         "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)});
     if let Some(plan) = &r.local {
         preview["local"] = json!(plan);
@@ -311,9 +312,6 @@ pub fn run(
         rates.fits(0)?;
         plan.rates = Some(rates);
     }
-    let store = (!clock.limits.no_history)
-        .then(|| Store::open(location, Some(&scope.root), true))
-        .transpose()?;
     let bytes = base.values().map(|s| s.len() as u64).sum();
     trace.finish(
         clock,
@@ -325,7 +323,43 @@ pub fn run(
         },
         None,
     );
+    let mut limits = clock.limits.clone();
+    limits.max_guest_runs = limits
+        .max_guest_runs
+        .saturating_mul((1 + req.regressions.len()) as u8);
+    let (recipe, materialized) = if let Some(operation) = req.recipe.as_ref() {
+        if req.intent != "recipe" || req.provider.is_some() || req.patch.is_some() {
+            return Err(Problem::blocked("A recipe has one deterministic input."));
+        }
+        let contract = frozen.as_ref().ok_or_else(|| {
+            Problem::blocked("A recipe needs an independent --test or --contract.")
+        })?;
+        let mark = trace.start(clock, "recipe", &scope.revision);
+        match operation.resolve(&scope, &base, contract, &limits, ui, clock)? {
+            crate::recipe::Resolution::Preview(status) => return Ok(status),
+            crate::recipe::Resolution::Apply(binding, patch) => {
+                trace.finish(
+                    clock,
+                    &task,
+                    mark,
+                    Metrics {
+                        bytes_in: bytes,
+                        bytes_out: patch.len() as u64,
+                        ..Default::default()
+                    },
+                    None,
+                );
+                (Some(binding), Some(patch))
+            }
+        }
+    } else {
+        (None, None)
+    };
+    let store = (!clock.limits.no_history)
+        .then(|| Store::open(location, Some(&scope.root), true))
+        .transpose()?;
     let mut r = Receipt {
+        recipe,
         task: task.clone(),
         parent: None,
         goal_digest: match &req.focus {
@@ -358,11 +392,14 @@ pub fn run(
         frozen,
         started_ms: clock.wall_ms,
         elapsed_us: 0,
-        limits: clock.limits.clone(),
+        limits,
         patch: String::new(),
         before: None,
         after: None,
-        usage: Usage::default(),
+        usage: Usage {
+            billed_microusd: req.provider.is_none().then_some(0),
+            ..Usage::default()
+        },
         trace,
         status: Status::Partial,
         problems: vec![],
@@ -371,10 +408,6 @@ pub fn run(
         lookups: vec![],
         pending: None,
     };
-    r.limits.max_guest_runs = r
-        .limits
-        .max_guest_runs
-        .saturating_mul((1 + req.regressions.len()) as u8);
     let seed = if let Some(id) = req.from.as_ref().or(req.fork.as_ref()) {
         let mark = r.trace.start(clock, "restore", &r.revision);
         let (parent, patch) = store.as_ref().ok_or_else(history_required)?.continuation(
@@ -451,7 +484,7 @@ pub fn run(
         mistakes: 0,
         conflict: Vec::new(),
     };
-    if let Err(p) = agent.execute(req, seed, local) {
+    if let Err(p) = agent.execute(req, seed, local, materialized) {
         agent.r.issue(p);
     }
     let r = &mut agent.r;
@@ -851,6 +884,7 @@ impl Agent<'_> {
         req: Request,
         seed: Option<String>,
         local: Option<Box<local::Client>>,
+        materialized: Option<String>,
     ) -> Result<()> {
         // A local read-only client gets a prompt for the already sealed
         // revision. It cannot see source or run an action until the guard
@@ -862,7 +896,7 @@ impl Agent<'_> {
         } else {
             self.guard()?;
         }
-        let mut external = None;
+        let mut external = materialized;
         if let Some(path) = req.patch.as_deref() {
             external = Some(self.timed("import", |s, m| {
                 let patch = source::external(path, source::PATCH_CAP)?;
@@ -910,7 +944,17 @@ impl Agent<'_> {
         }
         if let Some(patch) = external {
             self.timed("external_diff", |s, _| s.workspace.import(&patch))?;
+            if let Some(binding) = self.r.recipe.as_ref()
+                && self.workspace.revision != binding.candidate
+            {
+                return Err(Problem::recovery(
+                    "Import expansion differed from the approved candidate.",
+                ));
+            }
             self.seal()?;
+            if let Some(binding) = self.r.recipe.as_ref() {
+                binding.verify(&self.r, &self.workspace.original, &self.workspace.files)?;
+            }
             if self.r.frozen.is_none() {
                 return Err(Problem::partial(
                     "Patch checked for exact application only. No acceptance contract.",
