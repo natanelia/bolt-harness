@@ -1,0 +1,106 @@
+{
+  "tla-ts": {
+    "models": {
+      "Launcher": {
+        "config": "a399b732204be3070fb63776b6018e391d3a4deb1af52256bd15c69135bfb39c",
+        "counterexamples": {
+          "ignore_stopped": {
+            "steps": 6,
+            "violated": "Restart"
+          },
+          "lose_pending": {
+            "steps": 5,
+            "violated": "Held"
+          },
+          "no_log": {
+            "steps": 4,
+            "violated": "Recorded"
+          },
+          "no_teardown": {
+            "steps": 12,
+            "violated": "Cleaned"
+          },
+          "pass_prefix": {
+            "steps": 10,
+            "violated": "Complete"
+          },
+          "stale_policy": {
+            "steps": 4,
+            "violated": "Authority"
+          }
+        },
+        "depth": 12,
+        "generated": 212,
+        "model": "69fbbe00bc562eb4978353c0475fa2f74c0b2ef4c022d200764da3849775f47e",
+        "states": 128,
+        "witnesses": {
+          "CleanGroup": {
+            "steps": 12,
+            "violated": "UnreachableCleanGroup"
+          },
+          "Interrupted": {
+            "steps": 6,
+            "violated": "UnreachableInterrupted"
+          },
+          "Revoked": {
+            "steps": 9,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "Launcher": {
+        "config": "a399b732204be3070fb63776b6018e391d3a4deb1af52256bd15c69135bfb39c",
+        "counterexamples": {
+          "ignore_stopped": {
+            "steps": 6,
+            "violated": "Restart"
+          },
+          "lose_pending": {
+            "steps": 5,
+            "violated": "Held"
+          },
+          "no_log": {
+            "steps": 4,
+            "violated": "Recorded"
+          },
+          "no_teardown": {
+            "steps": 12,
+            "violated": "Cleaned"
+          },
+          "pass_prefix": {
+            "steps": 10,
+            "violated": "Complete"
+          },
+          "stale_policy": {
+            "steps": 4,
+            "violated": "Authority"
+          }
+        },
+        "depth": 12,
+        "generated": 212,
+        "model": "69fbbe00bc562eb4978353c0475fa2f74c0b2ef4c022d200764da3849775f47e",
+        "states": 128,
+        "witnesses": {
+          "CleanGroup": {
+            "steps": 12,
+            "violated": "UnreachableCleanGroup"
+          },
+          "Interrupted": {
+            "steps": 6,
+            "violated": "UnreachableInterrupted"
+          },
+          "Revoked": {
+            "steps": 9,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

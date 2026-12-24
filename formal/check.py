@@ -19,11 +19,20 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
             "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
             "Direct": (196, 111, 9), "Quota": (83, 66, 17),
-            "ReviewGate": (82, 46, 7), "Retention": (403, 213, 6)}
+            "ReviewGate": (82, 46, 7), "Retention": (403, 213, 6),
+            "Launcher": (212, 128, 12)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Launcher": {
+        "no_log": ("!.recorded = @ + 1", "!.recorded = @", "Recorded"),
+        "stale_policy": ('Current(c) == c = "same"', r'Current(c) == c \in {"same","revoked"}', "Authority"),
+        "ignore_stopped": (r'IF evidence /\ l.attempts', r'IF TRUE /\ l.attempts', "Restart"),
+        "lose_pending": ("!.pending = ~absent", "!.pending = FALSE", "Held"),
+        "pass_prefix": ('!.accepted = l.passed = 2', '!.accepted = l.passed >= 1', 'Complete'),
+        "no_teardown": (r'!.accepted = l.passed = 2 /\ l.confirmed', '!.accepted = l.passed = 2', "Cleaned"),
+    },
     "Quota": {
         "omit_peak": ("a.spent + Peak <= Limit", "a.spent <= Limit", "Within"),
         "no_intent_barrier": ("!.pending = TRUE", "!.pending = FALSE", "Durable"),
@@ -159,6 +168,11 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Launcher": {
+        "CleanGroup": r'l.pc = "done" /\ l.accepted',
+        "Interrupted": r'l.uncertain /\ l.attempts = 1 /\ l.pending',
+        "Revoked": r'l.change = "revoked" /\ l.attempts = 1 /\ l.confirmed',
+    },
     "Quota": {
         "TwoCharged": r'q.pc = "done" /\ q.sends = 2 /\ q.spent = 3',
         "LostResponse": r'q.pc = "done" /\ q.lost /\ q.sends = 1 /\ q.settled = 0',
