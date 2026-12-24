@@ -1,0 +1,376 @@
+{
+  "tla-ts": {
+    "models": {
+      "ScanBinding": {
+        "config": "a20e5b54558a440e0c4b0addffa7f4ac72bc233e220ca9a9272c05d402c796f9",
+        "counterexamples": {
+          "absence": {
+            "steps": 4,
+            "violated": "Absence"
+          },
+          "dispatch": {
+            "steps": 5,
+            "violated": "Fresh"
+          },
+          "grant": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "not_bound": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "private_copy": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "replace": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "same_bytes": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "short_id": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "split_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "stale_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "tail": {
+            "steps": 2,
+            "violated": "Disclosure"
+          },
+          "uncertain": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "unseen": {
+            "steps": 4,
+            "violated": "File"
+          }
+        },
+        "depth": 5,
+        "generated": 341,
+        "model": "1dbd8842656c23748f0dd6dc9e1818ca3bea637b21a095383a797c33113dee1c",
+        "states": 180,
+        "witnesses": {
+          "Absence": {
+            "steps": 5,
+            "violated": "UnreachableAbsence"
+          },
+          "File": {
+            "steps": 5,
+            "violated": "UnreachableFile"
+          },
+          "Paged": {
+            "steps": 5,
+            "violated": "UnreachablePaged"
+          },
+          "PeerStale": {
+            "steps": 4,
+            "violated": "UnreachablePeerStale"
+          },
+          "ReplacementDenied": {
+            "steps": 5,
+            "violated": "UnreachableReplacementDenied"
+          },
+          "Revoked": {
+            "steps": 5,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      },
+      "SharedPool": {
+        "config": "0b0d51c4f31678ac6b4d03e41730cf70f944a7a610f88b2299d2cceea0e86d1e",
+        "counterexamples": {
+          "cancelled": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "ignore_new_limit": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "ignore_peers": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "lock_failure": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "low_headroom": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "missed_lease": {
+            "steps": 4,
+            "violated": "Exclusive"
+          },
+          "new_limit_only": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "omit_margin": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "resident_model": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "second_admission": {
+            "steps": 3,
+            "violated": "Roster"
+          },
+          "settled_on_crash": {
+            "steps": 5,
+            "violated": "NoSettlement"
+          },
+          "task_limit": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "unknown_headroom": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "wrong_cleanup": {
+            "steps": 4,
+            "violated": "Held"
+          }
+        },
+        "depth": 10,
+        "generated": 3612,
+        "model": "39b07986f0b6c231db284f2ffae7bbac6e813ed861ecccef67df1a50124f0f5a",
+        "states": 1092,
+        "witnesses": {
+          "AfterCrash": {
+            "steps": 5,
+            "violated": "UnreachableAfterCrash"
+          },
+          "Declined": {
+            "steps": 5,
+            "violated": "UnreachableDeclined"
+          },
+          "ExitDuringAdmission": {
+            "steps": 5,
+            "violated": "UnreachableExitDuringAdmission"
+          },
+          "Finish": {
+            "steps": 8,
+            "violated": "UnreachableFinish"
+          },
+          "FirstPair": {
+            "steps": 5,
+            "violated": "UnreachableFirstPair"
+          },
+          "LowerLimit": {
+            "steps": 5,
+            "violated": "UnreachableLowerLimit"
+          },
+          "Unknown": {
+            "steps": 3,
+            "violated": "UnreachableUnknown"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "ScanBinding": {
+        "config": "a20e5b54558a440e0c4b0addffa7f4ac72bc233e220ca9a9272c05d402c796f9",
+        "counterexamples": {
+          "absence": {
+            "steps": 4,
+            "violated": "Absence"
+          },
+          "dispatch": {
+            "steps": 5,
+            "violated": "Fresh"
+          },
+          "grant": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "not_bound": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "private_copy": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "replace": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "same_bytes": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "short_id": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "split_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "stale_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "tail": {
+            "steps": 2,
+            "violated": "Disclosure"
+          },
+          "uncertain": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "unseen": {
+            "steps": 4,
+            "violated": "File"
+          }
+        },
+        "depth": 5,
+        "generated": 341,
+        "model": "1dbd8842656c23748f0dd6dc9e1818ca3bea637b21a095383a797c33113dee1c",
+        "states": 180,
+        "witnesses": {
+          "Absence": {
+            "steps": 5,
+            "violated": "UnreachableAbsence"
+          },
+          "File": {
+            "steps": 5,
+            "violated": "UnreachableFile"
+          },
+          "Paged": {
+            "steps": 5,
+            "violated": "UnreachablePaged"
+          },
+          "PeerStale": {
+            "steps": 4,
+            "violated": "UnreachablePeerStale"
+          },
+          "ReplacementDenied": {
+            "steps": 5,
+            "violated": "UnreachableReplacementDenied"
+          },
+          "Revoked": {
+            "steps": 5,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      },
+      "SharedPool": {
+        "config": "0b0d51c4f31678ac6b4d03e41730cf70f944a7a610f88b2299d2cceea0e86d1e",
+        "counterexamples": {
+          "cancelled": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "ignore_new_limit": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "ignore_peers": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "lock_failure": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "low_headroom": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "missed_lease": {
+            "steps": 4,
+            "violated": "Exclusive"
+          },
+          "new_limit_only": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "omit_margin": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "resident_model": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "second_admission": {
+            "steps": 3,
+            "violated": "Roster"
+          },
+          "settled_on_crash": {
+            "steps": 5,
+            "violated": "NoSettlement"
+          },
+          "task_limit": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "unknown_headroom": {
+            "steps": 3,
+            "violated": "Sample"
+          },
+          "wrong_cleanup": {
+            "steps": 4,
+            "violated": "Held"
+          }
+        },
+        "depth": 10,
+        "generated": 3612,
+        "model": "39b07986f0b6c231db284f2ffae7bbac6e813ed861ecccef67df1a50124f0f5a",
+        "states": 1092,
+        "witnesses": {
+          "AfterCrash": {
+            "steps": 5,
+            "violated": "UnreachableAfterCrash"
+          },
+          "Declined": {
+            "steps": 5,
+            "violated": "UnreachableDeclined"
+          },
+          "ExitDuringAdmission": {
+            "steps": 5,
+            "violated": "UnreachableExitDuringAdmission"
+          },
+          "Finish": {
+            "steps": 8,
+            "violated": "UnreachableFinish"
+          },
+          "FirstPair": {
+            "steps": 5,
+            "violated": "UnreachableFirstPair"
+          },
+          "LowerLimit": {
+            "steps": 5,
+            "violated": "UnreachableLowerLimit"
+          },
+          "Unknown": {
+            "steps": 3,
+            "violated": "UnreachableUnknown"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

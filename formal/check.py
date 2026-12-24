@@ -22,11 +22,43 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "ReviewGate": (82, 46, 7), "Retention": (403, 213, 6),
             "Launcher": (212, 128, 12), "Acknowledgement": (967, 681, 7),
             "Guidance": (447, 273, 10), "Cleanup": (142, 79, 8),
-            "Inverse": (145, 82, 12), "Session": (175, 83, 7)}
+            "Inverse": (145, 82, 12), "Session": (175, 83, 7),
+            "ScanBinding": (341, 180, 5), "SharedPool": (3612, 1092, 10)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "ScanBinding": {
+        "tail": ('visible == view = "ok"', 'visible == view # "lostBytes"', "Disclosure"),
+        "split_page": (r'continued == op = "more" /\ ~s.tree', r'continued == op = "more"', "Page"),
+        "stale_page": (r'continued == op = "more"', r'continued == op \in {"more","stalePage"}', "Page"),
+        "short_id": (r'accepted == op \in {"live","replacement"}', r'accepted == op \in {"live","prefix","replacement"}', "Requirement"),
+        "private_copy": (r'accepted == op \in {"live","replacement"}', r'accepted == op \in {"live","private","replacement"}', "Requirement"),
+        "replace": ('!.pinned = IF accepted THEN 1', '!.pinned = IF accepted THEN 2', "Requirement"),
+        "grant": (r'ready == selected /\ unchanged', r'ready == TRUE /\ unchanged', "Authority"),
+        "same_bytes": ('unchanged == drift = "same"', r'unchanged == drift \in {"same","identity"}', "File"),
+        "unseen": ('unchanged == drift = "same"', r'unchanged == drift \in {"same","unseenTail"}', "File"),
+        "uncertain": ('unchanged == drift = "same"', r'unchanged == drift \in {"same","uncertain"}', "File"),
+        "absence": (r'~s.tree /\ drift \in', r'TRUE /\ drift \in', "Absence"),
+        "not_bound": ('!.started = ready', '!.started = TRUE', "Authority"),
+        "dispatch": ('!.sent = check = "ok"', '!.sent = TRUE', "Fresh"),
+    },
+    "SharedPool": {
+        "second_admission": (r'    /\ s.gate = 0', r'    /\ TRUE', "Roster"),
+        "wrong_cleanup": ('!.files = s.live,', '!.files = {},', "Held"),
+        "missed_lease": ('!.snapshot = s.live,', '!.snapshot = {},', "Exclusive"),
+        "resident_model": ('THEN 1+2 ELSE', 'THEN 1 ELSE', "Capacity"),
+        "omit_margin": ('Margin == 1', 'Margin == 0', "Capacity"),
+        "new_limit_only": (r'<= Smallest(s.snapshot \cup {i})', '<= Budget(i)', "Capacity"),
+        "ignore_new_limit": (r'<= Smallest(s.snapshot \cup {i})', '<= Smallest(s.snapshot)', "Capacity"),
+        "ignore_peers": ('fits == Total(s.snapshot) + estimate', 'fits == 0 + estimate', "Capacity"),
+        "unknown_headroom": ('sample = "ok"', r'sample \in {"ok","unknown"}', "Sample"),
+        "low_headroom": ('sample = "ok"', r'sample \in {"ok","low"}', "Sample"),
+        "task_limit": ('sample = "ok"', r'sample \in {"ok","badTask"}', "Sample"),
+        "cancelled": ('sample = "ok"', r'sample \in {"ok","cancel"}', "Sample"),
+        "lock_failure": ('sample = "ok"', r'sample \in {"ok","lockFailure"}', "Sample"),
+        "settled_on_crash": ('!.reclaimed = s.files # s.live', '!.reclaimed = s.files # s.live, !.settled = s.uncertain', "NoSettlement"),
+    },
     "Session": {
         "invalid_roster": (r'can == ok /\ permit', r'can == TRUE /\ permit', "Identity"),
         "unauthorized": (r'ok /\ permit /\ single', r'ok /\ TRUE /\ single', "Identity"),
@@ -233,6 +265,23 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "ScanBinding": {
+        "File": r's.sent /\ ~s.tree /\ s.change = "peer"',
+        "Absence": r's.sent /\ s.tree /\ s.change = "same"',
+        "PeerStale": r's.pc = "done" /\ s.tree /\ s.grant /\ ~s.started /\ s.change = "peer"',
+        "Paged": r's.next /\ s.sent',
+        "ReplacementDenied": r's.sent /\ s.choice = "replacement" /\ s.pinned = 1',
+        "Revoked": r's.started /\ s.late = "revoked" /\ ~s.sent',
+    },
+    "SharedPool": {
+        "FirstPair": r's.live = {1,3} /\ s.admitted',
+        "LowerLimit": r's.live = {2,3} /\ s.admitted',
+        "Declined": r's.live = {1} /\ s.last = 2 /\ ~s.admitted /\ s.check = "ok"',
+        "ExitDuringAdmission": r's.gate # 0 /\ s.live # s.snapshot',
+        "AfterCrash": r's.reclaimed /\ s.uncertain /\ s.admitted',
+        "Unknown": r'~s.admitted /\ s.check = "unknown"',
+        "Finish": r'Done /\ s.uncertain /\ ~s.settled',
+    },
     "Session": {
         "New": r's.prior = "empty" /\ s.released',
         "Advance": r's.prior = "delivered" /\ s.released',
