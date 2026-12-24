@@ -9,6 +9,7 @@ use cap_std::{
     ambient_authority,
     fs::{Dir, Metadata, OpenOptions},
 };
+pub(crate) use disclosure::Screen;
 pub use disclosure::safe_text;
 pub use selection::{Approval, Inventory};
 use serde::{Deserialize, Serialize};

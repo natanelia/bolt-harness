@@ -172,7 +172,26 @@ fn missing_or_ambiguous_acknowledgement_blocks_all_further_work() {
 fn oversized_diagnostics_do_not_deadlock_a_model_turn() {
     let repo = Repo::new();
     let (cmd, _) = client(&repo, "flood", true);
-    execute(cmd, &[]).expect("answered", 0);
+    let r = execute(cmd, &[]);
+    r.expect("answered", 0);
+    let trace = repo.run(&["explain", r.task()], &[]);
+    let mut count = 0;
+    for s in trace
+        .events
+        .iter()
+        .filter(|ev| ev["operation"] == "timing" && ev["data"]["operation"] == "codex")
+    {
+        let m = &s["data"]["metrics"];
+        assert_eq!(m["truncated"], true);
+        assert_eq!(m["bytes_err"], 1600000);
+        assert_eq!(
+            m["diagnostics"]["lost"],
+            serde_json::json!([[4096, 1567232]])
+        );
+        assert!(m["stdout_lost"].is_null());
+        count += 1;
+    }
+    assert_eq!(count, 2);
 }
 
 #[test]

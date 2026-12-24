@@ -1,3 +1,4 @@
+pub mod diagnostics;
 mod path;
 pub mod pressure;
 use crate::problem::{Problem, Result, Status};
@@ -332,6 +333,12 @@ pub struct Metrics {
     pub command_exit: Option<i32>,
     pub driver_exit: Option<i32>,
     pub truncated: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stdout_lost: Option<[u64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stderr_lost: Option<[u64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<diagnostics::Evidence>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Span {
@@ -353,6 +360,22 @@ pub struct Span {
     pub memory_scope: String,
 }
 impl Span {
+    fn streams_valid(&self) -> bool {
+        let m = &self.metrics;
+        for (lost, count) in [(m.stdout_lost, m.bytes_out), (m.stderr_lost, m.bytes_err)] {
+            if let Some([a, b]) = lost
+                && (a >= b || b != count || !m.truncated)
+            {
+                return false;
+            }
+        }
+        m.diagnostics.as_ref().is_none_or(|d| {
+            self.operation == "codex"
+                && m.stderr_lost.is_none()
+                && d.valid(m.bytes_err)
+                && m.truncated == (m.stdout_lost.is_some() || !d.lost.is_empty())
+        })
+    }
     fn response_valid(&self) -> bool {
         use ResponseClock::*;
         let m = &self.metrics;
@@ -507,6 +530,7 @@ impl Trace {
                 || s.finish_us > elapsed
                 || s.decision_gap_us != s.start_us - ready
                 || !s.response_valid()
+                || !s.streams_valid()
                 || s.metrics
                     .guest
                     .as_ref()

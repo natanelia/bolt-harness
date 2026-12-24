@@ -1,0 +1,711 @@
+{
+  "schema": "bolt.streams/1",
+  "binary": "0748c89b79ae1afc0386e6c9c02863a7d345fb66df3665e14ff5bbad9c6018fd",
+  "machine": "x86_64",
+  "os": "Linux",
+  "kernel": "6.18.64",
+  "mib": 500,
+  "scope": "Synthetic legacy adapter, no account. Cooked PTY echo during one task. Controller memory excludes the producer and kernel buffers.",
+  "optional": {
+    "echo": [
+      {
+        "at_mib": 1,
+        "echo_us": 93,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 5,
+        "echo_us": 73,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 10,
+        "echo_us": 69,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 15,
+        "echo_us": 75,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 20,
+        "echo_us": 71,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 25,
+        "echo_us": 116,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 30,
+        "echo_us": 2912,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 35,
+        "echo_us": 75,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 40,
+        "echo_us": 151,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 45,
+        "echo_us": 73,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 50,
+        "echo_us": 99,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 55,
+        "echo_us": 191,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 60,
+        "echo_us": 74,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 65,
+        "echo_us": 75,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 70,
+        "echo_us": 66,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 75,
+        "echo_us": 300,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 80,
+        "echo_us": 654,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 85,
+        "echo_us": 2765,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 90,
+        "echo_us": 75,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 95,
+        "echo_us": 249,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 100,
+        "echo_us": 79,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 105,
+        "echo_us": 77,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 110,
+        "echo_us": 138,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 115,
+        "echo_us": 74,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 120,
+        "echo_us": 77,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 125,
+        "echo_us": 78,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 130,
+        "echo_us": 101,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 135,
+        "echo_us": 75,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 140,
+        "echo_us": 82,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 145,
+        "echo_us": 77,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 150,
+        "echo_us": 72,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 155,
+        "echo_us": 72,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 160,
+        "echo_us": 75,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 165,
+        "echo_us": 71,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 170,
+        "echo_us": 195,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 175,
+        "echo_us": 73,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 180,
+        "echo_us": 76,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 185,
+        "echo_us": 75,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 190,
+        "echo_us": 73,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 195,
+        "echo_us": 75,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 200,
+        "echo_us": 74,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 205,
+        "echo_us": 79,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 210,
+        "echo_us": 100,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 215,
+        "echo_us": 99,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 220,
+        "echo_us": 155,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 225,
+        "echo_us": 76,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 230,
+        "echo_us": 83,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 235,
+        "echo_us": 73,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 240,
+        "echo_us": 101,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 245,
+        "echo_us": 73,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 250,
+        "echo_us": 64,
+        "pss_kib": 3724
+      },
+      {
+        "at_mib": 254,
+        "echo_us": 71,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 259,
+        "echo_us": 68,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 264,
+        "echo_us": 68,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 269,
+        "echo_us": 3414,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 274,
+        "echo_us": 2284,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 279,
+        "echo_us": 4898,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 284,
+        "echo_us": 63,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 289,
+        "echo_us": 66,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 294,
+        "echo_us": 63,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 299,
+        "echo_us": 79,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 304,
+        "echo_us": 81,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 309,
+        "echo_us": 90,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 314,
+        "echo_us": 91,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 319,
+        "echo_us": 63,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 324,
+        "echo_us": 63,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 329,
+        "echo_us": 69,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 334,
+        "echo_us": 68,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 339,
+        "echo_us": 111,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 344,
+        "echo_us": 67,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 349,
+        "echo_us": 70,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 354,
+        "echo_us": 67,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 359,
+        "echo_us": 78,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 364,
+        "echo_us": 67,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 369,
+        "echo_us": 65,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 374,
+        "echo_us": 66,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 379,
+        "echo_us": 67,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 384,
+        "echo_us": 128,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 389,
+        "echo_us": 68,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 394,
+        "echo_us": 66,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 399,
+        "echo_us": 61,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 404,
+        "echo_us": 61,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 409,
+        "echo_us": 65,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 414,
+        "echo_us": 63,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 419,
+        "echo_us": 66,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 424,
+        "echo_us": 66,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 429,
+        "echo_us": 63,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 434,
+        "echo_us": 68,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 439,
+        "echo_us": 67,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 444,
+        "echo_us": 81,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 449,
+        "echo_us": 68,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 454,
+        "echo_us": 69,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 459,
+        "echo_us": 94,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 464,
+        "echo_us": 64,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 469,
+        "echo_us": 65,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 474,
+        "echo_us": 238,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 479,
+        "echo_us": 3104,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 484,
+        "echo_us": 601,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 489,
+        "echo_us": 198,
+        "pss_kib": 3744
+      },
+      {
+        "at_mib": 494,
+        "echo_us": 98,
+        "pss_kib": 3744
+      }
+    ],
+    "command_us": 5971384,
+    "status": "answered",
+    "metrics": {
+      "bytes_err": 524288000,
+      "bytes_in": 2587,
+      "bytes_out": 381,
+      "command_exit": 0,
+      "decision": 1,
+      "diagnostics": {
+        "category": null,
+        "focus": [
+          262139904,
+          262156288
+        ],
+        "head_end": 4096,
+        "invalid_utf8_at": null,
+        "lost": [
+          [
+            4096,
+            262139904
+          ],
+          [
+            262156288,
+            524255232
+          ]
+        ],
+        "tail_start": 524255232,
+        "withheld": true
+      },
+      "driver_exit": null,
+      "effect_id": "5e5603d78a1707b188c25b6d45390ed3",
+      "first_byte_us": 5700151,
+      "guest_driver_us": null,
+      "guest_uptime_at_driver_us": null,
+      "qemu_cpu_us": null,
+      "qemu_elapsed_us": null,
+      "qemu_rss_kib": null,
+      "response_clock": "cli_stdout",
+      "truncated": true,
+      "worker_rss_kib": null
+    },
+    "memory": {
+      "aggregate_enforced": false,
+      "controller_pss_peak_sample_kib": 3716,
+      "controller_vmhwm_estimate_kib": 3724,
+      "emulator_address_limit_mib": 512,
+      "guest_limit_mib": 256,
+      "guest_worker_peak_rss_kib": null,
+      "host_available_start_mib": 13415,
+      "host_finish": {
+        "available_mib": 13414,
+        "cgroup_v2": {
+          "current_bytes": 3113775104,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 13746188288,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "host_start": {
+        "available_mib": 13415,
+        "cgroup_v2": {
+          "current_bytes": 3112890368,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 13746188288,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+      "qemu_peak_rss_kib": null,
+      "reserved_mib": 640,
+      "safety_margin_mib": 128,
+      "workload_cgroup_peak_kib": null
+    },
+    "elapsed_us": 5967080
+  },
+  "required": {
+    "command_us": 5461709,
+    "status": "unresolved",
+    "metrics": {
+      "bytes_err": 524288000,
+      "bytes_in": 2587,
+      "bytes_out": 524288381,
+      "command_exit": 0,
+      "decision": 1,
+      "diagnostics": {
+        "category": null,
+        "focus": [
+          262139904,
+          262156288
+        ],
+        "head_end": 4096,
+        "invalid_utf8_at": null,
+        "lost": [
+          [
+            4096,
+            262139904
+          ],
+          [
+            262156288,
+            524255232
+          ]
+        ],
+        "tail_start": 524255232,
+        "withheld": true
+      },
+      "driver_exit": null,
+      "effect_id": "31494850efdf75c1eb9ab01025a58744",
+      "first_byte_us": 40724,
+      "guest_driver_us": null,
+      "guest_uptime_at_driver_us": null,
+      "qemu_cpu_us": null,
+      "qemu_elapsed_us": null,
+      "qemu_rss_kib": null,
+      "response_clock": "cli_stdout",
+      "stdout_lost": [
+        262144,
+        524288381
+      ],
+      "truncated": true,
+      "worker_rss_kib": null
+    },
+    "memory": {
+      "aggregate_enforced": false,
+      "controller_pss_peak_sample_kib": 3568,
+      "controller_vmhwm_estimate_kib": 3840,
+      "emulator_address_limit_mib": 512,
+      "guest_limit_mib": 256,
+      "guest_worker_peak_rss_kib": null,
+      "host_available_start_mib": 13414,
+      "host_finish": {
+        "available_mib": 13459,
+        "cgroup_v2": {
+          "current_bytes": 3067060224,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 13746188288,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "host_start": {
+        "available_mib": 13414,
+        "cgroup_v2": {
+          "current_bytes": 3113414656,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 13746188288,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+      "qemu_peak_rss_kib": null,
+      "reserved_mib": 640,
+      "safety_margin_mib": 128,
+      "workload_cgroup_peak_kib": null
+    },
+    "elapsed_us": 5452289
+  }
+}

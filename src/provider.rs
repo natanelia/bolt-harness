@@ -349,28 +349,48 @@ struct Captured {
     data: Vec<u8>,
     count: u64,
     first: Option<u64>,
+    diagnostics: Option<crate::runtime::diagnostics::Evidence>,
 }
 fn drain(
     mut stream: impl Read,
     clock: Clock,
     start: u64,
     limit: usize,
+    optional: bool,
 ) -> std::io::Result<Captured> {
+    let mut preview = optional.then(crate::runtime::diagnostics::Preview::default);
     let mut data = Vec::new();
     let mut count = 0;
     let mut first = None;
     let mut scratch = [0u8; 8192];
     loop {
-        let n = stream.read(&mut scratch)?;
+        let n = match stream.read(&mut scratch) {
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            outcome => outcome?,
+        };
         if n == 0 {
             break;
         }
         first.get_or_insert_with(|| clock.elapsed().saturating_sub(start));
         count += n as u64;
-        let keep = (limit - data.len()).min(n);
-        data.extend_from_slice(&scratch[..keep]);
+        if let Some(v) = &mut preview {
+            v.push(&scratch[..n]);
+        } else {
+            let keep = (limit - data.len()).min(n);
+            data.extend_from_slice(&scratch[..keep]);
+        }
     }
-    Ok(Captured { data, count, first })
+    let diagnostics = preview.map(|preview| {
+        let (evidence, classification) = preview.finish();
+        data = classification;
+        evidence
+    });
+    Ok(Captured {
+        data,
+        count,
+        first,
+        diagnostics,
+    })
 }
 struct Output {
     stdout: Vec<u8>,
@@ -405,14 +425,14 @@ fn exchange(
         thread::Builder::new()
             .stack_size(256 * 1024)
             .spawn(move || {
-                let _ = tx.send((0, drain(stdout, c, launch, max)));
+                let _ = tx.send((0, drain(stdout, c, launch, max, false)));
             }),
         {
             let tx = send.clone();
             thread::Builder::new()
                 .stack_size(256 * 1024)
                 .spawn(move || {
-                    let _ = tx.send((1, drain(stderr, d, launch, 12 * 1024)));
+                    let _ = tx.send((1, drain(stderr, d, launch, 12 * 1024, live)));
                 })
         },
         thread::Builder::new()
@@ -422,6 +442,7 @@ fn exchange(
                     data: vec![],
                     count: input.len() as u64,
                     first: None,
+                    diagnostics: None,
                 });
                 drop(stdin);
                 let _ = send.send((2, result));
@@ -471,11 +492,21 @@ fn exchange(
                                 metrics.first_byte_us = captured.first;
                             }
                             metrics.bytes_out = captured.count;
-                            metrics.truncated = captured.count > max as u64;
+                            metrics.stdout_lost = (captured.count > max as u64)
+                                .then_some([max as u64, captured.count]);
+                            metrics.truncated |= metrics.stdout_lost.is_some();
                             result.stdout = captured.data;
                         }
                         1 => {
                             metrics.bytes_err = captured.count;
+                            if let Some(info) = captured.diagnostics {
+                                metrics.truncated |= !info.lost.is_empty();
+                                metrics.diagnostics = Some(info);
+                            } else if captured.count > captured.data.len() as u64 {
+                                metrics.stderr_lost =
+                                    Some([captured.data.len() as u64, captured.count]);
+                                metrics.truncated = true;
+                            }
                             result.stderr = captured.data;
                         }
                         _ => metrics.bytes_in = captured.count,
@@ -559,16 +590,11 @@ fn stage(binary: &Path, root: Option<&Path>, clock: &Clock) -> Result<(tempfile:
     outside_project(root, directory.path())?;
     let mut version = command(binary, directory.path());
     version.arg("--version");
-    let out = exchange(
-        version,
-        String::new(),
-        clock,
-        &mut Metrics::default(),
-        8,
-        false,
-    )?;
+    let mut metrics = Metrics::default();
+    let out = exchange(version, String::new(), clock, &mut metrics, 8, false)?;
     let version = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     if !out.success
+        || metrics.truncated
         || !version.starts_with("codex-cli ")
         || version.len() > 96
         || !version
@@ -669,7 +695,7 @@ impl Codex {
         cmd.arg("--output-schema").arg(&self.location).arg("-");
         usage.codex_invocations += 1;
         let output = exchange(cmd, input, clock, metrics, 150, true)?;
-        if metrics.truncated {
+        if metrics.stdout_lost.is_some() {
             return Err(Problem::recovery(
                 "Codex event stream exceeded the limit. Usage and result remain unknown.",
             ));

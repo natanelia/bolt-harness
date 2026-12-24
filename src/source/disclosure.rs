@@ -82,7 +82,7 @@ fn token(word: &[u8]) -> bool {
 /// Only the *classification* of an unfinished word crosses a page
 /// boundary. Even a single, multi-gigabyte identifier uses constant space.
 #[derive(Default)]
-pub(super) struct Screen {
+pub(crate) struct Screen {
     prefix: [u8; 4],
     length: usize,
     digits: usize,
@@ -111,7 +111,7 @@ impl Screen {
     }
     /// The caller keeps at least OVERLAP bytes of lookahead except at EOF.
     /// Count words once, but scan ASCII markers across the lookahead too.
-    pub(super) fn page(&mut self, window: &str, consume: usize) -> Result<()> {
+    pub(crate) fn page(&mut self, window: &str, consume: usize) -> Result<()> {
         debug_assert!(consume == window.len() || window.len() - consume >= OVERLAP);
         let s = &window[..consume];
         let mut start = 0;

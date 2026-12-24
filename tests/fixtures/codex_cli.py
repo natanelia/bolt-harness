@@ -52,6 +52,30 @@ if mode == "oversize":
     print("x" * 280000)
 if mode == "flood":
     sys.stderr.write("x" * 1600000)
+if mode.startswith(("stream-", "duplex-")) and not ctx["recent"]:
+    import threading
+    megabytes = int(mode.rsplit("-",1)[1])
+    assert 1 <= megabytes <= 512
+    block = b"." * 1048576
+    def produce(stream, marker):
+        with program.with_suffix(".progress" if marker else ".second").open("xb",buffering=0) as pulse:
+            for n in range(megabytes):
+                chunk = block
+                if n == megabytes // 2 and marker:
+                    start = b"AssertionError: private-fixture-sentinel "
+                    chunk = start + block[len(start):]
+                if n == megabytes - 1 and marker:
+                    end = b"client_secret=synthetic-only"
+                    chunk = block[:-len(end)] + end
+                stream.write(chunk)
+                pulse.write(b"+")
+            stream.flush()
+    if mode.startswith("duplex-"):
+        worker = threading.Thread(target=produce,args=(sys.stdout.buffer,False))
+        worker.start()
+    produce(sys.stderr.buffer,True)
+    if mode.startswith("duplex-"):
+        worker.join()
 
 recent = ctx["recent"]
 if mode=="preserve" and not recent:

@@ -563,7 +563,15 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
     m.command_exit = response.code;
     m.response_clock = Some(crate::runtime::ResponseClock::GuestStdout);
     m.first_byte_us = response.out.first;
-    m.truncated = response.out.truncated() || response.err.truncated();
+    m.stdout_lost = response
+        .out
+        .truncated()
+        .then_some([response.out.data.len() as u64, response.out.bytes]);
+    m.stderr_lost = response
+        .err
+        .truncated()
+        .then_some([response.err.data.len() as u64, response.err.bytes]);
+    m.truncated = m.stdout_lost.is_some() || m.stderr_lost.is_some();
     let missing = || {
         Problem::partial(
             "The observation stream is incomplete or invalid. No result was certified.",
