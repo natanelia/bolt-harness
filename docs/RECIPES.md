@@ -26,3 +26,9 @@ An approved operation enters the same baseline, private import and required-chec
 ### Python
 
 The source module is an exact absolute dotted name. This first grammar covers top-level, single-line `from pkg.v1 import Name as Alias, Other` statements with ordinary ASCII names. It skips comments and string bodies, including docstrings. It keeps CRLF and the final newline state. Relative, nested, multiline, wildcard and compound forms, explicit line continuations, formatted strings and a competing destination import in a matching file can block the entire operation. Plain `import pkg.v1` needs separate handling because it can change the bound name. The matcher is conservative and does not resolve dynamic imports or prove semantic equivalence. Only exact module spellings in the selected language are in scope.
+
+### TypeScript and JavaScript
+
+Use `--language esm` with two bare package specifiers. For example, replace `@app/old` with `@app/new`. Supported forms include side-effect-only imports, default and namespace bindings, named aliases and TypeScript type-only imports on a single line. Only the quoted module is changed. Quote style, comments, names, CRLF and other strings are preserved.
+
+The matcher covers JS, TS, MJS, CJS, MTS and CTS source extensions. Declaration files are protected. Files containing the requested spelling can be rejected for JSX or TSX, dynamic imports, CommonJS calls, re-exports, multiline or compound statements, regular expressions, ambiguous slash tokens, template substitutions or a competing target. Package resolution and type checking require separate verification.

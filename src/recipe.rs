@@ -1,5 +1,6 @@
 //! Explicitly scoped deterministic operations. The preview is a proposal.
 //! The controller still seals, authorizes and checks an approved change.
+mod esm;
 mod python;
 use crate::{
     agent,
@@ -21,6 +22,8 @@ const MAX_SITES: usize = 4096;
 #[serde(rename_all = "snake_case")]
 pub enum Language {
     Python,
+    #[value(alias = "typescript", alias = "javascript")]
+    Esm,
 }
 
 #[derive(Debug, Clone, clap::Args, Serialize, Deserialize, PartialEq, Eq)]
@@ -120,6 +123,7 @@ impl Rule {
             name.len() <= 160
                 && match self.language {
                     Language::Python => python::valid(name),
+                    Language::Esm => esm::valid(name),
                 }
         };
         if !valid(&self.old) || !valid(&self.new) || self.old == self.new {
@@ -136,6 +140,10 @@ impl Rule {
         for (path, body) in base {
             let relevant = match self.language {
                 Language::Python => path.ends_with(".py"),
+                Language::Esm => matches!(
+                    path.rsplit_once('.').map(|(_, ext)| ext),
+                    Some("ts" | "tsx" | "js" | "jsx" | "mts" | "cts" | "mjs" | "cjs")
+                ),
             };
             if !relevant {
                 continue;
@@ -154,12 +162,21 @@ impl Rule {
             ]
             .iter()
             .any(|mark| header.contains(mark));
-            if !scope.entries[path].writable || generated {
+            if !scope.entries[path].writable
+                || generated
+                || [".d.ts", ".d.mts", ".d.cts"]
+                    .iter()
+                    .any(|ext| path.ends_with(ext))
+            {
                 selection.protected.push(path.clone());
                 continue;
             }
             let parsed = match self.language {
                 Language::Python => python::scan(body, self),
+                Language::Esm if path.ends_with("sx") => {
+                    Err("JSX grammar requires a different matcher")
+                }
+                Language::Esm => esm::scan(body, self),
             };
             match parsed {
                 Ok(matches) => {

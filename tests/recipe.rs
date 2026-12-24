@@ -185,3 +185,55 @@ fn explicit_contract_is_required_and_negative_control_cannot_be_overridden() {
     .expect("blocked", 2);
     assert!(!out.exists());
 }
+
+#[test]
+fn esm_preserves_comments_aliases_type_only_and_untouched_declarations() {
+    let r = Repo::new();
+    let source = "import type {Theme as Colors} from '@app/old';\r\n// @app/old\r\nimport Root, {type ID, use as call} from \"@app/old\";\r\nexport const saved = 1;\r\n";
+    r.write("src/components.ts", source);
+    r.write(
+        "src/module.js",
+        "import '@app/old';\nconst copy = \"@app/old\";\n",
+    );
+    r.write("src/guards.d.ts", "import type {X} from '@app/old';\n");
+    r.write("esm.json",json!({"kind":"text","cases":[
+        {"name":"type and alias","path":"src/components.ts","literal":"@app/new","before":0,"after":2},
+        {"name":"comments stay","path":"src/components.ts","literal":"// @app/old","before":1,"after":1},
+        {"name":"literal stays","path":"src/module.js","literal":"@app/old","before":2,"after":1},
+        {"name":"side effect","path":"src/module.js","literal":"import '@app/new';","before":0,"after":1},
+        {"name":"declarations stay","path":"src/guards.d.ts","literal":"@app/old","before":1,"after":1}
+    ]}).to_string());
+    let args = &[
+        "recipe",
+        "imports",
+        "--language",
+        "esm",
+        "--old",
+        "@app/old",
+        "--new",
+        "@app/new",
+        "--scope",
+        "src",
+        "--contract",
+        "esm.json",
+    ][..];
+    let preview = r.run(args, &[]);
+    preview.expect("answered", 0);
+    let p = &preview.last()["result"];
+    assert_eq!(p["sites"], 3);
+    assert_eq!(p["files"], 2);
+    assert_eq!(p["protected"], json!(["src/guards.d.ts"]));
+    let done = r.run(
+        &[args, &["--approve", p["approval"].as_str().unwrap()]].concat(),
+        &[],
+    );
+    done.expect("verified", 0);
+    assert_eq!(done.receipt()["usage"]["decisions"], 0);
+    assert_eq!(done.receipt()["recipe"]["candidate"], done.revision());
+    assert_eq!(
+        fs::read_to_string(r.work.join("src/components.ts")).unwrap(),
+        source
+    );
+    r.write("src/module.tsx", "import X from '@app/old';\n");
+    r.run(args, &[]).expect("blocked", 2);
+}
