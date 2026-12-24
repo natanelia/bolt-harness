@@ -1,0 +1,230 @@
+{
+  "candidate": "00f6ea2a75fd365923a5cbf038d3d1281142e543ceb9c07e368a2544cf7e0d69",
+  "control": "0748c89b79ae1afc0386e6c9c02863a7d345fb66df3665e14ff5bbad9c6018fd",
+  "previous": {
+    "base": "092dc7cc97a96bb3f7116af3dbbfd274b86af4f7247f701128539a412ac80ed6",
+    "fault": null,
+    "intent": "ask",
+    "live": [
+      0,
+      "answered"
+    ],
+    "opens": 6,
+    "review": [
+      0,
+      "answered"
+    ],
+    "seeks": 1,
+    "syncs": 2,
+    "truncated": 0
+  },
+  "runs": [
+    {
+      "base": "092dc7cc97a96bb3f7116af3dbbfd274b86af4f7247f701128539a412ac80ed6",
+      "fault": null,
+      "intent": "ask",
+      "live": [
+        0,
+        "answered"
+      ],
+      "opens": 5,
+      "review": [
+        0,
+        "answered"
+      ],
+      "seeks": 1,
+      "syncs": 2,
+      "truncated": 0
+    },
+    {
+      "fault": [
+        "fsync",
+        1
+      ],
+      "intent": "ask",
+      "live": [
+        6,
+        "unresolved"
+      ],
+      "opens": 4,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 0,
+      "syncs": 3,
+      "truncated": 1
+    },
+    {
+      "fault": [
+        "fsync",
+        2
+      ],
+      "intent": "ask",
+      "live": [
+        6,
+        "unresolved"
+      ],
+      "opens": 4,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 0,
+      "syncs": 4,
+      "truncated": 1
+    },
+    {
+      "fault": [
+        "lseek",
+        1
+      ],
+      "intent": "ask",
+      "live": [
+        6,
+        "unresolved"
+      ],
+      "opens": 4,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 1,
+      "syncs": 3,
+      "truncated": 1
+    },
+    {
+      "base": "fe6dd6bd3f39f89cb4c3227b8b44acc788bcd3929d33c0b44162b60f68d57c43",
+      "fault": null,
+      "intent": "fix",
+      "live": [
+        0,
+        "verified"
+      ],
+      "opens": 0,
+      "review": [
+        0,
+        "verified"
+      ],
+      "seeks": 1,
+      "syncs": 5,
+      "truncated": 0
+    },
+    {
+      "fault": [
+        "fsync",
+        1
+      ],
+      "intent": "fix",
+      "live": [
+        6,
+        "unresolved"
+      ],
+      "opens": 0,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 0,
+      "syncs": 1,
+      "truncated": 0
+    },
+    {
+      "fault": [
+        "fsync",
+        2
+      ],
+      "intent": "fix",
+      "live": [
+        2,
+        "blocked"
+      ],
+      "opens": 0,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 0,
+      "syncs": 2,
+      "truncated": 0
+    },
+    {
+      "fault": [
+        "fsync",
+        3
+      ],
+      "intent": "fix",
+      "live": [
+        6,
+        "unresolved"
+      ],
+      "opens": 0,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 0,
+      "syncs": 6,
+      "truncated": 1
+    },
+    {
+      "fault": [
+        "fsync",
+        4
+      ],
+      "intent": "fix",
+      "live": [
+        6,
+        "unresolved"
+      ],
+      "opens": 0,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 0,
+      "syncs": 4,
+      "truncated": 0
+    },
+    {
+      "fault": [
+        "fsync",
+        5
+      ],
+      "intent": "fix",
+      "live": [
+        6,
+        "unresolved"
+      ],
+      "opens": 0,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 0,
+      "syncs": 6,
+      "truncated": 1
+    },
+    {
+      "fault": [
+        "lseek",
+        1
+      ],
+      "intent": "fix",
+      "live": [
+        6,
+        "unresolved"
+      ],
+      "opens": 0,
+      "review": [
+        6,
+        "unresolved"
+      ],
+      "seeks": 1,
+      "syncs": 6,
+      "truncated": 1
+    }
+  ],
+  "schema": "bolt.barriers/1",
+  "script": "8b7391c1f27ca577715d719119cd45a96c5ac1e38dd20cc8b569bc57f2d32dcd"
+}

@@ -514,14 +514,7 @@ pub fn run(
         ));
     }
     r.trace.memory.close();
-    // A pure attached finish stages only already-issued handles and the
-    // client's own text. This comparison covers the last wait as well as
-    // preparation. No writes, tools or output can precede it on that path.
     r.refresh(clock, &agent.workspace.original);
-    if r.local_read() && r.status != Status::Answered {
-        r.refs.clear();
-        r.answer.clear();
-    }
     if r.problems.is_empty() && !matches!(r.status, Status::Answered | Status::Verified) {
         r.issue(Problem::partial("No accepted result was produced."));
     }
@@ -1318,29 +1311,15 @@ impl Agent<'_> {
     fn agent_loop(&mut self, goal: &str, driver: &mut Driver) -> Result<()> {
         while self.r.usage.decisions < self.r.limits.max_model_calls {
             let prior = self.r.usage.reported_turns;
-            let mut action = match self.request(driver, goal) {
+            let action = match self.request(driver, goal) {
                 Ok(raw) => Action::parse(&raw),
                 Err(p) if p.status == Status::Partial && self.r.usage.reported_turns > prior => {
                     Err(p)
                 }
                 Err(p) => return Err(p),
             };
-            // An attached read-only finish performs no operation. Resolve
-            // citations in private memory, then use the mandatory precommit
-            // comparison in run() as its post-wait guard. Every observation,
-            // error response and other action still needs a guard here.
-            if let Ok(Action::Finish { answer, refs }) = &mut action
-                && self.attached_read()
-                && self.r.local_read()
-                && !answer.trim().is_empty()
-                && !refs.is_empty()
-                && let Ok(references) = self.references(refs)
-            {
-                self.r.answer = std::mem::take(answer);
-                self.r.refs = references;
-                self.r.status = Status::Answered;
-                return Ok(());
-            }
+            // Reopen the full selection *after* the client wait. This guard
+            // covers every action, including invalid requests and finish.
             self.guard()?;
             self.last_lookup = None;
             let mut op = "decision";
@@ -1441,10 +1420,6 @@ impl Agent<'_> {
             }
         }
         Ok(())
-    }
-
-    fn references(&self, refs: &[String]) -> Result<Vec<Value>> {
-        refs.iter().map(|r| self.workspace.reference(r)).collect()
     }
 
     fn attached_read(&self) -> bool {
@@ -1594,7 +1569,10 @@ impl Agent<'_> {
                 if answer.trim().is_empty() {
                     return Err(Problem::partial("Provide a brief conclusion."));
                 }
-                let refs = self.references(&refs)?;
+                let refs = refs
+                    .iter()
+                    .map(|r| self.workspace.reference(r))
+                    .collect::<Result<Vec<_>>>()?;
                 if readonly && refs.is_empty() {
                     return Err(Problem::partial("Cite a current inspected span in refs."));
                 }
