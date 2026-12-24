@@ -90,7 +90,8 @@ def controlling_terminal():
     fcntl.ioctl(0,termios.TIOCSCTTY,0)
 
 
-def interact(command,env,cwd,server,mode,returning,can_auth,wrong_phrase,barrier=None,deadline_seconds=30):
+def interact(command,env,cwd,server,mode,returning,can_auth,wrong_phrase,barrier=None,deadline_seconds=30,
+             on_notice=None):
     master,slave=pty.openpty()
     try:
         proc=subprocess.Popen(command,cwd=cwd,env=env,stdin=slave,stdout=slave,stderr=slave,
@@ -102,6 +103,7 @@ def interact(command,env,cwd,server,mode,returning,can_auth,wrong_phrase,barrier
         os.close(slave)
     data=bytearray()
     responded=sent=0
+    noticed=0
     deadline=time.monotonic()+deadline_seconds
     try:
         while True:
@@ -115,8 +117,16 @@ def interact(command,env,cwd,server,mode,returning,can_auth,wrong_phrase,barrier
                 raise
             if not block:
                 break
+            received=time.monotonic_ns() if on_notice is not None else 0
             data.extend(block)
             require(len(data)<128*1024,"Unexpected terminal volume")
+            if on_notice is not None and b"\n" in block:
+                # Expose only a timestamp for a complete line, never account input.
+                finished=data.rsplit(b"\n",1)[0]
+                count=finished.count(b'"operation":"receiving"')+finished.count(b"Receiving   ChatGPT")
+                if count>noticed:
+                    on_notice(received)
+                    noticed=count
             prompts=sum(data.count(k) for k in (b"ChatGPT password): ",b"Repeat the local passphrase: ",
                                                 b"Unlock the local Bolt vault: "))
             if prompts>sent:
