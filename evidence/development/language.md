@@ -37,3 +37,22 @@ python3 scripts/bench_languages.py --cpu 2 --cpp mask --out masks.json
 ```
 
 Raw records are available for the [portable run](words-balanced.json), [repeat](words-repeat.json), [native CPU](words-native.json), [direct comparisons](words-literal.json) and [masked comparisons](words-mask.json).
+
+## Change after the compiler comparison
+
+For each 128-byte chunk at most 128 bytes can be digits or letters. Bolt now sums those classifications into individual bytes and widens only the subtotals. This lets the optimizer add several lanes together on baseline x86-64. Exact counts are retained across all chunks and pages. The change uses safe Rust. Additional tests compare the counts across every byte value and the streaming classifier with an independent scalar implementation across thresholds, token lengths and split points.
+
+Using the same driver on the changed source, the long identifier median was 1.505 ms for Rust, 3.753 ms for GCC and 5.601 ms for Clang. The earlier Rust median was 5.006 ms. The boundary workload fell from 3.886 to 2.251 ms. Portable Rust object text grew by 800 bytes. See the [portable](words-smallsum.json) and [native CPU](words-smallsum-native.json) raw observations. These separate runs can have different system noise. Use the source at Git commit `f41b281` to reproduce the initial comparison.
+
+### Whole command
+
+The separate [4 MiB CLI test](count-full.jsonl) and [repeat pinned to CPU 2](count-repeat.jsonl) compare the new release build with `6cf9096`. The newly compiled build also includes subsequent deadline and guest recovery work. The guest path is inactive here. The driver made 100 pairs per condition, validated the returned bytes or literal hits and checked both arms' source identities. All times below are wall milliseconds including process startup, the two source passes and output.
+
+| Workload | Original median | Updated median | Original p95 | Updated p95 | Updated faster |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Long identifiers | 33.18 | 26.81 | 61.85 | 54.13 | 76/100 |
+| Long identifiers, repeat | 32.13 | 26.14 | 54.73 | 46.95 | 82/100 |
+| Mixed Unicode | 46.61 | 48.11 | 86.09 | 101.21 | 49/100 |
+| Mixed Unicode, repeat | 41.90 | 44.09 | 76.32 | 73.07 | 50/100 |
+
+The long-identifier improvement appeared in both runs. The mixed-text median was higher both times and p95 moved in opposite directions. Python and TypeScript medians also changed direction in the repeat. Treat the short-word and mixed-text costs as open performance questions. These development observations establish no general agent speedup or release qualification.

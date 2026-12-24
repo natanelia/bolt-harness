@@ -1,0 +1,5344 @@
+{
+  "schema": "bolt.word-classifier/1",
+  "seed": 95071,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "profile": "baseline",
+  "cpp": "tuned",
+  "affinity": [
+    2
+  ],
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "builds": {
+    "rust": {
+      "compile": [
+        "rustc",
+        "--edition=2024",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "panic=abort",
+        "-C",
+        "target-cpu=x86-64",
+        "-C",
+        "codegen-units=1",
+        "--crate-type",
+        "cdylib",
+        "--emit=obj=rust.o,link=rust.so",
+        "words.rs"
+      ],
+      "link": null,
+      "artifact": "ca810df76cb596623cb4eea8496cae98382718ca0c84303f3cad57aa352acf1d",
+      "object_text_bytes": 3121
+    },
+    "gcc": {
+      "compile": [
+        "g++",
+        "-march=x86-64",
+        "-std=c++23",
+        "-O3",
+        "-fPIC",
+        "-DNDEBUG",
+        "-fno-rtti",
+        "-fno-exceptions",
+        "-DMASK_DELIMITERS",
+        "-c",
+        "words.cpp",
+        "-o",
+        "gcc.o"
+      ],
+      "link": [
+        "g++",
+        "-shared",
+        "-Wl,-z,defs",
+        "gcc.o",
+        "-o",
+        "gcc.so"
+      ],
+      "artifact": "1dc2d61715af01a43b7e5cd8ce218965b7e53356592163ce573a61063b556f4c",
+      "object_text_bytes": 3026
+    },
+    "clang": {
+      "compile": [
+        "zig",
+        "c++",
+        "-target",
+        "x86_64-linux-gnu",
+        "-mcpu=baseline",
+        "-std=c++23",
+        "-O3",
+        "-fPIC",
+        "-DNDEBUG",
+        "-fno-rtti",
+        "-fno-exceptions",
+        "-c",
+        "words.cpp",
+        "-o",
+        "clang.o"
+      ],
+      "link": [
+        "g++",
+        "-shared",
+        "-Wl,-z,defs",
+        "clang.o",
+        "-o",
+        "clang.so"
+      ],
+      "artifact": "0243a29023d03017412caca479b9ab1046961fd3b35ff8b16f40072271041432",
+      "object_text_bytes": 1683
+    }
+  },
+  "versions": {
+    "g++": "g++ (Debian 14.2.0-19) 14.2.0",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "zig": "0.14.1",
+    "clang": "clang version 19.1.7 (https://github.com/ziglang/zig-bootstrap de1b01a8c1dddf75a560123ac1c2ab182b4830da)",
+    "rust_verbose": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5"
+  },
+  "source": "76a4b53866ba891d6be7a7902e4fef427a9948665f6355a775424bccef9024a4",
+  "driver": "9f59a4a22f5ca6ad98589fc298ca818c95ad056807cb148ab477fa166e1f2daf",
+  "sources": {
+    "words.rs": "81445084ddf588b9b4ac77c8d39ccfeb19c31f6d6a6844e87c1d03102aa36a20",
+    "words.cpp": "71945bb41f864aa7eb5d5fd75c8e7d7853f7993aea08b17c23f9c64e3817b0e1"
+  },
+  "warmups": 3,
+  "controls": 69059,
+  "samples": 102,
+  "before": {
+    "pressure": {},
+    "cpu": "usage_usec 104737455589\nuser_usec 85608171545\nsystem_usec 19129284044\nnice_usec 3064908770\nnr_periods 1096997\nnr_throttled 52609\nthrottled_usec 2865363899\nnr_bursts 0\nburst_usec 0",
+    "memory_events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+    "memory_limit": "17179869184",
+    "io": "259:0 rbytes=36233216 wbytes=0 rios=8081 wios=0 dbytes=0 dios=0\n254:0 rbytes=33277009920 wbytes=148542427136 rios=1930018 wios=2707772 dbytes=0 dios=0",
+    "load": [
+      1.98486328125,
+      1.1220703125,
+      1.185546875
+    ],
+    "time_ns": 1798124876255016915
+  },
+  "after": {
+    "pressure": {},
+    "cpu": "usage_usec 104744112091\nuser_usec 85614657574\nsystem_usec 19129454517\nnice_usec 3064908770\nnr_periods 1097062\nnr_throttled 52609\nthrottled_usec 2865363899\nnr_bursts 0\nburst_usec 0",
+    "memory_events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+    "memory_limit": "17179869184",
+    "io": "259:0 rbytes=36233216 wbytes=0 rios=8081 wios=0 dbytes=0 dios=0\n254:0 rbytes=33277009920 wbytes=148542427136 rios=1930018 wios=2707772 dbytes=0 dios=0",
+    "load": [
+      1.8330078125,
+      1.1171875,
+      1.1826171875
+    ],
+    "time_ns": 1798124882756774381
+  },
+  "results": [
+    {
+      "case": "python",
+      "size": 4194311,
+      "expected": 0,
+      "workload": "02a5512b1529829eeeb133992077249566ca5f5f40f374f417c3418d16d0586d",
+      "observations": [
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2881822,
+          "gcc": 1704714,
+          "rust": 2090312
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2752419,
+          "rust": 3891069,
+          "clang": 3461733
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3390298,
+          "clang": 2400127,
+          "rust": 1440483
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3113242,
+          "gcc": 3078277,
+          "rust": 1465890
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2980061,
+          "clang": 1640120,
+          "rust": 1963181
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1472422,
+          "gcc": 1561599,
+          "rust": 2285482
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1871180,
+          "clang": 2051554,
+          "gcc": 3084308
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2101342,
+          "gcc": 1703614,
+          "clang": 2201199
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2104014,
+          "gcc": 2618172,
+          "clang": 1466033
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2097334,
+          "gcc": 3997927,
+          "clang": 1258819
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1819922,
+          "rust": 2354448,
+          "clang": 2273097
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2364811,
+          "gcc": 1809734,
+          "clang": 3877106
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1809276,
+          "clang": 1522129,
+          "rust": 4954318
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2026628,
+          "rust": 1414866,
+          "clang": 1608913
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1327774,
+          "rust": 2534627,
+          "gcc": 1573074
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2625165,
+          "gcc": 2185556,
+          "rust": 4271073
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1334692,
+          "clang": 1468384,
+          "gcc": 4196980
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 6064558,
+          "rust": 2483730,
+          "clang": 1522077
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2387043,
+          "gcc": 3107057,
+          "clang": 2148115
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2519728,
+          "gcc": 2412414,
+          "clang": 1331756
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3413177,
+          "clang": 1714489,
+          "rust": 2286782
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1516937,
+          "gcc": 1908872,
+          "rust": 2304728
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1514001,
+          "rust": 1813405,
+          "gcc": 1466432
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2675370,
+          "rust": 1442736,
+          "clang": 2487487
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2455188,
+          "clang": 1606437,
+          "gcc": 2041788
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3130229,
+          "clang": 2183661,
+          "rust": 2221765
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2392071,
+          "rust": 1477015,
+          "clang": 1414172
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1714940,
+          "rust": 1869094,
+          "gcc": 3561801
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1561599,
+          "clang": 1540927,
+          "gcc": 2395013
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1744277,
+          "rust": 1987220,
+          "clang": 1975801
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3879450,
+          "clang": 1740483,
+          "gcc": 1642574
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1723110,
+          "gcc": 2286387,
+          "clang": 2007270
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1732963,
+          "clang": 2337524,
+          "rust": 2174184
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2565525,
+          "rust": 1632890,
+          "gcc": 2801466
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2266143,
+          "rust": 1681143,
+          "gcc": 4486360
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1368419,
+          "rust": 1380803,
+          "gcc": 1767790
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1419702,
+          "gcc": 2091671,
+          "clang": 1737335
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1720901,
+          "gcc": 2483333,
+          "clang": 1814210
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2188830,
+          "rust": 1363104,
+          "clang": 2252016
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1751188,
+          "clang": 1681578,
+          "gcc": 3714082
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1390998,
+          "clang": 2051831,
+          "gcc": 2375597
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1288903,
+          "clang": 1612421,
+          "gcc": 1924653
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2219339,
+          "gcc": 3620849,
+          "rust": 1314723
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1606306,
+          "rust": 1564314,
+          "clang": 2346688
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2801203,
+          "clang": 3053713,
+          "rust": 1370173
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1721882,
+          "clang": 1457673,
+          "rust": 1295320
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1675136,
+          "rust": 1180122,
+          "gcc": 1597963
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2679155,
+          "clang": 2042511,
+          "rust": 1959908
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3928594,
+          "gcc": 1434781,
+          "rust": 2631169
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3762884,
+          "clang": 2426344,
+          "gcc": 2377527
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3488419,
+          "rust": 1564815,
+          "clang": 1697549
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3511882,
+          "clang": 1375622,
+          "rust": 1597414
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1308357,
+          "rust": 2540086,
+          "gcc": 1448332
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1616426,
+          "clang": 1315034,
+          "rust": 2570846
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2190400,
+          "rust": 1850883,
+          "clang": 1367336
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2786818,
+          "gcc": 2870735,
+          "rust": 1577727
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2525659,
+          "rust": 1566158,
+          "gcc": 2292958
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1377633,
+          "clang": 2193469,
+          "gcc": 4573677
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1818548,
+          "gcc": 1481233,
+          "rust": 1921102
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1273311,
+          "clang": 3288625,
+          "gcc": 1571633
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1786658,
+          "gcc": 1641590,
+          "clang": 1370511
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1865715,
+          "gcc": 2559910,
+          "rust": 1363243
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2641868,
+          "gcc": 2630610,
+          "rust": 1955077
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1444428,
+          "gcc": 2518765,
+          "clang": 2824274
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2758848,
+          "clang": 2189938,
+          "gcc": 3215005
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1345080,
+          "clang": 1303771,
+          "gcc": 2420322
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2271050,
+          "clang": 3156868,
+          "gcc": 3012903
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1984915,
+          "rust": 1615837,
+          "clang": 1895280
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1495819,
+          "gcc": 2830284,
+          "rust": 1296187
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1602006,
+          "rust": 2661079,
+          "clang": 1632803
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1314664,
+          "gcc": 2754707,
+          "clang": 1314998
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1276867,
+          "gcc": 2045011,
+          "clang": 3347345
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1503343,
+          "clang": 1488980,
+          "gcc": 2442534
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1307111,
+          "rust": 2230370,
+          "gcc": 3299552
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1933513,
+          "clang": 2173752,
+          "rust": 2750687
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 4477047,
+          "rust": 4707383,
+          "clang": 3505192
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1550666,
+          "clang": 6090675,
+          "rust": 4023916
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1945526,
+          "rust": 4228052,
+          "gcc": 1831544
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1391622,
+          "gcc": 3417546,
+          "clang": 1728055
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2079599,
+          "rust": 1464778,
+          "gcc": 3090819
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1972638,
+          "rust": 1608820,
+          "gcc": 3056948
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1305581,
+          "clang": 2241710,
+          "gcc": 1676433
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2088673,
+          "rust": 1713894,
+          "gcc": 2377778
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1384423,
+          "clang": 2964640,
+          "gcc": 1610403
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2607536,
+          "clang": 2810698,
+          "rust": 1507920
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2580927,
+          "gcc": 2431065,
+          "clang": 2531061
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1679955,
+          "rust": 2072609,
+          "clang": 2742846
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2030418,
+          "gcc": 3777542,
+          "rust": 1392664
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1742436,
+          "clang": 2608081,
+          "rust": 2281593
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3692556,
+          "rust": 1277250,
+          "clang": 2735449
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1356831,
+          "rust": 1392109,
+          "gcc": 2107846
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2134150,
+          "gcc": 5070008,
+          "rust": 1592243
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2061942,
+          "clang": 1372141,
+          "rust": 1193687
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1616034,
+          "gcc": 2002990,
+          "rust": 2241275
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3224709,
+          "gcc": 2834203,
+          "rust": 1580459
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3173394,
+          "rust": 3327362,
+          "gcc": 3114372
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2924610,
+          "gcc": 3000626,
+          "clang": 1334784
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1494515,
+          "clang": 2202819,
+          "rust": 1399990
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1285076,
+          "gcc": 4062403,
+          "clang": 1463496
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1344681,
+          "gcc": 2307918,
+          "rust": 1847979
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2418417,
+          "rust": 1382893,
+          "gcc": 3543724
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1786966,
+          "rust": 1539843,
+          "clang": 3008873
+        }
+      ],
+      "timings": {
+        "rust": {
+          "p50_ns": 1722005.5,
+          "p95_ns": 3891069
+        },
+        "gcc": {
+          "p50_ns": 2393542.0,
+          "p95_ns": 4196980
+        },
+        "clang": {
+          "p50_ns": 2018844.0,
+          "p95_ns": 3347345
+        }
+      }
+    },
+    {
+      "case": "typescript",
+      "size": 4194311,
+      "expected": 0,
+      "workload": "66e1d5c3ccb9f6f068a9a4585e08136b15d9ec42baee9e80f5705b7d698ad498",
+      "observations": [
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2688838,
+          "rust": 1558973,
+          "gcc": 4422617
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1351961,
+          "rust": 1370690,
+          "gcc": 1589169
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2096961,
+          "clang": 1526622,
+          "rust": 2246186
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 4659703,
+          "gcc": 2484738,
+          "clang": 1579489
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1404738,
+          "rust": 1340556,
+          "gcc": 1548676
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1320814,
+          "clang": 1987971,
+          "gcc": 2968925
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1468015,
+          "gcc": 2240501,
+          "clang": 2462171
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2159955,
+          "gcc": 1815065,
+          "rust": 2077302
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1295202,
+          "clang": 3749337,
+          "gcc": 1583318
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1591526,
+          "rust": 1263669,
+          "gcc": 1665236
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2050249,
+          "gcc": 3441296,
+          "rust": 1579855
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3340962,
+          "clang": 2317010,
+          "rust": 2433969
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1832927,
+          "gcc": 2347618,
+          "clang": 1633755
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1930534,
+          "rust": 2187319,
+          "gcc": 1836779
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2437171,
+          "gcc": 1875602,
+          "clang": 2915315
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 4056591,
+          "gcc": 1519437,
+          "clang": 1520288
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1403375,
+          "gcc": 2097033,
+          "clang": 1335500
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1835117,
+          "gcc": 3627778,
+          "clang": 1340748
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1370997,
+          "gcc": 1563073,
+          "rust": 1292415
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2756664,
+          "rust": 1358207,
+          "clang": 1821081
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1962321,
+          "clang": 2296721,
+          "gcc": 1657204
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2279288,
+          "rust": 1772567,
+          "clang": 1719838
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2192592,
+          "clang": 3455531,
+          "rust": 1631140
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2289007,
+          "gcc": 5151291,
+          "clang": 1912551
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3238187,
+          "clang": 3230861,
+          "gcc": 4025046
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5756247,
+          "rust": 3818160,
+          "clang": 6252420
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 5815636,
+          "clang": 2234660,
+          "rust": 3827928
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5872823,
+          "rust": 19852510,
+          "clang": 17469433
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 4731422,
+          "clang": 1787791,
+          "gcc": 5649653
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5095554,
+          "rust": 4007638,
+          "clang": 3201128
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 5018211,
+          "clang": 1586026,
+          "gcc": 2393565
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3363853,
+          "clang": 13055403,
+          "rust": 25749081
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 6875025,
+          "rust": 6525111,
+          "clang": 5733000
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 8895964,
+          "rust": 3008380,
+          "clang": 4440713
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 9521829,
+          "clang": 3631403,
+          "rust": 1292537
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2330686,
+          "gcc": 2638782,
+          "clang": 3559270
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1349964,
+          "gcc": 2863922,
+          "rust": 2694103
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4584211,
+          "clang": 2521446,
+          "rust": 4129657
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2083549,
+          "clang": 1645572,
+          "rust": 1998192
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3115408,
+          "gcc": 1983644,
+          "rust": 2945314
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2150687,
+          "rust": 1838581,
+          "clang": 2417898
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1459239,
+          "gcc": 3730676,
+          "rust": 1328416
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1955176,
+          "gcc": 1644714,
+          "rust": 2662302
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1223834,
+          "gcc": 1614154,
+          "rust": 4267745
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2272277,
+          "rust": 1358458,
+          "clang": 2111324
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1274537,
+          "gcc": 3910883,
+          "clang": 1411760
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1725119,
+          "gcc": 2045902,
+          "clang": 1620284
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2590801,
+          "rust": 2293547,
+          "gcc": 2454039
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2493100,
+          "rust": 1354485,
+          "gcc": 2688383
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1482608,
+          "clang": 2507699,
+          "gcc": 3626118
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1482522,
+          "rust": 4130347,
+          "clang": 1398312
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1981738,
+          "rust": 1486642,
+          "gcc": 2287912
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2310454,
+          "clang": 1486985,
+          "rust": 1644016
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1421547,
+          "gcc": 2308986,
+          "rust": 2662252
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1740697,
+          "rust": 1277357,
+          "gcc": 3714817
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1439197,
+          "gcc": 1664894,
+          "clang": 1484750
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2508957,
+          "gcc": 1488393,
+          "rust": 2007408
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1300835,
+          "gcc": 3213522,
+          "clang": 1295415
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1783106,
+          "rust": 1216818,
+          "gcc": 2155900
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2085428,
+          "clang": 3298460,
+          "rust": 1166642
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1999333,
+          "gcc": 1898744,
+          "rust": 1195316
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2103413,
+          "clang": 3160498,
+          "rust": 1482792
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1320843,
+          "clang": 1488232,
+          "gcc": 3323020
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1641507,
+          "rust": 1275750,
+          "clang": 2015169
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1169707,
+          "clang": 1500709,
+          "gcc": 2937237
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1477650,
+          "rust": 1377317,
+          "clang": 1363955
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1244768,
+          "gcc": 4346528,
+          "clang": 1352472
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1802395,
+          "gcc": 1685818,
+          "rust": 1635206
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1714315,
+          "clang": 2965624,
+          "rust": 1628228
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1311082,
+          "clang": 1602316,
+          "gcc": 1818714
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2162246,
+          "gcc": 13259840,
+          "clang": 42920308
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 6533368,
+          "gcc": 2049058,
+          "rust": 4058644
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4256664,
+          "rust": 3294722,
+          "gcc": 2234392
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2432361,
+          "clang": 2175541,
+          "gcc": 5753072
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1712491,
+          "rust": 2532454,
+          "clang": 2922706
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3861816,
+          "rust": 2001084,
+          "clang": 2804716
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3635652,
+          "clang": 2037514,
+          "rust": 2622285
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3884175,
+          "rust": 1903926,
+          "gcc": 2873355
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 4059820,
+          "gcc": 2577439,
+          "clang": 1280610
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1507921,
+          "gcc": 2200435,
+          "rust": 3973634
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1652701,
+          "clang": 1692258,
+          "gcc": 2568186
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1182790,
+          "clang": 2572051,
+          "gcc": 6321413
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1643625,
+          "clang": 1254104,
+          "rust": 1657080
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3020785,
+          "rust": 7529058,
+          "gcc": 3473035
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1495653,
+          "clang": 2277332,
+          "rust": 1294554
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1670746,
+          "rust": 1375853,
+          "gcc": 3857885
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1593602,
+          "gcc": 3903882,
+          "clang": 1293848
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5492852,
+          "rust": 2096483,
+          "clang": 2355505
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1521817,
+          "clang": 2365247,
+          "gcc": 3104683
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2878866,
+          "gcc": 3654833,
+          "rust": 1354112
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3366331,
+          "clang": 1625270,
+          "gcc": 1594276
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3669152,
+          "gcc": 2211832,
+          "rust": 1384481
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 4317781,
+          "rust": 1431640,
+          "clang": 5874301
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4326897,
+          "gcc": 3481257,
+          "rust": 2354296
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3060263,
+          "rust": 1513470,
+          "gcc": 4401964
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1525932,
+          "rust": 5222266,
+          "gcc": 1450126
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1883467,
+          "rust": 2431902,
+          "clang": 1859933
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2080908,
+          "rust": 7172481,
+          "gcc": 1682158
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3662262,
+          "clang": 2097031,
+          "gcc": 5243373
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2416922,
+          "clang": 7612295,
+          "gcc": 1997347
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2832779,
+          "clang": 5348219,
+          "rust": 1369781
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2831040,
+          "clang": 2147962,
+          "rust": 1353607
+        }
+      ],
+      "timings": {
+        "rust": {
+          "p50_ns": 1834022.0,
+          "p95_ns": 5222266
+        },
+        "gcc": {
+          "p50_ns": 2423802.0,
+          "p95_ns": 5872823
+        },
+        "clang": {
+          "p50_ns": 2065578.5,
+          "p95_ns": 6252420
+        }
+      }
+    },
+    {
+      "case": "identifier",
+      "size": 4194311,
+      "expected": 0,
+      "workload": "199c35f86c4c1b13f8700b24de7187c1da3d06346d5cc4fbebce6a82ea42f65e",
+      "observations": [
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2775346,
+          "gcc": 2960738,
+          "clang": 4809212
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4391736,
+          "clang": 11153513,
+          "rust": 2973276
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1062155,
+          "clang": 9029444,
+          "gcc": 4211152
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2423081,
+          "clang": 5973278,
+          "gcc": 5584173
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 6266402,
+          "rust": 1163025,
+          "gcc": 3821336
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2536189,
+          "rust": 1028709,
+          "clang": 4258373
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 7331891,
+          "gcc": 4984916,
+          "rust": 2168844
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4790498,
+          "rust": 2228374,
+          "gcc": 6039662
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 969169,
+          "gcc": 2500136,
+          "clang": 4845972
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1778745,
+          "clang": 9639919,
+          "gcc": 4110113
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3431562,
+          "rust": 2168963,
+          "clang": 6409243
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4379001,
+          "rust": 1891145,
+          "gcc": 2980595
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3943076,
+          "clang": 5898117,
+          "rust": 2186566
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3831441,
+          "clang": 5748652,
+          "rust": 2083458
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1136030,
+          "gcc": 3389044,
+          "clang": 6283926
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 5106068,
+          "gcc": 2548765,
+          "rust": 1024762
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 932888,
+          "clang": 4784391,
+          "gcc": 3602488
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 961149,
+          "gcc": 3900051,
+          "clang": 5301075
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1346386,
+          "clang": 3569772,
+          "gcc": 4608651
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4489152,
+          "rust": 1876202,
+          "gcc": 4475473
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3824551,
+          "clang": 13740769,
+          "gcc": 6782150
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 5637332,
+          "gcc": 4580329,
+          "rust": 1346532
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3993469,
+          "rust": 1213686,
+          "clang": 4245392
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 954219,
+          "gcc": 2690676,
+          "clang": 5645645
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 5851743,
+          "clang": 4308025,
+          "rust": 2027946
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4704007,
+          "gcc": 3440854,
+          "rust": 1027219
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4636719,
+          "clang": 6313849,
+          "rust": 1028536
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1049827,
+          "gcc": 2920522,
+          "clang": 4207835
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 6906549,
+          "gcc": 3746013,
+          "rust": 1112587
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2860763,
+          "rust": 1440226,
+          "clang": 4388830
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2897007,
+          "clang": 4942760,
+          "rust": 1025938
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1759225,
+          "clang": 5572553,
+          "gcc": 4442966
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2700791,
+          "clang": 4549582,
+          "rust": 2036650
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 5978739,
+          "rust": 1009876,
+          "gcc": 3523662
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 5628960,
+          "gcc": 3054181,
+          "rust": 1469995
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1349520,
+          "clang": 5255573,
+          "gcc": 4631147
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1504175,
+          "gcc": 3760521,
+          "clang": 4777544
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 6531697,
+          "gcc": 2688931,
+          "rust": 1317206
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 6001815,
+          "gcc": 3729072,
+          "rust": 2110435
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2507464,
+          "clang": 6720556,
+          "rust": 2462626
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2683623,
+          "rust": 1658049,
+          "clang": 4687483
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5330318,
+          "rust": 1225939,
+          "clang": 3602610
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1021809,
+          "clang": 6258584,
+          "gcc": 3156675
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4227692,
+          "rust": 2525185,
+          "gcc": 2579517
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2650820,
+          "clang": 4399083,
+          "rust": 1828981
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4441334,
+          "rust": 1026057,
+          "gcc": 2601943
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 4103890,
+          "rust": 4586294,
+          "clang": 5381751
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2936240,
+          "rust": 1967070,
+          "clang": 4493373
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4082113,
+          "clang": 9790358,
+          "rust": 2250372
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5646453,
+          "rust": 1082158,
+          "clang": 6560000
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3721367,
+          "gcc": 2915044,
+          "rust": 1057055
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2485847,
+          "clang": 4179377,
+          "rust": 1809821
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2135787,
+          "gcc": 4402309,
+          "clang": 3868128
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2349115,
+          "gcc": 2691552,
+          "clang": 6208311
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3965314,
+          "rust": 1699263,
+          "gcc": 3730032
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3009004,
+          "clang": 4531993,
+          "rust": 1701066
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 7319789,
+          "gcc": 2387061,
+          "rust": 1048047
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1198357,
+          "clang": 3512289,
+          "gcc": 3104526
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3590346,
+          "clang": 7552595,
+          "rust": 1154608
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2459466,
+          "clang": 8463610,
+          "rust": 1377327
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 975309,
+          "gcc": 2717841,
+          "clang": 3620842
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3542460,
+          "rust": 1091392,
+          "gcc": 2373244
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 4092532,
+          "clang": 3735016,
+          "gcc": 2335251
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5332624,
+          "rust": 1106365,
+          "clang": 4218304
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3398996,
+          "rust": 1433051,
+          "gcc": 6381072
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2365187,
+          "clang": 3355044,
+          "rust": 961296
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3158256,
+          "gcc": 5581002,
+          "rust": 1067943
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 5068874,
+          "gcc": 3350851,
+          "rust": 5435701
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1008186,
+          "gcc": 4048185,
+          "clang": 9609861
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3846655,
+          "gcc": 2869133,
+          "rust": 3078568
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3376537,
+          "rust": 2119414,
+          "gcc": 3603623
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 4965161,
+          "gcc": 3745512,
+          "clang": 5741181
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 6735233,
+          "rust": 1356806,
+          "clang": 4387785
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2293583,
+          "rust": 1820053,
+          "clang": 10296210
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 5284889,
+          "rust": 939483,
+          "gcc": 2771405
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 932116,
+          "clang": 6433301,
+          "gcc": 2271232
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1187373,
+          "clang": 6699816,
+          "gcc": 3777312
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5461929,
+          "rust": 1295641,
+          "clang": 5310321
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1164968,
+          "gcc": 5025493,
+          "clang": 3583312
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 5888711,
+          "rust": 1078550,
+          "gcc": 2597664
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2836696,
+          "rust": 3517794,
+          "clang": 4518838
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1505713,
+          "clang": 3691284,
+          "gcc": 7657056
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2471823,
+          "rust": 1287610,
+          "clang": 8159956
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 4383985,
+          "clang": 10112918,
+          "gcc": 4790265
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2317018,
+          "clang": 8073696,
+          "gcc": 3658979
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 10800010,
+          "rust": 2715729,
+          "clang": 10963302
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 8603930,
+          "gcc": 8538295,
+          "rust": 3853514
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 9353391,
+          "gcc": 4489258,
+          "rust": 1955868
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1925822,
+          "gcc": 4324894,
+          "clang": 8659506
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4226313,
+          "gcc": 4541043,
+          "rust": 1325069
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4861849,
+          "rust": 3664260,
+          "gcc": 5258951
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 11119587,
+          "rust": 1601683,
+          "gcc": 4777623
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 3680739,
+          "gcc": 4394661,
+          "clang": 8344746
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 8763250,
+          "rust": 2304013,
+          "gcc": 2200079
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 9516786,
+          "gcc": 4743902,
+          "rust": 1640716
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 5415530,
+          "gcc": 10280545,
+          "clang": 9000044
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 7587090,
+          "clang": 9737493,
+          "rust": 1312791
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3761162,
+          "clang": 11991069,
+          "gcc": 7181948
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 8980646,
+          "rust": 1870024,
+          "clang": 17868257
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 5397917,
+          "clang": 8464888,
+          "rust": 1044233
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 8434065,
+          "rust": 5996632,
+          "gcc": 6909914
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1379972,
+          "gcc": 11858846,
+          "clang": 9060819
+        }
+      ],
+      "timings": {
+        "rust": {
+          "p50_ns": 1504944.0,
+          "p95_ns": 4383985
+        },
+        "gcc": {
+          "p50_ns": 3753267.0,
+          "p95_ns": 7657056
+        },
+        "clang": {
+          "p50_ns": 5600756.5,
+          "p95_ns": 10963302
+        }
+      }
+    },
+    {
+      "case": "boundaries",
+      "size": 4194311,
+      "expected": 0,
+      "workload": "2af279a000b0afedcaf44836c7e16e3dab23e05af395d6b62c17ff511412e046",
+      "observations": [
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4029450,
+          "rust": 3778753,
+          "gcc": 4085728
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2659348,
+          "rust": 1342977,
+          "gcc": 6155958
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1601359,
+          "gcc": 2335381,
+          "clang": 4196154
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3696599,
+          "gcc": 6076136,
+          "rust": 2557910
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2578645,
+          "clang": 5068215,
+          "gcc": 3636062
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4736176,
+          "clang": 2907496,
+          "rust": 2857970
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3978727,
+          "rust": 1595518,
+          "clang": 4036544
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4697438,
+          "gcc": 4323339,
+          "rust": 1788117
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3485448,
+          "rust": 1972305,
+          "gcc": 2926752
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1434323,
+          "clang": 3109869,
+          "gcc": 3026940
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3469730,
+          "clang": 3240108,
+          "rust": 2348161
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3624936,
+          "clang": 3311364,
+          "rust": 3080316
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3007280,
+          "gcc": 3995940,
+          "rust": 1810115
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1709293,
+          "clang": 2283949,
+          "gcc": 5134998
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2915255,
+          "clang": 3676462,
+          "rust": 5209542
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2141955,
+          "clang": 4848311,
+          "gcc": 4554683
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2520486,
+          "gcc": 2269784,
+          "rust": 2254229
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3381172,
+          "rust": 2630099,
+          "clang": 3841435
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1889592,
+          "gcc": 3975707,
+          "clang": 3724458
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1352528,
+          "gcc": 4058138,
+          "clang": 4377682
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3732127,
+          "rust": 1986918,
+          "gcc": 4120011
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3059787,
+          "rust": 1388271,
+          "clang": 5142868
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4636242,
+          "gcc": 3506619,
+          "rust": 3154133
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2538229,
+          "rust": 1435090,
+          "clang": 2860790
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2470601,
+          "gcc": 2411529,
+          "clang": 4033590
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4995273,
+          "gcc": 3283297,
+          "rust": 2851132
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3729983,
+          "rust": 2481263,
+          "clang": 3739570
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3674176,
+          "rust": 1579064,
+          "gcc": 4825759
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2949194,
+          "clang": 3478198,
+          "gcc": 4289520
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1612542,
+          "gcc": 3918077,
+          "clang": 2951690
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 5629474,
+          "clang": 4819675,
+          "rust": 1549751
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2532069,
+          "gcc": 3857018,
+          "clang": 4060552
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1311759,
+          "clang": 3476661,
+          "gcc": 3543713
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4021906,
+          "rust": 2129544,
+          "gcc": 3352345
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1306004,
+          "clang": 5227559,
+          "gcc": 4461794
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2657467,
+          "clang": 3165590,
+          "rust": 2057505
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 4219446,
+          "rust": 1789392,
+          "clang": 4395416
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 81400384,
+          "gcc": 5963819,
+          "rust": 2876458
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2667303,
+          "clang": 5336552,
+          "gcc": 4618545
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 4080991,
+          "clang": 4602781,
+          "gcc": 4224167
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 5506767,
+          "gcc": 5057912,
+          "rust": 1603772
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 7024846,
+          "clang": 2861379,
+          "rust": 1497422
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2646246,
+          "gcc": 3222674,
+          "clang": 4881442
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2324857,
+          "gcc": 6042141,
+          "clang": 3089280
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3605956,
+          "gcc": 4550373,
+          "rust": 1517971
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 4346810,
+          "gcc": 2840277,
+          "clang": 4238324
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3174465,
+          "rust": 1783208,
+          "clang": 4662019
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3139514,
+          "clang": 3193633,
+          "gcc": 3302173
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 5255598,
+          "rust": 2831263,
+          "gcc": 2790496
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4168904,
+          "clang": 3847925,
+          "rust": 3783601
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2664554,
+          "clang": 4978487,
+          "rust": 1583741
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2309964,
+          "clang": 2792052,
+          "rust": 2195898
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 5785951,
+          "clang": 2635586,
+          "rust": 1331754
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1711369,
+          "gcc": 2992960,
+          "clang": 3671078
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2423529,
+          "gcc": 2483490,
+          "clang": 2487079
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3500757,
+          "rust": 2524507,
+          "gcc": 2699661
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 5128072,
+          "rust": 1915808,
+          "gcc": 5262662
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1607325,
+          "clang": 3304357,
+          "gcc": 3966353
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2466446,
+          "clang": 5013753,
+          "rust": 2661233
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2151492,
+          "clang": 3868741,
+          "gcc": 3470653
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3449244,
+          "clang": 3532331,
+          "rust": 2883805
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2529393,
+          "rust": 1720891,
+          "clang": 4081744
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2783423,
+          "rust": 3051504,
+          "gcc": 2215952
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2659168,
+          "clang": 3887298,
+          "gcc": 3797098
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3115349,
+          "rust": 1402339,
+          "gcc": 3102840
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4261347,
+          "gcc": 2527951,
+          "rust": 3023225
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3190333,
+          "rust": 2425704,
+          "gcc": 6113366
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2928187,
+          "rust": 1466688,
+          "clang": 4473705
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4223777,
+          "gcc": 2415959,
+          "rust": 2636093
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4960247,
+          "rust": 2548220,
+          "gcc": 4035330
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3575206,
+          "gcc": 4392815,
+          "rust": 1741182
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3690477,
+          "rust": 2163669,
+          "clang": 4110504
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5513268,
+          "rust": 1432597,
+          "clang": 2605073
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2691312,
+          "rust": 2587964,
+          "gcc": 7828220
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3600402,
+          "clang": 6151417,
+          "rust": 3798383
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3924189,
+          "gcc": 3203326,
+          "rust": 1506450
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1897563,
+          "gcc": 4491864,
+          "clang": 3606034
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4564657,
+          "clang": 3447476,
+          "rust": 3593968
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5666281,
+          "rust": 2564927,
+          "clang": 6391343
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 5110541,
+          "gcc": 3422709,
+          "rust": 2449805
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3750441,
+          "rust": 3676439,
+          "gcc": 2463140
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 4292876,
+          "clang": 2836457,
+          "gcc": 2877476
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3200525,
+          "rust": 1732384,
+          "clang": 5520563
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3577434,
+          "rust": 1871281,
+          "clang": 4961475
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2248422,
+          "gcc": 3864843,
+          "clang": 2679920
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 5204005,
+          "rust": 3985345,
+          "clang": 8555712
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4835735,
+          "gcc": 4880708,
+          "rust": 1641514
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2963129,
+          "rust": 2305007,
+          "clang": 5650144
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2849920,
+          "rust": 1959287,
+          "clang": 4475606
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3470173,
+          "rust": 2571887,
+          "gcc": 3736117
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2281803,
+          "gcc": 3845727,
+          "clang": 3458840
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2920221,
+          "gcc": 3558635,
+          "clang": 3208623
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3099819,
+          "clang": 4758785,
+          "rust": 2868806
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3677220,
+          "clang": 4134453,
+          "rust": 1579809
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4435121,
+          "gcc": 2919112,
+          "rust": 3351384
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2368122,
+          "clang": 3841753,
+          "gcc": 3519374
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 5184112,
+          "rust": 1616946,
+          "gcc": 2765775
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3292519,
+          "clang": 3809673,
+          "gcc": 2313608
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 3075924,
+          "gcc": 5182838,
+          "clang": 3890144
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1931758,
+          "clang": 4474802,
+          "gcc": 3716126
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1674194,
+          "gcc": 4485736,
+          "clang": 5916413
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3110861,
+          "gcc": 2713350,
+          "rust": 1787951
+        }
+      ],
+      "timings": {
+        "rust": {
+          "p50_ns": 2251325.5,
+          "p95_ns": 3798383
+        },
+        "gcc": {
+          "p50_ns": 3630499.0,
+          "p95_ns": 6042141
+        },
+        "clang": {
+          "p50_ns": 3878019.5,
+          "p95_ns": 5650144
+        }
+      }
+    },
+    {
+      "case": "last_block",
+      "size": 4194311,
+      "expected": 2,
+      "workload": "748049871d0d993e588bac3aab23575216b01e9ea8bd51c3ad4fc79206d48d13",
+      "observations": [
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1267555,
+          "gcc": 2095507,
+          "clang": 2241738
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2562084,
+          "rust": 2501435,
+          "gcc": 3184214
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1712157,
+          "gcc": 2379994,
+          "rust": 2901181
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1664413,
+          "clang": 1669424,
+          "gcc": 3242459
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1985212,
+          "rust": 2833611,
+          "clang": 1613164
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 1785234,
+          "clang": 1601885,
+          "rust": 1316268
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1889528,
+          "rust": 2740704,
+          "gcc": 1988081
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2351244,
+          "gcc": 1808952,
+          "clang": 3029926
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2893297,
+          "clang": 2144394,
+          "gcc": 3488137
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2322605,
+          "clang": 2958741,
+          "rust": 1889568
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2420782,
+          "clang": 1588612,
+          "gcc": 1704856
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 5754007,
+          "gcc": 2380208,
+          "rust": 1415098
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1678269,
+          "rust": 2593926,
+          "clang": 1615280
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2559402,
+          "clang": 2042786,
+          "gcc": 1823536
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2580779,
+          "gcc": 1754594,
+          "rust": 1435962
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3082181,
+          "rust": 1359312,
+          "gcc": 1710077
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4400129,
+          "clang": 1372432,
+          "rust": 2252080
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3239755,
+          "rust": 1389315,
+          "gcc": 1779309
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1708132,
+          "rust": 1497197,
+          "gcc": 2679754
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1528056,
+          "rust": 1495878,
+          "clang": 2208674
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1848045,
+          "rust": 2953159,
+          "clang": 1409933
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2929866,
+          "clang": 1597664,
+          "rust": 1348169
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 3462776,
+          "gcc": 1938328,
+          "clang": 1543400
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2630476,
+          "gcc": 1556385,
+          "clang": 3353714
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1506154,
+          "clang": 1659100,
+          "gcc": 2971472
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1618961,
+          "gcc": 2825132,
+          "clang": 2115508
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1690323,
+          "rust": 2350293,
+          "clang": 1301192
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2510908,
+          "rust": 1362027,
+          "clang": 1363925
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 3041523,
+          "clang": 1830278,
+          "gcc": 1809442
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2547971,
+          "rust": 1408024,
+          "clang": 2400042
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 8277177,
+          "gcc": 3254591,
+          "rust": 2746269
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1634139,
+          "gcc": 3595130,
+          "clang": 1680471
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1939701,
+          "gcc": 1814445,
+          "rust": 1564844
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1429919,
+          "gcc": 1803990,
+          "clang": 4425925
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1642322,
+          "gcc": 4044658,
+          "clang": 3457470
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2214276,
+          "rust": 3285805,
+          "clang": 1861453
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 4382471,
+          "gcc": 1621359,
+          "clang": 1788448
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1397919,
+          "clang": 1694430,
+          "gcc": 2585759
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2285113,
+          "clang": 3370489,
+          "gcc": 1687286
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1317897,
+          "gcc": 1774073,
+          "clang": 2181245
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2297231,
+          "clang": 2411583,
+          "gcc": 2716578
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3523879,
+          "rust": 1208275,
+          "clang": 2073865
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1794173,
+          "rust": 2215669,
+          "gcc": 2541463
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1327987,
+          "gcc": 1769777,
+          "clang": 1968339
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2170040,
+          "clang": 1427972,
+          "gcc": 2451390
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2281350,
+          "gcc": 2222702,
+          "rust": 3420610
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 2267475,
+          "clang": 1768878,
+          "gcc": 2352773
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2834560,
+          "rust": 1387317,
+          "gcc": 1903817
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2564743,
+          "clang": 2013938,
+          "rust": 2005402
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1749946,
+          "clang": 3495944,
+          "gcc": 2052599
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3359892,
+          "clang": 4302666,
+          "rust": 1456637
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1628368,
+          "rust": 1408403,
+          "gcc": 1681908
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1524108,
+          "gcc": 1873438,
+          "rust": 2572274
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2255814,
+          "rust": 1551339,
+          "clang": 1969547
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2139384,
+          "clang": 2331071,
+          "rust": 1960251
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2531043,
+          "rust": 1583016,
+          "gcc": 2917910
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2334225,
+          "clang": 2302562,
+          "rust": 2157269
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2583575,
+          "gcc": 2130813,
+          "rust": 1412077
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2627085,
+          "clang": 1345875,
+          "rust": 2682372
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 2974292,
+          "rust": 1562365,
+          "clang": 2014939
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2961139,
+          "clang": 1596468,
+          "rust": 1343029
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4519985,
+          "gcc": 2007417,
+          "rust": 2438942
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 5717724,
+          "gcc": 2924656,
+          "clang": 2344643
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 3576443,
+          "gcc": 5475419,
+          "clang": 2979315
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 3745550,
+          "rust": 3102006,
+          "gcc": 5568694
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 9400475,
+          "gcc": 6493500,
+          "clang": 6727650
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3454131,
+          "clang": 3137846,
+          "rust": 3634585
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 3395071,
+          "gcc": 3553610,
+          "rust": 34247261
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 7259888,
+          "rust": 6321840,
+          "gcc": 5256878
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 4197625,
+          "rust": 2824424,
+          "gcc": 5530687
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2195723,
+          "gcc": 2660632,
+          "rust": 3672830
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 4665064,
+          "gcc": 7928640,
+          "rust": 3725464
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 5298168,
+          "clang": 3902478,
+          "gcc": 3057647
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2177433,
+          "gcc": 4235566,
+          "rust": 4169708
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 7102354,
+          "rust": 27820574,
+          "gcc": 12368676
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1562339,
+          "rust": 1883012,
+          "gcc": 2465240
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3011880,
+          "clang": 1860281,
+          "rust": 1776104
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2620304,
+          "clang": 4243882,
+          "rust": 1742164
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 1642592,
+          "gcc": 2454326,
+          "clang": 2047805
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2434319,
+          "gcc": 2076987,
+          "clang": 3071934
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 1652578,
+          "rust": 1655987,
+          "clang": 2160043
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 3551538,
+          "clang": 3548232,
+          "rust": 4694927
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1376120,
+          "clang": 2801109,
+          "gcc": 2388005
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2546466,
+          "gcc": 2561075,
+          "rust": 1462131
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3992055,
+          "rust": 1605444,
+          "clang": 2790034
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2981015,
+          "rust": 1402628,
+          "gcc": 3739234
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2119759,
+          "clang": 2107190,
+          "rust": 1610938
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1284610,
+          "clang": 2467066,
+          "gcc": 1851815
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3075988,
+          "rust": 1219899,
+          "clang": 2310540
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3489415,
+          "rust": 1756680,
+          "clang": 2502395
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3915965,
+          "rust": 2082035,
+          "clang": 1602770
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1594623,
+          "gcc": 1508675,
+          "rust": 1770457
+        },
+        {
+          "order": [
+            "gcc",
+            "rust",
+            "clang"
+          ],
+          "gcc": 3251734,
+          "rust": 1581298,
+          "clang": 2219917
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 4079458,
+          "clang": 2684947,
+          "rust": 1969440
+        },
+        {
+          "order": [
+            "rust",
+            "gcc",
+            "clang"
+          ],
+          "rust": 2591557,
+          "gcc": 1727138,
+          "clang": 3312794
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 1582350,
+          "gcc": 1928431,
+          "rust": 1166910
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 4749216,
+          "clang": 1534760,
+          "gcc": 3317529
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 2068051,
+          "rust": 1700135,
+          "gcc": 1705861
+        },
+        {
+          "order": [
+            "rust",
+            "clang",
+            "gcc"
+          ],
+          "rust": 1774721,
+          "clang": 1649524,
+          "gcc": 4387938
+        },
+        {
+          "order": [
+            "gcc",
+            "clang",
+            "rust"
+          ],
+          "gcc": 2008344,
+          "clang": 1664180,
+          "rust": 1173324
+        },
+        {
+          "order": [
+            "clang",
+            "gcc",
+            "rust"
+          ],
+          "clang": 2307844,
+          "gcc": 2777736,
+          "rust": 2060936
+        },
+        {
+          "order": [
+            "clang",
+            "rust",
+            "gcc"
+          ],
+          "clang": 1342861,
+          "rust": 2074806,
+          "gcc": 1557265
+        }
+      ],
+      "timings": {
+        "rust": {
+          "p50_ns": 1924909.5,
+          "p95_ns": 5298168
+        },
+        "gcc": {
+          "p50_ns": 2459783.0,
+          "p95_ns": 5475419
+        },
+        "clang": {
+          "p50_ns": 2188484.0,
+          "p95_ns": 4665064
+        }
+      }
+    }
+  ]
+}

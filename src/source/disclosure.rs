@@ -71,14 +71,27 @@ fn marker(input: &[u8]) -> bool {
 const MIN_WORD: usize = 20;
 const _: () = assert!(MIN_WORD > 16);
 
+/// Each lane contributes at most one. Bounding the inner sum at 128
+/// keeps byte arithmetic exact and lets portable builds use packed sums.
+/// Only the block totals need a full-width counter.
+#[inline]
+fn count_ascii(bytes: &[u8], predicate: impl Fn(&u8) -> bool) -> usize {
+    let mut count = 0;
+    for chunk in bytes.chunks(128) {
+        let subtotal: u8 = chunk.iter().map(|b| u8::from(predicate(b))).sum();
+        count += usize::from(subtotal);
+    }
+    count
+}
+
 fn token(word: &[u8]) -> bool {
     (word.len() >= MIN_WORD
         && (word[..3].eq_ignore_ascii_case(b"sk-")
             || word[..4].eq_ignore_ascii_case(b"akia")
             || word[..4].eq_ignore_ascii_case(b"absk")))
         || (word.len() >= 44
-            && word.iter().filter(|b| b.is_ascii_digit()).count() > 5
-            && word.iter().filter(|b| b.is_ascii_alphabetic()).count() > 7
+            && count_ascii(word, u8::is_ascii_digit) > 5
+            && count_ascii(word, u8::is_ascii_alphabetic) > 7
             && !word.iter().all(|b| b.is_ascii_hexdigit()))
 }
 
@@ -99,8 +112,8 @@ impl Screen {
         let take = (4 - filled).min(s.len());
         self.prefix[filled..filled + take].copy_from_slice(&s[..take]);
         self.length += s.len();
-        self.digits += s.iter().filter(|b| b.is_ascii_digit()).count();
-        self.letters += s.iter().filter(|b| b.is_ascii_alphabetic()).count();
+        self.digits += count_ascii(s, u8::is_ascii_digit);
+        self.letters += count_ascii(s, u8::is_ascii_alphabetic);
         self.non_hex |= s.iter().any(|b| !b.is_ascii_hexdigit());
         if self.length >= MIN_WORD
             && (self.prefix[..3].eq_ignore_ascii_case(b"sk-")
@@ -247,6 +260,47 @@ mod tests {
                             && s.bytes().filter(|b| b.is_ascii_lowercase()).count() > 7
                             && !s.bytes().all(|b| b.is_ascii_hexdigit()))
                 })
+    }
+
+    #[test]
+    fn bounded_ascii_sums_match_scalar_counts_and_preserve_cross_page_thresholds() {
+        for byte in 0..=255u8 {
+            let data = [byte; 513];
+            for n in [
+                0, 1, 5, 6, 7, 8, 15, 16, 43, 44, 127, 128, 129, 255, 256, 511, 512, 513,
+            ] {
+                assert_eq!(
+                    count_ascii(&data[..n], u8::is_ascii_digit),
+                    n * usize::from(byte.is_ascii_digit())
+                );
+                assert_eq!(
+                    count_ascii(&data[..n], u8::is_ascii_alphabetic),
+                    n * usize::from(byte.is_ascii_alphabetic())
+                );
+            }
+        }
+        for n in [43, 44, 128, 129, 257, 613, 8193, 65537] {
+            for (prefix, suffix) in [
+                ("12345", "abcx"),
+                ("12345", "abcx6"),
+                ("123456", "bcdef"),
+                ("123456", "abcg"),
+            ] {
+                let text = format!(
+                    "{prefix}{}{suffix}",
+                    "a".repeat(n - prefix.len() - suffix.len())
+                );
+                let expected = original_allowed(&text);
+                assert_eq!(safe_text(&text).is_ok(), expected);
+                for size in [7, 127, 128, 129, 4095, 65536] {
+                    let mut screen = Screen::default();
+                    let result = text.as_bytes().chunks(size).try_for_each(|part| {
+                        screen.words::<false>(std::str::from_utf8(part).unwrap())
+                    });
+                    assert_eq!(result.is_ok(), expected, "length {n} split every {size}");
+                }
+            }
+        }
     }
 
     #[test]
