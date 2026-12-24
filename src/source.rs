@@ -136,7 +136,11 @@ pub fn component_ok(part: &str) -> bool {
             && upper.as_bytes()[3].is_ascii_digit())
 }
 
-fn checked_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(cap_std::fs::File, Metadata)> {
+pub(crate) fn checked_leaf(
+    dir: &Dir,
+    name: &str,
+    limit: usize,
+) -> Result<(cap_std::fs::File, Metadata)> {
     let meta = dir
         .symlink_metadata(name)
         .map_err(|e| Problem::io("Cannot inspect the selected file", e))?;

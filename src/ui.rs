@@ -436,6 +436,16 @@ impl Ui {
             r.limits.max_model_calls,
             r.limits.max_changes
         );
+        if let Some(pool) = r.trace.memory.pool {
+            text.push_str(&format!(
+                "\n  Shared    {} + {} reserved + {} margin / {} MiB · {} other tasks",
+                pool.committed_before_mib,
+                pool.reserved_mib,
+                pool.safety_margin_mib,
+                pool.effective_limit_mib,
+                pool.participants_before
+            ));
+        }
         if let Some(path) = selection["focus"]["path"].as_str() {
             text.push_str(&format!(
                 "\n  Focus     {} · first 100 lines, up to 12 KiB",

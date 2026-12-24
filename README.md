@@ -195,7 +195,7 @@ Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-F
 
 Selection includes working bytes, even local edits or untracked code in an approved directory. It does not evaluate ignore rules. Use exact files for sensitive projects. Scope is bounded to 64 files, 128 KiB each and 384 KiB total. No package installation, free-form shell, general build system or hosted worker is enabled.
 
-Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a task. Memory limits on the foreground client are admission checks. Guest limits are separate. Bolt reports usage when the provider supplies it. A decision limit cannot cap a subscription or AWS bill.
+Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a task. Memory limits on the foreground client are admission checks. To coordinate concurrent coding tasks, pass the same [`--pool-mib`](docs/RUNTIME.md#shared-memory-admission) and state directory in each terminal. Guest limits are separate. Bolt reports usage when the provider supplies it. A decision limit cannot cap a subscription or AWS bill.
 
 ## Technical guide
 

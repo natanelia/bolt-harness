@@ -468,7 +468,24 @@ pub fn run(
     };
     ui.bind(&task);
     r.authority()?;
+    // The lease spans the entire task, including failed attempts, checks,
+    // journal delivery and client disconnects. A fork obtains its own lease.
+    let _lease = if r.limits.pool_mib.is_some() {
+        let mark = r.trace.start(clock, "pool_admission", &r.revision);
+        let lease = store
+            .as_ref()
+            .ok_or_else(history_required)?
+            .reserve_capacity(&mut r, clock)?;
+        r.trace
+            .finish(clock, &r.task, mark, Metrics::default(), None);
+        Some(lease)
+    } else {
+        None
+    };
     let mut preview = plan(&req, &r);
+    if let Some(pool) = r.trace.memory.pool {
+        preview["pool"] = json!(pool);
+    }
     let meter = if let (Some(rates), Some(path)) = (
         r.bedrock.as_ref().and_then(|p| p.rates.as_ref()),
         &req.budget,

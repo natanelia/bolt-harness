@@ -84,6 +84,9 @@ impl Session {
             self.limits.max_model_calls,
             self.limits.max_changes
         );
+        if let Some(mib) = self.limits.pool_mib {
+            println!("  Shared     {mib} MiB requested across participating tasks");
+        }
         println!("  Help       {}", self.limits.help_level.label());
         for (mode, p) in grants.iter().take(12) {
             println!("  {mode:<10} {}", printable(p));

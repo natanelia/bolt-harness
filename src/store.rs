@@ -2,6 +2,7 @@
 mod history;
 pub mod learn;
 pub mod meter;
+mod pool;
 mod publication;
 pub use publication::{Package, export};
 mod recent;
@@ -1315,6 +1316,7 @@ fn validate_frames(task: &str, mut data: &[u8], mut visit: impl FnMut(&Record)) 
                     && r.local.as_ref().is_none_or(|p| p.valid())
                     && r.usage.estimates == lines
                     && r.valid_estimates()
+                    && pool::valid(&r)
                     && bedrock_attempts == usize::from(r.usage.api_key_calls)
                     && (r.provider == "bedrock" || bedrock_attempts == 0)
                     && (r.provider == "bedrock") == r.bedrock.is_some()

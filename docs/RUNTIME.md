@@ -39,6 +39,25 @@ At task start and finish, the controller records a platform sample. Missing coun
 
 On Linux, admission checks available memory and the tighter remaining high or hard limit on the visible cgroup ancestry. On macOS, free and inactive pages are an estimate. Critical system pressure blocks new work. On Windows, available physical memory comes from GlobalMemoryStatusEx. The local model budget includes its declared reservation, controller and margin, plus the guest requirement when selected. These are admission checks. Dedicated whole-workload enforcement remains unverified, and the receipt exposes `aggregate_enforced` accordingly. The VM retains separate hard limits.
 
+## Shared memory admission
+
+Run participating coding tasks with the same private `--state` directory and `--pool-mib` on the same machine. For example, on a host with sufficient headroom, two workers requesting `--pool-mib 1408 --memory-mib 768` can each reserve a 640 MiB check envelope with a single 128 MiB pool margin. A third check cannot fit. The per-task limit still needs to cover its own envelope and margin.
+
+The option covers `ask`, `fix`, `run`, `check`, applied private recipes, and coding tasks created by chat or the MCP server. A preview, an idle terminal and ordinary read or search commands do not hold a slot. Volatile requests cannot join the pool. Programs which do not supply this option, other state directories and unrelated workloads are outside its accounting.
+
+| Foreground phases | Peak reserved per participating task |
+| --- | ---: |
+| Controller with text checks, direct HTTP or attached session | 32 MiB |
+| Optional external CLI route | 384 MiB |
+| Isolated checks, with or without a sequential CLI call | 640 MiB |
+| Persistent local model | Add the declared model MiB to the foreground peak |
+
+The controller acquires one slot after source and contract selection and before any model or guest dispatch. It retains it through the task, including waits for an attached client. The smallest ceiling requested by any live participant applies. Every new reservation must fit its own limit, the sum of live reservations plus one safety margin, and independently the sampled host headroom. The sample already reflects some current participant usage. Bolt avoids summing it with the reservations. Unknown headroom blocks admission. The local peer declaration remains an operator estimate and shared weights are conservatively reserved by each participant.
+
+The plan and receipt's `memory.pool` preserve peer count, effective ceiling, existing reservations, incremental peak, margin and the separate host sample in MiB. Replay validates the arithmetic without reviving the reservation. A busy allocator, insufficient capacity or all 64 slots in use returns exhaustion before any decision. Reissue a task when capacity is available. Unsupported locking or unrecognized pool data blocks operation. Without the option, no scheduling files are opened.
+
+The private `memory-pool-v1` directory contains an empty coordination file and at most 64 empty lease files with random IDs and numeric limits. An exclusive gate serializes admission. The OS releases the per-task lock when the controller exits, including after a crash. A later admission reclaims abandoned empty files after independent identity checks. Use a local filesystem with reliable locks and a private state directory. Separate locks cannot establish that a guest stopped, that a remote call settled or that a disconnected model unloaded. Reconcile unresolved effects independently. The admission calculation cannot enforce memory consumption, preempt other programs or account for an external session client's model. `aggregate_enforced` remains false.
+
 ## Guest timing
 
 On Linux each guest span includes host times for bounded input packing, Docker container creation, attached execution and verified cleanup when reached. The critical path shows their totals under `guest_host_intervals`. Attached execution includes emulator startup and runtime, guest work and some daemon overhead. QEMU and the driver report their own durations inside this interval. Adding them to host time would double-count the work. The observed CLI wall time also includes process startup and final output.

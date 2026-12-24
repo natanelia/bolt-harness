@@ -70,6 +70,9 @@ struct Cli {
     /// Workload admission budget. The VM has separate hard limits.
     #[arg(long,global=true,default_value_t=1024,value_parser=clap::value_parser!(u64).range(0..=1048576))]
     memory_mib: u64,
+    /// Share admission capacity across participating agent tasks in this state directory.
+    #[arg(long,global=true,value_parser=clap::value_parser!(u64).range(1..=1048576))]
+    pool_mib: Option<u64>,
     /// Upper bound on decisions. A provider request can use subscription quota.
     #[arg(long,global=true,default_value_t=12,value_parser=clap::value_parser!(u8).range(1..=32))]
     max_decisions: u8,
@@ -705,6 +708,24 @@ fn run_cli(cli: Cli) -> ExitCode {
                 .code(),
         );
     }
+    if cli.pool_mib.is_some()
+        && (cli.no_history
+            || !matches!(
+                cli.command,
+                Command::Ask(_)
+                    | Command::Fix(_)
+                    | Command::Run(_)
+                    | Command::Chat(_)
+                    | Command::Check { .. }
+                    | Command::Recipe(_)
+                    | Command::Mcp(_)
+            ))
+    {
+        return ExitCode::from(Ui::new(cli.json, cli.plain).fail(&Problem::blocked(
+            "--pool-mib requires a state directory and a coding task, chat, check, recipe or MCP session."
+        )).code());
+    }
+    limits.pool_mib = cli.pool_mib;
     limits.help_level = cli.help_level;
     limits.no_history = cli.no_history;
     limits.group_launcher = cli.group_launcher;

@@ -16,6 +16,8 @@ use std::{
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
+pub const CONTROLLER_MIB: u64 = 32;
+pub const CLI_MIB: u64 = 384;
 pub const RESERVED_MIB: u64 = 640;
 pub const MARGIN_MIB: u64 = 128;
 pub const MIN_MIB: u64 = RESERVED_MIB + MARGIN_MIB;
@@ -36,6 +38,8 @@ pub struct Limits {
     pub help_level: crate::guidance::Level,
     pub seconds: u64,
     pub memory_mib: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pool_mib: Option<u64>,
     /// None only for an explicitly authorized metered task without a dollar ceiling.
     #[serde(deserialize_with = "Deserialize::deserialize")]
     pub paid_api_limit_microusd: Option<u64>,
@@ -53,6 +57,7 @@ impl Limits {
             help_level: crate::guidance::Level::Auto,
             seconds,
             memory_mib,
+            pool_mib: None,
             paid_api_limit_microusd: Some(0),
             max_model_calls: 12,
             max_changes: 4,
@@ -121,7 +126,7 @@ impl Clock {
     /// An admission floor, not an OS-level cap on the operator's client.
     pub fn admit_controller(&self, codex: bool) -> Result<()> {
         self.guard()?;
-        let needed = if codex { 384 } else { 32 };
+        let needed = if codex { CLI_MIB } else { CONTROLLER_MIB };
         if self.limits.memory_mib < needed || headroom_mib().is_some_and(|n| n < needed) {
             return Err(Problem::exhausted(format!(
                 "This route needs at least {needed} MiB of admission capacity."
@@ -199,8 +204,23 @@ fn controller_cpu() -> Option<u64> {
     }
     None
 }
+/// An instantaneous admission decision among cooperating controllers.
+/// Host availability and actual physical usage remain separate observations.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Admission {
+    pub effective_limit_mib: u64,
+    pub participants_before: u64,
+    pub committed_before_mib: u64,
+    pub reserved_mib: u64,
+    pub safety_margin_mib: u64,
+    pub available_mib: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Memory {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pool: Option<Admission>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_start: Option<pressure::Sample>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -225,6 +245,7 @@ impl Memory {
     pub fn new() -> Self {
         let sample = pressure::sample();
         Self {
+            pool:None,
             host_available_start_mib:sample.available_mib,
             host_start:Some(sample),
             host_finish:None,
