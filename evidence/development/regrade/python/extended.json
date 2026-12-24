@@ -1,0 +1,159 @@
+{
+  "kind": "function",
+  "entry": "Lib/textwrap.py",
+  "function": "dedent",
+  "cases": [
+    {
+      "name": "blank CRLF after content",
+      "args": [
+        "a\r\n\r\n\r\n"
+      ],
+      "before": "a\r\n\r\n\r\n",
+      "after": "a\r\n\n\n"
+    },
+    {
+      "name": "five blank Windows lines",
+      "args": [
+        "\r\n\r\n\r\n\r\n\r\n"
+      ],
+      "before": "\r\n\r\n\r\n\r\n\r\n",
+      "after": "\n\n\n\n\n"
+    },
+    {
+      "name": "blank ASCII separators",
+      "args": [
+        "\f\n\r\t\u000b "
+      ],
+      "before": "\f\n\r\t\u000b ",
+      "after": "\n"
+    },
+    {
+      "name": "nonbreaking blank line",
+      "args": [
+        "  left\n\u00a0\n  right"
+      ],
+      "before": "  left\n\u00a0\n  right",
+      "after": "left\n\nright"
+    },
+    {
+      "name": "Unicode whitespace without final LF",
+      "args": [
+        "\u2003\u2005"
+      ],
+      "before": "\u2003\u2005",
+      "after": ""
+    },
+    {
+      "name": "expose an indented CRLF margin",
+      "args": [
+        "\r\n  a\r\n  b\r\n"
+      ],
+      "before": "\r\n  a\r\n  b\r\n",
+      "after": "\na\r\nb\r\n"
+    },
+    {
+      "name": "empty input",
+      "args": [
+        ""
+      ],
+      "before": "",
+      "after": ""
+    },
+    {
+      "name": "one newline",
+      "args": [
+        "\n"
+      ],
+      "before": "\n",
+      "after": "\n"
+    },
+    {
+      "name": "do not merge blank lines",
+      "args": [
+        "a\n \n\t\n"
+      ],
+      "before": "a\n\n\n",
+      "after": "a\n\n\n"
+    },
+    {
+      "name": "ordinary indentation",
+      "args": [
+        "  a\n    b\n  c"
+      ],
+      "before": "a\n  b\nc",
+      "after": "a\n  b\nc"
+    },
+    {
+      "name": "distinct indentation",
+      "args": [
+        "\tkey\n  value"
+      ],
+      "before": "\tkey\n  value",
+      "after": "\tkey\n  value"
+    },
+    {
+      "name": "trailing space on a nonblank line",
+      "args": [
+        "  a \n  b  "
+      ],
+      "before": "a \nb  ",
+      "after": "a \nb  "
+    },
+    {
+      "name": "keep Unicode on nonblank lines",
+      "args": [
+        "\u00a0left\n\u00a0right"
+      ],
+      "before": "\u00a0left\n\u00a0right",
+      "after": "\u00a0left\n\u00a0right"
+    },
+    {
+      "name": "only spaces and tabs",
+      "args": [
+        " \t \t"
+      ],
+      "before": "",
+      "after": ""
+    },
+    {
+      "name": "LF with empty neighbors",
+      "args": [
+        "\n\n\n"
+      ],
+      "before": "\n\n\n",
+      "after": "\n\n\n"
+    },
+    {
+      "name": "common tab prefix",
+      "args": [
+        "\tA\n\t B\n"
+      ],
+      "before": "A\n B\n",
+      "after": "A\n B\n"
+    },
+    {
+      "name": "preserve relative indentation",
+      "args": [
+        "  bolt\n  stage\n"
+      ],
+      "before": "bolt\nstage\n",
+      "after": "bolt\nstage\n"
+    }
+  ],
+  "structure": [
+    {
+      "name": "keep public dedent function",
+      "path": "Lib/textwrap.py",
+      "literal": "def dedent(text):",
+      "before": 1,
+      "after": 1
+    },
+    {
+      "name": "keep pattern dependency",
+      "path": "Lib/textwrap.py",
+      "literal": "import re",
+      "before": 1,
+      "after": 1
+    }
+  ]
+}
