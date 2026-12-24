@@ -38,6 +38,7 @@ const INPUTS: &[&str] = &[
     "src/provider/local/unix.rs",
     "src/runtime.rs",
     "src/runtime/path.rs",
+    "src/runtime/pressure.rs",
     "src/sink.rs",
     "src/source.rs",
     "src/source/disclosure.rs",

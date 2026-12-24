@@ -432,6 +432,7 @@ pub fn run(
             "The current candidate contradicts a required check.",
         ));
     }
+    r.trace.memory.close();
     r.refresh(clock, &agent.workspace.original);
     if r.problems.is_empty() && !matches!(r.status, Status::Answered | Status::Verified) {
         r.issue(Problem::partial("No accepted result was produced."));

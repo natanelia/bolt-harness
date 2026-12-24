@@ -454,7 +454,7 @@ fn dispatch(
             ui.answer(&format!("Bolt {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  Bedrock       opt-in · AWS bearer token\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
                 json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"chatgpt_direct":true,"codex_required":false,"login":login,
                     "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,"guest_profile":guest::PROFILE,
-                    "bedrock":true,"local":cfg!(any(target_os="linux",target_os="macos")),"api_key_route":true,"host_apply":false,"inference":false}))
+                    "host_memory":runtime::pressure::sample(),"bedrock":true,"local":cfg!(any(target_os="linux",target_os="macos")),"api_key_route":true,"host_apply":false,"inference":false}))
         }
     }
 }

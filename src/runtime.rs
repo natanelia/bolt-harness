@@ -1,4 +1,5 @@
 mod path;
+pub mod pressure;
 use crate::problem::{Problem, Result, Status};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -161,16 +162,12 @@ fn field(path: &str, key: &str) -> Option<u64> {
     }
     None
 }
-fn scalar(path: &str) -> Option<u64> {
-    fs::read_to_string(path).ok()?.trim().parse().ok()
-}
 pub fn headroom_mib() -> Option<u64> {
-    let mut available = field("/proc/meminfo", "MemAvailable:")? / 1024;
-    if let Some(max) = scalar("/sys/fs/cgroup/memory.max") {
-        available =
-            available.min(max.saturating_sub(scalar("/sys/fs/cgroup/memory.current")?) / 1_048_576);
+    let sample = pressure::available();
+    if sample.macos_pressure_level.is_some_and(|n| n >= 4) {
+        return Some(0);
     }
-    Some(available)
+    sample.available_mib
 }
 fn controller_cpu() -> Option<u64> {
     #[cfg(unix)]
@@ -188,6 +185,10 @@ fn controller_cpu() -> Option<u64> {
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Memory {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_start: Option<pressure::Sample>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_finish: Option<pressure::Sample>,
     pub controller_pss_peak_sample_kib: Option<u64>,
     pub controller_vmhwm_estimate_kib: Option<u64>,
     pub qemu_peak_rss_kib: Option<u64>,
@@ -206,7 +207,11 @@ fn biggest(a: Option<u64>, b: Option<u64>) -> Option<u64> {
 }
 impl Memory {
     pub fn new() -> Self {
+        let sample = pressure::sample();
         Self {
+            host_available_start_mib:sample.available_mib,
+            host_start:Some(sample),
+            host_finish:None,
             controller_pss_peak_sample_kib: None,
             controller_vmhwm_estimate_kib: None,
             qemu_peak_rss_kib: None,
@@ -215,16 +220,19 @@ impl Memory {
             emulator_address_limit_mib: 512,
             reserved_mib: RESERVED_MIB,
             safety_margin_mib: MARGIN_MIB,
-            host_available_start_mib: headroom_mib(),
             workload_cgroup_peak_kib: None,
             aggregate_enforced: false,
             notes: concat!(
                 "Separate peaks. Guest pages are also in QEMU. ",
                 "No dedicated aggregate cgroup or Docker daemon attribution. ",
-                "Host memory is an admission budget."
+                "Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable."
             )
             .into(),
         }
+    }
+    pub fn close(&mut self) {
+        self.host_finish = Some(pressure::sample());
+        self.sample(&Metrics::default());
     }
     fn sample(&mut self, m: &Metrics) {
         self.controller_pss_peak_sample_kib = biggest(
@@ -333,7 +341,14 @@ impl Trace {
             .map(|i| self.spans[i - 1].finish_us)
             .max()
             .unwrap_or(0);
-        self.memory.sample(&metrics);
+        // The memory probes perform their own I/O. Avoid redundant scans at
+        // adjacent bookkeeping spans. Sample the actual producer, then exit.
+        if !matches!(
+            mark.op,
+            "plan" | "journal_open" | "seal" | "record_check" | "grade" | "authorize"
+        ) {
+            self.memory.sample(&metrics);
+        }
         let memory_scope = if metrics.qemu_elapsed_us.is_some() {
             "controller, QEMU and worker measured separately"
         } else {

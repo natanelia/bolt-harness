@@ -15,6 +15,16 @@ fn path_preserves_an_unsuccessful_attempt_and_distinguishes_wait_from_compute() 
     job.expect("verified", 0);
     let report = repo.run(&["explain", job.task()], &[]);
     report.expect("verified", 0);
+    let mem = &report.receipt()["memory"];
+    assert!(mem["host_start"].is_object() && mem["host_finish"].is_object());
+    assert_eq!(mem["aggregate_enforced"], false);
+    assert!(mem["workload_cgroup_peak_kib"].is_null());
+    #[cfg(target_os = "linux")]
+    if std::path::Path::new("/sys/fs/cgroup/memory.current").exists()
+        && std::fs::read_to_string("/proc/self/cgroup").is_ok_and(|s| s.trim() == "0::/")
+    {
+        assert!(mem["host_finish"]["cgroup_v2"]["current_bytes"].is_number());
+    }
     let path = &report.receipt()["critical_path"];
     let us = |key: &str| path[key].as_u64().unwrap();
     assert_eq!(us("failed_operations"), 1);
