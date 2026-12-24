@@ -10,6 +10,9 @@ pub struct Launcher {
     python: Option<bool>,
     starts: u8,
     stopped: Option<String>,
+    // Cleanup is a one-way transition. An unacknowledged create or remove
+    // can never become success just because a caller runs close again.
+    retired: Option<Result<()>>,
 }
 impl Launcher {
     pub fn new(effect: &str, group: bool) -> Result<Self> {
@@ -23,17 +26,49 @@ impl Launcher {
             python: None,
             starts: 0,
             stopped: None,
+            retired: None,
         })
     }
     pub fn effect(&self) -> &str {
         &self.effect
     }
 
-    pub fn close(&mut self, clock: &Clock) -> Result<()> {
-        if let Some(id) = self.id.take() {
-            settle(&self.effect, &id, clock)?;
+    fn active(&self) -> Result<()> {
+        match &self.retired {
+            Some(Err(issue)) => Err(issue.clone()),
+            Some(Ok(())) => Err(Problem::blocked("The launcher has already closed.")),
+            None => Ok(()),
         }
-        Ok(())
+    }
+
+    fn created(&mut self, result: Result<String>) -> Result<()> {
+        self.active()?;
+        match result {
+            Ok(id) => {
+                self.id = Some(id);
+                Ok(())
+            }
+            Err(problem) => {
+                self.retired = Some(Err(problem.clone()));
+                Err(problem)
+            }
+        }
+    }
+
+    pub fn close(&mut self, clock: &Clock) -> Result<()> {
+        self.close_with(|effect, id| settle(effect, id, clock))
+    }
+
+    fn close_with(&mut self, remove: impl FnOnce(&str, &str) -> Result<()>) -> Result<()> {
+        if let Some(outcome) = &self.retired {
+            return outcome.clone();
+        }
+        let outcome = self
+            .id
+            .as_ref()
+            .map_or(Ok(()), |id| remove(&self.effect, id));
+        self.retired = Some(outcome.clone());
+        outcome
     }
 
     fn check_stopped(&self, clock: &Clock) -> Result<String> {
@@ -54,7 +89,7 @@ impl Launcher {
         clock.admit()?;
         let python = task.entry.ends_with(".py");
         if self.starts == 0 {
-            self.id = Some(create(&self.effect, task, clock, m, self.group)?);
+            self.created(create(&self.effect, task, clock, m, self.group))?;
             self.python = Some(python);
         } else {
             if !self.group
@@ -86,6 +121,7 @@ impl Launcher {
         last: bool,
         authorize: impl FnOnce() -> Result<()>,
     ) -> Result<ResponseBody> {
+        self.active()?;
         let start = clock.elapsed();
         let body = input(task, files)?;
         m.guest = Some(crate::runtime::GuestIntervals {
@@ -127,7 +163,7 @@ impl Launcher {
         });
         // Cleanup runs even on cancellation, missing evidence or revoked
         // authority. Unconfirmed removal outranks every other outcome.
-        if last || !self.group || observed.is_err() {
+        if last || !self.group || !observed.as_ref().is_ok_and(|reply| reply.code == Some(0)) {
             self.close(clock)?;
         }
         let timing = m.guest.as_mut().unwrap();
@@ -179,6 +215,38 @@ pub(super) fn stopped(text: &str, id: &str, effect: &str, python: bool) -> bool 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retirement_remembers_unknown_create_and_remove_without_repeating_either() {
+        let effect = "e".repeat(32);
+        let id = "d".repeat(64);
+        let unknown = Problem::recovery("Missing acknowledgement.");
+        let mut lost = Launcher::new(&effect, true).unwrap();
+        assert_eq!(lost.created(Err(unknown.clone())), Err(unknown.clone()));
+        assert_eq!(
+            lost.close_with(|_, _| panic!("Unidentified target")),
+            Err(unknown.clone())
+        );
+        assert!(lost.created(Ok(id.clone())).is_err());
+        for outcome in [Ok(()), Err(unknown.clone())] {
+            let mut holder = Launcher::new(&effect, true).unwrap();
+            holder.created(Ok(id.clone())).unwrap();
+            assert_eq!(
+                holder.close_with(|label, observed| {
+                    assert_eq!(label, effect);
+                    assert_eq!(observed, id);
+                    outcome.clone()
+                }),
+                outcome
+            );
+            assert_eq!(
+                holder.close_with(|_, _| panic!("Unconfirmed remove retried")),
+                outcome
+            );
+            assert!(holder.active().is_err());
+            assert_eq!(holder.id.as_ref(), Some(&id));
+        }
+    }
+
     #[test]
     fn restart_needs_exact_quiescent_identity_private_tmpfs_and_fresh_process() {
         let id = "a".repeat(64);
