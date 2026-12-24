@@ -26,6 +26,8 @@ pub struct Request {
     pub contract: Option<PathBuf>,
     pub test: Option<String>,
     pub from: Option<String>,
+    pub fork: Option<String>,
+    pub at: Option<String>,
     pub patch: Option<PathBuf>,
     pub provider: Option<Route>,
     pub codex: Option<PathBuf>,
@@ -129,9 +131,9 @@ pub fn run(
         return Err(Problem::blocked("Provide one task up to 4096 bytes."));
     }
     source::safe_text(&req.goal)?;
-    if req.from.is_some() && !matches!(req.intent, "fix" | "run") {
+    if (req.from.is_some() || req.fork.is_some()) && !matches!(req.intent, "fix" | "run") {
         return Err(Problem::blocked(
-            "Use --from only for a private fix or run.",
+            "Use --from or --fork only for a private fix or run.",
         ));
     }
     if req.intent == "ask" {
@@ -282,9 +284,9 @@ pub fn run(
         refs: vec![],
         pending: None,
     };
-    let seed = if let Some(id) = &req.from {
+    let seed = if let Some(id) = req.from.as_ref().or(req.fork.as_ref()) {
         let mark = r.trace.start(clock, "restore", &r.revision);
-        let (parent, patch) = store.continuation(id, &r)?;
+        let (parent, patch) = store.continuation(id, &r, req.fork.is_some(), req.at.as_deref())?;
         r.parent = Some(parent);
         r.trace.finish(
             clock,
@@ -624,7 +626,20 @@ impl Agent<'_> {
             self.seal()?;
             if self.r.frozen.is_some() {
                 let grade = self.check(false)?;
-                if grade.failures.is_empty() {
+                if let Some(expected) = &origin.prior_check
+                    && self
+                        .r
+                        .after
+                        .as_ref()
+                        .map(|e| hash_json("bolt.evidence/1", e))
+                        .as_ref()
+                        != Some(expected)
+                {
+                    return Err(Problem::blocked(
+                        "The restored check disagrees with its prior observation. Investigate before retrying.",
+                    ));
+                }
+                if grade.failures.is_empty() && origin.branch.is_none() {
                     if origin.status == Status::Failed {
                         return Err(Problem::blocked(
                             "The same candidate now passes a check it previously failed. Investigate inconsistent evidence.",

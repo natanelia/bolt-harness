@@ -176,3 +176,65 @@ fn restored_revision_uses_budget_and_never_restores_old_handles() {
     assert_eq!(next.revision(), parent.revision());
     assert_eq!(repo.source(), SRC);
 }
+
+#[test]
+fn a_fork_can_rewind_without_mutating_a_verified_parent() {
+    let repo = Repo::new();
+    let r = repo.run(
+        FIX,
+        &[
+            inspect("src/view.ts"),
+            change("r0", "s1", "Grey", "Blue"),
+            inspect("src/view.ts"),
+            change("r1", "s2", "Blue", "Gray"),
+        ],
+    );
+    r.expect("verified", 0);
+    let list = repo.run(&["revisions", r.task(), "--at", "r1"], &[]);
+    list.expect("answered", 0);
+    let rows = list.last()["result"]["revisions"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(list.text.contains("Blue"));
+    assert_eq!(rows[1]["revision"], r.revision());
+    let first = rows[0]["revision"].as_str().unwrap();
+    let args = [FIX, &["--fork", r.task(), "--at", first]].concat();
+    let next = repo.run(
+        &args,
+        &[inspect("src/view.ts"), change("r1", "s1", "Blue", "Gray")],
+    );
+    next.expect("verified", 0);
+    assert_eq!(next.receipt()["parent"]["branch"], 1);
+    assert_eq!(next.receipt()["parent"]["revision"], first);
+    assert_eq!(next.revision(), r.revision());
+    let fresh = repo.run(
+        &[FIX, &["--fork", r.task()]].concat(),
+        &[json!({"op":"finish","answer":"Separate request remains incomplete."})],
+    );
+    fresh.expect("partial", 5);
+    assert_eq!(fresh.receipt()["usage"]["decisions"], 1);
+    repo.run(
+        &[FIX, &["--fork", r.task(), "--at", &first[..12]]].concat(),
+        &[],
+    )
+    .expect("blocked", 2);
+    repo.run(&["review", r.task()], &[]).expect("verified", 0);
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn a_torn_parent_cannot_supply_historical_patches() {
+    let repo = Repo::new();
+    let r = failed(&repo);
+    let path = repo.state.join(format!("{}.bolt", r.task()));
+    let mut body = fs::read(&path).unwrap();
+    body.pop();
+    fs::write(&path, body).unwrap();
+    for args in [
+        vec!["revisions", r.task(), "--at", "r1"],
+        [FIX, &["--fork", r.task()]].concat(),
+    ] {
+        let result = repo.run(&args, &[]);
+        result.expect("unresolved", 6);
+        assert!(!result.text.contains("Blue"));
+    }
+}

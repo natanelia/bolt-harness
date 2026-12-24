@@ -78,6 +78,12 @@ struct Selection {
     /// Start fix or run from a previous private proposal. Reconfirm scope and checks.
     #[arg(long, value_name = "TASK_ID")]
     from: Option<String>,
+    /// Start a new goal on a retained private patch, rechecking all original inputs.
+    #[arg(long, conflicts_with = "from", value_name = "TASK_ID")]
+    fork: Option<String>,
+    /// Exact candidate ID from bh revisions, or a task-local rN.
+    #[arg(long, requires = "fork", value_name = "REVISION")]
+    at: Option<String>,
 }
 
 #[derive(Args)]
@@ -130,6 +136,8 @@ impl Setup {
             contract: self.scope.contract,
             test: self.scope.test,
             from: self.scope.from,
+            fork: self.scope.fork,
+            at: self.scope.at,
             provider: Some(self.provider),
             codex: self.codex,
             account: self.account,
@@ -187,6 +195,13 @@ enum Command {
     Tasks {
         #[arg(long,default_value_t=10,value_parser=clap::value_parser!(u8).range(1..=50))]
         limit: u8,
+    },
+    /// Inspect private revision history without executing project code.
+    Revisions {
+        id: String,
+        /// Show the exact patch for rN or a full retained candidate ID.
+        #[arg(long)]
+        at: Option<String>,
     },
     /// Show behavior, verdict and private diff. Record optional human feedback.
     Review {
@@ -258,6 +273,8 @@ fn dispatch(
                 contract: scope.contract,
                 test: scope.test,
                 from: scope.from,
+                fork: scope.fork,
+                at: scope.at,
                 provider: None,
                 codex: None,
                 account: None,
@@ -307,6 +324,25 @@ fn dispatch(
                 &text,
                 json!({"tasks":tasks,"freshness":"historical","project_access":false}),
             )
+        }
+        Command::Revisions { id, at } => {
+            let db = store::Store::open(state, None, false)?;
+            let journal = db.history(&id, at.as_deref())?;
+            ui.bind(&id);
+            if let Some(patch) = &journal.patch {
+                ui.diff(patch)?;
+            }
+            let mut summary = format!("Private revisions · {id} · historical");
+            for item in &journal.rows {
+                summary.push_str(&format!(
+                    "\n  r{}  {}  {} bytes",
+                    item.index, item.revision, item.bytes
+                ));
+            }
+            if journal.receipt.pending.is_some() {
+                summary.push_str("\n  Unresolved effect · selection is blocked");
+            }
+            ui.answer(&summary,json!({"task":id,"revisions":journal.rows,"pending":journal.receipt.pending,"freshness":"historical"}))
         }
         Command::Review {
             id,

@@ -29,7 +29,10 @@ const GUIDE: &str =
   /find TEXT    local literal search             /view PATH    local excerpt
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
   /tasks        recent tasks                     /review [ID]  inspect results and diff
-  /why [ID]     trace and timing                 /stop         cancel active work
+  /history [ID] retained revisions              /resume ID    continue unfinished work
+  /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
+  /base         select the working view         /why [ID]     trace and timing
+  /stop         cancel active work
   /help-level auto|minimal|guided                /forget       drop local prompt history
   /edit         recall previous input            /exit         leave Bolt";
 
@@ -94,6 +97,13 @@ impl Session {
         if let Some(file) = &setup.scope.contract {
             println!("  Contract   {}", printable(&file.to_string_lossy()));
         }
+        if let Some(task) = &setup.scope.fork {
+            println!(
+                "  Fork       {} · {}",
+                printable(task),
+                printable(setup.scope.at.as_deref().unwrap_or("latest"))
+            );
+        }
         if let Some(task) = &setup.scope.from {
             println!("  Continue   {}", printable(task));
         }
@@ -138,6 +148,8 @@ impl Session {
                 self.setup.scope.grant = Default::default();
                 self.setup.focus = None;
                 self.setup.scope.from = None;
+                self.setup.scope.fork = None;
+                self.setup.scope.at = None;
                 println!("  Source selection cleared.");
                 return Ok(Action::Done);
             }
@@ -156,6 +168,59 @@ impl Session {
             }
             "find" | "view" if !arg.is_empty() => {
                 return Ok(Action::Search(arg.into(), op == "find"));
+            }
+            "history" => Command::Revisions {
+                id: self.select_id(arg)?,
+                at: None,
+            },
+            "base" if arg.is_empty() => {
+                self.setup.scope.fork = None;
+                self.setup.scope.at = None;
+                self.setup.scope.from = None;
+                println!("  Next /fix starts from the working view. No files changed.");
+                return Ok(Action::Done);
+            }
+            "resume" | "fork" | "rewind" => {
+                let (task, at) = if op == "rewind" {
+                    let (which, revision) = arg.split_once(' ').unwrap_or(("", arg));
+                    (self.select_id(which)?, Some(revision))
+                } else {
+                    (self.select_id(arg)?, None)
+                };
+                let db = crate::store::Store::open(self.state.as_deref(), None, false)?;
+                let history = db.history(&task, at)?;
+                if history.receipt.pending.is_some() || history.receipt.status == Status::Unresolved
+                {
+                    return Err(Problem::recovery(
+                        "Unresolved effect. Branch selection blocked.",
+                    ));
+                }
+                if op == "resume" && history.receipt.status == Status::Verified {
+                    return Err(Problem::blocked(
+                        "This patch already passed. Use /fork for a new goal.",
+                    ));
+                }
+                let row = history.chosen()?;
+                let mut grant = self.setup.scope.grant.clone();
+                if let Some(path) = &self.setup.scope.test {
+                    grant.pin_test(path)?;
+                }
+                let (current, _) = Scope::seal(&self.setup.scope.base, &grant)?;
+                if current != *history.receipt.scope {
+                    return Err(Problem::stale(
+                        "Repeat the same project selection before choosing a revision.",
+                    ));
+                }
+                history.receipt.current()?;
+                self.setup.scope.from = (op == "resume").then(|| task.clone());
+                self.setup.scope.fork = (op != "resume").then(|| task.clone());
+                self.setup.scope.at = (op != "resume").then(|| row.revision.clone());
+                self.last = Some(task.clone());
+                println!(
+                    "  Selected {task} · r{} · {}. Next /fix revalidates grants and checks. /base clears selection.",
+                    row.index, row.revision
+                );
+                return Ok(Action::Done);
             }
             "tasks" => Command::Tasks { limit: 10 },
             "doctor" => Command::Doctor { live: false },
@@ -178,6 +243,8 @@ impl Session {
                     setup.scope.test = None;
                     setup.scope.contract = None;
                     setup.scope.from = None;
+                    setup.scope.fork = None;
+                    setup.scope.at = None;
                     Command::Ask(crate::Task {
                         goal: arg.to_owned(),
                         setup,
@@ -200,10 +267,37 @@ impl Session {
     fn lookup(&self, arg: &str, find: bool, ui: &mut Ui, clock: &Clock) -> Result<Status> {
         clock.admit_controller(false)?;
         let mut grant = self.setup.scope.grant.clone();
-        grant.restrict();
+        let selected = self
+            .setup
+            .scope
+            .from
+            .as_ref()
+            .or(self.setup.scope.fork.as_ref());
+        if selected.is_none() {
+            grant.restrict();
+        } else if let Some(path) = &self.setup.scope.test {
+            grant.pin_test(path)?;
+        }
         let (scope, base) = Scope::seal(&self.setup.scope.base, &grant)?;
         let scope = Arc::new(scope);
         let mut workspace = Workspace::new(scope.clone(), base);
+        if let Some(id) = selected {
+            let db = crate::store::Store::open(self.state.as_deref(), None, false)?;
+            let history = db.history(id, self.setup.scope.at.as_deref())?;
+            if history.receipt.scope != scope {
+                return Err(Problem::stale(
+                    "Selected inputs or permissions have changed.",
+                ));
+            }
+            history.receipt.current()?;
+            let revision = &history.chosen()?.revision;
+            workspace.import(history.patch.as_ref().unwrap_or(&history.receipt.patch))?;
+            if &workspace.revision != revision {
+                return Err(Problem::recovery(
+                    "The selected revision could not be reconstructed.",
+                ));
+            }
+        }
         let value = if find {
             workspace.search("", arg, false)?
         } else {
@@ -213,7 +307,7 @@ impl Session {
         clock.guard()?;
         let mut text = format!(
             "  Local  ·  {}  ·  {} selected files",
-            short(&scope.revision),
+            short(&workspace.revision),
             scope.entries.len()
         );
         if find {

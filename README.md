@@ -84,6 +84,12 @@ bh fix "Keep vouchers separate from shipping, including an oversized voucher" \
 
 Repeat the original scope, provider and checks. This creates a child task with its own goal and budget. Restoring the patch takes one edit. Bolt reruns the baseline and candidate checks. It carries no old handles, prompts, grants or check results forward. You can add a contract to an unchecked proposal if its selected inputs remain identical. A previously failed revision that now passes unchanged is treated as inconsistent evidence. The original task remains available.
 
+### Branch or rewind
+
+`bh revisions TASK_ID` lists retained patches. Inspect an earlier diff with `bh revisions TASK_ID --at r1`. Use `--fork TASK_ID --at r1` with a new fix or run to branch at that patch. A fork requires a fresh decision even if the seed passes its old checks. An ordinary `--from` continuation can finish mechanically when the supplied contract settles the original task.
+
+In chat, use `/history [ID]`, `/resume ID`, `/fork ID` or `/rewind ID r1`. After selection, `/view` and `/find` read that private revision. `/fix` creates a new child under a fresh budget. `/ask` still investigates the working selection. Use `/base` to return to the working view. Repeat the original permissions and checks. No old approval or handle is restored. An unresolved effect or a damaged journal blocks reuse.
+
 ### Check an existing diff without a model
 
 With the [Linux execution profile](docs/RUNNER.md) installed, try the included Python project from the package directory.

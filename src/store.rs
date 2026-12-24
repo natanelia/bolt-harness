@@ -1,4 +1,5 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
+mod history;
 mod recovery;
 use crate::{
     contract::{self, Contract, Evidence, Frozen, Grade},
@@ -394,61 +395,6 @@ impl Store {
         let body = crate::source::read_journal(&self.dir, &format!("{task}.bolt"), LIMIT)?;
         replay(task, &body)
     }
-    /// A task ID identifies private bytes, never permission. Check the newly
-    /// authorized selection before accessing any original paths. Do not carry
-    /// over old model messages, approvals, check observations or tool handles.
-    pub fn continuation(&self, id: &str, child: &Receipt) -> Result<(Parent, String)> {
-        let parent = self.read(id)?;
-        if parent.pending.is_some() || parent.status == Status::Unresolved {
-            return Err(Problem::recovery(
-                "Resolve the previous task before continuing.",
-            ));
-        }
-        if !matches!(
-            parent.status,
-            Status::Failed | Status::Partial | Status::Exhausted
-        ) || parent.patch.is_empty()
-            || !matches!(parent.intent.as_str(), "fix" | "run")
-            || parent.provider != child.provider
-            || parent.bedrock != child.bedrock
-            || parent.problems.iter().any(|p| {
-                !matches!(
-                    p.status,
-                    Status::Failed | Status::Partial | Status::Exhausted
-                )
-            })
-        {
-            return Err(Problem::blocked(
-                "Continue an incomplete private coding task with the same provider and no pending effects.",
-            ));
-        }
-        if parent.scope != child.scope {
-            return Err(Problem::stale(
-                "Reconfirm the unchanged project, selected paths and permissions to continue.",
-            ));
-        }
-        if parent.frozen.is_some() && parent.frozen != child.frozen {
-            return Err(Problem::blocked(
-                "Keep the original checks and their exact inputs when continuing a task.",
-            ));
-        }
-        if let Some(note) = self.feedback(&parent)?
-            && note["action"] != "revise"
-        {
-            return Err(Problem::blocked(
-                "A completed accept or reject decision closes this proposal.",
-            ));
-        }
-        parent.current()?;
-        let origin = Parent {
-            task: parent.task,
-            revision: parent.revision,
-            status: parent.status,
-            elapsed_us: parent.elapsed_us,
-            decisions: parent.usage.decisions,
-        };
-        Ok((origin, parent.patch))
-    }
     pub fn note(&self, r: &Receipt, action: &str, revision: &str, review_ms: u64) -> Result<()> {
         r.current()?;
         if r.revision != revision
@@ -512,6 +458,10 @@ pub struct Parent {
     pub status: Status,
     pub elapsed_us: u64,
     pub decisions: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prior_check: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -943,7 +893,14 @@ struct Dispatch {
     operation: String,
     request: String,
 }
-fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
+fn replay(task: &str, data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
+    replay_with(task, data, |_| {})
+}
+fn replay_with(
+    task: &str,
+    mut data: &[u8],
+    mut visit: impl FnMut(&Record),
+) -> Result<(Receipt, Option<Dispatch>)> {
     let mut dispatch = None;
     let mut seq = 0;
     let mut previous = [0; 32];
@@ -984,6 +941,7 @@ fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
             }
             return Err(damaged());
         }
+        visit(&record);
         match record {
             Record::Start {
                 task: name,
@@ -1089,6 +1047,11 @@ fn replay(task: &str, mut data: &[u8]) -> Result<(Receipt, Option<Dispatch>)> {
                     && (!valid_hex(&origin.task, 32)
                         || origin.task == task
                         || !valid_hex(&origin.revision, 64)
+                        || origin.branch.is_some_and(|v| !(1..=8).contains(&v))
+                        || origin
+                            .prior_check
+                            .as_ref()
+                            .is_some_and(|v| !valid_hex(v, 64))
                         || first_revision
                             .as_ref()
                             .is_some_and(|id| *id != origin.revision)
