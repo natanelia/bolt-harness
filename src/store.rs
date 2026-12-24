@@ -346,7 +346,7 @@ impl Store {
             return Ok(vec![]);
         }
         let store = Self::open(Some(&path), None, false)?;
-        let mut latest = std::collections::BTreeSet::new();
+        let mut latest = std::collections::BTreeSet::<(_, String)>::new();
         let io = |e| Problem::io("Cannot read task history", e);
         for (i, entry) in store.dir.entries().map_err(io)?.enumerate() {
             if i % 64 == 0 {
@@ -359,17 +359,24 @@ impl Store {
             let Some(id) = name.strip_suffix(".bolt").filter(|v| valid_hex(v, 32)) else {
                 continue;
             };
-            if !entry.file_type().map_err(io)?.is_file() {
-                continue;
-            }
-            let meta = store.dir.symlink_metadata(&name).map_err(io)?;
+            // cap-std DirEntry::metadata performs a no-follow stat relative
+            // to the enumerated directory. A directory entry never supplies
+            // a verdict. Reopen and replay each chosen journal below.
+            let meta = entry.metadata().map_err(io)?;
             if !meta.is_file() || meta.is_symlink() {
                 continue;
             }
-            latest.insert((meta.modified().map_err(io)?, id.to_owned()));
-            if latest.len() > limit {
+            let modified = meta.modified().map_err(io)?;
+            if latest.len() == limit {
+                if latest
+                    .first()
+                    .is_some_and(|(time, old)| (*time, old.as_str()) >= (modified, id))
+                {
+                    continue;
+                }
                 latest.pop_first();
             }
+            latest.insert((modified, id.to_owned()));
         }
         let mut result = Vec::with_capacity(latest.len());
         for (_, id) in latest.into_iter().rev() {

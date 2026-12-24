@@ -637,3 +637,33 @@ fn attached_finish_checks_every_input_before_durable_or_volatile_delivery() {
         }
     }
 }
+
+#[test]
+fn bounded_history_breaks_timestamp_ties_and_skips_symlinks_and_directories() {
+    let repo = Repo::new();
+    let task = repo.fix();
+    task.expect("verified", 0);
+    #[cfg(unix)]
+    let latest = repo.state.join(format!("{}.bolt", task.task()));
+    let earlier = std::time::UNIX_EPOCH + std::time::Duration::from_secs(900);
+    for i in 1..=96 {
+        let f = fs::File::create(repo.state.join(format!("{i:032x}.bolt"))).unwrap();
+        f.set_modified(earlier).unwrap();
+    }
+    fs::create_dir(repo.state.join(format!("{}.bolt", "f".repeat(32)))).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&latest, repo.state.join(format!("{}.bolt", "e".repeat(32))))
+        .unwrap();
+    for n in [1, 2, 10, 50] {
+        let page = repo.run(&["tasks", "--limit", &n.to_string()], &[]);
+        page.expect("answered", 0);
+        let rows = page.last()["result"]["tasks"].as_array().unwrap();
+        assert_eq!(rows.len(), n);
+        assert_eq!(rows[0]["task"], task.task());
+        assert_eq!(rows[0]["recorded"], "verified");
+        for (idx, row) in rows.iter().skip(1).enumerate() {
+            assert_eq!(row["task"], format!("{:032x}", 96 - idx));
+            assert_eq!(row["recorded"], "unknown");
+        }
+    }
+}
