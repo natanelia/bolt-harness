@@ -142,8 +142,7 @@ pub fn export(r: &Receipt, path: &Path, kind: Package, clock: &Clock) -> Result<
             ]);
             if with_undo {
                 let original = r.scope.revalidate()?;
-                r.validate_evidence(&original, None)?;
-                let files = edit::apply(&r.scope, &original, &r.patch)?;
+                let files = r.checked_candidate(&original, None)?.ok_or_else(damaged)?;
                 inverse = Some(Inverse::new(r, &original, &files, false)?);
                 "bolt.export-with-undo/1"
             } else {

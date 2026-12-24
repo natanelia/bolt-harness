@@ -290,6 +290,8 @@ enum Command {
         #[arg(long, conflicts_with = "unverified")]
         with_undo: bool,
     },
+    /// Preview or export a verified change. This build cannot take exclusive checkout control.
+    Apply(store::Apply),
     /// Propose an inert inverse only after the checkout matches the selected revision.
     Undo {
         id: String,
@@ -507,6 +509,7 @@ fn dispatch(
                 json!({"exported":true,"revision":receipt.revision,"verified":receipt.status==Status::Verified,
                     "patch_bytes":receipt.patch.len(),"undo_bytes":undo_bytes,"host_changes":false}))
         }
+        Command::Apply(options) => options.run(state, clock, ui),
         Command::Undo { id, out } => {
             ui.bind(&id);
             let store = store::Store::open(state, None, false)?;
@@ -637,14 +640,21 @@ fn review(
         };
         store.note(&r, label, revision.as_deref().unwrap(), review_ms.unwrap())?;
     }
-    if let Err(problem) = r.current() {
-        r.issue(problem);
-    }
+    let impact = match r.impact() {
+        Ok(impact) => impact,
+        Err(problem) => {
+            r.issue(problem);
+            None
+        }
+    };
     let feedback = store.feedback(&r)?;
     if let Ok(grade) = r.grade(false) {
         ui.progress("behavior", json!(&grade), &ui::witness(&grade))?;
     }
     ui.diff(&r.patch)?;
+    if let Some(report) = impact {
+        report.show(ui)?;
+    }
     ui.result(&r, feedback, explain)
 }
 

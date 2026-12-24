@@ -162,6 +162,23 @@ For a provider-backed task, `bh explain` associates each token report with a dec
 
 Older receipts can lack per-attempt details. Use their matching build for contemporary review. The [Bedrock ledger](BEDROCK_BUDGET.md) describes separate spending reservations.
 
+## Publication preflight
+
+`bh review TASK_ID` shows the witnessed result, diff and the selected files that would change. A current patch has a `progress` event with operation `impact`. The `bolt.impact/1` report includes before and after lengths, content digests and octal modes, creation absences, protected inputs, bounds of selection and the exact patch digest. Missing or stale evidence can leave a historical diff without a current impact report. The role names are based on the frozen test list and path rules. They cannot identify all generated files or prove that all dependencies were selected. An omitted directory counts as one omission during a walk.
+
+For an independently verified forward change, run one of the following commands. The optional `--revision` takes the full candidate ID printed by review.
+
+```sh
+bh apply TASK_ID --preview --revision CANDIDATE_ID
+bh apply TASK_ID --export-only /absolute/new/directory --revision CANDIDATE_ID
+```
+
+Both check current authority, recorded contract, evidence window, exact working inputs and reconstructed candidate. Preview rechecks after rendering. Export additionally needs the export right and writes a paired package with its own final check. A successful inspection or export returns `answered`, identifies the original `contract_status` and reports `checks_run: 0`, `applied: false` and `can_apply: false`. No project code runs during preflight.
+
+A human feedback record, an exact revision argument and the managed `publish` right cannot prove exclusive checkout access. With neither preview nor explicit export, `bh apply` blocks without writing any project file. A concurrent writer could still change a checkout after preflight. No guarded host installation, backup or rollback is implemented.
+
+Known tests, fixture paths, generated-file hints, manifests and project controls remain read-only. Select needed text inputs explicitly with `--read`. Named examples include `uv.lock`, `poetry.lock`, `Pipfile`, `Pipfile.lock`, `yarn.lock`, `bun.lock`, `Cargo.lock`, `setup.cfg`, `pytest.ini`, `tox.ini` and `Makefile`. Size and content screening still apply. Unknown lock files and binary `bun.lockb` are excluded. No package manager, build hook or configuration is executed on the host.
+
 ## Inverse patches
 
 Before a change, use `bh export TASK_ID --out NEW_DIR --with-undo` for a forward and inverse pair. After installing a change independently, use `bh undo TASK_ID --out NEW_DIR` for a new observation and an inverse proposal alone. Use fresh absolute destinations outside the checkout. Both commands require export permission, the same verified task, a current contract and checker, and the seven-day evidence window. A partial patch cannot supply an inverse.

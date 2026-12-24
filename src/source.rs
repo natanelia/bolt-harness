@@ -11,6 +11,7 @@ use cap_std::{
 };
 pub(crate) use disclosure::Screen;
 pub use disclosure::safe_text;
+pub(crate) use selection::protected_role;
 pub use selection::{Approval, Inventory};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -440,7 +441,7 @@ pub fn valid_path(path: &str) -> Result<()> {
                     | "toml"
                     | "json"
             )
-        )
+        ) && !selection::explicit_control(path)
     {
         return Err(Problem::blocked(
             "Use a non-sensitive relative source path with '/' separators. Hidden, device and traversal names are denied.",

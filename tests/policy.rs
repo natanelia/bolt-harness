@@ -51,6 +51,17 @@ fn clamps_limits_pins_digest_and_rechecks_for_disclosure() {
     let id = done.task();
     run(&r, &rule, &["review", id], &[]).expect("verified", 0);
     let out = r.outside("export");
+    run(&r, &rule, &["apply", id, "--preview"], &[]).expect("answered", 0);
+    run(&r, &rule, &["apply", id], &[]).expect("blocked", 2);
+    let fallback = run(
+        &r,
+        &rule,
+        &["apply", id, "--export-only", out.to_str().unwrap()],
+        &[],
+    );
+    fallback.expect("blocked", 2);
+    assert_eq!(fallback.events.len(), 1);
+    assert!(!out.exists());
     run(
         &r,
         &rule,

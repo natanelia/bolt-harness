@@ -1,5 +1,7 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
 mod history;
+mod impact;
+pub use impact::Apply;
 pub mod learn;
 pub mod meter;
 mod pool;
@@ -686,6 +688,10 @@ impl Receipt {
         self.validate_evidence(base, live)
     }
     fn validate_evidence(&self, base: &Files, live: Option<&Original>) -> Result<()> {
+        self.checked_candidate(base, live).map(drop)
+    }
+    fn checked_candidate(&self, base: &Files, live: Option<&Original>) -> Result<Option<Files>> {
+        let mut candidate = None;
         if let Some(f) = &self.frozen {
             f.current(base)?;
             f.plan.check_scope(&self.scope)?;
@@ -721,6 +727,7 @@ impl Receipt {
             {
                 return Err(damaged());
             }
+            candidate = Some(files);
         } else if self.revision != self.scope.revision {
             return Err(damaged());
         }
@@ -762,7 +769,7 @@ impl Receipt {
         if !self.usage.reconciled(&self.trace, &self.provider, None) {
             return Err(damaged());
         }
-        Ok(())
+        Ok(candidate)
     }
     fn valid_estimates(&self) -> bool {
         let Some(rates) = self.bedrock.as_ref().and_then(|p| p.rates.as_ref()) else {

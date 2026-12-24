@@ -136,34 +136,67 @@ pub(super) fn code(path: &str) -> bool {
     )
 }
 
-fn protected(path: &str) -> bool {
-    path.to_ascii_lowercase().split('/').any(|name| {
-        matches!(
+/// These text inputs are eligible only by name. This does not opt
+/// unknown lock files, executable controls or binary locks into a walk.
+fn named_control(name: &str) -> Option<&'static str> {
+    match name {
+        "package.json"
+        | "pyproject.toml"
+        | "cargo.toml"
+        | "cargo.lock"
+        | "package-lock.json"
+        | "pnpm-lock.yaml"
+        | "yarn.lock"
+        | "poetry.lock"
+        | "uv.lock"
+        | "pipfile"
+        | "pipfile.lock"
+        | "bun.lock"
+        | "npm-shrinkwrap.json" => Some("dependency_manifest"),
+        "setup.py" | "setup.cfg" | "build.rs" | "tsconfig.json" | "jsconfig.json" | "deno.json"
+        | "pytest.ini" | "tox.ini" | "makefile" => Some("project_control"),
+        _ => None,
+    }
+}
+
+pub(super) fn explicit_control(path: &str) -> bool {
+    let name = path
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    named_control(&name).is_some()
+}
+
+/// The publication summary and edit admission must agree on path hints.
+/// A source path outside this list has no claim of being hand-authored.
+pub(crate) fn protected_role(path: &str) -> Option<&'static str> {
+    path.to_ascii_lowercase().split('/').find_map(|name| {
+        if matches!(
             name,
-            "tests"
-                | "test"
-                | "__tests__"
-                | "fixtures"
-                | "spec"
-                | "__snapshots__"
-                | "generated"
-                | "conftest.py"
-                | "setup.py"
-                | "build.rs"
-                | "package.json"
-                | "pyproject.toml"
-                | "cargo.toml"
-                | "tsconfig.json"
-                | "deno.json"
-                | "package-lock.json"
-                | "pnpm-lock.yaml"
+            "tests" | "test" | "__tests__" | "fixtures" | "spec" | "__snapshots__" | "conftest.py"
         ) || name.contains(".test.")
             || name.contains(".spec.")
             || name.starts_with("test_")
             || name.contains("_test.")
-            || name.contains(".generated.")
-            || name.contains(".config.")
+        {
+            Some("test_or_fixture")
+        } else if name == "generated" || name.contains(".generated.") {
+            Some("generated_hint")
+        } else if name.starts_with("requirements") && name.ends_with(".txt") {
+            Some("dependency_manifest")
+        } else if name.contains(".config.")
+            || name.starts_with("tsconfig.") && name.ends_with(".json")
+        {
+            Some("project_control")
+        } else {
+            named_control(name)
+        }
     })
+}
+
+fn protected(path: &str) -> bool {
+    protected_role(path).is_some()
 }
 
 pub(super) fn select_dir(root: &Dir, path: &str) -> Result<Dir> {
