@@ -101,6 +101,7 @@ dependencies = [
  "memchr",
  "ring",
  "rpassword",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",

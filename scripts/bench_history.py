@@ -115,6 +115,19 @@ def main():
         newest,=v["result"]["tasks"]
         require(newest["task"]==task and newest["recorded"]=="unknown","Torn task was promoted")
         report["fresh_insert"]=report["torn_withheld"]=True
+        # In-place changes don't update the parent directory mtime. The
+        # newer timestamp and repaired bytes must both be observed.
+        path.write_bytes(prior)
+        os.utime(path, ns=(future, future))
+        trial(arms["candidate"], root, [task])
+        old = journals[-1]
+        os.utime(old, ns=(future + 2_000_000_000, future + 2_000_000_000))
+        trial(arms["candidate"], root, [old.stem])
+        os.utime(path, ns=(future + 2_000_000_000, future + 2_000_000_000))
+        trial(arms["candidate"], root, sorted([task, old.stem], reverse=True))
+        old.unlink()
+        trial(arms["candidate"], root, [task])
+        report.update(restored=True, in_place_rerank=True, tied_names=True, removal=True)
     report["distribution_ns"]={k:distribution([s["wall_ns"] for s in report["samples"] if s["arm"]==k]) for k in arms}
     print(report["distribution_ns"])
     with a.out.open("x") as output:

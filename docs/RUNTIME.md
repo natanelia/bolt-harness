@@ -101,3 +101,16 @@ python3 scripts/bench_churn.py ./bh --out reads.jsonl
 python3 scripts/check_chat.py ./bh --samples 100 --out editor.json
 python3 scripts/check_streams.py ./bh --mib 500 --samples 100 --out stream.json
 ```
+
+### Linux history ranking
+
+The Linux reader examines fixed-size lowercase task IDs with a bounded directory buffer. It requests file type and mtime relative to the open state directory with no symlink following. Worker queues hold at most 64 names and a top page each. Incomplete or unsupported statx data returns to the portable path with a fresh directory cursor. Ranking never decides whether a receipt is valid. Bolt still replays each displayed journal, including a damaged or pending one. In-place changes to any journal can affect rank even when the directory timestamp stays the same.
+
+Two paired Linux x86-64 runs with a fresh set of 10,000 short journals each compared the release build at `6689c64` with the bounded Linux reader. Each arm used one warmup and 100 new processes per set. The timer covers the first ten historical results through process exit. Every page agreed with independent timestamps. Insertion, truncation, restoration, in-place reranking, equal timestamps and deletion were checked separately.
+
+| Sample | Portable p50 / p95 | Linux reader p50 / p95 |
+| --- | ---: | ---: |
+| [First](../evidence/development/history-names.json) | 32.78 / 42.33 ms | 26.39 / 34.77 ms |
+| [Repeat](../evidence/development/history-names-repeat.json) | 33.74 / 42.24 ms | 25.90 / 35.91 ms |
+
+Both arms met the 50 ms p95 target under these conditions. Older samples on this host exceeded that threshold. This result covers a warm synthetic directory on this Linux host. It leaves cold storage, higher load, other operating systems and long-history recovery unqualified.
