@@ -646,7 +646,7 @@ fn bounded_history_breaks_timestamp_ties_and_skips_symlinks_and_directories() {
     #[cfg(unix)]
     let latest = repo.state.join(format!("{}.bolt", task.task()));
     let earlier = std::time::UNIX_EPOCH + std::time::Duration::from_secs(900);
-    for i in 1..=96 {
+    for i in 1..=1025 {
         let f = fs::File::create(repo.state.join(format!("{i:032x}.bolt"))).unwrap();
         f.set_modified(earlier).unwrap();
     }
@@ -662,7 +662,7 @@ fn bounded_history_breaks_timestamp_ties_and_skips_symlinks_and_directories() {
         assert_eq!(rows[0]["task"], task.task());
         assert_eq!(rows[0]["recorded"], "verified");
         for (idx, row) in rows.iter().skip(1).enumerate() {
-            assert_eq!(row["task"], format!("{:032x}", 96 - idx));
+            assert_eq!(row["task"], format!("{:032x}", 1025 - idx));
             assert_eq!(row["recorded"], "unknown");
         }
     }

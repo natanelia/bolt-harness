@@ -2,6 +2,7 @@
 mod history;
 pub mod learn;
 pub mod meter;
+mod recent;
 mod recovery;
 pub mod retention;
 mod watermark;
@@ -346,40 +347,9 @@ impl Store {
             return Ok(vec![]);
         }
         let store = Self::open(Some(&path), None, false)?;
-        let mut latest = std::collections::BTreeSet::<(_, String)>::new();
-        let io = |e| Problem::io("Cannot read task history", e);
-        for (i, entry) in store.dir.entries().map_err(io)?.enumerate() {
-            if i % 64 == 0 {
-                clock.guard()?;
-            }
-            let entry = entry.map_err(io)?;
-            let Ok(name) = entry.file_name().into_string() else {
-                continue;
-            };
-            let Some(id) = name.strip_suffix(".bolt").filter(|v| valid_hex(v, 32)) else {
-                continue;
-            };
-            // cap-std DirEntry::metadata performs a no-follow stat relative
-            // to the enumerated directory. A directory entry never supplies
-            // a verdict. Reopen and replay each chosen journal below.
-            let meta = entry.metadata().map_err(io)?;
-            if !meta.is_file() || meta.is_symlink() {
-                continue;
-            }
-            let modified = meta.modified().map_err(io)?;
-            if latest.len() == limit {
-                if latest
-                    .first()
-                    .is_some_and(|(time, old)| (*time, old.as_str()) >= (modified, id))
-                {
-                    continue;
-                }
-                latest.pop_first();
-            }
-            latest.insert((modified, id.to_owned()));
-        }
+        let latest = recent::newest(&store.dir, limit, clock)?;
         let mut result = Vec::with_capacity(latest.len());
-        for (_, id) in latest.into_iter().rev() {
+        for id in latest {
             clock.guard()?;
             let item = match store.read(&id) {
                 Ok(r) => json!({"task":id,"intent":r.intent,"provider":r.provider,
