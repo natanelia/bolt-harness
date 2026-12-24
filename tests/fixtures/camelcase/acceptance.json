@@ -1,0 +1,198 @@
+{
+  "kind": "function",
+  "entry": "index.js",
+  "function": "default",
+  "cases": [
+    {
+      "name": "reported decomposed accent",
+      "args": [
+        "cafe\u0301Bar"
+      ],
+      "before": "cafe\u0301bar",
+      "after": "cafe\u0301Bar"
+    },
+    {
+      "name": "reported single code point",
+      "args": [
+        "caf\u00e9Bar"
+      ],
+      "before": "caf\u00e9Bar",
+      "after": "caf\u00e9Bar"
+    },
+    {
+      "name": "reported explicit separator",
+      "args": [
+        "cafe\u0301-bar"
+      ],
+      "before": "cafe\u0301Bar",
+      "after": "cafe\u0301Bar"
+    },
+    {
+      "name": "no precomposed letter",
+      "args": [
+        "x\u0301Bar"
+      ],
+      "before": "x\u0301bar",
+      "after": "x\u0301Bar"
+    },
+    {
+      "name": "two marks",
+      "args": [
+        "ma\u0323\u0302Viec"
+      ],
+      "before": "ma\u0323\u0302viec",
+      "after": "ma\u0323\u0302Viec"
+    },
+    {
+      "name": "next boundary still matters",
+      "args": [
+        "cafe\u0301BarNo\u0308el"
+      ],
+      "before": "cafe\u0301barNo\u0308el",
+      "after": "cafe\u0301BarNo\u0308el"
+    },
+    {
+      "name": "pascal option",
+      "args": [
+        "cafe\u0301Bar",
+        {
+          "pascalCase": true
+        }
+      ],
+      "before": "Cafe\u0301bar",
+      "after": "Cafe\u0301Bar"
+    },
+    {
+      "name": "number capitalization off",
+      "args": [
+        "x\u0301Word",
+        {
+          "capitalizeAfterNumber": false
+        }
+      ],
+      "before": "x\u0301word",
+      "after": "x\u0301Word"
+    },
+    {
+      "name": "upper run preservation",
+      "args": [
+        "x\u0301Bar",
+        {
+          "preserveConsecutiveUppercase": true
+        }
+      ],
+      "before": "x\u0301Bar",
+      "after": "x\u0301Bar"
+    },
+    {
+      "name": "leading mark",
+      "args": [
+        "\u0301Bar"
+      ],
+      "before": "\u0301bar",
+      "after": "\u0301bar"
+    },
+    {
+      "name": "punctuation",
+      "args": [
+        "foo#Bar"
+      ],
+      "before": "foo#bar",
+      "after": "foo#bar"
+    },
+    {
+      "name": "plain lowercase ending",
+      "args": [
+        "cafe\u0301bar"
+      ],
+      "before": "cafe\u0301bar",
+      "after": "cafe\u0301bar"
+    },
+    {
+      "name": "preserve prefix",
+      "args": [
+        "__fooBar"
+      ],
+      "before": "__fooBar",
+      "after": "__fooBar"
+    },
+    {
+      "name": "explicit separator",
+      "args": [
+        "foo-bar"
+      ],
+      "before": "fooBar",
+      "after": "fooBar"
+    },
+    {
+      "name": "ordinary transition",
+      "args": [
+        "xA"
+      ],
+      "before": "xA",
+      "after": "xA"
+    },
+    {
+      "name": "initial acronym",
+      "args": [
+        "API_response"
+      ],
+      "before": "apiResponse",
+      "after": "apiResponse"
+    },
+    {
+      "name": "array elements",
+      "args": [
+        [
+          "cafe\u0301",
+          "Bar"
+        ]
+      ],
+      "before": "cafe\u0301Bar",
+      "after": "cafe\u0301Bar"
+    },
+    {
+      "name": "supplementary letter",
+      "args": [
+        "\ud801\udc28Name"
+      ],
+      "before": "\ud801\udc28Name",
+      "after": "\ud801\udc28Name"
+    },
+    {
+      "name": "supplementary letter with mark",
+      "args": [
+        "\ud801\udc28\u0301Name"
+      ],
+      "before": "\ud801\udc28\u0301name",
+      "after": "\ud801\udc28\u0301Name"
+    },
+    {
+      "name": "capitalize after number",
+      "args": [
+        "x12button"
+      ],
+      "before": "x12Button",
+      "after": "x12Button"
+    },
+    {
+      "name": "preserve after number",
+      "args": [
+        "x12button",
+        {
+          "capitalizeAfterNumber": false
+        }
+      ],
+      "before": "x12button",
+      "after": "x12button"
+    },
+    {
+      "name": "Greek letter",
+      "args": [
+        "\u0394\u03bf\u03ba\u03b9\u03bc\u03b7\u0301\u039b\u03b5\u03be\u03b7"
+      ],
+      "before": "\u03b4\u03bf\u03ba\u03b9\u03bc\u03b7\u0301\u03bb\u03b5\u03be\u03b7",
+      "after": "\u03b4\u03bf\u03ba\u03b9\u03bc\u03b7\u0301\u039b\u03b5\u03be\u03b7"
+    }
+  ]
+}
