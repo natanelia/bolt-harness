@@ -13,11 +13,31 @@ use std::{
 };
 
 #[derive(Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Edit {
-    pub span: String,
-    pub old: String,
-    pub new: String,
+#[serde(untagged, deny_unknown_fields)]
+pub enum Edit {
+    Exact {
+        span: String,
+        old: String,
+        new: String,
+    },
+    Replace {
+        span: String,
+        replace: String,
+    },
+}
+
+impl Edit {
+    pub fn parts(&self) -> (&str, Option<&str>, &str) {
+        match self {
+            Self::Exact { span, old, new } => (span, Some(old), new),
+            Self::Replace { span, replace } => (span, None, replace),
+        }
+    }
+}
+
+pub enum Recalled {
+    Window(Value),
+    File(ReadFile),
 }
 
 struct Span {
@@ -28,6 +48,7 @@ struct Span {
     line: usize,
     last: usize,
     hash: String,
+    from_group: bool,
 }
 /// An ordered, validated selection from a single private revision. The
 /// controller retains references to the already approved immutable bytes.
@@ -191,7 +212,7 @@ impl Workspace {
                 "No complete line fit the requested range or {kib} KiB span allowance."
             ))
         })?;
-        let name = self.handle(path, begin, bytes, from, last);
+        let name = self.handle(path, begin, bytes, from, last, false);
         let text = &self.files[path];
         let body = &text[begin..bytes];
         Ok(
@@ -207,6 +228,7 @@ impl Workspace {
         bytes: usize,
         from: usize,
         last: usize,
+        from_group: bool,
     ) -> String {
         if let Some((id, _)) = self.spans.iter().find(|(_, s)| {
             s.path == path && s.start == begin && s.end == bytes && s.revision == self.revision
@@ -224,6 +246,7 @@ impl Workspace {
                     end: bytes,
                     line: from,
                     last,
+                    from_group,
                     hash: digest("bolt.span/1", &[&self.files[path].as_bytes()[begin..bytes]]),
                 },
             );
@@ -263,7 +286,7 @@ impl Workspace {
             let text = Arc::clone(&self.files[&path]);
             let last = memchr::memchr_iter(b'\n', text.as_bytes()).count()
                 + usize::from(!text.ends_with('\n'));
-            let span = self.handle(&path, 0, text.len(), 1, last);
+            let span = self.handle(&path, 0, text.len(), 1, last, true);
             files.push(ReadFile { path, span, text });
         }
         Ok(ReadGroup {
@@ -273,7 +296,7 @@ impl Workspace {
         })
     }
 
-    pub fn reference(&self, id: &str) -> Result<Value> {
+    fn current_span(&self, id: &str) -> Result<&Span> {
         let span = self
             .spans
             .get(id)
@@ -283,10 +306,48 @@ impl Workspace {
                 "Inspect again on the current private revision.",
             ));
         }
+        Ok(span)
+    }
+
+    pub fn reference(&self, id: &str) -> Result<Value> {
+        let span = self.current_span(id)?;
         Ok(
             json!({"path":span.path,"line":span.line,"from":span.start,"to":span.end,
             "revision":span.revision,"content":span.hash}),
         )
+    }
+
+    /// Resolve the original byte interval, never its former line numbers.
+    /// The caller rechecks the selection, policy and transport budget.
+    pub fn recall(&self, id: &str) -> Result<Recalled> {
+        let span = self.current_span(id)?;
+        let source = &self.files[&span.path];
+        let body = source
+            .get(span.start..span.end)
+            .ok_or_else(|| Problem::recovery("Span bounds changed."))?;
+        if digest("bolt.span/1", &[body.as_bytes()]) != span.hash {
+            return Err(Problem::recovery("Span identity changed."));
+        }
+        let entry = &self.scope.entries[&span.path];
+        if span.from_group {
+            if span.start != 0
+                || span.end != source.len()
+                || entry.writable
+                || !entry.manifest.present
+            {
+                return Err(Problem::recovery("Whole-file read identity changed."));
+            }
+            return Ok(Recalled::File(ReadFile {
+                path: span.path.clone(),
+                span: id.to_owned(),
+                text: Arc::clone(source),
+            }));
+        }
+        Ok(Recalled::Window(
+            json!({"path":span.path,"start":span.line,"end":span.last,
+            "more":span.end<source.len(),"span":id,"base":self.alias(),"editable":entry.writable,
+            "new_file":!entry.manifest.present,"text":body}),
+        ))
     }
 
     /// A retry gets only bounded, explicitly inspected ranges. An old handle
@@ -299,10 +360,11 @@ impl Workspace {
             if refreshed.len() == 4 || remaining == 0 {
                 break;
             }
-            if !seen.insert(&edit.span) {
+            let (id, preimage, replacement) = edit.parts();
+            if !seen.insert(id) {
                 continue;
             }
-            let Some(old) = self.spans.get(&edit.span) else {
+            let Some(old) = self.spans.get(id) else {
                 continue;
             };
             let (path, start, end) = (old.path.clone(), old.line, old.last);
@@ -310,10 +372,8 @@ impl Workspace {
                 continue;
             }
             let extra = if old.revision != self.revision {
-                edit.new
-                    .lines()
-                    .count()
-                    .saturating_sub(edit.old.lines().count())
+                let lines = preimage.map_or(old.last - old.line + 1, |text| text.lines().count());
+                replacement.lines().count().saturating_sub(lines)
             } else {
                 0
             };
@@ -338,9 +398,10 @@ impl Workspace {
         }
         let mut by_path: BTreeMap<&str, Vec<(usize, usize, &str)>> = BTreeMap::new();
         for edit in edits {
+            let (id, preimage, replacement) = edit.parts();
             let span = self
                 .spans
-                .get(&edit.span)
+                .get(id)
                 .ok_or_else(|| Problem::stale("Unknown span. Inspect before editing."))?;
             if !self.scope.entries[&span.path].writable {
                 return Err(Problem::blocked("This path was approved for reading only."));
@@ -354,28 +415,35 @@ impl Workspace {
             if digest("bolt.span/1", &[body.as_bytes()]) != span.hash {
                 return Err(Problem::recovery("Span identity changed."));
             }
-            if edit.old == edit.new || (edit.old.is_empty() && !body.is_empty()) {
+            let old = preimage.unwrap_or(body);
+            if old == replacement || (old.is_empty() && !body.is_empty()) {
                 return Err(Problem::partial(
                     "Supply a changed, nonempty exact preimage within the span.",
                 ));
             }
-            let at = body.find(&edit.old).ok_or_else(|| {
-                Problem::partial("The old text differs. Copy exact bytes from the current span.")
-            })?;
-            if !edit.old.is_empty()
-                && body[at + edit.old.chars().next().unwrap().len_utf8()..].contains(&edit.old)
+            let at = if preimage.is_some() {
+                body.find(old).ok_or_else(|| {
+                    Problem::partial(
+                        "The old text differs. Copy exact bytes from the current span.",
+                    )
+                })?
+            } else {
+                0
+            };
+            if old.len() < body.len()
+                && !old.is_empty()
+                && body[at + old.chars().next().unwrap().len_utf8()..].contains(old)
             {
                 return Err(Problem::partial(
                     "Ambiguous preimage. Include more context or inspect a smaller range.",
                 ));
             }
-            source::safe_text(&edit.new)?;
+            source::safe_text(replacement)?;
             let offset = span.start + at;
-            by_path.entry(&span.path).or_default().push((
-                offset,
-                offset + edit.old.len(),
-                &edit.new,
-            ));
+            by_path
+                .entry(&span.path)
+                .or_default()
+                .push((offset, offset + old.len(), replacement));
         }
         let mut files = self.files.clone();
         for (path, changes) in &mut by_path {

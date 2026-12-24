@@ -2,7 +2,7 @@
 //! untrusted. Only a fresh grade of the delivered revision can close a fix.
 use crate::{
     contract::{self, Evidence, Frozen, Grade, REQUIRED},
-    edit::{ReadGroup, Workspace},
+    edit::{ReadGroup, Recalled, Workspace},
     guest,
     guidance::{self, Reason},
     obligation::Lookup,
@@ -1518,6 +1518,23 @@ impl Agent<'_> {
         let readonly = self.r.intent == "ask";
         let op = action.name();
         match action {
+            Action::Inspect(Inspection::Handle { handle }) => self.timed(op, |s,m| {
+                match s.workspace.recall(&handle)? {
+                    Recalled::Window(value) => {
+                        m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
+                        Ok(Some(Observation::Data(value)))
+                    }
+                    Recalled::File(file) => {
+                        if !s.attached_read() {
+                            return Err(Problem::blocked("Whole-file reads require an attached JSON ask."));
+                        }
+                        s.ui.read_budget()(&file.text)?;
+                        let bytes = file.text.len();
+                        m.bytes_out = bytes as u64;
+                        Ok(Some(Observation::Files(ReadGroup { files:vec![file], bytes, fresh:false })))
+                    }
+                }
+            }),
             Action::Inspect(Inspection::Files { files }) => self.timed(op, |s, m| {
                 if !s.attached_read() {
                     return Err(Problem::blocked("Whole-file reads require an attached JSON ask."));

@@ -54,6 +54,9 @@ impl Route {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Inspection {
+    Handle {
+        handle: String,
+    },
     Range {
         path: String,
         #[serde(default)]
@@ -118,6 +121,15 @@ impl Action {
             Problem::partial(format!("Decision rejected at line {}, column {} ({class}). Use one complete action. Example {{\"op\":\"discover\",\"name\":\"workspace\"}}.",e.line(),e.column()))
         })?;
         match &action {
+            Self::Inspect(Inspection::Handle { handle }) => {
+                if !handle.strip_prefix('s').is_some_and(|n| {
+                    (1..=6).contains(&n.len())
+                        && !n.starts_with('0')
+                        && n.bytes().all(|b| b.is_ascii_digit())
+                }) {
+                    return Err(Problem::partial("Use an issued span handle such as s1."));
+                }
+            }
             Self::Inspect(Inspection::Range { path, query, .. }) => {
                 source::safe_text(path)?;
                 source::safe_text(query)?;
@@ -155,8 +167,11 @@ impl Action {
             }
             Self::Change { edits, .. } => {
                 for edit in edits {
-                    source::safe_text(&edit.new)?;
-                    source::safe_text(&edit.old)?;
+                    let (_, old, new) = edit.parts();
+                    source::safe_text(new)?;
+                    if let Some(old) = old {
+                        source::safe_text(old)?;
+                    }
                 }
             }
             Self::Run { .. } | Self::Discover { .. } => (),
@@ -198,7 +213,9 @@ fn action_schema(read_only: bool, session: bool) -> Value {
     let op = |name: &str| json!({"type":"string","enum":[name]});
     let mut inspect =
         object(json!({"op":op("inspect"),"path":text,"start":number,"end":number,"query":text}));
+    let handle = json!({"type":"string","description":"Recall an exact inspected span such as s1 on the current private revision."});
     if session {
+        inspect["properties"]["handle"] = handle.clone();
         // Optional on the attached transport. Keep the provider's strict schema unchanged.
         inspect["properties"]["include_line"] = json!({"type":"boolean","description":"During ask only, set start and end to 0 with a literal query. If exactly one occurrence matches and its line fits 1 KiB, citation contains its exact text and span. Otherwise inspect a location separately."});
         inspect["properties"]["files"] = json!({
@@ -212,9 +229,10 @@ fn action_schema(read_only: bool, session: bool) -> Value {
         });
         inspect["required"] = json!(["op"]);
         inspect["oneOf"] = json!([
-            {"required":["path"],"not":{"anyOf":[{"required":["files"]},{"required":["queries"]}]}},
-            {"required":["files"],"not":{"anyOf":[{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]},{"required":["queries"]}]}},
-            {"required":["queries"],"not":{"anyOf":[{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["files"]}]}}
+            {"required":["handle"],"not":{"anyOf":[{"required":["files"]},{"required":["queries"]},{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]}]}},
+            {"required":["path"],"not":{"anyOf":[{"required":["files"]},{"required":["queries"]},{"required":["handle"]}]}},
+            {"required":["files"],"not":{"anyOf":[{"required":["handle"]},{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]},{"required":["queries"]}]}},
+            {"required":["queries"],"not":{"anyOf":[{"required":["handle"]},{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["files"]}]}}
         ]);
     }
     let mut actions = vec![
@@ -224,8 +242,12 @@ fn action_schema(read_only: bool, session: bool) -> Value {
         ),
         object(json!({"op":op("finish"),"answer":text,"refs":{"type":"array","items":text}})),
     ];
+    if !session {
+        actions.push(object(json!({"op":op("inspect"),"handle":handle})));
+    }
     if !read_only {
-        let edit = object(json!({"span":text,"old":text,"new":text}));
+        let edit = json!({"anyOf":[object(json!({"span":text,"old":text,"new":text})),
+            object(json!({"span":text,"replace":{"type":"string","description":"Replace the whole exact inspected span, including its final newline if present."}}))]});
         actions.push(object(
             json!({"op":op("change"),"base":text,"edits":{"type":"array","items":edit}}),
         ));

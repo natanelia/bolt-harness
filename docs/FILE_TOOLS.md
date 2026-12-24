@@ -4,6 +4,22 @@ During an investigation, Bolt can return the one matching line and its citation 
 
 The direct ChatGPT provider can use these search shortcuts without an attached client. Run `bh login`, then try `bh ask "Where are shipping and pricing calculated?" --base examples/checkout --context shop`. A literal search in this mode includes a citation when a unique short line qualifies. A grouped request can explicitly ask for those lines. Only the approved selection can be searched. Whole-file group reads stay local to the attached session interface.
 
+## Reuse an exact span
+
+Once an inspection returns `s1`, use `handle` alone to reopen exactly those bytes. The operation rechecks the active selection and revision. It counts as a repeated read and consumes one decision. It cannot resurrect an old edit handle after a private change. Handles issued by a whole-file group use the same paged file response and transport limits when recalled.
+
+```json
+{"op":"inspect","handle":"s1"}
+```
+
+During a change task the entire span can serve as the preimage, including its original line ending. This example replaces a one-line span while preserving the final LF.
+
+```json
+{"op":"change","base":"r0","edits":[{"span":"s1","replace":"export const label = \"Gray\";\n"}]}
+```
+
+To edit only part of a span, use `span`, `old` and `new` together instead. Both forms may appear in one batch when their intervals are disjoint. An unknown, stale, ambiguous, overlapping or unchanged edit rejects the entire batch before checks. Neither form authorizes additional files or host writes.
+
 ## Find a specific line
 
 Begin with an approved read-only selection. This example uses the included Python fixture from the repository root. The controlling client sends each JSON object on a separate line after `decision_required`.

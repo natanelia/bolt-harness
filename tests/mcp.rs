@@ -576,3 +576,41 @@ fn grouped_search_bounds_even_long_paths_and_heavily_escaped_hits() {
     assert_eq!(last(&done)["status"], "answered");
     assert_eq!(c.close(), 0);
 }
+
+#[test]
+fn one_inspect_tool_can_recall_and_replace_without_retransmitting_the_preimage() {
+    let repo = Repo::new();
+    let mut c = start(&repo, "--scope", "2025-06-18");
+    let offered = rpc(&mut c, 2, "tools/list", json!({}));
+    let tools = offered["result"]["tools"].as_array().unwrap();
+    let inspect: Vec<_> = tools
+        .iter()
+        .filter(|t| t["name"] == "bolt_inspect")
+        .collect();
+    assert_eq!(inspect.len(), 1);
+    assert_eq!(
+        inspect[0]["inputSchema"]["properties"]["handle"]["type"],
+        "string"
+    );
+    let opened = call(&mut c, 3, "start", json!({"goal":"Use Gray","mode":"fix"}));
+    assert_eq!(last(&opened)["event"], "decision_required");
+    let first = call(
+        &mut c,
+        4,
+        "inspect",
+        json!({"path":"src/view.ts","start":1,"end":1}),
+    );
+    let repeated = call(&mut c, 5, "inspect", json!({"handle":"s1"}));
+    let body = &first["events"][0]["result"];
+    assert_eq!(body, &repeated["events"][0]["result"]);
+    let edit = body["text"].as_str().unwrap().replace("Grey", "Gray");
+    let patch = call(
+        &mut c,
+        6,
+        "change",
+        json!({"base":"r0","edits":[{"span":"s1","replace":edit}]}),
+    );
+    assert_eq!(last(&patch)["status"], "verified");
+    assert_eq!(repo.source(), SRC);
+    assert_eq!(c.close(), 0);
+}

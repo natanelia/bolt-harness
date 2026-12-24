@@ -48,10 +48,10 @@ fn definitions(readonly: bool) -> Value {
             .retain(|key| key != "op");
         let description = match op {
             "inspect" => {
-                "Read exact source lines (1-based inclusive, end 0 for a page, query empty) and obtain a span handle. During ask, explicitly request 201–512 lines for a read of up to 32 KiB. Otherwise use up to 200 lines and 12 KiB. For literal search provide query and use empty path across the selection. During ask, use files alone for a group of complete files up to 128 KiB total. Any group up to 32 KiB fits the escaping limit."
+                "Read exact source lines (1-based inclusive, end 0 for a page, query empty) and obtain a span handle. Use handle alone to recall the exact current span. During ask, explicitly request 201–512 lines for a read of up to 32 KiB. Otherwise use up to 200 lines and 12 KiB. For literal search provide query and use empty path across the selection. During ask, use files alone for a group of complete files up to 128 KiB total. Any group up to 32 KiB fits the escaping limit."
             }
             "change" => {
-                "On the latest base alias, replace exact unique old text inside freshly inspected span handles. Submit all edits together. Frozen checks run automatically. Respond to failures on the new base."
+                "On the latest base alias, replace exact unique old text inside a span with new, or pass span and replace to replace the whole span including its line ending. Submit all edits together. Frozen checks run automatically. Respond to failures on the new base."
             }
             "discover" => {
                 "List the selected workspace, acceptance examples and current observations, or the action schema."
