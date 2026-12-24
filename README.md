@@ -22,9 +22,21 @@ A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use 
 
 ## Interactive terminal
 
-Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits and supply `--test` or `--contract` at startup for verification. Each submission has its own task budget.
+Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.
 
-Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End, Ctrl+W and Ctrl+U to edit. Failed requests stay editable. The last submitted goal stays in memory until `/forget` or exit. Ctrl+C or `/stop` cancels active work. `/review` shows the latest task and `/why` shows its trace. Use `/exit` or Ctrl+D to leave. `bh chat --print` uses plain, line-oriented input and output. Use `/edit` to append to the previous request. For automation, use `bh run --json`.
+```text
+/scope shop
+/test tests/test_checkout.py
+/regression tests/test_shipping.py
+/checks
+/fix Preserve shipping charges when applying a voucher
+/review
+/preview
+```
+
+Use `/contract PATH` for JSON examples in place of a test file. A test accepts up to three distinct `/regression PATH` selections. Each future repair freezes the selected inputs again. Selection itself runs no project code. `/checks clear` removes the acceptance selection and `/clear` also clears source grants, focus and branch selection. A repair without checks can only produce an unverified proposal. `/preview` is a read-only preflight on a verified private result. For an offline terminal exercise with no account, run `python3 scripts/check_chat_repair.py /path/to/bh` on a Unix host with private local sockets.
+
+Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End, Ctrl+W and Ctrl+U to edit. Failed requests stay editable. If Bolt needs a selection before starting, set it and use `/edit` to recover the goal. The last submitted goal stays in memory until `/forget` or exit. Ctrl+C or `/stop` cancels active work. `/review` shows the latest task and `/why` shows its trace. Use `/exit` or Ctrl+D to leave. `bh chat --print` uses plain, line-oriented input and output. Use `/edit` to append to the previous request. For automation, use `bh run --json`.
 
 ### See why Bolt offered help
 

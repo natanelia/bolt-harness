@@ -113,6 +113,15 @@ impl Receipt {
 }
 
 impl Apply {
+    pub fn preview(id: String) -> Self {
+        Self {
+            id,
+            preview: true,
+            export_only: None,
+            revision: None,
+        }
+    }
+
     pub fn run(self, state: Option<&Path>, clock: &Clock, ui: &mut Ui) -> Result<Status> {
         ui.bind(&self.id);
         clock.guard()?;

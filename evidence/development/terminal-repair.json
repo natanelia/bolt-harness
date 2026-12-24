@@ -1,0 +1,28 @@
+{
+  "schema": "bolt.terminal-repair/1",
+  "binary": "3b73995180c215007a7e1d7e8d548d9eca744e5f24a0668bca63ae11cff507f5",
+  "script": "8043b16fe06148e36d76b0633dc060742cf7fb273d094a689966455790375785",
+  "inference": false,
+  "credential_source": "temporary random fixture",
+  "runtime": "local text checks",
+  "selected_in_terminal": true,
+  "failed_goal_restored": true,
+  "protected_inputs": true,
+  "changed_working_files": false,
+  "review": "preview only",
+  "status": "verified",
+  "terminal_elapsed_us": 93859,
+  "first_eligible_us": 65534,
+  "elapsed_us": 75888,
+  "checks": 2,
+  "local_fixture_requests": 2,
+  "peak_sample_kib": 12610,
+  "pool": {
+    "available_mib": 13167,
+    "committed_before_mib": 0,
+    "effective_limit_mib": 288,
+    "participants_before": 0,
+    "reserved_mib": 160,
+    "safety_margin_mib": 128
+  }
+}

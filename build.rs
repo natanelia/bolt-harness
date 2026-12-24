@@ -10,6 +10,7 @@ const INPUTS: &[&str] = &[
     "guest/suite.py",
     "src/agent.rs",
     "src/chat.rs",
+    "src/chat/checks.rs",
     "src/chat/editor.rs",
     "src/chat/terminal.rs",
     "src/codex.txt",

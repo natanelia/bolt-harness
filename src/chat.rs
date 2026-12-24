@@ -1,5 +1,6 @@
 //! One bounded command at a time, with the same grants and verifier as the CLI.
 //! No shell or argument-string re-parsing. A prompt is never an approval.
+mod checks;
 mod editor;
 pub(crate) mod terminal;
 use crate::{
@@ -27,6 +28,9 @@ const GUIDE: &str =
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /create PATH  allow one new private file       /focus PATH   opening excerpt
   /clear        clear the selection              /show         preview permissions
+  /contract PATH  choose JSON examples           /test PATH    choose failing test
+  /regression PATH  add a required test          /checks       show acceptance inputs
+  /checks clear  reset future checks             /preview [ID] inspect publication impact
   /find TEXT    local literal search             /view PATH    local excerpt
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
   /tasks        recent tasks                     /review [ID]  inspect results and diff
@@ -100,6 +104,9 @@ impl Session {
         if let Some(file) = &setup.focus {
             println!("  Focus      {}", printable(file));
         }
+        if setup.scope.test.is_none() && setup.scope.contract.is_none() {
+            println!("  Checks     None selected · /fix can only propose a patch");
+        }
         if let Some(file) = &setup.scope.test {
             println!("  Test       {}", printable(file));
             for item in &setup.scope.regressions {
@@ -159,17 +166,35 @@ impl Session {
                 println!("  No active task.");
                 return Ok(Action::Done);
             }
+            "checks" if arg.is_empty() || arg == "clear" => {
+                if arg == "clear" {
+                    self.setup.scope.clear_checks();
+                }
+                self.show();
+                return Ok(Action::Done);
+            }
+            "test" | "regression" | "contract" => {
+                self.setup.scope.configure(op, arg)?;
+                self.show();
+                println!("  Future /fix requests freeze these inputs. No check has run.");
+                return Ok(Action::Done);
+            }
             "clear" if arg.is_empty() => {
+                self.setup.scope.clear_checks();
                 self.setup.scope.grant = Default::default();
                 self.setup.focus = None;
                 self.setup.scope.from = None;
                 self.setup.scope.fork = None;
                 self.setup.scope.at = None;
-                println!("  Source selection cleared.");
+                println!(
+                    "  Source selection cleared. Checks and branch selection cleared for future tasks."
+                );
                 return Ok(Action::Done);
             }
             "read" | "file" | "context" | "scope" | "create" => {
-                self.setup.scope.grant.add(op, arg)?;
+                setup.scope.grant.add(op, arg)?;
+                setup.scope.pinned()?;
+                self.setup.scope.grant = setup.scope.grant;
                 self.show();
                 return Ok(Action::Done);
             }
@@ -222,16 +247,7 @@ impl Session {
                     ));
                 }
                 let row = history.chosen()?;
-                let mut grant = self.setup.scope.grant.clone();
-                for path in self
-                    .setup
-                    .scope
-                    .test
-                    .iter()
-                    .chain(&self.setup.scope.regressions)
-                {
-                    grant.pin_test(path)?;
-                }
+                let grant = self.setup.scope.pinned()?;
                 self.limits
                     .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
                 let (current, _) = Scope::seal(&self.setup.scope.base, &grant)?;
@@ -258,6 +274,7 @@ impl Session {
                 probe_chatgpt: None,
                 probe_guest: None,
             },
+            "preview" => Command::Apply(crate::store::Apply::preview(self.select_id(arg)?)),
             "review" => Command::Review {
                 id: self.select_id(arg)?,
                 record: None,
@@ -320,15 +337,7 @@ impl Session {
                 return result;
             }
         } else {
-            for path in self
-                .setup
-                .scope
-                .test
-                .iter()
-                .chain(&self.setup.scope.regressions)
-            {
-                grant.pin_test(path)?;
-            }
+            grant = self.setup.scope.pinned()?;
         }
         let (scope, base) = Scope::seal(&self.setup.scope.base, &grant)?;
         let scope = Arc::new(scope);
@@ -511,15 +520,20 @@ pub fn run(
             }
             _ => {}
         }
+        let goal = matches!(op, "ask" | "fix");
         let action = match session.parse(op, arg) {
             Ok(Action::Done) => continue,
             Ok(action) => action,
             Err(p) => {
-                println!("  {}", p.reason);
+                if goal && !arg.is_empty() {
+                    editor.remember(line);
+                    println!("  {} Use /edit after updating your selection.", p.reason);
+                } else {
+                    println!("  {}", p.reason);
+                }
                 continue;
             }
         };
-        let goal = matches!(op, "ask" | "fix");
         if goal {
             if session.limits.help_level == Level::Guided {
                 println!("  /stop or Ctrl+C cancels work. Use /review to inspect the result.");

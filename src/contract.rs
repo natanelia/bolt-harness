@@ -1,6 +1,7 @@
 //! Frozen acceptance examples supplied by the operator. Only the input
 //! arguments travel to a VM. A model may not register a new check or verdict.
 mod suite;
+pub(crate) use suite::test_name;
 #[cfg(test)]
 mod tests;
 use crate::{

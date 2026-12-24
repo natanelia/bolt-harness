@@ -33,12 +33,20 @@ impl Frozen {
         })
     }
 }
-pub fn validate(entry: &str, files: &Files) -> Result<()> {
+pub(crate) fn test_name(entry: &str) -> Result<()> {
     if !matches!(
         entry.rsplit_once('.').map(|pair| pair.1),
         Some("py" | "mjs" | "cjs" | "js" | "ts" | "mts" | "cts")
-    ) || !files.contains_key(entry)
-    {
+    ) {
+        return Err(Problem::blocked(
+            "Choose a Python unittest or Node test file.",
+        ));
+    }
+    Ok(())
+}
+pub fn validate(entry: &str, files: &Files) -> Result<()> {
+    test_name(entry)?;
+    if !files.contains_key(entry) {
         return Err(Problem::blocked(
             "--test requires an existing Python unittest or Node test file.",
         ));
