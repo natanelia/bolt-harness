@@ -25,12 +25,10 @@ fn guest_effect(r: &Receipt, dispatch: Option<Dispatch>) -> Result<(&str, String
         ));
     }
     let plan = r.frozen.as_ref().ok_or_else(damaged)?;
-    let task = plan.plan.request().ok_or_else(damaged)?;
-    let request = hash_json(
-        "bolt.guest/1",
-        &(&task, &r.revision, &plan.id, guest::IMAGE),
-    );
-    if record.request != request || r.status != Status::Unresolved || !valid_hex(effect, 32) {
+    let request = record.request;
+    let matched = (0..plan.plan.members())
+        .any(|index| plan.guest_digest(index, &r.revision).as_ref() == Some(&request));
+    if !matched || r.status != Status::Unresolved || !valid_hex(effect, 32) {
         return Err(Problem::recovery(
             "The original guest dispatch does not match this runtime.",
         ));

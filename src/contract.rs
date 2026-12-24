@@ -27,6 +27,8 @@ pub enum Contract {
     },
     Suite {
         entry: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        regressions: Vec<String>,
     },
     Text {
         cases: Vec<Count>,
@@ -117,7 +119,10 @@ impl Contract {
     pub fn label(&self) -> &'static str {
         match self {
             Self::Function { .. } => "function examples · offline guest · host comparison",
-            Self::Suite { entry } if entry.ends_with(".py") => {
+            Self::Suite { regressions, .. } if !regressions.is_empty() => {
+                "Required test group · fresh guests · in-process reports"
+            }
+            Self::Suite { entry, .. } if entry.ends_with(".py") => {
                 "Python unittest · in-process evidence · frozen inventory"
             }
             Self::Suite { .. } => "Node test · in-process evidence · frozen inventory",
@@ -132,8 +137,8 @@ impl Contract {
                 cases,
             } => json!({"kind":"function","entry":entry,"function":function,
                 "cases":cases.iter().map(|c|&c.name).collect::<Vec<_>>(),"arguments_must_survive":true}),
-            Self::Suite { entry } => {
-                json!({"kind":"suite","entry":entry,"expected":"one existing assertion fails initially, all tests pass after, identical inventory, no skips","evidence":"in-process"})
+            Self::Suite { entry, regressions } => {
+                json!({"kind":"suite","entry":entry,"regressions":regressions,"expected":"one existing assertion fails initially in the primary file, all regressions pass on both revisions, identical inventory, no skips","evidence":"in-process"})
             }
             Self::Text { cases } => json!({"kind":"text","cases":cases}),
         }
@@ -186,7 +191,21 @@ impl Contract {
                     register(&c.name, c.before == c.after)?;
                 }
             }
-            Self::Suite { entry } => return suite::validate(entry, files),
+            Self::Suite { entry, regressions } => {
+                if regressions.len() > 3 {
+                    return Err(Problem::blocked(
+                        "Choose at most three additional regression files.",
+                    ));
+                }
+                let mut distinct = BTreeSet::new();
+                for path in std::iter::once(entry).chain(regressions) {
+                    if !distinct.insert(path.to_ascii_lowercase()) {
+                        return Err(Problem::blocked("Each test file must appear only once."));
+                    }
+                    suite::validate(path, files)?;
+                }
+                return Ok(());
+            }
             Self::Text { cases } => {
                 let mut sites = BTreeSet::new();
                 for c in cases {
@@ -209,15 +228,31 @@ impl Contract {
         }
         Ok(())
     }
-    pub fn adapter(&self) -> Option<(&'static str, &'static str)> {
-        if let Self::Suite { entry } = self {
-            Some(suite::adapter(entry))
+    pub fn members(&self) -> usize {
+        match self {
+            Self::Text { .. } => 0,
+            Self::Function { .. } => 1,
+            Self::Suite { regressions, .. } => regressions.len() + 1,
+        }
+    }
+    pub fn member(&self, index: usize) -> Option<&str> {
+        if let Self::Suite { entry, regressions } = self {
+            std::iter::once(entry)
+                .chain(regressions)
+                .nth(index)
+                .map(String::as_str)
         } else {
             None
         }
     }
+    pub fn adapter(&self, index: usize) -> Option<(&'static str, &'static str)> {
+        self.member(index).map(suite::adapter)
+    }
     pub fn limitation(&self) -> &'static str {
         match self {
+            Self::Suite { regressions, .. } if !regressions.is_empty() => {
+                "Selected test files only. Each uses a fresh isolated guest. Project code can influence in-process evidence. No static type check or hidden suite."
+            }
             Self::Suite { .. } => {
                 "Selected test file only. In-process observations can be influenced by project code. No other project tests were run."
             }
@@ -227,7 +262,10 @@ impl Contract {
             Self::Text { .. } => "Literal counts only. No project code executed.",
         }
     }
-    pub fn request(&self) -> Option<Request> {
+    pub fn request(&self, index: usize) -> Option<Request> {
+        if index >= self.members() {
+            return None;
+        }
         match self {
             Self::Function {
                 entry,
@@ -238,10 +276,10 @@ impl Contract {
                 function: function.clone(),
                 inputs: cases.iter().map(|c| c.args.clone()).collect(),
             }),
-            Self::Suite { entry } => Some(Request {
-                entry: suite::adapter(entry).0.into(),
+            Self::Suite { .. } => Some(Request {
+                entry: self.adapter(index)?.0.into(),
                 function: "run_suite".into(),
-                inputs: vec![vec![json!(entry)]],
+                inputs: vec![vec![json!(self.member(index)?)]],
             }),
             Self::Text { .. } => None,
         }
@@ -300,10 +338,19 @@ impl Frozen {
             plan,
         })
     }
+    pub fn guest_digest(&self, index: usize, revision: &str) -> Option<String> {
+        let task = self.plan.request(index)?;
+        Some(hash_json(
+            "bolt.guest/1",
+            &(&task, revision, &self.id, guest::IMAGE),
+        ))
+    }
     pub fn current(&self, files: &Files) -> Result<()> {
         let actual = match (&self.path, &self.plan) {
             (Some(path), _) => Self::load(path, files),
-            (None, Contract::Suite { entry }) => Self::suite(entry, files),
+            (None, Contract::Suite { entry, regressions }) => {
+                Self::suite(entry, regressions, files)
+            }
             _ => return Err(Problem::stale("Unsupported source of check definitions.")),
         };
         if actual.as_ref().ok() != Some(self) {
@@ -363,8 +410,15 @@ impl Frozen {
         let total = match &self.plan {
             Contract::Function { cases, .. } => cases.len(),
             Contract::Text { cases } => cases.len(),
-            Contract::Suite { entry } => {
-                return suite::grade(entry, ev, baseline, previous, self.plan.label());
+            Contract::Suite { entry, regressions } => {
+                return suite::group_grade(
+                    entry,
+                    regressions,
+                    ev,
+                    baseline,
+                    previous,
+                    self.plan.label(),
+                );
             }
         };
         let body = &ev.observed;

@@ -98,6 +98,7 @@ impl Worker {
         let mode = if start.mode == "ask" {
             selection.contract = None;
             selection.test = None;
+            selection.regressions.clear();
             "ask"
         } else {
             "fix"

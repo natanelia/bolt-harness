@@ -95,6 +95,9 @@ impl Session {
         }
         if let Some(file) = &setup.scope.test {
             println!("  Test       {}", printable(file));
+            for item in &setup.scope.regressions {
+                println!("  Required   {}", printable(item));
+            }
         }
         if let Some(file) = &setup.scope.contract {
             println!("  Contract   {}", printable(&file.to_string_lossy()));
@@ -204,7 +207,13 @@ impl Session {
                 }
                 let row = history.chosen()?;
                 let mut grant = self.setup.scope.grant.clone();
-                if let Some(path) = &self.setup.scope.test {
+                for path in self
+                    .setup
+                    .scope
+                    .test
+                    .iter()
+                    .chain(&self.setup.scope.regressions)
+                {
                     grant.pin_test(path)?;
                 }
                 let (current, _) = Scope::seal(&self.setup.scope.base, &grant)?;
@@ -244,6 +253,7 @@ impl Session {
                 if op == "ask" {
                     setup.explain_change = false;
                     setup.scope.test = None;
+                    setup.scope.regressions.clear();
                     setup.scope.contract = None;
                     setup.scope.from = None;
                     setup.scope.fork = None;
@@ -283,8 +293,16 @@ impl Session {
             {
                 return result;
             }
-        } else if let Some(path) = &self.setup.scope.test {
-            grant.pin_test(path)?;
+        } else {
+            for path in self
+                .setup
+                .scope
+                .test
+                .iter()
+                .chain(&self.setup.scope.regressions)
+            {
+                grant.pin_test(path)?;
+            }
         }
         let (scope, base) = Scope::seal(&self.setup.scope.base, &grant)?;
         let scope = Arc::new(scope);

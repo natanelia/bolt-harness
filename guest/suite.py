@@ -19,7 +19,7 @@ def run_suite(entry):
                 yield item.id()
 
     inventory = list(members(tests))
-    if not 2 <= len(inventory) <= 64:
+    if not 1 <= len(inventory) <= 64:
         raise ValueError()
     rows = []
 

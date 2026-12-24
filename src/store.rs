@@ -684,10 +684,9 @@ impl Receipt {
                 || self.usage.edits > self.limits.max_changes
                 || self.usage.guest_attempts > self.limits.max_guest_runs
                 || (self.usage.api_key_calls != 0 && self.provider != "bedrock")
-                || self
-                    .frozen
-                    .as_ref()
-                    .is_some_and(|f| f.plan.vm() && self.usage.guest_attempts < 2)
+                || self.frozen.as_ref().is_some_and(|f| {
+                    f.plan.vm() && (self.usage.guest_attempts as usize) < 2 * f.plan.members()
+                })
             {
                 return Err(damaged());
             }
@@ -996,7 +995,7 @@ fn replay_with(
     let mut effects = std::collections::BTreeSet::new();
     let mut delivered = None;
     let mut revisions = std::collections::BTreeSet::new();
-    let mut guest_attempts = std::collections::BTreeSet::new();
+    let mut guest_attempts = std::collections::BTreeMap::<String, Vec<String>>::new();
     let mut codex_attempts = 0usize;
     let mut bedrock_attempts = 0usize;
     let mut lines = vec![];
@@ -1065,9 +1064,11 @@ fn replay_with(
                     });
                 }
                 if operation == "guest" {
-                    if !guest_attempts.insert(revision) {
+                    let attempts = guest_attempts.entry(revision).or_default();
+                    if attempts.len() >= 4 || attempts.contains(&request) {
                         return Err(damaged());
                     }
+                    attempts.push(request.clone());
                 } else if operation == "bedrock" {
                     bedrock_attempts += 1;
                 } else if operation == "chatgpt" {
@@ -1122,7 +1123,21 @@ fn replay_with(
                 if prepared.is_none()
                     && r.pending == pending
                     && (pending.is_none() || r.status == Status::Unresolved)
-                    && guest_attempts.len() == usize::from(r.usage.guest_attempts)
+                    && guest_attempts.values().map(Vec::len).sum::<usize>()
+                        == usize::from(r.usage.guest_attempts)
+                    && guest_attempts.iter().all(|(revision, requests)| {
+                        r.frozen.as_ref().is_some_and(|f| {
+                            requests.iter().enumerate().all(|(i, request)| {
+                                f.guest_digest(i, revision).as_ref() == Some(request)
+                            })
+                        })
+                    })
+                    && r.frozen.as_ref().is_none_or(|f| {
+                        !f.plan.vm()
+                            || checked.keys().all(|rev| {
+                                guest_attempts.get(rev).map(Vec::len) == Some(f.plan.members())
+                            })
+                    })
                     && codex_attempts == usize::from(r.usage.codex_invocations)
                     && chatgpt_attempts == usize::from(r.usage.chatgpt_requests)
                     && (r.provider == "chatgpt" || chatgpt_attempts == 0)

@@ -1,4 +1,4 @@
-//! A single, explicitly selected read-only test file. Observe a single
+//! Explicitly selected read-only test files, each in a fresh guest. Observe a single
 //! assertion failure and at least one adjacent pass, then require the exact
 //! same inventory to pass. This is weaker than an external output oracle.
 use super::*;
@@ -13,15 +13,17 @@ pub fn adapter(entry: &str) -> (&'static str, &'static str) {
     }
 }
 impl Frozen {
-    pub fn suite(entry: &str, files: &Files) -> Result<Self> {
+    pub fn suite(entry: &str, regressions: &[String], files: &Files) -> Result<Self> {
         let plan = Contract::Suite {
             entry: entry.to_string(),
+            regressions: regressions.to_vec(),
         };
         plan.validate(files)?;
-        let identity = digest(
-            "bolt.test-file/1",
-            &[entry.as_bytes(), files[entry].as_bytes()],
-        );
+        let mut parts = vec![entry.as_bytes(), files[entry].as_bytes()];
+        for path in regressions {
+            parts.extend([path.as_bytes(), files[path].as_bytes()]);
+        }
+        let identity = digest("bolt.test-file/1", &parts);
         let id = hash_json("bolt.contract/1", &(&identity, checker_id(), &plan));
         Ok(Self {
             path: None,
@@ -53,6 +55,8 @@ pub fn validate(entry: &str, files: &Files) -> Result<()> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Test {
+    #[serde(skip)]
+    member: usize,
     name: String,
     state: String,
     line: Option<u32>,
@@ -64,20 +68,12 @@ fn incomplete() -> Problem {
         "Test file did not yield 2–64 distinct complete tests. Skips, subtests, setup failures and unexpected errors are unsupported.",
     )
 }
-fn read(body: &ResponseBody, entry: &str) -> Result<Vec<Test>> {
-    let [row] = body.rows.as_slice() else {
-        return Err(incomplete());
-    };
-    if body.error.is_some()
-        || body.line.is_some()
-        || row.id != 0
-        || row.kind != "return"
-        || row.after != [json!(entry)]
-    {
+fn read_row(row: &Row, entry: &str) -> Result<Vec<Test>> {
+    if row.id != 0 || row.kind != "return" || row.after != [json!(entry)] {
         return Err(incomplete());
     }
     let rows: Vec<Test> = serde_json::from_value(row.value.clone()).map_err(|_| incomplete())?;
-    if !(2..=64).contains(&rows.len()) {
+    if !(1..=64).contains(&rows.len()) {
         return Err(incomplete());
     }
     let mut seen = BTreeSet::new();
@@ -104,8 +100,41 @@ fn read(body: &ResponseBody, entry: &str) -> Result<Vec<Test>> {
     Ok(rows)
 }
 
-pub fn grade(
+fn read(body: &ResponseBody, entry: &str, regressions: &[String]) -> Result<Vec<Test>> {
+    if body.error.is_some() || body.line.is_some() || body.rows.len() != regressions.len() + 1 {
+        return Err(incomplete());
+    }
+    let mut inventory = vec![];
+    for (i, row) in body.rows.iter().enumerate() {
+        let path = if i == 0 { entry } else { &regressions[i - 1] };
+        for mut test in read_row(row, path)? {
+            test.member = i;
+            if !regressions.is_empty() {
+                test.name = format!("[{}] {}", i + 1, test.name);
+            }
+            inventory.push(test);
+        }
+    }
+    if !(2..=64).contains(&inventory.len()) {
+        return Err(incomplete());
+    }
+    Ok(inventory)
+}
+
+#[cfg(test)]
+fn grade(
     entry: &str,
+    ev: &Evidence,
+    baseline: bool,
+    previous: Option<&Evidence>,
+    label: &str,
+) -> Result<Grade> {
+    group_grade(entry, &[], ev, baseline, previous, label)
+}
+
+pub fn group_grade(
+    entry: &str,
+    regressions: &[String],
     ev: &Evidence,
     baseline: bool,
     previous: Option<&Evidence>,
@@ -118,8 +147,8 @@ pub fn grade(
             .filter(|e| e.contract == ev.contract && e.revision != ev.revision)
             .ok_or_else(incomplete)?
     };
-    let before = read(&original.observed, entry)?;
-    let rows = read(&ev.observed, entry)?;
+    let before = read(&original.observed, entry, regressions)?;
+    let rows = read(&ev.observed, entry, regressions)?;
     let names: Vec<&str> = before.iter().map(|t| t.name.as_str()).collect();
     if !rows
         .iter()
@@ -141,6 +170,11 @@ pub fn grade(
             "Expected exactly one reproducible assertion and at least one adjacent passing test. No change was attempted.",
         ));
     };
+    if before[*witness].member != 0 {
+        return Err(Problem::partial(
+            "A regression file failed on the base. The agreed assertion must be in the primary --test file.",
+        ));
+    }
     let mut example = *witness;
     let mut failures = vec![];
     if !baseline {
@@ -155,6 +189,11 @@ pub fn grade(
     }
     let test = &rows[example];
     let prior = &before[example];
+    let path = if test.member == 0 {
+        entry
+    } else {
+        &regressions[test.member - 1]
+    };
     Ok(Grade {
         revision: ev.revision.clone(),
         contract: ev.contract.clone(),
@@ -165,7 +204,7 @@ pub fn grade(
         passed: rows.len() - failures.len(),
         failures,
         skips: 0,
-        example: json!({"name":test.name,"path":entry,"line":test.line.or(prior.line),"before":prior.state,"expected":"pass",
+        example: json!({"name":test.name,"path":path,"line":test.line.or(prior.line),"before":prior.state,"expected":"pass",
             "actual":test.state,"diagnostic":test.detail,"inventory":hash_json("bolt.tests/1",&names)}),
     })
 }
@@ -236,6 +275,50 @@ mod tests {
             assert!(grade_after(rows).is_err());
         }
     }
+    #[test]
+    fn groups_bind_members_and_require_a_clean_regression_baseline() {
+        fn grouped(first: bool, second: bool, rev: &str) -> Evidence {
+            let mut ev = ev(vec![row("primary", first)], rev);
+            let mut extra = body(vec![row("protected", second)]).rows.remove(0);
+            extra.after = vec![json!("tests/guard.test.mjs")];
+            ev.observed.rows.push(extra);
+            ev
+        }
+        let base = grouped(false, true, "base");
+        let protected = vec!["tests/guard.test.mjs".to_owned()];
+        let grade = |ev: &Evidence, baseline: bool| {
+            group_grade(
+                "tests/test_app.py",
+                &protected,
+                ev,
+                baseline,
+                Some(&base),
+                "unit",
+            )
+        };
+        assert_eq!(grade(&base, true).unwrap().passed, 2);
+        assert!(grade(&grouped(true, false, "base"), true).is_err());
+        let after = grouped(true, true, "child");
+        assert_eq!(grade(&after, false).unwrap().passed, 2);
+        let failure = grade(&grouped(true, false, "child"), false).unwrap();
+        assert_eq!(failure.example["path"], "tests/guard.test.mjs");
+        assert_eq!(failure.failures, vec!["[2] protected"]);
+        for mode in 0..5 {
+            let mut invalid = after.clone();
+            let rows = &mut invalid.observed.rows;
+            match mode {
+                0 => {
+                    rows.pop();
+                }
+                1 => rows.swap(0, 1),
+                2 => rows[1].value[0]["name"] = json!("renamed"),
+                3 => rows[0].value[0]["state"] = json!("skip"),
+                _ => rows[1].id = 1,
+            }
+            assert!(grade(&invalid, false).is_err());
+        }
+    }
+
     #[test]
     fn passing_or_ambiguous_baselines_require_operator_input() {
         for rows in [

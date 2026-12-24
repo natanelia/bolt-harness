@@ -189,7 +189,11 @@ impl Receipt {
                 let mut record = |i: usize, criterion: &str, preserve: Option<bool>| {
                     let status = match &grade {
                         None => "unavailable",
-                        Some(g) if failed(g, criterion, preserve.is_none()) => "contradicted",
+                        Some(g)
+                            if failed(g, criterion, preserve.is_none(), i, f.plan.members()) =>
+                        {
+                            "contradicted"
+                        }
                         Some(_) => "supported",
                     };
                     let revision = if baseline {
@@ -217,7 +221,11 @@ impl Receipt {
                             record(i, &c.name, Some(c.before == c.after))?;
                         }
                     }
-                    Contract::Suite { entry } => record(0, entry, None)?,
+                    Contract::Suite { entry, regressions } => {
+                        for (i, path) in std::iter::once(entry).chain(regressions).enumerate() {
+                            record(i, path, None)?;
+                        }
+                    }
                 }
             }
         } else {
@@ -244,6 +252,13 @@ impl Receipt {
     }
 }
 
-fn failed(grade: &Grade, name: &str, suite: bool) -> bool {
-    grade.skips != 0 || grade.failures.iter().any(|n| suite || n == name)
+fn failed(grade: &Grade, name: &str, suite: bool, index: usize, members: usize) -> bool {
+    grade.skips != 0
+        || grade.failures.iter().any(|n| {
+            if suite {
+                members <= 1 || n.starts_with(&format!("[{}] ", index + 1))
+            } else {
+                n == name
+            }
+        })
 }

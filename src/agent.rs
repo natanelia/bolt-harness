@@ -28,6 +28,7 @@ pub struct Request {
     pub grant: source::Approval,
     pub contract: Option<PathBuf>,
     pub test: Option<String>,
+    pub regressions: Vec<String>,
     pub from: Option<String>,
     pub fork: Option<String>,
     pub at: Option<String>,
@@ -195,7 +196,12 @@ pub fn run(
             "Use --account for direct ChatGPT. Model selection requires a standalone provider.",
         ));
     }
-    if let Some(path) = &req.test {
+    if req.regressions.len() > 3 || (req.test.is_none() && !req.regressions.is_empty()) {
+        return Err(Problem::blocked(
+            "Select one --test and up to three --regression files.",
+        ));
+    }
+    for path in req.test.iter().chain(&req.regressions) {
         req.grant.pin_test(path)?;
     }
     let task = store::id()?;
@@ -221,7 +227,7 @@ pub fn run(
     }
     let frozen = match (&req.contract, &req.test) {
         (Some(p), None) => Some(Frozen::load(p, &base)?),
-        (None, Some(p)) => Some(Frozen::suite(p, &base)?),
+        (None, Some(p)) => Some(Frozen::suite(p, &req.regressions, &base)?),
         (None, None) => None,
         _ => return Err(Problem::blocked("Select one acceptance source.")),
     };
@@ -305,6 +311,10 @@ pub fn run(
         lookups: vec![],
         pending: None,
     };
+    r.limits.max_guest_runs = r
+        .limits
+        .max_guest_runs
+        .saturating_mul((1 + req.regressions.len()) as u8);
     let seed = if let Some(id) = req.from.as_ref().or(req.fork.as_ref()) {
         let mark = r.trace.start(clock, "restore", &r.revision);
         let (parent, patch) = store.continuation(id, &r, req.fork.is_some(), req.at.as_deref())?;
@@ -503,14 +513,14 @@ impl Agent<'_> {
         self.r.pending = None;
         Ok(())
     }
-    fn observe(&mut self, m: &mut Metrics) -> Result<Evidence> {
+    fn observe(&mut self, index: usize, m: &mut Metrics) -> Result<Evidence> {
         self.guard()?;
         let f = self
             .r
             .frozen
             .as_ref()
             .ok_or_else(|| Problem::partial("No independent check registered."))?;
-        let body = if let Some(task) = f.plan.request() {
+        let body = if let Some(task) = f.plan.request(index) {
             self.clock.admit()?;
             if self.r.usage.guest_attempts >= self.r.limits.max_guest_runs {
                 return Err(Problem::exhausted("Guest run allowance exhausted."));
@@ -519,7 +529,7 @@ impl Agent<'_> {
                 "bolt.guest/1",
                 &(&task, &self.r.revision, &f.id, guest::IMAGE),
             );
-            let adapter = f.plan.adapter();
+            let adapter = f.plan.adapter(index);
             let effect = self.intent("guest", request)?;
             self.r.usage.guest_attempts += 1;
             let mut files = self.r.scope.for_guest(&self.workspace.files);
@@ -546,7 +556,44 @@ impl Agent<'_> {
             &format!("{} · checking required examples", short(&self.r.revision)),
         )?;
         self.r.usage.checks += 1;
-        let evidence = self.timed(key, |s, m| s.observe(m))?;
+        let members = self.r.frozen.as_ref().unwrap().plan.members();
+        // Reserve the entire group before launching the first VM. Never
+        // report a passing prefix as the required inventory.
+        if self.r.usage.guest_attempts as usize + members > self.r.limits.max_guest_runs as usize {
+            return Err(Problem::exhausted(
+                "Insufficient guest allowance for the required group.",
+            ));
+        }
+        let mut evidence = self.timed(key, |s, m| s.observe(0, m))?;
+        if members > 1 {
+            for i in 1..members {
+                if evidence.observed.rows.len() != i {
+                    return Err(Problem::partial("Missing test file result."));
+                }
+                let name = self.r.frozen.as_ref().unwrap().plan.member(i).unwrap();
+                self.ui.progress(
+                    "required",
+                    json!({"member":i+1,"path":name,"revision":self.r.revision}),
+                    &format!(
+                        "{} · regression {} of {} · {name}",
+                        short(&self.r.revision),
+                        i,
+                        members - 1
+                    ),
+                )?;
+                let mut member = self.timed(key, |s, m| s.observe(i, m))?;
+                if member.observed.line.is_some() || member.observed.rows.len() != 1 {
+                    return Err(Problem::partial("Invalid regression inventory."));
+                }
+                evidence.observed.rows.append(&mut member.observed.rows);
+            }
+            evidence = self
+                .r
+                .frozen
+                .as_ref()
+                .unwrap()
+                .evidence(&self.r.revision, evidence.observed)?;
+        }
         let f = self.r.frozen.as_ref().unwrap();
         let grade = f.grade(&evidence, &self.r.revision, base, self.r.before.as_ref())?;
         self.log.check(f, &evidence, &grade)?;

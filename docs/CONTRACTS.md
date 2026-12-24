@@ -16,6 +16,13 @@ bh check --base examples/catalog --scope src --test src/search.test.ts \
   --patch evidence/mcp-session/catalog-patch/change.patch
 ```
 
+Add up to three `--regression PATH` arguments for protected behavior in other files. Bolt freezes the contents, order and adapters, and runs one isolated guest per file and revision. Only the primary `--test` may fail initially. All files must report at least one test. The group must contain 2–64 tests in total. Names in a group include their one-based member number. The complete group shares a 48 KiB evidence allowance. The controller rejects duplicate paths or missing observations and never drops a file to fit.
+
+```sh
+bh fix "Preserve lane connections" --file lanes.py \
+  --test tests/test_removal.py --regression tests/test_snapshot.py
+```
+
 The baseline must expose 2–64 distinct tests, one assertion failure located in the selected test file and at least one pass. The candidate must produce the same ordered inventory, all passing. No new skips, startup failures, timeouts, missing results or renaming tests can satisfy the check. The baseline grade counts matches with the required **before** behavior, including the failing assertion. The diagnostic shows the assertion itself.
 
 - Python uses `unittest.TestLoader` on one module. Custom `load_tests`, subtests, expected failures, setup errors and skips are unsupported.

@@ -477,8 +477,15 @@ impl Ui {
                 crate::contract::Contract::Text { cases } => {
                     format!("{} literal counts · no code execution", cases.len())
                 }
-                crate::contract::Contract::Suite { entry } => {
-                    format!("{entry} · one failing assertion · all tests required · no skips")
+                crate::contract::Contract::Suite { entry, regressions } => {
+                    let mut text =
+                        format!("{entry} · one failing assertion · all tests required · no skips");
+                    for path in regressions {
+                        text.push_str(&format!(
+                            "\n  Required  {path} · pass before and after · fresh guest"
+                        ));
+                    }
+                    text
                 }
             };
             text.push_str(&format!(

@@ -76,6 +76,9 @@ struct Selection {
     /// Existing unittest or node:test file beneath --base. One assertion must fail initially.
     #[arg(long, value_name = "PATH", conflicts_with = "contract")]
     test: Option<String>,
+    /// Additional frozen test file that must pass on both revisions. Up to three, each in a fresh guest.
+    #[arg(long = "regression", value_name = "PATH", requires = "test")]
+    regressions: Vec<String>,
     /// Start fix or run from a previous private proposal. Reconfirm scope and checks.
     #[arg(long, value_name = "TASK_ID")]
     from: Option<String>,
@@ -144,6 +147,7 @@ impl Setup {
             grant: self.scope.grant,
             contract: self.scope.contract,
             test: self.scope.test,
+            regressions: self.scope.regressions,
             from: self.scope.from,
             fork: self.scope.fork,
             at: self.scope.at,
@@ -307,6 +311,7 @@ fn dispatch(
                 grant: scope.grant,
                 contract: scope.contract,
                 test: scope.test,
+                regressions: scope.regressions,
                 from: scope.from,
                 fork: scope.fork,
                 at: scope.at,

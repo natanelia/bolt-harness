@@ -27,7 +27,7 @@ export async function run_suite(entry) {
     if (!Number.isInteger(line) || line <= 0) throw new Error("unknown assertion");
     rows.push({name:data.name, state:"assertion", line, detail:String(error.message).slice(0,180)});
   }
-  if (rows.length < 2 || rows.length !== expected || starts.length !== rows.length ||
+  if (rows.length < 1 || rows.length !== expected || starts.length !== rows.length ||
       rows.some((row,i) => row.name !== starts[i])) {
     throw new Error("incomplete inventory");
   }
