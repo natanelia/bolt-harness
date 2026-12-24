@@ -13,6 +13,7 @@ use memchr::{memchr_iter, memmem::Finder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+const CHAT_PAGE: usize = 12 * 1024;
 const PAGE: usize = 64 * 1024;
 const LOOKAHEAD: usize = 256;
 const MAX_FILE: usize = 1024 * 1024 * 1024;
@@ -65,6 +66,27 @@ struct Pattern<'a> {
     matches: u64,
     next: usize,
     hits: Vec<Value>,
+}
+
+/// A single in-memory continuation. It confers no read permission.
+pub struct Cursor {
+    path: String,
+    revision: String,
+    offset: usize,
+}
+
+pub enum Lookup {
+    Find(String),
+    View(String),
+    More(Cursor),
+}
+
+type Answer = (Status, Option<Cursor>);
+
+pub struct Page {
+    pub text: String,
+    pub value: Value,
+    pub cursor: Option<Cursor>,
 }
 
 struct Window {
@@ -137,6 +159,38 @@ impl Pattern<'_> {
 }
 
 impl Window {
+    fn new(start: Option<usize>, line: Option<u64>, bytes: usize) -> Self {
+        Self {
+            start,
+            line: line.or(Some(1)),
+            bytes,
+            text: String::new(),
+            found: false,
+        }
+    }
+
+    fn page(&self, path: &str, bytes: usize, revision: &str) -> Result<Page> {
+        if !self.found {
+            return Err(Problem::partial(
+                "Requested location is past the end of this file.",
+            ));
+        }
+        let start = self.start.unwrap();
+        let next = start + self.text.len();
+        let more = next < bytes;
+        let cursor = more.then(|| Cursor {
+            path: path.to_owned(),
+            revision: revision.to_owned(),
+            offset: next,
+        });
+        Ok(Page {
+            value: json!({"path":path,"offset":start,"line":self.line,"next_offset":next,
+                "more":more,"text":self.text}),
+            text: format!("\n{path} · byte {start} to {next}\n{}", self.text),
+            cursor,
+        })
+    }
+
     fn collect(&mut self, offset: usize, line: u64, s: &str) -> Result<()> {
         if self.text.len() >= self.bytes {
             return Ok(());
@@ -381,7 +435,7 @@ impl Scan<'_> {
         folder: bool,
         expected: Option<&str>,
         ui: &mut Ui,
-    ) -> Result<Status> {
+    ) -> Result<Answer> {
         if expected.is_some_and(|id| !crate::problem::valid_hex(id, 64)) {
             return Err(Problem::blocked(
                 "Use the full 64-character lowercase scan revision.",
@@ -418,20 +472,12 @@ impl Scan<'_> {
             "view":"live, rechecked","files":self.files,"bytes":self.bytes,"omitted":self.omitted,
             "observed_us":observed,"recheck_us":self.clock.elapsed().saturating_sub(observed),
             "host_changes":false,"model_calls":0});
+        let mut cursor = None;
         if let Some(window) = &self.output {
-            if !window.found {
-                return Err(Problem::partial(
-                    "Requested location is past the end of this file.",
-                ));
-            }
-            let start = window.start.unwrap();
-            let next = start + window.text.len();
-            result["page"] = json!({"path":path,"offset":start,"line":window.line,"next_offset":next,
-                "more":next<self.bytes as usize,"text":window.text});
-            text.push_str(&format!(
-                "\n{path} · byte {start} to {next}\n{}",
-                window.text
-            ));
+            let page = window.page(path, self.bytes as usize, &first)?;
+            result["page"] = page.value;
+            text.push_str(&page.text);
+            cursor = page.cursor;
         } else {
             let mut results = vec![];
             for p in &self.patterns {
@@ -456,7 +502,7 @@ impl Scan<'_> {
         self.clock
             .limits
             .permit(Some(base), &[crate::policy::Right::Read])?;
-        ui.answer(&text, result)
+        Ok((ui.answer(&text, result)?, cursor))
     }
 }
 
@@ -503,82 +549,108 @@ impl Search {
             .context
             .or(self.read)
             .ok_or_else(|| Problem::blocked("Specify --context or --read."))?;
-        scanner(clock, &self.queries, None)?.run(
-            &self.base,
-            &path,
-            directory,
-            self.expected_revision.as_deref(),
-            ui,
-        )
+        scanner(clock, &self.queries, None)?
+            .run(
+                &self.base,
+                &path,
+                directory,
+                self.expected_revision.as_deref(),
+                ui,
+            )
+            .map(|(status, _)| status)
     }
 }
 impl ReadPage {
     pub fn execute(self, ui: &mut Ui, clock: &Clock) -> Result<Status> {
-        let output = Window {
-            start: self.offset.map(|x| x as usize),
-            line: self.line.or(Some(1)),
-            bytes: self.bytes as usize,
-            text: String::new(),
-            found: false,
-        };
-        scanner(clock, &[], Some(output))?.run(
-            &self.base,
-            &self.path,
-            false,
-            self.expected_revision.as_deref(),
-            ui,
-        )
+        let output = Window::new(
+            self.offset.map(|x| x as usize),
+            self.line,
+            self.bytes as usize,
+        );
+        scanner(clock, &[], Some(output))?
+            .run(
+                &self.base,
+                &self.path,
+                false,
+                self.expected_revision.as_deref(),
+                ui,
+            )
+            .map(|(status, _)| status)
     }
 }
 
-/// The terminal can reuse an existing *single* grant. A directory only
-/// authorizes code names the regular directory walk would have selected.
-pub fn chat(
-    base: &Path,
-    grant: &Approval,
-    arg: &str,
-    find: bool,
-    ui: &mut Ui,
-    clock: &Clock,
-) -> Option<Result<Status>> {
-    let grants = grant.summary();
-    let [(kind, path)] = grants.as_slice() else {
-        return None;
-    };
-    let folder = *kind == "read tree";
-    if !folder && *kind != "read" {
-        return None;
+impl Lookup {
+    fn page_request(&self) -> (&str, Option<&str>, Window) {
+        match self {
+            Self::Find(_) => unreachable!(),
+            Self::View(path) => (path, None, Window::new(None, None, CHAT_PAGE)),
+            Self::More(c) => (
+                &c.path,
+                Some(&c.revision),
+                Window::new(Some(c.offset), None, CHAT_PAGE),
+            ),
+        }
     }
-    if find {
-        let queries = vec![arg.to_owned()];
-        return Some(
-            scanner(clock, &queries, None)
-                .and_then(|mut scan| scan.run(base, path, folder, None, ui)),
-        );
+
+    /// Multi-file selections and retained patches are reconstructed and
+    /// guarded by the caller. Include object identities and membership,
+    /// which need not be part of a content-only private revision.
+    pub fn sealed_page(&self, scope: &Scope, files: &Files, revision: &str) -> Result<Page> {
+        let (path, expected, mut window) = self.page_request();
+        let file = files
+            .get(path)
+            .ok_or_else(|| Problem::blocked("Specify one approved path."))?;
+        let key = crate::problem::hash_json("bolt.chat.page/1", &(scope, revision));
+        if expected.is_some_and(|id| id != key) {
+            return Err(Problem::stale(
+                "The selected sources or private revision changed. Start a fresh /view.",
+            ));
+        }
+        window.collect(0, 1, file)?;
+        window.page(path, file.len(), &key)
     }
-    if folder {
-        let relative = if *path == "." {
-            arg
-        } else {
-            arg.strip_prefix(path)?.strip_prefix('/')?
+
+    /// The terminal can reuse an existing *single* grant. A directory only
+    /// authorizes code names the regular directory walk would have selected.
+    pub fn live(
+        &self,
+        base: &Path,
+        grant: &Approval,
+        ui: &mut Ui,
+        clock: &Clock,
+    ) -> Option<Result<Answer>> {
+        let grants = grant.summary();
+        let [(kind, path)] = grants.as_slice() else {
+            return None;
         };
-        if relative.split('/').any(selection::omitted) || !selection::code(relative) {
+        let folder = *kind == "read tree";
+        if !folder && *kind != "read" {
             return None;
         }
-    } else if *path != arg {
-        return None;
-    }
-    Some(
-        ReadPage {
-            base: base.to_path_buf(),
-            path: arg.into(),
-            offset: None,
-            line: None,
-            bytes: 12288,
-            expected_revision: None,
+        if let Self::Find(query) = self {
+            return Some(
+                scanner(clock, std::slice::from_ref(query), None)
+                    .and_then(|mut scan| scan.run(base, path, folder, None, ui)),
+            );
         }
-        .execute(ui, clock),
-    )
+        let (arg, expected, output) = self.page_request();
+        if folder {
+            let relative = if *path == "." {
+                arg
+            } else {
+                arg.strip_prefix(path)?.strip_prefix('/')?
+            };
+            if relative.split('/').any(selection::omitted) || !selection::code(relative) {
+                return None;
+            }
+        } else if *path != arg {
+            return None;
+        }
+        Some(
+            scanner(clock, &[], Some(output))
+                .and_then(|mut scan| scan.run(base, arg, false, expected, ui)),
+        )
+    }
 }
 
 #[cfg(test)]

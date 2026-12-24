@@ -10,7 +10,10 @@ use crate::{
     problem::{Problem, Result, Status, short},
     provider::Route,
     runtime::{Clock, Limits},
-    source::{self, Scope},
+    source::{
+        self, Scope,
+        scan::{Cursor, Lookup},
+    },
     ui::{Ui, printable},
 };
 use editor::{Editor, Input};
@@ -33,7 +36,7 @@ const GUIDE: &str =
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /find TEXT    local literal search             /view PATH    local excerpt
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
-  /session      checkpoint and recent turns
+  /session      checkpoint and recent turns     /more         next source page
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /history [ID] retained revisions              /resume ID    continue unfinished work
   /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
@@ -49,11 +52,12 @@ struct Session {
     limits: Limits,
     plain: bool,
     last: Option<String>,
+    cursor: Option<Cursor>,
 }
 enum Action {
     Done,
     Command(Box<Command>),
-    Search(String, bool),
+    Lookup(Lookup),
 }
 fn split(line: &str) -> (&str, &str) {
     let line = line.trim();
@@ -143,6 +147,28 @@ impl Session {
         Ok(id.into())
     }
     fn parse(&mut self, op: &str, arg: &str) -> Result<Action> {
+        // A continuation must not cross a selection or branch transition.
+        // Consume it before dispatch so any error also clears it.
+        if matches!(
+            op,
+            "read"
+                | "file"
+                | "context"
+                | "scope"
+                | "create"
+                | "clear"
+                | "base"
+                | "resume"
+                | "fork"
+                | "rewind"
+                | "forget"
+                | "view"
+                | "find"
+                | "fix"
+                | "ask"
+        ) {
+            self.cursor = None;
+        }
         let mut setup = self.setup.clone();
         let command = match op {
             "help" => {
@@ -210,8 +236,14 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
-            "find" | "view" if !arg.is_empty() => {
-                return Ok(Action::Search(arg.into(), op == "find"));
+            "find" if !arg.is_empty() => return Ok(Action::Lookup(Lookup::Find(arg.into()))),
+            "view" if !arg.is_empty() => return Ok(Action::Lookup(Lookup::View(arg.into()))),
+            "more" if arg.is_empty() => {
+                let cursor = self
+                    .cursor
+                    .take()
+                    .ok_or_else(|| Problem::partial("No next page. Start a fresh /view PATH."))?;
+                return Ok(Action::Lookup(Lookup::More(cursor)));
             }
             "suggest" => Command::Learn(crate::store::learn::Learn::Show {
                 id: self.select_id(arg)?,
@@ -331,7 +363,12 @@ impl Session {
         };
         Ok(Action::Command(Box::new(command)))
     }
-    fn lookup(&self, arg: &str, find: bool, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+    fn lookup(
+        &self,
+        request: Lookup,
+        ui: &mut Ui,
+        clock: &Clock,
+    ) -> Result<(Status, Option<Cursor>)> {
         clock
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
@@ -345,9 +382,7 @@ impl Session {
             .or(self.setup.scope.fork.as_ref());
         if selected.is_none() {
             grant.restrict();
-            if let Some(result) =
-                crate::source::scan::chat(&self.setup.scope.base, &grant, arg, find, ui, clock)
-            {
+            if let Some(result) = request.live(&self.setup.scope.base, &grant, ui, clock) {
                 return result;
             }
         } else {
@@ -373,19 +408,13 @@ impl Session {
                 ));
             }
         }
-        let value = if find {
-            workspace.search("", arg, false)?
-        } else {
-            workspace.inspect(arg, 1, 0, "")?
-        };
-        scope.guard(&workspace.original)?;
-        clock.guard()?;
         let mut text = format!(
             "  Local  ·  {}  ·  {} selected files",
             short(&workspace.revision),
             scope.entries.len()
         );
-        if find {
+        let (value, cursor) = if let Lookup::Find(arg) = request {
+            let value = workspace.search("", &arg, false)?;
             text.push_str(&format!("  ·  {} matches", value["matches"]));
             for hit in value["hits"].as_array().unwrap() {
                 text.push_str(&format!(
@@ -398,16 +427,18 @@ impl Session {
             if value["truncated"] == true {
                 text.push_str("\n  Showing first 24 matches.");
             }
+            (value, None)
         } else {
-            text.push_str(&format!(
-                "\n  {arg}\n{}",
-                value["text"].as_str().unwrap_or("")
-            ));
-        }
+            let page = request.sealed_page(&scope, &workspace.files, &workspace.revision)?;
+            text.push_str(&page.text);
+            (page.value, page.cursor)
+        };
+        scope.guard(&workspace.original)?;
+        clock.guard()?;
         clock
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
-        ui.answer(&text, value)
+        Ok((ui.answer(&text, value)?, cursor))
     }
 
     fn perform(&mut self, action: Action, cancel: &Arc<AtomicBool>) -> Status {
@@ -425,7 +456,15 @@ impl Session {
             }
             let _stop = Stop(&done, watcher.thread().clone());
             match action {
-                Action::Search(arg, find) => self.lookup(&arg, find, &mut ui, &clock),
+                Action::Lookup(request) => {
+                    self.lookup(request, &mut ui, &clock).map(|(status, next)| {
+                        self.cursor = next;
+                        if self.cursor.is_some() {
+                            println!("  /more  next page of this revision");
+                        }
+                        status
+                    })
+                }
                 Action::Command(command) => {
                     dispatch(*command, self.state.as_deref(), &mut ui, &clock)
                 }
@@ -468,6 +507,7 @@ pub fn run(
         limits,
         plain,
         last: None,
+        cursor: None,
     };
     if let Some(id) = &session.setup.session {
         let clock = Clock::new(session.limits.clone(), cancel.clone());
@@ -541,6 +581,7 @@ pub fn run(
             "forget" if arg.is_empty() => {
                 editor.forget();
                 session.last = None;
+                session.cursor = None;
                 println!("  In-memory prompt history cleared. Task receipts are retained.");
                 continue;
             }

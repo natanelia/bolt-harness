@@ -22,7 +22,7 @@ def run(exe, root, session=False):
     (work/"src").mkdir(parents=True)
     state = root/"state"
     source = work/"src/label.ts"
-    source.write_text("const color = 'Grey';\n")
+    source.write_text("const color = 'Grey';\n" + "// context\n" * 1300 + "// end retained\n")
     for name in ["focused.py","other.py","one more.py"]:
         (work/name).write_text("raise RuntimeError('not an authorized invocation')\n")
     (root/"acceptance rules.json").write_text(json.dumps(dict(kind="text",cases=[
@@ -77,6 +77,14 @@ def run(exe, root, session=False):
             elapsed=(time.monotonic_ns()-start)//1000
             choose("/review","impact","src/label.ts","Gray")
             choose("/preview","Preimages match","exclusive access unavailable","checkout untouched")
+            choose("/fork","Selected")
+            require(b"Grey" not in choose("/view src/label.ts","Gray","next page of this revision"),
+                    "Private view mixed in working bytes")
+            choose("/more","end retained")
+            choose("/view src/label.ts","Gray","next page of this revision")
+            choose("/base","working view")
+            choose("/more","No next page")
+            choose("/view src/label.ts","Grey","next page of this revision")
             choose("/checks clear","None selected")
             choose("/forget","history cleared")
             os.write(fd,b"/exit\r")

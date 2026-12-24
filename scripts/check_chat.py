@@ -92,6 +92,54 @@ def exercise(exe, root):
         os.write(fd,b"/exit\r")
 
 
+def pages(exe, root):
+    work = root/"project"
+    folder = work/"large selection"
+    folder.mkdir()
+    path = folder/"data.py"
+    # A single long line, with the four-byte scalar split by the page limit.
+    content = "#" + "a" * 12286 + "🔍SECOND_PAGE" + " " * 12288 + "\n#LAST_PAGE\n"
+    path.write_text(content)
+    neighbor = work/"neighbor.ts"
+    neighbor.write_text("// keep\n")
+    state = root/"lookup-state"
+    with terminal(exe, root, ["chat", "-p", "--state", state]) as (_, fd, _):
+        receive(fd, PLAIN)
+
+        def check(command, expected, forbidden=None):
+            os.write(fd, command + b"\r")
+            result = receive(fd, PLAIN)
+            assert expected in result and (forbidden is None or forbidden not in result), (
+                command, expected, forbidden, result[-512:])
+
+        view = b"/view large selection/data.py"
+        check(b"/context large selection", b"read tree")
+        check(view, b"byte 0 to 12287", b"SECOND_PAGE")
+        check(b"/more", "🔍SECOND_PAGE".encode(), b"LAST_PAGE")
+        check(b"/more", b"LAST_PAGE", b"next page of this revision")
+        check(b"/more", b"No next page", b"SECOND_PAGE")
+        check(view, b"next page of this revision")
+        path.write_text(content.replace("LAST_PAGE", "UPDATED"))
+        check(b"/more", b"Stale evidence", b"SECOND_PAGE")
+        check(b"/more", b"No next page")
+        check(view, b"next page of this revision")
+        check(b"/forget", b"history cleared")
+        check(b"/more", b"No next page")
+        check(view, b"next page of this revision")
+        check(b"/read neighbor.ts", b"neighbor.ts")
+        check(b"/more", b"No next page", b"SECOND_PAGE")
+        # Multi-file lookups check the identity of the entire sealed selection.
+        check(view, b"byte 0 to 12287", b"SECOND_PAGE")
+        check(b"/more", b"SECOND_PAGE")
+        neighbor.write_text("// updated\n")
+        check(b"/more", b"Stale evidence", b"UPDATED")
+        check(view, b"next page of this revision")
+        check(b"/clear", b"Source selection cleared")
+        check(b"/more", b"No next page", b"SECOND_PAGE")
+        os.write(fd, b"/exit\r")
+    assert not state.exists(), "Local views should not create history"
+
+
 def why(exe, root):
     # This test executable reads a synthetic prompt, verifies its exact
     # intervention boundary and has no real provider or CLI configuration.
@@ -131,6 +179,7 @@ def main():
         body = "def fee():\n    return 42\n"
         source.write_text(body)
         exercise(exe, root)
+        pages(exe, root)
         why(exe, root)
         assert source.read_text()==body
         print("Terminal checks passed")
