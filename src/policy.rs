@@ -27,6 +27,7 @@ pub enum Right {
     Codex,
     Local,
     Bedrock,
+    Retain,
     Learn,
     Publish,
 }

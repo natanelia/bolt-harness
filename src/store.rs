@@ -2,6 +2,7 @@
 mod history;
 pub mod meter;
 mod recovery;
+pub mod retention;
 mod watermark;
 use crate::{
     contract::{self, Contract, Evidence, Frozen, Grade},
@@ -259,6 +260,10 @@ impl Journal {
 
 pub struct Store {
     dir: Dir,
+    // All cooperating operations retain a shared lock. Maintenance
+    // requires exclusive access, including to private revision parents.
+    #[cfg(unix)]
+    _lease: std::fs::File,
 }
 impl Store {
     pub(crate) fn into_dir(self) -> Dir {
@@ -266,6 +271,14 @@ impl Store {
     }
 
     pub fn open(location: Option<&Path>, source: Option<&Path>, create: bool) -> Result<Self> {
+        Self::open_with(location, source, create, false)
+    }
+    fn open_with(
+        location: Option<&Path>,
+        source: Option<&Path>,
+        create: bool,
+        exclusive: bool,
+    ) -> Result<Self> {
         let path = match location {
             Some(path) => path.to_path_buf(),
             None => default_root()?,
@@ -295,7 +308,27 @@ impl Store {
             dir = create_directory(&dir, name)?;
         }
         private(&dir)?;
-        Ok(Self { dir })
+        #[cfg(unix)]
+        let lease = {
+            let file = dir
+                .open(".")
+                .map_err(|e| Problem::io("Cannot open state lease", e))?
+                .into_std();
+            (if exclusive { file.try_lock() } else { file.try_lock_shared() })
+                .map_err(|_|Problem::blocked("Private state is busy or its reader lock is unavailable. No maintenance can overlap active tasks."))?;
+            file
+        };
+        #[cfg(not(unix))]
+        if exclusive {
+            return Err(Problem::blocked(
+                "Exclusive state maintenance is unavailable on this platform.",
+            ));
+        }
+        Ok(Self {
+            dir,
+            #[cfg(unix)]
+            _lease: lease,
+        })
     }
     /// A directory scan keeps only the newest N IDs. Replay one journal at
     /// a time and never read projects or rerun tools just to show history.

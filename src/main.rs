@@ -243,6 +243,12 @@ enum Command {
         #[arg(long, requires = "record")]
         review_ms: Option<u64>,
     },
+    /// Keep an intact private task past its retention dates.
+    Pin { id: String },
+    /// Remove a manual retention hold without deleting the task.
+    Unpin { id: String },
+    /// Preview expiration, or confirm one exact removal in private history.
+    Gc(store::retention::Gc),
     /// Read intact control records without restoring grants or retrying work.
     Recover {
         id: String,
@@ -419,6 +425,9 @@ fn dispatch(
             revision,
             review_ms,
         } => review(ui, &id, state, false, record, revision, review_ms),
+        Command::Pin { id } => store::retention::pin(state, clock, ui, &id, true),
+        Command::Unpin { id } => store::retention::pin(state, clock, ui, &id, false),
+        Command::Gc(options) => options.run(state, clock, ui),
         Command::Recover { id, after } => {
             ui.bind(&id);
             store::Store::open(state, None, false)?.recover(&id, after, clock, ui)
