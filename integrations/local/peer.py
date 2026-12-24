@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""A user-started Bolt model peer. Reads one preinstalled GGUF or uses a fixture."""
+import argparse
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import resource
+import secrets
+import socket
+import struct
+import sys
+
+HELLO = b"bolt.local/1 hello\0"
+REQUEST = b"bolt.local/1 request\0"
+RESPONSE = b"bolt.local/1 response\0"
+FIXTURE = hashlib.sha256(b"bolt.local/1 deterministic fixture").hexdigest()
+
+
+def exact(conn, n):
+    chunks = bytearray()
+    while len(chunks) < n:
+        part = conn.recv(n - len(chunks))
+        if not part:
+            raise EOFError
+        chunks.extend(part)
+    return bytes(chunks)
+
+
+def decide_fixture(request):
+    # The fixture only proposes the documented two-turn spelling exercise.
+    ctx = json.loads(request["prompt"].strip().splitlines()[-1])
+    if not ctx["recent"]:
+        action = {"op": "inspect", "path": ctx["files"][0]["path"], "start": 1, "end": 0, "query": ""}
+    else:
+        span = ctx["recent"][-1]["result"]["span"]
+        if ctx["mode"] == "ask":
+            action = {"op": "finish", "refs": [span], "answer": "The label is defined in the cited file."}
+        else:
+            action = {"op": "change", "base": ctx["base"], "edits": [{"span": span, "old": "Grey", "new": "Gray"}]}
+    # Synthetic counts are deliberately zero. No tokenizer or inference ran.
+    return {"input_tokens": 0, "output_tokens": 0, "action": action}
+
+
+def llama_backend(path, threads):
+    from llama_cpp import Llama
+
+    with path.open("rb") as file:
+        identity = hashlib.file_digest(file, "sha256").hexdigest()
+    model = Llama(model_path=str(path), n_ctx=16384, n_threads=threads,
+                  n_gpu_layers=0, use_mmap=True, verbose=False)
+
+    def decide(request):
+        model.reset()
+        answer = model.create_chat_completion(
+            messages=[{"role": "user", "content": request["prompt"]}],
+            response_format={"type": "json_object", "schema": request["response_schema"]},
+            max_tokens=request["max_tokens"], temperature=0)
+        choice, = answer["choices"]
+        if choice["finish_reason"] != "stop":
+            raise ValueError
+        body = json.loads(choice["message"]["content"])
+        return {"input_tokens": answer["usage"]["prompt_tokens"],
+                "output_tokens": answer["usage"]["completion_tokens"], "action": body["action"]}
+
+    return identity, decide
+
+
+def handle(conn, profile, key, decide):
+    conn.settimeout(5)
+    if sys.platform.startswith("linux"):
+        pid, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        if pid <= 0 or uid != os.geteuid():
+            return
+    nonce = secrets.token_bytes(32)
+    pair = exact(conn, 32) + nonce
+    model = profile["model_sha256"]
+    binding = model.encode("ascii") + struct.pack(">Q", profile["memory_mib"])
+    conn.sendall(nonce + hmac.digest(key, HELLO + pair + binding, "sha256"))
+    n, = struct.unpack(">I", exact(conn, 4))
+    if n < 1 or n > 128 * 1024:
+        return
+    tag = exact(conn, 32)
+    frame = exact(conn, n)
+    if not hmac.compare_digest(hmac.digest(key, REQUEST + pair + frame, "sha256"), tag):
+        return
+    request = json.loads(frame)
+    if request["model"] != model or request["max_tokens"] != 4096:
+        return
+    output = json.dumps(decide(request), separators=(",", ":")).encode()
+    if not 1 <= len(output) <= 65536:
+        return
+    conn.sendall(struct.pack(">I", len(output)) + hmac.digest(key, RESPONSE + pair + output, "sha256") + output)
+
+
+def serve(directory, memory, model, decide, key):
+    os.umask(0o077)
+    directory.mkdir(mode=0o700)
+    directory = directory.resolve(strict=True)
+    path = directory / "peer.sock"
+    profile = {"schema": "bolt.local/1", "socket": str(path), "model_sha256": model, "memory_mib": memory}
+    with socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(str(path))
+        listener.listen(1)
+        profile_path = directory / "profile.json"
+        with profile_path.open("x", encoding="ascii") as output:
+            json.dump(profile, output)
+        print(profile_path, flush=True)
+        while True:
+            conn, _ = listener.accept()
+            with conn:
+                try:
+                    handle(conn, profile, key, decide)
+                except (EOFError, OSError, ValueError, TypeError, KeyError, IndexError, RuntimeError):
+                    # Never echo prompts, results, credential material or library errors.
+                    pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, help="New, private location outside the checkout")
+    parser.add_argument("--memory-mib", type=int, required=True)
+    parser.add_argument("--threads", type=int, default=1)
+    model = parser.add_mutually_exclusive_group(required=True)
+    model.add_argument("--fixture", action="store_true")
+    model.add_argument("--gguf", type=Path)
+    args = parser.parse_args()
+    raw = os.environ.pop("BOLT_LOCAL_SECRET", "")
+    if len(raw) != 64 or any(c not in "0123456789abcdef" for c in raw):
+        parser.error("Set a private, random BOLT_LOCAL_SECRET for both peers.")
+    if not 16 <= args.memory_mib <= 1048000 or not 1 <= args.threads <= 16:
+        parser.error("Invalid memory or CPU allowance")
+    if sys.platform.startswith("linux"):
+        cap = args.memory_mib * 1048576
+        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    if args.fixture:
+        identity, decide = FIXTURE, decide_fixture
+    else:
+        identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads)
+    served = bytes.fromhex(raw)
+    del raw
+    serve(args.directory, args.memory_mib, identity, decide, served)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

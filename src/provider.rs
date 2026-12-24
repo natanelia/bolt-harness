@@ -4,6 +4,7 @@ pub mod bedrock;
 pub mod chatgpt;
 mod https;
 mod legacy;
+pub mod local;
 use crate::{
     edit::Edit,
     problem::{Problem, Result, Status, digest},
@@ -34,6 +35,7 @@ pub enum Route {
     #[value(name = "chatgpt")]
     ChatGpt,
     Bedrock,
+    Local,
     Codex,
     Session,
 }
@@ -42,6 +44,7 @@ impl Route {
         match self {
             Self::ChatGpt => "chatgpt",
             Self::Bedrock => "bedrock",
+            Self::Local => "local",
             Self::Codex => NAME,
             Self::Session => "session",
         }

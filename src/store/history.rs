@@ -92,6 +92,7 @@ impl Store {
         if !matches!(parent.intent.as_str(), "fix" | "run")
             || parent.provider != child.provider
             || parent.bedrock != child.bedrock
+            || parent.local != child.local
             || parent.chatgpt != child.chatgpt
             || !(matches!(
                 parent.status,

@@ -43,6 +43,10 @@ Choose your ChatGPT account and workspace in the browser. Review the plan permis
 
 Bolt keeps its own encrypted profile. It uses the operating system’s credential store where available. On Linux without a desktop key store, create a local vault passphrase when prompted. Keep this separate from your account password. Use `bh logout` to end the session. See [direct sign-in, SSH and troubleshooting](docs/CHATGPT.md) for additional profiles, `--no-browser` and consent recovery.
 
+## Local model preview
+
+On Linux and macOS, `--provider local --local-profile /private/peer/profile.json` selects an authenticated, operator-started model peer. See the [reference peer and offline exercise](integrations/local/README.md). No automatic downloads, socket discovery or network fallback. The Unix fixture is tested on Linux. Native Apple Silicon validation remains open.
+
 ## Amazon Bedrock preview
 
 Build the current source with `cargo build --locked --release`. The published alpha.6 binaries predate this route. ChatGPT remains the default. Bedrock works independently of ChatGPT sign-in.

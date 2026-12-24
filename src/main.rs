@@ -123,6 +123,9 @@ struct Setup {
     /// External AWS rate sheet and shared local estimate limit. Does not cap the provider bill.
     #[arg(long, requires = "allow_metered", value_name = "FILE")]
     bedrock_budget: Option<PathBuf>,
+    /// External profile for an already running authenticated local model peer.
+    #[arg(long, value_name = "FILE")]
+    local_profile: Option<PathBuf>,
     /// AWS commercial region. Required only for --provider bedrock.
     #[arg(long)]
     region: Option<String>,
@@ -142,6 +145,7 @@ impl Setup {
             goal,
             explain_change: self.explain_change,
             budget: self.bedrock_budget,
+            local_profile: self.local_profile,
             focus: self.focus,
             base: self.scope.base,
             grant: self.scope.grant,
@@ -255,6 +259,9 @@ enum Command {
         /// Check local Bolt sign-in status and rootless guest configuration.
         #[arg(long)]
         live: bool,
+        /// Authenticate a selected local model peer without disclosing a prompt or running inference.
+        #[arg(long, requires = "live", value_name = "FILE")]
+        probe_local: Option<PathBuf>,
     },
     /// Print the structured response schema.
     Protocol {
@@ -307,6 +314,7 @@ fn dispatch(
                 focus: None,
                 explain_change: false,
                 budget: None,
+                local_profile: None,
                 base: scope.base,
                 grant: scope.grant,
                 contract: scope.contract,
@@ -416,7 +424,14 @@ fn dispatch(
             let v = provider::schema(read_only);
             ui.answer(&serde_json::to_string_pretty(&v).unwrap(), v)
         }
-        Command::Doctor { live } => {
+        Command::Doctor { live, probe_local } => {
+            if let Some(path) = probe_local {
+                let project =
+                    std::env::current_dir().map_err(|e| Problem::io("Cannot locate project", e))?;
+                let peer = provider::local::Client::open(&path, &project)?;
+                peer.probe(clock)?;
+                return ui.answer("Authenticated local model peer · no prompt or inference",json!({"route":"local","plan":peer.plan,"authenticated":true,"inference":false,"entitlement":"not applicable"}));
+            }
             let login = if provider::in_ci() {
                 "subscription sign-in disabled in CI"
             } else if live {
@@ -439,7 +454,7 @@ fn dispatch(
             ui.answer(&format!("Bolt {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  Bedrock       opt-in · AWS bearer token\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
                 json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"chatgpt_direct":true,"codex_required":false,"login":login,
                     "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,"guest_profile":guest::PROFILE,
-                    "bedrock":true,"api_key_route":true,"host_apply":false,"inference":false}))
+                    "bedrock":true,"local":cfg!(any(target_os="linux",target_os="macos")),"api_key_route":true,"host_apply":false,"inference":false}))
         }
     }
 }

@@ -113,6 +113,7 @@ impl Worker {
             region: None,
             allow_metered: false,
             bedrock_budget: None,
+            local_profile: None,
             model: None,
         };
         let handle = thread::Builder::new()

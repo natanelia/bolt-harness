@@ -641,6 +641,11 @@ impl Ui {
                         r.usage.api_key_calls
                     ))
                 }
+                None if r.local.is_some() => msg.push_str(&format!(
+                    "\n  Local     model {} · {} request(s) · compute cost unknown",
+                    short(&r.local.as_ref().unwrap().model),
+                    r.usage.local_requests
+                )),
                 None if r.provider == "session" => {
                     msg.push_str("\n  Account   current client · usage unavailable to Bolt")
                 }

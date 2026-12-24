@@ -6,7 +6,7 @@ use crate::{
     guest,
     obligation::Lookup,
     problem::{Problem, Result, Status, digest, hash_json, short},
-    provider::{self, Action, Codex, Inspection, Route, Session, bedrock, chatgpt},
+    provider::{self, Action, Codex, Inspection, Route, Session, bedrock, chatgpt, local},
     runtime::{Clock, Metrics, Trace},
     source::{self, Scope},
     store::{self, Journal, Receipt, Record, Store, Usage},
@@ -24,6 +24,7 @@ pub struct Request {
     pub focus: Option<String>,
     pub explain_change: bool,
     pub budget: Option<PathBuf>,
+    pub local_profile: Option<PathBuf>,
     pub base: PathBuf,
     pub grant: source::Approval,
     pub contract: Option<PathBuf>,
@@ -50,6 +51,7 @@ enum Driver {
     Bedrock(Box<bedrock::Client>),
     Codex(Codex),
     Session(Session),
+    Local(Box<local::Client>),
 }
 struct Agent<'a> {
     workspace: Workspace,
@@ -69,6 +71,23 @@ struct Agent<'a> {
 fn plan(req: &Request, r: &Receipt) -> Value {
     let label;
     let (account, exposure) = match req.provider {
+        Some(Route::Local) => {
+            let p = r.local.as_ref().expect("validated local plan");
+            label = format!(
+                "{} {} · {} MiB",
+                if p.fixture() {
+                    "Offline fixture"
+                } else {
+                    "Local model"
+                },
+                short(&p.model),
+                p.memory_mib
+            );
+            (
+                label.as_str(),
+                "goal, selected paths, requested excerpts and check summaries to the authenticated Unix model peer",
+            )
+        }
         Some(Route::Bedrock) => {
             let p = r.bedrock.as_ref().expect("validated Bedrock plan");
             label = format!("AWS Bedrock · {} · {} · environment key", p.region, p.model);
@@ -105,6 +124,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         "billing":match req.provider{
             Some(Route::ChatGpt)=>chatgpt::BILLING,
             Some(Route::Bedrock)=>bedrock::BILLING,
+            Some(Route::Local)=>local::BILLING,
             Some(Route::Codex)=>"Codex subscription. No API key. Quota and actual charges depend on the account.",
             Some(Route::Session)=>"Client controls billing. Bolt makes no inference requests and cannot observe client charges.",
             None=>"none"
@@ -112,6 +132,9 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
         "host_apply":false,"explain_change":r.explain_change,"checker":r.checker,"parent":r.parent,
         "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)});
+    if let Some(plan) = &r.local {
+        preview["local"] = json!(plan);
+    }
     if let Some(plan) = &r.bedrock {
         preview["bedrock"] = json!(plan);
     }
@@ -158,6 +181,11 @@ pub fn run(
     if req.intent == "ask" && (req.contract.is_some() || req.test.is_some()) {
         return Err(Problem::blocked(
             "An investigation cannot run project code.",
+        ));
+    }
+    if req.local_profile.is_some() != matches!(req.provider, Some(Route::Local)) {
+        return Err(Problem::blocked(
+            "Select --provider local and --local-profile FILE together.",
         ));
     }
     if req.codex.is_some() && !matches!(req.provider, Some(Route::Codex)) {
@@ -245,6 +273,15 @@ pub fn run(
             ));
         }
     }
+    let local = if let Some(path) = &req.local_profile {
+        let client = local::Client::open(path, &scope.root)?;
+        client
+            .plan
+            .admit(clock, frozen.as_ref().is_some_and(|f| f.plan.vm()))?;
+        Some(Box::new(client))
+    } else {
+        None
+    };
     if let Some(path) = &req.budget {
         let plan = bedrock
             .as_mut()
@@ -280,6 +317,7 @@ pub fn run(
         explain_change: req.explain_change,
         provider: req.provider.map(Route::name).unwrap_or("none").into(),
         bedrock,
+        local: local.as_ref().map(|p| p.plan.clone()),
         chatgpt: if matches!(req.provider, Some(Route::ChatGpt)) {
             Some(store::ChatGptPlan {
                 profile: req.account.as_deref().unwrap_or("default").into(),
@@ -369,7 +407,7 @@ pub fn run(
         mistakes: 0,
         conflict: Vec::new(),
     };
-    if let Err(p) = agent.execute(req, seed) {
+    if let Err(p) = agent.execute(req, seed, local) {
         agent.r.issue(p);
     }
     let r = &mut agent.r;
@@ -692,7 +730,12 @@ impl Agent<'_> {
         })
     }
 
-    fn execute(&mut self, req: Request, seed: Option<String>) -> Result<()> {
+    fn execute(
+        &mut self,
+        req: Request,
+        seed: Option<String>,
+        local: Option<Box<local::Client>>,
+    ) -> Result<()> {
         // A local read-only client gets a prompt for the already sealed
         // revision. It cannot see source or run an action until the guard
         // after input. Do not rescan solely to ask it for that input.
@@ -817,6 +860,9 @@ impl Agent<'_> {
             Route::Bedrock => Driver::Bedrock(Box::new(bedrock::Client::open(
                 self.r.bedrock.as_ref().unwrap().clone(),
             )?)),
+            Route::Local => Driver::Local(
+                local.ok_or_else(|| Problem::blocked("Missing local model profile."))?,
+            ),
             Route::Session => Driver::Session(self.ui.session()?),
             Route::ChatGpt => {
                 let client = if let Some(client) = direct {
@@ -937,6 +983,26 @@ impl Agent<'_> {
                 let action = self.timed("session", |s, m| session.decide(s.clock, m))?;
                 self.r.usage.decisions = turn;
                 Ok(action)
+            }
+            Driver::Local(client) => {
+                let context = self.context(goal)?;
+                let ready = self.timed("authorize", |s, _| {
+                    client.prepare(&context, s.r.intent == "ask", s.clock)
+                })?;
+                self.ui.progress(
+                    "decision",
+                    json!({"turn":turn,"bytes":ready.bytes}),
+                    &format!("{turn} · {} bytes to authenticated local peer", ready.bytes),
+                )?;
+                let effect = self.intent("local", ready.digest.clone())?;
+                self.r.usage.decisions = turn;
+                self.r.usage.local_requests += 1;
+                let result = self.timed("local", |s, m| {
+                    client.guard()?;
+                    ready.decide(s.clock, m, &mut s.r.usage)
+                });
+                self.settle(effect, &result)?;
+                result
             }
             Driver::Bedrock(client) => {
                 let context = self.context(goal)?;

@@ -69,7 +69,9 @@ impl Session {
             "  Root       {base}\n  Provider   {}  ·  {}  ·  {}\n  Per task   {} s  ·  {} MiB  ·  {} decisions  ·  {} edits",
             setup.provider.name(),
             printable(setup.model.as_deref().unwrap_or("default")),
-            if setup.bedrock_budget.is_some() {
+            if setup.local_profile.is_some() {
+                "selected local model peer · no metered dispatch"
+            } else if setup.bedrock_budget.is_some() {
                 "shared local AWS estimate · invoice unknown"
             } else if setup.allow_metered {
                 "metered AWS charges · no dollar ceiling"
@@ -234,7 +236,10 @@ impl Session {
                 return Ok(Action::Done);
             }
             "tasks" => Command::Tasks { limit: 10 },
-            "doctor" => Command::Doctor { live: false },
+            "doctor" => Command::Doctor {
+                live: false,
+                probe_local: None,
+            },
             "review" => Command::Review {
                 id: self.select_id(arg)?,
                 record: None,

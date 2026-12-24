@@ -437,12 +437,17 @@ impl Store {
     }
 }
 
+fn zero(n: &u8) -> bool {
+    *n == 0
+}
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Usage {
     pub decisions: u8,
     pub codex_invocations: u8,
     #[serde(default)]
     pub chatgpt_requests: u8,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub local_requests: u8,
     pub reported_turns: u8,
     pub input_tokens: u64,
     pub cached_input_tokens: u64,
@@ -492,6 +497,8 @@ pub struct Receipt {
     pub chatgpt: Option<ChatGptPlan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bedrock: Option<crate::provider::bedrock::Plan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local: Option<crate::provider::local::Plan>,
     pub checker: String,
     pub scope: std::sync::Arc<Scope>,
     pub frozen: Option<Frozen>,
@@ -553,6 +560,10 @@ impl Receipt {
         };
         let base = match &self.chatgpt {
             Some(plan) => hash_json("bolt.chatgpt.plan/1", &(&base, plan)),
+            None => base,
+        };
+        let base = match &self.local {
+            Some(p) => hash_json("bolt.local.plan/1", &(&base, p)),
             None => base,
         };
         let base = match &self.bedrock {
@@ -759,6 +770,7 @@ impl Receipt {
         let billing = match self.provider.as_str() {
             "none" => "No provider.",
             "bedrock" => crate::provider::bedrock::BILLING,
+            "local" => crate::provider::local::BILLING,
             "chatgpt" => crate::provider::chatgpt::BILLING,
             "codex" => {
                 "ChatGPT login required. CLI reports usage separately. Account charges and remaining quota unknown."
@@ -804,6 +816,10 @@ impl Receipt {
         }
         if let Some(plan) = &self.chatgpt {
             result["chatgpt"] = json!(plan);
+        }
+        if let Some(plan) = &self.local {
+            result["local"] = json!(plan);
+            result["local"]["fixture"] = json!(plan.fixture());
         }
         result
     }
@@ -1000,6 +1016,7 @@ fn replay_with(
     let mut bedrock_attempts = 0usize;
     let mut lines = vec![];
     let mut chatgpt_attempts = 0usize;
+    let mut local_attempts = 0usize;
     let mut edits = 0;
     let mut first_revision = None;
     while !data.is_empty() && seq < 192 {
@@ -1049,7 +1066,7 @@ fn replay_with(
                 && valid_hex(&effect, 32)
                 && matches!(
                     operation.as_str(),
-                    "codex" | "chatgpt" | "bedrock" | "guest"
+                    "codex" | "chatgpt" | "bedrock" | "local" | "guest"
                 )
                 && effects.insert(effect.clone()) =>
             {
@@ -1073,6 +1090,8 @@ fn replay_with(
                     bedrock_attempts += 1;
                 } else if operation == "chatgpt" {
                     chatgpt_attempts += 1;
+                } else if operation == "local" {
+                    local_attempts += 1;
                 } else {
                     codex_attempts += 1;
                 }
@@ -1146,6 +1165,10 @@ fn replay_with(
                             && crate::provider::chatgpt::validate(&plan.profile, &plan.model)
                                 .is_ok()
                     })
+                    && local_attempts == usize::from(r.usage.local_requests)
+                    && (r.provider == "local" || local_attempts == 0)
+                    && (r.provider == "local") == r.local.is_some()
+                    && r.local.as_ref().is_none_or(|p| p.valid())
                     && r.usage.estimates == lines
                     && r.valid_estimates()
                     && bedrock_attempts == usize::from(r.usage.api_key_calls)
@@ -1154,7 +1177,10 @@ fn replay_with(
                     && (r.provider == "bedrock") == r.limits.paid_api_limit_microusd.is_none()
                     && r.bedrock.as_ref().is_none_or(|p| p.validate().is_ok())
                     && usize::from(r.usage.reported_turns)
-                        <= codex_attempts + chatgpt_attempts + bedrock_attempts
+                        <= codex_attempts
+                            + chatgpt_attempts
+                            + bedrock_attempts
+                            + local_attempts
                     && checked.len() <= usize::from(r.usage.checks)
                     && (r.provider == "codex" || codex_attempts == 0)
                     && r.task == task

@@ -34,6 +34,8 @@ const INPUTS: &[&str] = &[
     "src/provider/chatgpt/vault.rs",
     "src/provider/chatgpt/wire.rs",
     "src/provider/legacy.rs",
+    "src/provider/local.rs",
+    "src/provider/local/unix.rs",
     "src/runtime.rs",
     "src/sink.rs",
     "src/source.rs",
