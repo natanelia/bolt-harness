@@ -1,0 +1,3 @@
+{"op":"inspect","path":"index.js","start":32,"end":67}
+{"op":"change","base":"r0","edits":[{"span":"s1","old":"\t\tconst character = characters[index];\n","new":"\t\tconst character = characters[index];\n\n\t\t// A mark belongs to the preceding lowercase letter. Keep its case for the next boundary.\n\t\tif (isLastCharLower && /\\p{Mark}/v.test(character)) {\n\t\t\tcontinue;\n\t\t}\n"}]}
+{"op":"finish","refs":["s2"],"answer":"The scan used to forget a lowercase letter when it reached a combining mark. It now keeps that state across marks, so the next capital starts a word. This preserves the original accent sequence and the B in the reported example. The 22 examples cover this change and selected adjacent behavior."}

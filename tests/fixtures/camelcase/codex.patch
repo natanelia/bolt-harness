@@ -1,0 +1,14 @@
+--- a/index.js
++++ b/index.js
+@@ -32,6 +32,11 @@
+ 	for (let index = 0; index < characters.length; index++) {
+ 		const character = characters[index];
+ 
++		// A mark belongs to the preceding lowercase letter. Keep its case for the next boundary.
++		if (isLastCharLower && /\p{Mark}/v.test(character)) {
++			continue;
++		}
++
+ 		// Was the character 3 positions back inserted as a separator?
+ 		// Prevents excessive separators by checking if we recently inserted one
+ 		// index - 3 accounts for: current character, inserted separator, previous character
