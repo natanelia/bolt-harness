@@ -1,6 +1,6 @@
 # Rust and C++23 in Bolt's source reader
 
-24 December 2026 · Development experiment on Linux x86-64
+24 December 2026 · Development experiment on Linux x86-64 · [Follow-up using the same AVX2 algorithm in both languages](language-avx2.md)
 
 **Keep the controller in Rust.** This trial found a promising improvement for handling long identifiers. It gives no evidence for a full rewrite. Implementation, compiler version and instruction set all affected the outcome. No C++ library was added to the product.
 
