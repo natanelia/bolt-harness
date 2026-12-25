@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 
+from bench_more import read_chars
 from check_chat import PLAIN, PROMPT, receive, terminal
 from compare import require, sha, terminal as events
 
@@ -55,7 +56,7 @@ def exercise(exe, root):
         options = ["chat", "--state", state]
         if plain:
             options.append("-p")
-        with terminal(exe, root, options) as (_, fd, _):
+        with terminal(exe, root, options) as (proc, fd, _):
             receive(fd, prompt)
 
             def expect(want, marker=prompt):
@@ -79,10 +80,19 @@ def exercise(exe, root):
                 return code, seal.decode()
 
             def type_code(code):
+                # Wait for the previous key to reach the controller. A
+                # sleep alone can batch two writes on an overloaded host.
+                counter = Path("/proc", str(proc.pid), "io").exists()
                 for c in code + b"\r":
+                    before = read_chars(proc) if counter else None
                     os.write(fd, bytes([c]))
-                    # Simulate separate key presses. One pasted write must fail.
-                    time.sleep(0.04)
+                    if counter:
+                        deadline = time.monotonic()+3
+                        while read_chars(proc) == before:
+                            require(time.monotonic() < deadline, "Confirmation stopped reading")
+                            time.sleep(.002)
+                    else:
+                        time.sleep(.12)
 
             target = parent / ("plain" if plain else "editor")
             if plain:
@@ -100,7 +110,7 @@ def exercise(exe, root):
             expect(b"outside the selected source tree")
             require(not (project / "denied").exists(), "Export entered the checkout")
             checks.append("no_host_write")
-            for name, value in [("wrong", lambda c:b"q"), ("paste", lambda c:c+b"\r"),
+            for name, value in [("wrong", lambda c:b"q\r"), ("paste", lambda c:c+b"\r"),
                                 ("bracketed", lambda c:b"\x1b[200~"+c+b"\x1b[201~\r"),
                                 ("interrupt", lambda c:b"\x03")]:
                 code, _ = challenge(target)
@@ -108,6 +118,25 @@ def exercise(exe, root):
                 expect(b"Export cancelled")
                 require(not target.exists(), "Rejected input wrote files")
                 checks.append(name)
+            for name, first, rest in [
+                    ("late_suffix", b"wrong", b"/exit\r"),
+                    ("split_paste", b"\x1b[20", b"0~\r/exit\r\n\x1b[201~\r")]:
+                challenge(target)
+                os.write(fd, first)
+                receive(fd, b"to return to chat.")
+                os.write(fd, rest)
+                expect(b"Export cancelled")
+                submit("/show")
+                expect(b"No files selected")
+                require(not target.exists(), "Confirmation suffix reached the editor")
+                checks.append(name)
+            code, _ = challenge(target)
+            os.write(fd, b"q")
+            receive(fd, b"to return to chat.")
+            type_code(code)
+            expect(b"Export cancelled")
+            require(not target.exists(), "A valid suffix repaired a rejected code")
+            checks.append("no_recovery")
             if plain:
                 code, _ = challenge(target)
                 source.write_bytes(original+b"// in progress\n")
@@ -165,8 +194,18 @@ def exercise(exe, root):
         receive(fd, QUESTION)
         require(b"Budget exhausted" in receive(fd, PLAIN) and not (parent/"expired").exists(),
                 "Expired prompt dispatched")
-        os.write(fd, b"/exit\r")
         checks.append("deadline")
+        os.write(fd, f"/export {parent}/partial\r".encode())
+        challenge = receive(fd, QUESTION)
+        part, = re.findall(rb"Type ([0-9a-f]{8}) and press Enter", challenge)
+        os.write(fd, part[:1])
+        block = receive(fd, b"discard> ")
+        require(b"Budget exhausted" in block and not (parent/"partial").exists(),
+                "Partial input reached a fresh editor")
+        os.write(fd, b"/exit\r")
+        receive(fd, PLAIN)
+        os.write(fd, b"/exit\r")
+        checks.append("deadline_discards_partial_line")
     require(sha(journal) == before and list(project.iterdir()) == [source]
             and source.read_bytes() == original, "Changed project or original receipt")
     return dict(binary=sha(exe), checks=checks, unique_prompts=len(tokens),

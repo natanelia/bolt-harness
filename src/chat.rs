@@ -69,6 +69,7 @@ struct Session {
     cursor: Option<Cursor>,
     last_scan: Option<Observation>,
     required: Vec<Pin>,
+    unfinished_confirmation: bool,
 }
 enum Action {
     Done,
@@ -731,6 +732,7 @@ pub fn run(
         cursor: None,
         last_scan: None,
         required: vec![],
+        unfinished_confirmation: false,
     };
     if let Some(id) = &session.setup.session {
         let clock = Clock::new(session.limits.clone(), cancel.clone());
@@ -780,8 +782,17 @@ pub fn run(
         io::stdout()
             .flush()
             .map_err(|e| Problem::io("Terminal disconnected", e))?;
+        // A deadline or signal may have interrupted a partially typed
+        // confirmation. Its suffix must never become a goal or command.
+        let discard = std::mem::take(&mut session.unfinished_confirmation);
+        let label = if discard {
+            println!("  Unfinished confirmation. Press Enter to discard the rest of the line.");
+            "discard"
+        } else {
+            "ask"
+        };
         let line = match editor
-            .prompt("ask", plain, &cancel)
+            .prompt(label, plain, &cancel)
             .map_err(|e| Problem::io("Cannot read interactive command", e))?
         {
             Input::Clear => {
@@ -789,6 +800,7 @@ pub fn run(
                 continue;
             }
             Input::Exit => break,
+            Input::Submit(_) if discard => continue,
             Input::Submit(line) => line,
         };
         if line.trim().is_empty() {

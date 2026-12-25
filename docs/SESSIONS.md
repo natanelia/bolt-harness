@@ -15,7 +15,7 @@ Select the verified task, then choose a **new** directory under an existing priv
 
 Check the behavior, diff, affected files, human review status, full candidate ID, destination and package seal. Type the fresh eight characters shown by Bolt and press Enter. Ctrl+C cancels. The prompt expires within 90 seconds or sooner if the task deadline is shorter. Confirmation authorizes only this inert package. It records no review decision and makes no changes to the project, Git index or refs.
 
-Use a trusted local terminal. Pending input is flushed. Bulk input and bracketed paste are rejected. Very fast typing can be rejected too. A terminal or input driver able to synthesize individual keys can imitate a person. Both the regular editor and plain mode require an interactive terminal.
+Use a trusted local terminal. Pending input is flushed. Bulk input and bracketed paste are rejected. Very fast typing can be rejected too. If input is rejected, press Enter or Ctrl+C to return to chat. A timeout partway through a code opens a discard prompt. The rest of that line cannot run as a command. A terminal or input driver able to synthesize individual keys can imitate a person. Both the regular editor and plain mode require an interactive terminal.
 
 The receipt must belong to this project and policy. Changes to the receipt, review, source or destination during confirmation can invalidate the request. An occupied path is never overwritten. The directory includes the patch, inverse, manifests and receipt. Treat an interruption or missing completion seal as incomplete. From the same project and private state, compare the result to the seal you saw.
 
