@@ -30,3 +30,23 @@ python3 scripts/bench_ranges.py --audit evidence/development/ranges-8192.jsonl
 ```
 
 The [driver](../../scripts/bench_ranges.py) also runs without `--codex`. The offline audit checks the generated fixture and selection, arm order, sample counts, reported revision consistency and summary. Full byte equality runs during collection.
+
+## Separate worker for hashing
+
+The serial reader stays in production. A follow-up experiment moved SHA-256 updates for the first walk to one scoped worker. Two reusable 64 KiB buffers passed through bounded channels in order. The calling thread continued to screen, locate and assemble excerpts. The independent second read remained serial. Both implementations produced the same complete revision and exact excerpts for every trial. A separate set of 27 paired checks included split UTF-8, boundary lengths, rejected input and a match near the end.
+
+Each entry is the **serial / worker** measurement from a new Linux process. Each run randomized 100 pairs after warming both executables. The C++23 `wait4` launcher measured from fork to exit. This excludes the parent’s parsing and avoids attributing Python’s own high-water mark to the command. The driver checked the answers after each exit.
+
+| Fixture | p50 ms | p95 ms | Median CPU ms | Median peak RSS KiB | Median voluntary switches | Faster with worker |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [32 MiB](flow-32.jsonl) | 188.68 / 302.01 | 351.21 / 458.25 | 186.58 / 170.60 | 3,732 / 3,844 | 5 / 970.5 | 8/100 |
+| [8 MiB](flow-8.jsonl) | 56.53 / 79.67 | 96.58 / 113.43 | 54.33 / 48.42 | 3,712 / 3,824 | 5 / 245.5 | 13/100 |
+
+The 32 MiB run used normal affinity. The second run used `taskset -c 2,3`. The first pass was typically slower with the worker and the extra context switches were substantial. Lower median CPU time did not offset the delay. The host was shared, the worker's contribution to each wait is unknown, and direct comparisons across separate runs are weak.
+
+Rebuild `29aee92` for the serial control and `7aeb9a7` with the [experiment patch](reader-pipeline.patch) for the trial. Both source trees have identical build inputs before applying the patch. The trial scan file after applying it has SHA-256 `a3aee83f9bf568c53e02b902d09bd05b8e36fa0d6f697fe45d25560463a16194`. Use separate disposable copies and the x86-64 musl release profile with `checkpoint`. Run the driver from `9a294b8` or later.
+
+```sh
+python3 scripts/bench_ranges.py "$TRIAL" --control "$SERIAL" --kib 32768 --cycles 100 --out flow.jsonl
+python3 scripts/bench_ranges.py --audit flow.jsonl
+```

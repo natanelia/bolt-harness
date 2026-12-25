@@ -1,0 +1,197 @@
+diff --git a/src/source/scan.rs b/src/source/scan.rs
+index cac22b4..82b393e 100644
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -310,6 +310,68 @@ struct Scan<'a> {
+     bytes: u64,
+ }
+
++type PageSink<'a> = dyn FnMut(&mut Box<[u8]>, usize, usize, usize) -> Result<()> + 'a;
++
++/// Hash each input byte once in order. The scanner may keep up to LOOKAHEAD
++/// bytes (plus the UTF-8 boundary) already sent in the preceding page.
++fn ordered_pages(
++    tree: &mut Sha256,
++    parallel: bool,
++    read: impl FnOnce(&mut PageSink<'_>) -> Result<()>,
++) -> Result<()> {
++    type Part = (Box<[u8]>, usize, usize);
++    fn fallback(
++        tree: &mut Sha256,
++        read: impl FnOnce(&mut PageSink<'_>) -> Result<()>,
++    ) -> Result<()> {
++        read(
++            &mut |buffer: &mut Box<[u8]>, skip: usize, take: usize, filled: usize| {
++                tree.update(&buffer[skip..filled]);
++                if take < filled {
++                    buffer.copy_within(take..filled, 0);
++                }
++                Ok(())
++            },
++        )
++    }
++    if !parallel {
++        return fallback(tree, read);
++    }
++    std::thread::scope(|scope| {
++        let (tx, rx) = std::sync::mpsc::sync_channel::<Part>(1);
++        let (spares, available) = std::sync::mpsc::sync_channel(1);
++        let mut digest = tree.clone();
++        let worker = std::thread::Builder::new()
++            .stack_size(160 * 1024)
++            .spawn_scoped(scope, move || {
++                while let Ok((buf, skip, filled)) = rx.recv() {
++                    digest.update(&buf[skip..filled]);
++                    if spares.send(buf).is_err() {
++                        break;
++                    }
++                }
++                digest
++            });
++        let Ok(worker) = worker else {
++            return fallback(tree, read);
++        };
++        let error = || Problem::blocked("The source page worker ended before rechecking.");
++        let mut first = Some(vec![0u8; PAGE].into_boxed_slice());
++        let result = read(&mut |buffer, skip, take, filled| {
++            let mut spare = match first.take() {
++                Some(page) => page,
++                None => available.recv().map_err(|_| error())?,
++            };
++            spare[..filled - take].copy_from_slice(&buffer[take..filled]);
++            let full = std::mem::replace(buffer, spare);
++            tx.send((full, skip, filled)).map_err(|_| error())
++        });
++        drop(tx);
++        *tree = worker.join().map_err(|_| error())?;
++        result
++    })
++}
++
+ impl Scan<'_> {
+     fn mark(&mut self, kind: u8, path: &str, meta: &Metadata) {
+         self.tree.update([kind]);
+@@ -371,65 +433,68 @@ impl Scan<'_> {
+         self.files += 1;
+         self.tree.update(meta.len().to_le_bytes());
+         checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
+-            let mut offset = 0;
+-            let mut retained = 0;
+-            let mut line = 1;
+-            let mut screen = disclosure::Screen::default();
+-            for pattern in &mut self.patterns {
+-                pattern.next = 0;
+-            }
+-            if len == 0
+-                && !self.verify
+-                && let Some(window) = &mut self.output
+-            {
+-                window.collect(0, 1, 1, "", true)?;
+-            }
+-            while offset < len {
+-                self.clock.guard()?;
+-                let filled = PAGE.min(len - offset);
+-                let buf = &mut self.buffer[..filled];
+-                file.read_exact(&mut buf[retained..])
+-                    .map_err(|e| Problem::io("Cannot read source page", e))?;
+-                self.tree.update(&buf[retained..]);
+-                if self.verify {
+-                    offset += filled;
+-                    continue;
+-                }
+-                let last = offset + filled == len;
+-                let text = source_text(buf, last)?;
+-                let take = if last {
+-                    filled
+-                } else {
+-                    boundary(text, text.len() - LOOKAHEAD)
+-                };
+-                screen.page(text, take)?;
++            let parallel = !self.verify
++                && len >= 4 * 1024 * 1024
++                && std::thread::available_parallelism().is_ok_and(|n| n.get() > 1);
++            ordered_pages(&mut self.tree, parallel, |feed| {
++                let mut offset = 0;
++                let mut retained = 0;
++                let mut line = 1;
++                let mut screen = disclosure::Screen::default();
+                 for pattern in &mut self.patterns {
+-                    pattern.scan(path, offset, line, text, take);
++                    pattern.next = 0;
+                 }
+-                // Once all requested line locations are known, only
+-                // screening, hashing and any remaining match counts matter.
+-                let locate = if last {
+-                    matches!(&self.output, Some(Window::Exact(r)) if r.pending())
+-                } else {
+-                    self.output.as_ref().is_some_and(Window::needs_lines)
+-                        || self.patterns.iter().any(|p| p.hits.len() < HITS)
+-                };
+-                let through = if locate {
+-                    line + newlines(&text[..take])
+-                } else {
+-                    line
+-                };
+-                if let Some(window) = &mut self.output {
+-                    window.collect(offset, line, through, &text[..take], last)?;
++                if len == 0
++                    && !self.verify
++                    && let Some(window) = &mut self.output
++                {
++                    window.collect(0, 1, 1, "", true)?;
+                 }
+-                line = through;
+-                offset += take;
+-                retained = filled - take;
+-                if retained > 0 {
+-                    buf.copy_within(take.., 0);
++                while offset < len {
++                    self.clock.guard()?;
++                    let filled = PAGE.min(len - offset);
++                    let buf = &mut self.buffer[..filled];
++                    file.read_exact(&mut buf[retained..])
++                        .map_err(|e| Problem::io("Cannot read source page", e))?;
++                    if self.verify {
++                        feed(&mut self.buffer, 0, filled, filled)?;
++                        offset += filled;
++                        continue;
++                    }
++                    let last = offset + filled == len;
++                    let text = source_text(buf, last)?;
++                    let take = if last {
++                        filled
++                    } else {
++                        boundary(text, text.len() - LOOKAHEAD)
++                    };
++                    screen.page(text, take)?;
++                    for pattern in &mut self.patterns {
++                        pattern.scan(path, offset, line, text, take);
++                    }
++                    // Once all requested line locations are known, only
++                    // screening, hashing and any remaining match counts matter.
++                    let locate = if last {
++                        matches!(&self.output, Some(Window::Exact(r)) if r.pending())
++                    } else {
++                        self.output.as_ref().is_some_and(Window::needs_lines)
++                            || self.patterns.iter().any(|p| p.hits.len() < HITS)
++                    };
++                    let through = if locate {
++                        line + newlines(&text[..take])
++                    } else {
++                        line
++                    };
++                    if let Some(window) = &mut self.output {
++                        window.collect(offset, line, through, &text[..take], last)?;
++                    }
++                    line = through;
++                    offset += take;
++                    feed(&mut self.buffer, retained, take, filled)?;
++                    retained = filled - take;
+                 }
+-            }
+-            Ok(())
++                Ok(())
++            })
+         })
+     }
+
