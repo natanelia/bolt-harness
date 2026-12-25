@@ -133,8 +133,8 @@ def observe(args, lab):
         lab.require(list(work.iterdir()) == [work/lab.PATH] and (work/lab.PATH).read_text() == lab.SOURCE
                     and lab.sha(exe) == identity and (args.fixture or lab.sha(args.gguf) == args.sha256),
                     "Controller, input or model changed")
-    return dict(schema="bolt.peer-stop/1", binary=identity, model=sample, fixture=args.fixture,
-                count=args.count,
+    return dict(schema="bolt.peer-stop/2", binary=identity, model=sample, fixture=args.fixture,
+                count=args.count, batch_tokens=None if args.fixture else args.batch_tokens,
                 source=lab.fixture_id(), peer=lab.sha(lab.PEER), driver=lab.sha(HERE),
                 harness=lab.sha(Path(lab.__file__)), memory_mib=memory, threads=args.threads,
                 startup_us=launch, peer_kib=model_rss, samples=samples)
@@ -143,7 +143,8 @@ def observe(args, lab):
 def audit(result):
     import bench_peer as lab
     import re
-    lab.require(result["schema"] == "bolt.peer-stop/1" and result["source"] == lab.fixture_id()
+    lab.batch_size(result, "bolt.peer-stop")
+    lab.require(result["source"] == lab.fixture_id()
                 and 1 <= result["threads"] <= 16 and 128 <= result["memory_mib"] <= 32768
                 and 1 <= len(result["samples"]) == result["count"] <= 20
                 and result["fixture"] is (result["model"] == lab.FIXTURE) and result["startup_us"] > 0
@@ -164,6 +165,7 @@ def main():
     parser.add_argument("--python", type=Path, default=Path(sys.executable))
     parser.add_argument("--count", type=int, default=3)
     parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--batch-tokens", type=int, default=512)
     parser.add_argument("--memory-mib", type=int, default=4096)
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--audit", type=Path)
@@ -178,6 +180,8 @@ def main():
         return
     if not args.out or not args.binary:
         parser.error("Capture requires --binary and --out")
+    if not 1 <= args.batch_tokens <= 512 or (args.fixture and args.batch_tokens != 512):
+        parser.error("Use 1–512 batch tokens for a GGUF and the default for fixtures")
     if (not 1 <= args.count <= 20 or not 1 <= args.threads <= 16 or not 128 <= args.memory_mib <= 32768
             or (args.gguf and not args.sha256)):
         parser.error("Check the count, thread limit, memory or expected model digest")

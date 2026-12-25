@@ -25,7 +25,8 @@ from search_fixtures import record
 
 ROOT = Path(__file__).resolve().parents[1]
 PEER = ROOT / "integrations/local/peer.py"
-SCHEMA = "bolt.peer-trial/1"
+SCHEMA = "bolt.peer-trial/2"
+ORIGINAL_PEER = "9c7986eeb3258b377606f0a042de47b8e405503cc3021788c91e2e6b5c6cbd39"
 FIXTURE = hashlib.sha256(b"bolt.local/1 deterministic fixture").hexdigest()
 TASKS = ("ask", "fix")
 MODES = ("fresh", "focus")
@@ -76,7 +77,7 @@ def session(args, root, env, *, service=(PEER,)):
     model = ["--fixture"] if args.fixture else ["--gguf", args.gguf.absolute()]
     memory = 128 if args.fixture else args.memory_mib
     commands = [args.python.absolute(), "-I", *service, root/"server", "--threads", str(args.threads),
-                "--memory-mib", str(memory), *model]
+                "--memory-mib", str(memory), "--batch-tokens", str(args.batch_tokens), *model]
     start = now()
     # Never expose peer diagnostics in the report. Native errors can include
     # prompt text. The driver records only the peer's liveness and protocol.
@@ -183,6 +184,7 @@ def capture(args):
             record(f, dict(schema=SCHEMA, binary=identity, model=args.sha256, runtime=runtime,
                            peer=sha(PEER), driver=sha(Path(__file__)), fixture=fixture_id(),
                            tasks=args.tasks, modes=args.modes, memory_mib=memory, threads=args.threads,
+                           batch_tokens=None if args.fixture else args.batch_tokens,
                            started_ns=start, startup_us=launch_us, peer_kib=peer_memory(proc.pid),
                            environment=environment()))
             print(f"Local peer ready in {launch_us/1e6:.3f} s", flush=True)
@@ -217,10 +219,24 @@ def display(row):
           u.get("input_tokens"), "input", u.get("output_tokens"), "output", flush=True)
 
 
+def batch_size(record, version):
+    synthetic = record["model"] == FIXTURE
+    if record["schema"] == version+"/1":
+        require("batch_tokens" not in record and record["peer"] == ORIGINAL_PEER,
+                "Unknown legacy inference batch")
+        return None if synthetic else 512
+    size = record["batch_tokens"]
+    require(record["schema"] == version+"/2" and
+            (size is None if synthetic else type(size) is int and 1 <= size <= 512),
+            "Invalid or missing inference batch")
+    return size
+
+
 def audit(path):
     with path.open() as f:
         h, *rows, end = map(json.loads, f)
-    require(h["schema"] == SCHEMA and h["fixture"] == fixture_id() and h["startup_us"] > 0
+    batch_size(h, "bolt.peer-trial")
+    require(h["fixture"] == fixture_id() and h["startup_us"] > 0
             and end["finished_ns"] > h["started_ns"] and h["runtime"] and h["model"]
             and (h["model"] == FIXTURE) == (h["runtime"] == "fixture"), "Different peer or exercise")
     require(all(re.fullmatch("[0-9a-f]{64}", h[k]) for k in ("model", "binary", "peer", "driver"))
@@ -304,6 +320,7 @@ def main():
     parser.add_argument("--tasks", nargs="+", choices=TASKS, default=list(TASKS))
     parser.add_argument("--modes", nargs="+", choices=MODES, default=list(MODES))
     parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--batch-tokens", type=int, default=512)
     parser.add_argument("--memory-mib", type=int, default=4096)
     args = parser.parse_args()
     if args.audit:
@@ -316,6 +333,8 @@ def main():
             parser.error("Supply --binary, --out and the expected --sha256 for a GGUF")
         if len(set(args.tasks)) != len(args.tasks) or len(set(args.modes)) != len(args.modes):
             parser.error("Choose each task and mode once")
+        if not 1 <= args.batch_tokens <= 512 or (args.fixture and args.batch_tokens != 512):
+            parser.error("Use 1–512 batch tokens for a GGUF and the default for fixtures")
         if not 1 <= args.threads <= 16 or not 128 <= args.memory_mib <= 32768:
             parser.error("Use 1–16 CPU threads and a 128–32768 MiB memory allowance")
         capture(args)

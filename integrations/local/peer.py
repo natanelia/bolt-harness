@@ -95,13 +95,14 @@ def checked_runtime(runtime):
     return LocalModel
 
 
-def llama_backend(path, threads):
+def llama_backend(path, threads, batch_tokens=512):
     from llama_cpp import Llama
 
     with path.open("rb") as file:
         identity = hashlib.file_digest(file, "sha256").hexdigest()
     model = checked_runtime(Llama)(
-        model_path=str(path), n_ctx=16384, n_threads=threads, n_threads_batch=threads,
+        model_path=str(path), n_ctx=16384, n_batch=batch_tokens, n_ubatch=batch_tokens,
+        n_threads=threads, n_threads_batch=threads,
         n_gpu_layers=0, use_mmap=True, verbose=False)
 
     def decide(request, checkpoint=None):
@@ -189,6 +190,9 @@ def main():
     parser.add_argument("directory", type=Path, help="New, private location outside the checkout")
     parser.add_argument("--memory-mib", type=int, required=True)
     parser.add_argument("--threads", type=int, default=1)
+    parser.add_argument("--batch-tokens", type=int, default=512,
+                        help="Max prompt tokens per native evaluation (1–512, default 512). "
+                             "Smaller batches check cancellation more often.")
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--fixture", action="store_true")
     model.add_argument("--gguf", type=Path)
@@ -198,6 +202,10 @@ def main():
         parser.error("Set a private, random BOLT_LOCAL_SECRET for both peers.")
     if not 16 <= args.memory_mib <= 1048000 or not 1 <= args.threads <= 16:
         parser.error("Invalid memory or CPU allowance")
+    if not 1 <= args.batch_tokens <= 512:
+        parser.error("Use a prompt batch size of 1–512 tokens.")
+    if args.fixture and args.batch_tokens != 512:
+        parser.error("Prompt batch controls require --gguf.")
     if sys.platform.startswith("linux"):
         cap = args.memory_mib * 1048576
         resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
@@ -208,7 +216,7 @@ def main():
         # runtime. Thread requests do not constitute an OS resource limit.
         os.environ["OPENBLAS_NUM_THREADS"] = "1"
         os.environ["OMP_NUM_THREADS"] = str(args.threads)
-        identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads)
+        identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads, args.batch_tokens)
     served = bytes.fromhex(raw)
     del raw
     serve(args.directory, args.memory_mib, identity, decide, served)

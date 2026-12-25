@@ -13,14 +13,14 @@ from check_local import peer
 
 
 class ModelPeer(unittest.TestCase):
-    def backend(self, threads):
+    def backend(self, threads, batch_tokens=512):
         runtime = MagicMock()
 
         class Model:
             def __init__(self, **kwargs):
                 runtime(**kwargs)
                 runtime.instance = self
-                self.n_batch = 3
+                self.n_batch = kwargs["n_batch"]
                 self.reset = runtime.return_value.reset
                 self.create_chat_completion = runtime.return_value.create_chat_completion
 
@@ -31,9 +31,10 @@ class ModelPeer(unittest.TestCase):
             source = Path(tmp) / "fake.gguf"
             source.write_bytes(b"synthetic weights")
             with patch.dict(sys.modules, llama_cpp=types.SimpleNamespace(Llama=Model)):
-                digest, decide = peer.llama_backend(source, threads)
+                digest, decide = peer.llama_backend(source, threads, batch_tokens)
             self.assertEqual(digest, hashlib.sha256(source.read_bytes()).hexdigest())
             runtime.assert_called_once_with(model_path=str(source), n_ctx=16384, n_threads=threads,
+                                            n_batch=batch_tokens, n_ubatch=batch_tokens,
                                             n_threads_batch=threads, n_gpu_layers=0, use_mmap=True, verbose=False)
         return runtime.instance, decide
 
@@ -41,6 +42,19 @@ class ModelPeer(unittest.TestCase):
     def result(content, finish="stop"):
         return dict(usage=dict(prompt_tokens=87, completion_tokens=19),
                     choices=[dict(finish_reason=finish, message=dict(content=content))])
+
+    def test_checkpoint_cadence_preserves_prompt_tokens(self):
+        for batch in (1, 16, 64, 512):
+            model, _ = self.backend(2, batch)
+            with self.subTest(batch=batch):
+                tokens = list(range(1061))
+                seen, checkpoints = [], []
+                model.checkpoint = lambda: checkpoints.append(len(seen))
+                with patch.object(type(model).__bases__[0], "eval",
+                                  lambda _self, piece: seen.extend(piece)):
+                    model.eval(tokens)
+                self.assertEqual(tokens, seen)
+                self.assertEqual(checkpoints, list(range(0, len(tokens), batch)) + [len(tokens)])
 
     def test_both_compute_phases_obey_the_same_request(self):
         for threads in (1, 2, 16):
@@ -57,7 +71,7 @@ class ModelPeer(unittest.TestCase):
             self.assertEqual(model.reset.call_count, 2)
 
     def test_abandon_prompt_at_a_batch_boundary_and_release_the_connection(self):
-        model, decide = self.backend(2)
+        model, decide = self.backend(2, batch_tokens=3)
         req = dict(prompt="sample", response_schema={}, max_tokens=32)
         seen = []
         failed = False

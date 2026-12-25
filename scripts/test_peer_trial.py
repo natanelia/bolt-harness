@@ -83,6 +83,22 @@ class TrialAudit(unittest.TestCase):
         self.assertEqual(sum(r["usage"]["input_tokens"] for r in rows), 3830)
         self.assertEqual(sum(r["usage"]["output_tokens"] for r in rows), 149)
 
+    def test_legacy_batch_inferred_only_for_the_recorded_peer(self):
+        stop_trial = json.loads((ROOT/"stop-512.json").read_bytes())
+        self.assertEqual(lab.batch_size(stop_trial, "bolt.peer-stop"), 512)
+        with self.assertRaises(ValueError):
+            stop.audit(dict(stop_trial, peer="a"*64))
+        with self.assertRaises(ValueError):
+            stop.audit(dict(stop_trial, batch_tokens=64))
+        current = dict(stop_trial, schema="bolt.peer-stop/2", batch_tokens=64)
+        stop.audit(current)
+        for size in (0, 513, None, True, 1.5):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                stop.audit(dict(current, batch_tokens=size))
+        fixture = json.loads((ROOT/"fixture-stop.json").read_bytes())
+        with self.assertRaises(ValueError):
+            stop.audit(dict(fixture, schema="bolt.peer-stop/2", batch_tokens=32))
+
     def test_stop_requires_both_sides_and_a_fresh_handshake(self):
         result = json.loads((ROOT/"fixture-stop.json").read_bytes())
         stop.audit(result)
