@@ -17,6 +17,26 @@ Check for a `CARGO_INCREMENTAL=0` environment override or a wrapper that recreat
 
 Use a release build for performance measurements and distribution. Optimization level 3, ThinLTO and one code generation unit per crate can add substantial compilation time. A quick build is unsuitable for judging agent throughput or validating release artifacts.
 
+### Integration tests
+
+Use the suite name followed by an optional module filter. Editing the shared helpers now recompiles four executables. A narrow edit recompiles its one owning suite. Cargo still discovers independent targets under `tests/`. For a new module in a suite, add `mod name;` in its `main.rs`.
+
+```sh
+cargo test --locked --offline --profile quick --test actions agent_cli::
+cargo test --locked --offline --profile quick --test checks acceptance::
+cargo test --locked --offline --profile quick --test protocols bedrock::
+cargo test --locked --offline --profile quick --test source scan::
+```
+
+| Suite | Module filters |
+| --- | --- |
+| `actions` | `agent_cli`, `continuation`, `follow`, `guidance`, `handles`, `learn`, `timing` |
+| `checks` | `acceptance`, `obligations`, `presence`, `recipe`, `recovery`, `regrade`, `removal`, `retention`, `undo`, `verify_export`, `volatile`, `witness` |
+| `protocols` | `bedrock`, `codex`, `doctor`, `mcp`, `policy`, `session` |
+| `source` | `globs`, `impact`, `pool`, `ranges`, `scan`, `workspace` |
+
+The former `--test acceptance` selector becomes `--test checks acceptance::`, for example. Use `cargo test --locked --offline` for the full default test inventory. The [measurement](../evidence/development/build/README.md#four-integration-suites) records the speed and storage tradeoffs of this change.
+
 ### When builds are slow
 
 - For type errors use [Cargo check](https://doc.rust-lang.org/cargo/commands/cargo-check.html). It skips final code generation for the checked target. Build scripts and procedural macros still need executable code. Some errors appear only when building or linking.

@@ -83,7 +83,7 @@ Revisions share immutable file bodies. A batch validates the replacements and co
 
 A successful local text observation can share a durability barrier with the following journal entry. Every record is still written and chained in order. Failed observations, guest results, private revisions, intents, settlements and delivery keep their immediate sync. A crash can discard an observation that has yet to reach the barrier. A journal with a hole cannot authorize delivery or export.
 
-On Linux, [a separate syscall trace](../evidence/optimization/syncs/report.json) counted ten successful file syncs in alpha.3 and eight in the preview for the same failed edit and correction. Traced runs are excluded from speed measurements. See the [Flush model](../formal/Flush.tla) and [recovery tests](../tests/workspace.rs).
+On Linux, [a separate syscall trace](../evidence/optimization/syncs/report.json) counted ten successful file syncs in alpha.3 and eight in the preview for the same failed edit and correction. Traced runs are excluded from speed measurements. See the [Flush model](../formal/Flush.tla) and [recovery tests](../tests/source/workspace.rs).
 
 ### Checker identity and client history
 

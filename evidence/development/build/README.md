@@ -71,3 +71,26 @@ python3 -EsB scripts/bench_build.py --audit evidence/development/build/nightly.j
 RUSTUP_TOOLCHAIN=nightly-2026-12-25 python3 -EsB scripts/bench_build.py \
   --revision 09a452d --arms cranelift llvm --jobs 4 --edits 5 --out new-nightly.jsonl
 ```
+
+## Four integration suites
+
+[The second trial](families.jsonl) compared 31 executables with four independently compiled suites for actions, checks, protocols and source access. Both layouts used the same prebuilt controller binary as the first comparison. Building that controller and its dependencies took 135.38 s in this run, excluded from both columns. The complete 245-test inventory had to match across all 16 executions and the first trial. No individual test was removed.
+
+| Work after building the CLI | 31 executables | Four executables |
+| --- | ---: | ---: |
+| First integration compilation | 35.61 s | 12.74 s |
+| No change | 0.35 s | 0.35 s |
+| Edit one acceptance module, median of 3 | 1.01 s | 1.64 s |
+| Edit the shared helper, median of 3 | 9.44 s | 3.21 s |
+| Execute the entire suite, median of 8 | 29.50 s | 25.90 s |
+| Initial test executables, total | 55.82 MiB | 10.22 MiB |
+| Compile and execute all eight rounds | 305.20 s | 244.24 s |
+
+**Use the four suites.** They saved 61 seconds in this mix and retained most of the narrow-edit advantage of the original layout. Each helper edit saved about six seconds at the medians, enough to offset roughly ten extra narrow recompiles of this size. Individual modules can still be run separately using [a suite and filter](../../../docs/BUILD.md#integration-tests). A developer changing only one test module can experience the slowdown without seeing any of the helper saving.
+
+For this trial use the earlier method with `--families`. The different first-build times of the unchanged control in the two trials illustrate machine variation. Compare within one trial. No claim follows about a production build or a user project.
+
+```sh
+python3 -EsB scripts/bench_suites.py --audit evidence/development/build/families.jsonl
+python3 -EsB scripts/bench_suites.py --revision 09a452d --families --edits 3 --out new-families.jsonl
+```

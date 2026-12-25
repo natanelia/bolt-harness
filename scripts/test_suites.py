@@ -35,6 +35,22 @@ class IntegrationLayout(unittest.TestCase):
             with self.subTest(modules=invalid), self.assertRaises(ValueError):
                 lab.grouping(invalid, "families")
 
+    def test_new_suites_cover_every_module_and_preserve_the_baseline(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            original, prior = lab.audit(AREA/"layout.jsonl")
+            measured, observations = lab.audit(AREA/"families.jsonl")
+        self.assertEqual(measured["binary"], original["binary"])
+        self.assertEqual(measured["targets"], original["targets"])
+        self.assertEqual(observations[0]["passed"], prior[0]["passed"])
+        self.assertEqual(measured["layout"], "families")
+        self.assertEqual(len(observations), 16)
+        root = Path(__file__).resolve().parents[1]/"tests"
+        for name, modules in measured["modules"].items():
+            folder = root/name
+            current = sorted(p.stem for p in folder.glob("*.rs") if p.name != "main.rs")
+            self.assertTrue(set(modules) <= set(current))
+            self.assertEqual((folder/"main.rs").read_bytes(), lab.suite_root(current))
+
     def test_layouts_rebuild_the_expected_targets_and_run_each_case(self):
         with contextlib.redirect_stdout(io.StringIO()):
             h, rows = lab.audit(AREA/"layout.jsonl")
