@@ -1,0 +1,234 @@
+{
+  "tla-ts": {
+    "models": {
+      "SearchPick": {
+        "config": "238cecf68ceac1db452dc41ba889c29cc42362bce1c39a3212ccf7e677b8e61f",
+        "counterexamples": {
+          "chosen": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "dispatch": {
+            "steps": 4,
+            "violated": "Local"
+          },
+          "extra": {
+            "steps": 2,
+            "violated": "Minimal"
+          },
+          "membership": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "omission": {
+            "steps": 2,
+            "violated": "Complete"
+          },
+          "other": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "partial": {
+            "steps": 4,
+            "violated": "Unchanged"
+          },
+          "policy": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "private": {
+            "steps": 2,
+            "violated": "Complete"
+          },
+          "reorder": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "repeat": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "reuse": {
+            "steps": 3,
+            "violated": "Consumed"
+          },
+          "root": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "skip": {
+            "steps": 4,
+            "violated": "Narrow"
+          },
+          "stale": {
+            "steps": 4,
+            "violated": "Unchanged"
+          },
+          "truncate": {
+            "steps": 2,
+            "violated": "Complete"
+          }
+        },
+        "depth": 4,
+        "generated": 197,
+        "model": "d3c28defc14d5d2840c8571156857e79284ec1a2ad996386d8cb8b134a351c6e",
+        "states": 105,
+        "witnesses": {
+          "Addition": {
+            "steps": 3,
+            "violated": "UnreachableAddition"
+          },
+          "Cancelled": {
+            "steps": 4,
+            "violated": "UnreachableCancelled"
+          },
+          "Edited": {
+            "steps": 3,
+            "violated": "UnreachableEdited"
+          },
+          "Excess": {
+            "steps": 3,
+            "violated": "UnreachableExcess"
+          },
+          "Excluded": {
+            "steps": 4,
+            "violated": "UnreachableExcluded"
+          },
+          "NoLeak": {
+            "steps": 3,
+            "violated": "UnreachableNoLeak"
+          },
+          "Ordered": {
+            "steps": 4,
+            "violated": "UnreachableOrdered"
+          },
+          "Repeated": {
+            "steps": 4,
+            "violated": "UnreachableRepeated"
+          },
+          "Truncated": {
+            "steps": 3,
+            "violated": "UnreachableTruncated"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "SearchPick": {
+        "config": "238cecf68ceac1db452dc41ba889c29cc42362bce1c39a3212ccf7e677b8e61f",
+        "counterexamples": {
+          "chosen": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "dispatch": {
+            "steps": 4,
+            "violated": "Local"
+          },
+          "extra": {
+            "steps": 2,
+            "violated": "Minimal"
+          },
+          "membership": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "omission": {
+            "steps": 2,
+            "violated": "Complete"
+          },
+          "other": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "partial": {
+            "steps": 4,
+            "violated": "Unchanged"
+          },
+          "policy": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "private": {
+            "steps": 2,
+            "violated": "Complete"
+          },
+          "reorder": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "repeat": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "reuse": {
+            "steps": 3,
+            "violated": "Consumed"
+          },
+          "root": {
+            "steps": 3,
+            "violated": "Rechecked"
+          },
+          "skip": {
+            "steps": 4,
+            "violated": "Narrow"
+          },
+          "stale": {
+            "steps": 4,
+            "violated": "Unchanged"
+          },
+          "truncate": {
+            "steps": 2,
+            "violated": "Complete"
+          }
+        },
+        "depth": 4,
+        "generated": 197,
+        "model": "d3c28defc14d5d2840c8571156857e79284ec1a2ad996386d8cb8b134a351c6e",
+        "states": 105,
+        "witnesses": {
+          "Addition": {
+            "steps": 3,
+            "violated": "UnreachableAddition"
+          },
+          "Cancelled": {
+            "steps": 4,
+            "violated": "UnreachableCancelled"
+          },
+          "Edited": {
+            "steps": 3,
+            "violated": "UnreachableEdited"
+          },
+          "Excess": {
+            "steps": 3,
+            "violated": "UnreachableExcess"
+          },
+          "Excluded": {
+            "steps": 4,
+            "violated": "UnreachableExcluded"
+          },
+          "NoLeak": {
+            "steps": 3,
+            "violated": "UnreachableNoLeak"
+          },
+          "Ordered": {
+            "steps": 4,
+            "violated": "UnreachableOrdered"
+          },
+          "Repeated": {
+            "steps": 4,
+            "violated": "UnreachableRepeated"
+          },
+          "Truncated": {
+            "steps": 3,
+            "violated": "UnreachableTruncated"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

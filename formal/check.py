@@ -32,12 +32,31 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
             "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10),
             "ReviewNote": (352, 190, 7),
+            "SearchPick": (197, 105, 4),
             "PickGroup": (327, 179, 5),
             "SelectFile": (247, 133, 5), "WitnessChoice": (124, 68, 6)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "SearchPick": {
+        "omission": (r'eligible == outcome \in {"two","same"}',r'eligible == outcome \in {"two","same","miss"}',"Complete"),
+        "truncate": (r'eligible == outcome \in {"two","same"}',r'eligible == outcome \in {"two","same","truncated"}',"Complete"),
+        "private": (r'eligible == outcome \in {"two","same"}',r'eligible == outcome \in {"two","same","private"}',"Complete"),
+        "extra": ('IF eligible THEN distinct ELSE <<>>','IF eligible THEN distinct ELSE <<"B">>',"Minimal"),
+        "reorder": ('ELSE <<"B","A">>\n       IN','ELSE <<"A","B">>\n       IN',"Ordered"),
+        "repeat": ('IF outcome = "same" THEN <<"B">>','IF outcome = "same" THEN <<"B","B">>',"Ordered"),
+        "reuse": ('!.pending = FALSE','!.pending = s.pending',"Consumed"),
+        "policy": (r'same == event \in {"stable","filteredOut"}',r'same == event \in {"stable","filteredOut","policy"}',"Rechecked"),
+        "membership": (r'same == event \in {"stable","filteredOut"}',r'same == event \in {"stable","filteredOut","membership"}',"Rechecked"),
+        "other": (r'same == event \in {"stable","filteredOut"}',r'same == event \in {"stable","filteredOut","otherFile"}',"Rechecked"),
+        "chosen": (r'same == event \in {"stable","filteredOut"}',r'same == event \in {"stable","filteredOut","selectedBytes"}',"Rechecked"),
+        "root": (r'same == event \in {"stable","filteredOut"}',r'same == event \in {"stable","filteredOut","root"}',"Rechecked"),
+        "stale": ('kept == shown = "full"',r'kept == shown \in {"full","changedSelected"}',"Unchanged"),
+        "partial": ('kept == shown = "full"',r'kept == shown \in {"full","partial"}',"Unchanged"),
+        "skip": ('!.focus = IF kept THEN s.stored','!.focus = IF kept THEN <<"B">>',"Narrow"),
+        "dispatch": ('!.sent = FALSE','!.sent = kept',"Local"),
+    },
     "ReviewNote": {
         "foreign": ('ready == basis = "current"',r'ready == basis \in {"current","foreign"}',"Current"),
         "effect": ('ready == basis = "current"',r'ready == basis \in {"current","effect"}',"Current"),
@@ -491,6 +510,17 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "SearchPick": {
+        "Ordered": r's.focus = <<"B","A">>',
+        "Repeated": r's.result = "same" /\ s.focus = <<"B">>',
+        "Excluded": r's.update = "filteredOut" /\ s.focus # <<>>',
+        "NoLeak": r's.result = "private" /\ s.pc = "done" /\ s.focus = <<>>',
+        "Excess": r's.result = "excess" /\ s.pc = "done" /\ s.focus = <<>>',
+        "Truncated": r's.result = "truncated" /\ s.pc = "done" /\ s.focus = <<>>',
+        "Addition": r's.update = "membership" /\ s.result = "two" /\ s.preview = "none"',
+        "Edited": r's.update = "selectedBytes" /\ s.result = "two" /\ s.preview = "none"',
+        "Cancelled": r's.preview = "partial" /\ s.focus = <<>>',
+    },
     "ReviewNote": {
         "Accept": r'v.announced /\ v.note = "accept" /\ v.verdict = "verified"',
         "Reject": r'v.announced /\ v.note = "reject" /\ v.verdict = "failed"',
