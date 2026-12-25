@@ -124,6 +124,14 @@ fn scope_and_budget_controls_apply_to_large_read_mode_too() {
         .expect("blocked", 2);
     repo.run(&["search", "--context", "src", "--timeout", "0", "x"], &[])
         .expect("exhausted", 3);
+    for command in [
+        &["search", "--context", "src", "label"][..],
+        &["read", "src/view.ts"],
+        &["files", "--context", "src"],
+    ] {
+        repo.run(&[command, &["--memory-mib", "31"]].concat(), &[])
+            .expect("exhausted", 3);
+    }
     repo.run(&["search", "--read", "src/view.ts", "x", "x"], &[])
         .expect("blocked", 2);
     repo.write("src/nested/.git/HEAD", "nothing");
