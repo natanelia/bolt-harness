@@ -11,7 +11,7 @@ import zipfile
 
 from index_ir import index
 from package import TARGETS, check_smoke, inspect_native, platform_dir, require, sha, stream_digest
-from package_ir import check_manifest
+from package_ir import CORE_MANIFEST, check_manifest, local_indexes
 from verify_ir import verify
 
 
@@ -79,12 +79,20 @@ def check_index(path,table,count):
             require(stream.read(min(4,int(length))).rstrip().endswith(b"}"),"Wrong definition end")
 
 
-def target(platform,work,ir,header,row,raw,binary):
+def check_tables(ir, platform, modules, with_core):
+    tables = local_indexes(modules, with_core)
+    actual = {n for n in ir.namelist() if n.startswith(platform+"/") and n.endswith(".tsv")}
+    require(actual == {platform+"/"+f for f in tables.values()}, "Mismatched index inventory")
+    return tables
+
+
+def target(platform,work,ir,header,row,raw,binary,with_core):
     require(sha(binary)==row["sha256"] and len(binary)==row["bytes"] and
             all(row[k]==v for k,v in inspect_native(platform,binary).items()),"Native executable differs from build")
     modules = check_manifest(header,row,raw)
     actual = {n for n in ir.namelist() if n.startswith(platform+"/") and n.endswith(".ll")}
     require(actual=={platform+"/"+k for k in modules},"Mismatched module inventory")
+    tables = check_tables(ir, platform, modules, with_core)
     for key,expected in modules.items():
         name = platform+"/"+key
         require(ir.getinfo(name).file_size==expected["bytes"],"Wrong module size")
@@ -94,9 +102,10 @@ def target(platform,work,ir,header,row,raw,binary):
         result = verify(work,dependency=key!="bh.ll")
         require(all(expected[k]==v for k,v in result.items() if k!="file"),
                 "LLVM verifier or digest differs from the capture")
-        if key=="bh.ll":
-            check_index(work,ir.read(platform+"/functions.tsv"),expected["definitions"])
-    return dict(modules=len(modules),indexed=modules["bh.ll"]["definitions"],
+        if key in tables:
+            check_index(work, ir.read(platform+"/"+tables[key]), expected["definitions"])
+    counts = {key: modules[key]["definitions"] for key in tables}
+    return dict(modules=len(modules), indexed=sum(counts.values()), indexes=counts,
                 provider_markers=check_provider(platform,binary),
                 binary_sha256=row["sha256"],primary_sha256=modules["bh.ll"]["sha256"],
                 verified=True,ir_bytes=sum(r["bytes"] for r in modules.values()))
@@ -125,6 +134,7 @@ def readback(archive,modules):
         require(header["revision"]==build["build_revision"] and header["checkpoint"] is build["checkpoint"]
                 and [r["label"] for r in rows]==list(TARGETS),"Different revision, profile or platform set")
         binaries = executables(cli,prefix,build)
+        with_core = prefix+CORE_MANIFEST in cli.namelist()
         scripts = {"scripts/smoke.sh": cli.read(prefix+"scripts/smoke.sh")}
         for row in rows:
             label = row["label"]
@@ -134,7 +144,7 @@ def readback(archive,modules):
                             build["checkpoint"], label, sha(binaries[label]))
             raw = ir.read(label+"/IR.json")
             require(cli.read(evidence+"ir/"+label+".json")==raw,"Different module records")
-            r = outputs[label] = target(label,Path(tmp)/"module.ll",ir,header,row,raw,binaries[label])
+            r = outputs[label] = target(label,Path(tmp)/"module.ll",ir,header,row,raw,binaries[label],with_core)
             print(label,r["modules"],"modules and",r["indexed"],"definitions verified",flush=True)
     return dict(schema="bolt.llvm.readback/1",build=build["build_revision"],source=build["source_revision"],
                 ir_zip_sha256=sums[modules],cli_zip_sha256=sums[archive],verifier="LLVMVerifyModule",

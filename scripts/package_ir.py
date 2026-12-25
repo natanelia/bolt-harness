@@ -44,6 +44,23 @@ def check_manifest(header, row, raw):
     return paths
 
 
+CORE_MANIFEST = "crates/bolt-core/Cargo.toml"
+
+
+def local_indexes(modules, with_core):
+    """Map first-party modules to their independent, module-relative function indexes."""
+    tables = {"bh.ll": "functions.tsv"}
+    core = [name for name in modules if name.startswith("modules/bh.bolt_core-")]
+    require(len(core) == int(with_core), "Expected one module per Bolt crate")
+    if core:
+        path, = core
+        require(re.fullmatch(r"modules/bh\.bolt_core-[0-9a-f]+\.bolt_core\.[0-9a-f]+-cgu\.0\.rcgu\.o\.rcgu\.ll",
+                             path) and modules[path]["definitions"] > 0,
+                "Missing definitions or unexpected module name for bolt-core")
+        tables[path] = "core-functions.tsv"
+    return tables
+
+
 def gather(captures):
     header, builds, inputs = None, {}, None
     for root in captures:
@@ -83,11 +100,14 @@ def collect(captures, zig, out):
     trace = b"".join((json.dumps(row,sort_keys=True)+"\n").encode() for row in lines)
     (out/"builds.jsonl").write_bytes(trace)
     extra["builds.jsonl"] = trace
+    with_core = (out/"src"/CORE_MANIFEST).is_file()
+    core_help = ("core-functions.tsv addresses the separate modules/bh.bolt_core-*.ll module.\n"
+                 if with_core else "")
     extra["README.txt"] = (
         "Bolt harness release LLVM IR\n\n"
         "Open <platform>/bh.ll for the optimized Rust controller.\n"
         "functions.tsv lists the inclusive line numbers and zero-based byte ranges within bh.ll.\n"
-        "The modules/ directory contains the remaining ThinLTO outputs.\n"
+        f"{core_help}The modules/ directory contains the remaining ThinLTO outputs.\n"
         "Each IR.json lists file digests, verifier, target, counts and native binary digest.\n"
         "builds.jsonl includes the digest of each original per-target capture ZIP.\n"
         "The files here are decompressed and repacked under the platform directory.\n"
@@ -117,10 +137,12 @@ def collect(captures, zig, out):
                     with src.open(name) as reader,bundle.open(zip_entry(dest),"w") as writer:
                         shutil.copyfileobj(reader,writer,1024*1024)
                     digests[dest] = m["sha256"]
-                with src.open("bh.ll") as controller:
-                    table = index(controller,modules["bh.ll"]["definitions"])
-                bundle.writestr(zip_entry(label+"/functions.tsv"),table)
-                digests[label+"/functions.tsv"] = sha(table)
+                for module, filename in local_indexes(modules, with_core).items():
+                    with src.open(module) as stream:
+                        table = index(stream, modules[module]["definitions"])
+                    dest = label+"/"+filename
+                    bundle.writestr(zip_entry(dest), table)
+                    digests[dest] = sha(table)
                 bundle.writestr(zip_entry(label+"/IR.json"),raw)
                 digests[label+"/IR.json"] = sha(raw)
                 print(label,len(modules),"modules",row["llvm_ir"]["definitions"],"controller definitions",flush=True)

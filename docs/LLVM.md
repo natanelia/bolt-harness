@@ -20,7 +20,16 @@ Each architecture has its own `bh.ll` and dependency modules. The byte counts be
 
 Open `linux-x86_64/bh.ll` in the IR bundle, or decompress the separate `.ll.gz` download. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
 
-Use the current index to extract `Workspace::search` from the Linux build. Line numbers change with the compiler and source revision.
+Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The older alpha.6 package has one index per platform.
+
+```sh
+cd linux-x86_64
+grep -F 'bolt_core::' functions.tsv core-functions.tsv
+```
+
+The release reader derives the expected set of indexes from the packaged source, checks the module inventory, reruns LLVM verification and rebuilds each index from its module. It checks the actual bytes at the recorded ranges too. An empty or missing core module blocks packaging when the manifest includes `bolt-core`.
+
+Use the controller index to extract `Workspace::search` from the Linux build. Line numbers change with the compiler and source revision.
 
 ```sh
 cd linux-x86_64
