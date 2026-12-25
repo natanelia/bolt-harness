@@ -1,12 +1,13 @@
 """Check the release builder's frozen Git inputs without running a compiler."""
-from io import BytesIO
+from contextlib import redirect_stderr
+from io import BytesIO, StringIO
 import os
 from pathlib import Path
 import stat
 import tempfile
 import unittest
 
-from build_matrix import extract_objects
+from build_matrix import extract_objects, ir_workspace, parse_args
 
 OID = "a"*40
 
@@ -17,6 +18,52 @@ def entry(name, digest=OID, mode="100644", kind="blob"):
 
 def frame(data, oid=OID):
     return f"{oid} blob {len(data)}\n".encode()+data+b"\n"
+
+
+class CompilerDirectories(unittest.TestCase):
+    def test_private_host_cache_requires_explicit_ir_capture(self):
+        base = ["--out", "capture", "--target", "linux-x86_64"]
+        for argv in (base, [*base, "--llvm-ir"]):
+            self.assertFalse(parse_args(argv).share_host_tools)
+        self.assertTrue(parse_args([*base, "--share-host-tools", "--llvm-ir"]).share_host_tools)
+        with redirect_stderr(StringIO()) as error, self.assertRaises(SystemExit):
+            parse_args([*base, "--share-host-tools"])
+        self.assertIn("requires --llvm-ir", error.getvalue())
+
+    def test_share_only_host_tools_within_one_capture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp).resolve()
+            host = out/"shared"
+            host.mkdir()
+            for i, target in enumerate(("x86_64-unknown-linux-musl", "aarch64-apple-darwin",
+                                        "x86_64-unknown-linux-musl")):
+                with ir_workspace(out, host, target) as root:
+                    self.assertFalse((root/target).exists())
+                    if i:
+                        self.assertEqual((root/"release/tool").read_bytes(), b"compiler")
+                    else:
+                        (root/"release").mkdir()
+                        (root/"release/tool").write_bytes(b"compiler")
+                    (root/target/"release").mkdir(parents=True)
+                    (root/target/"release/bh.ll").write_bytes(b"generated")
+                self.assertFalse((root/target).exists())
+            with ir_workspace(out, None, target) as private:
+                self.assertFalse((private/"release/tool").exists())
+            self.assertFalse(private.exists())
+
+    def test_do_not_reuse_or_remove_unexpected_outputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp).resolve()
+            host = out/"shared"
+            target = "x86_64-unknown-linux-musl"
+            stale = host/target/"release/bh.ll"
+            stale.parent.mkdir(parents=True)
+            stale.write_bytes(b"earlier")
+            for cache, name in ((host, target), (out, target), (host, ".."), (host, "/")):
+                with self.subTest(cache=cache, name=name), self.assertRaises(ValueError):
+                    with ir_workspace(out, cache, name):
+                        self.fail("Unexpected compiler dispatch")
+                self.assertEqual(stale.read_bytes(), b"earlier")
 
 
 class FrozenInputs(unittest.TestCase):

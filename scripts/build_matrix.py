@@ -5,7 +5,7 @@ The working tree is never reset or cleaned. Each binary goes into a new capture
 directory. Use native toolchains for final OS validation and signing.
 """
 import argparse
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
@@ -61,7 +61,27 @@ def capture(revision, out):
     return source
 
 
-def main():
+@contextmanager
+def ir_workspace(out, shared, target):
+    """Share build scripts and proc macros only within this one trusted capture."""
+    require(target in TARGETS.values(), "Unknown target directory")
+    if shared is None:
+        with tempfile.TemporaryDirectory(prefix="bolt-llvm-", dir=out) as private:
+            yield Path(private)
+        return
+    # Cargo puts host tools under <root>/release and target outputs under
+    # <root>/<triple>/release when --target is explicit. Never reuse the
+    # latter, even when a requested target equals the native host.
+    root = Path(shared)
+    directory = root/target
+    require(root.parent == out and root.is_dir() and not root.is_symlink()
+            and not os.path.lexists(directory), "Expected a fresh private compiler target")
+    yield root
+    require(directory.is_dir() and not directory.is_symlink(), "Missing private target outputs")
+    shutil.rmtree(directory)
+
+
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", default="HEAD", help="Reviewed local Git revision")
     parser.add_argument("--out", required=True, type=Path, help="Fresh output folder")
@@ -69,7 +89,16 @@ def main():
     parser.add_argument("--checkpoint", action="store_true", help="Build the separately pinned checkpoint preview")
     parser.add_argument("--llvm-ir", action="store_true",
                         help="Emit and verify ThinLTO IR with the matching Linux rustc LLVM library")
-    args = parser.parse_args()
+    parser.add_argument("--share-host-tools", action="store_true",
+                        help="Keep Cargo host tools within this LLVM IR capture. Rebuild every target.")
+    args = parser.parse_args(argv)
+    if args.share_host_tools and not args.llvm_ir:
+        parser.error("--share-host-tools requires --llvm-ir")
+    return args
+
+
+def main():
+    args = parse_args()
     revision = command("git", "rev-parse", "--verify", "--end-of-options", args.revision+"^{commit}")
     out = args.out.absolute()
     out.mkdir(mode=0o700, exist_ok=False)
@@ -86,12 +115,17 @@ def main():
     elif args.llvm_ir:
         builds.sort(key=lambda item: item[0]!="linux-x86_64")
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", out/"target")).absolute()
-    with (out/"builds.jsonl").open("x", encoding="utf-8") as trace:
+    host = (tempfile.TemporaryDirectory(prefix="bolt-host-", dir=out)
+            if args.share_host_tools else nullcontext(None))
+    with host as shared, (out/"builds.jsonl").open("x", encoding="utf-8") as trace:
         def log(row):
             trace.write(json.dumps(row, sort_keys=True)+"\n")
             trace.flush()
         features = ["--features", "checkpoint"] if args.checkpoint else []
-        log(dict(schema="bolt.build/1", tools=tools, revision=revision, checkpoint=args.checkpoint))
+        header = dict(schema="bolt.build/1", tools=tools, revision=revision, checkpoint=args.checkpoint)
+        if args.share_host_tools:
+            header["host_tools"] = "private-per-capture"
+        log(header)
         for label, target in builds:
             name = "bh.exe" if "windows" in target else "bh"
             folder = target
@@ -110,7 +144,8 @@ def main():
                 # No stale modules from a previous build. Bound retained disk
                 # space to one compiler workspace plus the verified ZIP files.
                 from capture_ir import capture_ir
-                directory = tempfile.TemporaryDirectory(prefix="bolt-llvm-", dir=out)
+                env.pop("CARGO_BUILD_BUILD_DIR", None)
+                directory = ir_workspace(out, shared, target)
                 command_line = ["cargo-zigbuild", "rustc", "--bin", "bh", *common, "--", "--emit=llvm-ir"]
             with directory as work:
                 env["CARGO_TARGET_DIR"] = str(work)
