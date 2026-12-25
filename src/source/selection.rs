@@ -180,16 +180,17 @@ struct Walk {
 
 pub(super) fn omitted(name: &str) -> bool {
     name.starts_with('.')
-        || matches!(
-            name.to_ascii_lowercase().as_str(),
-            "node_modules"
-                | "vendor"
-                | "__pycache__"
-                | "target"
-                | "secrets"
-                | "credentials"
-                | "venv"
-        )
+        || [
+            "node_modules",
+            "vendor",
+            "__pycache__",
+            "target",
+            "secrets",
+            "credentials",
+            "venv",
+        ]
+        .iter()
+        .any(|reserved| name.eq_ignore_ascii_case(reserved))
 }
 
 pub(super) fn code(path: &str) -> bool {
@@ -340,6 +341,7 @@ impl Walk {
                 "Directory selection exceeds {folders} folders. Narrow the scope.",
             )));
         }
+        let filter = globs.directory(prefix);
         for item in dir
             .entries()
             .map_err(|e| Problem::io("Cannot list source directory", e))?
@@ -355,11 +357,6 @@ impl Walk {
                 .file_name()
                 .into_string()
                 .map_err(|_| Problem::blocked("An unsupported path requires narrower grants."))?;
-            let path = if prefix == "." {
-                name.clone()
-            } else {
-                format!("{prefix}/{name}")
-            };
             if omitted(&name) {
                 self.omitted += 1;
                 continue;
@@ -372,10 +369,19 @@ impl Walk {
                     "Directory contains links or special files. Name the intended regular files explicitly.",
                 ));
             }
+            if kind.is_file() && (!code(&name) || !filter.includes(&name)) {
+                self.omitted += 1;
+                continue;
+            }
+            let path = if prefix == "." {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
             if kind.is_dir() {
                 valid_path(&format!("{path}/file.py"))?;
                 self.visit(&below(dir, &name)?, &path, allow, globs, approved)?;
-            } else if code(&path) && globs.includes(&path) {
+            } else {
                 // Only the identical name from this live seal can reuse its
                 // path and disclosure checks. Still enumerate the whole tree,
                 // check entry types, and reconstruct the membership digest.
@@ -399,8 +405,6 @@ impl Walk {
                         "Directory selection exceeds 64 source files. Narrow the scope or add --glob.",
                     ));
                 }
-            } else {
-                self.omitted += 1;
             }
         }
         Ok(())
@@ -705,6 +709,29 @@ mod tests {
         assert!(a.add("create", "project/pricing.py").is_err());
         assert!(a.add("file", "project/store.test.ts").is_err());
         assert_eq!(a.summary().len(), 5);
+    }
+
+    #[test]
+    fn reserved_spellings_stay_excluded_before_name_matching() {
+        for source in [
+            "node_modules",
+            "vendor",
+            "__pycache__",
+            "target",
+            "secrets",
+            "credentials",
+            "venv",
+        ] {
+            let mut variant = source.as_bytes().to_vec();
+            for byte in 0..variant.len() {
+                variant[byte].make_ascii_uppercase();
+                let mixed = std::str::from_utf8(&variant).unwrap();
+                assert!(omitted(mixed));
+                assert!(!omitted(&format!("{mixed}.ts")));
+            }
+        }
+        assert!(omitted(".hidden.py"));
+        assert!(!omitted("model.py"));
     }
 
     #[test]

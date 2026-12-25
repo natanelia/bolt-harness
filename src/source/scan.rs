@@ -360,6 +360,7 @@ impl Scan<'_> {
             .map_err(|e| Problem::io("Cannot identify directory", e))?;
         self.mark(b'd', prefix, &meta);
         let mut children = Vec::new();
+        let filter = self.globs.directory(prefix);
         self.listing.read(dir, |name, kind| {
             self.entries += 1;
             if self.entries > MAX_ENTRIES {
@@ -370,20 +371,11 @@ impl Scan<'_> {
             if self.entries.is_multiple_of(128) {
                 self.clock.guard()?;
             }
-            if kind == Kind::Omitted || kind == Kind::File && !selection::code(name) {
+            if kind == Kind::Omitted
+                || kind == Kind::File && (!selection::code(name) || !filter.includes(name))
+            {
                 self.omitted += 1;
                 return Ok(());
-            }
-            if kind == Kind::File && !self.globs.is_empty() {
-                let include = if prefix == "." {
-                    self.globs.includes(name)
-                } else {
-                    self.globs.includes(&format!("{prefix}/{name}"))
-                };
-                if !include {
-                    self.omitted += 1;
-                    return Ok(());
-                }
             }
             // Allow for each String descriptor, allocation and Vec growth.
             remaining = remaining.checked_sub(96 + name.len()).ok_or_else(|| {

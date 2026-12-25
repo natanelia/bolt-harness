@@ -97,7 +97,10 @@ fn portable(dir: &Dir, mut visit: impl FnMut(&str, Kind) -> Result<()>) -> Resul
             let ty = item
                 .file_type()
                 .map_err(|e| Problem::io("Cannot inspect source type", e))?;
-            classify(ty.is_dir(), ty.is_file())?
+            classify(
+                !ty.is_symlink() && ty.is_dir(),
+                !ty.is_symlink() && ty.is_file(),
+            )?
         };
         visit(&name, kind)?;
     }
