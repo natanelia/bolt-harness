@@ -1,0 +1,421 @@
+diff --git a/build.rs b/build.rs
+index 4b1d14c..f232ad8 100644
+--- a/build.rs
++++ b/build.rs
+@@ -67,6 +67,7 @@ const INPUTS: &[&str] = &[
+     "src/source/listing.rs",
+     "src/source/scan.rs",
+     "src/source/scan/lines.rs",
++    "src/source/scan/parallel.rs",
+     "src/source/scan/paths.rs",
+     "src/source/scan/pins.rs",
+     "src/source/selection.rs",
+diff --git a/src/source/scan.rs b/src/source/scan.rs
+index cff8e5c..4e63e6b 100644
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -2,6 +2,7 @@
+ //! Each selected file is screened while being searched. A second, independent
+ //! walk reopens every input and compares content and membership before release.
+ mod lines;
++mod parallel;
+ mod paths;
+ mod pins;
+ use super::glob::Globs;
+@@ -389,6 +390,7 @@ struct Scan<'a> {
+     paths: Option<paths::Paths>,
+     buffer: Box<[u8]>,
+     listing: Listing,
++    readers: parallel::Readers,
+     sealed: Option<(&'a Scope, &'a Original)>,
+     verify: bool,
+     tree: Sha256,
+@@ -570,26 +572,38 @@ impl Scan<'_> {
+             ));
+         }
+         children.sort_unstable();
++        if self.parallel_files(dir, prefix, &children)? {
++            return Ok(());
++        }
+         for (name, is_dir) in children {
+-            let path = if prefix == "." {
+-                name.clone()
+-            } else {
+-                format!("{prefix}/{name}")
+-            };
+             if is_dir {
++                let path = if prefix == "." {
++                    name.clone()
++                } else {
++                    format!("{prefix}/{name}")
++                };
+                 valid_path(&format!("{path}/file.py"))?;
+                 self.directory(&below(dir, &name)?, &path, remaining)?;
+             } else {
+-                valid_path(&path)?;
+-                if !self.verify {
+-                    safe_text(&path)?;
+-                }
+-                self.file(dir, &name, &path)?;
++                self.named_file(dir, prefix, &name)?;
+             }
+         }
+         Ok(())
+     }
+ 
++    fn named_file(&mut self, dir: &Dir, prefix: &str, name: &str) -> Result<()> {
++        let path = if prefix == "." {
++            name.to_owned()
++        } else {
++            format!("{prefix}/{name}")
++        };
++        valid_path(&path)?;
++        if !self.verify {
++            safe_text(&path)?;
++        }
++        self.file(dir, name, &path)
++    }
++
+     fn pass(&mut self, base: &Path, selected: &str, folder: bool) -> Result<String> {
+         self.files = 0;
+         self.entries = 0;
+@@ -790,6 +804,7 @@ fn scanner<'a>(
+         globs: Globs::default(),
+         buffer: Box::default(),
+         listing: Listing::default(),
++        readers: parallel::Readers::default(),
+         output,
+         paths: None,
+         sealed: None,
+diff --git a/src/source/scan/parallel.rs b/src/source/scan/parallel.rs
+new file mode 100644
+index 0000000..bd4ccf1
+--- /dev/null
++++ b/src/source/scan/parallel.rs
+@@ -0,0 +1,326 @@
++//! Read neighboring small files into bounded buffers, then fold them in
++//! exactly the same order as the serial walk. Each reader performs the
++//! complete handle and name checks. Only the controller can release data.
++use super::*;
++use std::{
++    sync::{
++        Arc,
++        mpsc::{Receiver, SyncSender, sync_channel},
++    },
++    thread::{self, JoinHandle},
++};
++
++const FILES: usize = 32;
++const RESERVED: u64 = (PAGE * 2) as u64;
++
++struct Block {
++    entries: Vec<(String, Option<Metadata>)>,
++    data: Box<[u8]>,
++    used: usize,
++}
++
++impl Block {
++    fn empty() -> Self {
++        Self {
++            entries: Vec::with_capacity(FILES),
++            data: vec![0; PAGE].into_boxed_slice(),
++            used: 0,
++        }
++    }
++
++    fn select(&mut self, prefix: &str, names: &[(String, bool)], verify: bool) -> Result<()> {
++        self.entries.clear();
++        self.used = 0;
++        for (name, _) in names {
++            let path = if prefix == "." {
++                name.clone()
++            } else {
++                format!("{prefix}/{name}")
++            };
++            valid_path(&path)?;
++            if !verify {
++                safe_text(&path)?;
++            }
++            self.entries.push((path, None));
++        }
++        Ok(())
++    }
++
++    fn read(&mut self, dir: &Dir, clock: &Clock) -> Result<()> {
++        for (path, observed) in &mut self.entries {
++            clock.guard()?;
++            let name = leaf(path);
++            let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
++            let bytes = meta.len() as usize;
++            if bytes > PAGE - self.used {
++                // A large member will be opened afresh on the streaming path.
++                // Do not pre-read it or keep the descriptor around.
++                continue;
++            }
++            checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
++                file.read_exact(&mut self.data[self.used..self.used + len])
++                    .map_err(|e| Problem::io("Cannot read source page", e))
++            })?;
++            self.used += bytes;
++            *observed = Some(meta);
++        }
++        Ok(())
++    }
++}
++
++fn leaf(path: &str) -> &str {
++    path.rsplit('/').next().unwrap()
++}
++
++struct Worker {
++    input: Option<SyncSender<(Arc<Dir>, Block)>>,
++    output: Receiver<Result<Block>>,
++    thread: Option<JoinHandle<()>>,
++}
++
++fn disconnected() -> Problem {
++    Problem::partial("The local file reader stopped before completing the selection.")
++}
++
++impl Worker {
++    fn start(clock: &Clock) -> Option<Self> {
++        const PEAK: u64 = crate::runtime::CONTROLLER_MIB + 1;
++        if !cfg!(target_os = "linux")
++            || clock.limits.memory_mib < PEAK
++            || crate::runtime::headroom_mib()? < PEAK
++            || thread::available_parallelism().ok()?.get() < 2
++        {
++            return None;
++        }
++        Self::launch(clock)
++    }
++
++    fn launch(clock: &Clock) -> Option<Self> {
++        let (input, work) = sync_channel::<(Arc<Dir>, Block)>(1);
++        let (done, output) = sync_channel(1);
++        let clock = clock.clone();
++        let thread = thread::Builder::new()
++            .name("bh-source".into())
++            .stack_size(384 * 1024)
++            .spawn(move || {
++                while let Ok((dir, mut block)) = work.recv() {
++                    let result = block.read(&dir, &clock).map(|()| block);
++                    if done.send(result).is_err() {
++                        break;
++                    }
++                }
++            })
++            .ok()?;
++        Some(Self {
++            input: Some(input),
++            output,
++            thread: Some(thread),
++        })
++    }
++
++    fn read(&self, dir: Arc<Dir>, block: Block) -> Result<()> {
++        self.input
++            .as_ref()
++            .ok_or_else(disconnected)?
++            .send((dir, block))
++            .map_err(|_| disconnected())
++    }
++}
++
++impl Drop for Worker {
++    fn drop(&mut self) {
++        // At most one result can be pending. A dropped caller cannot
++        // strand a writer or return while a worker is still reading files.
++        self.input.take();
++        if let Some(thread) = self.thread.take() {
++            let _ = thread.join();
++        }
++    }
++}
++
++#[derive(Default)]
++pub(super) struct Readers {
++    tried: bool,
++    worker: Option<Worker>,
++    buffers: Option<[Block; 2]>,
++}
++
++impl Scan<'_> {
++    // A leaf containing only regular code-file names can be batched.
++    // All other modes keep their existing admission and traversal.
++    pub(super) fn parallel_files(
++        &mut self,
++        dir: &Dir,
++        prefix: &str,
++        names: &[(String, bool)],
++    ) -> Result<bool> {
++        if names.len() < FILES
++            || self.paths.is_some()
++            || self.sealed.is_some()
++            || self.output.is_some()
++            || self.patterns.is_empty()
++            || names.iter().any(|(_, is_dir)| *is_dir)
++            || self.bytes + RESERVED > MAX_TOTAL
++        {
++            return Ok(false);
++        }
++        if !self.readers.tried {
++            self.readers.tried = true;
++            self.readers.worker = Worker::start(self.clock);
++        }
++        if self.readers.worker.is_none() {
++            return Ok(false);
++        }
++        let Ok(clone) = dir.try_clone() else {
++            return Ok(false);
++        };
++        let handle = Arc::new(clone);
++        let [mut early, mut late] = self
++            .readers
++            .buffers
++            .take()
++            .unwrap_or_else(|| [Block::empty(), Block::empty()]);
++        for batch in names.chunks(FILES * 2) {
++            if self.bytes + RESERVED > MAX_TOTAL || batch.len() < 2 {
++                for (name, _) in batch {
++                    self.named_file(dir, prefix, name)?;
++                }
++                continue;
++            }
++            self.clock.guard()?;
++            let (a, b) = batch.split_at(batch.len().div_ceil(2));
++            early.select(prefix, a, self.verify)?;
++            late.select(prefix, b, self.verify)?;
++            let worker = self.readers.worker.as_ref().ok_or_else(disconnected)?;
++            worker.read(handle.clone(), late)?;
++            early.read(dir, self.clock)?;
++            late = worker.output.recv().map_err(|_| disconnected())??;
++            // Both blocks have been reserved before reading. Charge the
++            // actual byte count before any larger streaming member starts.
++            self.bytes += (early.used + late.used) as u64;
++            self.fold(dir, &early)?;
++            self.fold(dir, &late)?;
++        }
++        self.readers.buffers = Some([early, late]);
++        Ok(true)
++    }
++
++    fn fold(&mut self, dir: &Dir, block: &Block) -> Result<()> {
++        let mut offset = 0;
++        for (path, meta) in &block.entries {
++            self.clock.guard()?;
++            let Some(meta) = meta else {
++                self.file(dir, leaf(path), path)?;
++                continue;
++            };
++            let after = offset + meta.len() as usize;
++            let body = &block.data[offset..after];
++            offset = after;
++            self.mark(b'f', path, meta);
++            self.tree.update(meta.len().to_le_bytes());
++            self.tree.update(body);
++            self.files += 1;
++            if !self.verify {
++                let text = source_text(body, true)?;
++                disclosure::Screen::default().page(text, body.len())?;
++                for pattern in &mut self.patterns {
++                    pattern.next = 0;
++                    pattern.scan(path, 0, 1, text, body.len());
++                }
++            }
++        }
++        Ok(())
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::runtime::Limits;
++    use std::sync::atomic::{AtomicBool, Ordering};
++
++    fn force(scan: &mut Scan<'_>) {
++        scan.readers.tried = true;
++        scan.readers.worker = Some(Worker::launch(scan.clock).unwrap());
++    }
++
++    #[test]
++    fn same_stream_for_empty_large_repeated_and_multibyte_members() {
++        let directory = tempfile::tempdir().unwrap();
++        let paths = directory.path();
++        let clock = Clock::new(Limits::new(30, 512), Arc::new(AtomicBool::new(false)));
++        let queries = vec![
++            "price".to_string(),
++            "円".to_string(),
++            "late".to_string(),
++            "absent".to_string(),
++        ];
++        for n in 0..131 {
++            let text = match n {
++                0 | 32 | 129 => String::new(),
++                1 | 33 => "x ".repeat(PAGE / 2),
++                4 | 95 => format!(
++                    "{}late price\n{}",
++                    "a ".repeat(PAGE / 2 - 2),
++                    "€ ".repeat(2000)
++                ),
++                63 | 65 | 127 | 130 => format!("{n}\n円 priceprice late"),
++                _ => format!("price\r\n{n}\n円\nprice"),
++            };
++            fs::write(paths.join(format!("data{n:03}.ts")), text).unwrap();
++        }
++        let mut serial = scanner(&clock, &queries, None).unwrap();
++        serial.readers.tried = true;
++        let expected = serial.pass(paths, ".", true).unwrap();
++        assert!(serial.readers.buffers.is_none());
++        let mut paired = scanner(&clock, &queries, None).unwrap();
++        force(&mut paired);
++        let id = paired.pass(paths, ".", true).unwrap();
++        assert!(paired.readers.buffers.is_some());
++        assert_eq!(expected, id);
++        assert_eq!(serial.files, 131);
++        assert_eq!((serial.files, serial.bytes), (paired.files, paired.bytes));
++        for (actual, one) in paired.patterns.iter().zip(&serial.patterns) {
++            assert_eq!(actual.matches, one.matches);
++            assert_eq!(actual.hits, one.hits);
++        }
++        paired.verify = true;
++        assert_eq!(paired.pass(paths, ".", true).unwrap(), id);
++        fs::write(paths.join("data062.ts"), "unseen peer changed").unwrap();
++        assert_ne!(paired.pass(paths, ".", true).unwrap(), id);
++    }
++
++    #[test]
++    fn no_result_from_denied_or_cancelled_blocks() {
++        let directory = tempfile::tempdir().unwrap();
++        let root = directory.path();
++        for i in 0..64 {
++            fs::write(root.join(format!("f{i:02}.py")), "wanted").unwrap();
++        }
++        let stop = Arc::new(AtomicBool::new(false));
++        let clock = Clock::new(Limits::new(20, 512), stop.clone());
++        let queries = ["wanted".to_string()];
++        for i in [0, 30, 32, 63] {
++            let bad = root.join(format!("f{i:02}.py"));
++            for contents in [b"bad\xff".as_slice(), b"authorization: withheld"] {
++                fs::write(&bad, contents).unwrap();
++                let mut scan = scanner(&clock, &queries, None).unwrap();
++                force(&mut scan);
++                assert!(scan.pass(root, ".", true).is_err());
++            }
++            fs::write(&bad, "wanted").unwrap();
++        }
++        let (_, dir) = super::super::super::root(root).unwrap();
++        let worker = Worker::launch(&clock).unwrap();
++        let mut block = Block::empty();
++        block
++            .select(".", &[("f32.py".into(), false)], false)
++            .unwrap();
++        stop.store(true, Ordering::Release);
++        worker.read(Arc::new(dir), block).unwrap();
++        assert_eq!(
++            worker.output.recv().unwrap().err().unwrap().status,
++            Status::Cancelled
++        );
++    }
++}
