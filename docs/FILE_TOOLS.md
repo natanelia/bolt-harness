@@ -43,7 +43,7 @@ Select one live file with `/read PATH` or a single code directory with `/context
 
 A continuation consumes that cursor. Bolt checks the current grant, reopens and screens the entire file, and compares its fresh identity, mode and full contents with the previous observation. It checks access again before displaying the next page. A change beyond the requested text can block the result. A failed continuation, selection change, task, branch switch or `/forget` discards the cursor. Start a fresh `/view` to continue.
 
-This reuse applies only to the current terminal's live single-file continuation. New commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
+The [paired terminal measurements](../evidence/development/terminal-pages.md) cover all three pages, read volume and memory. This reuse applies only to the current terminal's live single-file continuation. New commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
 
 ## Start at known lines
 
