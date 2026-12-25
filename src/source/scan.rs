@@ -645,9 +645,7 @@ impl Scan<'_> {
                 "Use the full 64-character lowercase scan revision.",
             ));
         }
-        // scanner() already admitted this synchronous lookup before its
-        // buffer allocation. No I/O or wait separates construction and run.
-        self.clock.guard()?;
+        self.clock.admit_controller(false)?;
         self.clock
             .limits
             .permit(Some(base), &[crate::policy::Right::Read])?;
