@@ -133,6 +133,21 @@ pub fn validate_literal(query: &str) -> Result<()> {
     Ok(())
 }
 
+/// Validate the entire group before issuing a citation for any member.
+pub fn validate_literals(queries: &[String]) -> Result<()> {
+    if !(1..=4).contains(&queries.len()) {
+        return Err(Problem::blocked("Choose 1–4 independent literal searches."));
+    }
+    for (i, query) in queries.iter().enumerate() {
+        validate_literal(query)?;
+        source::safe_text(query)?;
+        if queries[..i].contains(query) {
+            return Err(Problem::blocked("Use distinct literals in a search group."));
+        }
+    }
+    Ok(())
+}
+
 impl Workspace {
     pub fn new(scope: Arc<Scope>, base: Original) -> Self {
         let revision = scope.revision.clone();

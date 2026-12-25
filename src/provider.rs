@@ -143,14 +143,7 @@ impl Action {
                 if !(2..=4).contains(&queries.len()) {
                     return Err(Problem::blocked("Group 2–4 independent literal searches."));
                 }
-                // No partial results or handles for a rejected request.
-                for (i, query) in queries.iter().enumerate() {
-                    crate::edit::validate_literal(query)?;
-                    source::safe_text(query)?;
-                    if queries[..i].contains(query) {
-                        return Err(Problem::blocked("Use distinct literals in a search group."));
-                    }
-                }
+                crate::edit::validate_literals(queries)?;
             }
             Self::Inspect(Inspection::Ranges { ranges }) => {
                 for item in ranges {

@@ -110,6 +110,7 @@ class Fixture(Service):
             if len(rows) < len(WORDS):
                 return dict(op="inspect", query=WORDS[len(rows)], path="", start=0, end=0)
         elif not rows:
+            require(self.mode != "preselected", "Missing opening search decision")
             return dict(op="inspect", queries=WORDS, include_line=True)
         else:
             rows = rows[0]["results"]
@@ -157,12 +158,15 @@ def exercise(root, server, unit):
     run("login", LOGIN, AUTH)
     trials = {}
     reference = None
-    for mode, count in (("separate",5), ("grouped",2), ("dense",3), ("explain",3),
+    for mode, count in (("separate",5), ("grouped",2), ("preselected",1), ("dense",3), ("explain",3),
                         ("range_serial",4), ("range_group",2), ("range_focus",1), ("range_explain",3)):
         args = ["fix","Use Gray in the label","--file","names.ts","--read",NEIGHBOR,
                 "--json","--contract",str(root/"checks.json"),"--model",MODEL,"--max-decisions","5"]
         if mode in ("explain","range_explain"):
             args.append("--explain-change")
+        if mode == "preselected":
+            for word in WORDS:
+                args.extend(["--focus-query", word])
         if mode == "range_focus":
             args.extend(["--focus", f"names.ts:1,{NEIGHBOR}:1,names.ts:2"])
         events = run(mode, args, [RESPONSES]*count)

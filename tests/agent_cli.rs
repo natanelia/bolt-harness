@@ -1098,3 +1098,149 @@ fn a_multi_match_or_stale_group_cannot_authorize_a_repair() {
     assert!(hit.get("citation").is_none());
     assert_eq!(repo.source(), SRC);
 }
+
+#[test]
+fn starting_literals_use_the_same_evidence_before_the_first_decision() {
+    let repo = Repo::new();
+    repo.write("src/peer.ts", "export const peer = 7;\n");
+    repo.write("elsewhere.ts", "const outside = 'Grey';\n");
+    let terms = ["Grey", "saved", "peer", "absent_unique_probe"];
+    let focus = [
+        "--focus-query",
+        terms[0],
+        "--focus-query",
+        terms[1],
+        "--focus-query",
+        terms[2],
+        "--focus-query",
+        terms[3],
+    ];
+    let update = || change("r0", "s1", "Grey", "Gray");
+    let known = repo.run(
+        &[FIX, &focus, &["--max-decisions", "1"]].concat(),
+        &[update()],
+    );
+    known.expect("verified", 0);
+    let explicit = repo.run(FIX, &[literals(&terms), update()]);
+    explicit.expect("verified", 0);
+    assert_eq!(known.revision(), explicit.revision());
+    assert_eq!(known.receipt()["usage"]["decisions"], 1);
+    assert_eq!(known.receipt()["usage"]["checks"], 2);
+    assert_eq!(explicit.receipt()["usage"]["decisions"], 2);
+    assert_eq!(observation(&known), observation(&explicit));
+    assert_eq!(
+        known.receipt()["obligations"],
+        explicit.receipt()["obligations"]
+    );
+    let first = known
+        .events
+        .iter()
+        .position(|e| e["op"] == "inspect")
+        .unwrap();
+    assert!(
+        known.events[..first]
+            .iter()
+            .any(|e| e["operation"] == "evidence")
+    );
+    assert_eq!(known.events[first + 1]["event"], "decision_required");
+    let results = &observation(&known)["results"];
+    assert_eq!(results[0]["matches"], 1);
+    assert_eq!(results[0]["citation"]["span"], "s1");
+    assert_eq!(results[2]["citation"]["path"], "src/peer.ts");
+    assert_eq!(results[3]["matches"], 0);
+    assert!(!known.text.contains("elsewhere.ts"));
+    assert_eq!(repo.source(), SRC);
+    let replay = repo.run(&["review", known.task()], &[]);
+    replay.expect("verified", 0);
+    assert!(!replay.text.contains("absent_unique_probe"));
+}
+
+#[test]
+fn a_preselected_search_does_not_issue_a_grant_or_count_as_new_progress_twice() {
+    let repo = Repo::new();
+    let ask = repo.run(
+        &[ASK, &["--focus-query", "Grey", "--no-history"]].concat(),
+        &[locate("", "Grey"), finish()],
+    );
+    ask.expect("answered", 0);
+    assert_eq!(ask.receipt()["usage"]["repeated_reads"], 1);
+    assert!(!repo.state.exists());
+    let args = [
+        &[
+            "fix",
+            "Update the label",
+            "--provider",
+            "session",
+            "--file",
+            "src/peer.ts",
+            "--read",
+            "src/view.ts",
+            "--focus-query",
+            "Grey",
+        ][..],
+        &["--max-decisions", "1"],
+    ]
+    .concat();
+    repo.write("src/peer.ts", "export const peer = 7;\n");
+    let denied = repo.run(&args, &[change("r0", "s1", "Grey", "Gray")]);
+    assert_eq!(
+        observation(&denied)["results"][0]["citation"]["editable"],
+        false
+    );
+    assert_ne!(denied.code, 0);
+    assert_eq!(denied.receipt()["usage"]["edits"], 0);
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn invalid_preselected_search_stops_before_account_or_task() {
+    let repo = Repo::new();
+    for extra in [
+        vec!["--focus-query", ""],
+        vec!["--focus-query", "a", "--focus-query", "a"],
+        vec![
+            "--focus-query",
+            "a",
+            "--focus-query",
+            "b",
+            "--focus-query",
+            "c",
+            "--focus-query",
+            "d",
+            "--focus-query",
+            "e",
+        ],
+        vec!["--focus-query", "a", "--focus-query", "b\nc"],
+        vec!["--focus-query", "a", "--focus-query", "api_key=withheld"],
+        vec!["--focus-query", "a", "--focus", "src/view.ts"],
+        vec!["--focus-query", "a", "--follow", "id"],
+    ] {
+        let run = repo.run(
+            &[
+                &["ask", "locate label", "--read", "src/view.ts"][..],
+                &extra,
+            ]
+            .concat(),
+            &[],
+        );
+        run.expect("blocked", 2);
+        assert_eq!(run.events.len(), 1);
+        assert!(!run.text.contains("withheld"));
+        assert!(!run.text.contains("bh login"));
+        assert!(!repo.state.exists());
+    }
+}
+
+#[test]
+fn negative_opening_search_depends_on_the_whole_selection_after_waiting() {
+    let repo = Repo::new();
+    let mut c =
+        repo.duplex(&[ASK, &["--focus-query", "Grey", "--focus-query", "missing"]].concat());
+    let required = c.wait_for("decision_required");
+    assert_eq!(required["turn"], 1);
+    repo.write("src/new.ts", "// missing\n");
+    c.send(finish());
+    let last = c.wait_for("terminal");
+    assert_eq!(last["status"], "stale");
+    assert_eq!(c.close(), 5);
+}

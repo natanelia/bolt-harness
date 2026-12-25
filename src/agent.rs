@@ -25,6 +25,7 @@ pub struct Request {
     pub intent: &'static str,
     pub goal: String,
     pub focus: Option<String>,
+    pub focus_queries: Vec<String>,
     pub follow: Option<String>,
     pub explain_change: bool,
     pub budget: Option<PathBuf>,
@@ -206,6 +207,14 @@ pub fn run(
         return Err(Problem::blocked("Provide one task up to 4096 bytes."));
     }
     source::safe_text(&req.goal)?;
+    if !req.focus_queries.is_empty() {
+        if req.focus.is_some() || req.follow.is_some() || req.provider.is_none() {
+            return Err(Problem::blocked(
+                "Use --focus-query on an agent task without --focus or --follow.",
+            ));
+        }
+        crate::edit::validate_literals(&req.focus_queries)?;
+    }
     if req.follow.is_some()
         && (req.from.is_some()
             || req.fork.is_some()
@@ -495,6 +504,9 @@ pub fn run(
                 "bolt.focused-goal/1",
                 &[req.goal.as_bytes(), path.as_bytes()],
             ),
+            None if !req.focus_queries.is_empty() => {
+                hash_json("bolt.query-goal/1", &(&req.goal, &req.focus_queries))
+            }
             None => digest("bolt.goal/1", &[req.goal.as_bytes()]),
         },
         intent: req.intent.into(),
@@ -619,6 +631,9 @@ pub fn run(
     let mut preview = plan(&req, &r);
     if let Some(focus) = &focus {
         preview["focus"] = focus.plan();
+    } else if !req.focus_queries.is_empty() {
+        preview["focus"] = json!({"literals":req.focus_queries.len(),"scope":"selected files only",
+            "include_line":true});
     }
     if !r.pins.is_empty() {
         preview["matched_scans"] = json!(r.pins);
@@ -1523,6 +1538,14 @@ impl Agent<'_> {
             self.note_observation("inspect", &value);
             self.deliver(&driver, "inspect", value, true)?;
         }
+        if !req.focus_queries.is_empty() {
+            // The user already made this search decision. It uses the same
+            // snapshot, bounded projection and progress keys as inspect.
+            self.guard()?;
+            let (value, fresh) =
+                self.timed("focus", |s, m| s.search_group(req.focus_queries, true, m))?;
+            self.deliver(&driver, "inspect", value, fresh)?;
+        }
         if let Some(selection) = self.r.follow.clone() {
             for range in selection.ranges {
                 self.guard()?;
@@ -1927,6 +1950,32 @@ impl Agent<'_> {
         new || new_citation
     }
 
+    fn search_group(
+        &mut self,
+        queries: Vec<String>,
+        include_line: bool,
+        m: &mut Metrics,
+    ) -> Result<(Value, bool)> {
+        // One validated snapshot and one request. Keep the proven
+        // single-literal semantics, including overlap and hit limits.
+        let mut fresh = false;
+        let mut results = Vec::with_capacity(queries.len());
+        for query in queries {
+            self.clock.guard()?;
+            let mut found = self.workspace.search("", &query, include_line)?;
+            if self.r.provider != "session" {
+                provider::projection::bound_search(&mut found);
+            }
+            fresh |= self.note_search("", &query, &found);
+            found["query"] = Value::String(query);
+            results.push(found);
+        }
+        let mut value = json!({});
+        value["results"] = Value::Array(results);
+        m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
+        Ok((value, fresh))
+    }
+
     fn act(&mut self, action: Action) -> Result<Option<Observation>> {
         let readonly = self.r.intent == "ask";
         let op = action.name();
@@ -1976,23 +2025,7 @@ impl Agent<'_> {
                 queries,
                 include_line,
             }) => self.timed(op, |s, m| {
-                // One validated snapshot and one request. Keep the proven
-                // single-literal semantics, including overlap and hit limits.
-                let mut fresh = false;
-                let mut results = Vec::with_capacity(queries.len());
-                for query in queries {
-                    s.clock.guard()?;
-                    let mut found = s.workspace.search("", &query, include_line)?;
-                    if s.r.provider != "session" {
-                        provider::projection::bound_search(&mut found);
-                    }
-                    fresh |= s.note_search("", &query, &found);
-                    found["query"] = Value::String(query);
-                    results.push(found);
-                }
-                let mut value = json!({});
-                value["results"] = Value::Array(results);
-                m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
+                let (value, fresh) = s.search_group(queries, include_line, m)?;
                 Ok(Some(Observation::Search { value, fresh }))
             }),
             Action::Inspect(Inspection::Range {

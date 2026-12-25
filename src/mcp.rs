@@ -35,6 +35,9 @@ fn definitions(readonly: bool, deletion: bool) -> Value {
     let mut tools = vec![json!({
         "name":"bolt_start","description":"Start one coding task with the operator's preselected files, checks and limits. An ask is read only. Return plan, baseline if applicable and next decision.",
         "inputSchema":{"type":"object","properties":{"goal":{"type":"string"},"mode":{"type":"string","enum":modes},
+            "focus_queries":{"type":"array","items":{"type":"string","minLength":1,"maxLength":160},
+                "minItems":1,"maxItems":4,"uniqueItems":true,
+                "description":"1–4 distinct literal searches across the approved scope before the first decision, up to 160 UTF-8 bytes per term. Use without focus."},
             "focus":{"type":"string","description":"One approved path for its first 100 lines, or 1–8 comma-separated PATH:LINE or PATH:START-END selections. Up to 12 KiB total and a current span per range."}},"required":["goal","mode"],"additionalProperties":false}
     })];
     let schema = provider::session_schema(provider::ToolSet::new(readonly, deletion));
@@ -80,6 +83,8 @@ struct Start {
     goal: String,
     mode: String,
     focus: Option<String>,
+    #[serde(default)]
+    focus_queries: Vec<String>,
 }
 
 struct Worker {
@@ -109,6 +114,7 @@ impl Worker {
         let task = Setup {
             session: None,
             focus: start.focus,
+            focus_queries: start.focus_queries,
             follow: None,
             explain_change: false,
             scope: selection,
@@ -276,13 +282,24 @@ impl Server {
             if args.get("focus").is_some_and(|v| !v.is_string()) {
                 return Some(error(id, -32602, "Focus must be a path."));
             }
+            let has_queries = args.contains_key("focus_queries");
             let Ok(start) = serde_json::from_value::<Start>(Value::Object(args)) else {
                 return Some(error(
                     id,
                     -32602,
-                    "Provide goal, mode and optionally focus.",
+                    "Provide goal, mode and optionally focus or focus_queries.",
                 ));
             };
+            if has_queries
+                && (start.focus.is_some()
+                    || crate::edit::validate_literals(&start.focus_queries).is_err())
+            {
+                return Some(error(
+                    id,
+                    -32602,
+                    "Provide 1–4 distinct permitted literals without focus.",
+                ));
+            }
             if start.mode != "ask" && (start.mode != "fix" || self.readonly) {
                 return Some(refused(id, "That task mode was not authorized."));
             }

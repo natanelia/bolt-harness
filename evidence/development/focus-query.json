@@ -1,0 +1,120 @@
+{
+  "schema": "bolt.repair-search/1",
+  "unit": "ef7400b6c381d6ecf840c7fa72982ed9a9e46b8e305ac559c77a24c8b3c7a290",
+  "driver": "fc8da08aa6ffd655923ef7ce839482a50c926bde98ea954488bbd4cc9d97c8c7",
+  "removal": {
+    "requests": 3,
+    "body_bytes": [
+      7707,
+      8012,
+      9482
+    ],
+    "checks": 2,
+    "absence_cited": true,
+    "host_changes": false
+  },
+  "peer": "26633ee6edf0df6d704404a8c98ce1c56ce2ad393f193b0b9600202a2f3462f7",
+  "external_network": false,
+  "live_account": false,
+  "scripted": true,
+  "same_revision_and_grade": true,
+  "reviewed_offline": true,
+  "trials": {
+    "separate": {
+      "requests": 5,
+      "body_bytes": [
+        6891,
+        7354,
+        7799,
+        8901,
+        9085
+      ],
+      "total_bytes": 40030,
+      "checks": 2,
+      "passed": 3
+    },
+    "grouped": {
+      "requests": 2,
+      "body_bytes": [
+        6891,
+        9046
+      ],
+      "total_bytes": 15937,
+      "checks": 2,
+      "passed": 3
+    },
+    "preselected": {
+      "requests": 1,
+      "body_bytes": [
+        9046
+      ],
+      "total_bytes": 9046,
+      "checks": 2,
+      "passed": 3
+    },
+    "dense": {
+      "requests": 3,
+      "body_bytes": [
+        6891,
+        39223,
+        41379
+      ],
+      "total_bytes": 87493,
+      "checks": 2,
+      "passed": 3
+    },
+    "explain": {
+      "requests": 3,
+      "body_bytes": [
+        6915,
+        9070,
+        8648
+      ],
+      "total_bytes": 24633,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_serial": {
+      "requests": 4,
+      "body_bytes": [
+        6891,
+        7127,
+        7687,
+        7909
+      ],
+      "total_bytes": 29614,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_group": {
+      "requests": 2,
+      "body_bytes": [
+        6891,
+        7828
+      ],
+      "total_bytes": 14719,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_focus": {
+      "requests": 1,
+      "body_bytes": [
+        7828
+      ],
+      "total_bytes": 7828,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_explain": {
+      "requests": 3,
+      "body_bytes": [
+        6915,
+        7852,
+        9243
+      ],
+      "total_bytes": 24010,
+      "checks": 2,
+      "passed": 3
+    }
+  }
+}

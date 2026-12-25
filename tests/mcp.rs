@@ -713,3 +713,57 @@ fn grouped_focus_on_a_preselected_tree_is_an_ordinary_mcp_observation() {
     assert_eq!(last(&result)["receipt"]["usage"]["decisions"], 1);
     assert_eq!(c.close(), 0);
 }
+
+#[test]
+fn opening_queries_validate_before_claiming_the_single_start() {
+    let repo = Repo::new();
+    let mut c = start(&repo, "--scope", "2025-06-18");
+    let tools = rpc(&mut c, 2, "tools/list", json!({}));
+    let schema = &tools["result"]["tools"][0]["inputSchema"]["properties"]["focus_queries"];
+    assert_eq!(schema["maxItems"], 4);
+    for (i, terms) in [
+        json!(null),
+        json!([]),
+        json!(["same", "same"]),
+        json!(["a", "api_key=withheld"]),
+        json!(["a", "b", "c", "d", "e"]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let response = rpc(
+            &mut c,
+            3 + i as u32,
+            "tools/call",
+            json!({"name":"bolt_start","arguments":{
+                "goal":"Fix", "mode":"fix","focus_queries":terms
+            }}),
+        );
+        assert_eq!(response["error"]["code"], -32602);
+        assert!(!response.to_string().contains("withheld"));
+    }
+    let opened = call(
+        &mut c,
+        8,
+        "start",
+        json!({"goal":"Fix","mode":"fix","focus_queries":["Grey","unknown"]}),
+    );
+    assert_eq!(opened["events"][0]["focus"]["literals"], 2);
+    let result = &opened["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["op"] == "inspect")
+        .unwrap()["result"];
+    assert_eq!(result["results"][1]["matches"], 0);
+    let span = &result["results"][0]["citation"]["span"];
+    let changed = call(
+        &mut c,
+        9,
+        "change",
+        json!({"base":"r0","edits":[{"span":span,"old":"Grey","new":"Gray"}]}),
+    );
+    assert_eq!(last(&changed)["status"], "verified");
+    assert_eq!(last(&changed)["receipt"]["usage"]["decisions"], 1);
+    assert_eq!(c.close(), 0);
+}

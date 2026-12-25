@@ -496,6 +496,11 @@ impl Ui {
                 ));
             }
         }
+        if let Some(count) = selection["focus"]["literals"].as_u64() {
+            text.push_str(&format!(
+                "\n  Focus     {count} literal searches · selected files · matches and eligible lines sent with the goal"
+            ));
+        }
         if let Some(path) = selection["focus"]["path"].as_str() {
             text.push_str(&format!(
                 "\n  Focus     {} · first 100 lines, up to 12 KiB",

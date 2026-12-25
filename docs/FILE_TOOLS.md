@@ -45,6 +45,23 @@ A continuation consumes that cursor. Bolt checks the current grant, reopens and 
 
 The [paired terminal measurements](../evidence/development/terminal-pages.md) cover all three pages, read volume and memory. This reuse applies only to the current terminal's live single-file continuation. New commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
 
+## Start with a known symbol or message
+
+When a traceback or issue gives you a literal but no reliable path, add `--focus-query TEXT` to an investigation or repair. Repeat it for up to four distinct terms. For example, the checkout project has two pieces of code involved in computing a total.
+
+```sh
+bh ask "How does shipping affect the total?" --base examples/checkout --context shop \
+  --focus-query 'shipping' --focus-query 'voucher'
+```
+
+In the terminal, use `/focus-query shipping` and `/focus-query voucher` before the next task. Use `/focus-query` alone to clear the selection. The terms apply to one submission, including a failed dispatch. `/forget` and `/clear` discard them. Use `/find` for local-only inspection. **A preselected search sends the terms and permitted matching excerpts to the selected provider with your goal.**
+
+The selected files and glob filters determine the search scope. A term is case-sensitive, single-line and 1–160 UTF-8 bytes. A validated batch returns separate counts, hits and truncation for each term. Exactly one match can supply a short line and an editable handle if that path already allows edits. A miss covers the entire selection. An unrelated directory, a missing file outside the selection or a spelling variant could still contain the behavior. A private edit invalidates previous scope-wide search results.
+
+The ordinary checks, decision limits and billing rules still apply. The opening search runs after any required baseline and private restoration. Use it instead of `--focus` or `--follow`. The optional `bolt_start` input `focus_queries` takes an array of terms. A malformed group issues no partial handles. The plan displays the term count. Task metadata uses a digest, while the connected client can see the actual requested search and results.
+
+In a [scripted direct repair](../evidence/development/focus-query.json) of a TypeScript label, four separate searches required five requests (40,030 body bytes). Grouping the four terms required two requests (15,937 bytes). Preselecting those terms required one (9,046 bytes). All three paths produced the same private revision, host-side grade and preserved adjacent line. This offline experiment held the decisions fixed and used a synthetic service. It cannot predict live model quality, latency, tokens or subscription use.
+
 ## Start at known lines
 
 A traceback or a review comment can already identify the relevant lines. Select the files first, then pass the locations as one argument. This example asks about two matching parts of the checkout example.

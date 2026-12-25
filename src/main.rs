@@ -132,6 +132,9 @@ struct Setup {
     /// Open one approved file (first 100 lines) or 1–8 comma-separated PATH:LINE or PATH:START-END ranges. Up to 12 KiB total.
     #[arg(long, value_name = "PATH_OR_RANGES")]
     focus: Option<String>,
+    /// Search approved files before the first decision. Repeat for up to four exact literals.
+    #[arg(long = "focus-query", value_name = "TEXT", conflicts_with_all = ["focus", "follow"])]
+    focus_queries: Vec<String>,
     /// Reopen cited lines from an answered investigation under this task's explicit grant.
     #[arg(long, conflicts_with_all = ["focus","from","fork"], value_name = "TASK_ID")]
     follow: Option<String>,
@@ -177,6 +180,7 @@ impl Setup {
             budget: self.bedrock_budget,
             local_profile: self.local_profile,
             focus: self.focus,
+            focus_queries: self.focus_queries,
             follow: self.follow,
             base: self.scope.base,
             grant: self.scope.grant,
@@ -367,6 +371,7 @@ impl Selection {
             intent: "check",
             goal: "Check a supplied patch independently".into(),
             focus: None,
+            focus_queries: Vec::new(),
             follow: None,
             explain_change: false,
             budget: None,

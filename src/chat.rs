@@ -32,6 +32,7 @@ const GUIDE: &str =
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
   /create PATH  allow one new private file       /focus PATH   opening excerpt
   /focus src/a.py:30-40,src/b.py:7              exact opening lines
+  /focus-query TEXT    preselect a search for the next task (up to four, no text clears)
   /delete PATH  allow private removal only       checkout stays untouched
   /follow [ID]  re-read citations on next turn   /follow clear  drop this selection
   /clear        clear the selection              /show         preview permissions
@@ -143,6 +144,12 @@ impl Session {
         }
         if let Some(file) = &setup.focus {
             println!("  Focus      {}", printable(file));
+        }
+        if !setup.focus_queries.is_empty() {
+            println!(
+                "  Focus      {} literal searches · next task only · terms and matching excerpts go to the selected provider",
+                setup.focus_queries.len()
+            );
         }
         if setup.scope.test.is_none() && setup.scope.contract.is_none() {
             println!("  Checks     None selected · /fix can only propose a patch");
@@ -271,6 +278,7 @@ impl Session {
                 self.setup.scope.grant = Default::default();
                 self.required.clear();
                 self.setup.focus = None;
+                self.setup.focus_queries.clear();
                 self.setup.follow = None;
                 self.setup.scope.from = None;
                 self.setup.scope.fork = None;
@@ -292,11 +300,12 @@ impl Session {
                     self.setup.follow = None;
                 } else {
                     if setup.focus.is_some()
+                        || !setup.focus_queries.is_empty()
                         || setup.scope.from.is_some()
                         || setup.scope.fork.is_some()
                     {
                         return Err(Problem::blocked(
-                            "Clear /focus or select /base before following an answer.",
+                            "Clear /focus or /focus-query and select /base before following an answer.",
                         ));
                     }
                     self.setup.follow = Some(self.select_id(arg)?);
@@ -304,8 +313,29 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
+            "focus-query" => {
+                if arg.is_empty() {
+                    self.setup.focus_queries.clear();
+                } else {
+                    if setup.focus.is_some() || setup.follow.is_some() {
+                        return Err(Problem::blocked(
+                            "Clear /focus or /follow before selecting search terms.",
+                        ));
+                    }
+                    setup.focus_queries.push(arg.into());
+                    crate::edit::validate_literals(&setup.focus_queries)?;
+                    self.setup.focus_queries = setup.focus_queries;
+                }
+                self.show();
+                return Ok(Action::Done);
+            }
             "focus" => {
                 if !arg.is_empty() {
+                    if !setup.focus_queries.is_empty() {
+                        return Err(Problem::blocked(
+                            "Use /focus-query alone to clear preselected searches.",
+                        ));
+                    }
                     if setup.follow.is_some() {
                         return Err(Problem::blocked(
                             "Use /follow clear before selecting a focus.",
@@ -425,8 +455,10 @@ impl Session {
                 for pin in &self.required {
                     setup.scope.pins.require(pin)?;
                 }
-                // A follow selection is for one submission, even if dispatch fails.
+                // A follow reference and preselected searches are for one
+                // submission, even if dispatch fails.
                 self.setup.follow = None;
+                self.setup.focus_queries.clear();
                 if op == "ask" {
                     setup.explain_change = false;
                     setup.scope.test = None;
@@ -690,6 +722,7 @@ pub fn run(
                 session.cursor = None;
                 session.last_scan = None;
                 session.setup.follow = None;
+                session.setup.focus_queries.clear();
                 println!("  In-memory prompt history cleared. Task receipts are retained.");
                 continue;
             }
