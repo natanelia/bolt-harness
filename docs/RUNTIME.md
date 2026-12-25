@@ -129,6 +129,18 @@ The [raw terminal samples](../evidence/development/churn.jsonl) cover a release 
 
 Anonymous PSS rose and fell during the trial. It returned to the starting level on rounds 37, 61 and 85 in the single-controller run. The file-backed code pages were shared across simultaneous controllers. No helper was present at sample time. Approximate individual RSS high-water marks came from Linux VmHWM. The driver and kernel PTY buffers are outside controller PSS. The ambient counters include unrelated work. There was no provider or guest. Additional evidence is required for long sessions, dedicated workload isolation and a 48-hour soak.
 
+### Sustained reads on ten terminals
+
+On 24–25 December 2026, [180 rounds over 15 hours](../evidence/development/retention-15h.jsonl) completed on Linux x86-64. Ten independent terminals each requested one 12 KiB page of a 1 MiB file every five minutes. Each read revalidated the file. Five warm-up rounds preceded the measured 1,800 reads. The binary contains the checker source identity from `3928f2c`. The acquisition script matches `dcd3973`.
+
+| Combined warm PSS | Largest sampled PSS total at a prompt | Final total | Largest rise in one controller | Longest return across ten prompts, p50 / p95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 5,054 KiB | 5,090 KiB | 4,758 KiB | 4 KiB | 49.21 / 206.64 ms |
+
+No sampled prompt showed additional descriptors, threads or proportional swap. The largest approximate individual RSS high-water mark was 4,304 KiB. These are shared-host observations at rest. A compiler and other workloads shared the machine. PSS can decrease as shared pages acquire more readers or pages are evicted. The 15-hour run leaves the 48-hour gate open.
+
+Audit the stored sample with `python3 -EsB scripts/check_churn.py evidence/development/retention-15h.jsonl`. Add `--binary PATH` to require the original executable digest.
+
 In [100 fresh interactive starts](../evidence/development/editor-framed.json), prompt readiness was 2.252 ms at p50 and 4.740 ms at p95. A single editor key took 0.129 ms and 1.539 ms respectively. The separate [500 MiB exercise](../evidence/development/streams-framed.json) measured a p95 of 0.410 ms for 100 cooked terminal echoes during a live task. Controller PSS at those echoes ranged from 3,836 to 3,856 KiB. Concurrent oversized stdout and stderr left the required result unresolved.
 
 Repeat on a quiet Linux host with a static release build. Reserve a fresh output name for each run.
