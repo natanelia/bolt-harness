@@ -1,0 +1,27 @@
+{
+  "schema": "bolt.marker-work/1",
+  "patterns": {
+    "old": 33,
+    "new": 24
+  },
+  "rust": {
+    "files": 78,
+    "bytes": 1220430,
+    "sha256": "8602f574561d6e4e3c564ff80040c708eae70b83e623238c4f84c4cb7df26aa4",
+    "windows": 1220196,
+    "candidates": {
+      "old": 1510,
+      "new": 353
+    }
+  },
+  "python": {
+    "files": 130,
+    "bytes": 1002135,
+    "sha256": "a37d0748a5a48dd3bdde9508c57e49c5051d904f6572f467ac622cd605add735",
+    "windows": 1001745,
+    "candidates": {
+      "old": 1610,
+      "new": 983
+    }
+  }
+}

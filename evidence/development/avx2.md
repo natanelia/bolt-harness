@@ -20,6 +20,8 @@ Read each cell as control / candidate in milliseconds. [Ordinary scheduling](avx
 
 In a [separate terminal trial](avx7-lookup.jsonl) on one 128 KiB file, four lookups had medians of 6.90 / 5.53 ms. P95 was 11.58 / 11.90 ms. The candidate finished first in 62 of 100 pairs. Both builds used 3,988 KiB of median proportional memory at the prompt. This single observation point excludes transient peaks.
 
+The [next experiment](markers.md) checks a different part of source screening on 15 workloads. It keeps this classifier in both arms.
+
 ## Reproduce
 
 25 December 2026, shared Linux x86-64 6.18.64, Intel Xeon Platinum 8573C, four CPU quota and 16 GiB cgroup. Release builds for Linux musl with the checkpoint feature. Warm filesystem cache. Same runner and provider build. No model or project code. Binaries at `8271136` and `883684c` differed in the source word classifier and corresponding build fingerprint. The latter added 2,272 bytes to the executable. The [earlier portable path](word-blocks.md) still handles short input and CPUs without AVX2. [Language comparison](language-avx2.md) covers the classifier separately.
