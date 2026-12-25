@@ -53,6 +53,17 @@ grep -q '"matches":0' batch.jsonl
 grep -q '"matches":2' batch.jsonl
 grep -q '"span":"s2"' batch.jsonl
 echo 'Four independent literal searches passed'
+cat > repair <<'ACTIONS'
+{"op":"inspect","queries":["Grey","saved = 42","missing"],"include_line":true}
+{"op":"change","base":"r0","edits":[{"span":"s1","old":"Grey","new":"Gray"}]}
+ACTIONS
+bh --state state --json fix 'Correct label' --max-decisions 2 --provider session --base checkout --scope src --contract cases.json < repair > repair.jsonl || { tail -c 650 repair.jsonl; exit 1; }
+check_result verified repair.jsonl
+grep -q '"editable":true' repair.jsonl
+grep -q '"decisions":2' repair.jsonl
+grep -q '"checks":2' repair.jsonl
+cmp checkout/src/view.ts original
+echo 'Grouped search and exact private repair passed'
 cat > direct <<'ACTIONS'
 {"op":"change","base":"r0","edits":[{"span":"s1","old":"Grey","new":"Gray"}]}
 ACTIONS
@@ -103,9 +114,19 @@ echo 'Private continuation under fresh grants and checks passed'
 bh --state state --json review "$task" > review.jsonl
 check_result verified review.jsonl
 grep -q '"event":"patch"' review.jsonl
-bh --state state --json export "$task" --out bundle > export.jsonl
+bh --state state --json check --candidate "$task" --base checkout --scope src --contract cases.json > candidate.jsonl
+check_result verified candidate.jsonl
+grep -q '"decisions":0' candidate.jsonl
+grep -q '"checks":2' candidate.jsonl
+grep -q "$task" candidate.jsonl
+echo 'Independent recheck of retained revision passed'
+bh --state state --json export "$task" --out bundle --with-undo > export.jsonl
 check_result answered export.jsonl
 test -s bundle/COMPLETE
+test -s bundle/undo.patch
+bh --state state --json verify-export "$task" --dir bundle > readback.jsonl
+check_result answered readback.jsonl
+echo 'Guarded export and inverse readback passed'
 bh --state state --json check --base checkout --scope src --patch bundle/change.patch --contract cases.json > verify.jsonl
 check_result verified verify.jsonl
 grep -q '"decisions":0' verify.jsonl

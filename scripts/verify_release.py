@@ -10,7 +10,7 @@ import tempfile
 import zipfile
 
 from index_ir import index
-from package import TARGETS, inspect_native, require, sha, stream_digest
+from package import TARGETS, check_smoke, inspect_native, platform_dir, require, sha, stream_digest
 from package_ir import check_manifest
 from verify_ir import verify
 
@@ -116,16 +116,22 @@ def readback(archive,modules):
             require(len(bundle.namelist())==len(set(bundle.namelist())),"Duplicate ZIP entries")
         prefix = archive.stem+"/"
         build = json.loads(cli.read(prefix+"BUILD.json"))
-        alpha, = re.findall(r"^5\.0\.0-alpha\.(\d+)$",build["version"])
-        evidence = prefix+"evidence/alpha"+alpha+"/"
+        reports = platform_dir(build["version"], build["checkpoint"])
+        require(build["platform_evidence"] == reports, "Evidence belongs to another release")
+        evidence = prefix + reports.removesuffix("platforms/")
         trace = ir.read("builds.jsonl")
         require(cli.read(evidence+"platforms/builds.jsonl")==trace,"Different CLI and IR builds")
         header,*rows = map(json.loads,trace.splitlines())
         require(header["revision"]==build["build_revision"] and header["checkpoint"] is build["checkpoint"]
                 and [r["label"] for r in rows]==list(TARGETS),"Different revision, profile or platform set")
         binaries = executables(cli,prefix,build)
+        scripts = {"scripts/smoke.sh": cli.read(prefix+"scripts/smoke.sh")}
         for row in rows:
             label = row["label"]
+            if not label.startswith("macos"):
+                path = reports + label + ".txt"
+                check_smoke({**scripts, path: cli.read(prefix+path)}, build["version"],
+                            build["checkpoint"], label, sha(binaries[label]))
             raw = ir.read(label+"/IR.json")
             require(cli.read(evidence+"ir/"+label+".json")==raw,"Different module records")
             r = outputs[label] = target(label,Path(tmp)/"module.ll",ir,header,row,raw,binaries[label])

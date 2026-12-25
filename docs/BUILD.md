@@ -143,7 +143,7 @@ cargo fetch --locked
 python3 scripts/build_matrix.py --out /absolute/new-capture
 ```
 
-For the preview, add `--checkpoint` to both `build_matrix.py` and `package.py`. A new preview capture needs its own directory. Store the reviewed preview reports under `evidence/alpha6/platforms/`. Add `--llvm-ir` to `build_matrix.py` for [verified LLVM output](LLVM.md). The archive names include `-preview`.
+For the preview, add `--checkpoint` to both `build_matrix.py` and `package.py`. A new preview capture needs its own directory. For version `5.0.0-alpha.N`, store the reviewed preview reports under `evidence/alphaN/platforms/`. The packager reads the version from the frozen Cargo manifest and checks every executable against that release's records. Add `--llvm-ir` to `build_matrix.py` for [verified LLVM output](LLVM.md). The archive names include `-preview`.
 
 The process reads tracked build inputs directly from the named Git revision into a fresh directory, clears any guest image override and runs Cargo offline. Keep `build.rs` with Cargo.toml and the lockfile. It binds the trusted source bytes at compile time. When adding a controller source file, include its name in the sorted list. The packager independently enumerates the tracked source set and checks that all binaries contain its identity. Select one lane with `--target linux-x86_64`, for example. The platform metadata check parses Linux ELF headers, Windows PE imports and macOS Mach-O slices, load commands and ARM64 ad-hoc page digests. The universal archive combines both unmodified macOS slices on 16 KiB boundaries.
 
@@ -152,6 +152,8 @@ The macOS cross-build used Zig's bundled definitions and an import description g
 ## Package verified builds
 
 `scripts/smoke.sh` is the portable protocol test used inside a fresh directory with a `bh` shell function bound to the exact target executable. `scripts/compat.py` uses the three specific local offline test images recorded in the reports. The carriers are development fixtures and are separate from the product guest. Their IDs are host-local and are not published or fetched by these scripts. Use the native Python self-test on a new machine.
+
+Run `python3 -EsB scripts/compat.py linux-x86_64 CAPTURE --out linux-x86_64.txt` on a native x86-64 Linux host. This runs a private copy of the inspected binary under an empty temporary home with a limited path and no provider environment. For the other three offline test profiles, substitute `linux-arm64`, `windows-x86_64` or `windows-arm64` and use a separate report file for each. From alpha.7 onward, each report binds the exact executable and smoke script. The tests include a two-decision repair from a literal group, an independent model-free recheck and reading back the exported inverse.
 
 The packaging script checks current tracked sources against the frozen capture, validates executable metadata, matches each runtime smoke report against the binary digest and includes toolchain and dependency notices. For a standard build it expects the corresponding `builds.jsonl` and `<platform>.txt` reports under `evidence/platforms` in the committed source. Use a fresh destination. The optional guest input is the gzip-compressed output of saving the exact untagged image ID using `docker image save`.
 

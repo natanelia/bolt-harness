@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Run a reviewed release in a selected offline Linux ARM or Wine test environment."""
+"""Run a reviewed release natively on Linux x86-64 or in an offline ARM or Wine fixture."""
 import argparse
 import io
 import os
+import platform
 from pathlib import Path
 import re
 import stat
 import subprocess
 import tarfile
+import tempfile
 
 from package import TARGETS, inspect_native, require, sha
 
@@ -58,12 +60,42 @@ def engine_args():
     require(not sock.stat().st_mode & stat.S_IWOTH, "Unsafe local socket")
     return [cli, "--host=unix://" + str(sock), "--config=/var/empty/bolt-no-credentials"]
 
+def native_linux(capture, out):
+    require(platform.system() == "Linux" and platform.machine() == "x86_64",
+            "This profile requires native x86-64 Linux")
+    label = "linux-x86_64"
+    data = (capture/"bin"/TARGETS[label]/"bh").read_bytes()
+    inspect_native(label, data)
+    script = (ROOT/"scripts/smoke.sh").read_bytes()
+    # Execute a private copy of the exact inspected bytes in a clean directory.
+    # No user or provider settings are inherited.
+    with tempfile.TemporaryDirectory(prefix="bolt-protocol-") as tmp:
+        path = Path(tmp)
+        binary = path/"bh"
+        binary.write_bytes(data)
+        binary.chmod(0o500)
+        env = dict(PATH="/usr/bin:/bin", HOME=tmp, LANG="C", LC_ALL="C")
+        result = subprocess.run(["/bin/sh", "-s"], cwd=tmp, env=env, timeout=60,
+                                input=b'bh() { "$HOME/bh" "$@"; }\n' + script,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        text = result.stdout.decode("utf-8").strip()
+        require(result.returncode == 0 and text.endswith("BOLT-PORTABLE-PASS") and
+                sha(binary.read_bytes()) == sha(data),
+                f"Native test failed with exit {result.returncode}.\n{ascii(text[-1600:])}")
+    with out.open("x", encoding="utf-8") as f:
+        f.write(f"Profile  {label}  native\nExecutable SHA-256  {sha(data)}\n"
+                f"Smoke SHA-256  {sha(script)}\nLinux {platform.release()} x86_64\n{text}\n")
+    print(f"Passed {label} native smoke test")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", choices=IMAGES)
+    parser.add_argument("profile", choices=["linux-x86_64", *IMAGES])
     parser.add_argument("capture", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
+    if args.profile == "linux-x86_64":
+        return native_linux(args.capture, args.out)
     profile, image = args.profile, IMAGES[args.profile]
     linux = profile == "linux-arm64"
     emulated_wine = profile == "windows-arm64"
@@ -75,7 +107,8 @@ def main():
     probe = subprocess.check_output([*engine, "info", "--format", "{{.OSType}} {{.Architecture}} {{json .SecurityOptions}}"],
                                     cwd="/", env=env, timeout=12)
     require(probe.startswith(b"linux x86_64 ") and b"name=rootless" in probe and b"name=seccomp" in probe, "Unsupported test engine")
-    script = (LINUX if linux else WINE) + (ROOT / "scripts/smoke.sh").read_text()
+    smoke = (ROOT/"scripts/smoke.sh").read_bytes()
+    script = (LINUX if linux else WINE) + smoke.decode("utf-8")
     stdin = io.BytesIO()
     with tarfile.open(fileobj=stdin, mode="w") as t:
         for name, content in [("bin/bh" if linux else filename, data), ("init" if linux else "run.sh", script.encode())]:
@@ -100,7 +133,7 @@ def main():
     require(all(ch in "\n\t" or ch.isprintable() for ch in result), "Unexpected terminal characters")
     require(("aarch64" in result) == (linux or emulated_wine), "Wrong guest architecture")
     with args.out.open("x", encoding="utf-8") as f:
-        f.write(f"Profile  {profile}  compatibility only\nExecutable SHA-256  {sha(data)}\nCarrier  {image}\n\n{result.strip()}\n")
+        f.write(f"Profile  {profile}  compatibility only\nExecutable SHA-256  {sha(data)}\nSmoke SHA-256  {sha(smoke)}\nCarrier  {image}\n\n{result.strip()}\n")
     print(f"Passed {profile} compatibility smoke test")
 
 if __name__ == "__main__":

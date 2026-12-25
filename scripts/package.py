@@ -265,7 +265,48 @@ def check_fingerprint(source, image_id, checkpoint):
     return identity, bound(b"bolt.checker/2", [policy,profile,image_id.encode("ascii"),identity.encode("ascii")])
 
 
-def checked_builds(capture, source, evidence, checkpoint):
+def platform_dir(version, checkpoint):
+    """Use only the committed release's own records for preview packaging."""
+    require(re.fullmatch(r"[0-9a-z.-]+", version), "Invalid package version")
+    if not checkpoint:
+        return "evidence/platforms/"
+    match = re.fullmatch(r"5\.0\.0-alpha\.([1-9][0-9]*)", version)
+    require(match, "No preview evidence layout for this release")
+    return f"evidence/alpha{match[1]}/platforms/"
+
+
+def check_smoke(source, version, checkpoint, label, binary_sha):
+    report = platform_dir(version, checkpoint) + label + ".txt"
+    require(report in source, "Missing portable smoke test for " + label)
+    lines = source[report].decode().splitlines()
+    mandatory = [
+        "BOLT-PORTABLE-PASS", "Private continuation under fresh grants and checks passed",
+        "Grouped 128 KiB read and two citations passed",
+    ]
+    if checkpoint:
+        mandatory.extend([
+            "ChatGPT sign-in help and noninteractive denial passed",
+            "Four independent literal searches passed", "Focused first decision and two checks passed",
+        ])
+    modern = re.fullmatch(r"5\.0\.0-alpha\.([1-9][0-9]*)", version)
+    if modern and int(modern[1]) >= 7:
+        kind = "native" if label == "linux-x86_64" else "compatibility only"
+        expected = [f"Profile  {label}  {kind}", f"Executable SHA-256  {binary_sha}",
+                    "Smoke SHA-256  " + sha(source["scripts/smoke.sh"])]
+        require(lines[:3] == expected, "Smoke profile, executable or driver mismatch for " + label)
+        mandatory.extend(["Grouped search and exact private repair passed",
+                          "Independent recheck of retained revision passed",
+                          "Guarded export and inverse readback passed"])
+    else:
+        require(binary_sha in lines or "Executable SHA-256  " + binary_sha in lines,
+                "Wrong portable smoke test executable for " + label)
+    require(lines.count("bh " + version) == 1 and
+            all(lines.count(marker) == 1 for marker in mandatory),
+            "Incomplete or mixed portable smoke test for " + label)
+
+
+def checked_builds(capture, source, version, checkpoint):
+    evidence = platform_dir(version, checkpoint)
     revision = (capture/"revision").read_text().strip()
     require(re.fullmatch("[0-9a-f]{40}", revision), "Invalid build revision")
     expected = {k: data for k, data in source.items() if k in {"Cargo.toml", "Cargo.lock", "build.rs"}
@@ -290,16 +331,7 @@ def checked_builds(capture, source, evidence, checkpoint):
         for key, value in inspect_native(label, data).items():
             require(row[key] == value, "Binary metadata mismatch for "+label)
         if not label.startswith("macos"):
-            smoke = source[evidence+label+".txt"].decode()
-            require(sha(data) in smoke and "BOLT-PORTABLE-PASS" in smoke and
-                    "Private continuation under fresh grants and checks passed" in smoke and
-                    "Grouped 128 KiB read and two citations passed" in smoke,
-                    "No matching portable smoke test for "+label)
-            if checkpoint:
-                require("ChatGPT sign-in help and noninteractive denial passed" in smoke and
-                        "Four independent literal searches passed" in smoke and
-                        "Focused first decision and two checks passed" in smoke,
-                        "Missing focused and grouped inspection tests for "+label)
+            check_smoke(source, version, checkpoint, label, row["sha256"])
         binaries[label] = data
     return revision, binaries
 
@@ -353,8 +385,9 @@ def main():
     require(not command("git", "status", "--porcelain", "--untracked-files=no"),
             "Commit the intended source, tests and release evidence before packaging")
     source = frozen_source()
-    evidence = "evidence/alpha6/platforms/" if args.checkpoint else "evidence/platforms/"
-    revision, builds = checked_builds(args.capture, source, evidence, args.checkpoint)
+    version = tomllib.loads(source["Cargo.toml"].decode())["package"]["version"]
+    evidence = platform_dir(version, args.checkpoint)
+    revision, builds = checked_builds(args.capture, source, version, args.checkpoint)
     profile = b"CHECKPOINT_IMAGE" if args.checkpoint else b"COLD_IMAGE"
     image_id, = re.findall(rb'const '+profile+rb': &str =\s*"(sha256:[a-f0-9]{64})";',source["src/guest.rs"])
     require(image_id in builds["linux-x86_64"], "Controller missing the selected guest pin")
@@ -362,8 +395,6 @@ def main():
     identity, checker = check_fingerprint(source, image_id, args.checkpoint)
     require(all(identity.encode("ascii") in data for data in builds.values()),
             "Build contains an unexpected checker source identity")
-    version = tomllib.loads(source["Cargo.toml"].decode())["package"]["version"]
-    require(re.fullmatch("[0-9a-z.-]+", version), "Invalid package version")
     title = f"Bolt-{version}" + ("-preview" if args.checkpoint else "")
     epoch = int(command("git", "log", "-1", "--format=%ct"))
     items = {k: v for k, v in builds.items() if not k.startswith("macos")}
