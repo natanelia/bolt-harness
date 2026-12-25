@@ -65,3 +65,16 @@ The memory figures cover the interrupt exercise only. Smaller batches reduced th
 ## Changing the first field
 
 The [binding check](grammar.json) compares the exact generated grammar for questions, repairs and repairs that permit removal. In the stock format the name of the first field can commit the decoder to a particular tool. For instance, beginning with `answer` allows only `finish`. With `--operation-first` the decoder has to choose an operation before generating arguments. Nineteen of 22 branches needed a reorder. The remaining three already started with `op`. The [comparison](../../../scripts/check_peer_grammar.py) rejects any other changed rule. This comparison establishes the field order in version 0.3.19 of the binding. The controller still validates the complete action independently.
+
+### The same tasks in the other order
+
+The [operation-first run](operation-first.jsonl) used `--operation-first --modes focus --tasks fix ask`. Each initial request had the same token count and byte length as its control. The binary, local model file, runtime, source, checker, approved paths, budgets, thread count, temperature and 512-token batch limit match. The optional presentation changes the order in which the local grammar generates the JSON fields. The earlier peer inherited the 512-token limit. The new peer sets that limit explicitly. This is a development observation with one attempt per task and presentation.
+
+| Task | Outcome | Wall seconds | Seconds waiting on model calls | Input / output tokens | Controller peak sampled PSS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Repair | Exact patch, 3/3 checks | 69.258 | 69.208 | 1,024 / 64 | 4,740 KiB |
+| Question | Blocked | 61.328 | 61.289 | 705 / 70 | 4,604 KiB |
+
+The repair reached its first eligible revision after 69.232 seconds. One model call proposed the exact private change. The question again requested a blocked inspection. Both outcomes are retained. Peer startup took 15.097 seconds separately. Its largest reported VmHWM was 2,413,072 KiB. The byte and token counts don't establish prompt equality by themselves. The binding test checks message equality and the [grammar comparison](grammar.json) checks the decoder input.
+
+The exposed repair has a narrow text oracle. There was no independent human review, live subscription, hidden project suite or end-to-end comparison against Codex. Keep the option experimental.

@@ -97,6 +97,23 @@ class TrialAudit(unittest.TestCase):
         self.assertEqual(sum(r["usage"]["input_tokens"] for r in rows), 3830)
         self.assertEqual(sum(r["usage"]["output_tokens"] for r in rows), 149)
 
+    def test_operation_order_comparison_preserves_first_request_sizes_and_checks(self):
+        before, plain = lab.audit(ROOT/"standard.jsonl")
+        after, alternate = lab.audit(ROOT/"operation-first.jsonl")
+        self.assertTrue(after["operation_first"])
+        for key in ("binary", "runtime", "model", "memory_mib", "threads", "fixture"):
+            self.assertEqual(before[key], after[key])
+        self.assertEqual(lab.batch_size(before, "bolt.peer-trial"), lab.batch_size(after, "bolt.peer-trial"))
+        for a, b in zip(plain, reversed(alternate), strict=True):
+            for key in ("task", "mode", "base", "checker"):
+                self.assertEqual(a[key], b[key])
+            original, changed = [next(s for s in r["spans"] if s["op"] == "local") for r in [a, b]]
+            self.assertEqual(original["tokens"]["input"], changed["tokens"]["input"])
+            self.assertEqual(original["bytes_in"], changed["bytes_in"])
+            self.assertEqual(b["usage"]["local_requests"], 1)
+        self.assertTrue(lab.exact(alternate[0]))
+        self.assertFalse(lab.exact(alternate[1]))
+
     def test_interruption_trials_preserve_batch_settings_and_limits(self):
         ids = set()
         for batch in (512, 128, 64, 32, 16, 4):

@@ -14,7 +14,7 @@
 | Review | `bh review`, `bh explain`, `bh revisions` | Inspect behavior, omissions, private diffs, obligations, interventions, usage and timing. Use [`/accept`, `/revise` or `/reject`](CONTRACTS.md#receipt-review-and-cost) for one confirmed decision on the displayed candidate. |
 | Deliver | `bh export`, `bh verify-export`, `bh apply --preview` | Fresh destinations outside the project. Host replacement is disabled. `bh undo` produces a guarded inverse proposal. No commit, signing, push or PR. |
 | Continue | `bh session`, `--from`, `--fork`, `--at` | Reopen references, continue a private patch or branch from an earlier attempt with fresh checks and authority. An unresolved effect blocks continuation. |
-| Connect | `bh login`, `bh models`, `bh doctor` | [Direct ChatGPT](CHATGPT.md) works independently of the optional Codex adapter. [Bedrock](BEDROCK_BUDGET.md) and a local model socket have separate preview routes. A configured account, catalog access and inference access are distinct. |
+| Connect | `bh login`, `bh models`, `bh doctor` | [Direct ChatGPT](CHATGPT.md) works independently of the optional Codex adapter. [Bedrock](BEDROCK_BUDGET.md) and a local model socket have separate preview routes. A configured account, catalog access and inference access are distinct. [CPU model trials](../evidence/development/local/README.md) use synthetic TypeScript. |
 
 ## Gate A · Report to reviewed patch
 
