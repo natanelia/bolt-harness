@@ -118,3 +118,11 @@ The development machine needs Python 3.11 or later, Rust 2024 edition support, t
 ### Second compatibility pass
 
 `workflows-5bbf46e.json` records the same tests with CleverLang `5bbf46e` in the development profile and the same Rust release binary. The CleverLang port passed 65/65 agent actions, 60/60 checks, 45/55 protocols and 65/65 source tests (235/245). Rust passed 245/245. Every remaining failure exercised the explicitly selected legacy CLI process with a synthetic test peer. Direct sign-in is independent of that route. This run measures compatibility. It uses different build profiles and carries no inference cost or latency claim.
+
+### Third compatibility pass
+
+`workflows-f2d28d9.json` passed the unchanged 245 CLI tests in both arms. The Rust release binary is still pinned at `7742182`. The CleverLang development binary is pinned at `f2d28d9`. This covers 65 actions, 60 checker cases, 55 protocol tests and 65 source tests. Ten earlier failures now pass through the separately selected, synthetic CLI route. The default continues to use direct ChatGPT. No account or live model was used. An audit of the saved result also passed.
+
+A preceding development trial finished at 244/245 when a managed policy was withheld as potentially sensitive. The temporary directory name was discarded, so the precise input is unknown. A separate paired control demonstrated a relevant boundary in both implementations. Under a short temporary root ending in a dot, a path component made from 28 lowercase w characters, a hyphen, 10 lowercase q characters and 5 digits reached the plan. With 6 digits it matched the credential heuristic and blocked admission. With a dot at the hyphen position it reached the plan again. The private development driver now puts a dot before random suffixes. The checked-in comparison already had that separator and was unchanged, as were both filters. The conservative filter can still block legitimate paths.
+
+This establishes compatibility with these fixtures, including lost acknowledgements and stale context, on Linux x86-64. The trial is neither a release timing comparison nor evidence of equivalent behavior on all projects, operating systems or live accounts.
