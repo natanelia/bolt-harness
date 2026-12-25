@@ -14,6 +14,22 @@ AREA = Path(__file__).resolve().parents[1]/"evidence/development/build"
 
 
 class EditBuild(unittest.TestCase):
+    def test_published_one_unit_trials_have_the_same_probe_and_flags(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            old, before = lab.audit(AREA/"unit-before.jsonl")
+            new, after = lab.audit(AREA/"unit-after.jsonl")
+        self.assertEqual((old["leaf"], new["leaf"]), (lab.LEAF, lab.CORE))
+        for key in ("arms", "action", "count", "driver", "rustc", "cargo", "jobs", "overrides"):
+            self.assertEqual(old[key], new[key])
+        self.assertEqual(new["action"], "unit")
+        self.assertEqual(new["arms"], ["quick"])
+        self.assertEqual(new["count"], 5)
+        for b, a in zip(before, after, strict=True):
+            self.assertEqual(b["test"], lab.TEST)
+            self.assertEqual(a["test"], lab.TEST)
+            self.assertEqual((a["index"], a["phase"]), (b["index"], b["phase"]))
+            self.assertNotEqual(a["fingerprint"], b["fingerprint"])
+
     def test_prototype_preserved_selected_tests_and_produced_each_cli(self):
         sample = AREA/"split.jsonl"
         header, *rows, end = map(json.loads, sample.read_text().splitlines())

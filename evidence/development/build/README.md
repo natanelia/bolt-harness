@@ -1,5 +1,28 @@
 # How long does one Rust edit take?
 
+## One focused test on the committed code
+
+**8.47 s to 1.10 s** for the median warm edit on this Linux host. Both builds used the same `quick` profile. The smaller crate avoided compiling the rest of the controller. Use `cargo test --locked --profile quick -p bolt-core --lib editor::` to select the editor tests, or replace the filter with `projection::` or `disclosure::`.
+
+| One status edit and the same passing assertion | [Original package](unit-before.jsonl) | [Core library](unit-after.jsonl) |
+| --- | ---: | ---: |
+| Empty target, one build | 105.02 s | 23.31 s |
+| Unchanged, one repeat | 0.262 s | 0.126 s |
+| Median of five warm edits | 8.469 s | 1.095 s |
+| Warm edit range | 7.142–9.000 s | 0.993–1.298 s |
+| All five edits | 41.10 s | 5.72 s |
+| Initial target directory | 390.40 MiB | 82.72 MiB |
+
+The trial changed the same status text five times and executed exactly one added assertion of the new value after every edit. An unchanged executable fails the probe. In the initial layout, Cargo had to build the CLI's unit-test binary for that one assertion. The new layout can build only the package containing the code under test. The same 29 ordinary module tests run under the workspace command. The focused probe alone cannot validate the complete controller. [The separate workflow comparison](#test-a-smaller-production-crate) includes those tests and subsequent application builds.
+
+Source revisions `1f9a1a2` and `7742182` used the same Linux host, stable toolchain and private storage described below. The library series ran first. Results are observations on one machine, with no claim about the expected speedup for a different edit, a release build, an entire agent task or a rewrite in another language.
+
+```sh
+python3 -EsB scripts/bench_build.py --audit evidence/development/build/unit-after.jsonl
+python3 -EsB scripts/bench_build.py --revision 7742182 --action unit --arms quick --edits 5 --out new-library.jsonl
+python3 -EsB scripts/bench_build.py --revision 1f9a1a2 --action unit --arms quick --edits 5 --out new-original.jsonl
+```
+
 ## Stable compiler
 
 A one-line production change invalidates the executable even if every third-party crate is already built. Repeating a command on unchanged input measures a different operation. These [28 wall times](stable.jsonl) include the Cargo command, compiler, linker and one passing Rust test. The [driver](../../../scripts/bench_build.py) runs on an isolated copy and checks the actual new text and the source fingerprint after every edit.
