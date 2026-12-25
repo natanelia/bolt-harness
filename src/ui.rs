@@ -502,6 +502,16 @@ impl Ui {
                 printable(path)
             ));
         }
+        if let Some(ranges) = selection["focus"]["ranges"].as_array() {
+            for range in ranges {
+                text.push_str(&format!(
+                    "\n  Focus     {}:{}-{}",
+                    printable(range["path"].as_str().unwrap_or_default()),
+                    range["start"],
+                    range["end"]
+                ));
+            }
+        }
         if let Some(origin) = &r.parent {
             if origin.extension.is_some() {
                 text.push_str(

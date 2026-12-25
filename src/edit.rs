@@ -1,9 +1,11 @@
 //! Exact, private batch edits. The only authority is the immutable CLI selection.
 //! Every handle belongs to this task, tool instance, revision and byte range.
+mod focus;
 use crate::{
     problem::{Problem, Result, digest},
     source::{self, FILE_CAP, Files, Original, PATCH_CAP, Scope},
 };
+pub(crate) use focus::Focus;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -47,6 +49,22 @@ pub struct LineRange {
     pub path: String,
     pub start: usize,
     pub end: usize,
+}
+
+fn validate_ranges(ranges: &[LineRange]) -> Result<()> {
+    for (i, item) in ranges.iter().enumerate() {
+        if item.start == 0
+            || item.end == 0
+            || ranges[..i]
+                .iter()
+                .any(|p| p.path == item.path && p.start <= item.end && p.end >= item.start)
+        {
+            return Err(Problem::blocked(
+                "Use disjoint 1-based inclusive line ranges.",
+            ));
+        }
+    }
+    Ok(())
 }
 
 struct Bounds {
@@ -206,20 +224,14 @@ impl Workspace {
         if !(2..=8).contains(&ranges.len()) {
             return Err(Problem::blocked("Select 2–8 explicit line ranges."));
         }
+        validate_ranges(ranges)?;
+        self.exact_ranges(ranges)
+    }
+
+    fn range_bounds(&self, ranges: &[LineRange]) -> Result<Vec<Bounds>> {
         let mut bounds = Vec::with_capacity(ranges.len());
         let mut bytes = 0;
-        for (i, item) in ranges.iter().enumerate() {
-            let LineRange { path, start, end } = item;
-            if *start == 0
-                || *end == 0
-                || ranges[..i]
-                    .iter()
-                    .any(|p| p.path == *path && p.start <= *end && p.end >= *start)
-            {
-                return Err(Problem::blocked(
-                    "Use disjoint 1-based inclusive line ranges.",
-                ));
-            }
+        for LineRange { path, start, end } in ranges {
             let b = self.bounds(path, *start, *end, false)?;
             bytes += b.end - b.begin;
             if b.last != *end || bytes > 12 * 1024 {
@@ -228,6 +240,14 @@ impl Workspace {
                 ));
             }
             bounds.push(b);
+        }
+        Ok(bounds)
+    }
+
+    fn exact_ranges(&mut self, ranges: &[LineRange]) -> Result<Value> {
+        let bounds = self.range_bounds(ranges)?;
+        if let ([item], [b]) = (ranges, bounds.as_slice()) {
+            return Ok(self.span_view(&item.path, b.begin, b.end, b.first, b.last));
         }
         let spans = ranges
             .iter()

@@ -4,7 +4,7 @@
 
 Give Bolt a task, a set of files and a way to check the result. The agent inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
 
-If the starting file is known, add `--focus PATH` to give the agent an opening excerpt before its first decision. The agent can [search for up to four literals together](docs/FILE_TOOLS.md) and use a unique short line to cite an answer or edit an approved file. It can also [inspect up to eight known line ranges](docs/FILE_TOOLS.md#read-known-lines-together) across several files in one decision. Attached clients can also read groups of files during investigations. The [Linux measurements](evidence/alpha6/RESULTS.md) report direct tool time, complete local tasks and Codex client overhead separately. Run `./compare.sh` from a Linux binary package for a short local comparison.
+Start at a known location with [`--focus PATH` or `--focus PATH:START-END`](docs/FILE_TOOLS.md#start-at-known-lines). Include up to eight exact ranges before the first decision. The agent can [search for up to four literals together](docs/FILE_TOOLS.md) and use a unique short line to cite an answer or edit an approved file. It can also [inspect up to eight known line ranges](docs/FILE_TOOLS.md#read-known-lines-together) across several files in one decision. Attached clients can also read groups of files during investigations. The [Linux measurements](evidence/alpha6/RESULTS.md) report direct tool time, complete local tasks and Codex client overhead separately. Run `./compare.sh` from a Linux binary package for a short local comparison.
 
 Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code. With the checkpoint profile, each Linux x86-64 project check starts in a fresh guest restored from an input-free checkpoint.
 
@@ -238,7 +238,7 @@ Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-F
 | `--glob PATTERN` | [Filter directory grants](docs/FILE_TOOLS.md#work-in-a-large-directory) by filename or project-relative path. Repeat to include more patterns. |
 | `--read PATH` or `--context DIR` | Read-only file or code tree. `--read` wins over an edit grant. |
 | `--follow TASK_ID` | Reopen up to four cited excerpts from an answered task with the new file permissions. |
-| `--focus PATH` | Inspect the first 100 lines, up to 12 KiB, of an already selected path before the first decision. Adds no file access. |
+| `--focus PATH` or `--focus PATH:LINE,…` | Start with one file’s first 100 lines or up to eight exact ranges. Limit 12 KiB total. Adds no access. |
 | `--create PATH` | New private file at one exact absent path under an existing parent. |
 | `--delete PATH` | [Private removal only](docs/CONTRACTS.md#private-file-removal) for one existing file. `--scope` never grants removal. |
 | `--test PATH` | One immutable unittest or node:test file under `--base`. |

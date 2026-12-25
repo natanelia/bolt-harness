@@ -4,6 +4,24 @@ During an investigation, Bolt can return the one matching line and its citation 
 
 The direct ChatGPT provider can use these search shortcuts without an attached client. Run `bh login`, then try `bh ask "Where are shipping and pricing calculated?" --base examples/checkout --context shop`. A literal search in this mode includes a citation when a unique short line qualifies. A grouped request can explicitly ask for those lines. Only the approved selection can be searched. Whole-file group reads stay local to the attached session interface.
 
+## Start at known lines
+
+A traceback or a review comment can already identify the relevant lines. Select the files first, then pass the locations as one argument. This example asks about two matching parts of the checkout example.
+
+```sh
+bh ask "Can a voucher cover shipping?" --base examples/checkout \
+  --context shop --focus 'shop/pricing.py:4-7,shop/shipping.py:1-7'
+```
+
+In chat, use `/focus shop/pricing.py:7,shop/shipping.py:4-7` before submitting your request. See the selection with `/show`. Use `/focus` alone to clear it. The MCP `bolt_start` field `focus` takes the same string. The source grants still control what the model can read and change.
+
+- One path without line numbers opens up to 100 lines from the start of the file. A single `PATH:LINE` supplies exactly one line.
+- For a group, separate up to eight `PATH:LINE` or `PATH:START-END` items with commas. Include the full project-relative path each time. Use positive decimal line numbers without leading zeros. Both endpoints count. Limit each range to 200 lines and the whole group to 12 KiB.
+- The response has the same current span handles as an ordinary inspection. A group keeps input order. A missing line, overlap or oversized group prevents the entire observation. A fresh task validates the requested line bounds before launching its first guest. After a private restore, Bolt reads the restored revision.
+- A selection narrows the opening observation only. The agent can still inspect the rest of its approved scope in later decisions. Use `--follow` separately to reopen actual citations.
+
+In a [scripted TypeScript repair](../evidence/development/repair-focus.json) over the direct ChatGPT protocol, three exact reads and an edit took four requests with 29,614 bytes of combined JSON request bodies. Grouping the reads used two requests and 14,719 bytes. Specifying those same lines in `--focus` used one request and 7,828 bytes. The resulting revision and all three checks agreed. The last route assumes the operator already knew the locations. This counts protocol bytes on a local fixture. Live tokens, reasoning, billing and latency were unmeasured.
+
 ## Work in a large directory
 
 Use `--glob` with `--context` or `--scope` to narrow code trees before reading file contents. Quote patterns in the shell. Paths are relative to `--base`, even if you selected a subdirectory. Here the search and repair both select the same view of the included example.

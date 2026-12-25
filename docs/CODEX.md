@@ -68,7 +68,7 @@ The grant is scoped to one task per server connection. Start a new connection to
 | `bolt_discover` | Show workspace, checks or tool schema. |
 | `bolt_finish` | Deliver a cited answer or stop with open work. This cannot certify a change. |
 
-For a known starting point, send `{"mode":"fix","goal":"Preserve the delivery charge","focus":"shop/pricing.py"}` to `bolt_start`. Its result can contain an `inspect` observation before the first decision. [Read-only examples](FILE_TOOLS.md) show how to group searches, use `include_line`, verify paged output and cite `files`. A JSON Lines client must wait for the next `decision_required` after the final page. A tool result over MCP delivers the pages together.
+For [exact opening lines](FILE_TOOLS.md#start-at-known-lines), set `focus` to a value such as `shop/pricing.py:4-7,shop/shipping.py:1-7`. For a known starting file, send `{"mode":"fix","goal":"Preserve the delivery charge","focus":"shop/pricing.py"}` to `bolt_start`. Its result can contain an `inspect` observation before the first decision. [Read-only examples](FILE_TOOLS.md) show how to group searches, use `include_line`, verify paged output and cite `files`. A JSON Lines client must wait for the next `decision_required` after the final page. A tool result over MCP delivers the pages together.
 
 MCP stdio supports protocol versions 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25. Each JSON-RPC request fits on one line up to 48 KiB. Use unique IDs and serialize decisions. Each tool response includes a text content item with a JSON object containing events or a rejection. A small diff can arrive inline. Use `bh review` for the full patch. Disconnecting stops the local task.
 

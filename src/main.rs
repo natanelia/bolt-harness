@@ -129,8 +129,8 @@ struct Setup {
     /// Retain the first passing patch and require a cited explanation before delivery.
     #[arg(long)]
     explain_change: bool,
-    /// Include the first 100 lines (up to 12 KiB) of an already approved file in the first decision.
-    #[arg(long, value_name = "PATH")]
+    /// Open one approved file (first 100 lines) or 1–8 comma-separated PATH:LINE or PATH:START-END ranges. Up to 12 KiB total.
+    #[arg(long, value_name = "PATH_OR_RANGES")]
     focus: Option<String>,
     /// Reopen cited lines from an answered investigation under this task's explicit grant.
     #[arg(long, conflicts_with_all = ["focus","from","fork"], value_name = "TASK_ID")]

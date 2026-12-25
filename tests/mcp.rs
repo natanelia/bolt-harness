@@ -680,3 +680,36 @@ fn batched_line_schema_and_escaped_reply_fit_one_mcp_message() {
     assert_eq!(rows[7]["text"].as_str().unwrap().len(), 1536);
     assert_eq!(c.close(), 0);
 }
+
+#[test]
+fn grouped_focus_on_a_preselected_tree_is_an_ordinary_mcp_observation() {
+    let repo = Repo::new();
+    let mut c = start(&repo, "--scope", "2025-06-18");
+    let opened = call(
+        &mut c,
+        2,
+        "start",
+        json!({"goal":"Fix label","mode":"fix","focus":"src/view.ts:2,src/view.ts:1"}),
+    );
+    assert_eq!(opened["events"][0]["focus"]["ranges"][0]["start"], 2);
+    assert_eq!(last(&opened)["turn"], 1);
+    let observation = opened["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["op"] == "inspect")
+        .unwrap();
+    let ranges = observation["result"]["ranges"].as_array().unwrap();
+    assert_eq!(ranges.len(), 2);
+    assert!(ranges[0]["text"].as_str().unwrap().contains("saved"));
+    assert!(ranges[1]["text"].as_str().unwrap().contains("Grey"));
+    let result = call(
+        &mut c,
+        3,
+        "change",
+        json!({"base":"r0","edits":[{"span":ranges[1]["span"],"old":"Grey","new":"Gray"}]}),
+    );
+    assert_eq!(last(&result)["status"], "verified");
+    assert_eq!(last(&result)["receipt"]["usage"]["decisions"], 1);
+    assert_eq!(c.close(), 0);
+}

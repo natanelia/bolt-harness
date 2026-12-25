@@ -88,6 +88,7 @@ class Fixture(Service):
                 if len(rows) < len(lines):
                     return dict(op="inspect", query="", **lines[len(rows)])
             elif not rows:
+                require(self.mode != "range_focus", "Missing approved opening ranges")
                 return dict(op="inspect", ranges=lines)
             else:
                 rows, = rows
@@ -157,11 +158,13 @@ def exercise(root, server, unit):
     trials = {}
     reference = None
     for mode, count in (("separate",5), ("grouped",2), ("dense",3), ("explain",3),
-                        ("range_serial",4), ("range_group",2), ("range_explain",3)):
+                        ("range_serial",4), ("range_group",2), ("range_focus",1), ("range_explain",3)):
         args = ["fix","Use Gray in the label","--file","names.ts","--read",NEIGHBOR,
                 "--json","--contract",str(root/"checks.json"),"--model",MODEL,"--max-decisions","5"]
         if mode in ("explain","range_explain"):
             args.append("--explain-change")
+        if mode == "range_focus":
+            args.extend(["--focus", f"names.ts:1,{NEIGHBOR}:1,names.ts:2"])
         events = run(mode, args, [RESPONSES]*count)
         receipt = events[-1]["receipt"]
         sizes = [e["data"]["bytes"] for e in events if e.get("operation")=="decision"]

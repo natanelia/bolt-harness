@@ -148,3 +148,156 @@ fn exceeding_the_shared_byte_or_line_limit_issues_no_prefix_handles() {
         assert_eq!(retry.receipt()["usage"]["invalid_actions"], 1);
     }
 }
+
+#[test]
+fn precise_opening_ranges_agree_with_inspection_and_save_one_decision() {
+    let repo = Repo::new();
+    repo.write(OTHER, "top\nπ = 2\r\nthird\n");
+    let args = [
+        FIX,
+        &[
+            "--focus",
+            "src/sibling.py:2-3,src/view.ts:1",
+            "--max-decisions",
+            "1",
+        ],
+    ]
+    .concat();
+    let edit = change("r0", "s2", "Grey", "Gray");
+    let fast = repo.run(&args, std::slice::from_ref(&edit));
+    fast.expect("verified", 0);
+    let ranges = [lines(OTHER, 2, 3), lines(SOURCE, 1, 1)];
+    let ordinary = repo.run(FIX, &[group(&ranges), edit]);
+    ordinary.expect("verified", 0);
+    assert_eq!(observations(&fast)[0], observations(&ordinary)[0]);
+    assert_eq!(
+        fast.events[0]["focus"],
+        json!({"ranges":ranges,"max_bytes":12288})
+    );
+    assert_eq!(fast.receipt()["usage"]["decisions"], 1);
+    assert_eq!(ordinary.receipt()["usage"]["decisions"], 2);
+    for field in [
+        "base",
+        "candidate",
+        "patch_digest",
+        "contract",
+        "before",
+        "after",
+    ] {
+        assert_eq!(fast.receipt()[field], ordinary.receipt()[field]);
+    }
+    assert_eq!(repo.source(), SRC);
+    repo.run(&["review", fast.task()], &[])
+        .expect("verified", 0);
+}
+
+#[test]
+fn exact_opening_view_is_all_or_nothing_and_keeps_the_normal_bounds() {
+    let repo = Repo::new();
+    repo.write(OTHER, format!("{}tail\n", "note = 2\n".repeat(220)));
+    let one = repo.run(
+        &[ASK, &["--focus", "src/sibling.py:221"]].concat(),
+        &[finish()],
+    );
+    one.expect("answered", 0);
+    let view = observations(&one)[0];
+    assert_eq!(view["text"], "tail\n");
+    assert_eq!(view["editable"], false);
+    assert_eq!(view["start"], 221);
+    assert_eq!(one.receipt()["references"][0]["line"], 221);
+
+    for focus in [
+        "src/view.ts:1,src/view.ts:1-2",
+        "src/view.ts:0",
+        "src/view.ts:1-",
+        "src/view.ts:+2",
+        "src/view.ts:3-1",
+        "src/view.ts:01",
+        "src/view.ts:1,",
+        "src/view.ts:2,src/no.ts:1",
+        "src/view.ts:2,../escape.ts:1",
+        "src/sibling.py:1-201",
+        "src/sibling.py:1,src/view.ts",
+        "src/view.ts:99999999999999999999999999",
+        &["src/view.ts:1"; 9].join(","),
+    ] {
+        let denied = repo.run(&[ASK, &["--focus", focus]].concat(), &[]);
+        denied.expect("blocked", 2);
+        assert!(observations(&denied).is_empty());
+        assert!(denied.last()["receipt"].is_null());
+    }
+
+    repo.write(OTHER, format!("{}\n{}", "x".repeat(6143), "y".repeat(6145)));
+    for focus in [
+        "src/view.ts:1-3",
+        "src/view.ts:1,src/sibling.py:3",
+        "src/sibling.py:1,src/sibling.py:2",
+    ] {
+        let partial = repo.run(&[ASK, &["--focus", focus]].concat(), &[]);
+        partial.expect("partial", 5);
+        assert_eq!(partial.receipt()["usage"]["decisions"], 0);
+        assert!(observations(&partial).is_empty());
+    }
+}
+
+#[test]
+fn continuation_issues_a_focus_for_the_restored_version() {
+    let repo = Repo::new();
+    let parent = repo.run(
+        &[FIX, &["--max-edits", "1"]].concat(),
+        &[inspect(SOURCE), change("r0", "s1", "Grey", "Blue")],
+    );
+    parent.expect("failed", 1);
+    let resume = [
+        FIX,
+        &[
+            "--from",
+            parent.task(),
+            "--focus",
+            "src/view.ts:1",
+            "--max-decisions",
+            "1",
+        ],
+    ]
+    .concat();
+    let child = repo.run(&resume, &[change("r1", "s1", "Blue", "Gray")]);
+    child.expect("verified", 0);
+    let first = observations(&child)[0];
+    assert_eq!(first["base"], "r1");
+    assert_eq!(child.receipt()["parent"]["revision"], parent.revision());
+    let trace = repo.run(&["explain", child.task()], &[]);
+    trace.expect("verified", 0);
+    let focus = trace
+        .events
+        .iter()
+        .find(|e| e["operation"] == "timing" && e["data"]["operation"] == "focus")
+        .unwrap();
+    assert_eq!(focus["data"]["revision"], parent.revision());
+    assert!(first["text"].as_str().unwrap().contains("Blue"));
+    assert_eq!(child.receipt()["usage"]["checks"], 3);
+    assert_eq!(repo.source(), SRC);
+}
+
+#[test]
+fn impossible_starting_lines_stop_before_the_first_guest_attempt() {
+    let repo = Repo::new();
+    repo.write(
+        "cases.json",
+        json!({"kind":"function","entry":SOURCE,"function":"label",
+        "cases":[
+            {"name":"new","args":[1],"before":"Grey","after":"Gray"},
+            {"name":"keep","args":[2],"before":"Blue","after":"Blue"}
+        ]})
+        .to_string(),
+    );
+    let blocked = repo.run(
+        &[FIX, &["--focus", "src/view.ts:1,src/view.ts:3"]].concat(),
+        &[],
+    );
+    blocked.expect("partial", 5);
+    assert!(observations(&blocked).is_empty());
+    for key in ["guest_attempts", "checks", "decisions", "edits"] {
+        assert_eq!(blocked.receipt()["usage"][key], 0);
+    }
+    assert!(blocked.events.iter().all(|e| e["operation"] != "baseline"));
+}

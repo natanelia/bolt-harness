@@ -35,7 +35,7 @@ fn definitions(readonly: bool, deletion: bool) -> Value {
     let mut tools = vec![json!({
         "name":"bolt_start","description":"Start one coding task with the operator's preselected files, checks and limits. An ask is read only. Return plan, baseline if applicable and next decision.",
         "inputSchema":{"type":"object","properties":{"goal":{"type":"string"},"mode":{"type":"string","enum":modes},
-            "focus":{"type":"string","description":"Optional exact approved file. Include its first 100 lines, up to 12 KiB, with a current span handle in this response."}},"required":["goal","mode"],"additionalProperties":false}
+            "focus":{"type":"string","description":"One approved path for its first 100 lines, or 1–8 comma-separated PATH:LINE or PATH:START-END selections. Up to 12 KiB total and a current span per range."}},"required":["goal","mode"],"additionalProperties":false}
     })];
     let schema = provider::session_schema(provider::ToolSet::new(readonly, deletion));
     for item in schema["properties"]["action"]["anyOf"].as_array().unwrap() {

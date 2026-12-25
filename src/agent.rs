@@ -3,7 +3,7 @@
 use crate::provider::projection::Tracking;
 use crate::{
     contract::{self, Evidence, Frozen, Grade, REQUIRED},
-    edit::{ReadGroup, Recalled, Workspace},
+    edit::{Focus, ReadGroup, Recalled, Workspace},
     guest,
     guidance::{self, Reason},
     obligation::Lookup,
@@ -156,9 +156,6 @@ fn plan(req: &Request, r: &Receipt) -> Value {
     if let Some(selection) = &r.follow {
         preview["follow"] = json!(selection);
     }
-    if let Some(path) = &req.focus {
-        preview["focus"] = json!({"path":path,"start":1,"lines":100,"max_bytes":12*1024});
-    }
     preview
 }
 
@@ -301,11 +298,12 @@ pub fn run(
     let pins = req.pins.reconcile(&scope, &base, clock)?;
     // Focus selects an ordinary inspect within the grant. Reject a missing
     // path before opening an account, creating a journal or starting a guest.
-    if let Some(path) = &req.focus
-        && (!scope.entries.contains_key(path) || req.provider.is_none())
+    let focus = req.focus.as_deref().map(Focus::parse).transpose()?;
+    if let Some(focus) = &focus
+        && (!focus.approved(&scope) || req.provider.is_none())
     {
         return Err(Problem::blocked(
-            "Focus must name one exact, already approved path.",
+            "Every focus path must be exact and already approved.",
         ));
     }
     if req.intent != "ask" && !scope.entries.values().any(|e| e.writable) {
@@ -619,6 +617,9 @@ pub fn run(
         None
     };
     let mut preview = plan(&req, &r);
+    if let Some(focus) = &focus {
+        preview["focus"] = focus.plan();
+    }
     if !r.pins.is_empty() {
         preview["matched_scans"] = json!(r.pins);
     }
@@ -684,7 +685,7 @@ pub fn run(
         failed_witness: None,
         conflict: Vec::new(),
     };
-    if let Err(p) = agent.execute(req, seed, local, materialized) {
+    if let Err(p) = agent.execute(req, seed, local, materialized, focus) {
         agent.r.issue(p);
     }
     // A lost model reply and a failed launcher removal are independent.
@@ -1276,6 +1277,7 @@ impl Agent<'_> {
         seed: Option<String>,
         local: Option<Box<local::Client>>,
         materialized: Option<String>,
+        focus: Option<Focus>,
     ) -> Result<()> {
         // A local read-only client gets a prompt for the already sealed
         // revision. It cannot see source or run an action until the guard
@@ -1312,6 +1314,11 @@ impl Agent<'_> {
         let mut prepared = None;
         let mut direct = None;
         if self.r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
+            if let Some(focus) = &focus
+                && seed.is_none()
+            {
+                focus.preflight(&self.workspace)?;
+            }
             // Do not boot a guest just to discover a missing subscription.
             // A continuation or an external diff may finish without a model.
             // An early local check cannot authorize dispatch after the guest.
@@ -1457,13 +1464,13 @@ impl Agent<'_> {
                 Driver::Codex(client)
             }
         };
-        if let Some(path) = &req.focus {
+        if let Some(focus) = focus {
             // Baseline checks and any private restore have finished. Bind
             // the normal span to the actual current revision, with the same
             // progress key as a subsequent explicit inspection.
             self.guard()?;
             let value = self.timed("focus", |s, m| {
-                let result = s.workspace.inspect(path, 1, 0, "")?;
+                let result = focus.inspect(&mut s.workspace)?;
                 m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
                 Ok(result)
             })?;

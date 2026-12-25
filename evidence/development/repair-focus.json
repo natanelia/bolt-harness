@@ -1,0 +1,111 @@
+{
+  "schema": "bolt.repair-search/1",
+  "unit": "4307fe29a4863aacb6428b216ce6c920f4107a3a49c7daa06f316eee516a38d1",
+  "driver": "5806b0b21ef437b43ffcc7a0ceed14180aa5a82d1b588fccf42b0e29ec62aab6",
+  "removal": {
+    "requests": 3,
+    "body_bytes": [
+      7707,
+      8012,
+      9482
+    ],
+    "checks": 2,
+    "absence_cited": true,
+    "host_changes": false
+  },
+  "peer": "26633ee6edf0df6d704404a8c98ce1c56ce2ad393f193b0b9600202a2f3462f7",
+  "external_network": false,
+  "live_account": false,
+  "scripted": true,
+  "same_revision_and_grade": true,
+  "reviewed_offline": true,
+  "trials": {
+    "separate": {
+      "requests": 5,
+      "body_bytes": [
+        6891,
+        7354,
+        7799,
+        8901,
+        9085
+      ],
+      "total_bytes": 40030,
+      "checks": 2,
+      "passed": 3
+    },
+    "grouped": {
+      "requests": 2,
+      "body_bytes": [
+        6891,
+        9046
+      ],
+      "total_bytes": 15937,
+      "checks": 2,
+      "passed": 3
+    },
+    "dense": {
+      "requests": 3,
+      "body_bytes": [
+        6891,
+        39223,
+        41379
+      ],
+      "total_bytes": 87493,
+      "checks": 2,
+      "passed": 3
+    },
+    "explain": {
+      "requests": 3,
+      "body_bytes": [
+        6915,
+        9070,
+        8648
+      ],
+      "total_bytes": 24633,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_serial": {
+      "requests": 4,
+      "body_bytes": [
+        6891,
+        7127,
+        7687,
+        7909
+      ],
+      "total_bytes": 29614,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_group": {
+      "requests": 2,
+      "body_bytes": [
+        6891,
+        7828
+      ],
+      "total_bytes": 14719,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_focus": {
+      "requests": 1,
+      "body_bytes": [
+        7828
+      ],
+      "total_bytes": 7828,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_explain": {
+      "requests": 3,
+      "body_bytes": [
+        6915,
+        7852,
+        9243
+      ],
+      "total_bytes": 24010,
+      "checks": 2,
+      "passed": 3
+    }
+  }
+}

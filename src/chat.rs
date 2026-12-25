@@ -31,6 +31,7 @@ const GUIDE: &str =
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
   /create PATH  allow one new private file       /focus PATH   opening excerpt
+  /focus src/a.py:30-40,src/b.py:7              exact opening lines
   /delete PATH  allow private removal only       checkout stays untouched
   /follow [ID]  re-read citations on next turn   /follow clear  drop this selection
   /clear        clear the selection              /show         preview permissions
@@ -308,7 +309,7 @@ impl Session {
                             "Use /follow clear before selecting a focus.",
                         ));
                     }
-                    source::valid_path(arg)?;
+                    crate::edit::Focus::parse(arg)?;
                 }
                 self.setup.focus = (!arg.is_empty()).then(|| arg.into());
                 self.show();

@@ -19,6 +19,7 @@ const INPUTS: &[&str] = &[
     "src/contract/suite.rs",
     "src/contract/tests.rs",
     "src/edit.rs",
+    "src/edit/focus.rs",
     "src/guest.rs",
     "src/guest/launcher.rs",
     "src/guidance.rs",
