@@ -6,7 +6,7 @@ from package import ROOT, check_binary_source, check_fingerprint, source_fingerp
 
 
 def inputs():
-    roots = [ROOT/"src", ROOT/"tests/fixtures/lanes"]
+    roots = [ROOT/"src", ROOT/"crates", ROOT/"tests/fixtures/lanes"]
     files = [p for root in roots for p in root.rglob("*") if p.is_file()]
     files += [ROOT/name for name in ("Cargo.toml", "Cargo.lock", "build.rs", "guest/suite.py", "guest/suite.mjs")]
     return {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in files}
@@ -44,8 +44,9 @@ class CheckerInputs(unittest.TestCase):
                     self.fingerprint({k:v for k,v in self.data.items() if k != name})
 
     def test_addition_and_duplicate(self):
-        with self.assertRaises(ValueError):
-            self.fingerprint({**self.data, "src/future.rs": b""})
+        for name in ("src/future.rs", "crates/future/Cargo.toml", "crates/future/src/lib.rs"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.fingerprint({**self.data, name: b""})
         duplicate = self.data["build.rs"].replace(b'    "src/agent.rs",', b'    "src/agent.rs",\n    "src/agent.rs",')
         with self.assertRaises(ValueError):
             self.fingerprint({**self.data, "build.rs": duplicate})

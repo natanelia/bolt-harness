@@ -50,7 +50,7 @@ def extract_objects(source, listing, writer, reader):
 def capture(revision, out):
     source = out/"src"
     source.mkdir(mode=0o700)
-    listing = command("git", "ls-tree", "-r", revision, "--", "Cargo.toml", "Cargo.lock", "build.rs", "src",
+    listing = command("git", "ls-tree", "-r", revision, "--", "Cargo.toml", "Cargo.lock", "build.rs", "src", "crates",
                       "guest", "examples", "tests/fixtures/lanes")
     require(listing, "Missing build inputs")
     with subprocess.Popen(["git", "cat-file", "--batch"], cwd=Path(__file__).resolve().parents[1],
