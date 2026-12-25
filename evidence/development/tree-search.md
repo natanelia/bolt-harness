@@ -56,3 +56,15 @@ Each row below compares `189173b` with `48a1fea` using the same Linux x86-64 che
 For the larger filtered tree the median paired wall-time ratio was 0.728. Median minor faults fell from 544 to 303. The RSS medians rose by 64 KiB on all three conditions. The buffer itself accounts for at most 16 KiB of requested capacity. Mapping, allocator and image layout contributions have not been separated. Keeping this Linux change favors the filtered workload, with a small measured memory cost. These local observations do not meet the multi-project promotion gate in the PRD.
 
 `python3 scripts/bench_tree.py NEW --control PRIOR --files 8192 --width 512 --filtered --counters --cycles 100 --out fresh.jsonl` reproduces the first row with the two named binaries. Repeat at 1,024 files with and without `--filtered` for the others.
+
+## Reuse directory prefixes
+
+The next paired comparison used `28d5611` and `acc40e8`. For each directory Bolt now resolves the shared part of every glob once, compares excluded names without a lowercase copy and builds full paths only for directories and surviving files. The two live walks still independently check path membership, content and identity. The private scope selector uses the same matching rule.
+
+| Tree and raw samples | Wall p50 / p95 ms, prior → revised | CPU p50 ms, prior → revised | Peak RSS p50 KiB, prior → revised | Revised finished first |
+| --- | ---: | ---: | ---: | ---: |
+| [8,192 files, 256 selected](names-large.jsonl) | 34.91 / 57.26 → 26.17 / 39.13 | 33.97 → 24.64 | 3,644 → 3,644 | 84 / 100 |
+| [1,024 files, 32 selected](names-small.jsonl) | 9.02 / 16.73 → 7.62 / 15.06 | 7.59 → 6.47 | 3,644 → 3,644 | 65 / 100 |
+| [1,024 files, all selected](names-all.jsonl) | 42.20 / 71.08 → 39.86 / 59.38 | 41.12 → 38.16 | 3,508 → 3,508 | 66 / 100 |
+
+The same Linux protocol, 512-byte generated files and one warm-up per arm apply. All 606 runs agreed on their respective scopes and results. The 8,192-file median paired ratio was 0.748. A preliminary build before visibility and test changes also improved the larger filtered workload, with wall p50 33.63 → 26.83 ms. Its smaller workloads had higher p95 times, 16.28 → 19.09 ms filtered and 68.25 → 70.80 ms unfiltered. See the preliminary [large](names-probe-large.jsonl), [small](names-probe-small.jsonl) and [unfiltered](names-probe-all.jsonl) samples. Small-tree tail latency needs more trials on a quiet host. These are local tool measurements. They say nothing about provider speed or cost.
