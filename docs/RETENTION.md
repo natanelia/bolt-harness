@@ -20,4 +20,4 @@ The default windows are measured from the recorded end of the task. Beginning at
 - Freshness is enforced separately, including the seven-day check from the task start. A reduced record never establishes current verification. A crash during cleanup can leave a valid replacement alongside its original. Preview again. Conflicting bytes or unsupported links block removal.
 - On platforms without the Unix store lease only the preview is available. Managed launchers must allow `retain`. A policy change cannot unlock an older protected history.
 
-For a local read without a Bolt journal use `bh read`, `bh search` or `bh ask --provider session --no-history` with explicit file permissions. The terminal and client may keep their own history.
+For a local read without a Bolt journal use `bh files`, `bh read`, `bh search`, `bh witness` or `bh ask --provider session --no-history` with explicit file permissions. The terminal and client may keep their own history.

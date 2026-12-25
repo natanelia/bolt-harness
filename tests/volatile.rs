@@ -25,6 +25,34 @@ fn volatile_lookup_never_opens_state_even_on_error() {
 }
 
 #[test]
+fn names_only_lookup_needs_no_private_state_even_when_paging() {
+    let repo = Repo::new();
+    fs::write(&repo.state, "keep this file").unwrap();
+    repo.write("src/first.ts", "const extra = 1;");
+    let list = |more: &[&str]| {
+        let mut args = vec![
+            "files",
+            "--context",
+            "src",
+            "--limit",
+            "1",
+            "--no-history",
+            "--bare",
+        ];
+        args.extend_from_slice(more);
+        repo.run(&args, &[])
+    };
+    let first = list(&[]);
+    first.expect("answered", 0);
+    let revision = first.last()["result"]["revision"].as_str().unwrap();
+    let next = ["--offset", "1", "--expected-revision", revision];
+    list(&next).expect("answered", 0);
+    repo.write("src/another.ts", "const newName = 2;");
+    list(&next).expect("stale", 5);
+    assert_eq!(fs::read_to_string(&repo.state).unwrap(), "keep this file");
+}
+
+#[test]
 fn no_history_refuses_mutation_and_provider_access_before_setup() {
     let r = Repo::new();
     for args in [

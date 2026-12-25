@@ -791,7 +791,11 @@ fn run_cli(cli: Cli) -> ExitCode {
     if cli.no_history
         && !matches!(
             cli.command,
-            Command::Ask(_) | Command::Read(_) | Command::Search(_) | Command::Witness { .. }
+            Command::Ask(_)
+                | Command::Read(_)
+                | Command::Files(_)
+                | Command::Search(_)
+                | Command::Witness { .. }
         )
     {
         return ExitCode::from(

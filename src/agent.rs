@@ -166,7 +166,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
 
 pub fn history_required() -> Problem {
     Problem::blocked(
-        "--no-history supports read, search, witness and ask --provider session without a checkpoint. Other operations require durable state.",
+        "--no-history supports files, read, search, witness and ask --provider session without a checkpoint. Other operations require durable state.",
     )
 }
 
