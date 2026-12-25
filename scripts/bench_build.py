@@ -25,6 +25,8 @@ SCHEMA = "bolt.build-loop/2"
 MODES = ("test", "unit", "check", "build")
 CORE = "crates/bolt-core/src/problem.rs"
 LEAF = "src/problem.rs"
+CONTROLLER = "src/agent.rs"
+DIAGNOSTIC = "Provide one task up to 4096 bytes."
 TITLE = "Incomplete evidence"
 TEST = "problem::bolt_edit_probe"
 PROBE_START = b'''
@@ -103,6 +105,9 @@ def validate_action(action, arms):
 
 def selectors(action, leaf):
     """A unit probe only needs the target that owns the edited function."""
+    if leaf == CONTROLLER:
+        require(action in ("build", "check"), "Use build or check for a controller-only edit")
+        return "bh", None
     require(leaf in (LEAF, CORE), "Unknown location for the status text")
     if action == "unit":
         return ("bolt_core" if leaf == CORE else "bh"), TEST
@@ -184,8 +189,8 @@ def sequence(arms, count):
             yield phase, max(pos-1, 0), arm
 
 
-def title_for(index):
-    return f"{TITLE} {index:04d}"
+def title_for(index, original=TITLE):
+    return f"{original} {index:04d}"
 
 
 def collect(args):
@@ -200,11 +205,15 @@ def collect(args):
         root = Path(tmp).resolve()
         source = capture(revision, root)
         data = contents(source)
-        relative, = (k for k in (LEAF, CORE) if k in data)
+        if args.controller_edit:
+            relative, original = CONTROLLER, DIAGNOSTIC
+        else:
+            relative, = (k for k in (LEAF, CORE) if k in data)
+            original = TITLE
         _, test = selectors(args.action, relative)
         leaf = source/relative
         template = data[relative]
-        require(template.count(TITLE.encode()) == 1, "Changed title fixture")
+        require(template.count(original.encode()) == 1, "Changed edit fixture")
         leaf.chmod(0o600)
         targets = {arm: root/("target-"+arm) for arm in args.arms}
         drive = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
@@ -226,9 +235,9 @@ def collect(args):
             template += PROBE if args.action == "test" else UNIT_PROBE
         last = None
         for phase, index, arm in sequence(args.arms, args.edits):
-            title = title_for(index) if index or test else TITLE
+            title = title_for(index, original) if index or test else original
             if last != index and (index or test):
-                body = template.replace(TITLE.encode(), title.encode())
+                body = template.replace(original.encode(), title.encode())
                 leaf.write_bytes(body)
                 data[relative] = body
                 last = index
@@ -302,11 +311,13 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit", type=Path)
     mode.add_argument("--revision", help="Trusted local Git revision to compile")
+    parser.add_argument("--controller-edit", action="store_true",
+                        help="Change a diagnostic in the agent loop for a build or check trial.")
     parser.add_argument("--action", choices=MODES, default="test",
                         help="test compiles the controller probe. unit selects only the package owning the edit.")
-    parser.add_argument("--arms", choices=tuple(ARMS), nargs="+", default=["lean", "session", "stock", "lines"],
+    parser.add_argument("--arms", choices=tuple(ARMS), nargs="+", default=["stock"],
                         help="llvm and cranelift require the same nightly toolchain with the Cranelift component")
-    parser.add_argument("--edits", type=int, default=5)
+    parser.add_argument("--edits", type=int, default=1)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--work", type=Path, help="Existing parent directory for isolated temporary builds")
     parser.add_argument("--out", type=Path, help="New output path outside the temporary builds")
@@ -316,6 +327,8 @@ def main():
         return
     if not args.out or len(set(args.arms)) != len(args.arms) or not (1 <= args.edits <= 100 and 1 <= args.jobs <= 64):
         parser.error("Provide --out, unique build arms, 1–100 edits and 1–64 build jobs")
+    if args.controller_edit and args.action not in ("build", "check"):
+        parser.error("Use --controller-edit with --action build or --action check")
     collect(args)
     audit(args.out)
 

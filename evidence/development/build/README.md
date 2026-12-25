@@ -28,7 +28,7 @@ From a trusted checkout with the toolchain and dependencies installed, run the o
 
 ```sh
 python3 -EsB scripts/bench_build.py --audit evidence/development/build/stable.jsonl
-python3 -EsB scripts/bench_build.py --revision 09a452d --jobs 4 --edits 5 --out new.jsonl
+python3 -EsB scripts/bench_build.py --revision 09a452d --arms lean session stock lines --jobs 4 --edits 5 --out new.jsonl
 ```
 
 ## How much does the integration test layout cost?
