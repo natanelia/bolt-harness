@@ -4,6 +4,23 @@ During an investigation, Bolt can return the one matching line and its citation 
 
 The direct ChatGPT provider can use these search shortcuts without an attached client. Run `bh login`, then try `bh ask "Where are shipping and pricing calculated?" --base examples/checkout --context shop`. A literal search in this mode includes a citation when a unique short line qualifies. A grouped request can explicitly ask for those lines. Only the approved selection can be searched. Whole-file group reads stay local to the attached session interface.
 
+## Work in a large directory
+
+Use `--glob` with `--context` or `--scope` to narrow code trees before reading file contents. Quote patterns in the shell. Paths are relative to `--base`, even if you selected a subdirectory. Here the search and repair both select the same view of the included example.
+
+```sh
+bh search --base examples/checkout --context shop --glob 'shop/**/pric*.py' invoice_total --json
+bh --json ask "Where is the voucher deducted?" --base examples/checkout \
+  --context shop --glob 'shop/**/pric*.py' --provider session --expect-tree shop=REVISION
+```
+
+Replace `REVISION` with the full `result.revision` from the search. To use the same selection in a private repair, pass the matching `--scope`, `--glob` and `--expect-tree` with the acceptance contract. In chat type `/context shop`, then `/glob shop/**/pric*.py`, `/find invoice_total` and `/require`. No shell quotes are needed in chat. `/clear` resets the selection and its filters.
+
+- Use a basename like `*.ts` anywhere in the tree or a project-relative path with `/`. Matching is case-sensitive. `*` matches any part of one name, `?` matches one portable character and `**` as a whole component matches zero or more path components.
+- Repeat up to eight distinct patterns. A file matching any pattern qualifies. Negative patterns, character classes, hidden paths, parent components and backslashes are unsupported. The default excluded directories, path rules and read-only protections still apply. Links, special files and nested repositories can block the operation even if their contents would not match.
+- Explicitly named files and required test files remain selected. Unselected code bodies are never searched or sent to the model. An absence claim covers only the selected inputs. The scan binds the filter set itself, so changing a pattern can make the scan stale even with the same hits.
+- A filtered task can walk up to 65,536 entries and 2,048 folders, with a 512 KiB directory-record allowance. It still accepts at most 64 files, 128 KiB per file and 384 KiB in total. Directory identities, selected membership and omission counts are rechecked. Changing only the contents of an unselected file does not invalidate an answer. Use exact file grants for the least directory work.
+
 ## Reuse an exact span
 
 Once an inspection returns `s1`, use `handle` alone to reopen exactly those bytes. The operation rechecks the active selection and revision. It counts as a repeated read and consumes one decision. It cannot resurrect an old edit handle after a private change. Handles issued by a whole-file group use the same paged file response and transport limits when recalled.

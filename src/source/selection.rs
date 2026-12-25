@@ -1,5 +1,6 @@
 //! Opt-in directory selection. This is a bounded, deterministic walk of
 //! named source trees. No ignore files, build configs or hooks are evaluated.
+use super::glob::Globs;
 use super::*;
 
 #[derive(clap::Args, Default, Clone)]
@@ -19,6 +20,9 @@ pub struct Approval {
     /// Allow a new private file at this exact absent path. Its parent must exist.
     #[arg(long = "create", value_name = "PATH")]
     create: Vec<String>,
+    /// Limit directory grants to matching basenames or project-relative paths. Repeat for a union.
+    #[arg(long = "glob", value_name = "PATTERN")]
+    pub(crate) globs: Vec<String>,
 }
 impl Approval {
     pub fn summary(&self) -> Vec<(&'static str, &str)> {
@@ -34,6 +38,16 @@ impl Approval {
         .collect()
     }
     pub fn add(&mut self, kind: &str, path: &str) -> Result<()> {
+        if kind == "glob" {
+            if self.globs.iter().any(|g| g == path) {
+                return Ok(());
+            }
+            let mut patterns = self.globs.clone();
+            patterns.push(path.to_owned());
+            Globs::new(&patterns)?;
+            self.globs = patterns;
+            return Ok(());
+        }
         let directory = matches!(kind, "context" | "scope");
         if directory {
             directory_name(path)?;
@@ -136,6 +150,8 @@ pub struct Inventory {
     pub directories: Vec<(String, bool)>,
     pub omitted: usize,
     pub membership: String,
+    #[serde(default, skip_serializing_if = "Globs::is_empty")]
+    pub(crate) globs: Globs,
 }
 
 #[derive(Default)]
@@ -144,6 +160,7 @@ struct Walk {
     omitted: usize,
     paths: BTreeMap<String, bool>,
     dirs: BTreeMap<String, String>,
+    directory_bytes: usize,
 }
 
 pub(super) fn omitted(name: &str) -> bool {
@@ -278,31 +295,45 @@ impl Walk {
         dir: &Dir,
         prefix: &str,
         allow: bool,
+        globs: &Globs,
         approved: Option<&Original>,
     ) -> Result<()> {
         let id = identity(
             &dir.dir_metadata()
                 .map_err(|e| Problem::io("Cannot identify the source directory", e))?,
         );
+        // Bound the directory inventory independently of the included
+        // source bytes. A filter never enlarges the private file budget.
+        self.directory_bytes += prefix.len() + id.len() + 128;
+        if self.directory_bytes > 512 * 1024 {
+            return Err(Problem::exhausted(
+                "Directory identity records exceed 512 KiB.",
+            ));
+        }
         if self.dirs.insert(prefix.to_owned(), id).is_some() {
             return Err(Problem::blocked(
                 "Directory grants overlap. Select disjoint directories and use --read for individual exceptions.",
             ));
         }
-        if self.dirs.len() > 128 {
-            return Err(Problem::exhausted(
-                "Directory selection exceeds 128 folders. Narrow the scope.",
-            ));
+        let (folders, entries) = if globs.is_empty() {
+            (128, 2048)
+        } else {
+            (2048, 65536)
+        };
+        if self.dirs.len() > folders {
+            return Err(Problem::exhausted(format!(
+                "Directory selection exceeds {folders} folders. Narrow the scope.",
+            )));
         }
         for item in dir
             .entries()
             .map_err(|e| Problem::io("Cannot list source directory", e))?
         {
             self.entries += 1;
-            if self.entries > 2048 {
-                return Err(Problem::exhausted(
-                    "Directory selection exceeds 2048 entries. Narrow the scope.",
-                ));
+            if self.entries > entries {
+                return Err(Problem::exhausted(format!(
+                    "Directory selection exceeds {entries} entries. Narrow the scope.",
+                )));
             }
             let item = item.map_err(|e| Problem::io("Cannot read a directory entry", e))?;
             let name = item
@@ -328,8 +359,8 @@ impl Walk {
             }
             if kind.is_dir() {
                 valid_path(&format!("{path}/file.py"))?;
-                self.visit(&below(dir, &name)?, &path, allow, approved)?;
-            } else if code(&path) {
+                self.visit(&below(dir, &name)?, &path, allow, globs, approved)?;
+            } else if code(&path) && globs.includes(&path) {
                 // Only the identical name from this live seal can reuse its
                 // path and disclosure checks. Still enumerate the whole tree,
                 // check entry types, and reconstruct the membership digest.
@@ -350,7 +381,7 @@ impl Walk {
                 }
                 if self.paths.len() > PATH_CAP {
                     return Err(Problem::exhausted(
-                        "Directory selection exceeds 64 source files. Narrow the scope.",
+                        "Directory selection exceeds 64 source files. Narrow the scope or add --glob.",
                     ));
                 }
             } else {
@@ -364,7 +395,7 @@ impl Inventory {
     fn walk(&self, dir: &Dir, approved: Option<&Original>) -> Result<(Walk, String)> {
         let mut walk = Walk::default();
         for (path, allow) in &self.directories {
-            walk.visit(&select_dir(dir, path)?, path, *allow, approved)?;
+            walk.visit(&select_dir(dir, path)?, path, *allow, &self.globs, approved)?;
         }
         let id = hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted));
         Ok((walk, id))
@@ -380,7 +411,7 @@ impl Inventory {
             if !walk.dirs.contains_key(parent) {
                 continue;
             }
-            if code(path) {
+            if code(path) && self.globs.includes(path) {
                 if walk.paths.remove(*path).is_none() {
                     return false;
                 }
@@ -413,7 +444,11 @@ impl Approval {
                 "Select up to 16 disjoint directories and 64 total files.",
             ));
         }
+        if !self.globs.is_empty() && self.scopes.is_empty() && self.contexts.is_empty() {
+            return Err(Problem::blocked("--glob requires --context or --scope."));
+        }
         let mut inventory = Inventory {
+            globs: Globs::new(&self.globs)?,
             directories: self
                 .scopes
                 .iter()
@@ -452,6 +487,17 @@ impl Approval {
                 }
                 new_files.insert(p.clone());
             }
+            // Filtering an existing read tree cannot upgrade an explicit
+            // path that was read-only before the selection narrowed.
+            let writable = writable
+                && (new
+                    || inventory.globs.is_empty()
+                    || !code(p)
+                    || !self.contexts.iter().any(|root| {
+                        root == "."
+                            || p.strip_prefix(root)
+                                .is_some_and(|rest| rest.starts_with('/'))
+                    }));
             paths
                 .entry(p.clone())
                 .and_modify(|allow| *allow &= writable)

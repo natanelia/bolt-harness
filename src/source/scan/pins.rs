@@ -103,6 +103,7 @@ impl Pins {
             .permit(Some(&scope.root), &[crate::policy::Right::Read])?;
         let mut scan = scanner(clock, &[], None)?;
         scan.sealed = Some((scope, original));
+        scan.globs = scope.inventory.globs.clone();
         scan.verify = true;
         for pin in &pins {
             clock.guard()?;

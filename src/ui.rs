@@ -531,6 +531,12 @@ impl Ui {
                 }
             ));
         }
+        if !r.scope.inventory.globs.is_empty() {
+            text.push_str(&format!(
+                "\n  Globs     {}",
+                r.scope.inventory.globs.patterns().join(", ")
+            ));
+        }
         if !r.scope.inventory.directories.is_empty() {
             text.push_str(&format!(
                 "\n  Omitted   {} non-code or excluded entries from selected directories",

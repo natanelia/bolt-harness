@@ -1,6 +1,7 @@
 //! Bounded, non-executing workspace reads. Directory handles confine each
 //! operation. There is no repository discovery or evaluation on this path.
 mod disclosure;
+mod glob;
 pub mod scan;
 mod selection;
 use crate::problem::{Problem, Result, digest};

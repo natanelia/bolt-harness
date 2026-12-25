@@ -22,7 +22,7 @@ A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use 
 
 ## Interactive terminal
 
-Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.
+Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Use `/glob PATTERN` to filter code trees by path. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.
 
 ```text
 /scope shop
@@ -52,6 +52,7 @@ Use `/help-level guided` in the terminal or `--help-level guided` on a task for 
 
 ```sh
 bh search --context src "removeLane" "connections" "savedMap"
+bh search --context src --glob 'src/**/graph*.ts' "removeLane"
 bh search --read src/view.ts "label" --json
 bh read src/view.ts --line 12 --bytes 2048
 bh read src/large.py --offset 65536 --bytes 32768 --json
@@ -234,6 +235,7 @@ Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-F
 | `--base DIR` | Working directory to inspect. Defaults to the current directory. |
 | `--file PATH` | One source file that may change privately. |
 | `--scope DIR` | Recursively select supported code files. Recognized tests and control files stay read-only. |
+| `--glob PATTERN` | [Filter directory grants](docs/FILE_TOOLS.md#work-in-a-large-directory) by filename or project-relative path. Repeat to include more patterns. |
 | `--read PATH` or `--context DIR` | Read-only file or code tree. `--read` wins over an edit grant. |
 | `--follow TASK_ID` | Reopen up to four cited excerpts from an answered task with the new file permissions. |
 | `--focus PATH` | Inspect the first 100 lines, up to 12 KiB, of an already selected path before the first decision. Adds no file access. |

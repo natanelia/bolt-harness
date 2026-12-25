@@ -2,6 +2,7 @@
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
 mod pins;
+use super::glob::Globs;
 use super::*;
 use crate::{
     edit::validate_literal,
@@ -34,6 +35,9 @@ pub struct Search {
     /// One approved code directory. Use . to select the project root.
     #[arg(long, required_unless_present = "read", conflicts_with = "read")]
     context: Option<String>,
+    /// Limit --context to matching filenames or project-relative paths. Repeat for a union.
+    #[arg(long = "glob", value_name = "PATTERN", requires = "context")]
+    globs: Vec<String>,
     /// Search one exact regular source file.
     #[arg(long)]
     read: Option<String>,
@@ -238,6 +242,7 @@ impl Window {
 struct Scan<'a> {
     clock: &'a Clock,
     patterns: Vec<Pattern<'a>>,
+    globs: Globs,
     output: Option<Window>,
     buffer: Box<[u8]>,
     sealed: Option<(&'a Scope, &'a Original)>,
@@ -386,6 +391,17 @@ impl Scan<'_> {
                 self.omitted += 1;
                 continue;
             }
+            if !kind.is_dir() && !self.globs.is_empty() {
+                let include = if prefix == "." {
+                    self.globs.includes(&name)
+                } else {
+                    self.globs.includes(&format!("{prefix}/{name}"))
+                };
+                if !include {
+                    self.omitted += 1;
+                    continue;
+                }
+            }
             // Allow for each String descriptor, allocation and Vec growth.
             remaining = remaining.checked_sub(96 + name.capacity()).ok_or_else(|| {
                 Problem::exhausted(
@@ -434,6 +450,10 @@ impl Scan<'_> {
         self.bytes = 0;
         self.omitted = 0;
         self.tree.update(b"bolt.live-scan/1");
+        if folder && !self.globs.is_empty() {
+            self.tree
+                .update(hash_json("bolt.live-globs/1", &self.globs));
+        }
         let (_, dir) = root(base)?;
         let root_meta = dir
             .dir_metadata()
@@ -505,6 +525,10 @@ impl Scan<'_> {
             "view":"live, rechecked","files":self.files,"bytes":self.bytes,"omitted":self.omitted,
             "observed_us":observed,"recheck_us":self.clock.elapsed().saturating_sub(observed),
             "host_changes":false,"model_calls":0});
+        if folder && !self.globs.is_empty() {
+            text.push_str(&format!("\n  Globs  {}", self.globs.patterns().join(", ")));
+            result["globs"] = json!(self.globs);
+        }
         let mut cursor = None;
         if let Some(window) = &self.output {
             let page = window.page(path, self.bytes as usize, &first)?;
@@ -572,6 +596,7 @@ fn scanner<'a>(
     Ok(Scan {
         clock,
         patterns,
+        globs: Globs::default(),
         buffer: Box::default(),
         output,
         sealed: None,
@@ -591,15 +616,16 @@ impl Search {
             .context
             .or(self.read)
             .ok_or_else(|| Problem::blocked("Specify --context or --read."))?;
-        scanner(clock, &self.queries, None)?
-            .run(
-                &self.base,
-                &path,
-                directory,
-                self.expected_revision.as_deref(),
-                ui,
-            )
-            .map(|answer| answer.status)
+        let mut scan = scanner(clock, &self.queries, None)?;
+        scan.globs = Globs::new(&self.globs)?;
+        scan.run(
+            &self.base,
+            &path,
+            directory,
+            self.expected_revision.as_deref(),
+            ui,
+        )
+        .map(|answer| answer.status)
     }
 }
 impl ReadPage {
@@ -669,10 +695,17 @@ impl Lookup {
         if !folder && *kind != "read" {
             return None;
         }
+        let filters = match Globs::new(&grant.globs) {
+            Err(problem) => return Some(Err(problem)),
+            Ok(filters) if !folder && !filters.is_empty() => return None,
+            Ok(filters) => filters,
+        };
         if let Self::Find(query) = self {
             return Some(
-                scanner(clock, std::slice::from_ref(query), None)
-                    .and_then(|mut scan| scan.run(base, path, folder, None, ui)),
+                scanner(clock, std::slice::from_ref(query), None).and_then(|mut scan| {
+                    scan.globs = filters;
+                    scan.run(base, path, folder, None, ui)
+                }),
             );
         }
         let (arg, expected, output) = self.page_request();
@@ -684,6 +717,11 @@ impl Lookup {
             };
             if relative.split('/').any(selection::omitted) || !selection::code(relative) {
                 return None;
+            }
+            if !filters.includes(arg) {
+                return Some(Err(Problem::blocked(
+                    "That path is outside the filtered selection.",
+                )));
             }
         } else if *path != arg {
             return None;

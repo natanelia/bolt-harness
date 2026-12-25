@@ -29,6 +29,7 @@ use std::{
 const GUIDE: &str =
     "  /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
+  /glob PATTERN filter trees by path or filename (repeat to include more patterns)
   /create PATH  allow one new private file       /focus PATH   opening excerpt
   /follow [ID]  re-read citations on next turn   /follow clear  drop this selection
   /clear        clear the selection              /show         preview permissions
@@ -107,6 +108,9 @@ impl Session {
         for (mode, p) in grants.iter().take(12) {
             println!("  {mode:<10} {}", printable(p));
         }
+        for pattern in setup.scope.grant.globs.iter().take(8) {
+            println!("  Glob       {}", printable(pattern));
+        }
         if grants.len() > 12 {
             println!("  … and {} more grants", grants.len() - 12);
         }
@@ -180,6 +184,7 @@ impl Session {
                 | "context"
                 | "scope"
                 | "create"
+                | "glob"
                 | "clear"
                 | "base"
                 | "resume"
@@ -270,7 +275,7 @@ impl Session {
                 );
                 return Ok(Action::Done);
             }
-            "read" | "file" | "context" | "scope" | "create" => {
+            "read" | "file" | "context" | "scope" | "create" | "glob" => {
                 setup.scope.grant.add(op, arg)?;
                 setup.scope.pinned()?;
                 self.setup.scope.grant = setup.scope.grant;
