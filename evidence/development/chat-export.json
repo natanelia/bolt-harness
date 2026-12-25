@@ -1,0 +1,28 @@
+{
+  "binary": "adbcb7da0c7a9f5f0fe173d6f5f220e4c8980d869703085cd65d8dae8b8a06f4",
+  "checks": [
+    "requires_current_verified",
+    "no_host_write",
+    "wrong",
+    "paste",
+    "bracketed",
+    "interrupt",
+    "source_changed",
+    "parent_moved",
+    "destination_created",
+    "review_changed",
+    "readback",
+    "no_overwrite",
+    "no_host_write",
+    "wrong",
+    "paste",
+    "bracketed",
+    "interrupt",
+    "readback",
+    "no_overwrite",
+    "deadline"
+  ],
+  "unique_prompts": 14,
+  "checkout_unchanged": true,
+  "journal_unchanged": true
+}

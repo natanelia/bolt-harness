@@ -23,6 +23,8 @@ The receipt must belong to this project and policy. Changes to the receipt, revi
 bh verify-export TASK_ID --dir /home/ada/exports/rate-fix --expected-seal FULL_SEAL
 ```
 
+The [Linux terminal checks](../evidence/development/chat-export.json) exercise both editor modes, changes during approval, interrupted input, a deadline and package readback. The [TLA+ model](../formal/ExportPrompt.tla) checks the single-use rule under its stated assumptions.
+
 ## Follow a cited location
 
 When an investigation identifies the relevant lines, ask Bolt to open them for the next turn. This works with or without a session. For example, select a file for editing, ask a read-only question, then request a private repair with an independent test.
