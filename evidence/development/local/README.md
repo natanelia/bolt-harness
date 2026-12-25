@@ -34,3 +34,15 @@ python3 -EsB scripts/bench_peer.py --binary "$BH" --python "$PYTHON" \
 ```
 
 These are development examples on one host. The cases are exposed and too few for a provider comparison or an estimate of real coding quality.
+
+## Where cancellation time goes
+
+The [observer](../../../scripts/check_local_stop.py) sends SIGINT to Bolt about 50 ms after the first evaluation checkpoint of a focused question. It records the time until it has reaped the controller, then checks when the model process noticed EOF and abandoned the proposal. Both latencies start at SIGINT. The peer stays available for a fresh authenticated health check. The driver checks a cancelled receipt, exit 130, zero edits, no accepted answer, no unresolved effect and an unchanged checkout. It exercises a read-only request, so no guest runs.
+
+With the [original 512-token batch](stop-512.json) the controller returned in 13.3–30.0 ms. The peer noticed the disconnect in 18.42–20.15 seconds. The local runtime cannot interrupt a native evaluation in progress. On this host the largest delay was the first prompt batch.
+
+```sh
+python3 -EsB scripts/check_local_stop.py --audit evidence/development/local/stop-512.json
+python3 -EsB scripts/check_local_stop.py --binary "$BH" --python "$PYTHON" \
+  --gguf "$GGUF" --sha256 "$EXPECTED_SHA256" --count 3 --out stop.json
+```

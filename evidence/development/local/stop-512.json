@@ -1,0 +1,48 @@
+{
+  "schema": "bolt.peer-stop/1",
+  "binary": "87d0d79e87b80a9459b775e0233eeced69c20b3cc74dffd57f80312dbd18eabe",
+  "model": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+  "fixture": false,
+  "count": 3,
+  "source": "8d0127b3def6a70beb748fc31f4b9feb5ca9576f2e23fe76ba399d9cbe8d18cb",
+  "peer": "9c7986eeb3258b377606f0a042de47b8e405503cc3021788c91e2e6b5c6cbd39",
+  "driver": "658f3bb8dd476e251dad9d5ce0164ff5346a9a109f18b96c1a1e60bd0e04f0d4",
+  "harness": "83e192addb47603b68bfa4c9d4afe2b4e411a556ea4e30b2f0d0c847d672f933",
+  "memory_mib": 4096,
+  "threads": 2,
+  "startup_us": 16307939,
+  "peer_kib": {
+    "VmHWM": 2314308,
+    "VmRSS": 2314308,
+    "VmSwap": 0
+  },
+  "samples": [
+    {
+      "controller_ns": 30013273,
+      "peer_ns": 20149264521,
+      "signal_after_ns": 50475238,
+      "completed_checkpoints": 1,
+      "exit": 130,
+      "reconnected": true,
+      "edits": 0
+    },
+    {
+      "controller_ns": 21312580,
+      "peer_ns": 19580015389,
+      "signal_after_ns": 54473603,
+      "completed_checkpoints": 1,
+      "exit": 130,
+      "reconnected": true,
+      "edits": 0
+    },
+    {
+      "controller_ns": 13285463,
+      "peer_ns": 18418335034,
+      "signal_after_ns": 54850299,
+      "completed_checkpoints": 1,
+      "exit": 130,
+      "reconnected": true,
+      "edits": 0
+    }
+  ]
+}
