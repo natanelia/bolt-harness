@@ -27,11 +27,33 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "Inverse": (145, 82, 12), "Session": (175, 83, 7),
             "ScanBinding": (369, 194, 5), "SharedPool": (3612, 1092, 10),
             "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9),
-            "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6)}
+            "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6),
+            "PathChange": (568, 294, 5)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "PathChange": {
+        "overlap": ('permitted == kind \\in {"create"', 'permitted == kind \\in {"overlap","create"', "Authorized"),
+        "managed": ('permitted == kind \\in {"create"', 'permitted == kind \\in {"policy","create"', "Authorized"),
+        "protected": ('permitted == kind \\in {"create"', 'permitted == kind \\in {"protected","create"', "Authorized"),
+        "parent": ('permitted == kind \\in {"create"', 'permitted == kind \\in {"parent","create"', "Authorized"),
+        "edit_removes": ('p.right = "edit" /\\ request = "empty"',r'p.right = "edit" /\ request \in {"delete","empty"}',"Removal"),
+        "delete_edits": ('allowed == (p.right = request',r'allowed == ((p.right = "delete" /\ request = "edit") \/ p.right = request',"Separate"),
+        "implicit_create": ('allowed == (p.right = request',r'allowed == ((p.right = "create" /\ request = "edit") \/ p.right = request',"Creation"),
+        "mixed": ('status = "ok"',r'status \in {"ok","mix"}',"Whole"),
+        "partial": ('status = "ok"',r'status \in {"ok","part"}',"Whole"),
+        "denied_peer": ('status = "ok"',r'status \in {"ok","otherDenied"}',"Whole"),
+        "stale": ('status = "ok"',r'status \in {"ok","stale"}',"Whole"),
+        "leaked_change": ('IF ready THEN next ELSE p.before','next',"Unchanged"),
+        "empty_is_missing": ('present == actual # "absent"',r'present == actual \notin {"empty","absent"}',"Required"),
+        "false_green": (r'pass == known /\ correct', 'pass == correct', "Evidence"),
+        "weak_check": (r'correct /\ adjacent', 'correct', "Evidence"),
+        "recreated": ('matches == post = "same"',r'matches == post \in {"same","recreated"}',"Current"),
+        "moved_parent": ('matches == post = "same"',r'matches == post \in {"same","differentParent"}',"Current"),
+        "bad_inverse": ('IF matches THEN p.before', 'IF matches THEN p.candidate', "Inverse"),
+        "host_write": ('!.export = matches', '!.host = matches, !.export = matches', "Inert"),
+    },
     "Principal": {
         "review_credentials": ("!.looked = open", "!.looked = grant", "ReadOnly"),
         "policy": (r'open == grant /\ provider', 'open == provider', "Auth"),
@@ -327,6 +349,18 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "PathChange": {
+        "SealedCreation": r'p.export /\ p.origin = "create" /\ p.restored = "absent"',
+        "SealedRemoval": r'p.export /\ p.origin = "delete" /\ p.restored = "bytes"',
+        "EmptyFile": r'p.export /\ p.candidate = "empty"',
+        "FillEmpty": r'p.export /\ p.origin = "empty"',
+        "Protected": r'p.pc = "done" /\ p.origin = "protected" /\ ~p.installed',
+        "ScopeDenied": r'p.pc = "done" /\ p.origin = "scope" /\ p.requested = "delete" /\ p.batch = "ok" /\ ~p.installed',
+        "BadPeer": r'p.pc = "done" /\ p.origin = "delete" /\ p.batch = "otherDenied" /\ ~p.installed',
+        "StaleGrade": r'p.observed = "wrongRevision" /\ ~p.accepted',
+        "Recreated": r'p.post = "recreated" /\ p.origin = "delete" /\ p.accepted /\ ~p.export',
+        "RejectFailure": r'p.observed = "fresh" /\ ~p.neighbor /\ ~p.accepted',
+    },
     "Principal": {
         "OfflineReview": r'a.shown /\ ~a.looked',
         "NoRight": r'a.pc = "done" /\ a.route = "bedrock" /\ ~a.permitted /\ ~a.looked',

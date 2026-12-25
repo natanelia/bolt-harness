@@ -1,0 +1,266 @@
+{
+  "tla-ts": {
+    "models": {
+      "PathChange": {
+        "config": "b22f8e4b491d52ec187346cc91cfd1d6ac20ae02878ce767fad474c64262c346",
+        "counterexamples": {
+          "bad_inverse": {
+            "steps": 5,
+            "violated": "Inverse"
+          },
+          "delete_edits": {
+            "steps": 3,
+            "violated": "Separate"
+          },
+          "denied_peer": {
+            "steps": 3,
+            "violated": "Whole"
+          },
+          "edit_removes": {
+            "steps": 3,
+            "violated": "Removal"
+          },
+          "empty_is_missing": {
+            "steps": 4,
+            "violated": "Required"
+          },
+          "false_green": {
+            "steps": 4,
+            "violated": "Evidence"
+          },
+          "host_write": {
+            "steps": 5,
+            "violated": "Inert"
+          },
+          "implicit_create": {
+            "steps": 3,
+            "violated": "Creation"
+          },
+          "leaked_change": {
+            "steps": 3,
+            "violated": "Unchanged"
+          },
+          "managed": {
+            "steps": 3,
+            "violated": "Authorized"
+          },
+          "mixed": {
+            "steps": 3,
+            "violated": "Whole"
+          },
+          "moved_parent": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "overlap": {
+            "steps": 3,
+            "violated": "Authorized"
+          },
+          "parent": {
+            "steps": 3,
+            "violated": "Authorized"
+          },
+          "partial": {
+            "steps": 3,
+            "violated": "Whole"
+          },
+          "protected": {
+            "steps": 3,
+            "violated": "Authorized"
+          },
+          "recreated": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "stale": {
+            "steps": 3,
+            "violated": "Whole"
+          },
+          "weak_check": {
+            "steps": 4,
+            "violated": "Evidence"
+          }
+        },
+        "depth": 5,
+        "generated": 568,
+        "model": "9eda2a30ee998ccda8981b460163ab900e336d1030724808e70ddae9dcffd0cd",
+        "states": 294,
+        "witnesses": {
+          "BadPeer": {
+            "steps": 3,
+            "violated": "UnreachableBadPeer"
+          },
+          "EmptyFile": {
+            "steps": 5,
+            "violated": "UnreachableEmptyFile"
+          },
+          "FillEmpty": {
+            "steps": 5,
+            "violated": "UnreachableFillEmpty"
+          },
+          "Protected": {
+            "steps": 2,
+            "violated": "UnreachableProtected"
+          },
+          "Recreated": {
+            "steps": 5,
+            "violated": "UnreachableRecreated"
+          },
+          "RejectFailure": {
+            "steps": 4,
+            "violated": "UnreachableRejectFailure"
+          },
+          "ScopeDenied": {
+            "steps": 3,
+            "violated": "UnreachableScopeDenied"
+          },
+          "SealedCreation": {
+            "steps": 5,
+            "violated": "UnreachableSealedCreation"
+          },
+          "SealedRemoval": {
+            "steps": 5,
+            "violated": "UnreachableSealedRemoval"
+          },
+          "StaleGrade": {
+            "steps": 4,
+            "violated": "UnreachableStaleGrade"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "PathChange": {
+        "config": "b22f8e4b491d52ec187346cc91cfd1d6ac20ae02878ce767fad474c64262c346",
+        "counterexamples": {
+          "bad_inverse": {
+            "steps": 5,
+            "violated": "Inverse"
+          },
+          "delete_edits": {
+            "steps": 3,
+            "violated": "Separate"
+          },
+          "denied_peer": {
+            "steps": 3,
+            "violated": "Whole"
+          },
+          "edit_removes": {
+            "steps": 3,
+            "violated": "Removal"
+          },
+          "empty_is_missing": {
+            "steps": 4,
+            "violated": "Required"
+          },
+          "false_green": {
+            "steps": 4,
+            "violated": "Evidence"
+          },
+          "host_write": {
+            "steps": 5,
+            "violated": "Inert"
+          },
+          "implicit_create": {
+            "steps": 3,
+            "violated": "Creation"
+          },
+          "leaked_change": {
+            "steps": 3,
+            "violated": "Unchanged"
+          },
+          "managed": {
+            "steps": 3,
+            "violated": "Authorized"
+          },
+          "mixed": {
+            "steps": 3,
+            "violated": "Whole"
+          },
+          "moved_parent": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "overlap": {
+            "steps": 3,
+            "violated": "Authorized"
+          },
+          "parent": {
+            "steps": 3,
+            "violated": "Authorized"
+          },
+          "partial": {
+            "steps": 3,
+            "violated": "Whole"
+          },
+          "protected": {
+            "steps": 3,
+            "violated": "Authorized"
+          },
+          "recreated": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "stale": {
+            "steps": 3,
+            "violated": "Whole"
+          },
+          "weak_check": {
+            "steps": 4,
+            "violated": "Evidence"
+          }
+        },
+        "depth": 5,
+        "generated": 568,
+        "model": "9eda2a30ee998ccda8981b460163ab900e336d1030724808e70ddae9dcffd0cd",
+        "states": 294,
+        "witnesses": {
+          "BadPeer": {
+            "steps": 3,
+            "violated": "UnreachableBadPeer"
+          },
+          "EmptyFile": {
+            "steps": 5,
+            "violated": "UnreachableEmptyFile"
+          },
+          "FillEmpty": {
+            "steps": 5,
+            "violated": "UnreachableFillEmpty"
+          },
+          "Protected": {
+            "steps": 2,
+            "violated": "UnreachableProtected"
+          },
+          "Recreated": {
+            "steps": 5,
+            "violated": "UnreachableRecreated"
+          },
+          "RejectFailure": {
+            "steps": 4,
+            "violated": "UnreachableRejectFailure"
+          },
+          "ScopeDenied": {
+            "steps": 3,
+            "violated": "UnreachableScopeDenied"
+          },
+          "SealedCreation": {
+            "steps": 5,
+            "violated": "UnreachableSealedCreation"
+          },
+          "SealedRemoval": {
+            "steps": 5,
+            "violated": "UnreachableSealedRemoval"
+          },
+          "StaleGrade": {
+            "steps": 4,
+            "violated": "UnreachableStaleGrade"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
