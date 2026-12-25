@@ -19,6 +19,8 @@ With the same project open in chat, grant `/read shop/pricing.py` and use `/view
 - The JSON terminal event contains `result.ranges` in request order. Each member has `path`, `start`, `end`, zero-based `offset`, exclusive `next_offset` and exact `text`. The offsets refer to UTF-8 source bytes. There is one `result.revision` for the complete file. Pin it on another read with `--expected-revision`.
 - The live reader screens the complete file and reopens it for an independent comparison before returning any excerpts. It retains just the bounded selections between passes. A changed tail invalidates the read, even if every excerpt matches.
 
+The [paired Linux timings](../evidence/development/range-reads.md) compare eight excerpts against separate Bolt invocations, a warm Codex command and direct sed. The largest condition did not show a reliable advantage over Codex.
+
 ## Start at known lines
 
 A traceback or a review comment can already identify the relevant lines. Select the files first, then pass the locations as one argument. This example asks about two matching parts of the checkout example.
