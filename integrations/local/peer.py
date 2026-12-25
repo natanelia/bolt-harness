@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import resource
 import secrets
+import select
 import socket
 import struct
 import sys
@@ -28,7 +29,7 @@ def exact(conn, n):
     return bytes(chunks)
 
 
-def decide_fixture(request):
+def decide_fixture(request, _checkpoint=None):
     # The fixture only proposes the documented two-turn spelling exercise.
     ctx = json.loads(request["prompt"].strip().splitlines()[-1])
     if not ctx["recent"]:
@@ -61,20 +62,59 @@ def strict_object(frame):
     return value
 
 
+def connection_check(conn):
+    # Each connection carries exactly one request and one response. After
+    # receiving the authenticated request, any more input (including EOF)
+    # invalidates it. No background reader has to own the connection.
+    events = select.poll()
+    events.register(conn, select.POLLIN)
+
+    def checkpoint():
+        if events.poll(0):
+            raise EOFError
+
+    return checkpoint
+
+
+def checked_runtime(runtime):
+    # Chat formatters can override caller-supplied stopping criteria.
+    # Check the connection at the public evaluation boundary instead.
+    class LocalModel(runtime):
+        checkpoint = None
+
+        def eval(self, tokens):
+            if self.checkpoint is None:
+                return super().eval(tokens)
+            # Keep the backend's original batch boundaries. An in-progress
+            # native evaluation must return before cancellation takes effect.
+            for start in range(0, len(tokens), self.n_batch):
+                self.checkpoint()
+                super().eval(tokens[start:start + self.n_batch])
+            self.checkpoint()
+
+    return LocalModel
+
+
 def llama_backend(path, threads):
     from llama_cpp import Llama
 
     with path.open("rb") as file:
         identity = hashlib.file_digest(file, "sha256").hexdigest()
-    model = Llama(model_path=str(path), n_ctx=16384, n_threads=threads, n_threads_batch=threads,
-                  n_gpu_layers=0, use_mmap=True, verbose=False)
+    model = checked_runtime(Llama)(
+        model_path=str(path), n_ctx=16384, n_threads=threads, n_threads_batch=threads,
+        n_gpu_layers=0, use_mmap=True, verbose=False)
 
-    def decide(request):
+    def decide(request, checkpoint=None):
         model.reset()
-        answer = model.create_chat_completion(
-            messages=[{"role": "user", "content": request["prompt"]}],
-            response_format={"type": "json_object", "schema": request["response_schema"]},
-            max_tokens=request["max_tokens"], temperature=0)
+        model.checkpoint = checkpoint
+        try:
+            answer = model.create_chat_completion(
+                messages=[{"role": "user", "content": request["prompt"]}],
+                response_format={"type": "json_object", "schema": request["response_schema"]},
+                max_tokens=request["max_tokens"], temperature=0)
+        finally:
+            # Never consult another request's socket on the next inference.
+            model.checkpoint = None
         choice, = answer["choices"]
         if choice["finish_reason"] != "stop":
             raise ValueError
@@ -111,7 +151,11 @@ def handle(conn, profile, key, decide):
     request = strict_object(frame.decode("utf-8"))
     if request["model"] != model or request["max_tokens"] != 4096:
         return
-    output = json.dumps(decide(request), separators=(",", ":"), allow_nan=False).encode()
+    checkpoint = connection_check(conn)
+    checkpoint()
+    decision = decide(request, checkpoint)
+    checkpoint()
+    output = json.dumps(decision, separators=(",", ":"), allow_nan=False).encode()
     if not 1 <= len(output) <= 65536:
         return
     conn.sendall(struct.pack(">I", len(output)) + hmac.digest(key, RESPONSE + pair + output, "sha256") + output)

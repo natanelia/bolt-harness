@@ -1,7 +1,9 @@
 """Exercise the optional llama binding without installing it or opening a socket."""
 import hashlib
+import os
 from pathlib import Path
 import sys
+import socket
 import tempfile
 import types
 import unittest
@@ -13,15 +15,27 @@ from check_local import peer
 class ModelPeer(unittest.TestCase):
     def backend(self, threads):
         runtime = MagicMock()
+
+        class Model:
+            def __init__(self, **kwargs):
+                runtime(**kwargs)
+                runtime.instance = self
+                self.n_batch = 3
+                self.reset = runtime.return_value.reset
+                self.create_chat_completion = runtime.return_value.create_chat_completion
+
+            def eval(self, tokens):
+                runtime.return_value.eval(tokens)
+
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "fake.gguf"
             source.write_bytes(b"synthetic weights")
-            with patch.dict(sys.modules, llama_cpp=types.SimpleNamespace(Llama=runtime)):
+            with patch.dict(sys.modules, llama_cpp=types.SimpleNamespace(Llama=Model)):
                 digest, decide = peer.llama_backend(source, threads)
             self.assertEqual(digest, hashlib.sha256(source.read_bytes()).hexdigest())
             runtime.assert_called_once_with(model_path=str(source), n_ctx=16384, n_threads=threads,
                                             n_threads_batch=threads, n_gpu_layers=0, use_mmap=True, verbose=False)
-        return runtime.return_value, decide
+        return runtime.instance, decide
 
     @staticmethod
     def result(content, finish="stop"):
@@ -41,6 +55,49 @@ class ModelPeer(unittest.TestCase):
                 self.assertEqual(args["max_tokens"], 4096)
                 self.assertEqual(args["response_format"]["schema"], {"type": "object"})
             self.assertEqual(model.reset.call_count, 2)
+
+    def test_abandon_prompt_at_a_batch_boundary_and_release_the_connection(self):
+        model, decide = self.backend(2)
+        req = dict(prompt="sample", response_schema={}, max_tokens=32)
+        seen = []
+        failed = False
+
+        def observe(_self, tokens):
+            seen.append(tokens)
+            if not failed:
+                client.close()
+
+        base = type(model).__bases__[0]
+
+        def generate(**_kwargs):
+            model.eval(list(range(7)))
+            model.eval([42])
+            return self.result('{"action":{"op":"discover","name":"checks"}}')
+
+        model.create_chat_completion.side_effect = generate
+        with patch.object(base, "eval", observe):
+            server, client = socket.socketpair()
+            with server, client:
+                with self.assertRaises(EOFError):
+                    decide(req, peer.connection_check(server))
+            self.assertEqual(seen, [[0, 1, 2]])
+            self.assertIsNone(model.checkpoint)
+            failed = True
+            server, client = socket.socketpair()
+            with server, client:
+                seen.clear()
+                self.assertEqual(decide(req, peer.connection_check(server))["output_tokens"], 19)
+                self.assertEqual(seen, [[0, 1, 2], [3, 4, 5], [6], [42]])
+                self.assertIsNone(model.checkpoint)
+
+    def test_unexpected_bytes_also_stop_inference(self):
+        read, write = os.pipe()
+        with os.fdopen(read, "rb") as server, os.fdopen(write, "wb", buffering=0) as client:
+            check = peer.connection_check(server)
+            check()
+            client.write(b"x")
+            with self.assertRaises(EOFError):
+                check()
 
     def test_incomplete_or_ambiguous_model_proposals_never_cross_the_socket(self):
         model, decide = self.backend(1)
