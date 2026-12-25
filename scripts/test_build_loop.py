@@ -13,6 +13,30 @@ AREA = Path(__file__).resolve().parents[1]/"evidence/development/build"
 
 
 class EditBuild(unittest.TestCase):
+    def test_require_the_right_source_even_for_a_type_check(self):
+        exe = dict(profile=dict(test=False), executable=None)
+        rows = [dict(reason="build-script-executed", env=[["BOLT_CHECKER_SOURCES", "abc"]]),
+                dict(reason="build-finished", success=True)]
+
+        def result(messages):
+            return lab.check_result("check", None, None, "", "abc", [], messages, exe)
+
+        self.assertEqual(result(rows), dict(test=None, executable_bytes=0))
+        for bad in (rows[1:], rows[:-1], [rows[0], *rows],
+                    [dict(rows[0], env=[["BOLT_CHECKER_SOURCES", "wrong"]]), rows[1]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                result(bad)
+        exe["executable"] = "bh"
+        with self.assertRaises(ValueError):
+            result(rows)
+
+    def test_profile_and_action_must_agree(self):
+        for action in lab.MODES:
+            lab.validate_action(action, ["stock", "quick"])
+        for action, arm in [("check", "cranelift"), ("build", "llvm"), ("test", "release"), ("noop", "stock")]:
+            with self.subTest(action=action, arm=arm), self.assertRaises(ValueError):
+                lab.validate_action(action, [arm])
+
     def test_verify_the_backend_on_the_program_not_a_dependency(self):
         live = "Running rustc --crate-name bh -Z codegen-backend=cranelift --test"
         lab.confirm_backend(live, "cranelift", "edit")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure a source edit and one verified test in isolated, offline Cargo builds.
+"""Measure an edit with Cargo check, build or a verified unit test, offline.
 
 The initial target directories are empty. Registry contents may be warm.
 The selected revision must be trusted to run its Cargo scripts and tests.
@@ -18,10 +18,11 @@ import tempfile
 import time
 
 from build_matrix import capture
-from package import command, require, source_fingerprint
+from package import check_binary_source, command, require, source_fingerprint
 from search_fixtures import record
 
-SCHEMA = "bolt.build-loop/1"
+SCHEMA = "bolt.build-loop/2"
+MODES = ("test", "check", "build")
 LEAF = "src/problem.rs"
 TITLE = "Incomplete evidence"
 TEST = "problem::bolt_edit_probe"
@@ -39,6 +40,8 @@ ARMS = {
     "session": dict(**LEAN, CARGO_INCREMENTAL="0"),
     "lean": dict(**LEAN, CARGO_INCREMENTAL="1"),
     "stock": {},
+    "quick": {},
+    "release": {},
     "llvm": dict(**LEAN, CARGO_INCREMENTAL="1"),
     "cranelift": dict(**LEAN, CARGO_INCREMENTAL="1"),
     "lines": dict(CARGO_PROFILE_DEV_DEBUG="line-tables-only", CARGO_PROFILE_TEST_DEBUG="line-tables-only"),
@@ -88,10 +91,43 @@ def confirm_backend(log, arm, phase):
             "Could not verify the requested compiler backend")
 
 
-def measure(source, target, env, jobs, title, fingerprint, phase, arm, index):
-    argv = ["cargo", *compiler_args(arm), "test", "--offline", "--locked", "--bin", "bh",
-            "-j", str(jobs), "--timings", "--message-format=json", "--", "--exact", TEST]
-    run = dict(env, BH_PROBE_TITLE=title, BH_PROBE_SOURCES=fingerprint)
+def validate_action(action, arms):
+    require(action in MODES
+            and ("release" not in arms or action == "build")
+            and (action == "test" or not any(compiler_args(a) for a in arms)),
+            "Release is measured with build. Backend trials need the test action.")
+
+
+def check_result(action, source, env, title, fingerprint, lines, messages, exe):
+    expected = [[key, val] for msg in messages if msg["reason"] == "build-script-executed"
+                for key, val in msg["env"] if key == "BOLT_CHECKER_SOURCES"]
+    require(expected == [["BOLT_CHECKER_SOURCES", fingerprint]], "Unexpected checker build input")
+    require(messages[-1] == {"reason": "build-finished", "success": True}, "Incomplete Cargo result")
+    if action == "check":
+        require(exe["executable"] is None and not exe["profile"]["test"], "Expected a type check")
+        return dict(executable_bytes=0, test=None)
+    path = Path(exe["executable"])
+    if action == "test":
+        require(exe["profile"]["test"] and f"test {TEST} ... ok" in lines
+                and any(x.startswith("test result: ok. 1 passed;") for x in lines),
+                "Cargo did not run the intended probe")
+        return dict(executable_bytes=path.stat().st_size, test=TEST)
+    data = path.read_bytes()
+    check_binary_source(data, fingerprint)
+    require(not exe["profile"]["test"] and title.encode() in data, "Missing status text in the application")
+    version = subprocess.check_output([path, "--version"], cwd=source, env=env, timeout=10).decode().strip()
+    require(version == "bh "+exe["package_id"].rsplit("#", 1)[-1].rsplit("@", 1)[-1], "Unexpected application version")
+    return dict(executable_bytes=len(data), test=None, version=version, binary=hashlib.sha256(data).hexdigest())
+
+
+def measure(source, target, env, jobs, title, fingerprint, phase, arm, index, action):
+    profile = ["--profile", arm] if arm in ("quick", "release") else []
+    argv = ["cargo", *compiler_args(arm), action, *profile, "--offline", "--locked", "--bin", "bh",
+            "-j", str(jobs), "--timings", "--message-format=json"]
+    run = env
+    if action == "test":
+        argv.extend(["--", "--exact", TEST])
+        run = dict(env, BH_PROBE_TITLE=title, BH_PROBE_SOURCES=fingerprint)
     start = time.perf_counter_ns()
     proc = subprocess.run(argv, cwd=source, env=run, stdin=subprocess.DEVNULL, capture_output=True,
                           timeout=1800)
@@ -105,20 +141,20 @@ def measure(source, target, env, jobs, title, fingerprint, phase, arm, index):
         print(proc.stderr.decode(errors="replace")[-900:], "\n".join(lines[-8:])[-900:], flush=True)
         raise ValueError("Cargo or the edit probe failed")
     confirm_backend(proc.stderr.decode(errors="replace"), arm, phase)
-    require(f"test {TEST} ... ok" in lines and any(x.startswith("test result: ok. 1 passed;") for x in lines),
-            "Cargo did not run the intended probe")
     artifacts = [m for m in messages if m["reason"] == "compiler-artifact"]
-    exe, = (m for m in artifacts if m["target"]["name"] == "bh" and m.get("executable"))
+    exe, = (m for m in artifacts if m["target"]["name"] == "bh" and m["target"]["kind"] == ["bin"])
+    result = check_result(action, source, env, title, fingerprint, lines, messages, exe)
     compiled = [m for m in artifacts if not m["fresh"]]
     deps = [m for m in compiled if not m["package_id"].startswith("path+")]
     require(exe["fresh"] == (phase == "unchanged") and (phase == "initial" or not deps),
             "Unexpected cache miss or stale binary")
     backend = dict(backend=arm) if compiler_args(arm) and phase != "unchanged" else {}
     return dict(arm=arm, phase=phase, index=index, fingerprint=fingerprint, wall_ns=elapsed, **backend,
-                executable_bytes=Path(exe["executable"]).stat().st_size, target_bytes=unique_size(target),
+                **result, target_bytes=unique_size(target),
                 debug=exe["profile"].get("debuginfo"), debug_assertions=exe["profile"]["debug_assertions"],
-                opt=exe["profile"]["opt_level"], compiled=len(compiled), dependencies=len(deps),
-                fresh=exe["fresh"], test=TEST, verified=True)
+                opt=exe["profile"]["opt_level"], overflow=exe["profile"]["overflow_checks"],
+                compiled=len(compiled), dependencies=len(deps),
+                fresh=exe["fresh"], verified=True)
 
 
 def sequence(arms, count):
@@ -134,6 +170,10 @@ def title_for(index):
 
 def collect(args):
     revision = command("git", "rev-parse", "--verify", "--end-of-options", args.revision+"^{commit}")
+    validate_action(args.action, args.arms)
+    if "quick" in args.arms:
+        manifest = command("git", "show", revision+":Cargo.toml")
+        require("[profile.quick]" in manifest, "Choose a revision with the quick profile")
     if any(compiler_args(a) for a in args.arms):
         require("-nightly" in command("rustc", "-V"), "The backend comparison requires nightly Rust")
     with tempfile.TemporaryDirectory(dir=args.work, prefix="bolt-build-") as tmp, args.out.open("x") as f:
@@ -146,7 +186,7 @@ def collect(args):
         leaf.chmod(0o600)
         targets = {arm: root/("target-"+arm) for arm in args.arms}
         drive = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-        header = dict(schema=SCHEMA, revision=revision, source=source_fingerprint(data), driver=drive,
+        header = dict(schema=SCHEMA, action=args.action, revision=revision, source=source_fingerprint(data), driver=drive,
                       arms=args.arms, overrides={a: ARMS[a] for a in args.arms}, count=args.edits, jobs=args.jobs,
                       cargo=command("cargo", "-V"), rustc=command("rustc", "-vV"),
                       host=platform.system(), arch=platform.machine(), started_ns=time.time_ns())
@@ -154,15 +194,17 @@ def collect(args):
         print("Start", revision, *args.arms, flush=True)
         last = None
         for phase, index, arm in sequence(args.arms, args.edits):
-            title = title_for(index)
-            if last != index:
-                body = template.replace(TITLE.encode(), title.encode())+PROBE
+            title = title_for(index) if index or args.action == "test" else TITLE
+            if last != index and (index or args.action == "test"):
+                body = template.replace(TITLE.encode(), title.encode())
+                if args.action == "test":
+                    body += PROBE
                 leaf.write_bytes(body)
                 data[LEAF] = body
                 last = index
             target = targets[arm]
             row = measure(source, target, build_env(arm, target), args.jobs, title, source_fingerprint(data),
-                          phase, arm, index)
+                          phase, arm, index, args.action)
             record(f, row)
             os.fsync(f.fileno())
             print(arm, phase, index, round(row["wall_ns"]/1e9, 3), "s", row["dependencies"], "dependencies",
@@ -174,28 +216,46 @@ def collect(args):
 def audit(path):
     h, *data, footer = map(json.loads, path.read_text().splitlines())
     arms, n = h["arms"], h["count"]
-    require(h["schema"] == SCHEMA and 0 < h["started_ns"] < footer["finished_ns"] and 1 <= n <= 100
+    action = h.get("action")
+    if h["schema"] == "bolt.build-loop/1" and "action" not in h:
+        action = "test"
+    else:
+        require(h["schema"] == SCHEMA, "Unknown build trial")
+    validate_action(action, arms)
+    require(0 < h["started_ns"] < footer["finished_ns"] and 1 <= n <= 100
             and 1 <= h["jobs"] <= 64 and len(set(arms)) == len(arms) and arms
             and all(a in ARMS for a in arms) and h["overrides"] == {a: ARMS[a] for a in arms}
             and re.fullmatch(r"[0-9a-f]{40}", h["revision"])
             and all(re.fullmatch(r"[0-9a-f]{64}", h[k]) for k in ("source", "driver")), "Unknown build settings")
     require([(r["phase"], r["index"], r["arm"]) for r in data] == list(sequence(arms, n)),
             "Missing or reordered edit")
-    seen = {}
+    seen, products, versions = {}, {}, set()
     for row in data:
         phase, index = row["phase"], row["index"]
         root = row["fingerprint"]
         arm = row["arm"]
         backend = arm if compiler_args(arm) and phase != "unchanged" else None
         require(row.get("backend") == backend and (not backend or "-nightly" in h["rustc"])
-                and row["debug"] == {"stock": 2, "lines": "line-tables-only"}.get(arm, 0),
+                and row["debug"] == {"stock": 2, "lines": "line-tables-only", "quick": "line-tables-only"}.get(arm, 0),
                 "Unconfirmed backend or debug settings")
-        require(re.fullmatch(r"[0-9a-f]{64}", root) and root != h["source"] and seen.setdefault(index, root) == root
+        base = action != "test" and index == 0
+        if action == "build":
+            sha = row["binary"]
+            require(re.fullmatch(r"[0-9a-f]{64}", sha) and products.setdefault((arm, index), sha) == sha
+                    and row["version"].startswith("bh "), "Changed build product")
+            versions.add(row["version"])
+        require(re.fullmatch(r"[0-9a-f]{64}", root) and (root == h["source"]) == base
+                and seen.setdefault(index, root) == root
                 and row["fresh"] is (phase == "unchanged") and (row["dependencies"] > 0) == (phase == "initial")
                 and (row["compiled"] == 0) == (phase == "unchanged") and row["compiled"] >= row["dependencies"] >= 0
-                and row["test"] == TEST and row["verified"] is True and row["debug_assertions"] is True
-                and row["opt"] == "0" and row["wall_ns"] > 0 and row["target_bytes"] >= row["executable_bytes"] > 0,
-                "Mismatched source, cache or test")
+                and row["test"] == (TEST if action == "test" else None) and row["verified"] is True
+                and (h["schema"] != SCHEMA or row["overflow"] is (arm != "release"))
+                and row["debug_assertions"] is (arm != "release") and row["opt"] == ("3" if arm == "release" else "0")
+                and row["wall_ns"] > 0 and row["target_bytes"] >= row["executable_bytes"] >= 0
+                and (row["executable_bytes"] == 0) == (action == "check"), "Mismatched source, cache or test")
+    if action == "build":
+        require(len(versions) == 1 and all(len({products[a, i] for i in range(n+1)}) == n+1 for a in arms),
+                "Reused binary or changed version")
     require(len(set(seen.values())) == n+1, "Reused edit")
     for arm in arms:
         initial, fresh, *edits = [r for r in data if r["arm"] == arm]
@@ -211,6 +271,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit", type=Path)
     mode.add_argument("--revision", help="Trusted local Git revision to compile")
+    parser.add_argument("--action", choices=MODES, default="test")
     parser.add_argument("--arms", choices=tuple(ARMS), nargs="+", default=["lean", "session", "stock", "lines"],
                         help="llvm and cranelift require the same nightly toolchain with the Cranelift component")
     parser.add_argument("--edits", type=int, default=5)
