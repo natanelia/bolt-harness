@@ -119,6 +119,9 @@ impl Store {
                 "The saved patch belongs to a different or unavailable ChatGPT registration. Restore the original account or start a new task.",
             ));
         }
+        if parent.bedrock.is_some() {
+            crate::provider::bedrock::CredentialPin::continuation(parent, child)?;
+        }
         if parent.explain_change && !child.explain_change && !fork {
             return Err(Problem::blocked(
                 "Keep --explain-change on this continuation or explicitly fork a new goal.",

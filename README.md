@@ -119,6 +119,8 @@ The same flags work on `fix` and `run`. Each decision sends the goal, selected p
 
 `--allow-metered` applies to this task only. Each call requests at most 4,096 output tokens. There is **no dollar cap**. The receipt records the region, model, attempted calls and reported tokens. A lost response can still incur charges. Bolt retains an unresolved effect and stops without retrying. Check AWS usage before starting another task.
 
+Bedrock continuations and forks require the **same key**. Bolt checks a private task-specific tag before restoring a patch and at client creation. A rotated key, missing key or older task without a tag requires a fresh task. You can still review a saved patch and use the independent checker offline.
+
 For shared estimate limits across tasks and branches, supply an external [Bedrock budget sheet](docs/BEDROCK_BUDGET.md) with `--bedrock-budget FILE`. Inspect outstanding reservations using `bh budget ID`. The limit applies to estimates based on your rates.
 
 To test the integration offline, run the following from the source checkout on a machine with loopback sockets. The fixture uses a fake key and a test-only HTTP server. It exercises a checked private repair, denied access, an unresolved request and durable replay.

@@ -524,6 +524,8 @@ pub struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bedrock: Option<crate::provider::bedrock::Plan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bedrock_pin: Option<Box<crate::provider::bedrock::CredentialPin>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local: Option<crate::provider::local::Plan>,
     pub checker: String,
     pub scope: std::sync::Arc<Scope>,
@@ -609,6 +611,10 @@ impl Receipt {
         };
         let base = match &self.bedrock {
             Some(p) => hash_json("bolt.bedrock.plan/1", &(&base, p)),
+            None => base,
+        };
+        let base = match &self.bedrock_pin {
+            Some(pin) => hash_json("bolt.bedrock.pin/1", &(&base, pin)),
             None => base,
         };
         let base = if self.pins.is_empty() {
@@ -1412,6 +1418,7 @@ fn validate_frames(
                     && bedrock_attempts == usize::from(r.usage.api_key_calls)
                     && (r.provider == "bedrock" || bedrock_attempts == 0)
                     && (r.provider == "bedrock") == r.bedrock.is_some()
+                    && (r.provider == "bedrock" || r.bedrock_pin.is_none())
                     && (r.provider == "bedrock") == r.limits.paid_api_limit_microusd.is_none()
                     && r.bedrock.as_ref().is_none_or(|p| p.validate().is_ok())
                     && usize::from(r.usage.reported_turns)

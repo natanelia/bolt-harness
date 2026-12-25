@@ -470,7 +470,20 @@ pub fn run(
     } else {
         None
     };
+    let bedrock_pin = if bedrock.is_some() {
+        let mark = trace.start(clock, "bedrock_credential", &scope.revision);
+        clock.guard()?;
+        clock
+            .limits
+            .permit(Some(&scope.root), &[crate::policy::Right::Bedrock])?;
+        let pin = bedrock::CredentialPin::select(&task);
+        trace.finish(clock, &task, mark, Metrics::default(), None);
+        pin
+    } else {
+        None
+    };
     let mut r = Receipt {
+        bedrock_pin,
         registration,
         pins,
         follow,
@@ -1407,6 +1420,8 @@ impl Agent<'_> {
         {
             Route::Bedrock => Driver::Bedrock(Box::new(bedrock::Client::open(
                 self.r.bedrock.as_ref().unwrap().clone(),
+                &self.r.task,
+                self.r.bedrock_pin.as_deref(),
             )?)),
             Route::Local => Driver::Local(
                 local.ok_or_else(|| Problem::blocked("Missing local model profile."))?,

@@ -6,6 +6,7 @@ use crate::{
     runtime::{Clock, Metrics},
     store::Usage,
 };
+use ring::hmac;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{io::Read, sync::Arc};
@@ -82,6 +83,63 @@ impl Plan {
         )
     }
 }
+// A private, per-task comparison. AWS account labels and rate sheets are
+// operator input, never proof of ownership. Do not put this in Plan, the
+// provider projection, or any public receipt. Do not read a key for review.
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CredentialPin([u8; 32]);
+impl std::fmt::Debug for CredentialPin {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CredentialPin(<private>)")
+    }
+}
+fn token() -> Result<Zeroizing<String>> {
+    let token = Zeroizing::new(std::env::var(TOKEN).unwrap_or_default());
+    if token.is_empty() || token.len() > 16384 || !token.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(provider_error(
+            "Bedrock requires a session-provided AWS_BEARER_TOKEN_BEDROCK. No other credential was tried.",
+        ));
+    }
+    Ok(token)
+}
+fn changed_key() -> Problem {
+    Problem::blocked(
+        "Bedrock credential continuity could not be confirmed. Restore the original key or start a fresh task.",
+    )
+}
+impl CredentialPin {
+    fn input(task: &str) -> String {
+        format!("bolt.bedrock.credential/1/{task}")
+    }
+    fn new(task: &str, token: &str) -> Self {
+        let key = hmac::Key::new(hmac::HMAC_SHA256, token.as_bytes());
+        let tag = hmac::sign(&key, Self::input(task).as_bytes());
+        Self(tag.as_ref().try_into().expect("HMAC-SHA256 length"))
+    }
+    fn confirm(&self, task: &str, token: &str) -> Result<()> {
+        let key = hmac::Key::new(hmac::HMAC_SHA256, token.as_bytes());
+        hmac::verify(&key, Self::input(task).as_bytes(), &self.0).map_err(|_| changed_key())
+    }
+    // An absent key on a fresh task remains a provider error at first use.
+    // Never let a key that appeared after selection authorize a request.
+    pub fn select(task: &str) -> Option<Box<Self>> {
+        token().ok().map(|value| Box::new(Self::new(task, &value)))
+    }
+    pub fn continuation(
+        parent: &crate::store::Receipt,
+        child: &crate::store::Receipt,
+    ) -> Result<()> {
+        let value = token().map_err(|_| changed_key())?;
+        for r in [parent, child] {
+            r.bedrock_pin
+                .as_ref()
+                .ok_or_else(changed_key)?
+                .confirm(&r.task, &value)?;
+        }
+        Ok(())
+    }
+}
+
 pub struct Client {
     codec: super::projection::Codec,
     plan: Plan,
@@ -111,14 +169,10 @@ fn template(read_only: bool) -> Value {
 }
 impl Client {
     #[inline(never)]
-    pub fn open(plan: Plan) -> Result<Self> {
+    pub fn open(plan: Plan, task: &str, pin: Option<&CredentialPin>) -> Result<Self> {
         plan.validate()?;
-        let token = Zeroizing::new(std::env::var(TOKEN).unwrap_or_default());
-        if token.is_empty() || token.len() > 16384 || !token.bytes().all(|b| b.is_ascii_graphic()) {
-            return Err(provider_error(
-                "Bedrock requires a session-provided AWS_BEARER_TOKEN_BEDROCK. No other credential was tried.",
-            ));
-        }
+        let token = token()?;
+        pin.ok_or_else(changed_key)?.confirm(task, &token)?;
         Ok(Self {
             codec: Default::default(),
             plan,
@@ -308,6 +362,17 @@ mod tests {
     const MODEL: &str = "amazon.example-v1:0";
 
     #[test]
+    fn credential_comparison_is_task_private_and_key_specific() {
+        let pin = CredentialPin::new("one", FAKE);
+        pin.confirm("one", FAKE).unwrap();
+        assert!(pin.confirm("two", FAKE).is_err());
+        assert!(pin.confirm("one", "other-synthetic-key").is_err());
+        assert_ne!(pin, CredentialPin::new("two", FAKE));
+        assert!(!serde_json::to_string(&pin).unwrap().contains(FAKE));
+        assert_eq!(format!("{pin:?}"), "CredentialPin(<private>)");
+    }
+
+    #[test]
     fn destination_is_a_fixed_aws_origin() {
         for region in [
             "",
@@ -379,7 +444,10 @@ mod tests {
     #[ignore = "requires a loopback socket for the local Bedrock fixture"]
     fn converse_and_replay() {
         if let Ok(port) = std::env::var("BOLT_TEST_CONVERSE_PORT") {
-            assert_eq!(std::env::var(TOKEN).unwrap(), FAKE);
+            assert!(matches!(
+                std::env::var(TOKEN).as_deref(),
+                Ok(FAKE | "rotated-fixture-key") | Err(_)
+            ));
             PORT.set(port.parse().unwrap()).unwrap();
             let mut cli = crate::Cli::try_parse_from([
                 "bh",
@@ -415,6 +483,14 @@ mod tests {
                 && let crate::Command::Fix(t) = &mut cli.command
             {
                 t.setup.bedrock_budget = Some(std::path::PathBuf::from("../rates.json"));
+            }
+            if let Ok(id) = std::env::var("BOLT_TEST_FORK")
+                && let crate::Command::Fix(t) = &mut cli.command
+            {
+                t.setup.scope.fork = Some(id);
+                // Restoration consumes the only edit. A legitimate fork
+                // stops at the allowance before sending another request.
+                cli.max_edits = 1;
             }
             let status = crate::run_cli(cli);
             assert_eq!(
@@ -494,7 +570,9 @@ mod tests {
                 write!(socket,"HTTP/1.1 {status} Reply\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",reply.len()).unwrap();
             });
             let mut child = Command::new(std::env::current_exe().unwrap());
-            child.env_remove("BOLT_TEST_BUDGET");
+            child
+                .env_remove("BOLT_TEST_BUDGET")
+                .env_remove("BOLT_TEST_FORK");
             if budget {
                 child.env("BOLT_TEST_BUDGET", "1");
             }
@@ -555,6 +633,38 @@ mod tests {
             );
             assert_eq!(receipt.pending.is_some(), code == 6);
             assert!(!serde_json::to_string(&receipt).unwrap().contains(FAKE));
+            let pin = receipt.bedrock_pin.as_ref().unwrap();
+            pin.confirm(&task, FAKE).unwrap();
+            assert!(receipt.public().get("bedrock_pin").is_none());
+            assert!(!log.contains(&serde_json::to_string(&pin).unwrap()));
+            if status == 200 {
+                for (credential, expected) in
+                    [(Some(FAKE), 3), (Some("rotated-fixture-key"), 2), (None, 2)]
+                {
+                    child
+                        .env("BOLT_TEST_FORK", &task)
+                        .env("BOLT_TEST_EXIT", expected.to_string());
+                    if let Some(key) = credential {
+                        child.env(TOKEN, key);
+                    } else {
+                        child.env_remove(TOKEN);
+                    }
+                    let output = child.output().unwrap();
+                    let events = String::from_utf8_lossy(&output.stdout);
+                    assert!(
+                        output.status.success(),
+                        "{events} {}",
+                        String::from_utf8_lossy(&output.stderr)
+                    );
+                    assert!(!events.contains(FAKE) && !events.contains("rotated-fixture-key"));
+                    if expected == 2 {
+                        assert!(events.contains("credential continuity"), "{events}");
+                        assert!(!events.contains("api_key_calls"), "{events}");
+                    } else {
+                        assert!(events.contains("restored revision consumed"), "{events}");
+                    }
+                }
+            }
         }
     }
 }
