@@ -37,7 +37,7 @@ class Screen:
         text = encoded.decode()
         while text:
             if text.startswith("\x1b"):
-                hit = re.match(r"\x1b\[(\d*)([ABCJK])", text)
+                hit = re.match(r"\x1b\[(\d*)([ABCDJK])", text)
                 require(hit, "Unexpected control sequence")
                 count = int(hit[1] or "1")
                 op = hit[2]
@@ -47,6 +47,8 @@ class Screen:
                     self.row += count
                 elif op == "C":
                     self.col += count
+                elif op == "D":
+                    self.col -= count
                 else:
                     del self.rows[self.row][self.col:]
                     if op == "J":
@@ -91,8 +93,9 @@ def key(fd, screen, step):
         block = os.read(fd, 8192)
         require(block, "Terminal detached")
         out.extend(block)
-        if out.endswith(end) or (name == "append" and out == b"@") or (
-                name == "erase" and out.endswith(b"\x1b[K")):
+        if (out.endswith(end) or (name == "append" and out == b"@")
+                or (name == "left" and out == b"\x1b[D") or (name == "right" and out == b"\x1b[C")
+                or (name == "erase" and out.endswith(b"\x1b[K"))):
             break
     elapsed = time.perf_counter_ns() - start
     screen.render(out)

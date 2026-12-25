@@ -232,8 +232,8 @@ impl Editor {
             }
             if raw.is_some() {
                 size = terminal::size();
-                if !dirty && self.append_ascii(&buf[..n], size, &mut frame) {
-                    stdout.write_all(&buf[..n])?;
+                if !dirty && let Some(delta) = self.incremental(&buf[..n], size, &mut frame) {
+                    stdout.write_all(delta)?;
                     stdout.flush()?;
                     continue;
                 }

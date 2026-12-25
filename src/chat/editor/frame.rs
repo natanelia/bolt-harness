@@ -13,6 +13,7 @@ pub(super) struct Frame {
     rows: usize,
     caret: usize,
     column: usize,
+    indent: usize,
     size: (usize, usize),
     overflow: bool,
 }
@@ -95,6 +96,7 @@ impl Frame {
             self.caret += 1;
         }
         self.size = size;
+        self.indent = indent;
         self.overflow = overflow;
         self.rows = lines.len() + usize::from(overflow);
         // After a complete redraw explicitly anchor the cursor. An SSH
@@ -108,36 +110,69 @@ impl Frame {
 }
 
 impl Editor {
-    /// The common typing path does no layout or output allocation. Never
-    /// echo a partial escape, pasted byte, terminal control or split UTF-8.
-    pub(super) fn append_ascii(
+    /// An incremental update is legal only when row boundaries, terminal
+    /// geometry and the active key decoder are unchanged. Controls are never
+    /// echoed. Movement returns a fixed terminal instruction.
+    pub(super) fn incremental<'a>(
         &mut self,
-        input: &[u8],
+        input: &'a [u8],
         size: (usize, usize),
         frame: &mut Frame,
-    ) -> bool {
+    ) -> Option<&'a [u8]> {
         if frame.rows == 0
             || frame.size != size
             || frame.overflow
             || self.overflow
-            || self.cursor != self.draft.len()
-            || frame.caret + 1 != frame.rows
-            || self.cursor + input.len() > CAP
-            || frame.column + input.len() >= size.0
             || self.paste.is_some()
             || !self.escape.is_empty()
             || !self.utf8.is_empty()
-            || self.draft.as_bytes().last().is_some_and(|b| !b.is_ascii())
-            || !input.iter().all(|b| (32..=126).contains(b))
+            || frame.column >= size.0
         {
-            return false;
+            return None;
         }
-        let text = std::str::from_utf8(input).expect("only printable ASCII");
-        self.draft.push_str(text);
-        self.cursor += text.len();
-        frame.lines[frame.caret].push_str(text);
-        frame.column += text.len();
-        true
+        let at_end = self.cursor == self.draft.len() && frame.caret + 1 == frame.rows;
+        let line = &mut frame.lines[frame.caret];
+        if at_end
+            && self.cursor + input.len() <= CAP
+            && frame.column + input.len() < size.0
+            && self.draft.as_bytes().last().is_none_or(u8::is_ascii)
+            && input.iter().all(|b| (32..=126).contains(b))
+        {
+            let text = std::str::from_utf8(input).expect("only printable ASCII");
+            self.draft.push_str(text);
+            self.cursor += text.len();
+            line.push_str(text);
+            frame.column += text.len();
+            return Some(input);
+        }
+        if !line.is_ascii() {
+            return None;
+        }
+        let offset = frame.column.checked_sub(frame.indent)?;
+        match input {
+            b"\x02" | b"\x1b[D" | b"\x1bOD" if offset > 0 => {
+                self.cursor -= 1;
+                frame.column -= 1;
+                Some(b"\x1b[D")
+            }
+            b"\x06" | b"\x1b[C" | b"\x1bOC"
+                if offset + 1 < line.len()
+                    || (offset < line.len() && self.cursor + 1 == self.draft.len()) =>
+            {
+                self.cursor += 1;
+                frame.column += 1;
+                Some(b"\x1b[C")
+            }
+            // Leaving one cell visible guarantees the row cannot disappear.
+            b"\x08" | b"\x7f" if at_end && offset == line.len() && offset > 1 => {
+                self.draft.pop();
+                line.pop();
+                self.cursor -= 1;
+                frame.column -= 1;
+                Some(b"\x1b[D\x1b[K")
+            }
+            _ => None,
+        }
     }
 
     pub(super) fn render(&self, label: &str, size: (usize, usize), old: &mut Frame) -> String {
@@ -199,8 +234,8 @@ mod tests {
     use super::*;
 
     fn send(editor: &mut Editor, frame: &mut Frame, bytes: &[u8], size: (usize, usize)) -> String {
-        if editor.append_ascii(bytes, size, frame) {
-            return std::str::from_utf8(bytes).unwrap().to_owned();
+        if let Some(output) = editor.incremental(bytes, size, frame) {
+            return std::str::from_utf8(output).unwrap().to_owned();
         }
         for &b in bytes {
             assert!(editor.key(b).is_none());
@@ -220,13 +255,13 @@ mod tests {
         assert_eq!(editor.render("ask", size, &mut frame), "ask › \r\x1b[6C");
         assert_eq!(send(&mut editor, &mut frame, b"abc", size), "abc");
         assert_eq!(send(&mut editor, &mut frame, b"d", size), "d");
-        assert_eq!(send(&mut editor, &mut frame, b"\x1b[D", size), "\r\x1b[9C");
+        assert_eq!(send(&mut editor, &mut frame, b"\x1b[D", size), "\x1b[D");
         let inserted = send(&mut editor, &mut frame, b"X", size);
         assert!(inserted.contains("abcXd") && !inserted.contains("\x1b[J"));
         let changed = send(&mut editor, &mut frame, b"\x05\nanother", size);
         assert!(changed.contains("another"));
         let clipped = send(&mut editor, &mut frame, b"\x7f", size);
-        assert!(clipped.contains("anothe\x1b[K") && !clipped.contains("abcXd"));
+        assert_eq!(clipped, "\x1b[D\x1b[K");
         assert_eq!(send(&mut editor, &mut frame, b"r", size), "r");
         let resized = send(&mut editor, &mut frame, b"x", (24, 8));
         assert!(resized.contains("abcXd") && resized.contains("anotherx"));
@@ -240,20 +275,85 @@ mod tests {
         let size = (11, 6);
         editor.render("ask", size, &mut frame);
         assert_eq!(send(&mut editor, &mut frame, b"abcd", size), "abcd");
-        assert!(!editor.append_ascii(b"e", size, &mut frame));
+        assert!(editor.incremental(b"e", size, &mut frame).is_none());
         assert!(send(&mut editor, &mut frame, b"e", size).contains("│ e"));
         assert_eq!(send(&mut editor, &mut frame, b"\x1b[2", size), "");
-        assert!(!editor.append_ascii(b"00~", size, &mut frame));
+        assert!(editor.incremental(b"00~", size, &mut frame).is_none());
         assert_eq!(send(&mut editor, &mut frame, b"00~", size), "");
-        assert!(!editor.append_ascii(b"!", size, &mut frame));
+        assert!(editor.incremental(b"!", size, &mut frame).is_none());
         send(&mut editor, &mut frame, b"!\x1b[201~", size);
         assert_eq!(editor.draft, "abcde!");
         send(&mut editor, &mut frame, b"\xc3", size);
-        assert!(!editor.append_ascii(b"?", size, &mut frame));
+        assert!(editor.incremental(b"?", size, &mut frame).is_none());
         send(&mut editor, &mut frame, b"\xa9", size);
         assert_eq!(editor.draft, "abcde!é");
         for b in [b"\r".as_slice(), b"\x1b", b"\x03", b"\t", b"\n", b"\x7f"] {
-            assert!(!editor.append_ascii(b, size, &mut frame));
+            assert!(editor.incremental(b, size, &mut frame).is_none());
+        }
+    }
+
+    #[test]
+    fn incremental_edits_agree_with_ordinary_keys_and_full_redraws() {
+        let keys: &[&[u8]] = &[
+            b"abc",
+            b" ",
+            b"x",
+            b"\x1b[D",
+            b"\x1b[C",
+            b"\x02",
+            b"\x06",
+            b"\x7f",
+            b"\x08",
+            b"\x1bOD",
+            b"\x1bOC",
+            b"\x0b",
+            b"\x01",
+            b"\x05",
+            b"\n",
+            b"\x15",
+            b"\x17",
+            "界".as_bytes(),
+            "e\u{301}".as_bytes(),
+            b"\x1b[200~word\x1b[201~",
+            b"1234567",
+            b"Wide draft row",
+            b"again",
+            b"j",
+            b"Q",
+            b"Z",
+            b"\x7f",
+            b"\x1b[3~",
+            b"\x1b[A",
+            b"\x1b[B",
+            b"\x1b[H",
+            b"\x1b[F",
+        ];
+        let mut quick = Editor::default();
+        let mut slow = Editor::default();
+        let mut frame = Frame::default();
+        let mut seed = 0x600d_b01du32;
+        for step in 0..16_384 {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let input = keys[(seed >> 16) as usize % keys.len()];
+            let size = (9 + (step / 43) % 27, 4 + (step / 119) % 7);
+            send(&mut quick, &mut frame, input, size);
+            for &byte in input {
+                assert!(slow.key(byte).is_none());
+            }
+            let mut full = Frame::default();
+            slow.render("ask", size, &mut full);
+            assert_eq!(quick.draft, slow.draft, "step {step}");
+            assert_eq!(quick.cursor, slow.cursor, "step {step}");
+            assert_eq!(
+                (frame.column, frame.caret, frame.rows),
+                (full.column, full.caret, full.rows),
+                "step {step}"
+            );
+            assert_eq!(
+                frame.lines[..frame.rows],
+                full.lines[..full.rows],
+                "step {step}"
+            );
         }
     }
 
