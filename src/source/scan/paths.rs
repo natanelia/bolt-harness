@@ -115,7 +115,7 @@ impl FileList {
             &self.base,
             &self.context,
             true,
-            self.expected_revision.as_deref(),
+            super::Comparison::Fresh(self.expected_revision.as_deref()),
             ui,
         )
         .map(|r| r.status)
@@ -156,6 +156,6 @@ impl Lookup {
         let mut scan = scanner(clock, &[], None)?;
         scan.globs = Globs::new(&grant.globs)?;
         scan.paths = Some(Paths::new(offset, PAGE));
-        scan.run(base, path, true, expected, ui)
+        scan.run(base, path, true, super::Comparison::Fresh(expected), ui)
     }
 }

@@ -84,16 +84,53 @@ struct Pattern<'a> {
 
 /// A single in-memory continuation. It confers no read permission.
 pub enum Cursor {
-    Page {
-        path: String,
-        revision: String,
-        offset: usize,
-    },
+    Page(PageCursor),
     Paths {
         path: String,
         revision: String,
         offset: usize,
     },
+}
+
+/// Only a successful observation can return this value. A CLI revision,
+/// a directory page and a private selection are never a live observation.
+pub struct PageCursor {
+    path: String,
+    revision: String,
+    offset: usize,
+    origin: Origin,
+}
+
+enum Origin {
+    Sealed,
+    Live { policy: Option<String> },
+}
+
+enum Comparison<'a> {
+    Fresh(Option<&'a str>),
+    Previous(&'a PageCursor),
+}
+
+impl<'a> Comparison<'a> {
+    fn revision(&self, scan: &Scan<'_>, path: &str, directory: bool) -> Result<Option<&'a str>> {
+        match self {
+            Self::Fresh(requested) => Ok(*requested),
+            Self::Previous(page)
+                if !directory
+                    && path == page.path
+                    && scan.patterns.is_empty()
+                    && scan.paths.is_none()
+                    && scan.sealed.is_none()
+                    && matches!(&scan.output, Some(Window::Page(view)) if view.start == Some(page.offset))
+                    && matches!(&page.origin, Origin::Live{policy} if *policy == scan.clock.limits.policy_id) =>
+            {
+                Ok(Some(&page.revision))
+            }
+            Self::Previous(_) => Err(Problem::stale(
+                "The live page selection or policy changed. Start a fresh /view.",
+            )),
+        }
+    }
 }
 
 pub enum Lookup {
@@ -242,10 +279,13 @@ impl Slice {
         let start = self.start.unwrap();
         let next = start + self.text.len();
         let more = next < bytes;
-        let cursor = more.then(|| Cursor::Page {
-            path: path.to_owned(),
-            revision: revision.to_owned(),
-            offset: next,
+        let cursor = more.then(|| {
+            Cursor::Page(PageCursor {
+                path: path.to_owned(),
+                revision: revision.to_owned(),
+                offset: next,
+                origin: Origin::Sealed,
+            })
         });
         Ok(Page {
             value: json!({"path":path,"offset":start,"line":self.line,"next_offset":next,
@@ -548,9 +588,10 @@ impl Scan<'_> {
         base: &Path,
         path: &str,
         folder: bool,
-        expected: Option<&str>,
+        comparison: Comparison<'_>,
         ui: &mut Ui,
     ) -> Result<Answer> {
+        let expected = comparison.revision(self, path, folder)?;
         if expected.is_some_and(|id| !crate::problem::valid_hex(id, 64)) {
             return Err(Problem::blocked(
                 "Use the full 64-character lowercase scan revision.",
@@ -570,12 +611,20 @@ impl Scan<'_> {
         if self.files == 0 && self.paths.is_none() {
             return Err(Problem::blocked("No selected source files."));
         }
-        let observed = self.clock.elapsed();
-        self.verify = true;
-        let second = self.pass(base, path, folder)?;
-        if first != second {
-            return Err(stale_source());
-        }
+        // A live continuation already has an independent comparison input.
+        // Above we still reopened, screened and hashed every byte under the
+        // current grants, including bytes beyond the displayed page.
+        let continued = matches!(comparison, Comparison::Previous(_));
+        let observed = if continued {
+            0
+        } else {
+            let elapsed = self.clock.elapsed();
+            self.verify = true;
+            if first != self.pass(base, path, folder)? {
+                return Err(stale_source());
+            }
+            elapsed
+        };
         if let Some(paths) = self.paths.take() {
             self.clock.guard()?;
             self.clock
@@ -594,6 +643,9 @@ impl Scan<'_> {
             "view":"live, rechecked","files":self.files,"bytes":self.bytes,"omitted":self.omitted,
             "observed_us":observed,"recheck_us":self.clock.elapsed().saturating_sub(observed),
             "host_changes":false,"model_calls":0});
+        if continued {
+            result["comparison"] = json!("prior live view");
+        }
         if folder && !self.globs.is_empty() {
             text.push_str(&format!("\n  Globs  {}", self.globs.patterns().join(", ")));
             result["globs"] = json!(self.globs);
@@ -609,6 +661,11 @@ impl Scan<'_> {
             result[field] = page.value;
             text.push_str(&page.text);
             cursor = page.cursor;
+            if let Some(Cursor::Page(page)) = &mut cursor {
+                page.origin = Origin::Live {
+                    policy: self.clock.limits.policy_id.clone(),
+                };
+            }
         } else {
             let mut results = vec![];
             for p in &self.patterns {
@@ -698,7 +755,7 @@ impl Search {
             &self.base,
             &path,
             directory,
-            self.expected_revision.as_deref(),
+            Comparison::Fresh(self.expected_revision.as_deref()),
             ui,
         )
         .map(|answer| answer.status)
@@ -719,7 +776,7 @@ impl ReadPage {
                 &self.base,
                 &self.path,
                 false,
-                self.expected_revision.as_deref(),
+                Comparison::Fresh(self.expected_revision.as_deref()),
                 ui,
             )
             .map(|answer| answer.status)
@@ -740,14 +797,10 @@ impl Lookup {
                     Window::Page(Slice::new(None, None, CHAT_PAGE)),
                 ),
             },
-            Self::More(Cursor::Page {
-                path,
-                revision,
-                offset,
-            }) => (
-                path.as_str(),
-                Some(revision.as_str()),
-                Window::Page(Slice::new(Some(*offset), None, CHAT_PAGE)),
+            Self::More(Cursor::Page(page)) => (
+                page.path.as_str(),
+                Some(page.revision.as_str()),
+                Window::Page(Slice::new(Some(page.offset), None, CHAT_PAGE)),
             ),
             Self::Files | Self::More(Cursor::Paths { .. }) => {
                 return Err(Problem::blocked(
@@ -761,6 +814,12 @@ impl Lookup {
     /// guarded by the caller. Include object identities and membership,
     /// which need not be part of a content-only private revision.
     pub fn sealed_page(&self, scope: &Scope, files: &Files, revision: &str) -> Result<Page> {
+        if matches!(self, Self::More(Cursor::Page(page)) if !matches!(page.origin, Origin::Sealed))
+        {
+            return Err(Problem::stale(
+                "The live selection changed. Start a fresh /view.",
+            ));
+        }
         let (path, expected, mut window) = self.page_request()?;
         let file = files
             .get(path)
@@ -806,7 +865,7 @@ impl Lookup {
             return Some(
                 scanner(clock, std::slice::from_ref(query), None).and_then(|mut scan| {
                     scan.globs = filters;
-                    scan.run(base, path, folder, None, ui)
+                    scan.run(base, path, folder, Comparison::Fresh(None), ui)
                 }),
             );
         }
@@ -831,9 +890,13 @@ impl Lookup {
         } else if *path != arg {
             return None;
         }
+        let comparison = match self {
+            Self::More(Cursor::Page(page)) => Comparison::Previous(page),
+            _ => Comparison::Fresh(expected),
+        };
         Some(
             scanner(clock, &[], Some(output))
-                .and_then(|mut scan| scan.run(base, arg, false, expected, ui)),
+                .and_then(|mut scan| scan.run(base, arg, false, comparison, ui)),
         )
     }
 }
@@ -901,6 +964,42 @@ mod tests {
         fs::write(dir.path().join("new.ts"), "missing").unwrap();
         assert_ne!(first, scan.pass(dir.path(), ".", true).unwrap());
         assert!(scan.patterns[0].hits.is_empty());
+    }
+
+    #[test]
+    fn earlier_comparison_requires_the_same_live_page_grant_and_policy() {
+        let clock = Clock::new(Limits::new(10, 1024), Arc::new(AtomicBool::new(false)));
+        let mut scan = scanner(
+            &clock,
+            &[],
+            Some(Window::Page(Slice::new(Some(123), None, CHAT_PAGE))),
+        )
+        .unwrap();
+        let mut page = PageCursor {
+            path: "widget.ts".into(),
+            revision: "a".repeat(64),
+            offset: 123,
+            origin: Origin::Sealed,
+        };
+        let select = |page: &PageCursor, scan: &Scan<'_>, name: &str, tree: bool| {
+            Comparison::Previous(page)
+                .revision(scan, name, tree)
+                .is_ok()
+        };
+        assert!(!select(&page, &scan, "widget.ts", false));
+        page.origin = Origin::Live {
+            policy: Some("other".into()),
+        };
+        assert!(!select(&page, &scan, "widget.ts", false));
+        page.origin = Origin::Live { policy: None };
+        assert!(select(&page, &scan, "widget.ts", false));
+        assert!(!select(&page, &scan, "widget.ts", true));
+        assert!(!select(&page, &scan, "other.ts", false));
+        page.offset = 124;
+        assert!(!select(&page, &scan, "widget.ts", false));
+        page.offset = 123;
+        scan.output = None;
+        assert!(!select(&page, &scan, "widget.ts", false));
     }
 
     #[test]

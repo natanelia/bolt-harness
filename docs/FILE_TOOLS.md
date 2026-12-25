@@ -35,6 +35,14 @@ With the same project open in chat, grant `/read shop/pricing.py` and use `/view
 
 The [paired Linux timings](../evidence/development/range-reads.md) compare eight excerpts against separate Bolt invocations, a warm Codex command and direct sed. The largest condition did not show a reliable advantage over Codex.
 
+## Continue through a large file
+
+Select one live file with `/read PATH` or a single code directory with `/context DIR`. Use `/view PATH` and then `/more`. Each page is at most 12 KiB and ends at a complete UTF-8 character. The first page requires two observations. Bolt keeps the next byte offset, path, approved policy identity and complete revision in this terminal. The cursor holds no file contents.
+
+A continuation consumes that cursor. Bolt checks the current grant, reopens and screens the entire file, and compares its fresh identity, mode and full contents with the previous observation. It checks access again before displaying the next page. A change beyond the requested text can block the result. A failed continuation, selection change, task, branch switch or `/forget` discards the cursor. Start a fresh `/view` to continue.
+
+This reuse applies only to the current terminal's live single-file continuation. New commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
+
 ## Start at known lines
 
 A traceback or a review comment can already identify the relevant lines. Select the files first, then pass the locations as one argument. This example asks about two matching parts of the checkout example.
