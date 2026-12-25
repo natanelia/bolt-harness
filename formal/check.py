@@ -31,11 +31,26 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4),
             "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
             "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10),
-            "SelectFile": (247, 133, 5)}
+            "SelectFile": (247, 133, 5), "WitnessChoice": (124, 68, 6)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "WitnessChoice": {
+        "replace": ('eligible == draft = "one"', r'eligible == draft \in {"one","complete"}', "Reviewed"),
+        "ambiguous": ('eligible == draft = "one"', r'eligible == draft \in {"one","many"}', "Reviewed"),
+        "denied": ('eligible == draft = "one"', r'eligible == draft \in {"one","denied"}', "Reviewed"),
+        "accept_model": (r'allowed == choice \in {"value","null"}', r'allowed == choice \in {"value","model"}', "Developer"),
+        "reuse": ('!.pending = FALSE', '!.pending = TRUE', "Once"),
+        "read_only": (r'apply == task \in {"check","fix"}', r'apply == task \in {"ask","fix"}', "Task"),
+        "changed": ('valid == file = "same"', r'valid == file \in {"same","changed"}', "Current"),
+        "revoked": ('valid == file = "same"', r'valid == file \in {"same","revoked"}', "Current"),
+        "coerce_null": ('THEN w.supplied ELSE', 'THEN "value" ELSE', "Bound"),
+        "store_failed": ('THEN w.supplied ELSE "none"', 'THEN w.supplied ELSE "value"', "Unchanged"),
+        "missing": ('passed == result = "pass"', r'passed == result \in {"pass","missing"}', "Supported"),
+        "wrong": ('passed == result = "pass"', r'passed == result \in {"pass","wrong"}', "Supported"),
+        "prior_answer": ('passed == result = "pass"', r'passed == result \in {"pass","changedAnswer"}', "Supported"),
+    },
     "SelectFile": {
         "private": (r'single == tree \in {"read","edit"}','single == TRUE',"OneTree"),
         "outside": (r'member == file \in {"code","check","protected"}','member == TRUE',"Member"),
@@ -440,6 +455,15 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "WitnessChoice": {
+        "TypedNull": r'w.verified /\ w.frozen = "null" /\ w.action = "fix"',
+        "Independent": r'w.verified /\ w.frozen = "value" /\ w.action = "check"',
+        "NoReplacement": r'w.draft = "complete" /\ w.pc = "done" /\ ~w.used',
+        "NoModel": r'w.supplied = "model" /\ w.pc = "done" /\ ~w.used',
+        "Forgot": r'w.action = "forget" /\ ~w.pending /\ ~w.used',
+        "StaleFile": r'w.input = "changed" /\ w.pc = "done" /\ ~w.used',
+        "StaleResult": r'w.check = "changedAnswer" /\ ~w.verified',
+    },
     "SelectFile": {
         "Read": r's.sent /\ ~s.edit /\ s.tree = "read"',
         "Repair": r's.sent /\ s.edit',

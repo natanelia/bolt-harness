@@ -1,0 +1,194 @@
+{
+  "tla-ts": {
+    "models": {
+      "WitnessChoice": {
+        "config": "41de1d2dc320d8810ac5a38e411417e4988088cc5eaaff3c01f8c058b3cdad00",
+        "counterexamples": {
+          "accept_model": {
+            "steps": 3,
+            "violated": "Developer"
+          },
+          "ambiguous": {
+            "steps": 2,
+            "violated": "Reviewed"
+          },
+          "changed": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "coerce_null": {
+            "steps": 5,
+            "violated": "Bound"
+          },
+          "denied": {
+            "steps": 2,
+            "violated": "Reviewed"
+          },
+          "missing": {
+            "steps": 6,
+            "violated": "Supported"
+          },
+          "prior_answer": {
+            "steps": 6,
+            "violated": "Supported"
+          },
+          "read_only": {
+            "steps": 4,
+            "violated": "Task"
+          },
+          "replace": {
+            "steps": 2,
+            "violated": "Reviewed"
+          },
+          "reuse": {
+            "steps": 4,
+            "violated": "Once"
+          },
+          "revoked": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "store_failed": {
+            "steps": 5,
+            "violated": "Unchanged"
+          },
+          "wrong": {
+            "steps": 6,
+            "violated": "Supported"
+          }
+        },
+        "depth": 6,
+        "generated": 124,
+        "model": "944309572525b98190b76c6e4e75a8b3c10eb5ca11b53cbcae3186447702e81a",
+        "states": 68,
+        "witnesses": {
+          "Forgot": {
+            "steps": 4,
+            "violated": "UnreachableForgot"
+          },
+          "Independent": {
+            "steps": 6,
+            "violated": "UnreachableIndependent"
+          },
+          "NoModel": {
+            "steps": 3,
+            "violated": "UnreachableNoModel"
+          },
+          "NoReplacement": {
+            "steps": 2,
+            "violated": "UnreachableNoReplacement"
+          },
+          "StaleFile": {
+            "steps": 5,
+            "violated": "UnreachableStaleFile"
+          },
+          "StaleResult": {
+            "steps": 6,
+            "violated": "UnreachableStaleResult"
+          },
+          "TypedNull": {
+            "steps": 6,
+            "violated": "UnreachableTypedNull"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "WitnessChoice": {
+        "config": "41de1d2dc320d8810ac5a38e411417e4988088cc5eaaff3c01f8c058b3cdad00",
+        "counterexamples": {
+          "accept_model": {
+            "steps": 3,
+            "violated": "Developer"
+          },
+          "ambiguous": {
+            "steps": 2,
+            "violated": "Reviewed"
+          },
+          "changed": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "coerce_null": {
+            "steps": 5,
+            "violated": "Bound"
+          },
+          "denied": {
+            "steps": 2,
+            "violated": "Reviewed"
+          },
+          "missing": {
+            "steps": 6,
+            "violated": "Supported"
+          },
+          "prior_answer": {
+            "steps": 6,
+            "violated": "Supported"
+          },
+          "read_only": {
+            "steps": 4,
+            "violated": "Task"
+          },
+          "replace": {
+            "steps": 2,
+            "violated": "Reviewed"
+          },
+          "reuse": {
+            "steps": 4,
+            "violated": "Once"
+          },
+          "revoked": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "store_failed": {
+            "steps": 5,
+            "violated": "Unchanged"
+          },
+          "wrong": {
+            "steps": 6,
+            "violated": "Supported"
+          }
+        },
+        "depth": 6,
+        "generated": 124,
+        "model": "944309572525b98190b76c6e4e75a8b3c10eb5ca11b53cbcae3186447702e81a",
+        "states": 68,
+        "witnesses": {
+          "Forgot": {
+            "steps": 4,
+            "violated": "UnreachableForgot"
+          },
+          "Independent": {
+            "steps": 6,
+            "violated": "UnreachableIndependent"
+          },
+          "NoModel": {
+            "steps": 3,
+            "violated": "UnreachableNoModel"
+          },
+          "NoReplacement": {
+            "steps": 2,
+            "violated": "UnreachableNoReplacement"
+          },
+          "StaleFile": {
+            "steps": 5,
+            "violated": "UnreachableStaleFile"
+          },
+          "StaleResult": {
+            "steps": 6,
+            "violated": "UnreachableStaleResult"
+          },
+          "TypedNull": {
+            "steps": 6,
+            "violated": "UnreachableTypedNull"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
