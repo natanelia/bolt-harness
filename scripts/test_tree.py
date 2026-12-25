@@ -1,10 +1,13 @@
 """Offline oracles and negative controls for the tree-search comparison."""
+from copy import deepcopy
 import json
+import random
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import audit_reader
 import bench_tree as tree
 
 
@@ -14,6 +17,7 @@ class SearchTrials(unittest.TestCase):
             with self.subTest(files=n), TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 expected = tree.build(root, n, width)
+                self.assertEqual(audit_reader.tree_matches(n,False), list(map(list, expected)))
                 contents = {p.relative_to(root).as_posix(): p.read_bytes()
                             for p in root.rglob("*") if p.is_file()}
                 self.assertEqual(n, len(contents))
@@ -35,6 +39,44 @@ class SearchTrials(unittest.TestCase):
                 before = tree.fingerprint(root)
                 (root/"added.py").write_bytes(b"")
                 self.assertNotEqual(tree.fingerprint(root), before)
+
+    def test_audit_requires_all_locations_and_recomputes_rank_and_order(self):
+        arms = ["bolt","control"]
+        source = "e"*64
+        hits = audit_reader.tree_matches(512,True)
+        with TemporaryDirectory() as tmp:
+            self.assertEqual(hits, list(map(list, tree.build(Path(tmp),512,128,True))))
+            log = Path(tmp)/"trial.jsonl"
+            header = dict(schema="bolt.tree-search/2", files=512, selected=16, width=128, cycles=2,
+                          seed=tree.SEED, queries=list(tree.QUERIES), globs=["focus_*"], arms=arms,
+                          source=source, script="a"*64, expected=hits, workers={}, codex_ready_ns=None,
+                          binaries={a:dict(sha256="0"*64) for a in arms}, wait4=True,launcher="f"*64)
+            rows = [header]
+            order = random.Random(tree.SEED)
+            for trial in range(3):
+                for arm in order.sample(arms,len(arms)):
+                    rows.append(dict(arm=arm, locations=deepcopy(hits), revision="1"*64, trial=trial,
+                                     observed_us=2,recheck_us=1,minor_faults=1,voluntary_switches=2,
+                                     forced_switches=0,wall_ns=[10000,5000,6000][trial],cpu_us=4,maxrss_kib=7))
+            rows.append(dict(summary={a:dict(n=2,p50=5000,p95=6000) for a in arms},end={},source=source))
+
+            def audit(data):
+                log.write_text("".join(json.dumps(x)+"\n" for x in data))
+                return audit_reader.audit(log)
+
+            self.assertEqual(audit(rows),rows[-1]["summary"])
+            for i,key,value in [
+                    (0,"expected",hits[:-1]),(1,"locations",hits[1:]),
+                    (3,"revision","b"*64),(4,"maxrss_kib",0),(2,"arm",rows[1]["arm"]),
+                    (4,"recheck_us",9),(-1,"source","a"*64),(-1,"summary",{})]:
+                copy = deepcopy(rows)
+                copy[i][key] = value
+                with self.subTest(field=key), self.assertRaises(ValueError):
+                    audit(copy)
+            with self.assertRaises(ValueError):
+                audit(rows[:-1])
+            with self.assertRaises(ValueError):
+                audit(rows+[rows[-1]])
 
     def test_read_only_linux_command_is_fixed(self):
         for jobs in [1, 4]:

@@ -117,6 +117,77 @@ def commands(head, stream):
     return result
 
 
+
+def tree_matches(count, filtered):
+    """Reconstruct the seven sparse locations from the fixture layout."""
+    positions = ([n for n in range(count) if n % 64 < 2] if filtered else range(count))
+    require(len(positions) >= 7, "Unusable source population")
+    hits = []
+    for i in range(7):
+        n = positions[(len(positions)-1)*i//6]
+        root = "focus" if filtered else "source"
+        suffix = "ts" if n % 2 else "py"
+        path = f"pkg{n//64:03}/{root}_{n:06}.{suffix}"
+        offset = len(f"model_id = {n}\n") + (2*len("export const ") if n % 2 else 0)
+        hits.append([f"answer_cost_{i:02}",path,2,offset])
+    return hits
+
+
+def tree(head, stream):
+    count, width, cycles = head["files"], head["width"], head["cycles"]
+    require(number(count,8,25000) and number(width,96,65536) and count*width <= 128 << 20
+            and number(cycles,1,500) and head["seed"] == 62457
+            and head["queries"] == [f"answer_cost_{i:02}" for i in range(8)]
+            and head["globs"] in ([],["focus_*"]) and digest(head["source"])
+            and digest(head["script"]), "Unexpected tree experiment")
+    filtered = bool(head["globs"])
+    hits = tree_matches(count,filtered)
+    require(head["expected"] == hits and head["selected"] == (count//32 if filtered else count)
+            and (not filtered or (count >= 256 and count%64==0)), "Wrong synthetic source")
+    binaries = head["binaries"]
+    measured = head.get("wait4",False)
+    require("bolt" in binaries and set(binaries) <= {"bolt","control","rg","codex"}
+            and all(digest(row["sha256"]) for row in binaries.values())
+            and type(measured) is bool and (("rg" in binaries) != measured)
+            and (not measured or digest(head["launcher"])), "Unexpected comparator")
+    helpers = head["workers"]
+    require(all(number(v,2,4) and k == "bolt"+str(v) for k,v in helpers.items()),"Wrong reader count")
+    arms = head["arms"]
+    require(len(set(arms))==len(arms) and [k for k in arms if k not in helpers] ==
+            (["bolt"] + (["control"] if "control" in binaries else [])
+             + ([] if measured else ["rg1","rg4"])
+             + (["codex1","codex4"] if "codex" in binaries else []))
+            and set(arms).issuperset(helpers), "Wrong trial arms")
+    require(("codex" not in binaries and head["codex_ready_ns"] is None) or
+            ("codex" in binaries and not measured and number(head["codex_ready_ns"])), "Wrong startup")
+    rng = random.Random(head["seed"])
+    samples = {a:[] for a in arms}
+    revision = None
+    for trial in range(cycles+1):
+        for arm in rng.sample(arms,len(arms)):
+            row = record(stream)
+            require(row["arm"]==arm and row["trial"]==trial and number(row["trial"],0)
+                    and row["locations"] == hits and number(row["wall_ns"]), "Changed timing or result")
+            if arm in helpers or arm in {"control","bolt"}:
+                revision = revision or row["revision"]
+                require(digest(revision) and row["revision"]==revision
+                        and all(number(row[k],0) for k in ("observed_us","recheck_us"))
+                        and (row["observed_us"]+row["recheck_us"])*1000 <= row["wall_ns"],
+                        "Wrong source revision or internal timing")
+            if measured:
+                require(number(row["cpu_us"]) and number(row["maxrss_kib"])
+                        and all(number(row[k],0) for k in ("minor_faults","forced_switches","voluntary_switches")),
+                        "Invalid wait4 observations")
+            if trial:
+                samples[arm].append(row["wall_ns"])
+    last = record(stream)
+    require(not stream.read(1) and last["source"]==head["source"] and "end" in last,
+            "Incomplete or changed tree")
+    summary = {arm:percentiles(values) for arm,values in samples.items()}
+    require(summary == last["summary"], "Changed tree statistics")
+    return summary
+
+
 def audit(path):
     with path.open("rb") as stream:
         if path.suffix == ".json":
@@ -125,6 +196,8 @@ def audit(path):
             require(data["schema"] == "bolt.word-classifier/1", "Unexpected classifier schema")
             return classifier(data)
         header = record(stream)
+        if header["schema"]=="bolt.tree-search/2":
+            return tree(header,stream)
         require(header["schema"] == "bolt.bulk/1", "Unexpected command schema")
         return commands(header, stream)
 

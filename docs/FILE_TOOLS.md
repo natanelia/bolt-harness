@@ -323,7 +323,10 @@ Run the Linux driver from the project root. Supply the release binary to measure
 ```sh
 python3 scripts/bench_tree.py ./bh --files 1024 --width 512 --cycles 3 \
     --codex "$(command -v codex)" --out tree.jsonl
+python3 -EsB scripts/audit_reader.py tree.jsonl
 ```
+
+The `bolt.tree-search/2` log records all seven expected locations on each trial. The offline audit derives these locations independently from the generated file layout. It checks trial order, source revisions, counters when enabled, scope, completeness and the summary percentiles. It cannot authenticate the machine or detect coordinated edits to a complete log. Earlier version 1 logs did not retain the individual match locations.
 
 The driver writes only synthetic Python and TypeScript files to a temporary project. It runs one search for eight independent literals, with seven unique hits and one absence. The caller checks each returned path, line, match count and byte offset against the generated answers. Bolt starts a fresh process for each `bh search` and screens and rechecks all selected bytes. The raw ripgrep arms start a fresh `rg` process with one or four workers. The optional Codex arms run those exact same commands in an already initialized, read-only app server with network access disabled for the command. Its profile is empty. The driver never starts a model turn. It records initial server startup separately.
 

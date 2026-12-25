@@ -183,7 +183,7 @@ def benchmark(args, root, out):
             startup = clock() - start
             require(live.rg == tools["rg"], "Different ripgrep binaries")
             signal.alarm(0)
-        record(out, dict(schema="bolt.tree-search/1", seed=SEED, files=args.files,
+        record(out, dict(schema="bolt.tree-search/2", seed=SEED, arms=arms, files=args.files,
                          width=args.width, queries=QUERIES, expected=expected, binaries=labels,
                          globs=[FILTER] if args.filtered else [],
                          selected=args.files // 32 if args.filtered else args.files,
@@ -219,7 +219,7 @@ def benchmark(args, root, out):
                 require(rows == expected, f"Mismatched locations for {arm}")
                 if trial:
                     timing[arm].append(result["wall_ns"])
-                record(out, dict(arm=arm, trial=trial, **result))
+                record(out, dict(arm=arm, trial=trial, locations=rows, **result))
             if trial % 10 == 0:
                 print(f"Checked {trial}/{args.cycles} cycles on {args.files} files", flush=True)
         if live:
@@ -236,10 +236,11 @@ def benchmark(args, root, out):
                 break
             require(os.waitstatus_to_exitcode(status) == 0, "Worker exited unsuccessfully")
         signal.alarm(0)
-    require(before == fingerprint(project) and all(digest(v) == labels[k]["sha256"] for k, v in tools.items()),
+    after = fingerprint(project)
+    require(before == after and all(digest(v) == labels[k]["sha256"] for k, v in tools.items()),
             "Changed inputs or tool identities")
     summary = {a: distribution(v) for a, v in timing.items()}
-    record(out, dict(summary=summary, end=environment()))
+    record(out, dict(summary=summary, source=after, end=environment()))
     for arm, row in summary.items():
         print(f"{arm:10} median {row['p50']/1e6:8.3f} ms, p95 {row['p95']/1e6:8.3f} ms")
 
