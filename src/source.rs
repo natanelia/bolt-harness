@@ -573,6 +573,13 @@ pub struct Entry {
     pub writable: bool,
 }
 
+impl Entry {
+    /// An empty creation slot is an edit target, not an existing empty file.
+    pub fn present(&self, body: &str) -> bool {
+        self.manifest.present || !body.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Scope {
     pub root: PathBuf,
@@ -853,7 +860,7 @@ impl Scope {
         ))
     }
     pub fn for_guest<'a>(&self, files: &'a Files) -> std::borrow::Cow<'a, Files> {
-        let missing = |path: &String, s: &str| !self.entries[path].manifest.present && s.is_empty();
+        let missing = |path: &String, s: &str| !self.entries[path].present(s);
         if files.iter().any(|(path, s)| missing(path, s)) {
             std::borrow::Cow::Owned(
                 files

@@ -76,9 +76,49 @@ pub struct Call {
 pub struct Count {
     pub name: String,
     pub path: String,
-    pub literal: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "provided"
+    )]
+    pub literal: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "provided"
+    )]
+    measure: Option<Measure>,
     pub before: u32,
     pub after: u32,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Measure {
+    Presence,
+}
+
+// An absent key is optional. An explicit null is not a selector.
+fn provided<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> std::result::Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+impl Count {
+    pub fn verifier(&self) -> &'static str {
+        if self.measure.is_some() {
+            "host file presence"
+        } else {
+            "host literal count"
+        }
+    }
+    fn input(&self) -> Value {
+        match &self.literal {
+            Some(literal) => json!({"path":self.path, "literal":literal}),
+            None => json!({"path":self.path,"measure":self.measure}),
+        }
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Frozen {
@@ -146,6 +186,13 @@ impl Contract {
         !matches!(self, Self::Text { .. })
     }
     pub fn label(&self) -> &'static str {
+        if self.counts().0.iter().any(|c| c.measure.is_some()) {
+            return if self.vm() {
+                "function examples · offline guest · host comparison and source checks"
+            } else {
+                "file presence and selected text checks · no code execution"
+            };
+        }
         match self {
             Self::Function {
                 purpose: Purpose::Feature,
@@ -196,15 +243,24 @@ impl Contract {
     }
 
     pub fn check_scope(&self, scope: &source::Scope) -> Result<()> {
-        if self
-            .counts()
-            .0
-            .iter()
-            .any(|c| c.before != c.after && !scope.entries.get(&c.path).is_some_and(|e| e.writable))
-        {
-            return Err(Problem::blocked(
-                "A changed literal count requires an explicitly editable path.",
-            ));
+        for c in self.counts().0 {
+            let entry = scope
+                .entries
+                .get(&c.path)
+                .ok_or_else(|| Problem::blocked("Missing source for a required check."))?;
+            if c.before != c.after && !entry.writable {
+                return Err(Problem::blocked(
+                    "A changed source check requires an explicitly editable path.",
+                ));
+            }
+            if c.measure.is_some()
+                && c.before != c.after
+                && (entry.manifest.present || c.after != 1)
+            {
+                return Err(Problem::blocked(
+                    "A presence change needs the matching file operation grant.",
+                ));
+            }
         }
         Ok(())
     }
@@ -228,11 +284,15 @@ impl Contract {
         let mut sites = BTreeSet::new();
         for c in counts {
             if !files.contains_key(&c.path)
-                || !(1..=256).contains(&c.literal.len())
+                || !match (&c.literal, c.measure) {
+                    (Some(s), None) => (1..=256).contains(&s.len()),
+                    (None, Some(Measure::Presence)) => c.before <= 1 && c.after <= 1,
+                    _ => false,
+                }
                 || !sites.insert((&c.path, &c.literal))
             {
                 return Err(Problem::blocked(
-                    "Text checks require distinct bounded literals in approved files.",
+                    "Select a distinct 1–256 byte literal or measure presence (0 or 1) on an approved path.",
                 ));
             }
             register(&c.name)?;
@@ -331,6 +391,13 @@ impl Contract {
         self.member(index).map(suite::adapter)
     }
     pub fn limitation(&self) -> &'static str {
+        if self.counts().0.iter().any(|c| c.measure.is_some()) {
+            return if self.vm() {
+                "Supplied function examples and selected source checks only. Calls share a guest process. No general equivalence or project suite."
+            } else {
+                "Selected paths and literal counts only. Presence includes empty files. No project code executed."
+            };
+        }
         match self {
             Self::Suite { regressions, .. } if !regressions.is_empty() => {
                 "Selected test files only. Each uses a fresh isolated guest. Project code can influence in-process evidence. No static type check or hidden suite."
@@ -370,38 +437,51 @@ impl Contract {
             Self::Text { .. } => None,
         }
     }
-    fn count_rows(&self, files: &Files) -> Result<Vec<Row>> {
+    fn count_rows(&self, scope: &source::Scope, files: &Files) -> Result<Vec<Row>> {
         let (cases, offset) = self.counts();
         let mut rows = Vec::with_capacity(cases.len());
         for (id, c) in cases.iter().enumerate() {
             let file = files
                 .get(&c.path)
                 .ok_or_else(|| Problem::stale("A text check lost an input."))?;
+            let value = if let Some(literal) = &c.literal {
+                file.matches(literal).count()
+            } else {
+                let entry = scope
+                    .entries
+                    .get(&c.path)
+                    .ok_or_else(|| Problem::stale("A presence check lost its scope."))?;
+                usize::from(entry.present(file))
+            };
             rows.push(Row {
                 id: id + offset,
                 kind: "return".into(),
-                value: json!(file.matches(&c.literal).count()),
+                value: json!(value),
                 after: vec![],
             });
         }
         Ok(rows)
     }
-    pub fn observe_text(&self, files: &Files) -> Result<ResponseBody> {
+    pub fn observe_text(&self, scope: &source::Scope, files: &Files) -> Result<ResponseBody> {
         if self.vm() {
             return Err(Problem::blocked("This check needs an isolated guest."));
         }
         Ok(ResponseBody {
             error: None,
             line: None,
-            rows: self.count_rows(files)?,
+            rows: self.count_rows(scope, files)?,
         })
     }
-    pub fn host_rows_match(&self, files: &Files, ev: &Evidence) -> Result<bool> {
+    pub fn host_rows_match(
+        &self,
+        scope: &source::Scope,
+        files: &Files,
+        ev: &Evidence,
+    ) -> Result<bool> {
         match self {
-            Self::Text { .. } => Ok(self.observe_text(files)? == ev.observed),
-            Self::Function { cases, .. } => {
-                Ok(ev.observed.rows.get(cases.len()..) == Some(self.count_rows(files)?.as_slice()))
-            }
+            Self::Text { .. } => Ok(self.observe_text(scope, files)? == ev.observed),
+            Self::Function { cases, .. } => Ok(ev.observed.rows.get(cases.len()..)
+                == Some(self.count_rows(scope, files)?.as_slice())),
             Self::Suite { .. } => Ok(true),
         }
     }
@@ -509,7 +589,13 @@ impl Frozen {
         Ok(())
     }
 
-    pub fn evidence(&self, rev: &str, files: &Files, mut body: ResponseBody) -> Result<Evidence> {
+    pub fn evidence(
+        &self,
+        rev: &str,
+        scope: &source::Scope,
+        files: &Files,
+        mut body: ResponseBody,
+    ) -> Result<Evidence> {
         if let Some(error) = &body.error {
             let kind = if identifier(error) {
                 error.as_str()
@@ -534,7 +620,7 @@ impl Frozen {
                     "Incomplete or out-of-order function observation inventory.",
                 ));
             }
-            body.rows.extend(self.plan.count_rows(files)?);
+            body.rows.extend(self.plan.count_rows(scope, files)?);
         }
         if body.rows.len() > 32 || serde_json::to_vec(&body).unwrap().len() > 48 * 1024 {
             return Err(Problem::exhausted(
@@ -635,7 +721,7 @@ impl Frozen {
                     let c = &counts[i - offset];
                     (
                         &c.name,
-                        json!({"path":c.path,"literal":c.literal}),
+                        c.input(),
                         json!(c.before),
                         json!(c.after),
                         row.after.is_empty(),

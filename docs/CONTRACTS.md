@@ -104,6 +104,23 @@ Text contracts count non-overlapping, case-sensitive literal matches in selected
 
 The same size and changed/preserved case rules apply. Each path and literal pair must be unique. Literals are 1–256 bytes. A positive result certifies exactly the stated counts.
 
+### File presence
+
+Use `"measure":"presence"` instead of a literal for a path whose existence matters. Supply numeric `0` for absent or `1` for present. A zero-byte existing file is present. An unused `--create` slot is absent. Bolt checks the selected revision's manifest and bytes, including during independent replay. Missing inputs in a damaged record cannot supply evidence of absence.
+
+```json
+{
+  "kind": "text",
+  "cases": [
+    {"name":"new path", "path":"src/added.ts", "measure":"presence", "before":0, "after":1},
+    {"name":"definition", "path":"src/added.ts", "literal":"const total = 3", "before":0, "after":1},
+    {"name":"existing empty file", "path":"src/empty.ts", "measure":"presence", "before":1, "after":1}
+  ]
+}
+```
+
+This example needs `--create src/added.ts --read src/empty.ts`. A preserved presence check by itself says nothing about a file's contents. Use a read-only grant for exact preservation. The same presence selector can appear in the `structure` array of a function contract, where the controller compares it independently of the guest.
+
 ## Source and edits
 
 Use forward slashes and project-relative paths. Paths support ASCII letters, numbers, periods, hyphens, underscores and internal spaces. Select at most 16 disjoint directories. The walk stops at 128 directories, 2,048 entries, 64 approved files, 128 KiB per file or 384 KiB total. It skips hidden names, dependency directories and non-code entries. Literal search covers only selected inputs and reports truncation. Exact file selection additionally allows plain text, Markdown, TOML, YAML and JSON. See [path validation](../src/source.rs) and [directory selection](../src/source/selection.rs).

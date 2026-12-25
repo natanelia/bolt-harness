@@ -126,7 +126,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
     };
     let sandbox = match &r.frozen {
         Some(f) if f.plan.vm() => "isolated offline Linux guest · no host project execution",
-        Some(_) => "exact text counts · no code execution",
+        Some(f) => f.plan.label(),
         None => "private text only · no execution or verification",
     };
     let mut preview = json!({"intent":req.intent,"selection":r.scope.paths(),"inventory":r.scope.inventory,"base":r.scope.revision,
@@ -1019,13 +1019,14 @@ impl Agent<'_> {
                 outcome?
             }
         } else {
-            f.plan.observe_text(&self.workspace.files)?
+            f.plan.observe_text(&self.r.scope, &self.workspace.files)?
         };
-        self.r
-            .frozen
-            .as_ref()
-            .unwrap()
-            .evidence(&self.r.revision, &self.workspace.files, body)
+        self.r.frozen.as_ref().unwrap().evidence(
+            &self.r.revision,
+            &self.r.scope,
+            &self.workspace.files,
+            body,
+        )
     }
     fn collect_group(
         &mut self,
@@ -1059,6 +1060,7 @@ impl Agent<'_> {
             }
             evidence = self.r.frozen.as_ref().unwrap().evidence(
                 &self.r.revision,
+                &self.r.scope,
                 &self.workspace.files,
                 evidence.observed,
             )?;

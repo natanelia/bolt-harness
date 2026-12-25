@@ -343,7 +343,7 @@ mod tests {
         cases.push(next);
         let mut added = structure[0].clone();
         added.name = "other".into();
-        added.literal = "new".into();
+        added.literal = Some("new".into());
         structure.push(added);
         assert!(prior.kept(&plan));
         let input = evidence("e", &[3, 4, 7, 1, 6]);

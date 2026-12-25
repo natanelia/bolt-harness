@@ -4,6 +4,14 @@ fn files(source: &str) -> Files {
     Files::from([("cost.py".to_owned(), source.into())])
 }
 
+fn sealed() -> source::Scope {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("cost.py"), "x + x").unwrap();
+    let mut grant = source::Approval::default();
+    grant.add("file", "cost.py").unwrap();
+    source::Scope::seal(root.path(), &grant).unwrap().0
+}
+
 fn sample() -> Value {
     json!({
         "kind":"function", "entry":"cost.py", "function":"double", "purpose":"equivalence",
@@ -98,6 +106,7 @@ fn equivalence_cannot_silently_change_behavior_or_accept_an_unrelated_edit() {
 #[test]
 fn guest_cannot_supply_missing_calls_or_host_rows() {
     let f = freeze(sample()).unwrap();
+    let inputs = sealed();
     let request = serde_json::to_value(f.plan.request(0).unwrap()).unwrap();
     assert_eq!(
         request,
@@ -125,27 +134,28 @@ fn guest_cannot_supply_missing_calls_or_host_rows() {
     ] {
         let mut b = body();
         mutate(&mut b);
-        assert!(f.evidence("rev", &files("x + x"), b).is_err());
+        assert!(f.evidence("rev", &inputs, &files("x + x"), b).is_err());
     }
 }
 
 #[test]
 fn replay_recomputes_host_counts_and_independently_grades_every_obligation() {
     let f = freeze(sample()).unwrap();
+    let inputs = sealed();
     let base = files("x + x");
     let after = files("x * 2");
-    let before = f.evidence("base", &base, body()).unwrap();
+    let before = f.evidence("base", &inputs, &base, body()).unwrap();
     let before_grade = f.grade(&before, "base", true, None).unwrap();
     assert_eq!(before_grade.passed, 4);
     assert_eq!(before_grade.example["name"], "zero");
-    let mut candidate = f.evidence("next", &after, body()).unwrap();
+    let mut candidate = f.evidence("next", &inputs, &after, body()).unwrap();
     let grade = |e: &Evidence| f.grade(e, "next", false, Some(&before)).unwrap();
     assert_eq!(grade(&candidate).passed, 4);
-    assert!(f.plan.host_rows_match(&after, &candidate).unwrap());
-    assert!(!f.plan.host_rows_match(&base, &candidate).unwrap());
+    assert!(f.plan.host_rows_match(&inputs, &after, &candidate).unwrap());
+    assert!(!f.plan.host_rows_match(&inputs, &base, &candidate).unwrap());
     assert!(f.grade(&before, "next", false, Some(&before)).is_err());
     let unrelated = f
-        .evidence("next", &files("x + x # original"), body())
+        .evidence("next", &inputs, &files("x + x # original"), body())
         .unwrap();
     assert_eq!(
         grade(&unrelated).failures,
@@ -158,8 +168,8 @@ fn replay_recomputes_host_counts_and_independently_grades_every_obligation() {
     candidate.observed.rows[1].after.clear();
     assert_eq!(grade(&candidate).failures, ["positive"]);
     candidate.observed.rows[3].value = json!(0);
-    assert!(!f.plan.host_rows_match(&after, &candidate).unwrap());
+    assert!(!f.plan.host_rows_match(&inputs, &after, &candidate).unwrap());
     candidate.observed.rows.pop();
-    assert!(!f.plan.host_rows_match(&after, &candidate).unwrap());
+    assert!(!f.plan.host_rows_match(&inputs, &after, &candidate).unwrap());
     assert!(f.grade(&candidate, "next", false, Some(&before)).is_err());
 }

@@ -731,7 +731,7 @@ impl Receipt {
             f.current(base)?;
             f.plan.check_scope(&self.scope)?;
             if let Some(e) = &self.before
-                && !f.plan.host_rows_match(base, e)?
+                && !f.plan.host_rows_match(&self.scope, base, e)?
             {
                 return Err(damaged());
             }
@@ -758,7 +758,7 @@ impl Receipt {
             }
             if let Some(f) = &self.frozen
                 && let Some(e) = &self.after
-                && !f.plan.host_rows_match(&files, e)?
+                && !f.plan.host_rows_match(&self.scope, &files, e)?
             {
                 return Err(damaged());
             }

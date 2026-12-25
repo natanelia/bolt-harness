@@ -230,13 +230,13 @@ impl Receipt {
                                 i + cases.len(),
                                 &c.name,
                                 Some(c.before == c.after),
-                                "host literal count",
+                                c.verifier(),
                             )?;
                         }
                     }
                     Contract::Text { cases } => {
                         for (i, c) in cases.iter().enumerate() {
-                            record(i, &c.name, Some(c.before == c.after), f.plan.label())?;
+                            record(i, &c.name, Some(c.before == c.after), c.verifier())?;
                         }
                     }
                     Contract::Suite { entry, regressions } => {
