@@ -1,0 +1,246 @@
+diff --git a/src/source/scan.rs b/src/source/scan.rs
+index 2d36225..18b0e24 100644
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -401,6 +401,78 @@ struct Scan<'a> {
+     bytes: u64,
+ }
+ 
++/// Isolate the cost of handoffs from text decoding and search. The input
++/// callback still processes the same pages in the same order. Buffer no
++/// more than two batches. Dropping the receiver must never omit the last
++/// queued update. A join failure makes the whole observation unavailable.
++fn ordered_read(
++    tree: &mut Sha256,
++    parallel: bool,
++    read: impl FnOnce(&mut dyn FnMut(&[u8]) -> Result<()>) -> Result<()>,
++) -> Result<()> {
++    const BATCH: usize = 14 * PAGE;
++    fn serial(
++        tree: &mut Sha256,
++        read: impl FnOnce(&mut dyn FnMut(&[u8]) -> Result<()>) -> Result<()>,
++    ) -> Result<()> {
++        read(&mut |bytes| {
++            tree.update(bytes);
++            Ok(())
++        })
++    }
++    if !parallel {
++        return serial(tree, read);
++    }
++    std::thread::scope(|scope| {
++        let (send, chunks) = std::sync::mpsc::sync_channel::<Vec<u8>>(1);
++        let (recycle, returned) = std::sync::mpsc::sync_channel(1);
++        let mut state = tree.clone();
++        let worker = std::thread::Builder::new()
++            .stack_size(160 * 1024)
++            .spawn_scoped(scope, move || {
++                for mut chunk in chunks {
++                    state.update(&chunk);
++                    chunk.clear();
++                    // The receiver can be gone after EOF while one final
++                    // full or partial chunk is still in the work queue.
++                    let _ = recycle.send(chunk);
++                }
++                state
++            });
++        let Ok(worker) = worker else {
++            return serial(tree, read);
++        };
++        let error = || Problem::blocked("Cannot complete the source identity.");
++        let mut spare = Some(Vec::with_capacity(BATCH));
++        let mut current = Vec::with_capacity(BATCH);
++        let result = read(&mut |part| {
++            debug_assert!(part.len() <= PAGE);
++            if current.len() + part.len() > BATCH {
++                let empty = match spare.take() {
++                    Some(buf) => buf,
++                    None => returned.recv().map_err(|_| error())?,
++                };
++                send.send(std::mem::replace(&mut current, empty))
++                    .map_err(|_| error())?;
++            }
++            current.extend_from_slice(part);
++            Ok(())
++        });
++        // Stop waiting for spares before sending the last chunk. The
++        // worker must still drain anything accepted before a read error.
++        drop(returned);
++        let sent = result.is_err() || current.is_empty() || send.send(current).is_ok();
++        drop(send);
++        let complete = worker.join().map_err(|_| error())?;
++        result?;
++        if !sent {
++            return Err(error());
++        }
++        *tree = complete;
++        Ok(())
++    })
++}
++
+ impl Scan<'_> {
+     fn mark(&mut self, kind: u8, path: &str, meta: &Metadata) {
+         self.tree.update([kind]);
+@@ -462,65 +534,68 @@ impl Scan<'_> {
+         self.files += 1;
+         self.tree.update(meta.len().to_le_bytes());
+         checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
+-            let mut offset = 0;
+-            let mut retained = 0;
+-            let mut line = 1;
+-            let mut screen = disclosure::Screen::default();
+-            for pattern in &mut self.patterns {
+-                pattern.next = 0;
+-            }
+-            if len == 0
+-                && !self.verify
+-                && let Some(window) = &mut self.output
+-            {
+-                window.collect(0, 1, 1, "", true)?;
+-            }
+-            while offset < len {
+-                self.clock.guard()?;
+-                let filled = PAGE.min(len - offset);
+-                let buf = &mut self.buffer[..filled];
+-                file.read_exact(&mut buf[retained..])
+-                    .map_err(|e| Problem::io("Cannot read source page", e))?;
+-                self.tree.update(&buf[retained..]);
+-                if self.verify {
+-                    offset += filled;
+-                    continue;
+-                }
+-                let last = offset + filled == len;
+-                let text = source_text(buf, last)?;
+-                let take = if last {
+-                    filled
+-                } else {
+-                    boundary(text, text.len() - LOOKAHEAD)
+-                };
+-                screen.page(text, take)?;
++            let parallel = !self.verify && len >= 8 * 1024 * 1024;
++            ordered_read(&mut self.tree, parallel, |update| {
++                let mut offset = 0;
++                let mut retained = 0;
++                let mut line = 1;
++                let mut screen = disclosure::Screen::default();
+                 for pattern in &mut self.patterns {
+-                    pattern.scan(path, offset, line, text, take);
++                    pattern.next = 0;
+                 }
+-                // Once all requested line locations are known, only
+-                // screening, hashing and any remaining match counts matter.
+-                let locate = if last {
+-                    matches!(&self.output, Some(Window::Exact(r)) if r.pending())
+-                } else {
+-                    self.output.as_ref().is_some_and(Window::needs_lines)
+-                        || self.patterns.iter().any(|p| p.hits.len() < HITS)
+-                };
+-                let through = if locate {
+-                    line + newlines(&text[..take])
+-                } else {
+-                    line
+-                };
+-                if let Some(window) = &mut self.output {
+-                    window.collect(offset, line, through, &text[..take], last)?;
++                if len == 0
++                    && !self.verify
++                    && let Some(window) = &mut self.output
++                {
++                    window.collect(0, 1, 1, "", true)?;
+                 }
+-                line = through;
+-                offset += take;
+-                retained = filled - take;
+-                if retained > 0 {
+-                    buf.copy_within(take.., 0);
++                while offset < len {
++                    self.clock.guard()?;
++                    let filled = PAGE.min(len - offset);
++                    let buf = &mut self.buffer[..filled];
++                    file.read_exact(&mut buf[retained..])
++                        .map_err(|e| Problem::io("Cannot read source page", e))?;
++                    update(&buf[retained..])?;
++                    if self.verify {
++                        offset += filled;
++                        continue;
++                    }
++                    let last = offset + filled == len;
++                    let text = source_text(buf, last)?;
++                    let take = if last {
++                        filled
++                    } else {
++                        boundary(text, text.len() - LOOKAHEAD)
++                    };
++                    screen.page(text, take)?;
++                    for pattern in &mut self.patterns {
++                        pattern.scan(path, offset, line, text, take);
++                    }
++                    // Once all requested line locations are known, only
++                    // screening, hashing and any remaining match counts matter.
++                    let locate = if last {
++                        matches!(&self.output, Some(Window::Exact(r)) if r.pending())
++                    } else {
++                        self.output.as_ref().is_some_and(Window::needs_lines)
++                            || self.patterns.iter().any(|p| p.hits.len() < HITS)
++                    };
++                    let through = if locate {
++                        line + newlines(&text[..take])
++                    } else {
++                        line
++                    };
++                    if let Some(window) = &mut self.output {
++                        window.collect(offset, line, through, &text[..take], last)?;
++                    }
++                    line = through;
++                    offset += take;
++                    retained = filled - take;
++                    if retained > 0 {
++                        buf.copy_within(take.., 0);
++                    }
+                 }
+-            }
+-            Ok(())
++                Ok(())
++            })
+         })
+     }
+ 
+@@ -984,6 +1059,38 @@ mod tests {
+     use crate::runtime::Limits;
+     use std::sync::{Arc, atomic::AtomicBool};
+ 
++    #[test]
++    fn update_worker_drains_at_a_batch_boundary_on_completion_and_failure() {
++        let bytes = vec![0x5a; PAGE];
++        for n in [0, 1, 14, 15, 28, 29, 43, 137] {
++            for stop in [false, true] {
++                let mut reference = Sha256::new();
++                reference.update(b"prior files");
++                let mut observed = reference.clone();
++                let result = ordered_read(&mut observed, true, |feed| {
++                    for i in 0..n {
++                        let end = if i == n - 1 && n % 2 == 1 { 1 } else { PAGE };
++                        let input = &bytes[..end];
++                        reference.update(input);
++                        feed(input)?;
++                    }
++                    if stop {
++                        return Err(Problem::partial("Abandoned input."));
++                    }
++                    Ok(())
++                });
++                if stop {
++                    assert_eq!(result.unwrap_err().status, Status::Partial);
++                } else {
++                    result.unwrap();
++                    observed.update(b"next file");
++                    reference.update(b"next file");
++                    assert_eq!(observed.finalize(), reference.finalize());
++                }
++            }
++        }
++    }
++
+     #[test]
+     fn split_utf8_agrees_with_the_complete_page_validator() {
+         let compare = |input: &[u8]| {

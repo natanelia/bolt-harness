@@ -50,3 +50,26 @@ Rebuild `29aee92` for the serial control and `7aeb9a7` with the [experiment patc
 python3 scripts/bench_ranges.py "$TRIAL" --control "$SERIAL" --kib 32768 --cycles 100 --out flow.jsonl
 python3 scripts/bench_ranges.py --audit flow.jsonl
 ```
+
+## Larger batches for the first pass
+
+A [second experiment](../../experiments/search/ordered-batch.patch) changed only how often the reader passes bytes to a scoped hashing thread. Two 896 KiB batches replace handoffs on every 64 KiB page. Search, screening and the independent second walk still use the existing windows. Both builds produced the [same results on 38 checks](batch-parity.json), including cross-page UTF-8, partial final batches, stale inputs and denied reads.
+
+Each cell is serial → worker. Linux x86-64 on a shared Xeon Platinum 8573C, one warm-up per arm, 100 randomized pairs per size. The latency percentiles use the driver's nearest ranks. The process counters use medians across the same trials. The fixtures request eight exact ranges.
+
+| Input | Process p50 ms | Process p95 ms | Voluntary switches | Peak RSS KiB | Worker wins |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [8 MiB](batch-8.jsonl) | 42.52 → 44.05 | 89.40 → 72.16 | 5 → 22 | 4,068 → 5,048 | 48/100 |
+| [32 MiB](batch-32.jsonl) | 143.19 → 147.30 | 193.42 → 219.48 | 5 → 71 | 4,068 → 5,048 | 45/100 |
+
+The worker incurred far fewer handoffs than the earlier two-page trial. It still cost about 980 KiB of extra resident memory and lost both medians. Only the smaller p95 improved. Keep the serial implementation. The OS counters describe individual child processes. Host load, processor placement and compiler layout can affect these samples. Compare only the paired arms within each row.
+
+For the control use `bac88c6`. The trial starts at `4102b49`, which has identical build inputs. Apply the patch to a disposable copy. Its `src/source/scan.rs` SHA-256 is `3587cc8a25732c91e227c0c8755e9c0d91a42ce3961d4d4908454c56f866857e`. Build both for `x86_64-unknown-linux-musl` in release mode with `checkpoint`.
+
+```sh
+python3 experiments/search/equal_read.py "$SERIAL" "$TRIAL" --out equal.json
+python3 scripts/bench_ranges.py "$TRIAL" --control "$SERIAL" --kib 32768 --cycles 100 --out big.jsonl
+python3 scripts/bench_ranges.py "$TRIAL" --control "$SERIAL" --kib 8192 --cycles 100 --out small.jsonl
+python3 scripts/bench_ranges.py --audit evidence/development/batch-32.jsonl
+python3 scripts/bench_ranges.py --audit evidence/development/batch-8.jsonl
+```
