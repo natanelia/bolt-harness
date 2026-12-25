@@ -7,6 +7,7 @@ use super::{
 };
 
 const PAGE: usize = 32;
+const PAGE_BYTES: usize = 32 * 1024;
 
 #[derive(Args)]
 pub struct FileList {
@@ -18,9 +19,9 @@ pub struct FileList {
     /// Include matching names or project-relative paths. Repeat for a union.
     #[arg(long = "glob", value_name = "PATTERN")]
     globs: Vec<String>,
-    /// Maximum paths to return.
-    #[arg(long,default_value_t=32,value_parser=clap::value_parser!(u8).range(1..=64))]
-    limit: u8,
+    /// Maximum paths to return (1–256). Each page is also limited to 32 KiB of names.
+    #[arg(long,default_value_t=32,value_parser=clap::value_parser!(u16).range(1..=256))]
+    limit: u16,
     /// Zero-based page offset. Requires the previous path-list revision.
     #[arg(long,requires="expected_revision",value_parser=clap::value_parser!(u32).range(0..=250000))]
     offset: Option<u32>,
@@ -33,6 +34,7 @@ pub(super) struct Paths {
     offset: usize,
     limit: usize,
     names: Vec<String>,
+    bytes: usize,
 }
 
 impl Paths {
@@ -41,11 +43,18 @@ impl Paths {
             offset,
             limit,
             names: Vec::new(),
+            bytes: 0,
         }
     }
 
     pub(super) fn visit(&mut self, index: usize, path: &str) {
-        if index >= self.offset && self.names.len() < self.limit {
+        // Keep a contiguous prefix. After a long name fills the page, a
+        // shorter name later in the walk cannot jump ahead of it.
+        if index == self.offset + self.names.len()
+            && self.names.len() < self.limit
+            && self.bytes + path.len() <= PAGE_BYTES
+        {
+            self.bytes += path.len();
             self.names.push(path.to_owned());
         }
     }
@@ -83,7 +92,7 @@ impl Paths {
         }
         let result = json!({"schema":"bolt.files/1","scope":path,"globs":scan.globs,"revision":revision,
             "view":"names and identities, rechecked","files":scan.files,"omitted":scan.omitted,
-            "paths":self.names,"offset":self.offset,"next_offset":next,"more":cursor.is_some(),
+            "paths":self.names,"path_bytes":self.bytes,"offset":self.offset,"next_offset":next,"more":cursor.is_some(),
             "observed_us":observed,"recheck_us":scan.clock.elapsed().saturating_sub(observed),
             "source_bytes":0,"contents_checked":false,"host_changes":false,"model_calls":0});
         Ok(Answer {

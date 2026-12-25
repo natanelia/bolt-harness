@@ -37,11 +37,11 @@ def hashed(paths):
     return hashlib.sha256("\n".join(paths).encode()).hexdigest()
 
 
-def bolt(binary, project, env, matches, omitted, pinned):
+def bolt(binary, project, env, matches, omitted, pinned, page):
     start = clock()
     result, calls, observed, again, revision = [], 0, 0, 0, None
-    for offset in range(0, max(1, matches), PAGE):
-        args = ["--json", "files", "--context", ".", "--glob", GLOB, "--limit", str(PAGE)]
+    for offset in range(0, max(1, matches), page):
+        args = ["--json", "files", "--context", ".", "--glob", GLOB, "--limit", str(page)]
         if offset:
             args.extend(["--offset", str(offset), "--expected-revision", revision])
         data, _ = native(binary, args, project, env)
@@ -50,11 +50,12 @@ def bolt(binary, project, env, matches, omitted, pinned):
                 and event["status"] == "answered" and event["exit"] == 0, "Bad event")
         r = event["result"]
         revision = revision or r["revision"]
-        end = min(matches, offset + PAGE)
+        end = min(matches, offset + page)
         require(r["schema"] == "bolt.files/1" and r["scope"] == "." and r["globs"] == [GLOB]
                 and r["files"] == matches and r["omitted"] == omitted
                 and r["offset"] == offset and r["next_offset"] == end
                 and r["more"] == (end < matches) and len(r["paths"]) == end - offset
+                and (page <= PAGE or r["path_bytes"] == sum(map(len, r["paths"])))
                 and r["view"] == "names and identities, rechecked" and r["source_bytes"] == 0
                 and not r["contents_checked"] and not r["model_calls"] and not r["host_changes"]
                 and revision == r["revision"] == (pinned or revision) and len(revision) == 64,
@@ -104,6 +105,8 @@ def measure(args, root, out):
                "--glob", GLOB, "--color", "never", "-j1", "--", "."]
     labels = {k:describe(exe, env, root) for k, exe in exes.items()}
     arms = list(exes)
+    if args.control_page:
+        arms.append("control")
     order = random.Random(SEED)
     times = {k:[] for k in arms}
     client, startup, revision = None, None, None
@@ -118,15 +121,18 @@ def measure(args, root, out):
             signal.alarm(0)
         record(out, dict(schema="bolt.path-lab/1", seed=SEED, arms=arms, cycles=args.cycles,
                          files=args.files, matches=args.matches, source=identity, script=digest(Path(__file__)),
-                         binaries=labels, codex_ready_ns=startup, command=command, page=PAGE,
+                         binaries=labels, codex_ready_ns=startup, command=command, page=args.page,
+                         control_page=args.control_page,
                          output=hashed(expected), host=platform.platform(), initial=environment(),
                          cpu=next(x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
                                   if x.startswith("model name")),
                          quota=Path("/sys/fs/cgroup/cpu.max").read_text().strip()))
         for trial in range(args.cycles+1):
             for arm in order.sample(arms, len(arms)):
-                if arm == "bolt":
-                    paths, stats = bolt(exes["bolt"], project, env, args.matches, args.files-args.matches, revision)
+                if arm in ("bolt", "control"):
+                    page = args.page if arm == "bolt" else args.control_page
+                    paths, stats = bolt(exes["bolt"], project, env, args.matches, args.files-args.matches,
+                                        revision, page)
                     revision = stats["revision"]
                 else:
                     paths, stats = external(command, project, env, bool(expected), client if arm == "codex" else None)
@@ -160,20 +166,24 @@ def audit(path):
         h = json.loads(next(data))
         arms = h["arms"]
         output = hashed(sorted(s for s,hit in names(h["files"],h["matches"]) if hit))
+        base = ["bolt", "rg"] + (["codex"] if h["codex_ready_ns"] else [])
+        pages = dict(bolt=h["page"])
+        if h.get("control_page") is not None:
+            pages["control"] = h["control_page"]
         require(h["schema"] == "bolt.path-lab/1" and h["output"] == output and h["seed"] == SEED
-                and h["page"] == PAGE and 1 <= h["cycles"] <= 500
-                and arms in (["bolt", "rg"], ["bolt", "rg", "codex"]) and set(arms) == set(h["binaries"])
-                and bool(h["codex_ready_ns"]) == ("codex" in arms), "Unexpected experiment configuration")
+                and all(isinstance(p,int) and 1 <= p <= 256 for p in pages.values())
+                and len(set(pages.values())) == len(pages) and 1 <= h["cycles"] <= 500
+                and arms == base + (["control"] if "control" in pages else []) and set(base) == set(h["binaries"]), "Unexpected experiment configuration")
         samples = {k:[] for k in arms}
         order, revision = random.Random(SEED), None
-        calls = max(1, (h["matches"]+PAGE-1)//PAGE)
+        calls = {arm:max(1, (h["matches"]+p-1)//p) for arm,p in pages.items()}
         for trial in range(h["cycles"]+1):
             for arm in order.sample(arms, len(arms)):
                 r = json.loads(next(data))
                 require((r["trial"], r["arm"]) == (trial, arm) and r["output"] == output
-                        and isinstance(r["ns"], int) and r["ns"] > 0 and r["calls"] == (calls if arm == "bolt" else 1),
+                        and isinstance(r["ns"], int) and r["ns"] > 0 and r["calls"] == calls.get(arm, 1),
                         "Missing or reordered observation, page or output")
-                if arm == "bolt":
+                if arm in pages:
                     revision = revision or r["revision"]
                     require(revision == r["revision"] and len(revision) == 64 and r["observed_us"] >= 0
                             and r["recheck_us"] >= 0, "Stale or missing revision evidence")
@@ -194,6 +204,8 @@ def main():
     parser.add_argument("--files", type=int, default=1024)
     parser.add_argument("--matches", type=int, default=32)
     parser.add_argument("--cycles", type=int, default=5)
+    parser.add_argument("--page", type=int, default=PAGE)
+    parser.add_argument("--control-page", type=int, help="Also measure another page size on the same binary")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--audit", type=Path)
     args = parser.parse_args()
@@ -203,6 +215,9 @@ def main():
         return audit(args.audit)
     if not args.binary or not args.out or not 1 <= args.cycles <= 500:
         parser.error("Use BINARY --out FILE and 1 to 500 cycles")
+    if not 1 <= args.page <= 256 or (args.control_page is not None and
+                                     (not 1 <= args.control_page <= 256 or args.control_page == args.page)):
+        parser.error("Use distinct page sizes from 1 through 256")
     if args.codex:
         require(ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0, "Linux subreaper unavailable")
         signal.signal(signal.SIGALRM, timeout)

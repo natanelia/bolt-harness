@@ -599,3 +599,53 @@ fn listing_checks_object_type_and_case_even_after_the_page_is_full() {
         assert!(run.last().get("result").is_none());
     }
 }
+
+#[test]
+fn names_are_bounded_by_count_and_bytes_without_skipping_the_next_long_path() {
+    let repo = Repo::new();
+    for i in 0..260 {
+        repo.write(&format!("src/small/item{i:03}.ts"), "");
+    }
+    let first = repo.run(&["files", "--context", "src/small", "--limit", "256"], &[]);
+    let first = page(&first);
+    assert_eq!(first["paths"].as_array().unwrap().len(), 256);
+    assert_eq!(first["next_offset"], 256);
+    assert_eq!(first["more"], true);
+    assert_eq!(first["files"], 260);
+    assert_eq!(first["path_bytes"], 256 * "src/small/item000.ts".len());
+
+    let mut all = Vec::new();
+    for i in 0..240 {
+        let path = format!("src/long/path{i:03}{}.py", "p".repeat(124));
+        repo.write(&path, "");
+        all.push(path);
+    }
+    let short = "src/long/z.py";
+    repo.write(short, "");
+    all.push(short.to_owned());
+    let one = repo.run(&["files", "--context", "src/long", "--limit", "256"], &[]);
+    let one = page(&one);
+    let count = 32768 / all[0].len();
+    assert!(count < 240 && count * all[0].len() + short.len() <= 32768);
+    assert_eq!(one["paths"], serde_json::json!(all[..count]));
+    assert_eq!(one["path_bytes"], count * all[0].len());
+    assert_eq!(one["next_offset"], count);
+    assert_eq!(one["more"], true);
+    let last = repo.run(
+        &[
+            "files",
+            "--context",
+            "src/long",
+            "--offset",
+            &count.to_string(),
+            "--expected-revision",
+            one["revision"].as_str().unwrap(),
+        ],
+        &[],
+    );
+    let last = page(&last);
+    assert_eq!(last["paths"], serde_json::json!(all[count..]));
+    assert_eq!(last["next_offset"], all.len());
+    assert_eq!(last["more"], false);
+    assert!(!repo.state.exists());
+}

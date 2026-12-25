@@ -44,6 +44,7 @@ class PathBenchmark(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check([h, *rows[:index], dict(rows[index], **change), *rows[index+1:], end])
             for data in ([h, *rows[1:], end], [dict(h, matches=64), *rows, end],
+                         [dict(h, page=256), *rows, end], [dict(h, control_page=64), *rows, end],
                          [h, *rows, end, end], [h, *rows, dict(end, summary={})]):
                 with self.assertRaises(ValueError):
                     check(data)

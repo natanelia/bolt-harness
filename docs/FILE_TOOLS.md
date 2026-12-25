@@ -12,7 +12,7 @@ Use `bh files` when you know part of a name and want to choose which files to in
 bh files --base examples/checkout --context . --glob '*.py' --limit 2 --json
 ```
 
-The terminal event contains `result.paths`, `files`, `omitted`, `revision`, `more` and `next_offset` under `bolt.files/1`. Zero matches is a complete empty answer. The page limit is 32 by default and accepts 1–64 names. If `more` is true, repeat the request with `--offset` set to the zero-based `next_offset` and `--expected-revision` set to the full 64-character `revision`. Start from the beginning if the list changes.
+The terminal event contains `result.paths`, `files`, `omitted`, `revision`, `more` and `next_offset` under `bolt.files/1`. Zero matches is a complete empty answer. The CLI returns up to 32 names by default. Use `--limit 256` for a larger page. The limit accepts 1–256 names. Each page also stops at 32 KiB of combined path bytes (`path_bytes`), so use the returned offset even when the page is shorter than requested. If `more` is true, repeat the request with `--offset` set to the zero-based `next_offset` and `--expected-revision` set to the full 64-character `revision`. Start from the beginning if the list changes.
 
 In chat, select a single live directory with `/context shop` or `/scope shop`. Use `/glob *.py` if desired, then `/files` and `/more`. An active private branch or a selection of several unrelated files is outside the listing scope. The command needs no sign-in and saves no task.
 
