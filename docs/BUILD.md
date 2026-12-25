@@ -17,6 +17,13 @@ Check for a `CARGO_INCREMENTAL=0` environment override or a wrapper that recreat
 
 Use a release build for performance measurements and distribution. Optimization level 3, ThinLTO and one code generation unit per crate can add substantial compilation time. A quick build is unsuitable for judging agent throughput or validating release artifacts.
 
+### When builds are slow
+
+- For type errors use [Cargo check](https://doc.rust-lang.org/cargo/commands/cargo-check.html). It skips final code generation for the checked target. Build scripts and procedural macros still need executable code. Some errors appear only when building or linking.
+- For an unchanged build that still recompiles crates, start with `cargo build -vv` using the same profile, target, feature set and toolchain as the previous command. Check Cargo's `Dirty` lines locally. Verbose logs can contain private paths or environment details. Keep `Cargo.lock` and reuse the target directory. Avoid a routine `cargo clean`.
+- For a slow edit with warm dependencies, run `cargo test --profile quick --bin bh --timings` with the appropriate filter. Compare the time on the local target with the time on dependencies. Check whether the compiler is already using a fast linker before adding flags. The Linux x86-64 test host already used LLD 23.1.5. [Changing the backend](../evidence/development/build/README.md#does-a-different-rust-backend-help) gave little improvement for the measured edit.
+- On a disposable CI runner, a compiler cache such as [sccache](https://github.com/mozilla/sccache/blob/main/docs/Rust.md) can help repeated dependency builds. It has limits on incremental Rust builds and linking. Scope any shared cache to trusted inputs. Bolt configures no compiler wrapper or remote cache.
+
 ## Build the CLI locally
 
 Use a trusted copy of this source, a native Rust toolchain with Cargo (Rust 1.91 or later), Python 3.11 or later for the validation scripts, a C toolchain for the `ring` dependency and a native linker. Run from the repository root. The Linux x86-64 evidence used Rust 1.100.1. Cargo may need access to its registry for the initial fetch.
