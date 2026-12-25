@@ -21,6 +21,7 @@ from compare import environment, require, sha
 ROOT = Path(__file__).resolve().parents[1]
 EXP = ROOT / "experiments/language"
 PRODUCTION = ROOT / "src/source/disclosure.rs"
+WIDE = PRODUCTION.with_suffix("") / "words_x86.rs"
 SEED = 95071
 MIB = 1 << 20
 CONTROL = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -39,6 +40,8 @@ def compile_cases(directory, profile, mode):
     core = source[source.index("const MIN_WORD:"):source.index("    /// The caller keeps")]
     checks = source[source.index("fn unsafe_unicode("):source.index("fn display_error(")]
     (directory / "classifier.rs").write_text(core + "}\n" + checks)
+    # Keep feature detection and its portable fallback in the timed call.
+    shutil.copyfile(WIDE, directory / WIDE.name)
     for name in ("words.cpp", "words.rs"):
         shutil.copyfile(EXP/name, directory/name)
     target = "x86-64" if profile == "baseline" else "native"
@@ -103,6 +106,15 @@ def controls():
     for mask in range(1 << 16):
         mid = bytes(32 if mask >> i & 1 else 65 for i in range(16))
         yield b" " + b"AKIA" + b"t"*11 + mid + b"A"*5 + b" " + b"M"*10
+    # Force the run-time vector path on supported processors. Cover every
+    # byte lane with the same short token and control boundaries.
+    for lane in range(32):
+        prefix = b" " * (96+lane)
+        for k in range(128):
+            yield prefix + b"ABSK" + b"X"*15 + bytes([k]) + b" " * 64
+        for size in range(1, 93):
+            for word in (b"AKIA"+b"T"*93, b"a1b2c3d4e5f6Gh9ji"*6, b"sk-"+b"m"*93, b"absk"+b"H"*93):
+                yield prefix + word[:size] + b" " * 48
     rng = random.Random(SEED)
     for _ in range(1000):
         yield bytes(rng.choices(range(9, 128), k=rng.randrange(300)))
@@ -202,7 +214,7 @@ def main():
                   affinity=sorted(os.sched_getaffinity(0)), cpu=next(line.split(":",1)[1].strip() for line in
                   Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name")),
                   builds=builds, versions=versions, source=sha(PRODUCTION), driver=sha(Path(__file__)),
-                  sources={p.name:sha(p) for p in [EXP/"words.rs", EXP/"words.cpp"]},
+                  sources={p.name:sha(p) for p in [EXP/"words.rs", EXP/"words.cpp", WIDE]},
                   warmups=3, controls=count, samples=args.samples, before=before, after=after, results=observed)
     with args.out.open("x") as output:
         json.dump(record, output, indent=2)

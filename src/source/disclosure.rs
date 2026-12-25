@@ -156,6 +156,19 @@ fn marker(input: &[u8]) -> bool {
 const MIN_WORD: usize = 20;
 const _: () = assert!(MIN_WORD > 16);
 
+#[cfg(target_arch = "x86_64")]
+mod words_x86;
+
+// An unfinished word can start before the unprocessed tail. Positions
+// are byte offsets in this call's input. No pointer survives a call.
+#[derive(Debug, PartialEq, Eq)]
+struct Blocks {
+    consumed: usize,
+    start: usize,
+    full_character_check: bool,
+    credential: bool,
+}
+
 /// Each lane contributes at most one. Bounding the inner sum at 128
 /// keeps byte arithmetic exact and lets portable builds use packed sums.
 /// Only the block totals need a full-width counter.
@@ -230,8 +243,7 @@ impl Screen {
     /// Every word strictly between those two is shorter than the minimum
     /// 20-byte credential. Any longer word has to cross a block boundary.
     /// A separator never belongs to the unfinished word on either side.
-    fn words<const FINAL: bool>(&mut self, s: &str) -> Result<()> {
-        let bytes = s.as_bytes();
+    fn portable<const FINAL: bool>(&mut self, bytes: &[u8]) -> Result<Blocks> {
         let mut start = 0;
         let mut credential = false;
         let mut full_character_check = false;
@@ -264,6 +276,33 @@ impl Screen {
             credential |= self.complete::<FINAL>(bytes, start, end)?;
             start = (index + 1) * 16 - mask.leading_zeros() as usize / 8;
         }
+        Ok(Blocks {
+            consumed: bytes.len() - tail.len(),
+            start,
+            full_character_check,
+            credential,
+        })
+    }
+
+    #[inline]
+    fn blocks<const FINAL: bool>(&mut self, bytes: &[u8]) -> Result<Blocks> {
+        #[cfg(target_arch = "x86_64")]
+        if bytes.len() >= 96 && std::arch::is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 support was confirmed for this process.
+            return unsafe { self.wide::<FINAL>(bytes) };
+        }
+        self.portable::<FINAL>(bytes)
+    }
+
+    fn words<const FINAL: bool>(&mut self, s: &str) -> Result<()> {
+        let bytes = s.as_bytes();
+        let Blocks {
+            consumed,
+            mut start,
+            mut full_character_check,
+            mut credential,
+        } = self.blocks::<FINAL>(bytes)?;
+        let tail = &bytes[consumed..];
         // The final short block uses the reference byte classification.
         for (offset, &b) in tail.iter().enumerate() {
             if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/' | b'+') {
@@ -273,7 +312,7 @@ impl Screen {
                 return Err(display_error());
             }
             full_character_check |= !b.is_ascii();
-            let end = bytes.len() - tail.len() + offset;
+            let end = consumed + offset;
             credential |= self.complete::<FINAL>(bytes, start, end)?;
             start = end + 1;
         }
@@ -646,6 +685,38 @@ mod tests {
                         original_allowed(&text),
                         "{text:?}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn complete_internal_words_and_page_carry_match_the_reference() {
+        for offset in 0..32 {
+            for prefix in ["aKiA", "abSK", "Sk-", "abcdef123456", "abcdefg12345"] {
+                for len in [19, 20, 21, 31, 32, 33, 43, 44, 45] {
+                    let word = format!("{prefix}{}", "G".repeat(len - prefix.len()));
+                    // Pad both sides of the split so both calls can use wide blocks.
+                    let left = ".".repeat(128 + offset);
+                    let text = format!("{left}{word}.{}", "文☕\t".repeat(18));
+                    let expected = original_allowed(&text);
+                    assert_eq!(
+                        safe_text(&text).is_ok(),
+                        expected,
+                        "{prefix} {len} at {offset}"
+                    );
+                    for n in [0, 1, 3, 4, 15, len - 1, len] {
+                        let mid = left.len() + n;
+                        let mut screen = Screen::default();
+                        let result = screen
+                            .page(&text, mid)
+                            .and_then(|_| screen.page(&text[mid..], text.len() - mid));
+                        assert_eq!(
+                            result.is_ok(),
+                            expected,
+                            "{prefix} {len} at {offset}, split {n}"
+                        );
+                    }
                 }
             }
         }
