@@ -303,8 +303,24 @@ fn human_feedback_is_bound_to_the_exact_revision() {
     assert_eq!(r.receipt()["review"]["time_source"], "reported");
     let path = repo.state.join(format!("{}.review", task.task()));
     let saved = fs::read(&path).unwrap();
+    // The file may contain all the correct bytes while its writer is
+    // still waiting for the final sync. A concurrent reader must stop.
+    let live = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .unwrap();
+    live.try_lock().unwrap();
+    let busy = repo.run(&["review", task.task()], &[]);
+    busy.expect("unresolved", 6);
+    assert!(!busy.text.contains("review_ms"));
+    drop(live);
     record(task.revision()).expect("stale", 5);
     assert_eq!(fs::read(&path).unwrap(), saved);
+    fs::write(&path, &saved[..saved.len() - 1]).unwrap();
+    let torn = repo.run(&["review", task.task()], &[]);
+    torn.expect("unresolved", 6);
+    assert!(!torn.text.contains("review_ms"));
     // Legacy notes lack a clock source. Never attribute them to chat.
     let mut legacy: Value = serde_json::from_slice(&saved).unwrap();
     legacy.as_object_mut().unwrap().remove("time_source");

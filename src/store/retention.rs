@@ -31,7 +31,7 @@ fn validate(task: &str) -> Result<()> {
         Ok(())
     }
 }
-fn exists(dir: &Dir, name: &str) -> Result<bool> {
+pub(super) fn exists(dir: &Dir, name: &str) -> Result<bool> {
     match dir.symlink_metadata(name) {
         Ok(_) => Ok(true),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
