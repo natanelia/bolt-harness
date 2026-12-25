@@ -1,0 +1,250 @@
+{
+  "tla-ts": {
+    "models": {
+      "RetryOrder": {
+        "config": "499402aac64debc9071a5a14daf4cb5a3f24843605e5e22e3aa229fd0b8950bf",
+        "counterexamples": {
+          "accept_failure": {
+            "steps": 5,
+            "violated": "Accepted"
+          },
+          "disabled": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "free_launch": {
+            "steps": 2,
+            "violated": "Capacity"
+          },
+          "keep_going": {
+            "steps": 3,
+            "violated": "Stop"
+          },
+          "misbound": {
+            "steps": 3,
+            "violated": "Uncertain"
+          },
+          "missing": {
+            "steps": 3,
+            "violated": "Uncertain"
+          },
+          "normalize_prefix": {
+            "steps": 3,
+            "violated": "Canonical"
+          },
+          "other_task": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "permuted_result": {
+            "steps": 5,
+            "violated": "Canonical"
+          },
+          "primary_hint": {
+            "steps": 3,
+            "violated": "NewHint"
+          },
+          "repeat": {
+            "steps": 4,
+            "violated": "Prefix"
+          },
+          "revoked": {
+            "steps": 3,
+            "violated": "Uncertain"
+          },
+          "short_green": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "stale": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "sticky_hint": {
+            "steps": 3,
+            "violated": "NewHint"
+          },
+          "underfunded": {
+            "steps": 2,
+            "violated": "Capacity"
+          },
+          "wrong_order": {
+            "steps": 2,
+            "violated": "Ordered"
+          }
+        },
+        "depth": 5,
+        "generated": 187,
+        "model": "cb3f0bd37b8ad277e69091fe4bb06576c904246e9d2d0c11e7b88d682dd8afff",
+        "states": 103,
+        "witnesses": {
+          "Complete": {
+            "steps": 5,
+            "violated": "UnreachableComplete"
+          },
+          "Declined": {
+            "steps": 2,
+            "violated": "UnreachableDeclined"
+          },
+          "DifferentHint": {
+            "steps": 5,
+            "violated": "UnreachableDifferentHint"
+          },
+          "Incomplete": {
+            "steps": 5,
+            "violated": "UnreachableIncomplete"
+          },
+          "Mismatch": {
+            "steps": 4,
+            "violated": "UnreachableMismatch"
+          },
+          "MovedFailure": {
+            "steps": 4,
+            "violated": "UnreachableMovedFailure"
+          },
+          "Off": {
+            "steps": 3,
+            "violated": "UnreachableOff"
+          },
+          "OtherTask": {
+            "steps": 5,
+            "violated": "UnreachableOtherTask"
+          },
+          "Repeat": {
+            "steps": 3,
+            "violated": "UnreachableRepeat"
+          },
+          "Revoked": {
+            "steps": 3,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "RetryOrder": {
+        "config": "499402aac64debc9071a5a14daf4cb5a3f24843605e5e22e3aa229fd0b8950bf",
+        "counterexamples": {
+          "accept_failure": {
+            "steps": 5,
+            "violated": "Accepted"
+          },
+          "disabled": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "free_launch": {
+            "steps": 2,
+            "violated": "Capacity"
+          },
+          "keep_going": {
+            "steps": 3,
+            "violated": "Stop"
+          },
+          "misbound": {
+            "steps": 3,
+            "violated": "Uncertain"
+          },
+          "missing": {
+            "steps": 3,
+            "violated": "Uncertain"
+          },
+          "normalize_prefix": {
+            "steps": 3,
+            "violated": "Canonical"
+          },
+          "other_task": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "permuted_result": {
+            "steps": 5,
+            "violated": "Canonical"
+          },
+          "primary_hint": {
+            "steps": 3,
+            "violated": "NewHint"
+          },
+          "repeat": {
+            "steps": 4,
+            "violated": "Prefix"
+          },
+          "revoked": {
+            "steps": 3,
+            "violated": "Uncertain"
+          },
+          "short_green": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "stale": {
+            "steps": 2,
+            "violated": "Ordered"
+          },
+          "sticky_hint": {
+            "steps": 3,
+            "violated": "NewHint"
+          },
+          "underfunded": {
+            "steps": 2,
+            "violated": "Capacity"
+          },
+          "wrong_order": {
+            "steps": 2,
+            "violated": "Ordered"
+          }
+        },
+        "depth": 5,
+        "generated": 187,
+        "model": "cb3f0bd37b8ad277e69091fe4bb06576c904246e9d2d0c11e7b88d682dd8afff",
+        "states": 103,
+        "witnesses": {
+          "Complete": {
+            "steps": 5,
+            "violated": "UnreachableComplete"
+          },
+          "Declined": {
+            "steps": 2,
+            "violated": "UnreachableDeclined"
+          },
+          "DifferentHint": {
+            "steps": 5,
+            "violated": "UnreachableDifferentHint"
+          },
+          "Incomplete": {
+            "steps": 5,
+            "violated": "UnreachableIncomplete"
+          },
+          "Mismatch": {
+            "steps": 4,
+            "violated": "UnreachableMismatch"
+          },
+          "MovedFailure": {
+            "steps": 4,
+            "violated": "UnreachableMovedFailure"
+          },
+          "Off": {
+            "steps": 3,
+            "violated": "UnreachableOff"
+          },
+          "OtherTask": {
+            "steps": 5,
+            "violated": "UnreachableOtherTask"
+          },
+          "Repeat": {
+            "steps": 3,
+            "violated": "UnreachableRepeat"
+          },
+          "Revoked": {
+            "steps": 3,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

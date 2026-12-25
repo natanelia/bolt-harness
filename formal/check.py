@@ -32,6 +32,7 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
             "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10),
             "ReviewNote": (352, 190, 7),
+            "RetryOrder": (187, 103, 5),
             "SearchPick": (197, 105, 4),
             "PickGroup": (327, 179, 5),
             "SelectFile": (247, 133, 5), "WitnessChoice": (124, 68, 6)}
@@ -39,6 +40,25 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "RetryOrder": {
+        "stale": ('[] OTHER -> 0', '[] OTHER -> 3', "Ordered"),
+        "disabled": ('prior = "three"', r'prior \in {"three","disabled"}', "Ordered"),
+        "other_task": ('prior = "two"', r'prior \in {"two","otherTask"}', "Ordered"),
+        "wrong_order": ('n = 3 -> <<3,1,2>>', 'n = 3 -> <<3,2,1>>', "Ordered"),
+        "underfunded": ('available >= Len(Full)', 'available > 0', "Capacity"),
+        "free_launch": ('IF enough THEN Len(Full)', 'IF enough THEN 1', "Capacity"),
+        "repeat": ('t.order[Len(t.seen)+1]', 't.order[1]', "Prefix"),
+        "short_green": ('full == Len(next) = Len(Full)', 'full == Len(next) = 1', "Complete"),
+        "missing": (r'valid == event \in {"pass","failure"}',r'valid == event \in {"pass","failure","missing"}',"Uncertain"),
+        "misbound": (r'valid == event \in {"pass","failure"}',r'valid == event \in {"pass","failure","wrongFile"}',"Uncertain"),
+        "revoked": (r'valid == event \in {"pass","failure"}',r'valid == event \in {"pass","failure","revoked"}',"Uncertain"),
+        "accept_failure": (r'valid /\ ~failed /\ full',r'valid /\ full',"Accepted"),
+        "keep_going": (r'final == ~valid \/ failed \/ full',r'final == ~valid \/ full',"Stop"),
+        "normalize_prefix": ('IF full THEN Full ELSE next', 'Full', "Canonical"),
+        "permuted_result": ('IF full THEN Full ELSE next','next',"Canonical"),
+        "primary_hint": (r'failed /\ member > 1','failed',"NewHint"),
+        "sticky_hint": ('THEN member ELSE 0','THEN member ELSE t.order[1]',"NewHint"),
+    },
     "SearchPick": {
         "omission": (r'eligible == outcome \in {"two","same"}',r'eligible == outcome \in {"two","same","miss"}',"Complete"),
         "truncate": (r'eligible == outcome \in {"two","same"}',r'eligible == outcome \in {"two","same","truncated"}',"Complete"),
@@ -510,6 +530,18 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "RetryOrder": {
+        "Repeat": r't.seen = <<3>> /\ t.hint = 3',
+        "MovedFailure": r't.seen = <<3,1>> /\ t.result = "rejected" /\ t.hint = 0',
+        "DifferentHint": r't.seen = <<3,1,2>> /\ t.hint = 2',
+        "Complete": r't.seen = <<3,1,2>> /\ t.approved /\ t.reported = Full',
+        "Incomplete": r't.seen = <<2,1>> /\ t.last = "missing" /\ t.result = "unknown"',
+        "Declined": r't.pc = "done" /\ t.left = 2 /\ t.seen = <<>>',
+        "OtherTask": r't.approved /\ t.source = "otherTask" /\ t.seen = Full',
+        "Off": r't.source = "disabled" /\ t.seen = <<1>> /\ t.result = "rejected"',
+        "Mismatch": r't.seen = <<2>> /\ t.last = "wrongFile" /\ t.result = "unknown"',
+        "Revoked": r't.seen = <<>> /\ t.last = "revoked" /\ t.result = "unknown"',
+    },
     "SearchPick": {
         "Ordered": r's.focus = <<"B","A">>',
         "Repeated": r's.result = "same" /\ s.focus = <<"B">>',
