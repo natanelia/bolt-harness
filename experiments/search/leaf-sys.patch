@@ -1,0 +1,265 @@
+diff --git a/build.rs b/build.rs
+index 1803c3b..1e374f3 100644
+--- a/build.rs
++++ b/build.rs
+@@ -66,6 +66,7 @@ const INPUTS: &[&str] = &[
+     "src/source/glob.rs",
+     "src/source/listing.rs",
+     "src/source/scan.rs",
++    "src/source/scan/leaf.rs",
+     "src/source/scan/lines.rs",
+     "src/source/scan/matches.rs",
+     "src/source/scan/paths.rs",
+diff --git a/src/source/scan.rs b/src/source/scan.rs
+index 2d36225..0fc0e89 100644
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -1,6 +1,7 @@
+ //! Bounded local investigation. No index, model, journal or project code.
+ //! Each selected file is screened while being searched. A second, independent
+ //! walk reopens every input and compares content and membership before release.
++mod leaf;
+ mod lines;
+ mod matches;
+ use matches::Input;
+@@ -450,18 +451,18 @@ impl Scan<'_> {
+             self.bytes += meta.len();
+             return Ok(());
+         }
+-        let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
+-        if self.buffer.is_empty() {
+-            self.buffer = vec![0; PAGE].into_boxed_slice();
+-        }
+-        self.mark(b'f', path, &meta);
+-        self.bytes += meta.len();
+-        if self.bytes > MAX_TOTAL {
+-            return Err(Problem::exhausted("Read-only selection exceeds 4 GiB."));
+-        }
+-        self.files += 1;
+-        self.tree.update(meta.len().to_le_bytes());
+-        checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
++        leaf::read(dir, name, |file, meta| {
++            if self.buffer.is_empty() {
++                self.buffer = vec![0; PAGE].into_boxed_slice();
++            }
++            self.mark(b'f', path, meta);
++            self.bytes += meta.len();
++            if self.bytes > MAX_TOTAL {
++                return Err(Problem::exhausted("Read-only selection exceeds 4 GiB."));
++            }
++            self.files += 1;
++            self.tree.update(meta.len().to_le_bytes());
++            let len = meta.len() as usize;
+             let mut offset = 0;
+             let mut retained = 0;
+             let mut line = 1;
+diff --git a/src/source/scan/leaf.rs b/src/source/scan/leaf.rs
+new file mode 100644
+index 0000000..7fbfc08
+--- /dev/null
++++ b/src/source/scan/leaf.rs
+@@ -0,0 +1,204 @@
++//! Measure directory-relative Linux file reads using only the required stat
++//! fields. Input is one validated component under a held directory.
++use super::*;
++use cap_std::fs::File;
++
++pub(super) fn portable<T>(
++    dir: &Dir,
++    name: &str,
++    consume: impl FnOnce(&mut File, &Metadata) -> Result<T>,
++) -> Result<T> {
++    let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
++    checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, _| {
++        consume(file, &meta)
++    })
++}
++
++#[cfg(not(all(target_os = "linux", target_pointer_width = "64")))]
++pub(super) use portable as read;
++
++#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
++mod linux {
++    use super::*;
++    use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, Stat, fstat, openat2, statat};
++
++    fn same(meta: &Metadata, state: &Stat) -> bool {
++        use cap_std::fs::MetadataExt as Unix;
++        // The opened handle has already passed regular_leaf, including nlink.
++        state.st_mode == Unix::mode(meta)
++            && state.st_dev == Unix::dev(meta)
++            && state.st_ino == Unix::ino(meta)
++            && state.st_nlink == 1
++            && state.st_size == meta.len() as i64
++            && state.st_mtime == Unix::mtime(meta)
++            && state.st_mtime_nsec as i64 == Unix::mtime_nsec(meta)
++            && state.st_ctime == Unix::ctime(meta)
++            && state.st_ctime_nsec as i64 == Unix::ctime_nsec(meta)
++    }
++
++    fn named(dir: &Dir, name: &str) -> Result<Stat> {
++        statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)
++            .map_err(|e| Problem::io("Cannot inspect the selected file", e.into()))
++    }
++
++    pub(in super::super) fn read<T>(
++        dir: &Dir,
++        name: &str,
++        consume: impl FnOnce(&mut File, &Metadata) -> Result<T>,
++    ) -> Result<T> {
++        if !component_ok(name) {
++            return Err(Problem::blocked("Unsupported file name or path alias."));
++        }
++        let entry = named(dir, name)?;
++        if FileType::from_raw_mode(entry.st_mode) != FileType::RegularFile {
++            return Err(Problem::blocked(
++                "Only regular, non-link files can be read.",
++            ));
++        }
++        if entry.st_size < 0 || entry.st_size > MAX_FILE as i64 {
++            return Err(Problem::exhausted(
++                "The selected file exceeds its byte limit.",
++            ));
++        }
++        let fd = match openat2(
++            dir,
++            name,
++            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY,
++            Mode::empty(),
++            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
++        ) {
++            Ok(fd) => fd,
++            Err(rustix::io::Errno::NOSYS) => return portable(dir, name, consume),
++            Err(e) => {
++                return Err(Problem::io(
++                    "Cannot open the selected file safely",
++                    e.into(),
++                ));
++            }
++        };
++        let mut file = File::from_std(std::fs::File::from(fd));
++        let meta = file
++            .metadata()
++            .map_err(|e| Problem::io("Cannot identify the selected file", e))?;
++        if !regular_leaf(&meta, MAX_FILE) {
++            return Err(Problem::blocked(
++                "Special modes, hard links, oversized files and non-regular files are excluded.",
++            ));
++        }
++        if !same(&meta, &entry) {
++            return Err(Problem::stale("The file changed during opening."));
++        }
++        let value = consume(&mut file, &meta)?;
++        if file
++            .read(&mut [0])
++            .map_err(|e| Problem::io("Cannot confirm end of file", e))?
++            != 0
++            || !same(
++                &meta,
++                &fstat(&file)
++                    .map_err(|e| Problem::io("Cannot identify the open file", e.into()))?,
++            )
++            || !same(&meta, &named(dir, name)?)
++        {
++            return Err(Problem::stale("The selected file changed while reading."));
++        }
++        Ok(value)
++    }
++}
++
++#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
++pub(super) use linux::read;
++
++#[cfg(all(test, target_os = "linux", target_pointer_width = "64"))]
++mod tests {
++    use super::*;
++    use std::os::unix::fs::{PermissionsExt, symlink};
++
++    #[test]
++    fn checked_file_matches_portable_bytes_and_object_or_rejects_before_use() {
++        let repo = tempfile::tempdir().unwrap();
++        let p = repo.path();
++        let dir = root(p).unwrap().1;
++        let path = p.join("Read here.ts");
++        let consume = |file: &mut File, meta: &Metadata| {
++            Ok((
++                identity(meta),
++                mode(meta),
++                read_bytes(file, meta.len() as usize).unwrap(),
++            ))
++        };
++        for size in [0, 1, PAGE - 1, PAGE, PAGE + 1, 2 * PAGE] {
++            fs::write(&path, vec![b'x'; size]).unwrap();
++            assert_eq!(
++                portable(&dir, "Read here.ts", consume).unwrap(),
++                read(&dir, "Read here.ts", consume).unwrap()
++            );
++        }
++        fs::create_dir(p.join("sub")).unwrap();
++        symlink(&path, p.join("alias.ts")).unwrap();
++        fs::hard_link(&path, p.join("extra.ts")).unwrap();
++        for name in [
++            "alias.ts",
++            "Read here.ts",
++            "extra.ts",
++            "sub",
++            "../outside",
++            "sub/../Read here.ts",
++        ] {
++            assert!(
++                read(&dir, name, |_, _| -> Result<()> {
++                    panic!("unexpected read of {name}")
++                })
++                .is_err()
++            );
++        }
++        fs::remove_file(p.join("extra.ts")).unwrap();
++        fs::set_permissions(&path, fs::Permissions::from_mode(0o1600)).unwrap();
++        assert!(
++            read(&dir, "Read here.ts", |_, _| -> Result<()> {
++                panic!("unsupported mode")
++            })
++            .is_err()
++        );
++    }
++
++    #[test]
++    fn unexplained_tail_name_mode_and_file_changes_stop_the_read() {
++        for change in ["short", "new", "chmod", "overwrite", "append", "link"] {
++            let repo = tempfile::tempdir().unwrap();
++            let p = repo.path();
++            let path = p.join("read.py");
++            let extra = p.join("new.py");
++            let dir = root(p).unwrap().1;
++            fs::write(&path, "original").unwrap();
++            let mut entered = false;
++            let result = read(&dir, "read.py", |file, meta| {
++                entered = true;
++                let bytes =
++                    read_bytes(file, meta.len() as usize - usize::from(change == "short")).unwrap();
++                match change {
++                    "short" => {}
++                    "new" => {
++                        fs::write(&extra, "original").unwrap();
++                        fs::rename(&extra, &path).unwrap();
++                    }
++                    "chmod" => {
++                        fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap()
++                    }
++                    "overwrite" => {
++                        fs::write(&path, "replaced").unwrap();
++                        fs::File::open(&path)
++                            .unwrap()
++                            .set_modified(std::time::UNIX_EPOCH)
++                            .unwrap();
++                    }
++                    "append" => fs::write(&path, "original!").unwrap(),
++                    "link" => fs::hard_link(&path, &extra).unwrap(),
++                    _ => unreachable!(),
++                }
++                Ok(bytes)
++            });
++            assert!(entered && result.is_err(), "{change}");
++        }
++    }
++}
