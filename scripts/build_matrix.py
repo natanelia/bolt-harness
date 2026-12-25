@@ -19,21 +19,45 @@ import tempfile
 from package import TARGETS, check_binary_source, command, inspect_native, require, source_fingerprint
 
 
-def capture(revision, out):
-    source = out/"src"
-    source.mkdir(mode=0o700)
-    listing = command("git", "ls-tree", "-r", revision, "--", "Cargo.toml", "Cargo.lock", "build.rs", "src", "guest", "examples", "tests/fixtures/lanes")
+def extract_objects(source, listing, writer, reader):
+    """Read raw, length-framed Git objects. Keep byte boundaries and executable bits."""
     for line in listing.splitlines():
         item, name = line.split("\t")
         mode, kind, oid = item.split()
-        require(kind == "blob" and mode in ("100644", "100755") and re.fullmatch(r"[-a-zA-Z0-9_./]+", name)
-                and not name.startswith("/") and ".." not in Path(name).parts, "Unexpected build input")
+        require(kind == "blob" and mode in ("100644", "100755")
+                and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", oid)
+                and re.fullmatch(r"[-a-zA-Z0-9_./]+", name)
+                and all(part not in ("", ".", "..") for part in name.split("/")), "Unexpected build input")
+        # Send only one object ID at a time so neither pipe can fill while
+        # the reader is waiting to write another request.
+        writer.write(oid.encode("ascii")+b"\n")
+        writer.flush()
+        header = reader.readline(96)
+        match = re.fullmatch(rb"([0-9a-f]+) blob ([0-9]{1,20})\n", header)
+        require(match and match[1].decode("ascii") == oid, "Git returned an unexpected object")
+        remaining = int(match[2])
         path = source/name
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with path.open("xb") as dst:
-            subprocess.run(["git", "cat-file", "blob", oid], cwd=Path(__file__).resolve().parents[1],
-                           stdout=dst, check=True)
+            while remaining:
+                chunk = reader.read(min(remaining, 128*1024))
+                require(chunk and dst.write(chunk) == len(chunk), "Incomplete Git object")
+                remaining -= len(chunk)
+        require(reader.read(1) == b"\n", "Incorrect Git object boundary")
         path.chmod(0o500 if mode == "100755" else 0o400)
+
+
+def capture(revision, out):
+    source = out/"src"
+    source.mkdir(mode=0o700)
+    listing = command("git", "ls-tree", "-r", revision, "--", "Cargo.toml", "Cargo.lock", "build.rs", "src",
+                      "guest", "examples", "tests/fixtures/lanes")
+    require(listing, "Missing build inputs")
+    with subprocess.Popen(["git", "cat-file", "--batch"], cwd=Path(__file__).resolve().parents[1],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        extract_objects(source, listing, proc.stdin, proc.stdout)
+        proc.stdin.close()
+        require(proc.stdout.read(1) == b"" and proc.wait() == 0, "Unexpected end of Git stream")
     return source
 
 
