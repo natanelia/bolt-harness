@@ -174,3 +174,25 @@ python3 scripts/bench_journal.py ./bh --control ./bh-40e256e --cpu 2 --cycles 10
 ```
 
 The fixture compiles a small C++23 launcher with `g++`. The launcher times from fork to wait and reads the child's Linux `wait4` counters. Forking from the same small image avoids carrying a large Python driver's pre-exec high-water mark into these samples. The launcher is only used for benchmarking. Bolt has no runtime dependency on it.
+
+## Interactive prompt on a long draft
+
+On 25 December 2026 the Linux x86-64 checkpoint builds at `239078c` and `a4f0f92` handled the same 3,305-byte, 61-line draft. [bench_editor.py](../scripts/bench_editor.py) sent one key at a time through each open 90 × 24 pseudoterminal, measured from write through the last expected output byte, and reconstructed all six visible rows and the cursor after every key. After one warm-up pair, each of 300 pairs used randomized arm order. All keys left the two displays in agreement.
+
+| Key | Earlier bytes | Updated bytes | Earlier p50 / p95, ms | Updated p50 / p95, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Append | 353 | 1 | 0.412 / 2.228 | 0.082 / 1.350 |
+| Left | 353 | 3 | 0.476 / 2.515 | 0.068 / 1.268 |
+| Right | 353 | 3 | 0.397 / 2.083 | 0.066 / 0.878 |
+| Erase | 352 | 6 | 0.439 / 2.365 | 0.067 / 0.561 |
+
+[Raw pairs](../evidence/development/editor-delta.jsonl) include binary and driver hashes, machine pressure, all key latencies and byte counts. Total output was 423,300 and 3,900 bytes. The editor keeps six rows, uses the ordinary layout for wrapping, pasted text and complex cursor movement, and emits only the required terminal instructions on simple edits. A Rust test compares both paths across 16,384 mixed edits.
+
+A [second run](../evidence/development/editor-move.jsonl) compared the intermediate `59ec5fd` to `a4f0f92`. Incremental rendering alone took 30 bytes per sequence. Avoiding layout for simple movements and erasure reduced this to 13. Even the common append path varied across arms and runs. Scheduling, CPU placement and the PTY reader contribute to timing. The byte count is more repeatable than the speed ratio.
+
+[100 fresh processes](../evidence/development/editor-start.json) of `a4f0f92` with warm files reached the first prompt marker in 1.736 / 3.697 ms and echoed the first character in 0.358 / 2.652 ms (p50 / p95). These checks used [check_chat.py](../scripts/check_chat.py) on an idle terminal. Both experiments ran on a shared Xeon Platinum 8573C with a four-core cgroup quota. They exclude remote transport, physical display latency, model work and output floods.
+
+```sh
+python3 scripts/bench_editor.py ./updated/bh --control ./previous/bh --cycles 300 --out editor.jsonl
+python3 scripts/check_chat.py ./updated/bh --samples 100 --out startup.json
+```
