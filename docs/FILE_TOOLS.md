@@ -45,6 +45,25 @@ A continuation consumes that cursor. Bolt checks the current grant, reopens and 
 
 The [paired terminal measurements](../evidence/development/terminal-pages.md) cover all three pages, read volume and memory. Standalone commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
 
+## Pick one file for the agent
+
+Start locally, then narrow the selection before giving the agent a task. The directory can exceed the agent's input limit.
+
+```text
+/context src
+/glob *.ts
+/find checkoutPrice
+/pick src/cart.ts:47-64
+/show
+/ask What happens to shipping when the coupon expires?
+```
+
+`/pick` takes one project-relative path and an optional line or inclusive range. With no range it previews the opening excerpt. It keeps the selected file and drops the tree and glob grants. The agent starts with the excerpt and may request other lines **in the same approved file**. Other inputs you explicitly add later and configured checks still apply. Use `/show` and `/checks` to review them. Selection itself sends nothing.
+
+Start with `/scope` to preserve permission for private edits in that directory. A narrowed read-only grant stays read-only. Tests and protected files stay read-only in either case. Picking requires one live tree. Use `/base` to leave a private branch first. A pending different focus, follow-up or tree pin can block narrowing. An error leaves the old selection in place.
+
+The selected file must fit the agent's 128 KiB per-file allowance. The full file and its identity are checked again on the next task, including changes outside the displayed lines. A pick captures a fresh view of this file. It makes no claim that other files have stayed the same since a previous search. A question about all callers still needs the full relevant tree. Use `/clear` to release the selection, pins made in chat and configured checks.
+
 ## Ask several local questions together
 
 When the terms are independent, submit up to four distinct literals in one interactive command. For example, after selecting a project tree with `/context .`, enter the following.

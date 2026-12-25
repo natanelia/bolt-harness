@@ -38,6 +38,10 @@ Use `/delete PATH` for [private removal of one named file](docs/CONTRACTS.md#pri
 
 Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End, Ctrl+W and Ctrl+U to edit. Failed requests stay editable. If Bolt needs a selection before starting, set it and use `/edit` to recover the goal. The last submitted goal stays in memory until `/forget` or exit. Ctrl+C or `/stop` cancels active work. `/review` shows the latest task and `/why` shows its trace. Use `/exit` or Ctrl+D to leave. `bh chat --print` uses plain, line-oriented input and output. Use `/edit` to append to the previous request. For automation, use `bh run --json`.
 
+For a large tree, try `/context src` and `/find-all ["shippingRate","applyVoucher"]`. Use [`/pick src/cart.ts:47-64`](docs/FILE_TOOLS.md#pick-one-file-for-the-agent) to preview those lines, replace the tree selection with one file and require its full revision on the next task. `/show` displays the resulting permissions.
+
+After reviewing a verified patch, [`/export DIR`](docs/SESSIONS.md#export-a-reviewed-patch-in-chat) confirms a new directory outside the project. The inert package includes the inverse patch.
+
 ### Reopen a session
 
 Use `bh chat --session new` to keep a [private list of task references](docs/SESSIONS.md). Reopen it from the same project with `bh chat --session ID`. Use `/session` for recent turns and `/review` for the last task. Files, checks, prior prompts and model context are never selected from the checkpoint. A damaged or unresolved last task blocks the next turn. The latest task stays on recovery hold until another turn or explicit checkpoint removal.

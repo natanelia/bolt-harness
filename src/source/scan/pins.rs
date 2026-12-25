@@ -12,6 +12,28 @@ pub struct Pin {
     pub revision: String,
 }
 
+impl Pin {
+    /// Derive a normal single-file scan identity from the same immutable
+    /// bytes used to render the opening view. The caller guards the scope
+    /// again before revealing the result or committing its selection.
+    pub(crate) fn file(
+        path: &str,
+        scope: &Scope,
+        original: &Original,
+        clock: &Clock,
+    ) -> Result<Self> {
+        let mut scan = scanner(clock, &[], None)?;
+        scan.sealed = Some((scope, original));
+        scan.verify = true;
+        let revision = scan.pass(&scope.root, path, false)?;
+        Ok(Self {
+            path: path.to_owned(),
+            directory: false,
+            revision,
+        })
+    }
+}
+
 #[derive(Args, Clone, Default)]
 pub struct Pins {
     /// Require the full revision from a previous bh read or single-file search.

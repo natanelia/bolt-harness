@@ -934,12 +934,7 @@ impl Lookup {
             Err(issue) => return Some(Err(issue)),
         };
         if folder {
-            let relative = if *path == "." {
-                arg
-            } else {
-                arg.strip_prefix(path)?.strip_prefix('/')?
-            };
-            if relative.split('/').any(selection::omitted) || !selection::code(relative) {
+            if !selection::member(path, arg) {
                 return None;
             }
             if !filters.includes(arg) {

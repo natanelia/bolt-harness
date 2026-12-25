@@ -127,6 +127,33 @@ impl Approval {
         paths.push(path.to_owned());
         Ok(())
     }
+    /// A local lookup may replace a single tree with one of its members.
+    /// Do this before capture so even a large tree need not enter the task.
+    pub(crate) fn narrow(&self, path: &str, is_check: bool) -> Result<Self> {
+        let grants = self.summary();
+        let [(kind @ ("read tree" | "edit tree"), root)] = grants.as_slice() else {
+            return Err(Problem::blocked(
+                "Use /pick with one /context or /scope directory.",
+            ));
+        };
+        valid_path(path)?;
+        safe_text(path)?;
+        if !member(root, path) {
+            return Err(Problem::blocked(
+                "Choose a code file inside the selected directory.",
+            ));
+        }
+        if !Globs::new(&self.globs)?.includes(path) {
+            return Err(Problem::blocked(
+                "That path is outside the filtered selection.",
+            ));
+        }
+        let edit = *kind == "edit tree" && !protected(path) && !is_check;
+        let mut selected = Self::default();
+        selected.add(if edit { "file" } else { "read" }, path)?;
+        Ok(selected)
+    }
+
     pub fn pin_test(&mut self, path: &str) -> Result<()> {
         if self
             .files
@@ -180,6 +207,19 @@ struct Walk {
     paths: BTreeMap<String, bool>,
     dirs: BTreeMap<String, String>,
     directory_bytes: usize,
+}
+
+/// Apply the directory selector to a directly named member. The
+/// subsequent checked open still validates its type and every ancestor.
+pub(super) fn member(root: &str, path: &str) -> bool {
+    let Some(relative) = (if root == "." {
+        Some(path)
+    } else {
+        path.strip_prefix(root).and_then(|p| p.strip_prefix('/'))
+    }) else {
+        return false;
+    };
+    !relative.split('/').any(omitted) && code(relative)
 }
 
 pub(super) fn omitted(name: &str) -> bool {
@@ -662,6 +702,45 @@ pub(super) fn absent(dir: &Dir, path: &str) -> Result<FileView> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_member_keeps_only_rights_the_tree_would_supply() {
+        for op in ["scope", "context"] {
+            let mut grant = Approval::default();
+            grant.add(op, "src").unwrap();
+            grant.add("glob", "*.ts").unwrap();
+            for invalid in [
+                "extra.ts",
+                "src2/a.ts",
+                "src/../a.ts",
+                "src/lib/data.json",
+                "src/lib/other.py",
+                "src/.build/x.ts",
+                "src/Vendor/a.ts",
+                "src/venv/a.ts",
+            ] {
+                assert!(grant.narrow(invalid, false).is_err(), "{invalid}");
+            }
+            for (path, check) in [
+                ("src/main.ts", false),
+                ("src/main.ts", true),
+                ("src/tests/a.ts", false),
+                ("src/main.test.ts", false),
+            ] {
+                let picked = grant.narrow(path, check).unwrap();
+                let mode = if op == "scope" && !check && path == "src/main.ts" {
+                    "edit"
+                } else {
+                    "read"
+                };
+                assert_eq!(picked.summary(), [(mode, path)]);
+                assert!(picked.globs.is_empty());
+                assert!(!picked.allows_deletion());
+            }
+            grant.add("read", "extra.ts").unwrap();
+            assert!(grant.narrow("src/main.ts", false).is_err());
+        }
+    }
 
     #[test]
     fn private_walk_reuses_scratch_across_siblings_and_observes_late_members() {

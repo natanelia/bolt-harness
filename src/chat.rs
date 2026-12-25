@@ -3,6 +3,7 @@
 mod checks;
 mod editor;
 mod export;
+mod pick;
 pub(crate) mod terminal;
 use crate::{
     Command, Setup, dispatch,
@@ -31,6 +32,7 @@ const GUIDE: &str =
     "  /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
+  /pick PATH[:N-M]  replace one tree with one pinned file and preview the opening lines
   /create PATH  allow one new private file       /focus PATH   opening excerpt
   /focus src/a.py:30-40,src/b.py:7              exact opening lines
   /focus-query TEXT    preselect a search for the next task (up to four, no text clears)
@@ -72,6 +74,7 @@ enum Action {
     Done,
     Command(Box<Command>),
     Lookup(Lookup),
+    Pick(String),
     Export(String, PathBuf),
 }
 fn split(line: &str) -> (&str, &str) {
@@ -230,6 +233,7 @@ impl Session {
                 | "view"
                 | "find"
                 | "find-all"
+                | "pick"
                 | "fix"
                 | "ask"
         ) {
@@ -388,6 +392,7 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
+            "pick" => return Ok(Action::Pick(arg.into())),
             "files" if arg.is_empty() => return Ok(Action::Lookup(Lookup::Files)),
             "find" | "find-all" => {
                 // Consume the previous observation on a malformed request too.
@@ -680,6 +685,7 @@ impl Session {
                         answer.status
                     })
             }
+            Action::Pick(spec) => self.pick(&spec, &clock, ui),
             Action::Export(task, path) => self.export_reviewed(&task, &path, &clock, ui),
             Action::Command(command) => dispatch(*command, self.state.as_deref(), ui, &clock),
             Action::Done => unreachable!(),
