@@ -35,3 +35,21 @@ python3 -EsB scripts/check_chat_export.py "$BH"
 ```
 
 These checks cover this build and host. They cannot establish behavior on every terminal, real account entitlement, hidden test quality or project-wide correctness.
+
+## Several exact ranges and one missing answer
+
+[The mixed selection run](pick-ranges.json) used Linux x86-64 build `a86e643` and the same local test approach. It exercised 76 interactive operations on 134 generated files containing 814,660 bytes. All three tasks had one request each. The recorded byte counts include the prompt instructions and context.
+
+| Task | Approved files | Whole bytes approved | Source excerpt bytes | Prompt bytes |
+|---|---:|---:|---:|---:|
+| Single citation | 1 | 56 | 22 | 3,026 |
+| Two private edits plus one read-only test | 3 | 179 | 105 | 4,544 |
+| Private edit with a developer answer | 1 | 56 | 22 | 3,770 |
+
+The mixed task opened four exact spans. The two edits used the first two handles together. The registered text contract checked five counts before and after. The peer saw the test as read-only. The output shown to the developer can include additional diff context from the approved files. The initial model input excluded those neighboring lines. Subsequent model requests could ask for them under the same file permissions.
+
+The test also selected eight files, kept requirements across a conflicting pick and rejected changes outside the chosen ranges even after restoring the timestamp. A separate repair needed the expected count for case 2. The fixture supplied that number through `/expect`. Changing the contract invalidated the answer before any model request. A fresh answer was consumed once and the stored receipt identified the example. Reopening the three receipts found the requested scan identities. The original directory contents and contract were unchanged.
+
+```sh
+python3 -EsB scripts/check_chat_pick.py "$BH" --witness --group --out selection.json
+```
