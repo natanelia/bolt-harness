@@ -95,7 +95,21 @@ def checked_runtime(runtime):
     return LocalModel
 
 
-def llama_backend(path, threads, batch_tokens=512):
+def operation_first(schema):
+    """Change only the emission order in llama.cpp's object grammar."""
+    fields = schema["properties"]
+    action = fields["action"]
+    variants = []
+    for branch in action["anyOf"]:
+        props = branch["properties"]
+        if "op" not in branch["required"]:
+            raise ValueError("Action must require op")
+        # Dict updates retain the insertion position of an existing key.
+        variants.append({**branch, "properties": {"op": props["op"], **props}})
+    return {**schema, "properties": {**fields, "action": {**action, "anyOf": variants}}}
+
+
+def llama_backend(path, threads, batch_tokens=512, *, op_first=False):
     from llama_cpp import Llama
 
     with path.open("rb") as file:
@@ -106,12 +120,15 @@ def llama_backend(path, threads, batch_tokens=512):
         n_gpu_layers=0, use_mmap=True, verbose=False)
 
     def decide(request, checkpoint=None):
+        schema = request["response_schema"]
+        if op_first:
+            schema = operation_first(schema)
         model.reset()
         model.checkpoint = checkpoint
         try:
             answer = model.create_chat_completion(
                 messages=[{"role": "user", "content": request["prompt"]}],
-                response_format={"type": "json_object", "schema": request["response_schema"]},
+                response_format={"type": "json_object", "schema": schema},
                 max_tokens=request["max_tokens"], temperature=0)
         finally:
             # Never consult another request's socket on the next inference.
@@ -193,6 +210,8 @@ def main():
     parser.add_argument("--batch-tokens", type=int, default=512,
                         help="Max prompt tokens per native evaluation (1–512, default 512). "
                              "Smaller batches check cancellation more often.")
+    parser.add_argument("--operation-first", action="store_true",
+                        help="Emit the operation name before its arguments in the local grammar.")
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--fixture", action="store_true")
     model.add_argument("--gguf", type=Path)
@@ -204,8 +223,8 @@ def main():
         parser.error("Invalid memory or CPU allowance")
     if not 1 <= args.batch_tokens <= 512:
         parser.error("Use a prompt batch size of 1–512 tokens.")
-    if args.fixture and args.batch_tokens != 512:
-        parser.error("Prompt batch controls require --gguf.")
+    if args.fixture and (args.batch_tokens != 512 or args.operation_first):
+        parser.error("Prompt batch and grammar controls require --gguf.")
     if sys.platform.startswith("linux"):
         cap = args.memory_mib * 1048576
         resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
@@ -216,7 +235,8 @@ def main():
         # runtime. Thread requests do not constitute an OS resource limit.
         os.environ["OPENBLAS_NUM_THREADS"] = "1"
         os.environ["OMP_NUM_THREADS"] = str(args.threads)
-        identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads, args.batch_tokens)
+        identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads,
+                                         args.batch_tokens, op_first=args.operation_first)
     served = bytes.fromhex(raw)
     del raw
     serve(args.directory, args.memory_mib, identity, decide, served)

@@ -78,6 +78,8 @@ def session(args, root, env, *, service=(PEER,)):
     memory = 128 if args.fixture else args.memory_mib
     commands = [args.python.absolute(), "-I", *service, root/"server", "--threads", str(args.threads),
                 "--memory-mib", str(memory), "--batch-tokens", str(args.batch_tokens), *model]
+    if getattr(args, "operation_first", False):
+        commands.append("--operation-first")
     start = now()
     # Never expose peer diagnostics in the report. Native errors can include
     # prompt text. The driver records only the peer's liveness and protocol.
@@ -185,6 +187,7 @@ def capture(args):
                            peer=sha(PEER), driver=sha(Path(__file__)), fixture=fixture_id(),
                            tasks=args.tasks, modes=args.modes, memory_mib=memory, threads=args.threads,
                            batch_tokens=None if args.fixture else args.batch_tokens,
+                           operation_first=args.operation_first,
                            started_ns=start, startup_us=launch_us, peer_kib=peer_memory(proc.pid),
                            environment=environment()))
             print(f"Local peer ready in {launch_us/1e6:.3f} s", flush=True)
@@ -236,6 +239,9 @@ def audit(path):
     with path.open() as f:
         h, *rows, end = map(json.loads, f)
     batch_size(h, "bolt.peer-trial")
+    require(("operation_first" not in h if h["schema"].endswith("/1")
+             else type(h.get("operation_first")) is bool and
+             (not h["operation_first"] or h["model"] != FIXTURE)), "Missing or invalid grammar mode")
     require(h["fixture"] == fixture_id() and h["startup_us"] > 0
             and end["finished_ns"] > h["started_ns"] and h["runtime"] and h["model"]
             and (h["model"] == FIXTURE) == (h["runtime"] == "fixture"), "Different peer or exercise")
@@ -321,6 +327,7 @@ def main():
     parser.add_argument("--modes", nargs="+", choices=MODES, default=list(MODES))
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--batch-tokens", type=int, default=512)
+    parser.add_argument("--operation-first", action="store_true")
     parser.add_argument("--memory-mib", type=int, default=4096)
     args = parser.parse_args()
     if args.audit:
@@ -333,6 +340,8 @@ def main():
             parser.error("Supply --binary, --out and the expected --sha256 for a GGUF")
         if len(set(args.tasks)) != len(args.tasks) or len(set(args.modes)) != len(args.modes):
             parser.error("Choose each task and mode once")
+        if args.fixture and args.operation_first:
+            parser.error("A grammar experiment requires a GGUF")
         if not 1 <= args.batch_tokens <= 512 or (args.fixture and args.batch_tokens != 512):
             parser.error("Use 1–512 batch tokens for a GGUF and the default for fixtures")
         if not 1 <= args.threads <= 16 or not 128 <= args.memory_mib <= 32768:

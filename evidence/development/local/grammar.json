@@ -1,0 +1,25 @@
+{
+  "schema": "bolt.peer-grammar/1",
+  "binary": "87d0d79e87b80a9459b775e0233eeced69c20b3cc74dffd57f80312dbd18eabe",
+  "backend": "0.3.19",
+  "variants": {
+    "ask": {
+      "branches": 6,
+      "moved": 5,
+      "original": "72206d1bed61d19b75dc930f0b463f369c0948ee3d61b436bdb353ecc9774d15",
+      "operation_first": "ac78ab470b0a6e5ac261e75ab21ab159390c9889d6ffc680c3256ce450ae7b26"
+    },
+    "fix": {
+      "branches": 8,
+      "moved": 7,
+      "original": "5a41e6d16149e6d42d2d27ca4b8804e348bab8a56ee20aea89b2cb1bc04c0bd6",
+      "operation_first": "9bb1b5e834b3ef9f16903ebe7a316b1ab72d1871928e3ffb83e6da925e7fabb9"
+    },
+    "deletion": {
+      "branches": 8,
+      "moved": 7,
+      "original": "5e6de296c026d5b23adf9cfa4e01dd1d6b9c5eb6e10f2a081362084a73450fb1",
+      "operation_first": "0d2adbd285f28c2941a6f00311cb64c3d7e145aeb800a9134c13bfd2e708be2b"
+    }
+  }
+}

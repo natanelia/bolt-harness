@@ -46,3 +46,7 @@ python3 -EsB scripts/check_local_stop.py --audit evidence/development/local/stop
 python3 -EsB scripts/check_local_stop.py --binary "$BH" --python "$PYTHON" \
   --gguf "$GGUF" --sha256 "$EXPECTED_SHA256" --count 3 --out stop.json
 ```
+
+## Changing the first field
+
+The [binding check](grammar.json) compares the exact generated grammar for questions, repairs and repairs that permit removal. In the stock format the name of the first field can commit the decoder to a particular tool. For instance, beginning with `answer` allows only `finish`. With `--operation-first` the decoder has to choose an operation before generating arguments. Nineteen of 22 branches needed a reorder. The remaining three already started with `op`. The [comparison](../../../scripts/check_peer_grammar.py) rejects any other changed rule. This comparison establishes the field order in version 0.3.19 of the binding. The controller still validates the complete action independently.

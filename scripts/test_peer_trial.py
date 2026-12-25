@@ -7,11 +7,25 @@ import unittest
 
 import bench_peer as lab
 import check_local_stop as stop
+from check_peer_grammar import verify as verify_grammar
 
 ROOT = lab.ROOT / "evidence/development/local"
 
 
 class TrialAudit(unittest.TestCase):
+    def test_grammar_audit_allows_only_one_field_moving_first(self):
+        grammar = 'action-0 ::= "{" space action-0-a-kv "," space action-0-op-kv "}" space'
+        expected = 'action-0 ::= "{" space action-0-op-kv "," space action-0-a-kv "}" space'
+        shape = dict(properties=dict(action=dict(anyOf=[{}])))
+        def check(after):
+            emitted = iter([grammar+"\nend", after])
+            return verify_grammar(shape, shape, lambda _: next(emitted))
+        self.assertEqual(check(expected+"\nend")["moved"], 1)
+        for bad in (expected, grammar+"\nend", expected+"\nnext",
+                    expected.replace("op-kv", "b-kv")+"\nend"):
+            with self.assertRaises(ValueError):
+                check(bad)
+
     def test_correctness_requires_the_answer_even_when_cited(self):
         _, rows = lab.audit(ROOT/"fixture.jsonl")
         self.assertEqual([lab.exact(r) for r in rows], [False, False, True, True])

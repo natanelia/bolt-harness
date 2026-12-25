@@ -1,5 +1,6 @@
 """Exercise the optional llama binding without installing it or opening a socket."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import sys
@@ -13,7 +14,7 @@ from check_local import peer
 
 
 class ModelPeer(unittest.TestCase):
-    def backend(self, threads, batch_tokens=512):
+    def backend(self, threads, batch_tokens=512, *, op_first=False):
         runtime = MagicMock()
 
         class Model:
@@ -31,7 +32,7 @@ class ModelPeer(unittest.TestCase):
             source = Path(tmp) / "fake.gguf"
             source.write_bytes(b"synthetic weights")
             with patch.dict(sys.modules, llama_cpp=types.SimpleNamespace(Llama=Model)):
-                digest, decide = peer.llama_backend(source, threads, batch_tokens)
+                digest, decide = peer.llama_backend(source, threads, batch_tokens, op_first=op_first)
             self.assertEqual(digest, hashlib.sha256(source.read_bytes()).hexdigest())
             runtime.assert_called_once_with(model_path=str(source), n_ctx=16384, n_threads=threads,
                                             n_batch=batch_tokens, n_ubatch=batch_tokens,
@@ -42,6 +43,29 @@ class ModelPeer(unittest.TestCase):
     def result(content, finish="stop"):
         return dict(usage=dict(prompt_tokens=87, completion_tokens=19),
                     choices=[dict(finish_reason=finish, message=dict(content=content))])
+
+    def test_operation_first_grammar_preserves_every_field_and_prompt(self):
+        variants = []
+        for name, extra in (("change", "edits"), ("finish", "answer"), ("inspect", "path"),
+                            ("run", "name"), ("discover", "name")):
+            props = {extra: {"type": "string"}, "op": {"type": "string", "enum": [name]}}
+            variants.append(dict(properties=props, required=list(props), additionalProperties=False))
+        schema = dict(properties=dict(action=dict(anyOf=variants)), required=["action"])
+        original = json.dumps(schema)
+        for opted_in in (False, True):
+            model, decide = self.backend(1, op_first=opted_in)
+            model.create_chat_completion.return_value = self.result('{"action":{"op":"run","name":"required"}}')
+            decide(dict(prompt="same exact input", response_schema=schema, max_tokens=4096))
+            args = model.create_chat_completion.call_args.kwargs
+            self.assertEqual(args["messages"][0]["content"], "same exact input")
+            generated = args["response_format"]["schema"]
+            self.assertEqual(schema, generated)
+            self.assertEqual(json.dumps(schema), original)
+            for variant in generated["properties"]["action"]["anyOf"]:
+                self.assertEqual(next(iter(variant["properties"])) == "op", opted_in)
+        variants[0]["required"].remove("op")
+        with self.assertRaises(ValueError):
+            peer.operation_first(schema)
 
     def test_checkpoint_cadence_preserves_prompt_tokens(self):
         for batch in (1, 16, 64, 512):
