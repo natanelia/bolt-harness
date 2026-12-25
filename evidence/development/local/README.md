@@ -90,3 +90,14 @@ python3 -EsB scripts/check_local_stop.py --audit evidence/development/local/fixt
 python3 -EsB scripts/check_local_stop.py --binary ./target/release/bh \
   --fixture --count 2 --after fix --out fixture-after.json
 ```
+
+In [three real CPU interruptions](stop-native.json), the controller returned after 7.41–16.65 ms. The peer stopped after **63.18–107.08 ms**, with an 83.08 ms median. All three cancellations were observed inside native evaluation, one successful reset was observed per request, and three new handshakes worked. There were no edits from those requests. The same process then made the exact TypeScript correction in one decision and 76.03 s, with 1,024 input tokens, 64 output tokens and all three text checks supported. Its approximate RSS high-water mark rose from 2,256,556 KiB at the end of the interrupts to 2,411,400 KiB after inference.
+
+The earlier 512-token experiment observed a 19.58 s median peer stop. Both exercises used the same controller, model, sample, thread count and memory cap. The later run also used operation-first grammar. They were acquired at different times with shared CPU capacity. The three signals arrived early in the first prompt batch. This is evidence for early CPU interruption and a working follow-up on one binding. It cannot establish a tail bound, a GPU guarantee, equal uninterrupted throughput or erasure of every copy of the input. The [TLA+ model](../../../formal/LocalReset.tla) checks the order of callback detachment, synchronization, memory clearing, reset and reconnect separately.
+
+```sh
+python3 -EsB scripts/check_local_stop.py --audit evidence/development/local/stop-native.json
+python3 -EsB scripts/check_local_stop.py --binary "$BH" --python "$PYTHON" \
+  --gguf "$GGUF" --sha256 "$EXPECTED_SHA256" --operation-first \
+  --interrupt-eval --count 3 --after fix --out new-stop-native.json
+```

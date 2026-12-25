@@ -1,0 +1,315 @@
+{
+  "schema": "bolt.peer-stop/3",
+  "after": {
+    "task": "fix",
+    "mode": "focus",
+    "id": "1260d5fedde5ebb109edd3e721296e47",
+    "status": "verified",
+    "exit": 0,
+    "provider": "local",
+    "model": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+    "elapsed_us": 76012667,
+    "first_eligible_us": 76008894,
+    "wall_us": 76025590,
+    "host_changes": false,
+    "unresolved": 0,
+    "usage": {
+      "api_key_calls": 0,
+      "billed_microusd": null,
+      "cached_input_tokens": null,
+      "chatgpt_requests": 0,
+      "checks": 2,
+      "codex_invocations": 0,
+      "decisions": 1,
+      "edits": 1,
+      "guest_attempts": 0,
+      "input_tokens": 1024,
+      "invalid_actions": 0,
+      "local_requests": 1,
+      "new_input_tokens": null,
+      "non_reasoning_output_tokens": null,
+      "output_tokens": 64,
+      "reasoning_tokens": null,
+      "repeated_reads": 0,
+      "reported_turns": 1
+    },
+    "checker": "837bd045ab22359b789ce271187bfbd80c5185fe970f93ce5c33578051491e38",
+    "base": "0abc9c816b0892c8dc5723cc7e424941fb04c81aec9dab6c4bf17cb0693c23d3",
+    "candidate": "13d3a7e628e5028274a4ea33e4e6d20ec5eb321439663ecef049cead29340b46",
+    "correct_answer": false,
+    "cited": false,
+    "exact_patch": true,
+    "empty_patch": false,
+    "checks_passed": 3,
+    "checks_total": 3,
+    "peer_kib": {
+      "VmHWM": 2411400,
+      "VmRSS": 2411400,
+      "VmSwap": 0
+    },
+    "controller": {
+      "aggregate_enforced": false,
+      "controller_pss_peak_sample_kib": 4732,
+      "controller_vmhwm_estimate_kib": 4740,
+      "emulator_address_limit_mib": 512,
+      "guest_limit_mib": 256,
+      "guest_worker_peak_rss_kib": null,
+      "host_available_start_mib": 10141,
+      "host_finish": {
+        "available_mib": 10004,
+        "cgroup_v2": {
+          "current_bytes": 6689755136,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 13746188288,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "host_start": {
+        "available_mib": 10141,
+        "cgroup_v2": {
+          "current_bytes": 6545309696,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 13746188288,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+      "qemu_peak_rss_kib": null,
+      "reserved_mib": 640,
+      "safety_margin_mib": 128,
+      "workload_cgroup_peak_kib": null
+    },
+    "spans": [
+      {
+        "seq": 1,
+        "op": "snapshot",
+        "outcome": "complete",
+        "us": 524,
+        "first_byte_us": null,
+        "bytes_in": 61,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 2,
+        "op": "plan",
+        "outcome": "complete",
+        "us": 172,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 3,
+        "op": "journal_open",
+        "outcome": "complete",
+        "us": 1605,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 4,
+        "op": "baseline",
+        "outcome": "complete",
+        "us": 82,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 5,
+        "op": "grade",
+        "outcome": "complete",
+        "us": 7,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 6,
+        "op": "record_check",
+        "outcome": "complete",
+        "us": 75,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 7,
+        "op": "focus",
+        "outcome": "complete",
+        "us": 7,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 180,
+        "tokens": null
+      },
+      {
+        "seq": 8,
+        "op": "context",
+        "outcome": "complete",
+        "us": 68,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 3869,
+        "tokens": null
+      },
+      {
+        "seq": 9,
+        "op": "authorize",
+        "outcome": "complete",
+        "us": 1515,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 10,
+        "op": "local",
+        "outcome": "complete",
+        "us": 75979290,
+        "first_byte_us": 75978727,
+        "bytes_in": 6728,
+        "bytes_out": 245,
+        "tokens": {
+          "cached_input": null,
+          "input": 1024,
+          "output": 64,
+          "reasoning": null
+        }
+      },
+      {
+        "seq": 11,
+        "op": "change",
+        "outcome": "complete",
+        "us": 274,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 139,
+        "tokens": null
+      },
+      {
+        "seq": 12,
+        "op": "seal",
+        "outcome": "complete",
+        "us": 1057,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 13,
+        "op": "candidate",
+        "outcome": "complete",
+        "us": 196,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 14,
+        "op": "grade",
+        "outcome": "complete",
+        "us": 9,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      },
+      {
+        "seq": 15,
+        "op": "record_check",
+        "outcome": "complete",
+        "us": 14,
+        "first_byte_us": null,
+        "bytes_in": 0,
+        "bytes_out": 0,
+        "tokens": null
+      }
+    ],
+    "historical_match": true,
+    "checkout_unchanged": true
+  },
+  "binary": "87d0d79e87b80a9459b775e0233eeced69c20b3cc74dffd57f80312dbd18eabe",
+  "model": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+  "fixture": false,
+  "count": 3,
+  "batch_tokens": 512,
+  "operation_first": true,
+  "interrupt_eval": true,
+  "source": "8d0127b3def6a70beb748fc31f4b9feb5ca9576f2e23fe76ba399d9cbe8d18cb",
+  "peer": "eb11f6d87ca5a951f8f3cc627cbb1e9cf23a20a84b9268436c1f898de387db43",
+  "driver": "cae4c0b2623317b79873b4c011720eed6050e383b4370188fab1b896197ae547",
+  "harness": "59b64c61e779da796f3176a6ee39686863f7e62706b64c247213ea8a556a9ad9",
+  "memory_mib": 4096,
+  "threads": 2,
+  "startup_us": 13988871,
+  "peer_kib": {
+    "VmHWM": 2256556,
+    "VmRSS": 2256556,
+    "VmSwap": 0
+  },
+  "samples": [
+    {
+      "controller_ns": 7411541,
+      "peer_ns": 107083396,
+      "signal_after_ns": 50470384,
+      "completed_checkpoints": 4,
+      "native_resets": 1,
+      "exit": 130,
+      "reconnected": true,
+      "edits": 0
+    },
+    {
+      "controller_ns": 7525241,
+      "peer_ns": 63181993,
+      "signal_after_ns": 50564824,
+      "completed_checkpoints": 6,
+      "native_resets": 1,
+      "exit": 130,
+      "reconnected": true,
+      "edits": 0
+    },
+    {
+      "controller_ns": 16645594,
+      "peer_ns": 83080553,
+      "signal_after_ns": 50334197,
+      "completed_checkpoints": 7,
+      "native_resets": 1,
+      "exit": 130,
+      "reconnected": true,
+      "edits": 0
+    }
+  ]
+}

@@ -142,6 +142,27 @@ class TrialAudit(unittest.TestCase):
         with self.assertRaises(ValueError):
             stop.audit(dict(fixture, schema="bolt.peer-stop/2", batch_tokens=32))
 
+    def test_real_cpu_abort_clears_every_interrupted_batch_before_the_repair(self):
+        result = json.loads((ROOT/"stop-native.json").read_bytes())
+        reference = json.loads((ROOT/"stop-512.json").read_bytes())
+        stop.audit(result)
+        self.assertTrue(result["interrupt_eval"] and result["operation_first"])
+        self.assertEqual(result["batch_tokens"], 512)
+        for key in ("binary", "model", "source", "memory_mib", "threads"):
+            self.assertEqual(result[key], reference[key])
+        self.assertEqual([s["native_resets"] for s in result["samples"]], [1, 1, 1])
+        after = result["after"]
+        self.assertEqual(after["task"], "fix")
+        self.assertTrue(lab.exact(after))
+        self.assertEqual(after["usage"]["local_requests"], 1)
+        with self.assertRaises(ValueError):
+            stop.audit(dict(result, interrupt_eval=False))
+        for resets in (True, 1.0, 2, -1):
+            trial = copy.deepcopy(result)
+            trial["samples"][1]["native_resets"] = resets
+            with self.subTest(resets=resets), self.assertRaises(ValueError):
+                stop.audit(trial)
+
     def test_respond_to_an_independent_task_after_cancellation(self):
         result = json.loads((ROOT/"fixture-after-fix.json").read_bytes())
         stop.audit(result)
