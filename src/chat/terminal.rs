@@ -147,49 +147,103 @@ mod native {
 }
 pub use native::*;
 
-pub fn watch(stop: &AtomicBool, done: &AtomicBool) {
-    // The active controller owns normal output. This path accepts only
-    // cancellation and cannot dispatch tools, queue tasks or approve changes.
-    while !done.load(Ordering::Acquire) && !stop.load(Ordering::Acquire) {
-        std::thread::park_timeout(std::time::Duration::from_millis(20));
-        if done.load(Ordering::Acquire) {
-            return;
+/// Only one command uses the terminal at a time. Both transitions use a
+/// rendezvous. A completed pause means the worker has left INPUT and will
+/// not poll, read or process any more keys until the next activation.
+pub(super) struct Watcher {
+    active: Option<std::sync::mpsc::SyncSender<bool>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Watcher {
+    pub(super) fn new(stop: std::sync::Arc<AtomicBool>) -> io::Result<Self> {
+        use std::sync::mpsc::{self, RecvTimeoutError};
+        let (active, events) = mpsc::sync_channel(0);
+        let worker = std::thread::Builder::new()
+            .name("bh-cancel".into())
+            .stack_size(192 * 1024)
+            .spawn(move || {
+                let mut watching = false;
+                loop {
+                    if !watching || stop.load(Ordering::Acquire) {
+                        let Ok(state) = events.recv() else { break };
+                        watching = state;
+                        continue;
+                    }
+                    match events.recv_timeout(std::time::Duration::from_millis(20)) {
+                        Ok(state) => watching = state,
+                        Err(RecvTimeoutError::Timeout) => check_stop(&stop),
+                        Err(RecvTimeoutError::Disconnected) => break,
+                    }
+                }
+            })?;
+        Ok(Self {
+            active: Some(active),
+            worker: Some(worker),
+        })
+    }
+
+    pub(super) fn during<T>(&self, action: impl FnOnce() -> T) -> io::Result<T> {
+        let send = |active| {
+            self.active
+                .as_ref()
+                .unwrap()
+                .send(active)
+                .map_err(|_| io::Error::other("Terminal cancellation monitor stopped."))
+        };
+        send(true)?;
+        let result = action();
+        send(false)?;
+        Ok(result)
+    }
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        self.active.take();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
         }
-        #[cfg(unix)]
-        if let Ok(_lease) = INPUT.try_lock()
-            && ready(0).unwrap_or(false)
-        {
-            let mut bytes = [0; 4096];
-            match read(&mut bytes) {
-                Ok(0) | Err(_) => stop.store(true, Ordering::Release),
-                Ok(n) if bytes[..n].trim_ascii() == b"/stop" => stop.store(true, Ordering::Release),
-                _ => {}
-            }
+    }
+}
+
+// The only accepted input is cancellation. No approvals, task requests
+// or data are carried between invocations.
+fn check_stop(stop: &AtomicBool) {
+    #[cfg(unix)]
+    if let Ok(_lease) = INPUT.try_lock()
+        && ready(0).unwrap_or(false)
+    {
+        let mut bytes = [0; 4096];
+        match read(&mut bytes) {
+            Ok(0) | Err(_) => stop.store(true, Ordering::Release),
+            Ok(n) if bytes[..n].trim_ascii() == b"/stop" => stop.store(true, Ordering::Release),
+            _ => {}
         }
-        #[cfg(windows)]
-        if let Ok(_lease) = INPUT.try_lock() {
-            // Only consume a complete control line. A blocking cooked read
-            // here could race a vault unlock or delay return to the editor.
-            use windows_sys::Win32::System::Console::*;
-            unsafe {
-                let input = GetStdHandle(STD_INPUT_HANDLE);
-                let mut records = [INPUT_RECORD::default(); 128];
-                let mut count = 0;
-                if PeekConsoleInputW(input, records.as_mut_ptr(), 128, &mut count) != 0 {
-                    let mut line = Vec::new();
-                    for r in &records[..count as usize] {
-                        if r.EventType as u32 == KEY_EVENT && r.Event.KeyEvent.bKeyDown != 0 {
-                            let c = r.Event.KeyEvent.uChar.UnicodeChar;
-                            if c == 13 {
-                                if line == "/stop".encode_utf16().collect::<Vec<_>>() {
-                                    stop.store(true, Ordering::Release);
-                                }
-                                FlushConsoleInputBuffer(input);
-                                break;
+    }
+    #[cfg(windows)]
+    if let Ok(_lease) = INPUT.try_lock() {
+        // Only consume a complete control line. A blocking cooked read
+        // here could race a vault unlock or delay return to the editor.
+        use windows_sys::Win32::System::Console::*;
+        unsafe {
+            let input = GetStdHandle(STD_INPUT_HANDLE);
+            let mut records = [INPUT_RECORD::default(); 128];
+            let mut count = 0;
+            if PeekConsoleInputW(input, records.as_mut_ptr(), 128, &mut count) != 0 {
+                let mut line = Vec::new();
+                for r in &records[..count as usize] {
+                    if r.EventType as u32 == KEY_EVENT && r.Event.KeyEvent.bKeyDown != 0 {
+                        let c = r.Event.KeyEvent.uChar.UnicodeChar;
+                        if c == 13 {
+                            if line == "/stop".encode_utf16().collect::<Vec<_>>() {
+                                stop.store(true, Ordering::Release);
                             }
-                            if c != 0 {
-                                line.push(c);
-                            }
+                            FlushConsoleInputBuffer(input);
+                            break;
+                        }
+                        if c != 0 {
+                            line.push(c);
                         }
                     }
                 }

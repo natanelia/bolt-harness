@@ -141,8 +141,22 @@ pub fn witness(grade: &crate::contract::Grade) -> String {
 
 impl Ui {
     pub fn new(json: bool, plain: bool) -> Self {
+        Self::output(json, plain, Sink::stdout())
+    }
+    pub(crate) fn chat(plain: bool, ready: Option<Sink>) -> Self {
+        Self::output(false, plain, ready.unwrap_or_else(Sink::stdout))
+    }
+    /// Only the empty output channel may cross a prompt. A terminal
+    /// event always requires a completed, ordered flush barrier.
+    pub(crate) fn finish_chat(self) -> Option<Sink> {
+        match self.destination {
+            Destination::Output(sink) if self.closed && !self.json && sink.idle() => Some(sink),
+            _ => None,
+        }
+    }
+    fn output(json: bool, plain: bool, sink: Sink) -> Self {
         Self {
-            destination: Destination::Output(Sink::stdout()),
+            destination: Destination::Output(sink),
             json,
             color: !plain
                 && !json
@@ -921,6 +935,25 @@ impl Ui {
 
 #[cfg(test)]
 mod tests {
+    use super::Ui;
+
+    #[test]
+    fn reuse_requires_a_complete_local_turn_and_forgets_its_task() {
+        let mut unfinished = Ui::chat(true, None);
+        unfinished.bind("task");
+        assert!(unfinished.finish_chat().is_none());
+        let mut completed = Ui::chat(true, None);
+        completed.bind("previous");
+        completed.seq = 8;
+        completed.closed = true;
+        let sink = completed.finish_chat().expect("local completed writer");
+        let next = Ui::chat(true, Some(sink));
+        assert!(next.task.is_none() && next.seq == 0 && !next.closed);
+        let mut machine = Ui::new(true, true);
+        machine.closed = true;
+        assert!(machine.finish_chat().is_none());
+    }
+
     #[test]
     fn mcp_charge_matches_double_encoding_of_all_approved_escapes() {
         for text in [

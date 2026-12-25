@@ -139,6 +139,10 @@ impl Sink {
             self.broken.store(true, Ordering::Release);
         }
     }
+    /// A failed or timed-out barrier poisons this writer permanently.
+    pub fn idle(&self) -> bool {
+        !self.broken.load(Ordering::Acquire) && self.pending.load(Ordering::Acquire) == 0
+    }
     pub fn sync(&self) -> bool {
         self.acknowledge(None)
     }
@@ -228,12 +232,14 @@ mod tests {
             });
             sink.write("last frame".into(), true);
             started.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert!(!sink.idle());
             if stalled {
                 let stopped = Arc::new(AtomicBool::new(true));
                 let clock =
                     crate::runtime::Clock::new(crate::runtime::Limits::new(60, 128), stopped);
                 assert!(!sink.acknowledge(Some(&clock)));
                 assert!(sink.broken.load(Ordering::Acquire));
+                assert!(!sink.idle());
                 assert!(!sink.sync());
                 drop(sink);
                 release.send(()).unwrap();
@@ -241,6 +247,7 @@ mod tests {
             } else {
                 release.send(()).unwrap();
                 assert!(sink.sync());
+                assert!(sink.idle());
                 drop(sink);
                 done.try_recv().unwrap();
             }
@@ -264,5 +271,6 @@ mod tests {
         let sink = Sink::new(io::sink());
         sink.write("z".repeat(CAPACITY), false);
         assert!(!sink.sync());
+        assert!(!sink.idle());
     }
 }

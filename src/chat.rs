@@ -555,7 +555,7 @@ impl Session {
         clock
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
-        clock.admit_controller(false)?;
+        clock.guard()?;
         let mut grant = self.setup.scope.grant.clone();
         let selected = self
             .setup
@@ -580,6 +580,9 @@ impl Session {
         } else {
             grant = self.setup.scope.pinned()?;
         }
+        // Live scans and name listings admit themselves. This branch
+        // reconstructs a bounded selection or private revision instead.
+        clock.admit_controller(false)?;
         let (scope, base) = Scope::seal(&self.setup.scope.base, &grant)?;
         let scope = Arc::new(scope);
         let mut workspace = Workspace::new(scope.clone(), base);
@@ -648,7 +651,7 @@ impl Session {
         })
     }
 
-    fn perform(&mut self, action: Action, cancel: &Arc<AtomicBool>) -> Status {
+    fn perform(&mut self, action: Action, cancel: &Arc<AtomicBool>, ui: &mut Ui) -> Status {
         let mut limits = self.limits.clone();
         if matches!(&action, Action::Export(..)) {
             limits.seconds = limits.seconds.min(90);
@@ -661,41 +664,26 @@ impl Session {
             limits.fail_fast = false;
         }
         let clock = Clock::new(limits, cancel.clone());
-        let done = AtomicBool::new(false);
-        let mut ui = Ui::new(false, self.plain);
-        let result = std::thread::scope(|scope| {
-            let watcher = scope.spawn(|| terminal::watch(cancel, &done));
-            struct Stop<'a>(&'a AtomicBool, std::thread::Thread);
-            impl Drop for Stop<'_> {
-                fn drop(&mut self) {
-                    self.0.store(true, Ordering::Release);
-                    self.1.unpark();
-                }
+        let result = match action {
+            Action::Lookup(request) => {
+                self.cursor = None;
+                let prior = self.last_scan.take();
+                self.lookup(request, ui, &clock, prior.as_ref())
+                    .map(|answer| {
+                        self.cursor = answer.cursor;
+                        self.last_scan = answer.scan;
+                        if matches!(self.cursor, Some(Cursor::Paths(_))) {
+                            println!("  /more  next page of names");
+                        } else if self.cursor.is_some() {
+                            println!("  /more  next page of this revision");
+                        }
+                        answer.status
+                    })
             }
-            let _stop = Stop(&done, watcher.thread().clone());
-            match action {
-                Action::Lookup(request) => {
-                    self.cursor = None;
-                    let prior = self.last_scan.take();
-                    self.lookup(request, &mut ui, &clock, prior.as_ref())
-                        .map(|answer| {
-                            self.cursor = answer.cursor;
-                            self.last_scan = answer.scan;
-                            if matches!(self.cursor, Some(Cursor::Paths(_))) {
-                                println!("  /more  next page of names");
-                            } else if self.cursor.is_some() {
-                                println!("  /more  next page of this revision");
-                            }
-                            answer.status
-                        })
-                }
-                Action::Export(task, path) => self.export_reviewed(&task, &path, &clock, &mut ui),
-                Action::Command(command) => {
-                    dispatch(*command, self.state.as_deref(), &mut ui, &clock)
-                }
-                Action::Done => unreachable!(),
-            }
-        });
+            Action::Export(task, path) => self.export_reviewed(&task, &path, &clock, ui),
+            Action::Command(command) => dispatch(*command, self.state.as_deref(), ui, &clock),
+            Action::Done => unreachable!(),
+        };
         if let Some(id) = ui.current_task() {
             self.last = Some(id.to_owned());
         }
@@ -726,6 +714,8 @@ pub fn run(
         ));
     }
     let plain = plain || std::env::var("TERM").is_ok_and(|t| t == "dumb");
+    let mut writer = None;
+    let mut watcher = None;
     let mut session = Session {
         setup,
         state,
@@ -841,7 +831,20 @@ pub fn run(
             }
             editor.remember(line);
         }
-        let outcome = session.perform(action, &cancel);
+        let control = match &watcher {
+            Some(control) => control,
+            None => watcher.insert(
+                terminal::Watcher::new(cancel.clone())
+                    .map_err(|e| Problem::io("Cannot monitor terminal cancellation", e))?,
+            ),
+        };
+        let mut ui = Ui::chat(plain, writer.take());
+        let outcome = control
+            .during(|| session.perform(action, &cancel, &mut ui))
+            .map_err(|_| {
+                Problem::recovery("Lost terminal control. Inspect the last task before continuing.")
+            })?;
+        writer = ui.finish_chat();
         if goal && outcome.code() != 0 {
             if session.limits.help_level != Level::Minimal {
                 println!("  /why  evidence    /review  changes    Ctrl+U  clear draft");
