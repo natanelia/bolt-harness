@@ -31,11 +31,28 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4),
             "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
             "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10),
+            "PickGroup": (327, 179, 5),
             "SelectFile": (247, 133, 5), "WitnessChoice": (124, 68, 6)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "PickGroup": {
+        "outside": (r'all == peer \in {"code","test","repeat"}', 'all == TRUE', "Members"),
+        "tree_pin": (r'valid == result \in {"ok","existingPin"}', r'valid == result \in {"ok","existingPin","treePin"}', "Complete"),
+        "over_budget": (r'valid == result \in {"ok","existingPin"}', r'valid == result \in {"ok","aggregate"}', "Complete"),
+        "last_missing": (r'valid == result \in {"ok","existingPin"}', r'valid == result \in {"ok","lastMissing"}', "Complete"),
+        "partial_output": ('commit == output = "whole"', r'commit == output \in {"whole","prefix"}', "Unchanged"),
+        "partial_pin": ('!.pins = IF commit THEN Wanted ELSE {}','!.pins = IF commit THEN Wanted ELSE {"A"}',"Unchanged"),
+        "keep_tree": ('!.active = IF commit THEN "files"','!.active = IF FALSE THEN "files"',"Narrow"),
+        "extra_file": ('!.files = IF commit THEN Wanted',r'!.files = IF commit THEN Wanted \cup {"B"}',"Narrow"),
+        "one_pin": ('!.pins = IF commit THEN Wanted','!.pins = IF commit THEN {"A"}',"PinAll"),
+        "promote": ('!.edits = IF commit THEN Rights','!.edits = IF commit THEN Wanted',"LocalRights"),
+        "edit_test": ('!.edits = IF commit THEN Rights','!.edits = IF commit THEN (IF p.tree = "edit" THEN Wanted ELSE {})',"LocalRights"),
+        "second_changes": (r'update = "B" /\ p.second = "repeat"', 'update = "B"', "Current"),
+        "unseen_line": ('allowed == update = "unchanged"',r'allowed == update \in {"unchanged","otherLine"}',"Current"),
+        "revocation": ('allowed == update = "unchanged"',r'allowed == update \in {"unchanged","policy"}',"Current"),
+    },
     "WitnessChoice": {
         "replace": ('eligible == draft = "one"', r'eligible == draft \in {"one","complete"}', "Reviewed"),
         "ambiguous": ('eligible == draft = "one"', r'eligible == draft \in {"one","many"}', "Reviewed"),
@@ -455,6 +472,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "PickGroup": {
+        "Both": r'p.sent /\ p.edits = {"A","B"}',
+        "ReadBoth": r'p.sent /\ p.edits = {} /\ p.pins = {"A","B"}',
+        "Mixed": r'p.sent /\ p.edits = {"A"} /\ p.second = "test"',
+        "OnePin": r'p.sent /\ p.changed = "B" /\ p.pins = {"A"}',
+        "Existing": r'p.sent /\ p.capture = "existingPin"',
+        "Changed": r'p.changed = "B" /\ p.second = "code" /\ ~p.sent',
+        "Denial": r'p.capture = "denied" /\ p.display = "none"',
+        "Dropped": r'p.display = "prefix" /\ p.active = "tree"',
+    },
     "WitnessChoice": {
         "TypedNull": r'w.verified /\ w.frozen = "null" /\ w.action = "fix"',
         "Independent": r'w.verified /\ w.frozen = "value" /\ w.action = "check"',

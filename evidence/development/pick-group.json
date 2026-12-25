@@ -1,0 +1,210 @@
+{
+  "tla-ts": {
+    "models": {
+      "PickGroup": {
+        "config": "8ccf34f45d003fd620c26fd04449158dc6ffefbae5a81645460b42c2d50353ce",
+        "counterexamples": {
+          "edit_test": {
+            "steps": 4,
+            "violated": "LocalRights"
+          },
+          "extra_file": {
+            "steps": 4,
+            "violated": "Narrow"
+          },
+          "keep_tree": {
+            "steps": 4,
+            "violated": "Narrow"
+          },
+          "last_missing": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "one_pin": {
+            "steps": 4,
+            "violated": "PinAll"
+          },
+          "outside": {
+            "steps": 2,
+            "violated": "Members"
+          },
+          "over_budget": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "partial_output": {
+            "steps": 4,
+            "violated": "Unchanged"
+          },
+          "partial_pin": {
+            "steps": 4,
+            "violated": "Unchanged"
+          },
+          "promote": {
+            "steps": 4,
+            "violated": "LocalRights"
+          },
+          "revocation": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "second_changes": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "tree_pin": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "unseen_line": {
+            "steps": 5,
+            "violated": "Current"
+          }
+        },
+        "depth": 5,
+        "generated": 327,
+        "model": "12c9a2ae51f0664c6e10acbfd820e587aa2531af1272a17a05ba313126ea4550",
+        "states": 179,
+        "witnesses": {
+          "Both": {
+            "steps": 5,
+            "violated": "UnreachableBoth"
+          },
+          "Changed": {
+            "steps": 5,
+            "violated": "UnreachableChanged"
+          },
+          "Denial": {
+            "steps": 3,
+            "violated": "UnreachableDenial"
+          },
+          "Dropped": {
+            "steps": 4,
+            "violated": "UnreachableDropped"
+          },
+          "Existing": {
+            "steps": 5,
+            "violated": "UnreachableExisting"
+          },
+          "Mixed": {
+            "steps": 5,
+            "violated": "UnreachableMixed"
+          },
+          "OnePin": {
+            "steps": 5,
+            "violated": "UnreachableOnePin"
+          },
+          "ReadBoth": {
+            "steps": 5,
+            "violated": "UnreachableReadBoth"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "PickGroup": {
+        "config": "8ccf34f45d003fd620c26fd04449158dc6ffefbae5a81645460b42c2d50353ce",
+        "counterexamples": {
+          "edit_test": {
+            "steps": 4,
+            "violated": "LocalRights"
+          },
+          "extra_file": {
+            "steps": 4,
+            "violated": "Narrow"
+          },
+          "keep_tree": {
+            "steps": 4,
+            "violated": "Narrow"
+          },
+          "last_missing": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "one_pin": {
+            "steps": 4,
+            "violated": "PinAll"
+          },
+          "outside": {
+            "steps": 2,
+            "violated": "Members"
+          },
+          "over_budget": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "partial_output": {
+            "steps": 4,
+            "violated": "Unchanged"
+          },
+          "partial_pin": {
+            "steps": 4,
+            "violated": "Unchanged"
+          },
+          "promote": {
+            "steps": 4,
+            "violated": "LocalRights"
+          },
+          "revocation": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "second_changes": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "tree_pin": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "unseen_line": {
+            "steps": 5,
+            "violated": "Current"
+          }
+        },
+        "depth": 5,
+        "generated": 327,
+        "model": "12c9a2ae51f0664c6e10acbfd820e587aa2531af1272a17a05ba313126ea4550",
+        "states": 179,
+        "witnesses": {
+          "Both": {
+            "steps": 5,
+            "violated": "UnreachableBoth"
+          },
+          "Changed": {
+            "steps": 5,
+            "violated": "UnreachableChanged"
+          },
+          "Denial": {
+            "steps": 3,
+            "violated": "UnreachableDenial"
+          },
+          "Dropped": {
+            "steps": 4,
+            "violated": "UnreachableDropped"
+          },
+          "Existing": {
+            "steps": 5,
+            "violated": "UnreachableExisting"
+          },
+          "Mixed": {
+            "steps": 5,
+            "violated": "UnreachableMixed"
+          },
+          "OnePin": {
+            "steps": 5,
+            "violated": "UnreachableOnePin"
+          },
+          "ReadBoth": {
+            "steps": 5,
+            "violated": "UnreachableReadBoth"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
