@@ -39,6 +39,8 @@ ARMS = {
     "session": dict(**LEAN, CARGO_INCREMENTAL="0"),
     "lean": dict(**LEAN, CARGO_INCREMENTAL="1"),
     "stock": {},
+    "llvm": dict(**LEAN, CARGO_INCREMENTAL="1"),
+    "cranelift": dict(**LEAN, CARGO_INCREMENTAL="1"),
     "lines": dict(CARGO_PROFILE_DEV_DEBUG="line-tables-only", CARGO_PROFILE_TEST_DEBUG="line-tables-only"),
 }
 
@@ -58,9 +60,9 @@ def unique_size(target):
 
 def build_env(arm, target):
     env = {k: v for k, v in os.environ.items() if k in
-           ("PATH", "HOME", "RUSTUP_HOME", "CARGO_HOME", "TMPDIR", "LANG", "CC", "CXX", "AR",
+           ("PATH", "HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "CARGO_HOME", "TMPDIR", "LANG", "CC", "CXX", "AR",
             "SystemRoot", "SYSTEMROOT", "USERPROFILE", "TEMP", "TMP", "LIB", "INCLUDE", "SDKROOT")}
-    env.update(CARGO_TARGET_DIR=str(target), CARGO_TERM_COLOR="never", **ARMS[arm])
+    env.update(CARGO_TARGET_DIR=str(target), CARGO_TERM_COLOR="never", RUSTUP_AUTO_INSTALL="0", **ARMS[arm])
     return env
 
 
@@ -69,8 +71,25 @@ def contents(source):
             for p in source.rglob("*") if p.is_file()}
 
 
+def compiler_args(arm):
+    if arm in ("llvm", "cranelift"):
+        return ["-Zcodegen-backend", "--config", f'profile.test.package.bolt-harness.codegen-backend="{arm}"', "-v"]
+    return []
+
+
+def confirm_backend(log, arm, phase):
+    if not compiler_args(arm):
+        return
+    selected = [line for line in log.splitlines() if "Running " in line and "--crate-name bh " in line]
+    if phase == "unchanged":
+        require(not selected, "Unexpected compilation")
+        return
+    require(len(selected) == 1 and re.search(rf"-Z ?codegen-backend={arm}(?: |`|$)", selected[0]),
+            "Could not verify the requested compiler backend")
+
+
 def measure(source, target, env, jobs, title, fingerprint, phase, arm, index):
-    argv = ["cargo", "test", "--offline", "--locked", "--bin", "bh",
+    argv = ["cargo", *compiler_args(arm), "test", "--offline", "--locked", "--bin", "bh",
             "-j", str(jobs), "--timings", "--message-format=json", "--", "--exact", TEST]
     run = dict(env, BH_PROBE_TITLE=title, BH_PROBE_SOURCES=fingerprint)
     start = time.perf_counter_ns()
@@ -85,6 +104,7 @@ def measure(source, target, env, jobs, title, fingerprint, phase, arm, index):
                 print(item["message"]["rendered"][:900], flush=True)
         print(proc.stderr.decode(errors="replace")[-900:], "\n".join(lines[-8:])[-900:], flush=True)
         raise ValueError("Cargo or the edit probe failed")
+    confirm_backend(proc.stderr.decode(errors="replace"), arm, phase)
     require(f"test {TEST} ... ok" in lines and any(x.startswith("test result: ok. 1 passed;") for x in lines),
             "Cargo did not run the intended probe")
     artifacts = [m for m in messages if m["reason"] == "compiler-artifact"]
@@ -93,7 +113,8 @@ def measure(source, target, env, jobs, title, fingerprint, phase, arm, index):
     deps = [m for m in compiled if not m["package_id"].startswith("path+")]
     require(exe["fresh"] == (phase == "unchanged") and (phase == "initial" or not deps),
             "Unexpected cache miss or stale binary")
-    return dict(arm=arm, phase=phase, index=index, fingerprint=fingerprint, wall_ns=elapsed,
+    backend = dict(backend=arm) if compiler_args(arm) and phase != "unchanged" else {}
+    return dict(arm=arm, phase=phase, index=index, fingerprint=fingerprint, wall_ns=elapsed, **backend,
                 executable_bytes=Path(exe["executable"]).stat().st_size, target_bytes=unique_size(target),
                 debug=exe["profile"].get("debuginfo"), debug_assertions=exe["profile"]["debug_assertions"],
                 opt=exe["profile"]["opt_level"], compiled=len(compiled), dependencies=len(deps),
@@ -112,7 +133,9 @@ def title_for(index):
 
 
 def collect(args):
-    revision = command("git", "rev-parse", "--verify", args.revision+"^{commit}")
+    revision = command("git", "rev-parse", "--verify", "--end-of-options", args.revision+"^{commit}")
+    if any(compiler_args(a) for a in args.arms):
+        require("-nightly" in command("rustc", "-V"), "The backend comparison requires nightly Rust")
     with tempfile.TemporaryDirectory(dir=args.work, prefix="bolt-build-") as tmp, args.out.open("x") as f:
         root = Path(tmp).resolve()
         source = capture(revision, root)
@@ -162,6 +185,11 @@ def audit(path):
     for row in data:
         phase, index = row["phase"], row["index"]
         root = row["fingerprint"]
+        arm = row["arm"]
+        backend = arm if compiler_args(arm) and phase != "unchanged" else None
+        require(row.get("backend") == backend and (not backend or "-nightly" in h["rustc"])
+                and row["debug"] == {"stock": 2, "lines": "line-tables-only"}.get(arm, 0),
+                "Unconfirmed backend or debug settings")
         require(re.fullmatch(r"[0-9a-f]{64}", root) and root != h["source"] and seen.setdefault(index, root) == root
                 and row["fresh"] is (phase == "unchanged") and (row["dependencies"] > 0) == (phase == "initial")
                 and (row["compiled"] == 0) == (phase == "unchanged") and row["compiled"] >= row["dependencies"] >= 0
@@ -183,7 +211,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit", type=Path)
     mode.add_argument("--revision", help="Trusted local Git revision to compile")
-    parser.add_argument("--arms", choices=tuple(ARMS), nargs="+", default=["lean", "session", "stock"])
+    parser.add_argument("--arms", choices=tuple(ARMS), nargs="+", default=["lean", "session", "stock", "lines"],
+                        help="llvm and cranelift require the same nightly toolchain with the Cranelift component")
     parser.add_argument("--edits", type=int, default=5)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--work", type=Path, help="Existing parent directory for isolated temporary builds")

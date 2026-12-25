@@ -13,6 +13,17 @@ AREA = Path(__file__).resolve().parents[1]/"evidence/development/build"
 
 
 class EditBuild(unittest.TestCase):
+    def test_verify_the_backend_on_the_program_not_a_dependency(self):
+        live = "Running rustc --crate-name bh -Z codegen-backend=cranelift --test"
+        lab.confirm_backend(live, "cranelift", "edit")
+        lab.confirm_backend("", "cranelift", "unchanged")
+        for bad in ("", live+"\n"+live, live.replace("name bh", "name helper"),
+                    live.replace("cranelift", "llvm"), live.replace("cranelift", "cranelift-custom")):
+            with self.subTest(log=bad), self.assertRaises(ValueError):
+                lab.confirm_backend(bad, "cranelift", "initial")
+        with self.assertRaises(ValueError):
+            lab.confirm_backend(live, "cranelift", "unchanged")
+
     def test_stock_and_session_have_identical_edits(self):
         with contextlib.redirect_stdout(io.StringIO()):
             h, rows = lab.audit(AREA/"stable.jsonl")
