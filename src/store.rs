@@ -9,6 +9,7 @@ pub use impact::{Apply, Impact};
 pub use launcher::LauncherLease;
 pub mod learn;
 pub mod meter;
+mod order;
 mod pool;
 mod publication;
 pub use publication::{Package, VerifyExport, export, review_export};
@@ -196,10 +197,17 @@ impl Journal {
     /// no effect to reconcile. Its digest can share the next durability barrier
     /// with an intent, a private revision or the prepared receipt. A crash
     /// before that barrier leaves no usable delivery or external dispatch.
-    pub fn check(&mut self, frozen: &Frozen, evidence: &Evidence, grade: &Grade) -> Result<()> {
+    pub fn check(
+        &mut self,
+        frozen: &Frozen,
+        evidence: &Evidence,
+        grade: &Grade,
+        retry_test: Option<u8>,
+    ) -> Result<()> {
         if evidence.revision != grade.revision
             || evidence.contract != frozen.id
             || grade.contract != frozen.id
+            || (retry_test.is_some() && retry_test != frozen.failed_regression(grade))
         {
             return Err(damaged());
         }
@@ -222,6 +230,7 @@ impl Journal {
             evidence: hash_json("bolt.evidence/1", evidence),
             host_rejection: evidence.host_rejection,
             stopped_after: evidence.stopped_after,
+            retry_test,
         };
         self.write_record(&record, !pure_pass)
     }
@@ -502,6 +511,8 @@ pub struct Receipt {
     pub patch: String,
     pub before: Option<Evidence>,
     pub after: Option<Evidence>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub first_tests: std::collections::BTreeMap<String, u8>,
     // An expanded fork must retain the fresh observations on the restored
     // revision after a subsequent edit replaces the final candidate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -844,6 +855,9 @@ impl Receipt {
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if !self.first_tests.is_empty() {
+            result["first_tests"] = json!(&self.first_tests);
+        }
         if let Some(slot) = self.frozen.as_ref().and_then(|f| f.answered) {
             result["answered_case"] = json!(slot);
         }
@@ -948,6 +962,8 @@ pub enum JournalRecord<R> {
         host_rejection: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stopped_after: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        retry_test: Option<u8>,
     },
     Prepared {
         receipt: R,
@@ -1145,6 +1161,7 @@ fn validate_frames(
     let mut effects = std::collections::BTreeSet::new();
     let mut delivered = None;
     let mut revisions = std::collections::BTreeSet::new();
+    let mut orders = order::Orders::default();
     let mut guest_groups = std::collections::BTreeMap::<String, String>::new();
     let mut guest_attempts = std::collections::BTreeMap::<String, Vec<String>>::new();
     let mut model_effects = vec![];
@@ -1282,8 +1299,10 @@ fn validate_frames(
                     .is_some_and(|d| d.operation == "guest_group")
                 && valid_hex(&request, 64) =>
             {
-                let attempts = guest_attempts.entry(revision).or_default();
-                if index >= 4 || index != attempts.len() || attempts.contains(&request) {
+                let attempts = guest_attempts.entry(revision.clone()).or_default();
+                if orders.member(&revision, attempts.len()) != Some(index)
+                    || attempts.contains(&request)
+                {
                     return Err(damaged());
                 }
                 attempts.push(request);
@@ -1312,6 +1331,7 @@ fn validate_frames(
                     && !patch.is_empty()
                     && valid_hex(&revision, 64) =>
             {
+                orders.advance(&current, &revision);
                 first_revision.get_or_insert_with(|| revision.clone());
                 current = revision;
                 candidate = Some(patch);
@@ -1322,6 +1342,7 @@ fn validate_frames(
                 evidence,
                 host_rejection,
                 stopped_after,
+                retry_test,
             } if binding.is_some()
                 && !(host_rejection && stopped_after.is_some())
                 && pending.is_none()
@@ -1329,6 +1350,7 @@ fn validate_frames(
                 && revision == current
                 && valid_hex(&evidence, 64) =>
             {
+                orders.checked(&revision, retry_test)?;
                 if checked
                     .insert(revision, (evidence, host_rejection, stopped_after))
                     .is_some()
@@ -1348,11 +1370,14 @@ fn validate_frames(
                     && r.pending == pending
                     && original.as_ref() == Some(&r.scope.revision)
                     && holds.valid(&r)
+                    && orders.valid(&r, &guest_attempts)
                     && guest_groups.iter().all(|(revision, request)| {
                         r.limits.group_launcher
                             && r.frozen
                                 .as_ref()
-                                .and_then(|f| f.group_digest(revision))
+                                .and_then(|f| {
+                                    f.ordered_group_digest(revision, r.first_test(revision))
+                                })
                                 .as_ref()
                                 == Some(request)
                     })
@@ -1363,8 +1388,12 @@ fn validate_frames(
                         == usize::from(r.usage.guest_attempts)
                     && guest_attempts.iter().all(|(revision, requests)| {
                         r.frozen.as_ref().is_some_and(|f| {
-                            requests.iter().enumerate().all(|(i, request)| {
-                                f.guest_digest(i, revision).as_ref() == Some(request)
+                            requests.iter().enumerate().all(|(slot, request)| {
+                                orders
+                                    .member(revision, slot)
+                                    .and_then(|i| f.guest_digest(i, revision))
+                                    .as_ref()
+                                    == Some(request)
                             })
                         })
                     })
@@ -1448,12 +1477,13 @@ fn validate_frames(
                     .into_iter()
                     .flatten()
                 {
-                    if checked.get(&e.revision)
-                        != Some(&(
-                            hash_json("bolt.evidence/1", e),
-                            e.host_rejection,
-                            e.stopped_after,
-                        ))
+                    if !orders.consistent(&r, e)
+                        || checked.get(&e.revision)
+                            != Some(&(
+                                hash_json("bolt.evidence/1", e),
+                                e.host_rejection,
+                                e.stopped_after,
+                            ))
                     {
                         return Err(damaged());
                     }

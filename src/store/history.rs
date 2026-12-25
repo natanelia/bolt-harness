@@ -61,6 +61,7 @@ impl Store {
                     evidence,
                     host_rejection,
                     stopped_after,
+                    ..
                 } => {
                     if let Some(row) = rows.last_mut()
                         && *revision == row.revision

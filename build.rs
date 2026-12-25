@@ -79,6 +79,7 @@ const INPUTS: &[&str] = &[
     "src/store/launcher.rs",
     "src/store/learn.rs",
     "src/store/meter.rs",
+    "src/store/order.rs",
     "src/store/pool.rs",
     "src/store/publication.rs",
     "src/store/recent.rs",

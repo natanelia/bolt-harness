@@ -125,8 +125,11 @@ impl Store {
             if let Record::Intent { operation, .. } = record {
                 row["operation"] = json!(operation);
             }
-            if let Record::Check { evidence, host_rejection, stopped_after, .. } = record {
+            if let Record::Check { evidence, host_rejection, stopped_after,retry_test, .. } = record {
                 row["evidence_digest"] = json!(evidence);
+                if let Some(test)=retry_test {
+                    row["retry_test"] = json!(test);
+                }
                 if let Some(n) = stopped_after {
                     row["stopped_after"] = json!(n);
                 }

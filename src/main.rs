@@ -65,6 +65,9 @@ struct Cli {
     /// Stop checking a rejected candidate after the first complete failing test file. Requires --regression.
     #[arg(long, global = true)]
     fail_fast: bool,
+    /// Experimental. Enable fail-fast and try the last failed regression first on the next edit.
+    #[arg(long, global = true)]
+    retry_first: bool,
     /// Optional assistance after a rejected or repeated action. Auto starts minimal.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     help_level: guidance::Level,
@@ -820,7 +823,8 @@ fn run_cli(cli: Cli) -> ExitCode {
     limits.no_history = cli.no_history;
     limits.group_launcher = cli.group_launcher;
     limits.task_launcher = cli.task_launcher;
-    limits.fail_fast = cli.fail_fast;
+    limits.fail_fast = cli.fail_fast || cli.retry_first;
+    limits.retry_first = cli.retry_first;
     if let Command::Ask(Task { setup: t, .. })
     | Command::Fix(Task { setup: t, .. })
     | Command::Run(Task { setup: t, .. })

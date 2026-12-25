@@ -45,7 +45,7 @@ const GUIDE: &str =
   /contract PATH  choose JSON examples           /test PATH    choose failing test
   /witness      inspect a missing expectation    /expect JSON  supply its after value
   /regression PATH  add a required test          /checks       show acceptance inputs
-  /fail-fast on|off  stop after a failing test file in a grouped /fix
+  /fail-fast on|off|retry  stop at a failing file · retry runs it first after an edit
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /files        list names in one tree           /more         next page
   /find TEXT    local search, Ctrl+J adds a term    /view PATH    local excerpt
@@ -189,6 +189,11 @@ impl Session {
             println!(
                 "  Fail fast  on for /fix · needs /test and /regression · full group required for a pass"
             );
+            if self.limits.retry_first {
+                println!(
+                    "  Test order  retry the failed regression first on the next private edit"
+                );
+            }
         }
         if let Some(file) = &setup.scope.test {
             println!("  Test       {}", printable(file));
@@ -324,10 +329,15 @@ impl Session {
             }
             "fail-fast" => {
                 self.limits.fail_fast = match arg {
-                    "on" => true,
+                    "on" | "retry" => true,
                     "off" => false,
-                    _ => return Err(Problem::blocked("Use /fail-fast on or /fail-fast off.")),
+                    _ => {
+                        return Err(Problem::blocked(
+                            "Use /fail-fast on, /fail-fast off or /fail-fast retry.",
+                        ));
+                    }
                 };
+                self.limits.retry_first = arg == "retry";
                 if self.limits.fail_fast {
                     self.show();
                 } else {
@@ -743,6 +753,7 @@ impl Session {
             limits.group_launcher = false;
             limits.task_launcher = false;
             limits.fail_fast = false;
+            limits.retry_first = false;
         }
         let clock = Clock::new(limits, cancel.clone());
         let result = match action {

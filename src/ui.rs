@@ -637,6 +637,11 @@ impl Ui {
         if r.limits.fail_fast {
             text.push_str("\n  Fail fast  stop a candidate after its first failing file · full baseline and passing suite required");
         }
+        if r.limits.retry_first {
+            text.push_str(
+                "\n  Test order  retry the failed regression first on the next private edit",
+            );
+        }
         if r.limits.group_launcher {
             text.push_str("\n  Launcher  experimental · stopped container restarted per group · fresh guest per test file");
         }

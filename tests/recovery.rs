@@ -183,6 +183,21 @@ fn restart_never_revives_or_skips_a_group_member() {
 #[test]
 fn fail_fast_applies_only_to_grouped_tests() {
     let repo = Repo::new();
+    repo.run(&[FIX, &["--retry-first"]].concat(), &[])
+        .expect("blocked", 2);
+    repo.run(
+        &[
+            "ask",
+            "where",
+            "--provider",
+            "session",
+            "--read",
+            "src/view.ts",
+            "--retry-first",
+        ],
+        &[],
+    )
+    .expect("blocked", 2);
     repo.run(&[FIX, &["--fail-fast"]].concat(), &[])
         .expect("blocked", 2);
     repo.write("test_primary.py", "import unittest\n");

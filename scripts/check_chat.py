@@ -231,6 +231,7 @@ def why(exe, root):
     with terminal(exe,root,args) as (_,fd,_):
         receive(fd,PLAIN)
         for cmd, result in [(b"/fail-fast yes",b"Use /fail-fast"),
+                            (b"/fail-fast retry",b"retry the failed regression first"),
                             (b"/fail-fast on",b"on for /fix"),
                             (b"/help-level guided",b"no additional model requests"),
                             (b"Where is the label?",b"Look at label."),

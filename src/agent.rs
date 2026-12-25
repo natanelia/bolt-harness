@@ -77,6 +77,7 @@ struct Agent<'a> {
     no_progress: u8,
     mistakes: u8,
     failed_witness: Option<String>,
+    retry_test: Option<u8>,
     conflict: Vec<Value>,
 }
 
@@ -232,6 +233,12 @@ pub fn run(
     if (req.from.is_some() || req.fork.is_some()) && !matches!(req.intent, "fix" | "run") {
         return Err(Problem::blocked(
             "Use --from or --fork only for a private fix or run.",
+        ));
+    }
+    if clock.limits.retry_first && (!clock.limits.fail_fast || !matches!(req.intent, "fix" | "run"))
+    {
+        return Err(Problem::blocked(
+            "Use --retry-first for a repair with --test and --regression.",
         ));
     }
     if clock.limits.fail_fast && (req.test.is_none() || req.regressions.is_empty()) {
@@ -550,6 +557,7 @@ pub fn run(
         patch: String::new(),
         before: None,
         after: None,
+        first_tests: Default::default(),
         restored: None,
         usage: Usage {
             billed_microusd: req.provider.is_none().then_some(0),
@@ -712,6 +720,7 @@ pub fn run(
         no_progress: 0,
         mistakes: 0,
         failed_witness: None,
+        retry_test: None,
         conflict: Vec::new(),
     };
     if let Err(p) = agent.execute(req, seed, local, materialized, focus) {
@@ -969,6 +978,7 @@ impl Agent<'_> {
     fn observe(
         &mut self,
         index: usize,
+        last: bool,
         structure: Option<Structure>,
         m: &mut Metrics,
         launcher: Option<&mut guest::Launcher>,
@@ -996,7 +1006,6 @@ impl Agent<'_> {
                 &(&task, &self.r.revision, &f.id, guest::IMAGE),
             );
             let adapter = f.plan.adapter(index);
-            let last = index + 1 == f.plan.members();
             let effect = if let Some(holder) = launcher.as_deref() {
                 let effect = holder.effect().to_owned();
                 self.log
@@ -1066,12 +1075,31 @@ impl Agent<'_> {
         mut launcher: Option<&mut guest::Launcher>,
     ) -> Result<Evidence> {
         let key = if base { "baseline" } else { "candidate" };
+        let first = self.r.first_test(&self.r.revision);
+        let order = contract::test_order(members, first)
+            .ok_or_else(|| Problem::recovery("Invalid test order."))?;
+        let opening = order.first().copied().unwrap_or(0);
+        if let Some(number) = first {
+            let path = self
+                .r
+                .frozen
+                .as_ref()
+                .and_then(|f| f.plan.member(opening))
+                .ok_or_else(|| {
+                    Problem::recovery("The previous regression is no longer in the suite.")
+                })?;
+            self.ui.progress(
+                "required",
+                json!({"member":number,"position":1,"path":path,"revision":self.r.revision,"retry":true}),
+                &format!("{} · retry failed regression first · {path}",short(&self.r.revision)),
+            )?;
+        }
         let mut evidence = self.timed(key, |s, m| {
-            s.observe(0, structure, m, launcher.as_deref_mut())
+            s.observe(opening, members <= 1, structure, m, launcher.as_deref_mut())
         })?;
         if members > 1 {
-            for i in 1..members {
-                if evidence.observed.rows.len() != i {
+            for (position, &i) in order.iter().enumerate().skip(1) {
+                if evidence.observed.rows.len() != position {
                     return Err(Problem::partial("Missing test file result."));
                 }
                 let frozen = self.r.frozen.as_ref().unwrap();
@@ -1079,7 +1107,8 @@ impl Agent<'_> {
                     // Reuse the independent grader before skipping any launch.
                     // A passing, incomplete, or inconsistent prefix cannot stop
                     // the group. Full observations from a parent remain binding.
-                    evidence.stopped_after = Some(i as u8);
+                    evidence.stopped_after = Some(position as u8);
+                    evidence.tested_first = first;
                     if frozen
                         .grade(&evidence, &self.r.revision, false, self.r.before.as_ref())
                         .is_ok_and(|g| !g.failures.is_empty())
@@ -1088,32 +1117,46 @@ impl Agent<'_> {
                         break;
                     }
                     evidence.stopped_after = None;
+                    evidence.tested_first = None;
                 }
                 let name = frozen.plan.member(i).unwrap();
+                let mut notice = json!({"member":i+1,"path":name,"revision":self.r.revision});
+                if first.is_some() {
+                    notice["position"] = json!(position + 1);
+                }
+                let kind = if i == 0 {
+                    "primary".to_owned()
+                } else {
+                    format!("regression {} of {}", i, members - 1)
+                };
                 self.ui.progress(
                     "required",
-                    json!({"member":i+1,"path":name,"revision":self.r.revision}),
-                    &format!(
-                        "{} · regression {} of {} · {name}",
-                        short(&self.r.revision),
-                        i,
-                        members - 1
-                    ),
+                    notice,
+                    &format!("{} · {kind} · {name}", short(&self.r.revision)),
                 )?;
-                let mut member =
-                    self.timed(key, |s, m| s.observe(i, None, m, launcher.as_deref_mut()))?;
+                let mut member = self.timed(key, |s, m| {
+                    s.observe(i, position + 1 == members, None, m, launcher.as_deref_mut())
+                })?;
                 if member.observed.line.is_some() || member.observed.rows.len() != 1 {
                     return Err(Problem::partial("Invalid regression inventory."));
                 }
                 evidence.observed.rows.append(&mut member.observed.rows);
             }
             let stopped = evidence.stopped_after;
+            // Only a full inventory is reordered into contract order. A short
+            // attempt retains the exact sequence that exposed the failure.
+            if stopped.is_none()
+                && let Some(number) = first
+            {
+                evidence.observed.rows[..usize::from(number)].rotate_left(1);
+            }
             evidence = self.r.frozen.as_ref().unwrap().evidence(
                 &self.r.revision,
                 None,
                 evidence.observed,
             )?;
             evidence.stopped_after = stopped;
+            evidence.tested_first = stopped.and(first);
         }
         Ok(evidence)
     }
@@ -1174,7 +1217,9 @@ impl Agent<'_> {
                 .r
                 .frozen
                 .as_ref()
-                .and_then(|f| f.group_digest(&self.r.revision))
+                .and_then(|f| {
+                    f.ordered_group_digest(&self.r.revision, self.r.first_test(&self.r.revision))
+                })
                 .ok_or_else(|| {
                     Problem::blocked("Frozen group does not support a common launcher.")
                 })?;
@@ -1217,6 +1262,11 @@ impl Agent<'_> {
             failure.as_ref(),
         );
         let grade = grade?;
+        let retry = if self.r.limits.retry_first {
+            f.failed_regression(&grade)
+        } else {
+            None
+        };
         let mark = self
             .r
             .trace
@@ -1225,7 +1275,7 @@ impl Agent<'_> {
             .log
             .as_mut()
             .ok_or_else(history_required)?
-            .check(f, &evidence, &grade);
+            .check(f, &evidence, &grade, retry);
         self.r.trace.finish(
             self.clock,
             &self.r.task,
@@ -1234,6 +1284,7 @@ impl Agent<'_> {
             result.as_ref().err(),
         );
         result?;
+        self.retry_test = retry;
         if base {
             self.r.before = Some(evidence);
         } else {
@@ -1291,6 +1342,9 @@ impl Agent<'_> {
         }
         self.r.usage.edits += 1;
         self.r.revision = self.workspace.revision.clone();
+        if let Some(number) = self.retry_test.take() {
+            self.r.first_tests.insert(self.r.revision.clone(), number);
+        }
         self.r.patch = self.workspace.patch.clone();
         self.r.after = None;
         for lookup in &mut self.r.lookups {

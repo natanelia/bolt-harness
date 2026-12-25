@@ -119,7 +119,11 @@ fn guest_effect(r: &Receipt, dispatch: Option<Dispatch>) -> Result<(&str, String
     let plan = r.frozen.as_ref().ok_or_else(damaged)?;
     let request = record.request;
     let matched = if record.operation == "guest_group" {
-        r.limits.group_launcher && plan.group_digest(&r.revision).as_ref() == Some(&request)
+        r.limits.group_launcher
+            && plan
+                .ordered_group_digest(&r.revision, r.first_test(&r.revision))
+                .as_ref()
+                == Some(&request)
     } else {
         !r.limits.group_launcher
             && (0..plan.plan.members())

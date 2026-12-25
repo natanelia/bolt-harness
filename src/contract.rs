@@ -588,14 +588,27 @@ impl Frozen {
             plan,
         })
     }
+    pub fn failed_regression(&self, grade: &Grade) -> Option<u8> {
+        if grade.baseline || grade.failures.is_empty() || grade.contract != self.id {
+            return None;
+        }
+        let path = grade.example["path"].as_str()?;
+        (1..self.plan.members())
+            .find(|&i| self.plan.member(i) == Some(path))
+            .map(|i| (i + 1) as u8)
+    }
+
     pub fn group_digest(&self, revision: &str) -> Option<String> {
+        self.ordered_group_digest(revision, None)
+    }
+    pub fn ordered_group_digest(&self, revision: &str, first: Option<u8>) -> Option<String> {
         let count = self.plan.members();
         if !(2..=4).contains(&count) {
             return None;
         }
         let py = self.plan.member(0)?.ends_with(".py");
         let mut requests = Vec::with_capacity(count);
-        for i in 0..count {
+        for i in test_order(count, first)? {
             if self.plan.member(i)?.ends_with(".py") != py {
                 return None;
             }
