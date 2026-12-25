@@ -92,3 +92,25 @@ The portable Linux releases `7742182` and `54896cf` were paired on the same host
 | 8 MiB ranges | 46.947 / 73.533 | 88.699 / 130.400 | 4948 / 4572 |
 
 For offline validation, run `python3 -EsB scripts/bench_port_session.py --audit evidence/development/ports/session-54896cf.jsonl` and the equivalent `bench_ports.py` command on the source file. To rerun, use `--rust BINARY --clever BINARY --rust-revision FULL_ID --clever-revision FULL_ID --samples 100 --work PRIVATE_TMPFS --out NEW.jsonl`. Add `--storage ram` for the session driver when using tmpfs. The audit checks structure, outcomes, counters, identities and pairing. It cannot attest to the origin of a log. Single machine samples and correlated synthetic tasks do not qualify either harness for an efficiency claim across projects.
+
+## Black-box compatibility checkpoint
+
+The runner in `scripts/check_port_workflows.py` compiles all four existing Rust CLI integration suites once and feeds them the two native executables, one at a time. It uses the exact same tests, private directories, no provider accounts, an independent process group per case and a 30-second timeout. It retains the exit status and assertion site for failures. It excludes library unit tests, separate VM and PTY fixtures and any live services. These tests measure behavior, including CLI and private journal contracts. Per-case elapsed time includes the test runner and its fixture setup. Use the dedicated paired trials for speed.
+
+The first recorded comparison uses Rust `7742182` release and CleverLang `1300afa` development (`make -j3 CC=clang CFLAGS=-O1 dev`, which builds the generated controller with `-O0`) on Linux x86-64. It passed the following cases.
+
+| Build | Agent actions | Checks and recovery | Protocols | Source | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rust | 65/65 | 60/60 | 55/55 | 65/65 | 245/245 |
+| CleverLang | 51/65 | 33/60 | 27/55 | 52/65 | 163/245 |
+
+`workflows-1300afa.json` records all results including 82 failed CleverLang tests. A missing case, failing reference or incomplete port returns nonzero. This checkpoint exposed journal, session, provider, permission and evidence differences even where a narrow scripted case already agreed.
+
+```sh
+python3 -EsB scripts/check_port_workflows.py --rust /path/to/rust/bh \
+  --rust-revision "$(git rev-parse 7742182)" --clever /path/to/clever/build/dev \
+  --clever-revision "$(git -C ../bolt-clever rev-parse 1300afa)" --out workflows.json
+python3 -EsB scripts/check_port_workflows.py --audit workflows.json
+```
+
+The development machine needs Python 3.11 or later, Rust 2024 edition support, the locked test dependencies present in the offline Cargo cache and a trusted checkout of the named suites. The binaries must be trusted local builds. The script records supplied commit identifiers and computed binary digests. It cannot independently prove which sources produced a supplied executable.
