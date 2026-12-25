@@ -1,5 +1,22 @@
 # Build and validation
 
+## During development
+
+Fetch the locked dependencies once with `cargo fetch --locked`. Use a stable target directory across edits. The optional `quick` profile keeps debug assertions, integer overflow checks, incremental compilation and source-line information for Bolt. It skips third-party debug information. The normal `dev` and `test` profiles retain full debugger support. Pick one profile for a work session to avoid building the dependencies twice.
+
+```sh
+cargo check --locked --offline --profile quick --bin bh
+cargo test --locked --offline --profile quick --bin bh guest::tests
+cargo build --locked --offline --profile quick --bin bh
+./target/quick/bh --version
+```
+
+Use `cargo check` for compiler feedback. Run a focused test for behavior. These are separate actions, so running both on every edit can add work. A filter selects tests to run after compilation. The complete unit-test executable is still built. On Windows the executable is `target\quick\bh.exe`. Set `CARGO_TARGET_DIR` only if the default location is unsuitable.
+
+Check for a `CARGO_INCREMENTAL=0` environment override or a wrapper that recreates the target directory if even a small edit is slow. [The local trial](../evidence/development/build/README.md) measures the effect on an actual edit. [Cargo profiles](https://doc.rust-lang.org/cargo/reference/profiles.html) describe the tradeoffs. Use `--timings` on any build command and open the Cargo timing report in the target directory to locate expensive crates.
+
+Use a release build for performance measurements and distribution. Optimization level 3, ThinLTO and one code generation unit per crate can add substantial compilation time. A quick build is unsuitable for judging agent throughput or validating release artifacts.
+
 ## Build the CLI locally
 
 Use a trusted copy of this source, a native Rust toolchain with Cargo (Rust 1.91 or later), Python 3.11 or later for the validation scripts, a C toolchain for the `ring` dependency and a native linker. Run from the repository root. The Linux x86-64 evidence used Rust 1.100.1. Cargo may need access to its registry for the initial fetch.

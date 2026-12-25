@@ -50,6 +50,15 @@ signal-hook = "0.3"
 rpassword = "7"
 windows-sys = {version="0.61",features=["Win32_System_Console","Win32_System_Threading","Win32_System_ProcessStatus","Win32_System_SystemInformation","Win32_Security_Cryptography","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"]}
 
+# Local iteration keeps debug assertions and source locations. Build third-party
+# packages without symbols. The stock dev and test profiles stay available.
+[profile.quick]
+inherits = "dev"
+debug = "line-tables-only"
+incremental = true
+
+[profile.quick.package."*"]
+debug = false
 
 [profile.release]
 lto = "thin"
