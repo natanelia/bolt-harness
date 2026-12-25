@@ -18,7 +18,7 @@ The [Linux filename comparison](../evidence/development/paths.md#one-larger-boun
 
 In chat, select a single live directory with `/context shop` or `/scope shop`. Use `/glob *.py` if desired, then `/files` and `/more`. An active private branch or a selection of several unrelated files is outside the listing scope. The command needs no sign-in and saves no task.
 
-Bolt walks the complete scope twice, including names after the displayed page. The path revision covers the root and traversed directories, selected paths, object identities, modes, filters and omission count. A replacement can change it even if the name stays the same. In-place edits can leave it unchanged. File bodies are neither read nor screened. The listing alone cannot establish what a file contains, authorize an edit or supply a content revision to another command.
+A fresh listing walks the complete scope twice, including names after the displayed page. In the same chat, `/more` walks the full directory once and compares it with the last complete path revision. A changed directory, filter, object identity or policy stops the continuation. The path revision covers the root and traversed directories, selected paths, object identities, modes, filters and omission count. A replacement can change it even if the name stays the same. In-place edits can leave it unchanged. File bodies are neither read nor screened. The listing alone cannot establish what a file contains, authorize an edit or supply a content revision to another command.
 
 ## Read distant lines without a model
 
@@ -43,7 +43,13 @@ Select one live file with `/read PATH` or a single code directory with `/context
 
 A continuation consumes that cursor. Bolt checks the current grant, reopens and screens the entire file, and compares its fresh identity, mode and full contents with the previous observation. It checks access again before displaying the next page. A change beyond the requested text can block the result. A failed continuation, selection change, task, branch switch or `/forget` discards the cursor. Start a fresh `/view` to continue.
 
-The [paired terminal measurements](../evidence/development/terminal-pages.md) cover all three pages, read volume and memory. This reuse applies only to the current terminal's live single-file continuation. New commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
+The [paired terminal measurements](../evidence/development/terminal-pages.md) cover all three pages, read volume and memory. Standalone commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
+
+## Repeat a local lookup
+
+In one terminal, run `/find shipping` followed by `/find voucher` in the same directory, or alternate `/find` and `/view` on a single file. Bolt keeps the last successful live content revision and its policy in memory. Each lookup searches or extracts its own results from a complete new read, including screening all selected bytes. If that read matches the previous revision for the same selection, it supplies the second observation. No old text or search hits are copied into the answer.
+
+If the source changed, an independent request makes a second fresh pass. A continuation with `/more` instead stops on a mismatch. Changing grants, switching branches, starting a task, a failed lookup or `/forget` clears the comparison. An explicitly required revision still applies until cleared. A list of names, a supplied revision string and a private branch cannot shorten a content scan.
 
 ## Start with a known symbol or message
 

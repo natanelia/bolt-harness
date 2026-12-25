@@ -88,6 +88,12 @@ def measure(args, root, output):
                             quota=Path("/sys/fs/cgroup/cpu.max").read_text().strip()))
         for trial in range(args.cycles+1):
             for arm in order.sample(ARMS, len(ARMS)):
+                # Do not let a later controller use the preceding trial's
+                # live observation for the first measured /view.
+                if trial:
+                    _, fd = peers[arm]
+                    os.write(fd, b"/forget\r")
+                    require(b"history cleared" in receive(fd, PLAIN), "Live observation persisted")
                 row = dict(trial=trial, arm=arm, **observe(peers[arm], size, prefix))
                 signature = signature or row["output"]
                 require(signature == row["output"], "Different revision, rendering or text")

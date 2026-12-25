@@ -85,11 +85,37 @@ struct Pattern<'a> {
 /// A single in-memory continuation. It confers no read permission.
 pub enum Cursor {
     Page(PageCursor),
-    Paths {
-        path: String,
-        revision: String,
-        offset: usize,
-    },
+    Paths(PathCursor),
+}
+
+/// A names-only cursor cannot serve as evidence about file contents.
+pub struct PathCursor {
+    path: String,
+    revision: String,
+    offset: usize,
+    policy: Option<String>,
+}
+
+/// Retained only between terminal lookups. A supplied pin has no constructor
+/// for this type. The comparison covers the entire input, never old hits.
+pub struct Observation {
+    pin: Pin,
+    policy: Option<String>,
+}
+
+impl Observation {
+    pub fn pin(&self) -> &Pin {
+        &self.pin
+    }
+
+    fn matches(&self, scan: &Scan<'_>, path: &str, directory: bool, revision: &str) -> bool {
+        self.policy == scan.clock.limits.policy_id
+            && scan.paths.is_none()
+            && scan.sealed.is_none()
+            && self.pin.path == path
+            && self.pin.directory == directory
+            && self.pin.revision == revision
+    }
 }
 
 /// Only a successful observation can return this value. A CLI revision,
@@ -109,12 +135,34 @@ enum Origin {
 enum Comparison<'a> {
     Fresh(Option<&'a str>),
     Previous(&'a PageCursor),
+    Names(&'a PathCursor),
+    Recent(&'a Observation),
 }
 
 impl<'a> Comparison<'a> {
     fn revision(&self, scan: &Scan<'_>, path: &str, directory: bool) -> Result<Option<&'a str>> {
         match self {
             Self::Fresh(requested) => Ok(*requested),
+            // A new independent lookup may observe a changed version.
+            // A pagination request must stay on the original revision.
+            Self::Recent(_) => Ok(None),
+            Self::Names(page)
+                if directory
+                    && path == page.path
+                    && scan.patterns.is_empty()
+                    && scan.output.is_none()
+                    && scan.sealed.is_none()
+                    && page.policy == scan.clock.limits.policy_id
+                    && scan
+                        .paths
+                        .as_ref()
+                        .is_some_and(|names| names.offset == page.offset) =>
+            {
+                Ok(Some(&page.revision))
+            }
+            Self::Names(_) => Err(Problem::stale(
+                "The path selection or policy changed. Start a fresh /files.",
+            )),
             Self::Previous(page)
                 if !directory
                     && path == page.path
@@ -143,7 +191,7 @@ pub enum Lookup {
 pub struct Answer {
     pub status: Status,
     pub cursor: Option<Cursor>,
-    pub scan: Option<Pin>,
+    pub scan: Option<Observation>,
 }
 
 pub struct Page {
@@ -611,10 +659,15 @@ impl Scan<'_> {
         if self.files == 0 && self.paths.is_none() {
             return Err(Problem::blocked("No selected source files."));
         }
-        // A live continuation already has an independent comparison input.
-        // Above we still reopened, screened and hashed every byte under the
-        // current grants, including bytes beyond the displayed page.
-        let continued = matches!(comparison, Comparison::Previous(_));
+        // After an independent fresh walk, a terminal may compare with its
+        // previous complete observation. The digest binds the root, filters,
+        // selected objects and omissions. Content scans also screen and
+        // hash every selected byte, including anything beyond the preview.
+        let continued = match comparison {
+            Comparison::Fresh(_) => false,
+            Comparison::Previous(_) | Comparison::Names(_) => true,
+            Comparison::Recent(prior) => prior.matches(self, path, folder, &first),
+        };
         let observed = if continued {
             0
         } else {
@@ -693,10 +746,13 @@ impl Scan<'_> {
         Ok(Answer {
             status: ui.answer(&text, result)?,
             cursor,
-            scan: Some(Pin {
-                path: path.to_owned(),
-                directory: folder,
-                revision: first,
+            scan: Some(Observation {
+                pin: Pin {
+                    path: path.to_owned(),
+                    directory: folder,
+                    revision: first,
+                },
+                policy: self.clock.limits.policy_id.clone(),
             }),
         })
     }
@@ -802,7 +858,7 @@ impl Lookup {
                 Some(page.revision.as_str()),
                 Window::Page(Slice::new(Some(page.offset), None, CHAT_PAGE)),
             ),
-            Self::Files | Self::More(Cursor::Paths { .. }) => {
+            Self::Files | Self::More(Cursor::Paths(_)) => {
                 return Err(Problem::blocked(
                     "A path list cannot authorize a source read.",
                 ));
@@ -847,6 +903,7 @@ impl Lookup {
         grant: &Approval,
         ui: &mut Ui,
         clock: &Clock,
+        recent: Option<&Observation>,
     ) -> Option<Result<Answer>> {
         let grants = grant.summary();
         let [(kind, path)] = grants.as_slice() else {
@@ -865,7 +922,8 @@ impl Lookup {
             return Some(
                 scanner(clock, std::slice::from_ref(query), None).and_then(|mut scan| {
                     scan.globs = filters;
-                    scan.run(base, path, folder, Comparison::Fresh(None), ui)
+                    let comparison = recent.map_or(Comparison::Fresh(None), Comparison::Recent);
+                    scan.run(base, path, folder, comparison, ui)
                 }),
             );
         }
@@ -892,6 +950,9 @@ impl Lookup {
         }
         let comparison = match self {
             Self::More(Cursor::Page(page)) => Comparison::Previous(page),
+            Self::View(_) if expected.is_none() => {
+                recent.map_or(Comparison::Fresh(None), Comparison::Recent)
+            }
             _ => Comparison::Fresh(expected),
         };
         Some(
@@ -964,6 +1025,55 @@ mod tests {
         fs::write(dir.path().join("new.ts"), "missing").unwrap();
         assert_ne!(first, scan.pass(dir.path(), ".", true).unwrap());
         assert!(scan.patterns[0].hits.is_empty());
+    }
+
+    #[test]
+    fn live_lookup_reuses_only_a_complete_matching_content_observation() {
+        let clock = Clock::new(Limits::new(10, 1024), Arc::new(AtomicBool::new(false)));
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("widget.ts");
+        std::fs::write(&file, "let price = 1;").unwrap();
+        let pass = |needle: &str| {
+            let queries = [needle.to_string()];
+            let mut scan = scanner(&clock, &queries, None).unwrap();
+            let version = scan.pass(dir.path(), ".", true).unwrap();
+            (version, scan.patterns[0].matches)
+        };
+        let (version, hits) = pass("price");
+        assert_eq!(hits, 1);
+        let mut prior = Observation {
+            pin: Pin {
+                directory: true,
+                path: ".".into(),
+                revision: version,
+            },
+            policy: None,
+        };
+        let terms = ["rate".to_string()];
+        let scan = scanner(&clock, &terms, None).unwrap();
+        let (same, hits) = pass("rate");
+        assert_eq!(hits, 0);
+        assert!(prior.matches(&scan, ".", true, &same));
+        assert!(!prior.matches(&scan, ".", false, &same));
+        assert!(!prior.matches(&scan, "nested", true, &same));
+        prior.policy = Some("changed".into());
+        assert!(!prior.matches(&scan, ".", true, &same));
+        prior.policy = None;
+        std::fs::write(dir.path().join("new.ts"), "// rate").unwrap();
+        let (changed, hits) = pass("rate");
+        assert_eq!(hits, 1);
+        assert!(!prior.matches(&scan, ".", true, &changed));
+        std::fs::remove_file(dir.path().join("new.ts")).unwrap();
+        std::fs::write(&file, "let price = 2;").unwrap();
+        let (changed, _) = pass("price");
+        assert!(!prior.matches(&scan, ".", true, &changed));
+        // A fresh lookup on changed inputs rechecks its own new revision.
+        assert_eq!(
+            Comparison::Recent(&prior)
+                .revision(&scan, ".", true)
+                .unwrap(),
+            None
+        );
     }
 
     #[test]

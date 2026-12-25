@@ -31,7 +31,7 @@ pub struct FileList {
 }
 
 pub(super) struct Paths {
-    offset: usize,
+    pub(super) offset: usize,
     limit: usize,
     names: Vec<String>,
     bytes: usize,
@@ -73,10 +73,13 @@ impl Paths {
             ));
         }
         let next = self.offset + self.names.len();
-        let cursor = (next < scan.files).then(|| Cursor::Paths {
-            path: path.to_owned(),
-            revision: revision.clone(),
-            offset: next,
+        let cursor = (next < scan.files).then(|| {
+            Cursor::Paths(super::PathCursor {
+                path: path.to_owned(),
+                revision: revision.clone(),
+                offset: next,
+                policy: scan.clock.limits.policy_id.clone(),
+            })
         });
         let mut text = format!(
             "{} matching files · {} omitted · names only · contents unchecked",
@@ -124,7 +127,7 @@ impl FileList {
 
 impl Lookup {
     pub fn is_listing(&self) -> bool {
-        matches!(self, Self::Files | Self::More(Cursor::Paths { .. }))
+        matches!(self, Self::Files | Self::More(Cursor::Paths(_)))
     }
 
     pub fn listing(
@@ -140,13 +143,9 @@ impl Lookup {
                 "Use /files with a single /context or /scope directory.",
             ));
         };
-        let (offset, expected) = match self {
-            Self::Files => (0, None),
-            Self::More(Cursor::Paths {
-                path: previous,
-                offset,
-                revision,
-            }) if previous == path => (*offset, Some(revision.as_str())),
+        let (offset, comparison) = match self {
+            Self::Files => (0, super::Comparison::Fresh(None)),
+            Self::More(Cursor::Paths(page)) => (page.offset, super::Comparison::Names(page)),
             _ => {
                 return Err(Problem::stale(
                     "Path selection changed. Start a fresh /files.",
@@ -156,6 +155,64 @@ impl Lookup {
         let mut scan = scanner(clock, &[], None)?;
         scan.globs = Globs::new(&grant.globs)?;
         scan.paths = Some(Paths::new(offset, PAGE));
-        scan.run(base, path, true, super::Comparison::Fresh(expected), ui)
+        scan.run(base, path, true, comparison, ui)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        runtime::Limits,
+        source::scan::{Comparison, Observation, PathCursor, Pin},
+    };
+    use std::sync::{Arc, atomic::AtomicBool};
+
+    #[test]
+    fn names_can_continue_only_a_matching_listing_and_never_recheck_contents() {
+        let clock = Clock::new(Limits::new(10, 1024), Arc::new(AtomicBool::new(false)));
+        let mut scan = scanner(&clock, &[], None).unwrap();
+        let mut previous = PathCursor {
+            path: "shop".into(),
+            revision: "a".repeat(64),
+            offset: 32,
+            policy: None,
+        };
+        assert!(
+            Comparison::Names(&previous)
+                .revision(&scan, "shop", true)
+                .is_err()
+        );
+        scan.paths = Some(Paths::new(32, PAGE));
+        let ok = |cursor: &PathCursor| {
+            Comparison::Names(cursor)
+                .revision(&scan, "shop", true)
+                .is_ok()
+        };
+        assert!(ok(&previous));
+        assert!(
+            Comparison::Names(&previous)
+                .revision(&scan, "shop", false)
+                .is_err()
+        );
+        assert!(
+            Comparison::Names(&previous)
+                .revision(&scan, "lib", true)
+                .is_err()
+        );
+        previous.policy = Some("changed".into());
+        assert!(!ok(&previous));
+        previous.policy = None;
+        previous.offset = 12;
+        assert!(!ok(&previous));
+        let observation = Observation {
+            pin: Pin {
+                path: "shop".into(),
+                directory: true,
+                revision: previous.revision.clone(),
+            },
+            policy: None,
+        };
+        assert!(!observation.matches(&scan, "shop", true, &previous.revision));
     }
 }

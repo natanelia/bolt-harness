@@ -12,7 +12,7 @@ use crate::{
     runtime::{Clock, Limits},
     source::{
         self, Scope,
-        scan::{Answer, Cursor, Lookup, Pin},
+        scan::{Answer, Cursor, Lookup, Observation, Pin},
     },
     ui::{Ui, printable},
 };
@@ -61,7 +61,7 @@ struct Session {
     plain: bool,
     last: Option<String>,
     cursor: Option<Cursor>,
-    last_scan: Option<Pin>,
+    last_scan: Option<Observation>,
     required: Vec<Pin>,
 }
 enum Action {
@@ -209,7 +209,9 @@ impl Session {
                 | "ask"
         ) {
             self.cursor = None;
-            self.last_scan = None;
+            if !matches!(op, "view" | "find") || arg.is_empty() {
+                self.last_scan = None;
+            }
         }
         let mut setup = self.setup.clone();
         let command = match op {
@@ -227,6 +229,7 @@ impl Session {
                 let scan = self.last_scan.as_ref().ok_or_else(|| Problem::blocked(
                     "First use /view or /find with one live source grant. A private view cannot be a live requirement.",
                 ))?;
+                let scan = scan.pin();
                 if !self.required.contains(scan) {
                     for pin in self.required.iter().chain(std::iter::once(scan)) {
                         setup.scope.pins.require(pin)?;
@@ -486,7 +489,13 @@ impl Session {
         };
         Ok(Action::Command(Box::new(command)))
     }
-    fn lookup(&self, request: Lookup, ui: &mut Ui, clock: &Clock) -> Result<Answer> {
+    fn lookup(
+        &self,
+        request: Lookup,
+        ui: &mut Ui,
+        clock: &Clock,
+        recent: Option<&Observation>,
+    ) -> Result<Answer> {
         clock
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
@@ -509,7 +518,7 @@ impl Session {
         }
         if selected.is_none() {
             grant.restrict();
-            if let Some(result) = request.live(&self.setup.scope.base, &grant, ui, clock) {
+            if let Some(result) = request.live(&self.setup.scope.base, &grant, ui, clock, recent) {
                 return result;
             }
         } else {
@@ -589,17 +598,18 @@ impl Session {
             match action {
                 Action::Lookup(request) => {
                     self.cursor = None;
-                    self.last_scan = None;
-                    self.lookup(request, &mut ui, &clock).map(|answer| {
-                        self.cursor = answer.cursor;
-                        self.last_scan = answer.scan;
-                        if matches!(self.cursor, Some(Cursor::Paths { .. })) {
-                            println!("  /more  next page of names");
-                        } else if self.cursor.is_some() {
-                            println!("  /more  next page of this revision");
-                        }
-                        answer.status
-                    })
+                    let prior = self.last_scan.take();
+                    self.lookup(request, &mut ui, &clock, prior.as_ref())
+                        .map(|answer| {
+                            self.cursor = answer.cursor;
+                            self.last_scan = answer.scan;
+                            if matches!(self.cursor, Some(Cursor::Paths(_))) {
+                                println!("  /more  next page of names");
+                            } else if self.cursor.is_some() {
+                                println!("  /more  next page of this revision");
+                            }
+                            answer.status
+                        })
                 }
                 Action::Command(command) => {
                     dispatch(*command, self.state.as_deref(), &mut ui, &clock)
