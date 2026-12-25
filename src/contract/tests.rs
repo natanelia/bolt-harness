@@ -134,7 +134,14 @@ fn guest_cannot_supply_missing_calls_or_host_rows() {
     ] {
         let mut b = body();
         mutate(&mut b);
-        assert!(f.evidence("rev", &inputs, &files("x + x"), b).is_err());
+        assert!(
+            f.evidence(
+                "rev",
+                f.structure("rev", &inputs, &files("x + x"), true).unwrap(),
+                b
+            )
+            .is_err()
+        );
     }
 }
 
@@ -144,18 +151,35 @@ fn replay_recomputes_host_counts_and_independently_grades_every_obligation() {
     let inputs = sealed();
     let base = files("x + x");
     let after = files("x * 2");
-    let before = f.evidence("base", &inputs, &base, body()).unwrap();
+    let before = f
+        .evidence(
+            "base",
+            f.structure("base", &inputs, &base, true).unwrap(),
+            body(),
+        )
+        .unwrap();
     let before_grade = f.grade(&before, "base", true, None).unwrap();
     assert_eq!(before_grade.passed, 4);
     assert_eq!(before_grade.example["name"], "zero");
-    let mut candidate = f.evidence("next", &inputs, &after, body()).unwrap();
+    let mut candidate = f
+        .evidence(
+            "next",
+            f.structure("next", &inputs, &after, false).unwrap(),
+            body(),
+        )
+        .unwrap();
     let grade = |e: &Evidence| f.grade(e, "next", false, Some(&before)).unwrap();
     assert_eq!(grade(&candidate).passed, 4);
     assert!(f.plan.host_rows_match(&inputs, &after, &candidate).unwrap());
     assert!(!f.plan.host_rows_match(&inputs, &base, &candidate).unwrap());
     assert!(f.grade(&before, "next", false, Some(&before)).is_err());
     let unrelated = f
-        .evidence("next", &inputs, &files("x + x # original"), body())
+        .evidence(
+            "next",
+            f.structure("next", &inputs, &files("x + x # original"), false)
+                .unwrap(),
+            body(),
+        )
         .unwrap();
     assert_eq!(
         grade(&unrelated).failures,
@@ -172,4 +196,72 @@ fn replay_recomputes_host_counts_and_independently_grades_every_obligation() {
     candidate.observed.rows.pop();
     assert!(!f.plan.host_rows_match(&inputs, &after, &candidate).unwrap());
     assert!(f.grade(&candidate, "next", false, Some(&before)).is_err());
+}
+
+#[test]
+fn source_only_evidence_must_prove_a_mismatch_and_cannot_certify_behavior() {
+    let f = freeze(sample()).unwrap();
+    let scope = sealed();
+    let bad = files("(x + x)");
+    let measure = |content: &str, base| {
+        f.structure("next", &scope, &files(content), base)
+            .unwrap()
+            .unwrap()
+            .rejection()
+    };
+    assert!(measure("x * 2", false).is_none());
+    assert!(measure("x + x", true).is_none());
+    let wrong = measure("(x + x)", false).unwrap();
+    let grade = f.grade(&wrong, "next", false, None).unwrap();
+    assert_eq!(grade.failures, ["old expression", "new expression"]);
+    assert_eq!(grade.not_run, ["zero", "positive"]);
+    assert_eq!((grade.passed, grade.total, grade.skips), (0, 4, 0));
+    assert_eq!(grade.example["actual"], 1);
+    assert_eq!(grade.example["expected"], 0);
+    assert!(f.plan.host_rows_match(&scope, &bad, &wrong).unwrap());
+    assert!(
+        !f.plan
+            .host_rows_match(&scope, &files("x * 2"), &wrong)
+            .unwrap()
+    );
+    // The very same observations match the baseline and cannot be a rejection.
+    assert!(f.grade(&wrong, "next", true, None).is_err());
+    assert!(f.grade(&wrong, "other", false, None).is_err());
+    for corrupt in [
+        |e: &mut Evidence| e.host_rejection = false,
+        |e: &mut Evidence| {
+            e.observed.rows.pop();
+        },
+        |e: &mut Evidence| e.observed.rows.swap(0, 1),
+        |e: &mut Evidence| e.observed.rows[1].id = 2,
+        |e: &mut Evidence| e.observed.rows[1].kind = "throw".into(),
+        |e: &mut Evidence| e.observed.rows[0].after.push(json!(2)),
+        |e: &mut Evidence| e.observed.rows[0].value = json!("1"),
+        |e: &mut Evidence| e.observed.rows.extend(body().rows),
+        |e: &mut Evidence| e.observed.line = Some(1),
+        |e: &mut Evidence| e.contract = "other".into(),
+    ] {
+        let mut attempt = wrong.clone();
+        corrupt(&mut attempt);
+        assert!(f.grade(&attempt, "next", false, None).is_err());
+    }
+    assert!(f.evidence("next", None, body()).is_err());
+    let stale = f.structure("earlier", &scope, &bad, false).unwrap();
+    assert!(f.evidence("next", stale, body()).is_err());
+    let mut other = f.clone();
+    other.id = "different".into();
+    assert!(
+        other
+            .evidence(
+                "next",
+                f.structure("next", &scope, &bad, false).unwrap(),
+                body()
+            )
+            .is_err()
+    );
+    let partial = measure("x + x # x * 2", false).unwrap();
+    let grade = f.grade(&partial, "next", false, None).unwrap();
+    assert_eq!(grade.passed, 1);
+    assert_eq!(grade.failures, ["old expression"]);
+    assert_eq!(grade.not_run.len(), 2);
 }

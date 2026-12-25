@@ -213,6 +213,12 @@ impl Journal {
         {
             return Err(damaged());
         }
+        if evidence.host_rejection != !grade.not_run.is_empty()
+            || (evidence.host_rejection
+                && (!frozen.plan.has_structure() || grade.failures.is_empty()))
+        {
+            return Err(damaged());
+        }
         let pure_pass = matches!(frozen.plan, Contract::Text { .. })
             && grade.failures.is_empty()
             && grade.skips == 0
@@ -221,6 +227,7 @@ impl Journal {
         let record = Record::Check {
             revision: evidence.revision.clone(),
             evidence: hash_json("bolt.evidence/1", evidence),
+            host_rejection: evidence.host_rejection,
         };
         self.write_record(&record, !pure_pass)
     }
@@ -976,6 +983,8 @@ pub enum JournalRecord<R> {
     Check {
         revision: String,
         evidence: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        host_rejection: bool,
     },
     Prepared {
         receipt: R,
@@ -1345,14 +1354,20 @@ fn validate_frames(
                 candidate = Some(patch);
                 edits += 1;
             }
-            Record::Check { revision, evidence }
-                if binding.is_some()
-                    && pending.is_none()
-                    && prepared.is_none()
-                    && revision == current
-                    && valid_hex(&evidence, 64) =>
+            Record::Check {
+                revision,
+                evidence,
+                host_rejection,
+            } if binding.is_some()
+                && pending.is_none()
+                && prepared.is_none()
+                && revision == current
+                && valid_hex(&evidence, 64) =>
             {
-                if checked.insert(revision, evidence).is_some() {
+                if checked
+                    .insert(revision, (evidence, host_rejection))
+                    .is_some()
+                {
                     return Err(damaged());
                 }
             }
@@ -1389,10 +1404,15 @@ fn validate_frames(
                         })
                     })
                     && r.frozen.as_ref().is_none_or(|f| {
-                        !f.plan.vm()
-                            || checked.keys().all(|rev| {
-                                guest_attempts.get(rev).map(Vec::len) == Some(f.plan.members())
-                            })
+                        checked.iter().all(|(rev, (_, rejected))| {
+                            if *rejected {
+                                f.plan.has_structure() && !guest_attempts.contains_key(rev)
+                            } else {
+                                !f.plan.vm()
+                                    || guest_attempts.get(rev).map(Vec::len)
+                                        == Some(f.plan.members())
+                            }
+                        })
                     })
                     && (r.checker != contract::checker_id()
                         || r.usage
@@ -1456,7 +1476,18 @@ fn validate_frames(
                     .into_iter()
                     .flatten()
                 {
-                    if checked.get(&e.revision) != Some(&hash_json("bolt.evidence/1", e)) {
+                    if checked.get(&e.revision)
+                        != Some(&(hash_json("bolt.evidence/1", e), e.host_rejection))
+                    {
+                        return Err(damaged());
+                    }
+                    if e.host_rejection
+                        && !r.frozen.as_ref().is_some_and(|f| {
+                            let base = e.revision == r.scope.revision;
+                            f.grade(e, &e.revision, base, r.before.as_ref())
+                                .is_ok_and(|g| !g.failures.is_empty())
+                        })
+                    {
                         return Err(damaged());
                     }
                 }

@@ -2,7 +2,7 @@
 //! untrusted. Only a fresh grade of the delivered revision can close a fix.
 use crate::provider::projection::Tracking;
 use crate::{
-    contract::{self, Evidence, Frozen, Grade, REQUIRED},
+    contract::{self, Evidence, Frozen, Grade, REQUIRED, Structure},
     edit::{Focus, ReadGroup, Recalled, Workspace},
     guest,
     guidance::{self, Reason},
@@ -940,6 +940,7 @@ impl Agent<'_> {
     fn observe(
         &mut self,
         index: usize,
+        structure: Option<Structure>,
         m: &mut Metrics,
         launcher: Option<&mut guest::Launcher>,
     ) -> Result<Evidence> {
@@ -1022,20 +1023,22 @@ impl Agent<'_> {
         } else {
             f.plan.observe_text(&self.r.scope, &self.workspace.files)?
         };
-        self.r.frozen.as_ref().unwrap().evidence(
-            &self.r.revision,
-            &self.r.scope,
-            &self.workspace.files,
-            body,
-        )
+        self.r
+            .frozen
+            .as_ref()
+            .unwrap()
+            .evidence(&self.r.revision, structure, body)
     }
     fn collect_group(
         &mut self,
         key: &'static str,
         members: usize,
+        structure: Option<Structure>,
         mut launcher: Option<&mut guest::Launcher>,
     ) -> Result<Evidence> {
-        let mut evidence = self.timed(key, |s, m| s.observe(0, m, launcher.as_deref_mut()))?;
+        let mut evidence = self.timed(key, |s, m| {
+            s.observe(0, structure, m, launcher.as_deref_mut())
+        })?;
         if members > 1 {
             for i in 1..members {
                 if evidence.observed.rows.len() != i {
@@ -1053,7 +1056,7 @@ impl Agent<'_> {
                     ),
                 )?;
                 let mut member =
-                    self.timed(key, |s, m| s.observe(i, m, launcher.as_deref_mut()))?;
+                    self.timed(key, |s, m| s.observe(i, None, m, launcher.as_deref_mut()))?;
                 if member.observed.line.is_some() || member.observed.rows.len() != 1 {
                     return Err(Problem::partial("Invalid regression inventory."));
                 }
@@ -1061,14 +1064,44 @@ impl Agent<'_> {
             }
             evidence = self.r.frozen.as_ref().unwrap().evidence(
                 &self.r.revision,
-                &self.r.scope,
-                &self.workspace.files,
+                None,
                 evidence.observed,
             )?;
         }
         Ok(evidence)
     }
-    fn check(&mut self, base: bool) -> Result<Grade> {
+    fn candidate(&mut self) -> Result<Grade> {
+        self.check(false, |_| Ok(()))
+    }
+
+    fn check(
+        &mut self,
+        base: bool,
+        prepare: impl FnOnce(&mut Self) -> Result<()>,
+    ) -> Result<Grade> {
+        let mut structure = None;
+        if self.r.frozen.as_ref().unwrap().plan.has_structure() {
+            // The data and contract are frozen. A full pass must still cross
+            // the normal execution and post-check guards on this revision.
+            structure = self.timed("structure", |s, _| {
+                s.clock.guard()?;
+                s.r.frozen.as_ref().unwrap().structure(
+                    &s.r.revision,
+                    &s.r.scope,
+                    &s.workspace.files,
+                    base,
+                )
+            })?;
+        }
+        let rejection = structure
+            .as_ref()
+            .and_then(Structure::rejection)
+            .filter(|e| self.r.can_reject_early(e, base));
+        if rejection.is_some() {
+            self.guard()?;
+        } else {
+            prepare(self)?;
+        }
         let key = if base { "baseline" } else { "candidate" };
         self.ui.progress(
             key,
@@ -1079,12 +1112,17 @@ impl Agent<'_> {
         let members = self.r.frozen.as_ref().unwrap().plan.members();
         // Reserve the entire group before launching the first VM. Never
         // report a passing prefix as the required inventory.
-        if self.r.usage.guest_attempts as usize + members > self.r.limits.max_guest_runs as usize {
+        if rejection.is_none()
+            && self.r.usage.guest_attempts as usize + members
+                > self.r.limits.max_guest_runs as usize
+        {
             return Err(Problem::exhausted(
                 "Insufficient guest allowance for the required group.",
             ));
         }
-        let evidence = if self.clock.limits.group_launcher {
+        let evidence = if let Some(observed) = rejection {
+            observed
+        } else if self.clock.limits.group_launcher {
             let request = self
                 .r
                 .frozen
@@ -1095,7 +1133,7 @@ impl Agent<'_> {
                 })?;
             let effect = self.intent("guest_group", request)?;
             let mut launcher = guest::Launcher::new(&effect, true)?;
-            let result = self.collect_group(key, members, Some(&mut launcher));
+            let result = self.collect_group(key, members, structure, Some(&mut launcher));
             // A guard can fail between members. Always close the outer
             // launcher before settling the durable group effect.
             launcher.close(self.clock)?;
@@ -1105,13 +1143,13 @@ impl Agent<'_> {
             if base {
                 self.open_launcher()?;
             }
-            let result = self.collect_group(key, members, None);
+            let result = self.collect_group(key, members, structure, None);
             if let Err(problem) = &result {
                 self.launch_error = Some(problem.clone());
             }
             result?
         } else {
-            self.collect_group(key, members, None)?
+            self.collect_group(key, members, structure, None)?
         };
         let f = self.r.frozen.as_ref().unwrap();
         let mark = self.r.trace.start(self.clock, "grade", &self.r.revision);
@@ -1156,7 +1194,13 @@ impl Agent<'_> {
         }
         self.guard()?;
         self.r.validate_regrade()?;
-        let message = if base {
+        let message = if !grade.not_run.is_empty() {
+            format!(
+                "{} · {} function cases not run",
+                crate::ui::witness(&grade),
+                grade.not_run.len()
+            )
+        } else if base {
             format!("{} cases · {}", grade.total, crate::ui::witness(&grade))
         } else if grade.failures.is_empty() {
             format!("{} of {} passed · no skips", grade.passed, grade.total)
@@ -1313,34 +1357,36 @@ impl Agent<'_> {
         }
         let mut prepared = None;
         let mut direct = None;
-        if self.r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
-            if let Some(focus) = &focus
-                && seed.is_none()
-            {
-                focus.preflight(&self.workspace)?;
-            }
-            // Do not boot a guest just to discover a missing subscription.
-            // A continuation or an external diff may finish without a model.
-            // An early local check cannot authorize dispatch after the guest.
-            if matches!(req.provider, Some(Route::Codex | Route::ChatGpt))
-                && seed.is_none()
-                && external.is_none()
-                && guest::supported_host()
-            {
-                self.clock.admit()?;
-                if matches!(req.provider, Some(Route::ChatGpt)) {
-                    direct = Some(self.direct(&req)?);
-                } else {
-                    prepared = Some(self.account(&req)?);
-                }
-            }
-            self.timed("isolation", |s, _| {
-                s.clock.admit()?;
-                guest::ready(s.clock)
-            })?;
-        }
         if self.r.frozen.is_some() {
-            let first = self.check(true)?;
+            let first = self.check(true, |agent| {
+                if agent.r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
+                    if let Some(focus) = &focus
+                        && seed.is_none()
+                    {
+                        focus.preflight(&agent.workspace)?;
+                    }
+                    // Do not boot a guest just to discover a missing subscription.
+                    // A continuation or an external diff may finish without a model.
+                    // An early local check cannot authorize dispatch after the guest.
+                    if matches!(req.provider, Some(Route::Codex | Route::ChatGpt))
+                        && seed.is_none()
+                        && external.is_none()
+                        && guest::supported_host()
+                    {
+                        agent.clock.admit()?;
+                        if matches!(req.provider, Some(Route::ChatGpt)) {
+                            direct = Some(agent.direct(&req)?);
+                        } else {
+                            prepared = Some(agent.account(&req)?);
+                        }
+                    }
+                    agent.timed("isolation", |s, _| {
+                        s.clock.admit()?;
+                        guest::ready(s.clock)
+                    })?;
+                }
+                Ok(())
+            })?;
             if !first.failures.is_empty() {
                 return Err(Problem::partial(
                     "The observed behavior did not reproduce the agreed baseline. No edit or model request was made.",
@@ -1372,7 +1418,7 @@ impl Agent<'_> {
                     "Patch checked for exact application only. No acceptance contract.",
                 ));
             }
-            let grade = self.check(false)?;
+            let grade = self.candidate()?;
             if grade.failures.is_empty() {
                 self.accept()?;
             }
@@ -1394,7 +1440,7 @@ impl Agent<'_> {
             }
             self.seal()?;
             if self.r.frozen.is_some() {
-                let grade = self.check(false)?;
+                let grade = self.candidate()?;
                 // An expanded fork compared the original rows in validate_regrade.
                 if origin.extension.is_none()
                     && let Some(expected) = &origin.prior_check
@@ -2017,7 +2063,7 @@ impl Agent<'_> {
                 })?;
                 self.seal()?;
                 if self.r.frozen.is_some() {
-                    match self.check(false) {
+                    match self.candidate() {
                         Ok(grade) if grade.failures.is_empty() => {
                             self.accept()?;
                             if !self.explaining() {

@@ -760,12 +760,29 @@ impl Ui {
         }
         if let Ok(before) = r.grade(true) {
             msg.push_str(&format!("\n  Before    {}", witness(&before)));
+            if !before.not_run.is_empty() {
+                msg.push_str(&format!(
+                    "\n  Not run   {}",
+                    printable(&before.not_run.join(", "))
+                ));
+            }
         }
         if let Ok(after) = r.grade(false) {
-            msg.push_str(&format!(
-                "\n  Required  {} / {} passed · 0 skipped · {}",
-                after.passed, after.total, after.check
-            ));
+            if after.not_run.is_empty() {
+                msg.push_str(&format!(
+                    "\n  Required  {} / {} passed · {} skipped · {}",
+                    after.passed, after.total, after.skips, after.check
+                ));
+            } else {
+                msg.push_str(&format!(
+                    "\n  Required  {} / {} passed · {} failed · {} not run\n  Not run   {}",
+                    after.passed,
+                    after.total,
+                    after.failures.len(),
+                    after.not_run.len(),
+                    printable(&after.not_run.join(", "))
+                ));
+            }
             if !after.failures.is_empty() {
                 msg.push_str(&format!("\n  Mismatch  {}", witness(&after)));
             }

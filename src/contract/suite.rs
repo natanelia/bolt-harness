@@ -211,6 +211,7 @@ pub fn group_grade(
         total: rows.len(),
         passed: rows.len() - failures.len(),
         failures,
+        not_run: vec![],
         skips: 0,
         example: json!({"name":test.name,"path":path,"line":test.line.or(prior.line),"before":prior.state,"expected":"pass",
             "actual":test.state,"diagnostic":test.detail,"inventory":hash_json("bolt.tests/1",&names)}),
@@ -244,6 +245,7 @@ mod tests {
             revision: rev.to_owned(),
             contract: "frozen".into(),
             observed: body(tests),
+            host_rejection: false,
         }
     }
     fn original() -> Evidence {

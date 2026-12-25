@@ -191,6 +191,7 @@ impl Receipt {
                                   verifier: &str| {
                     let status = match &grade {
                         None => "unavailable",
+                        Some(g) if g.not_run.iter().any(|n| n == criterion) => "unavailable",
                         Some(g)
                             if failed(g, criterion, preserve.is_none(), i, f.plan.members()) =>
                         {
@@ -209,7 +210,7 @@ impl Receipt {
                         json!({"id":format!("{phase}.{}",i+1),"origin":if preserve.is_some(){"operator contract"}else{"frozen project suite"},
                         "criterion":criterion,"preserve":preserve,"scope":revision,"inputs":[f.id,self.checker,self.scope.revision],
                         "verifier":verifier,"state":state(status),
-                        "evidence_refs":grade.iter().map(|g|&g.observed_digest).collect::<Vec<_>>() }),
+                        "evidence_refs":grade.iter().filter(|_| status != "unavailable").map(|g|&g.observed_digest).collect::<Vec<_>>() }),
                     )
                 };
                 match &f.plan {

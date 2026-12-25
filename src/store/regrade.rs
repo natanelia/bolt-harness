@@ -93,21 +93,29 @@ impl Prefix {
 
     fn compare(&self, plan: &Contract, evidence: &Evidence, prior: &str) -> Result<()> {
         let (primary, counts) = inventory(plan);
+        let (provided, retained) = if evidence.host_rejection {
+            if self.counts == 0 || !plan.has_structure() {
+                return Err(damaged());
+            }
+            (0, 0)
+        } else {
+            (primary, self.primary)
+        };
         if primary < self.primary
             || counts < self.counts
-            || evidence.observed.rows.len() != primary + counts
+            || evidence.observed.rows.len() != provided + counts
         {
             return Err(damaged());
         }
         let mut sample = evidence.clone();
         sample.contract.clone_from(&self.contract);
         let rows = &mut sample.observed.rows;
-        rows.truncate(primary + self.counts);
-        rows.drain(self.primary..primary);
+        rows.truncate(provided + self.counts);
+        rows.drain(retained..provided);
         // Guest suite members each return a single row with id 0. Only
         // host-computed count rows use the offset after the VM call list.
-        for (index, row) in rows.iter_mut().enumerate().skip(self.primary) {
-            row.id = index;
+        for (index, row) in rows.iter_mut().skip(retained).enumerate() {
+            row.id = self.primary + index;
         }
         if hash_json("bolt.evidence/1", &sample) != prior {
             return Err(Problem::blocked(
@@ -119,6 +127,35 @@ impl Prefix {
 }
 
 impl Receipt {
+    /// An old full result commits to its original calls. A new mismatch
+    /// cannot replace them. The only abbreviated replay we can compare is
+    /// one whose earlier evidence was itself the same source rejection.
+    pub fn can_reject_early(&self, evidence: &Evidence, base: bool) -> bool {
+        let Some(parent) = self.parent.as_ref() else {
+            return true;
+        };
+        if base {
+            return false;
+        }
+        if parent.revision != evidence.revision {
+            return true;
+        }
+        let Some(prior) = &parent.prior_check else {
+            return true;
+        };
+        let prefix = parent
+            .extension
+            .as_ref()
+            .or_else(|| parent.regrade.as_ref().and_then(|r| r.original.as_ref()));
+        if let Some(prefix) = prefix {
+            self.frozen
+                .as_ref()
+                .is_some_and(|f| prefix.compare(&f.plan, evidence, prior).is_ok())
+        } else {
+            hash_json("bolt.evidence/1", evidence) == *prior
+        }
+    }
+
     fn validate_extension(&self, parent: &Parent, prefix: &Prefix) -> Result<()> {
         let frozen = self.frozen.as_ref().ok_or_else(damaged)?;
         let prior = parent.prior_check.as_ref().ok_or_else(damaged)?;
@@ -309,6 +346,7 @@ mod tests {
         Evidence {
             contract: id.repeat(64),
             revision: "b".repeat(64),
+            host_rejection: false,
             observed: ResponseBody {
                 error: None,
                 line: None,
@@ -348,6 +386,22 @@ mod tests {
         assert!(prior.kept(&plan));
         let input = evidence("e", &[3, 4, 7, 1, 6]);
         prior.compare(&plan, &input, &expected).unwrap();
+        // The prior digest determines which calls have to be repeated.
+        // Only host rows carry shifted IDs on a source-only rejection.
+        let mut rejected = evidence("d", &[3, 4, 0]);
+        rejected.host_rejection = true;
+        rejected.observed.rows.drain(..2);
+        let proof = hash_json("bolt.evidence/1", &rejected);
+        let mut retry = evidence("e", &[3, 4, 7, 0, 6]);
+        retry.host_rejection = true;
+        retry.observed.rows.drain(..3);
+        prior.compare(&plan, &retry, &proof).unwrap();
+        assert!(prior.compare(&plan, &input, &proof).is_err());
+        assert!(prior.compare(&plan, &retry, &expected).is_err());
+        retry.observed.rows[0].value = json!(1);
+        assert!(prior.compare(&plan, &retry, &proof).is_err());
+        // Even identical count values cannot substitute for prior calls.
+        assert!(prior.compare(&plan, &retry, &expected).is_err());
         for values in [vec![2, 4, 7, 1, 6], vec![3, 4, 1, 0, 6], vec![3, 4, 7, 1]] {
             assert!(
                 prior

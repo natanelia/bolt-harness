@@ -62,20 +62,25 @@ def case(binary, language, variant):
         wall = (time.monotonic_ns() - start) // 1000
         receipt = rows[-1]["receipt"]
         task = receipt["task"]
-        assert receipt["usage"]["guest_attempts"] == 2 and receipt["usage"]["decisions"] == 0
+        omitted = [c["name"] for c in contract["cases"]] if variant == "unchanged-source" else []
+        assert receipt["usage"]["guest_attempts"] == (1 if omitted else 2)
+        assert receipt["usage"]["decisions"] == 0
         assert not receipt["host_changes"] and not receipt["unresolved_effects"]
         assert receipt["status"] == ("failed" if wrong else "verified")
         total = len(contract["cases"]) + len(contract["structure"])
         failures = {"changed-result": ["negative"], "unchanged-source": ["old expression", "new expression"]}.get(variant, [])
         assert receipt["before"]["passed"] == total and receipt["after"]["total"] == total
         assert receipt["after"]["failures"] == failures
-        assert receipt["after"]["passed"] == total - len(failures)
+        assert receipt["after"].get("not_run", []) == omitted
+        assert receipt["after"]["passed"] == total - len(failures) - len(omitted)
         review = run(exit_code, "review", task)[-1]["receipt"]
         assert review["after"] == receipt["after"]
         details = run(exit_code, "explain", task)
         obligations = [r["data"] for r in details if r.get("operation") == "obligation"
                        and r["data"]["id"].startswith("candidate.")]
         assert len(obligations) == total
+        assert [o["criterion"] for o in obligations if o["state"] == "unavailable"] == omitted
+        assert all(not o["evidence_refs"] for o in obligations if o["state"] == "unavailable")
         assert [o["criterion"] for o in obligations if o["state"] == "contradicted"] == failures
         assert [o["criterion"] for o in obligations if o["verifier"] == "host literal count"] == [
             c["name"] for c in contract["structure"]]

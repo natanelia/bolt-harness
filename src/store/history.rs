@@ -50,7 +50,9 @@ impl Store {
                         check_digest: None,
                     });
                 }
-                Record::Check { revision, evidence } => {
+                Record::Check {
+                    revision, evidence, ..
+                } => {
                     if let Some(row) = rows.last_mut()
                         && *revision == row.revision
                     {

@@ -132,7 +132,36 @@ pub struct Evidence {
     pub revision: String,
     pub contract: String,
     pub observed: ResponseBody,
+    // Only set by the controller on an independently observed mismatch.
+    // A guest ResponseBody cannot select this disposition.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_rejection: bool,
 }
+
+/// A one-use measurement on a sealed revision. Successful measurements are
+/// joined to a full guest result in memory and never reused across checks.
+pub struct Structure {
+    revision: String,
+    contract: String,
+    rows: Vec<Row>,
+    mismatch: bool,
+}
+
+impl Structure {
+    pub fn rejection(&self) -> Option<Evidence> {
+        self.mismatch.then(|| Evidence {
+            revision: self.revision.clone(),
+            contract: self.contract.clone(),
+            host_rejection: true,
+            observed: ResponseBody {
+                error: None,
+                line: None,
+                rows: self.rows.clone(),
+            },
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Grade {
     pub revision: String,
@@ -143,6 +172,8 @@ pub struct Grade {
     pub total: usize,
     pub passed: usize,
     pub failures: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_run: Vec<String>,
     pub example: Value,
     pub skips: u8,
 }
@@ -386,6 +417,9 @@ impl Contract {
         }
         Ok(())
     }
+    pub fn has_structure(&self) -> bool {
+        matches!(self, Self::Function { structure, .. } if !structure.is_empty())
+    }
     pub fn members(&self) -> usize {
         match self {
             Self::Text { .. } => 0,
@@ -495,10 +529,17 @@ impl Contract {
         ev: &Evidence,
     ) -> Result<bool> {
         match self {
-            Self::Text { .. } => Ok(self.observe_text(scope, files)? == ev.observed),
-            Self::Function { cases, .. } => Ok(ev.observed.rows.get(cases.len()..)
-                == Some(self.count_rows(scope, files)?.as_slice())),
-            Self::Suite { .. } => Ok(true),
+            Self::Text { .. } => {
+                Ok(!ev.host_rejection && self.observe_text(scope, files)? == ev.observed)
+            }
+            Self::Function { cases, .. } => {
+                let start = if ev.host_rejection { 0 } else { cases.len() };
+                Ok(
+                    ev.observed.rows.get(start..)
+                        == Some(self.count_rows(scope, files)?.as_slice()),
+                )
+            }
+            Self::Suite { .. } => Ok(!ev.host_rejection),
         }
     }
 }
@@ -605,11 +646,36 @@ impl Frozen {
         Ok(())
     }
 
-    pub fn evidence(
+    pub fn structure(
         &self,
         rev: &str,
         scope: &source::Scope,
         files: &Files,
+        baseline: bool,
+    ) -> Result<Option<Structure>> {
+        let Contract::Function { structure, .. } = &self.plan else {
+            return Ok(None);
+        };
+        if structure.is_empty() {
+            return Ok(None);
+        }
+        let rows = self.plan.count_rows(scope, files)?;
+        let mismatch = rows
+            .iter()
+            .zip(structure)
+            .any(|(r, c)| r.value != if baseline { c.before } else { c.after });
+        Ok(Some(Structure {
+            revision: rev.to_owned(),
+            contract: self.id.clone(),
+            rows,
+            mismatch,
+        }))
+    }
+
+    pub fn evidence(
+        &self,
+        rev: &str,
+        measured: Option<Structure>,
         mut body: ResponseBody,
     ) -> Result<Evidence> {
         if let Some(error) = &body.error {
@@ -636,7 +702,18 @@ impl Frozen {
                     "Incomplete or out-of-order function observation inventory.",
                 ));
             }
-            body.rows.extend(self.plan.count_rows(scope, files)?);
+        }
+        match (&self.plan, measured) {
+            (Contract::Function { structure, .. }, Some(measurement))
+                if measurement.revision == rev
+                    && measurement.contract == self.id
+                    && measurement.rows.len() == structure.len() =>
+            {
+                body.rows.extend(measurement.rows);
+            }
+            (Contract::Function { structure, .. }, None) if structure.is_empty() => (),
+            (Contract::Suite { .. } | Contract::Text { .. }, None) => (),
+            _ => return Err(Problem::stale("Missing or mismatched source observations.")),
         }
         if body.rows.len() > 32 || serde_json::to_vec(&body).unwrap().len() > 48 * 1024 {
             return Err(Problem::exhausted(
@@ -655,6 +732,7 @@ impl Frozen {
             revision: rev.into(),
             contract: self.id.clone(),
             observed: body,
+            host_rejection: false,
         })
     }
 
@@ -670,6 +748,13 @@ impl Frozen {
                 "Evidence was collected for another contract or revision.",
             ));
         }
+        let not_run = match &self.plan {
+            _ if !ev.host_rejection => Vec::new(),
+            Contract::Function {
+                cases, structure, ..
+            } if !structure.is_empty() => cases.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),
+            _ => return Err(Problem::partial("Unexpected source-only rejection.")),
+        };
         let total = match &self.plan {
             Contract::Function {
                 cases, structure, ..
@@ -692,7 +777,7 @@ impl Frozen {
                 "Missing, repeated or invalid check observations. No result was certified.",
             )
         };
-        if body.error.is_some() || body.line.is_some() || body.rows.len() != total {
+        if body.error.is_some() || body.line.is_some() || body.rows.len() + not_run.len() != total {
             return Err(missing());
         }
         let mut failures = vec![];
@@ -705,8 +790,11 @@ impl Frozen {
                 ..
             }
         );
-        for (i, row) in body.rows.iter().enumerate() {
-            if row.id != i {
+        for (slot, row) in body.rows.iter().enumerate() {
+            let i = slot + not_run.len();
+            if row.id != i
+                || (i >= offset && (!row.after.is_empty() || row.value.as_u64().is_none()))
+            {
                 return Err(missing());
             }
             let actual = match row.kind.as_str() {
@@ -761,6 +849,9 @@ impl Frozen {
                 );
             }
         }
+        if ev.host_rejection && failures.is_empty() {
+            return Err(missing());
+        }
         Ok(Grade {
             revision: revision.into(),
             contract: self.id.clone(),
@@ -768,7 +859,8 @@ impl Frozen {
             baseline,
             total,
             observed_digest: hash_json("bolt.observations/1", body),
-            passed: total - failures.len(),
+            passed: body.rows.len() - failures.len(),
+            not_run,
             failures,
             skips: 0,
             example: example.ok_or_else(missing)?,
