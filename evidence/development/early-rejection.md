@@ -13,6 +13,8 @@ The stale baseline said `x + x` appeared twice. It appeared once. No patch was p
 
 The [raw record](early-rejection.jsonl) includes all 16 commands, input and binary identities, grades, host spans, replay summaries and the paired candidate identities. Every verdict, patch digest and selected revision matched. There were 10 guest starts versus 16, and summed command times of 121.798 versus 197.581 seconds. Time starts around the child command and includes capturing its event stream to a local file. Subsequent review, recovery and audit are separate. The source project and parent journals did not change.
 
+[Eight independent patch checks](function-checks.json) exercised the default per-check launchers with \`scripts/check_equivalence.py\`. For each language the approved refactor and new feature passed. Changing the negative result failed its behavior example after two starts. Leaving the original expression in parentheses failed both source conditions after only the baseline start. Review, explanation, export policy, changed-contract invalidation and original file bytes were checked in each case. These are additional correctness controls outside the timing comparison.
+
 One trial per cell, same shared machine, both revised arms first under the seeded order. Cold cache state, contention and VM latency were uncontrolled. The TypeScript full recheck took longer. This measures the effect of a known rejection on this workload. The frequency of such rejections in developer tasks remains unknown.
 
 ```sh
