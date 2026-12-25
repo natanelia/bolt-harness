@@ -97,6 +97,18 @@ class TrialAudit(unittest.TestCase):
         self.assertEqual(sum(r["usage"]["input_tokens"] for r in rows), 3830)
         self.assertEqual(sum(r["usage"]["output_tokens"] for r in rows), 149)
 
+    def test_interruption_trials_preserve_batch_settings_and_limits(self):
+        ids = set()
+        for batch in (512, 128, 64, 32, 16, 4):
+            result = json.loads((ROOT/f"stop-{batch}.json").read_bytes())
+            stop.audit(result)
+            self.assertEqual(lab.batch_size(result, "bolt.peer-stop"), batch)
+            self.assertEqual([r["completed_checkpoints"] for r in result["samples"]], [1, 1, 1])
+            mem = result["peer_kib"]
+            self.assertTrue(0 < mem["VmRSS"] <= mem["VmHWM"] <= 1024*result["memory_mib"])
+            ids.add(tuple(result[k] for k in ("binary", "source", "model", "memory_mib", "threads")))
+        self.assertEqual(len(ids), 1)
+
     def test_legacy_batch_inferred_only_for_the_recorded_peer(self):
         stop_trial = json.loads((ROOT/"stop-512.json").read_bytes())
         self.assertEqual(lab.batch_size(stop_trial, "bolt.peer-stop"), 512)

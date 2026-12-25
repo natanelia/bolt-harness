@@ -47,6 +47,21 @@ python3 -EsB scripts/check_local_stop.py --binary "$BH" --python "$PYTHON" \
   --gguf "$GGUF" --sha256 "$EXPECTED_SHA256" --count 3 --out stop.json
 ```
 
+### Batch size
+
+Each size starts a new peer. The first set used the unmodified binding default at `bade482`. The others used the explicit `--batch-tokens` controls at `7285788`, in the order 16, 64, 4, 128, 32. Every signal arrived during the first batch. There are three trials per row. The 18 observations passed the interruption and subsequent handshake checks.
+
+| Prompt batch | Median controller return | Median peer stop | Peer stop range | Peer VmHWM |
+| --- | ---: | ---: | ---: | ---: |
+| [512](stop-512.json) | 21.31 ms | 19,580 ms | 18,418–20,149 ms | 2,314,308 KiB |
+| [128](stop-128.json) | 15.70 ms | 5,511 ms | 5,488–5,919 ms | 2,258,264 KiB |
+| [64](stop-64.json) | 13.02 ms | 3,826 ms | 3,006–4,350 ms | 2,248,996 KiB |
+| [32](stop-32.json) | 9.17 ms | 2,150 ms | 2,132–2,202 ms | 2,244,748 KiB |
+| [16](stop-16.json) | 11.87 ms | 961 ms | 767–971 ms | 2,242,396 KiB |
+| [4](stop-4.json) | 15.38 ms | 404 ms | 382–464 ms | 2,240,252 KiB |
+
+The memory figures cover the interrupt exercise only. Smaller batches reduced the observed delay and saved up to 74,056 KiB of peer VmHWM. This measurement says little about a complete prompt, requests during generation or an interrupt arriving near a batch boundary. Follow-up handshakes check readiness without submitting another prompt.
+
 ## Changing the first field
 
 The [binding check](grammar.json) compares the exact generated grammar for questions, repairs and repairs that permit removal. In the stock format the name of the first field can commit the decoder to a particular tool. For instance, beginning with `answer` allows only `finish`. With `--operation-first` the decoder has to choose an operation before generating arguments. Nineteen of 22 branches needed a reorder. The remaining three already started with `op`. The [comparison](../../../scripts/check_peer_grammar.py) rejects any other changed rule. This comparison establishes the field order in version 0.3.19 of the binding. The controller still validates the complete action independently.
