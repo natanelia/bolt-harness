@@ -3,6 +3,8 @@ EXTENDS Naturals
 \* One live investigation followed by an explicit scan requirement.
 \* Exact digests are abstract identities, never permissions. A "peer"
 \* change covers an added caller anywhere under the selected directory.
+\* A changed filter can select the same current files but a different
+\* future caller. Treat filter identity as a separate input to the scan.
 VARIABLE s
 Init ==
     s = [pc |-> "read", tree |-> FALSE, input |-> "none", shown |-> FALSE,
@@ -13,14 +15,14 @@ Init ==
 Read ==
     /\ s.pc = "read"
     /\ \E directory \in BOOLEAN :
-       \E view \in {"ok","sensitiveTail","lostBytes","split","revoked","changing"} :
+       \E view \in {"ok","sensitiveTail","lostBytes","split","revoked","changing","filteredOut"} :
         LET visible == view = "ok"
         IN s' = [s EXCEPT !.tree = directory, !.input = view,
                 !.shown = visible, !.pc = IF visible THEN "keep" ELSE "done"]
 
 Keep ==
     /\ s.pc = "keep"
-    /\ \E op \in {"live","private","prefix","replacement","more","stalePage"} :
+    /\ \E op \in {"live","private","prefix","replacement","more","stalePage","newFilter"} :
         LET accepted == op \in {"live","replacement"} \/ (op = "more" /\ ~s.tree)
             continued == op = "more" /\ ~s.tree
         IN s' = [s EXCEPT !.choice = op, !.next = continued,
@@ -31,7 +33,7 @@ Seal ==
     /\ s.pc = "seal"
     /\ \E selected \in BOOLEAN :
        \E drift \in {"same","bytes","unseenTail","peer","identity","mode",
-                      "root","omitted","fileAsTree","uncertain"} :
+                      "root","omitted","fileAsTree","uncertain","filterSet"} :
         LET unchanged == drift = "same" \/ (~s.tree /\ drift \in {"peer","omitted"})
             ready == selected /\ unchanged /\ s.pinned = 1
         IN s' = [s EXCEPT !.change = drift, !.grant = selected, !.bound = ready,

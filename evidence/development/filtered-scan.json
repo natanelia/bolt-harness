@@ -1,0 +1,234 @@
+{
+  "tla-ts": {
+    "models": {
+      "ScanBinding": {
+        "config": "a20e5b54558a440e0c4b0addffa7f4ac72bc233e220ca9a9272c05d402c796f9",
+        "counterexamples": {
+          "absence": {
+            "steps": 4,
+            "violated": "Absence"
+          },
+          "dispatch": {
+            "steps": 5,
+            "violated": "Fresh"
+          },
+          "filtered_out": {
+            "steps": 2,
+            "violated": "Disclosure"
+          },
+          "grant": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "not_bound": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "old_filter_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "private_copy": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "replace": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "same_bytes": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "same_files": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "short_id": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "split_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "stale_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "tail": {
+            "steps": 2,
+            "violated": "Disclosure"
+          },
+          "uncertain": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "unseen": {
+            "steps": 4,
+            "violated": "File"
+          }
+        },
+        "depth": 5,
+        "generated": 369,
+        "model": "f5d3a97dfa1cb6ff0ec0748d26e176908bc659fdd9f03abecf8b22a9b011fd9e",
+        "states": 194,
+        "witnesses": {
+          "Absence": {
+            "steps": 5,
+            "violated": "UnreachableAbsence"
+          },
+          "ChangedFilter": {
+            "steps": 4,
+            "violated": "UnreachableChangedFilter"
+          },
+          "File": {
+            "steps": 5,
+            "violated": "UnreachableFile"
+          },
+          "FilteredOut": {
+            "steps": 2,
+            "violated": "UnreachableFilteredOut"
+          },
+          "LostCursor": {
+            "steps": 3,
+            "violated": "UnreachableLostCursor"
+          },
+          "Paged": {
+            "steps": 5,
+            "violated": "UnreachablePaged"
+          },
+          "PeerStale": {
+            "steps": 4,
+            "violated": "UnreachablePeerStale"
+          },
+          "ReplacementDenied": {
+            "steps": 5,
+            "violated": "UnreachableReplacementDenied"
+          },
+          "Revoked": {
+            "steps": 5,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "ScanBinding": {
+        "config": "a20e5b54558a440e0c4b0addffa7f4ac72bc233e220ca9a9272c05d402c796f9",
+        "counterexamples": {
+          "absence": {
+            "steps": 4,
+            "violated": "Absence"
+          },
+          "dispatch": {
+            "steps": 5,
+            "violated": "Fresh"
+          },
+          "filtered_out": {
+            "steps": 2,
+            "violated": "Disclosure"
+          },
+          "grant": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "not_bound": {
+            "steps": 4,
+            "violated": "Authority"
+          },
+          "old_filter_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "private_copy": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "replace": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "same_bytes": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "same_files": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "short_id": {
+            "steps": 3,
+            "violated": "Requirement"
+          },
+          "split_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "stale_page": {
+            "steps": 3,
+            "violated": "Page"
+          },
+          "tail": {
+            "steps": 2,
+            "violated": "Disclosure"
+          },
+          "uncertain": {
+            "steps": 4,
+            "violated": "File"
+          },
+          "unseen": {
+            "steps": 4,
+            "violated": "File"
+          }
+        },
+        "depth": 5,
+        "generated": 369,
+        "model": "f5d3a97dfa1cb6ff0ec0748d26e176908bc659fdd9f03abecf8b22a9b011fd9e",
+        "states": 194,
+        "witnesses": {
+          "Absence": {
+            "steps": 5,
+            "violated": "UnreachableAbsence"
+          },
+          "ChangedFilter": {
+            "steps": 4,
+            "violated": "UnreachableChangedFilter"
+          },
+          "File": {
+            "steps": 5,
+            "violated": "UnreachableFile"
+          },
+          "FilteredOut": {
+            "steps": 2,
+            "violated": "UnreachableFilteredOut"
+          },
+          "LostCursor": {
+            "steps": 3,
+            "violated": "UnreachableLostCursor"
+          },
+          "Paged": {
+            "steps": 5,
+            "violated": "UnreachablePaged"
+          },
+          "PeerStale": {
+            "steps": 4,
+            "violated": "UnreachablePeerStale"
+          },
+          "ReplacementDenied": {
+            "steps": 5,
+            "violated": "UnreachableReplacementDenied"
+          },
+          "Revoked": {
+            "steps": 5,
+            "violated": "UnreachableRevoked"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

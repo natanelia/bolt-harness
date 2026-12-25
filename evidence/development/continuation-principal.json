@@ -1,0 +1,202 @@
+{
+  "tla-ts": {
+    "models": {
+      "Principal": {
+        "config": "db95b4eac7eb0451ea0965d1283b98d2492da9ac2ab8703c2620d996539e6a69",
+        "counterexamples": {
+          "alias": {
+            "steps": 3,
+            "violated": "Owner"
+          },
+          "disclosure": {
+            "steps": 6,
+            "violated": "Private"
+          },
+          "key_rotation": {
+            "steps": 3,
+            "violated": "Owner"
+          },
+          "legacy": {
+            "steps": 3,
+            "violated": "Continuity"
+          },
+          "lost": {
+            "steps": 6,
+            "violated": "Uncertain"
+          },
+          "policy": {
+            "steps": 2,
+            "violated": "Auth"
+          },
+          "review_credentials": {
+            "steps": 2,
+            "violated": "ReadOnly"
+          },
+          "revoked": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "route": {
+            "steps": 3,
+            "violated": "Owner"
+          },
+          "stale_login": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "unfunded": {
+            "steps": 5,
+            "violated": "Reserve"
+          },
+          "unresolved": {
+            "steps": 3,
+            "violated": "Continuity"
+          },
+          "unstored": {
+            "steps": 5,
+            "violated": "Reserve"
+          }
+        },
+        "depth": 6,
+        "generated": 128,
+        "model": "51a5d5f7023d85022e1ee2ef8c5b8bf8ca896c7556943ee88502bd6bba71fb91",
+        "states": 70,
+        "witnesses": {
+          "AliasReused": {
+            "steps": 3,
+            "violated": "UnreachableAliasReused"
+          },
+          "ChangedAfterSelection": {
+            "steps": 4,
+            "violated": "UnreachableChangedAfterSelection"
+          },
+          "ChangedKey": {
+            "steps": 3,
+            "violated": "UnreachableChangedKey"
+          },
+          "NoAcknowledgement": {
+            "steps": 6,
+            "violated": "UnreachableNoAcknowledgement"
+          },
+          "NoRight": {
+            "steps": 2,
+            "violated": "UnreachableNoRight"
+          },
+          "OfflineReview": {
+            "steps": 2,
+            "violated": "UnreachableOfflineReview"
+          },
+          "SameKey": {
+            "steps": 5,
+            "violated": "UnreachableSameKey"
+          },
+          "SameUser": {
+            "steps": 5,
+            "violated": "UnreachableSameUser"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "Principal": {
+        "config": "db95b4eac7eb0451ea0965d1283b98d2492da9ac2ab8703c2620d996539e6a69",
+        "counterexamples": {
+          "alias": {
+            "steps": 3,
+            "violated": "Owner"
+          },
+          "disclosure": {
+            "steps": 6,
+            "violated": "Private"
+          },
+          "key_rotation": {
+            "steps": 3,
+            "violated": "Owner"
+          },
+          "legacy": {
+            "steps": 3,
+            "violated": "Continuity"
+          },
+          "lost": {
+            "steps": 6,
+            "violated": "Uncertain"
+          },
+          "policy": {
+            "steps": 2,
+            "violated": "Auth"
+          },
+          "review_credentials": {
+            "steps": 2,
+            "violated": "ReadOnly"
+          },
+          "revoked": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "route": {
+            "steps": 3,
+            "violated": "Owner"
+          },
+          "stale_login": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "unfunded": {
+            "steps": 5,
+            "violated": "Reserve"
+          },
+          "unresolved": {
+            "steps": 3,
+            "violated": "Continuity"
+          },
+          "unstored": {
+            "steps": 5,
+            "violated": "Reserve"
+          }
+        },
+        "depth": 6,
+        "generated": 128,
+        "model": "51a5d5f7023d85022e1ee2ef8c5b8bf8ca896c7556943ee88502bd6bba71fb91",
+        "states": 70,
+        "witnesses": {
+          "AliasReused": {
+            "steps": 3,
+            "violated": "UnreachableAliasReused"
+          },
+          "ChangedAfterSelection": {
+            "steps": 4,
+            "violated": "UnreachableChangedAfterSelection"
+          },
+          "ChangedKey": {
+            "steps": 3,
+            "violated": "UnreachableChangedKey"
+          },
+          "NoAcknowledgement": {
+            "steps": 6,
+            "violated": "UnreachableNoAcknowledgement"
+          },
+          "NoRight": {
+            "steps": 2,
+            "violated": "UnreachableNoRight"
+          },
+          "OfflineReview": {
+            "steps": 2,
+            "violated": "UnreachableOfflineReview"
+          },
+          "SameKey": {
+            "steps": 5,
+            "violated": "UnreachableSameKey"
+          },
+          "SameUser": {
+            "steps": 5,
+            "violated": "UnreachableSameUser"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

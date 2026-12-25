@@ -25,13 +25,28 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "Launcher": (212, 128, 12), "Acknowledgement": (967, 681, 7),
             "Guidance": (447, 273, 10), "Cleanup": (142, 79, 8),
             "Inverse": (145, 82, 12), "Session": (175, 83, 7),
-            "ScanBinding": (341, 180, 5), "SharedPool": (3612, 1092, 10),
+            "ScanBinding": (369, 194, 5), "SharedPool": (3612, 1092, 10),
             "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9),
-            "ExtendedFork": (57, 31, 8)}
+            "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "Principal": {
+        "review_credentials": ("!.looked = open", "!.looked = grant", "ReadOnly"),
+        "policy": (r'open == grant /\ provider', 'open == provider', "Auth"),
+        "legacy": (r"matched /\ known /\ clean", r"matched /\ clean", "Continuity"),
+        "unresolved": (r"matched /\ known /\ clean", r"matched /\ known", "Continuity"),
+        "alias": ('owner = "same"', r'owner \in {"same","substituted"}', "Owner"),
+        "key_rotation": (r'owner = "renewed" /\ a.route = "chatgpt"', 'owner = "renewed"', "Owner"),
+        "route": ('owner = "same"', r'owner \in {"same","routeChange"}', "Owner"),
+        "stale_login": ('IF latest = "same"', r'IF latest \in {"same","replaced"}', "Current"),
+        "revoked": ('IF latest = "same"', r'IF latest \in {"same","revoke"}', "Current"),
+        "unfunded": (r"budget /\ sync", "sync", "Reserve"),
+        "unstored": (r"budget /\ sync", "budget", "Reserve"),
+        "lost": ("!.pending = missed", "!.pending = FALSE", "Uncertain"),
+        "disclosure": ("!.public = FALSE", "!.public = TRUE", "Private"),
+    },
     "ExtendedFork": {
         "resume": (r"IF explicit /\ kept", "IF kept", "Selected"),
         "weaken": (r"kept /\ exact THEN", "exact THEN", "Selected"),
@@ -73,6 +88,9 @@ MUTANTS = {
         "one_grade": (r"t.evidence = 2 /\ ~t.paid", r"t.evidence >= 1 /\ ~t.paid", "Complete"),
     },
     "ScanBinding": {
+        "filtered_out": ('visible == view = "ok"',r'visible == view \in {"ok","filteredOut"}',"Disclosure"),
+        "old_filter_page": (r'continued == op = "more"',r'continued == op \in {"more","newFilter"}',"Page"),
+        "same_files": ('unchanged == drift = "same"',r'unchanged == drift \in {"same","filterSet"}',"File"),
         "tail": ('visible == view = "ok"', 'visible == view # "lostBytes"', "Disclosure"),
         "split_page": (r'continued == op = "more" /\ ~s.tree', r'continued == op = "more"', "Page"),
         "stale_page": (r'continued == op = "more"', r'continued == op \in {"more","stalePage"}', "Page"),
@@ -309,6 +327,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "Principal": {
+        "OfflineReview": r'a.shown /\ ~a.looked',
+        "NoRight": r'a.pc = "done" /\ a.route = "bedrock" /\ ~a.permitted /\ ~a.looked',
+        "SameUser": r'a.sent /\ a.identity = "renewed" /\ a.route = "chatgpt"',
+        "SameKey": r'a.sent /\ a.route = "bedrock"',
+        "ChangedKey": r'a.pc = "done" /\ a.route = "bedrock" /\ a.identity = "renewed" /\ a.recorded /\ a.resolved /\ ~a.restored',
+        "AliasReused": r'a.pc = "done" /\ a.route = "chatgpt" /\ a.identity = "substituted" /\ a.recorded /\ a.resolved /\ ~a.restored',
+        "ChangedAfterSelection": r'a.pc = "done" /\ a.restored /\ a.current = "replaced" /\ ~a.sent',
+        "NoAcknowledgement": r'a.pending /\ a.lost',
+    },
     "ExtendedFork": {
         "NewPatch": r'f.published /\ f.changed /\ f.saved',
         "Unchanged": r'f.published /\ ~f.changed',
@@ -339,6 +367,9 @@ WITNESSES = {
     "ScanBinding": {
         "File": r's.sent /\ ~s.tree /\ s.change = "peer"',
         "Absence": r's.sent /\ s.tree /\ s.change = "same"',
+        "FilteredOut": r's.pc = "done" /\ ~s.shown /\ s.input = "filteredOut"',
+        "LostCursor": r's.pc = "done" /\ s.choice = "newFilter" /\ ~s.next /\ s.pinned = 0',
+        "ChangedFilter": r's.pc = "done" /\ s.grant /\ s.tree /\ s.change = "filterSet" /\ ~s.bound',
         "PeerStale": r's.pc = "done" /\ s.tree /\ s.grant /\ ~s.started /\ s.change = "peer"',
         "Paged": r's.next /\ s.sent',
         "ReplacementDenied": r's.sent /\ s.choice = "replacement" /\ s.pinned = 1',
