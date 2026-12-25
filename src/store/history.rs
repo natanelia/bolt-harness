@@ -10,6 +10,8 @@ pub struct Revision {
     pub check_digest: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub host_rejection: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped_after: Option<u8>,
 }
 
 pub struct History {
@@ -51,18 +53,21 @@ impl Store {
                         bytes: body.len(),
                         check_digest: None,
                         host_rejection: false,
+                        stopped_after: None,
                     });
                 }
                 Record::Check {
                     revision,
                     evidence,
                     host_rejection,
+                    stopped_after,
                 } => {
                     if let Some(row) = rows.last_mut()
                         && *revision == row.revision
                     {
                         row.check_digest = Some(evidence.clone());
                         row.host_rejection = *host_rejection;
+                        row.stopped_after = *stopped_after;
                     }
                 }
                 _ => {}

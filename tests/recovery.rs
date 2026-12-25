@@ -181,6 +181,29 @@ fn restart_never_revives_or_skips_a_group_member() {
 }
 
 #[test]
+fn fail_fast_applies_only_to_grouped_tests() {
+    let repo = Repo::new();
+    repo.run(&[FIX, &["--fail-fast"]].concat(), &[])
+        .expect("blocked", 2);
+    repo.write("test_primary.py", "import unittest\n");
+    repo.run(
+        &[
+            "fix",
+            "go",
+            "--file",
+            "src/view.ts",
+            "--provider",
+            "session",
+            "--test",
+            "test_primary.py",
+            "--fail-fast",
+        ],
+        &[],
+    )
+    .expect("blocked", 2);
+}
+
+#[test]
 fn experimental_container_restarts_are_only_for_homogeneous_groups() {
     let repo = Repo::new();
     for flags in [

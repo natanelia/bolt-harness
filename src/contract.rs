@@ -136,6 +136,10 @@ pub struct Evidence {
     // A guest ResponseBody cannot select this disposition.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub host_rejection: bool,
+    // Number of fully observed test files before a controller decision
+    // to reject a candidate. Never inferred from a short guest response.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped_after: Option<u8>,
 }
 
 /// A one-use measurement on a sealed revision. Successful measurements are
@@ -153,6 +157,7 @@ impl Structure {
             revision: self.revision.clone(),
             contract: self.contract.clone(),
             host_rejection: true,
+            stopped_after: None,
             observed: ResponseBody {
                 error: None,
                 line: None,
@@ -176,6 +181,16 @@ pub struct Grade {
     pub not_run: Vec<String>,
     pub example: Value,
     pub skips: u8,
+}
+
+impl Grade {
+    pub fn complete_pass(&self) -> bool {
+        self.total > 0
+            && self.passed == self.total
+            && self.skips == 0
+            && self.not_run.is_empty()
+            && self.failures.is_empty()
+    }
 }
 
 pub fn checker_id() -> String {
@@ -733,6 +748,7 @@ impl Frozen {
             contract: self.id.clone(),
             observed: body,
             host_rejection: false,
+            stopped_after: None,
         })
     }
 
@@ -747,6 +763,9 @@ impl Frozen {
             return Err(Problem::stale(
                 "Evidence was collected for another contract or revision.",
             ));
+        }
+        if ev.stopped_after.is_some() && !matches!(&self.plan, Contract::Suite { .. }) {
+            return Err(Problem::partial("Unexpected shortened test inventory."));
         }
         let not_run = match &self.plan {
             _ if !ev.host_rejection => Vec::new(),

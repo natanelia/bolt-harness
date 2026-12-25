@@ -108,8 +108,17 @@ fn read_row(row: &Row, entry: &str) -> Result<Vec<Test>> {
     Ok(rows)
 }
 
-fn read(body: &ResponseBody, entry: &str, regressions: &[String]) -> Result<Vec<Test>> {
-    if body.error.is_some() || body.line.is_some() || body.rows.len() != regressions.len() + 1 {
+fn read(
+    body: &ResponseBody,
+    entry: &str,
+    regressions: &[String],
+    members: usize,
+) -> Result<Vec<Test>> {
+    if body.error.is_some()
+        || body.line.is_some()
+        || body.rows.len() != members
+        || !(1..=regressions.len() + 1).contains(&members)
+    {
         return Err(incomplete());
     }
     let mut inventory = vec![];
@@ -123,7 +132,14 @@ fn read(body: &ResponseBody, entry: &str, regressions: &[String]) -> Result<Vec<
             inventory.push(test);
         }
     }
-    if !(2..=64).contains(&inventory.len()) {
+    // A single completed test can disprove a candidate, never establish
+    // the reproducer and independent preservation case by itself.
+    let minimum = if members == regressions.len() + 1 {
+        2
+    } else {
+        1
+    };
+    if !(minimum..=64).contains(&inventory.len()) {
         return Err(incomplete());
     }
     Ok(inventory)
@@ -155,17 +171,37 @@ pub fn group_grade(
             .filter(|e| e.contract == ev.contract && e.revision != ev.revision)
             .ok_or_else(incomplete)?
     };
-    let before = read(&original.observed, entry, regressions)?;
-    let rows = read(&ev.observed, entry, regressions)?;
+    let full = regressions.len() + 1;
+    if original.host_rejection || original.stopped_after.is_some() || ev.host_rejection {
+        return Err(incomplete());
+    }
+    let members = match ev.stopped_after.map(usize::from) {
+        None => full,
+        Some(n) if !baseline && (1..full).contains(&n) => n,
+        _ => return Err(incomplete()),
+    };
+    let before = read(&original.observed, entry, regressions, full)?;
+    let rows = read(&ev.observed, entry, regressions, members)?;
     let names: Vec<&str> = before.iter().map(|t| t.name.as_str()).collect();
+    let expected = before.partition_point(|t| t.member < members);
     if !rows
         .iter()
         .map(|t| t.name.as_str())
-        .eq(names.iter().copied())
+        .eq(names[..expected].iter().copied())
     {
         return Err(Problem::partial(
             "Test inventory or order changed between the base and candidate. No success claim.",
         ));
+    }
+    if members != full
+        && rows
+            .iter()
+            .find(|t| t.state == "assertion")
+            .map(|t| t.member)
+            != Some(members - 1)
+    {
+        // Only the first complete failing member can authorize a stop.
+        return Err(incomplete());
     }
     let witnesses = before
         .iter()
@@ -208,10 +244,10 @@ pub fn group_grade(
         check: label.into(),
         baseline,
         observed_digest: hash_json("bolt.observations/1", &ev.observed),
-        total: rows.len(),
+        total: before.len(),
         passed: rows.len() - failures.len(),
         failures,
-        not_run: vec![],
+        not_run: names[expected..].iter().map(|s| s.to_string()).collect(),
         skips: 0,
         example: json!({"name":test.name,"path":path,"line":test.line.or(prior.line),"before":prior.state,"expected":"pass",
             "actual":test.state,"diagnostic":test.detail,"inventory":hash_json("bolt.tests/1",&names)}),
@@ -246,6 +282,7 @@ mod tests {
             contract: "frozen".into(),
             observed: body(tests),
             host_rejection: false,
+            stopped_after: None,
         }
     }
     fn original() -> Evidence {
@@ -326,6 +363,77 @@ mod tests {
                 _ => rows[1].id = 1,
             }
             assert!(grade(&invalid, false).is_err());
+        }
+    }
+
+    #[test]
+    fn stopped_groups_need_complete_observed_members_and_a_real_failure() {
+        let protected = vec!["guard.py".to_owned(), "second.py".to_owned()];
+        let mut base = ev(vec![row("stale", false)], "base");
+        for (i, path) in protected.iter().enumerate() {
+            let mut extra = body(vec![row("preserve", true), row(&format!("edge{i}"), true)])
+                .rows
+                .remove(0);
+            extra.after = vec![json!(path)];
+            base.observed.rows.push(extra);
+        }
+        let grade = |e: &Evidence| {
+            group_grade(
+                "tests/test_app.py",
+                &protected,
+                e,
+                false,
+                Some(&base),
+                "unit",
+            )
+        };
+        let mut first = base.clone();
+        first.revision = "child".to_owned();
+        first.observed.rows.truncate(1);
+        assert!(grade(&first).is_err());
+        first.stopped_after = Some(1);
+        let early = grade(&first).unwrap();
+        assert_eq!((early.passed, early.total, early.skips), (0, 5, 0));
+        assert_eq!(early.failures, ["[1] stale"]);
+        assert_eq!(
+            early.not_run,
+            ["[2] preserve", "[2] edge0", "[3] preserve", "[3] edge1"]
+        );
+        assert!(group_grade("tests/test_app.py", &protected, &first, true, None, "unit").is_err());
+
+        let mut second = base.clone();
+        second.revision = "child".to_owned();
+        second.observed.rows.truncate(2);
+        second.stopped_after = Some(2);
+        second.observed.rows[0].value = json!([row("stale", true)]);
+        second.observed.rows[1].value[1] = row("edge0", false);
+        let late = grade(&second).unwrap();
+        assert_eq!((late.passed, late.total), (2, 5));
+        assert_eq!(late.failures, ["[2] edge0"]);
+        assert_eq!(late.not_run, ["[3] preserve", "[3] edge1"]);
+        assert_eq!(late.example["path"], "guard.py");
+        assert_eq!(late.example["inventory"], early.example["inventory"]);
+        for mode in 0..15 {
+            let mut wrong = second.clone();
+            let rows = &mut wrong.observed.rows;
+            match mode {
+                0 => wrong.stopped_after = None,
+                1 => wrong.stopped_after = Some(0),
+                2 => wrong.stopped_after = Some(1),
+                3 => wrong.stopped_after = Some(3),
+                4 => wrong.stopped_after = Some(255),
+                5 => rows[1].value[1] = row("edge0", true),
+                6 => rows[1].value[1] = row("renamed", false),
+                7 => rows[1].value = json!([row("preserve", false)]),
+                8 => rows[0].value[0] = row("stale", false),
+                9 => rows[1].after = vec![json!("second.py")],
+                10 => rows[1].value[1]["state"] = json!("skip"),
+                11 => rows[1].value[1]["line"] = json!(null),
+                12 => wrong.host_rejection = true,
+                13 => wrong.observed.error = Some("ignored".into()),
+                _ => rows[1].value.as_array_mut().unwrap().reverse(),
+            }
+            assert!(grade(&wrong).is_err(), "mode {mode}");
         }
     }
 

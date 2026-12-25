@@ -230,6 +230,11 @@ pub fn run(
             "Use --from or --fork only for a private fix or run.",
         ));
     }
+    if clock.limits.fail_fast && (req.test.is_none() || req.regressions.is_empty()) {
+        return Err(Problem::blocked(
+            "--fail-fast requires --test and at least one --regression.",
+        ));
+    }
     if req.explain_change && (req.intent == "ask" || req.contract.is_none() && req.test.is_none()) {
         return Err(Problem::blocked(
             "--explain-change needs a fix or run with a frozen contract or test.",
@@ -1046,11 +1051,12 @@ impl Agent<'_> {
     }
     fn collect_group(
         &mut self,
-        key: &'static str,
+        base: bool,
         members: usize,
         structure: Option<Structure>,
         mut launcher: Option<&mut guest::Launcher>,
     ) -> Result<Evidence> {
+        let key = if base { "baseline" } else { "candidate" };
         let mut evidence = self.timed(key, |s, m| {
             s.observe(0, structure, m, launcher.as_deref_mut())
         })?;
@@ -1059,7 +1065,22 @@ impl Agent<'_> {
                 if evidence.observed.rows.len() != i {
                     return Err(Problem::partial("Missing test file result."));
                 }
-                let name = self.r.frozen.as_ref().unwrap().plan.member(i).unwrap();
+                let frozen = self.r.frozen.as_ref().unwrap();
+                if !base && self.r.limits.fail_fast {
+                    // Reuse the independent grader before skipping any launch.
+                    // A passing, incomplete, or inconsistent prefix cannot stop
+                    // the group. Full observations from a parent remain binding.
+                    evidence.stopped_after = Some(i as u8);
+                    if frozen
+                        .grade(&evidence, &self.r.revision, false, self.r.before.as_ref())
+                        .is_ok_and(|g| !g.failures.is_empty())
+                        && self.r.can_reject_early(&evidence, false)
+                    {
+                        break;
+                    }
+                    evidence.stopped_after = None;
+                }
+                let name = frozen.plan.member(i).unwrap();
                 self.ui.progress(
                     "required",
                     json!({"member":i+1,"path":name,"revision":self.r.revision}),
@@ -1077,11 +1098,13 @@ impl Agent<'_> {
                 }
                 evidence.observed.rows.append(&mut member.observed.rows);
             }
+            let stopped = evidence.stopped_after;
             evidence = self.r.frozen.as_ref().unwrap().evidence(
                 &self.r.revision,
                 None,
                 evidence.observed,
             )?;
+            evidence.stopped_after = stopped;
         }
         Ok(evidence)
     }
@@ -1148,7 +1171,7 @@ impl Agent<'_> {
                 })?;
             let effect = self.intent("guest_group", request)?;
             let mut launcher = guest::Launcher::new(&effect, true)?;
-            let result = self.collect_group(key, members, structure, Some(&mut launcher));
+            let result = self.collect_group(base, members, structure, Some(&mut launcher));
             // A guard can fail between members. Always close the outer
             // launcher before settling the durable group effect.
             launcher.close(self.clock)?;
@@ -1158,13 +1181,13 @@ impl Agent<'_> {
             if base {
                 self.open_launcher()?;
             }
-            let result = self.collect_group(key, members, structure, None);
+            let result = self.collect_group(base, members, structure, None);
             if let Err(problem) = &result {
                 self.launch_error = Some(problem.clone());
             }
             result?
         } else {
-            self.collect_group(key, members, structure, None)?
+            self.collect_group(base, members, structure, None)?
         };
         let f = self.r.frozen.as_ref().unwrap();
         let mark = self.r.trace.start(self.clock, "grade", &self.r.revision);
@@ -1209,7 +1232,13 @@ impl Agent<'_> {
         }
         self.guard()?;
         self.r.validate_regrade()?;
-        let message = if !grade.not_run.is_empty() {
+        let message = if !grade.not_run.is_empty() && self.r.limits.fail_fast {
+            format!(
+                "{} · {} tests not run",
+                crate::ui::witness(&grade),
+                grade.not_run.len()
+            )
+        } else if !grade.not_run.is_empty() {
             format!(
                 "{} · {} function cases not run",
                 crate::ui::witness(&grade),
@@ -1267,8 +1296,8 @@ impl Agent<'_> {
         self.guard()?;
         let before = self.r.grade(true)?;
         let after = self.r.grade(false)?;
-        if !before.failures.is_empty()
-            || !after.failures.is_empty()
+        if !before.complete_pass()
+            || !after.complete_pass()
             || before.total != after.total
             || self.r.revision == self.r.scope.revision
         {
@@ -1459,13 +1488,14 @@ impl Agent<'_> {
                 // An expanded fork compared the original rows in validate_regrade.
                 if origin.extension.is_none()
                     && let Some(expected) = &origin.prior_check
-                    && self
-                        .r
-                        .after
-                        .as_ref()
-                        .map(|e| hash_json("bolt.evidence/1", e))
-                        .as_ref()
-                        != Some(expected)
+                    && !self.r.after.as_ref().is_some_and(|e| {
+                        self.r
+                            .frozen
+                            .as_ref()
+                            .unwrap()
+                            .plan
+                            .matches_prior(e, expected)
+                    })
                 {
                     return Err(Problem::blocked(
                         "The restored check disagrees with its prior observation. Investigate before retrying.",

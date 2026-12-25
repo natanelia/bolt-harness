@@ -30,6 +30,31 @@ fn inventory(plan: &Contract) -> (usize, usize) {
     }
 }
 
+impl Contract {
+    /// A retained digest commits to all observations and to the controller's
+    /// disposition. A fresh full run may supply more rows after exactly the
+    /// same failure. Never project a short run onto an earlier full digest.
+    pub(crate) fn matches_prior(&self, evidence: &Evidence, prior: &str) -> bool {
+        if hash_json("bolt.evidence/1", evidence) == prior {
+            return true;
+        }
+        if !matches!(self, Contract::Suite { .. }) || evidence.stopped_after.is_some() {
+            return false;
+        }
+        // At most three earlier stopping points. A prefix is accepted only
+        // by the digest of a previously validated, explicitly stopped group.
+        let mut prefix = evidence.clone();
+        for n in (1..prefix.observed.rows.len()).rev() {
+            prefix.observed.rows.truncate(n);
+            prefix.stopped_after = Some(n as u8);
+            if hash_json("bolt.evidence/1", &prefix) == prior {
+                return true;
+            }
+        }
+        false
+    }
+}
+
 impl Prefix {
     fn from(frozen: &Frozen, baseline: Option<&Evidence>) -> Self {
         let (primary, counts) = inventory(&frozen.plan);
@@ -98,6 +123,11 @@ impl Prefix {
                 return Err(damaged());
             }
             (0, 0)
+        } else if let Some(n) = evidence.stopped_after.map(usize::from) {
+            if !matches!(plan, Contract::Suite { .. }) || !(1..self.primary).contains(&n) {
+                return Err(damaged());
+            }
+            (n, n)
         } else {
             (primary, self.primary)
         };
@@ -117,7 +147,7 @@ impl Prefix {
         for (index, row) in rows.iter_mut().skip(retained).enumerate() {
             row.id = self.primary + index;
         }
-        if hash_json("bolt.evidence/1", &sample) != prior {
+        if !plan.matches_prior(&sample, prior) {
             return Err(Problem::blocked(
                 "The repeated observations disagree with the earlier check. Investigate before relying on this result.",
             ));
@@ -127,9 +157,8 @@ impl Prefix {
 }
 
 impl Receipt {
-    /// An old full result commits to its original calls. A new mismatch
-    /// cannot replace them. The only abbreviated replay we can compare is
-    /// one whose earlier evidence was itself the same source rejection.
+    /// An old full result commits to its original calls. Only repeat a
+    /// shortened check when the parent recorded the same rejection.
     pub fn can_reject_early(&self, evidence: &Evidence, base: bool) -> bool {
         let Some(parent) = self.parent.as_ref() else {
             return true;
@@ -347,6 +376,7 @@ mod tests {
             contract: id.repeat(64),
             revision: "b".repeat(64),
             host_rejection: false,
+            stopped_after: None,
             observed: ResponseBody {
                 error: None,
                 line: None,
@@ -451,5 +481,19 @@ mod tests {
         prior
             .compare(&larger, &next, &hash_json("bolt.evidence/1", &first))
             .unwrap();
+        let full = hash_json("bolt.evidence/1", &first);
+        first.observed.rows.truncate(2);
+        first.stopped_after = Some(2);
+        let stopped = hash_json("bolt.evidence/1", &first);
+        prior.compare(&larger, &next, &stopped).unwrap();
+        next.observed.rows.truncate(2);
+        next.stopped_after = Some(2);
+        prior.compare(&larger, &next, &stopped).unwrap();
+        assert!(prior.compare(&larger, &next, &full).is_err());
+        next.observed.rows[1].value = json!(99);
+        assert!(prior.compare(&larger, &next, &stopped).is_err());
+        next.observed.rows.truncate(1);
+        next.stopped_after = Some(1);
+        assert!(prior.compare(&larger, &next, &stopped).is_err());
     }
 }

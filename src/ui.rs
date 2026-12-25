@@ -615,6 +615,9 @@ impl Ui {
         if r.limits.task_launcher {
             text.push_str("\n  Launcher  experimental · stopped container retained for this task · fresh guest per check");
         }
+        if r.limits.fail_fast {
+            text.push_str("\n  Fail fast  stop a candidate after its first failing file · full baseline and passing suite required");
+        }
         if r.limits.group_launcher {
             text.push_str("\n  Launcher  experimental · stopped container restarted per group · fresh guest per test file");
         }

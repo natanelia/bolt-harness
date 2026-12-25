@@ -2,7 +2,7 @@
 //! survive an unrelated private edit. A check always needs the entire
 //! revision, immutable plan, checker and execution environment.
 use crate::{
-    contract::{Contract, Grade},
+    contract::Contract,
     edit::Workspace,
     problem::{Status, digest, hash_json},
     store::Receipt,
@@ -191,9 +191,26 @@ impl Receipt {
                                   verifier: &str| {
                     let status = match &grade {
                         None => "unavailable",
-                        Some(g) if g.not_run.iter().any(|n| n == criterion) => "unavailable",
                         Some(g)
-                            if failed(g, criterion, preserve.is_none(), i, f.plan.members()) =>
+                            if includes(
+                                &g.not_run,
+                                criterion,
+                                preserve.is_none(),
+                                i,
+                                f.plan.members(),
+                            ) =>
+                        {
+                            "unavailable"
+                        }
+                        Some(g)
+                            if g.skips != 0
+                                || includes(
+                                    &g.failures,
+                                    criterion,
+                                    preserve.is_none(),
+                                    i,
+                                    f.plan.members(),
+                                ) =>
                         {
                             "contradicted"
                         }
@@ -270,13 +287,12 @@ impl Receipt {
     }
 }
 
-fn failed(grade: &Grade, name: &str, suite: bool, index: usize, members: usize) -> bool {
-    grade.skips != 0
-        || grade.failures.iter().any(|n| {
-            if suite {
-                members <= 1 || n.starts_with(&format!("[{}] ", index + 1))
-            } else {
-                n == name
-            }
-        })
+fn includes(names: &[String], name: &str, suite: bool, index: usize, members: usize) -> bool {
+    names.iter().any(|n| {
+        if suite {
+            members <= 1 || n.starts_with(&format!("[{}] ", index + 1))
+        } else {
+            n == name
+        }
+    })
 }

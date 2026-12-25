@@ -213,21 +213,25 @@ impl Journal {
         {
             return Err(damaged());
         }
-        if evidence.host_rejection != !grade.not_run.is_empty()
-            || (evidence.host_rejection
-                && (!frozen.plan.has_structure() || grade.failures.is_empty()))
+        let abbreviated = evidence.host_rejection || evidence.stopped_after.is_some();
+        if abbreviated == grade.not_run.is_empty()
+            || (abbreviated && grade.failures.is_empty())
+            || (evidence.host_rejection && !frozen.plan.has_structure())
+            || evidence.stopped_after.is_some_and(|n| {
+                grade.baseline
+                    || n == 0
+                    || usize::from(n) >= frozen.plan.members()
+                    || usize::from(n) != evidence.observed.rows.len()
+            })
         {
             return Err(damaged());
         }
-        let pure_pass = matches!(frozen.plan, Contract::Text { .. })
-            && grade.failures.is_empty()
-            && grade.skips == 0
-            && grade.total > 0
-            && grade.passed == grade.total;
+        let pure_pass = matches!(frozen.plan, Contract::Text { .. }) && grade.complete_pass();
         let record = Record::Check {
             revision: evidence.revision.clone(),
             evidence: hash_json("bolt.evidence/1", evidence),
             host_rejection: evidence.host_rejection,
+            stopped_after: evidence.stopped_after,
         };
         self.write_record(&record, !pure_pass)
     }
@@ -793,7 +797,7 @@ impl Receipt {
             }
             for base in [true, false] {
                 let grade = self.grade(base)?;
-                if !grade.failures.is_empty() || grade.passed != grade.total || grade.skips != 0 {
+                if !grade.complete_pass() {
                     return Err(damaged());
                 }
             }
@@ -985,6 +989,8 @@ pub enum JournalRecord<R> {
         evidence: String,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         host_rejection: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stopped_after: Option<u8>,
     },
     Prepared {
         receipt: R,
@@ -1358,14 +1364,16 @@ fn validate_frames(
                 revision,
                 evidence,
                 host_rejection,
+                stopped_after,
             } if binding.is_some()
+                && !(host_rejection && stopped_after.is_some())
                 && pending.is_none()
                 && prepared.is_none()
                 && revision == current
                 && valid_hex(&evidence, 64) =>
             {
                 if checked
-                    .insert(revision, (evidence, host_rejection))
+                    .insert(revision, (evidence, host_rejection, stopped_after))
                     .is_some()
                 {
                     return Err(damaged());
@@ -1403,10 +1411,17 @@ fn validate_frames(
                             })
                         })
                     })
+                    && (!r.limits.fail_fast
+                        || r.frozen.as_ref().is_some_and(|f| f.plan.members() > 1))
                     && r.frozen.as_ref().is_none_or(|f| {
-                        checked.iter().all(|(rev, (_, rejected))| {
+                        checked.iter().all(|(rev, (_, rejected, stopped))| {
                             if *rejected {
                                 f.plan.has_structure() && !guest_attempts.contains_key(rev)
+                            } else if let Some(n) = stopped.map(usize::from) {
+                                r.limits.fail_fast
+                                    && rev != &r.scope.revision
+                                    && (1..f.plan.members()).contains(&n)
+                                    && guest_attempts.get(rev).map(Vec::len) == Some(n)
                             } else {
                                 !f.plan.vm()
                                     || guest_attempts.get(rev).map(Vec::len)
@@ -1477,11 +1492,15 @@ fn validate_frames(
                     .flatten()
                 {
                     if checked.get(&e.revision)
-                        != Some(&(hash_json("bolt.evidence/1", e), e.host_rejection))
+                        != Some(&(
+                            hash_json("bolt.evidence/1", e),
+                            e.host_rejection,
+                            e.stopped_after,
+                        ))
                     {
                         return Err(damaged());
                     }
-                    if e.host_rejection
+                    if (e.host_rejection || e.stopped_after.is_some())
                         && !r.frozen.as_ref().is_some_and(|f| {
                             let base = e.revision == r.scope.revision;
                             f.grade(e, &e.revision, base, r.before.as_ref())

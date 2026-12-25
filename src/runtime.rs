@@ -36,6 +36,8 @@ pub struct Limits {
     pub group_launcher: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub task_launcher: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fail_fast: bool,
     #[serde(default, skip_serializing_if = "crate::guidance::Level::auto")]
     pub help_level: crate::guidance::Level,
     pub seconds: u64,
@@ -57,6 +59,7 @@ impl Limits {
             no_history: false,
             group_launcher: false,
             task_launcher: false,
+            fail_fast: false,
             help_level: crate::guidance::Level::Auto,
             seconds,
             memory_mib,

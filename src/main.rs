@@ -61,6 +61,9 @@ struct Cli {
     /// Experimental. Keep one stopped read-only launcher across private revisions of this task.
     #[arg(long, global = true, conflicts_with = "group_launcher")]
     task_launcher: bool,
+    /// Stop checking a rejected candidate after the first complete failing test file. Requires --regression.
+    #[arg(long, global = true)]
+    fail_fast: bool,
     /// Optional assistance after a rejected or repeated action. Auto starts minimal.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     help_level: guidance::Level,
@@ -511,6 +514,11 @@ fn dispatch(
                 if item.host_rejection {
                     summary.push_str(" · source mismatch · function cases not run");
                 }
+                if let Some(n) = item.stopped_after {
+                    summary.push_str(&format!(
+                        " · assertion failed in file {n} · remaining files not run"
+                    ));
+                }
             }
             if journal.receipt.outstanding() {
                 summary.push_str("\n  Unresolved effect · selection is blocked");
@@ -798,6 +806,7 @@ fn run_cli(cli: Cli) -> ExitCode {
     limits.no_history = cli.no_history;
     limits.group_launcher = cli.group_launcher;
     limits.task_launcher = cli.task_launcher;
+    limits.fail_fast = cli.fail_fast;
     if let Command::Ask(Task { setup: t, .. })
     | Command::Fix(Task { setup: t, .. })
     | Command::Run(Task { setup: t, .. })
