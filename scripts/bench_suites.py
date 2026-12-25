@@ -18,7 +18,13 @@ import time
 from bench_build import build_env, capture, command, record, require, unique_size
 
 SCHEMA = "bolt.test-layout/1"
-TARGETS = ("individual", "group")
+# Fixed before timing, by area. Deliberately fail on unclassified tests.
+FAMILIES = {
+    "actions": "agent_cli continuation follow guidance handles learn timing".split(),
+    "checks": "acceptance obligations presence recipe recovery regrade removal retention undo verify_export volatile witness".split(),
+    "protocols": "bedrock codex doctor mcp policy session".split(),
+    "source": "globs impact pool ranges scan workspace".split(),
+}
 FOCUS = "acceptance"
 ARBITER = "cli"
 
@@ -39,7 +45,15 @@ def suite_root(names):
     return (header + "".join(f"mod {name};\n" for name in sorted(names))).encode()
 
 
-def variants(source, revision):
+def grouping(names, arm):
+    if arm == "group":
+        return {ARBITER: names}
+    require(arm == "families" and sorted(t for items in FAMILIES.values() for t in items) == sorted(names),
+            "Unexpected test modules")
+    return FAMILIES
+
+
+def variants(source, revision, arm):
     tests = source/"tests"
     listing = command("git", "ls-tree", "-r", revision, "--", "tests")
     bodies = {}
@@ -57,12 +71,14 @@ def variants(source, revision):
         if dst.parent == tests:
             bodies[dst.stem] = body
     require(FOCUS in bodies and ARBITER not in bodies, "Expected an individual test layout")
-    group = tests/ARBITER
-    group.mkdir()
-    for name, body in bodies.items():
-        (group/f"{name}.rs").write_bytes(grouped(body))
-    (group/"main.rs").write_bytes(suite_root(bodies))
-    return sorted(bodies)
+    groups = grouping(sorted(bodies), arm)
+    for key, modules in groups.items():
+        group = tests/key
+        group.mkdir()
+        for name in modules:
+            (group/f"{name}.rs").write_bytes(grouped(bodies[name]))
+        (group/"main.rs").write_bytes(suite_root(modules))
+    return sorted(bodies), groups
 
 
 def run(argv, env, cwd):
@@ -101,7 +117,7 @@ def verify(cwd, env, files, jobs):
     manifest, outcomes = [], []
     elapsed = 0
     for name, exe in sorted(files.items()):
-        prefix = "" if name == ARBITER else name+"::"
+        prefix = "" if name == ARBITER or name in FAMILIES else name+"::"
         _, text = run([exe, "--list", "--format=terse"], env, cwd)
         manifest.extend(prefix+t.removesuffix(": test") for t in text.splitlines() if t.endswith(": test"))
         ns, text = run([exe, f"--test-threads={jobs}", "--color=never"], env, cwd)
@@ -112,21 +128,24 @@ def verify(cwd, env, files, jobs):
     return elapsed, sorted(manifest)
 
 
-def sequence(n):
+def sequence(n, arm):
+    targets = ("individual", arm)
     phases = [("initial", 0), ("unchanged", 0)]
     for i in range(1, n+1):
         phases.extend([("single", i), ("common", i)])
     for pos, (phase, index) in enumerate(phases):
-        order = TARGETS if (pos + pos//2) % 2 == 0 else TARGETS[::-1]
+        order = targets if (pos + pos//2) % 2 == 0 else targets[::-1]
         yield phase, index, order
 
 
 def collect(args):
-    revision = command("git", "rev-parse", "--verify", args.revision+"^{commit}")
+    revision = command("git", "rev-parse", "--verify", "--end-of-options", args.revision+"^{commit}")
     with tempfile.TemporaryDirectory(dir=args.work, prefix="bolt-tests-") as tmp, args.out.open("x") as f:
         root = Path(tmp).resolve()
         source = capture(revision, root)
-        names = variants(source, revision)
+        candidate = "families" if args.families else "group"
+        names, groups = variants(source, revision, candidate)
+        focus, = (key for key, items in groups.items() if FOCUS in items)
         target = root/"target"
         env = build_env("lean", target)
         ns, _ = run(["cargo", "build", "--bin", "bh", "--locked", "--offline",
@@ -134,15 +153,16 @@ def collect(args):
         exe = target/"debug"/("bh.exe" if os.name == "nt" else "bh")
         hold = hashlib.sha256(exe.read_bytes()).hexdigest()
         record(f, dict(schema=SCHEMA, revision=revision, initial_ns=ns, targets=names, count=args.edits,
+                       layout=candidate, modules=groups,
                        jobs=args.jobs, binary=hold, cargo=command("cargo", "-V"), rustc=command("rustc", "-vV"),
                        target_bytes=unique_size(target), driver=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()))
         print("CLI and dependencies", round(ns/1e9, 3), "s", flush=True)
         tests = source/"tests"
-        pairs = {arm: names if arm == "individual" else [ARBITER] for arm in TARGETS}
-        for phase, index, order in sequence(args.edits):
+        pairs = {"individual": names, candidate: sorted(groups)}
+        for phase, index, order in sequence(args.edits, candidate):
             if phase in ("single", "common"):
                 affected = [tests/"common/mod.rs"] if phase == "common" else [
-                    tests/f"{FOCUS}.rs", tests/ARBITER/f"{FOCUS}.rs"]
+                    tests/f"{FOCUS}.rs", tests/focus/f"{FOCUS}.rs"]
                 for file in affected:
                     with file.open("a") as out:
                         out.write(f'\nconst _: usize = {index};\n')
@@ -167,13 +187,21 @@ def audit(path):
             and all(re.fullmatch("[0-9a-f]{64}", h[k]) for k in ("binary", "driver")),
             "Unconfirmed build")
     names = h["targets"]
+    candidate = h.get("layout", "group")
+    groups = grouping(names, candidate)
+    require(("layout" not in h and "modules" not in h) or h.get("modules") == groups, "Different test modules")
+    focus, = (key for key, items in groups.items() if FOCUS in items)
     require(names == sorted(set(names)) and FOCUS in names and ARBITER not in names
             and [(r["phase"], r["index"], r["arm"]) for r in rows] ==
-            [(p, i, arm) for p, i, order in sequence(h["count"]) for arm in order], "Missing build")
+            [(p, i, arm) for p, i, order in sequence(h["count"], candidate) for arm in order], "Missing build")
     tests = rows[0]["passed"]
-    require(tests and tests == sorted(set(tests)), "No complete inventory")
+    require(tests and tests == sorted(set(tests)) and sorted({t.split("::")[0] for t in tests}) == names,
+            "No complete inventory")
     for r in rows:
-        expected = ([ARBITER] if r["arm"] == "group" else [FOCUS] if r["phase"] == "single" else names)
+        individual = r["arm"] == "individual"
+        expected = names if individual else sorted(groups)
+        if r["phase"] == "single":
+            expected = [FOCUS] if individual else [focus]
         if r["phase"] == "unchanged":
             expected = []
         require(r["compiled"] == expected and r["passed"] == tests and
@@ -182,7 +210,7 @@ def audit(path):
     for phase in ("initial", "unchanged", "single", "common"):
         print(phase, "median s", *(round(statistics.median(
             r["wall_ns"] for r in rows if r["phase"] == phase and r["arm"] == arm)/1e9, 3)
-                                  for arm in TARGETS))
+                                  for arm in ("individual", candidate)))
     return h, rows
 
 
@@ -194,7 +222,8 @@ def main():
     parser.add_argument("--work", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--edits", type=int, default=3)
+    parser.add_argument("--edits", type=int, default=1)
+    parser.add_argument("--families", action="store_true", help="Compare the original targets with four suites")
     args = parser.parse_args()
     if args.audit:
         audit(args.audit)

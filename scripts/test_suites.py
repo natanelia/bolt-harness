@@ -25,6 +25,16 @@ class IntegrationLayout(unittest.TestCase):
             with self.subTest(body=bad), self.assertRaises(ValueError):
                 lab.grouped(bad)
 
+    def test_every_original_module_is_built_once(self):
+        header = json.loads((AREA/"layout.jsonl").read_text().splitlines()[0])
+        modules = header["targets"]
+        for candidate in ("group", "families"):
+            compiled = [n for names in lab.grouping(modules, candidate).values() for n in names]
+            self.assertEqual(sorted(compiled), modules)
+        for invalid in (modules[1:], modules+modules[:1], modules+["new"]):
+            with self.subTest(modules=invalid), self.assertRaises(ValueError):
+                lab.grouping(invalid, "families")
+
     def test_layouts_rebuild_the_expected_targets_and_run_each_case(self):
         with contextlib.redirect_stdout(io.StringIO()):
             h, rows = lab.audit(AREA/"layout.jsonl")
