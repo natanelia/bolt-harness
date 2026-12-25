@@ -1,5 +1,5 @@
-//! Borrow names until selection. A listing is consumed before the walk
-//! descends, so every directory and the second pass can share one buffer.
+//! Borrow names until selection. A live scan finishes each listing before
+//! descending. A private seal reuses one reader per active directory depth.
 use super::{Dir, Problem, Result, selection};
 
 #[derive(Debug, PartialEq, Eq)]

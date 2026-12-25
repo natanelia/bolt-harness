@@ -1,7 +1,6 @@
 //! Bounded local investigation. No index, model, journal or project code.
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
-mod listing;
 mod pins;
 use super::glob::Globs;
 use super::*;

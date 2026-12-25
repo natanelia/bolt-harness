@@ -1,6 +1,7 @@
 //! Opt-in directory selection. This is a bounded, deterministic walk of
 //! named source trees. No ignore files, build configs or hooks are evaluated.
 use super::glob::Globs;
+use super::listing::{Kind, Listing};
 use super::*;
 
 #[derive(clap::Args, Default, Clone)]
@@ -171,6 +172,9 @@ pub struct Inventory {
 
 #[derive(Default)]
 struct Walk {
+    // Each handle releases its scratch when recursion returns. Only a
+    // 16 KiB buffer per active depth is needed on Linux (at most 16).
+    buffers: Vec<Listing>,
     entries: usize,
     omitted: usize,
     paths: BTreeMap<String, bool>,
@@ -342,45 +346,26 @@ impl Walk {
             )));
         }
         let filter = globs.directory(prefix);
-        for item in dir
-            .entries()
-            .map_err(|e| Problem::io("Cannot list source directory", e))?
-        {
+        let mut listing = self.buffers.pop().unwrap_or_default();
+        listing.read(dir, |name, kind| {
             self.entries += 1;
             if self.entries > entries {
                 return Err(Problem::exhausted(format!(
                     "Directory selection exceeds {entries} entries. Narrow the scope.",
                 )));
             }
-            let item = item.map_err(|e| Problem::io("Cannot read a directory entry", e))?;
-            let name = item
-                .file_name()
-                .into_string()
-                .map_err(|_| Problem::blocked("An unsupported path requires narrower grants."))?;
-            if omitted(&name) {
+            if kind == Kind::Omitted || kind == Kind::File && (!code(name) || !filter.includes(name)) {
                 self.omitted += 1;
-                continue;
-            }
-            let kind = item
-                .file_type()
-                .map_err(|e| Problem::io("Cannot inspect a directory entry", e))?;
-            if kind.is_symlink() || (!kind.is_dir() && !kind.is_file()) {
-                return Err(Problem::blocked(
-                    "Directory contains links or special files. Name the intended regular files explicitly.",
-                ));
-            }
-            if kind.is_file() && (!code(&name) || !filter.includes(&name)) {
-                self.omitted += 1;
-                continue;
+                return Ok(());
             }
             let path = if prefix == "." {
-                name.clone()
+                name.to_owned()
             } else {
                 format!("{prefix}/{name}")
             };
-            if kind.is_dir() {
+            if kind == Kind::Directory {
                 valid_path(&format!("{path}/file.py"))?;
-                self.visit(&below(dir, &name)?, &path, allow, globs, approved)?;
+                self.visit(&below(dir, name)?, &path, allow, globs, approved)?;
             } else {
                 // Only the identical name from this live seal can reuse its
                 // path and disclosure checks. Still enumerate the whole tree,
@@ -393,11 +378,8 @@ impl Walk {
                     valid_path(&path)?;
                     safe_text(&path)?;
                 }
-                if self
-                    .paths
-                    .insert(path.clone(), allow && !protected(&path))
-                    .is_some()
-                {
+                let writable = allow && !protected(&path);
+                if self.paths.insert(path, writable).is_some() {
                     return Err(Problem::blocked("Duplicate directory entry."));
                 }
                 if self.paths.len() > PATH_CAP {
@@ -406,7 +388,9 @@ impl Walk {
                     ));
                 }
             }
-        }
+            Ok(())
+        })?;
+        self.buffers.push(listing);
         Ok(())
     }
 }
@@ -678,6 +662,36 @@ pub(super) fn absent(dir: &Dir, path: &str) -> Result<FileView> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn private_walk_reuses_scratch_across_siblings_and_observes_late_members() {
+        let temp = tempfile::tempdir().unwrap();
+        for slot in 0..6 {
+            let path = temp.path().join(format!("d{slot}/src/inner"));
+            std::fs::create_dir_all(&path).unwrap();
+            std::fs::write(path.join("focus.ts"), "export const item = 1;").unwrap();
+            std::fs::write(path.join("omitted.ts"), [0xff]).unwrap();
+            std::fs::write(path.join(".private"), [0xff]).unwrap();
+        }
+        let dir = root(temp.path()).unwrap().1;
+        let inventory = Inventory {
+            directories: vec![(".".into(), true)],
+            globs: Globs::new(&["d?/**/focus*.ts".into()]).unwrap(),
+            ..Default::default()
+        };
+        let (first, seal) = inventory.walk(&dir, None).unwrap();
+        assert_eq!(first.entries, 36);
+        assert_eq!(first.dirs.len(), 19);
+        assert_eq!(first.paths.len(), 6);
+        assert_eq!(first.omitted, 12);
+        assert_eq!(first.buffers.len(), 4);
+        assert_eq!(inventory.walk(&dir, None).unwrap().1, seal);
+        std::fs::write(temp.path().join("d5/src/inner/focusExtra.ts"), []).unwrap();
+        let (last, changed) = inventory.walk(&dir, None).unwrap();
+        assert_eq!(last.paths.len(), 7);
+        assert_ne!(seal, changed);
+        assert_eq!(last.buffers.len(), 4);
+    }
 
     #[test]
     fn directory_grants_match_path_checks_and_reject_conflicts_before_mutation() {
