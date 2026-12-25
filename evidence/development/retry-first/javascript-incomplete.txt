@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/workspace/bolt-harness/scripts/check_retry_first.py", line 368, in <module>
+    main()
+  File "/workspace/bolt-harness/scripts/check_retry_first.py", line 358, in main
+    capture(args.binary, *inputs, args.edits or 3)
+  File "/workspace/bolt-harness/scripts/check_retry_first.py", line 279, in capture
+    repair = capture_turn(exe, work, root, lang, case, arm, launcher, edits=edits)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/bolt-harness/scripts/check_retry_first.py", line 85, in capture_turn
+    raise RuntimeError((label, terminal["exit"], terminal.get("message"), r.get("reasons")))
+RuntimeError: ('rejected', 5, None, [{'reason': 'The observation stream is incomplete or invalid. No result was certified.', 'status': 'partial'}])
