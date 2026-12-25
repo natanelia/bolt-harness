@@ -16,7 +16,7 @@ import subprocess
 import time
 import tempfile
 
-from package import TARGETS, command, inspect_native, require
+from package import TARGETS, check_binary_source, command, inspect_native, require, source_fingerprint
 
 
 def capture(revision, out):
@@ -50,6 +50,8 @@ def main():
     out = args.out.absolute()
     out.mkdir(mode=0o700, exist_ok=False)
     source = capture(revision, out)
+    identity = source_fingerprint({p.relative_to(source).as_posix(): p.read_bytes()
+                                   for p in source.rglob("*") if p.is_file()})
     (out/"revision").write_text(revision+"\n", encoding="ascii")
     tools = dict(compiler=command("rustc", "--version"), cargo=command("cargo", "--version"),
                  zig=command("zig", "version"), cargo_zigbuild=command("cargo-zigbuild", "--version"))
@@ -100,6 +102,7 @@ def main():
                 shutil.copyfile(release/name, binary)
                 binary.chmod(0o500)
                 data = binary.read_bytes()
+                check_binary_source(data, identity)
                 binary_info = inspect_native(label, data)
                 binary_sha = hashlib.sha256(data).hexdigest()
                 if args.llvm_ir:

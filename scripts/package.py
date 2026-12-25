@@ -245,24 +245,38 @@ def frozen_source():
     return result
 
 
-def check_fingerprint(source, image_id, checkpoint):
-    """Independently enumerate tracked controller inputs and derive the expected receipt ID."""
-    def bound(domain, parts):
-        digest = hashlib.sha256()
-        for item in [domain, *parts]:
-            digest.update(len(item).to_bytes(8,"little"))
-            digest.update(item)
-        return digest.hexdigest()
+def _bound(domain, parts):
+    digest = hashlib.sha256()
+    for item in [domain, *parts]:
+        digest.update(len(item).to_bytes(8, "little"))
+        digest.update(item)
+    return digest.hexdigest()
+
+
+def source_fingerprint(source):
+    """Independently enumerate checker inputs in the order required by build.rs."""
     names = sorted(k for k in source if k.startswith("src/") or
                    k in ("Cargo.toml","Cargo.lock","build.rs","guest/suite.py","guest/suite.mjs",
                          "tests/fixtures/lanes/acceptance.json","tests/fixtures/lanes/graph.py",
                          "tests/fixtures/lanes/correct.patch"))
     require(re.findall(r'^\s*"([a-zA-Z0-9_./-]+)",$',source["build.rs"].decode(),re.M) == names,
             "Checker fingerprint omits or reorders a tracked input")
-    identity = bound(b"bolt.checker.sources/1",[part for k in names for part in (k.encode(),source[k])])
+    return _bound(b"bolt.checker.sources/1", [part for k in names for part in (k.encode(), source[k])])
+
+
+def check_binary_source(data, identity):
+    # Detect accidentally reused Cargo artifacts before a smoke test or IR capture.
+    # This string is a consistency check. It cannot attest to a binary's authorship.
+    require(re.fullmatch(r"[0-9a-f]{64}", identity) and identity.encode("ascii") in data,
+            "Unexpected checker source identity in binary. Rebuild in a fresh target directory.")
+
+
+def check_fingerprint(source, image_id, checkpoint):
+    """Derive the expected receipt identity from source, guest and policy."""
+    identity = source_fingerprint(source)
     profile = b"linux-amd64/qemu-checkpoint/1" if checkpoint else b"linux-amd64/qemu-project/1"
     policy, = re.findall(rb'const POLICY: &str = "([^"]+)";', source["src/contract.rs"])
-    return identity, bound(b"bolt.checker/2", [policy,profile,image_id.encode("ascii"),identity.encode("ascii")])
+    return identity, _bound(b"bolt.checker/2", [policy,profile,image_id.encode("ascii"),identity.encode("ascii")])
 
 
 def platform_dir(version, checkpoint):
@@ -396,8 +410,8 @@ def main():
     require(image_id in builds["linux-x86_64"], "Controller missing the selected guest pin")
     image_id = image_id.decode("ascii")
     identity, checker = check_fingerprint(source, image_id, args.checkpoint)
-    require(all(identity.encode("ascii") in data for data in builds.values()),
-            "Build contains an unexpected checker source identity")
+    for data in builds.values():
+        check_binary_source(data, identity)
     title = f"Bolt-{version}" + ("-preview" if args.checkpoint else "")
     epoch = int(command("git", "log", "-1", "--format=%ct"))
     items = {k: v for k, v in builds.items() if not k.startswith("macos")}

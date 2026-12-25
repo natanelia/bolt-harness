@@ -2,7 +2,7 @@
 import re
 import unittest
 
-from package import ROOT, check_fingerprint
+from package import ROOT, check_binary_source, check_fingerprint, source_fingerprint
 
 
 def inputs():
@@ -21,6 +21,18 @@ class CheckerInputs(unittest.TestCase):
 
     def fingerprint(self, data):
         return check_fingerprint(data, self.image.decode(), True)
+
+    def test_old_or_partial_identity_stops_a_build(self):
+        identity = source_fingerprint(self.data)
+        self.assertEqual(identity, self.expected[0])
+        data = b"prefix\0" + identity.encode() + b"\0suffix"
+        check_binary_source(data, identity)
+        changed = {**self.data, "src/source.rs": self.data["src/source.rs"]+b"\n"}
+        for wrong in ("", identity[:20], source_fingerprint(changed)):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                check_binary_source(data, wrong)
+        with self.assertRaises(ValueError):
+            check_binary_source(data.replace(identity.encode(), identity[:63].encode()), identity)
 
     def test_file_coverage(self):
         for name in ("src/provider/pages.ld", "guest/suite.py", "guest/suite.mjs", "src/store/recent.rs",
