@@ -77,8 +77,18 @@ UNICODE = {
 }
 
 
-def add_unicode(cases, root, mib):
-    for name, line in UNICODE.items():
+# These accepted examples resemble sensitive markers. Include exceptional
+# and dense text so the fallback is costed whenever the default changes.
+NEAR_MARKERS = {
+    "fragments": "    return _tokenize(name) + _seconds_ago + _patch_set\n",
+    "repeated": "sswo" * 32 + "\n",
+    "lookalikes": "    # key = api_keycode + config.pi_key * client_seconder\n",
+    "prefixes": "    # -----BEGIN PUBLIC DATA-----    api_keys    set-color\n",
+}
+
+
+def add_lines(cases, root, mib, lines):
+    for name, line in lines.items():
         unit = line.encode()
         path = root/(name+".py")
         data = unit * (mib*MIB//len(unit))
@@ -134,8 +144,9 @@ def main():
     parser.add_argument("--cycles",type=int,default=100)
     parser.add_argument("--mixed-inputs",action="store_true", help="Include local study code and punctuation-rich controls")
     parser.add_argument("--unicode-inputs",action="store_true",help="Add CJK, Arabic, symbol-heavy and sparse UTF-8 pages")
+    parser.add_argument("--marker-inputs",action="store_true",help="Add frequent near matches of protected literals")
     parser.add_argument("--case",action="append",choices=("python","typescript","mixed","identifier",
-                        "python_tools","punctuation","dense",*UNICODE),help="Time one case. Repeat to select several.")
+                        "python_tools","punctuation","dense",*UNICODE,*NEAR_MARKERS),help="Time one case. Repeat to select several.")
     parser.add_argument("--out",type=Path,required=True)
     args=parser.parse_args()
     require(1<=args.mib<=32 and 1<=args.cycles<=1000,"Choose 1–32 MiB and 1–1000 cycles")
@@ -148,7 +159,9 @@ def main():
         root.mkdir()
         cases=setup(root,args.mib)
         if args.unicode_inputs or (args.case and set(args.case).intersection(UNICODE)):
-            add_unicode(cases,root,args.mib)
+            add_lines(cases,root,args.mib,UNICODE)
+        if args.marker_inputs or (args.case and set(args.case).intersection(NEAR_MARKERS)):
+            add_lines(cases,root,args.mib,NEAR_MARKERS)
         if args.mixed_inputs or (args.case and set(args.case) - cases.keys()):
             add_mixed_inputs(cases,root,args.mib)
         if args.case:

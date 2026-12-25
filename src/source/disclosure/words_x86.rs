@@ -31,7 +31,7 @@ const HIGH: [u8; 32] = [
 ];
 
 #[inline]
-fn vector(bytes: [u8; 32]) -> __m256i {
+pub(super) fn vector(bytes: [u8; 32]) -> __m256i {
     // SAFETY: both types contain exactly 32 bytes without padding. Every
     // bit pattern is valid. Passing by value requires no aligned reference.
     unsafe { std::mem::transmute(bytes) }

@@ -84,7 +84,7 @@ def commands(head, stream):
             "Unexpected command trial")
     inputs = head["inputs"]
     cases = {"python", "typescript", "mixed", "identifier", "python_tools", "punctuation", "dense",
-             *bulk.UNICODE}
+             *bulk.UNICODE, *bulk.NEAR_MARKERS}
     require(inputs and set(inputs).issubset(cases) and all(
             digest(v["sha256"]) and number(v["bytes"], 1, 34 * words.MIB) for v in inputs.values()),
             "Different workload")

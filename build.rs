@@ -58,6 +58,7 @@ const INPUTS: &[&str] = &[
     "src/sink.rs",
     "src/source.rs",
     "src/source/disclosure.rs",
+    "src/source/disclosure/markers_x86.rs",
     "src/source/disclosure/words_x86.rs",
     "src/source/glob.rs",
     "src/source/listing.rs",

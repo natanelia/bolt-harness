@@ -125,7 +125,20 @@ fn prune(block: &[u8], mut possible: u32) -> u32 {
     possible
 }
 
+#[cfg(target_arch = "x86_64")]
+mod markers_x86;
+
 fn marker(input: &[u8]) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    if input.len() >= 96 && std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: the CPU supports AVX2 and the input covers at least
+        // one complete window, including its three bytes of lookahead.
+        return unsafe { markers_x86::contains(input) };
+    }
+    portable_marker(input)
+}
+
+fn portable_marker(input: &[u8]) -> bool {
     // Always check a complete folded block, including enough overlap for
     // the longest literal. Apply the same mask to this exact block alone.
     static MATCHERS: LazyLock<Vec<Finder<'static>>> =
