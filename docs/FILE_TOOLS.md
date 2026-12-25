@@ -4,6 +4,20 @@ During an investigation, Bolt can return the one matching line and its citation 
 
 The direct ChatGPT provider can use these search shortcuts without an attached client. Run `bh login`, then try `bh ask "Where are shipping and pricing calculated?" --base examples/checkout --context shop`. A literal search in this mode includes a citation when a unique short line qualifies. A grouped request can explicitly ask for those lines. Only the approved selection can be searched. Whole-file group reads stay local to the attached session interface.
 
+## Find a file by name
+
+Use `bh files` when you know part of a name and want to choose which files to inspect. The directory is required. The source rules and optional positive glob filters are shared with `bh search`. To list two of the three Python paths in the checkout example, run
+
+```sh
+bh files --base examples/checkout --context . --glob '*.py' --limit 2 --json
+```
+
+The terminal event contains `result.paths`, `files`, `omitted`, `revision`, `more` and `next_offset` under `bolt.files/1`. Zero matches is a complete empty answer. The page limit is 32 by default and accepts 1–64 names. If `more` is true, repeat the request with `--offset` set to the zero-based `next_offset` and `--expected-revision` set to the full 64-character `revision`. Start from the beginning if the list changes.
+
+In chat, select a single live directory with `/context shop` or `/scope shop`. Use `/glob *.py` if desired, then `/files` and `/more`. An active private branch or a selection of several unrelated files is outside the listing scope. The command needs no sign-in and saves no task.
+
+Bolt walks the complete scope twice, including names after the displayed page. The path revision covers the root and traversed directories, selected paths, object identities, modes, filters and omission count. A replacement can change it even if the name stays the same. In-place edits can leave it unchanged. File bodies are neither read nor screened. The listing alone cannot establish what a file contains, authorize an edit or supply a content revision to another command.
+
 ## Read distant lines without a model
 
 Use `--lines` to compare several parts of a long file in one request. To inspect where shipping comes from and how it enters the order total, try the bundled example.

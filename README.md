@@ -22,7 +22,7 @@ A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use 
 
 ## Interactive terminal
 
-Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. It redraws up to six draft rows, updates changed lines in place and writes ordinary typing directly when it fits the current row. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Use `/glob PATTERN` to filter code trees by path. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.
+Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. It redraws up to six draft rows, updates changed lines in place and writes ordinary typing directly when it fits the current row. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Use `/glob PATTERN` to filter code trees by path. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Browse approved names with [`/files` and `/more`](docs/FILE_TOOLS.md#find-a-file-by-name). Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.
 
 ```text
 /scope shop
@@ -51,6 +51,7 @@ Use `/help-level guided` in the terminal or `--help-level guided` on a task for 
 ## Local search and large reads
 
 ```sh
+bh files --context src --glob '*.ts'
 bh search --context src "removeLane" "connections" "savedMap"
 bh search --context src --glob 'src/**/graph*.ts' "removeLane"
 bh search --read src/view.ts "label" --json
