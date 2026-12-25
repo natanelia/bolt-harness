@@ -112,6 +112,40 @@ Text contracts count non-overlapping, case-sensitive literal matches in selected
 
 The same size and changed/preserved case rules apply. Each path and literal pair must be unique. Literals are 1–256 bytes. A positive result certifies exactly the stated counts.
 
+### Answer one missing expectation
+
+If a contract omits one `after` value, review that example first. The developer decides what should happen. The question shows the input and the supplied `before` value. The baseline still has to demonstrate that value. Previewing the question reads only the explicit contract, uses no model and starts no project code.
+
+Try the [standalone example](../examples/witness/cases.json) from the repository root. It asks how many `Gray` literals the corrected file should contain. The previous label must disappear and the adjacent constant must survive.
+
+```sh
+bh witness --contract examples/witness/cases.json
+bh check --base examples/witness --file src/view.ts \
+  --contract examples/witness/cases.json \
+  --expect '3a86e6316faaa7d02ba7630c8ad55499de28cfa2a7bad8ea7dcc797467fe169f=1' \
+  --patch examples/witness/label.patch
+```
+
+Use the full ID printed by the first command. This example ID identifies the exact bundled bytes, including line endings. If it differs, review your local contract again. Changing `=1` to `=2` asks for two matches and the patch fails. An answer is ordinary JSON, including the quotes around a string. `null` is an explicit JSON value on function contracts. Literal counts and file presence require integers. Command arguments may appear in process listings and shell history. Keep sensitive material out of them.
+
+In chat, first select the same source and contract from the appropriate working directory. For the example, start `bh chat --base examples/witness` from the repository root.
+
+```text
+/file src/view.ts
+/contract examples/witness/cases.json
+/witness
+/expect 1
+/checks
+/fix Change the label from Grey to Gray and keep the saved value
+```
+
+The last command uses the selected model route. The question and answer commands are local. The next task consumes the answer even if it fails. A read-only question discards it. Use `/expect clear` to start over. `/forget`, `/checks clear`, `/clear` and a branch change also discard pending answers. These commands leave existing receipts intact.
+
+- Supply exactly one missing value in `cases` of a function or text contract. An existing value, including `null`, is fixed. Complete multiple missing values or additional structure rules in the reviewed contract itself.
+- The same `--expect 'ID=JSON'` works with `check`, `fix` and `run`. The ID binds the original file. The frozen contract ID also covers the answer, plan and checker. A changed file blocks a stale answer or review. The original file is never rewritten.
+- All ordinary checks and grants apply. The answer has a 2 KiB limit and the completed contract retains its 32 KiB limit. Filling a gap cannot bypass a missing neighbor or permit a test change.
+- The plan and receipt label `answered_case` using a one-based index. `bh explain` attributes that candidate obligation to `operator witness`. The completed plan is retained under the task's privacy policy. Guest requests still contain inputs only. Normal model exposure includes relevant check observations.
+
 ### File presence
 
 Use `"measure":"presence"` instead of a literal for a path whose existence matters. Supply numeric `0` for absent or `1` for present. A zero-byte existing file is present. An unused `--create` slot is absent. Bolt checks the selected revision's manifest and bytes, including during independent replay. Missing inputs in a damaged record cannot supply evidence of absence.

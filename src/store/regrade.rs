@@ -366,6 +366,7 @@ mod tests {
                 id: "d".repeat(64),
                 identity: "a".repeat(64),
                 path: None,
+                answered: None,
                 plan: plan.clone(),
             },
             None,

@@ -45,7 +45,7 @@ def fixture(directory):
     peer.main()
 
 
-def test(binary, root):
+def test(binary, root, witness=False):
     project = root/"project"
     state, transport = root/"state", root/"peer"
     profile = transport/"profile.json"
@@ -65,6 +65,11 @@ def test(binary, root):
         dict(name="old",path=FILE,literal="Grey",before=1,after=0),
         dict(name="new",path=FILE,literal="Gray",before=0,after=1),
         dict(name="keep",path=FILE,literal="const color",before=1,after=1)])))
+    if witness:
+        partial = json.loads(rule.read_text())
+        del partial["cases"][1]["after"]
+        rule.write_text(json.dumps(partial))
+    contract = rule.read_bytes()
     before = {p:sha(p) for p in folder.iterdir()}
     key = secrets.token_hex(32)
     env = dict(PATH=os.defpath, HOME=str(root), BOLT_LOCAL_SECRET=key)
@@ -120,8 +125,29 @@ def test(binary, root):
             submit("unfocus", "/focus-query", "edit tree")
             submit("edit_pick", "/pick src/label.ts:2", "private edits allowed", "Grey")
             submit("preserved", "/checks", "rule.json")
+            if witness:
+                submit("missing_answer", "/fix Change Grey to Gray", "example 2 (new)", "/witness")
+                submit("no_preview", "/expect 1", "Use /witness")
+                submit("witness", "/witness", "literal count", "Gray", "Before", "/expect JSON")
+                submit("invalid_json", "/expect {", "unambiguous JSON")
+                submit("answered", "/expect 1", "one submission")
+                submit("pending", "/checks", "answer selected")
+                submit("drop", "/expect clear", "cleared")
+                submit("preview_again", "/witness", "literal count")
+                submit("pre_forget", "/expect 1", "one submission")
+                submit("forget_answer", "/forget", "history cleared")
+                submit("forget_review", "/expect 1", "Use /witness")
+                submit("before_change", "/witness", "example 2 (new)")
+                submit("bind", "/expect 1", "one submission")
+                rule.write_bytes(contract+b"\n")
+                submit("changed_contract", "/fix Change Grey to Gray", "Stale evidence", "reviewed contract changed")
+                rule.write_bytes(contract)
+                submit("consumed", "/fix Change Grey to Gray", "example 2 (new)", "/witness")
+                require(len(requests.read_text().splitlines()) == 1, "Blocked repairs reached the peer")
+                submit("fresh", "/witness", "example 2 (new)")
+                submit("again", "/expect 1", "one submission")
             submit("repair", "/fix Change Grey to Gray", "Matched", "Verified for this contract",
-                   "checkout untouched")
+                   "checkout untouched", *(["operator answer for example 2"] if witness else []))
             submit("private", "/fork", "Selected")
             submit("no_switch", "/pick src/label.ts", "Select /base")
             submit("recheck", '/find-all ["Grey","Gray"]', "Grey · 0 matches", "Gray · 1 matches")
@@ -139,7 +165,11 @@ def test(binary, root):
         require(r["usage"]["local_requests"] == 1 and
                 [(p["directory"],p["path"]) for p in r["matched_scans"]] == [(False,FILE)],
                 "Missing reviewed file identity")
+        if witness:
+            require(r.get("answered_case") == (2 if r["status"] == "verified" else None),
+                    "Wrong witness origin")
         summaries.append(dict(status=r["status"], checks=r["usage"]["checks"]))
+    require(rule.read_bytes() == contract, "Contract was rewritten")
     require(sorted((s["status"],s["checks"]) for s in summaries) == [("answered",0),("verified",2)]
             and before == {p:sha(p) for p in folder.iterdir()}, "Unexpected outcome or changed checkout")
     return dict(binary=sha(binary), fixture="synthetic local peer", inference=False, file_count=len(before),
@@ -154,9 +184,10 @@ if __name__ == "__main__":
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("binary",type=Path)
         parser.add_argument("--out",type=Path)
+        parser.add_argument("--witness",action="store_true",help="Fill one expectation interactively")
         args = parser.parse_args()
         with tempfile.TemporaryDirectory(prefix="bh-pick-") as temp:
-            report = test(args.binary.resolve(strict=True), Path(temp))
+            report = test(args.binary.resolve(strict=True), Path(temp), args.witness)
         if args.out:
             with args.out.open("x") as file:
                 print(json.dumps(report,indent=2), file=file)

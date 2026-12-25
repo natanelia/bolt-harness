@@ -34,6 +34,7 @@ pub struct Request {
     pub grant: source::Approval,
     pub pins: source::scan::Pins,
     pub contract: Option<PathBuf>,
+    pub expect: Option<String>,
     pub test: Option<String>,
     pub regressions: Vec<String>,
     pub from: Option<String>,
@@ -143,6 +144,9 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
         "host_apply":false,"recipe":r.recipe,"explain_change":r.explain_change,"checker":r.checker,"parent":r.parent,
         "guest_profile":r.frozen.as_ref().filter(|f| f.plan.vm()).map(|_| guest::PROFILE)});
+    if let Some(slot) = r.frozen.as_ref().and_then(|f| f.answered) {
+        preview["contract"]["answered_case"] = json!(slot);
+    }
     if r.limits.task_launcher {
         preview["launcher"] = json!(
             "experimental · stopped read-only container retained across this task · fresh isolated guest per check"
@@ -162,7 +166,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
 
 pub fn history_required() -> Problem {
     Problem::blocked(
-        "--no-history supports read, search and ask --provider session without a checkpoint. Other operations require durable state.",
+        "--no-history supports read, search, witness and ask --provider session without a checkpoint. Other operations require durable state.",
     )
 }
 
@@ -248,6 +252,11 @@ pub fn run(
             "Select editable code with --file, --scope or --create.",
         ));
     }
+    if req.expect.is_some() && req.contract.is_none() {
+        return Err(Problem::blocked(
+            "A witness answer needs a selected contract.",
+        ));
+    }
     if req.intent == "ask" && (req.contract.is_some() || req.test.is_some()) {
         return Err(Problem::blocked(
             "An investigation cannot run project code.",
@@ -326,7 +335,7 @@ pub fn run(
         ));
     }
     let frozen = match (&req.contract, &req.test) {
-        (Some(p), None) => Some(Frozen::load(p, &base)?),
+        (Some(p), None) => Some(Frozen::load(p, &base, req.expect.as_deref())?),
         (None, Some(p)) => Some(Frozen::suite(p, &req.regressions, &base)?),
         (None, None) => None,
         _ => return Err(Problem::blocked("Select one acceptance source.")),

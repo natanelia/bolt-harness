@@ -1,6 +1,7 @@
 //! Frozen acceptance examples supplied by the operator. Only the input
 //! arguments travel to a VM. A model may not register a new check or verdict.
 mod suite;
+pub(crate) mod witness;
 pub(crate) use suite::test_name;
 #[cfg(test)]
 mod tests;
@@ -126,6 +127,9 @@ pub struct Frozen {
     pub identity: String,
     pub id: String,
     pub plan: Contract,
+    /// 1-based index of the one expectation supplied separately by the operator.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered: Option<usize>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Evidence {
@@ -560,30 +564,20 @@ impl Contract {
 }
 
 impl Frozen {
-    pub fn load(path: &Path, files: &Files) -> Result<Self> {
+    pub fn load(path: &Path, files: &Files, expected: Option<&str>) -> Result<Self> {
         let path =
             std::path::absolute(path).map_err(|e| Problem::io("Invalid contract path", e))?;
         let text = source::external(&path, MAX_CONTRACT)?;
-        let plan: Contract = crate::wire::parse(text.as_bytes()).map_err(|_| {
-            if let Ok(raw)=crate::wire::parse::<Value>(text.as_bytes())
-                && let Some(cases)=raw["cases"].as_array()
-                && let Some((i,c))=cases.iter().enumerate().find(|(_,c)| c.get("before").is_some() && c.get("after").is_none())
-            {
-                let name=c["name"].as_str().filter(|s|name_ok(s)).unwrap_or("unnamed");
-                return Problem::blocked(format!("What should example {} ({name}) return after the fix? Supply its exact after value in the contract.",i+1));
-            }
-            Problem::blocked(
-                "Invalid contract. Use a function or text contract with before and after values.",
-            )
-        })?;
+        let identity = digest("bolt.contract-file/1", &[text.as_bytes()]);
+        let (plan, answered) = witness::parse(&text, &identity, expected)?;
         if matches!(plan, Contract::Suite { .. }) {
             return Err(Problem::blocked("Use --test for a selected suite."));
         }
         plan.validate(files)?;
-        let identity = digest("bolt.contract-file/1", &[text.as_bytes()]);
         let id = hash_json("bolt.contract/1", &(&identity, checker_id(), &plan));
         Ok(Self {
             path: Some(path),
+            answered,
             identity,
             id,
             plan,
@@ -647,7 +641,7 @@ impl Frozen {
     }
     pub fn current(&self, files: &Files) -> Result<()> {
         let actual = match (&self.path, &self.plan) {
-            (Some(path), _) => Self::load(path, files),
+            (Some(path), _) => Self::load(path, files, self.recorded_answer()?.as_deref()),
             (None, Contract::Suite { entry, regressions }) => {
                 Self::suite(entry, regressions, files)
             }

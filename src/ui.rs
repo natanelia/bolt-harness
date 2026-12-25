@@ -612,6 +612,11 @@ impl Ui {
                 short(&f.id),
                 printable(&subject)
             ));
+            if let Some(slot) = f.answered {
+                text.push_str(&format!(
+                    "\n  Witness   operator supplied the after value for example {slot}"
+                ));
+            }
         } else if r.intent != "ask" {
             text.push_str("\n  Contract  none · the patch will need independent checks");
         }
@@ -811,6 +816,9 @@ impl Ui {
         }
         if let Some(f) = &r.frozen {
             msg.push_str(&format!("\n  Scope     {}", f.plan.limitation()));
+            if let Some(slot) = f.answered {
+                msg.push_str(&format!("\n  Witness   operator answer for example {slot}"));
+            }
         }
         for p in &r.problems {
             msg.push_str(&format!(

@@ -6,6 +6,7 @@ use crate::Selection;
 impl Selection {
     pub(super) fn clear_checks(&mut self) {
         self.contract = None;
+        self.expect = None;
         self.test = None;
         self.regressions.clear();
     }
@@ -93,6 +94,7 @@ mod tests {
             grant: Default::default(),
             pins: Default::default(),
             contract: None,
+            expect: None,
             test: None,
             regressions: vec![],
             from: None,

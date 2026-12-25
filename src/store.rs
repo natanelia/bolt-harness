@@ -878,6 +878,9 @@ impl Receipt {
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if let Some(slot) = self.frozen.as_ref().and_then(|f| f.answered) {
+            result["answered_case"] = json!(slot);
+        }
         if !self.pins.is_empty() {
             result["matched_scans"] = json!(self.pins);
         }

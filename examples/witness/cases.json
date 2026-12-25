@@ -1,0 +1,8 @@
+{
+  "kind": "text",
+  "cases": [
+    {"name": "old label", "path": "src/view.ts", "literal": "Grey", "before": 1, "after": 0},
+    {"name": "new label", "path": "src/view.ts", "literal": "Gray", "before": 0},
+    {"name": "preserve value", "path": "src/view.ts", "literal": "saved = 42", "before": 1, "after": 1}
+  ]
+}

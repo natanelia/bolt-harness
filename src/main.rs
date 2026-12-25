@@ -99,6 +99,9 @@ struct Selection {
     /// User-selected JSON acceptance examples. Omit for an explicitly unverified patch.
     #[arg(long, value_name = "FILE")]
     contract: Option<PathBuf>,
+    /// Complete the one missing after value reviewed with bh witness. Shell arguments are visible to the host.
+    #[arg(long, requires = "contract", value_name = "ID=JSON")]
+    expect: Option<String>,
     /// Existing unittest or node:test file beneath --base. One assertion must fail initially.
     #[arg(long, value_name = "PATH", conflicts_with = "contract")]
     test: Option<String>,
@@ -189,6 +192,7 @@ impl Setup {
             grant: self.scope.grant,
             pins: self.scope.pins,
             contract: self.scope.contract,
+            expect: self.scope.expect,
             test: self.scope.test,
             regressions: self.scope.regressions,
             from: self.scope.from,
@@ -226,6 +230,13 @@ enum Command {
     Search(source::scan::Search),
     /// Read a bounded UTF-8 page from an approved file without creating a task.
     Read(source::scan::ReadPage),
+    /// Inspect one missing expectation locally without project execution or inference.
+    Witness {
+        #[arg(long, default_value = ".")]
+        base: PathBuf,
+        #[arg(long, value_name = "FILE")]
+        contract: PathBuf,
+    },
     /// Interactive terminal with native scrollback. Starts read-only.
     #[command(visible_alias = "tui")]
     Chat(Setup),
@@ -383,6 +394,7 @@ impl Selection {
             grant: self.grant,
             pins: self.pins,
             contract: self.contract,
+            expect: self.expect,
             test: self.test,
             regressions: self.regressions,
             from: self.from,
@@ -428,6 +440,9 @@ fn dispatch(
         Command::Search(options) => options.execute(ui, clock),
         Command::Files(options) => options.execute(ui, clock),
         Command::Read(options) => options.execute(ui, clock),
+        Command::Witness { base, contract } => {
+            contract::witness::Question::preview(&contract, &base, clock)?.show(ui, false)
+        }
         Command::Login(options) => {
             clock.limits.permit(None, &[policy::Right::Chatgpt])?;
             chatgpt::login(options, ui, clock)
@@ -617,6 +632,7 @@ fn dispatch(
                     grant,
                     pins: Default::default(),
                     contract: Some(root.join("acceptance.json")),
+                    expect: None,
                     test: None,
                     regressions: vec![],
                     from: None,
@@ -775,7 +791,7 @@ fn run_cli(cli: Cli) -> ExitCode {
     if cli.no_history
         && !matches!(
             cli.command,
-            Command::Ask(_) | Command::Read(_) | Command::Search(_)
+            Command::Ask(_) | Command::Read(_) | Command::Search(_) | Command::Witness { .. }
         )
     {
         return ExitCode::from(

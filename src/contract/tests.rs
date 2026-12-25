@@ -31,6 +31,7 @@ fn freeze(raw: Value) -> Result<Frozen> {
     plan.validate(&files("x + x"))?;
     Ok(Frozen {
         path: None,
+        answered: None,
         identity: "origin".into(),
         id: "fixture".into(),
         plan,
@@ -264,4 +265,55 @@ fn source_only_evidence_must_prove_a_mismatch_and_cannot_certify_behavior() {
     assert_eq!(grade.passed, 1);
     assert_eq!(grade.failures, ["old expression"]);
     assert_eq!(grade.not_run.len(), 2);
+}
+
+#[test]
+fn explicit_null_and_structured_answers_keep_their_types_outside_the_guest() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("examples.json");
+    let files = files("x + x");
+    let raw = json!({"kind":"function", "entry":"cost.py", "function":"double", "cases":[
+        {"name":"missing lookup","args":[1],"before":1},
+        {"name":"preserve","args":[2],"before":4,"after":4}
+    ]})
+    .to_string();
+    std::fs::write(&path, &raw).unwrap();
+    let hash = digest("bolt.contract-file/1", &[raw.as_bytes()]);
+    let mut ids = BTreeSet::new();
+    assert!(Frozen::load(&path, &files, None).is_err());
+    for expected in [json!(null), json!("null"), json!({"key":[false, 2,"="]})] {
+        let choice = format!("{hash}={expected}");
+        let mut frozen = Frozen::load(&path, &files, Some(&choice)).unwrap();
+        let Contract::Function { cases, .. } = &frozen.plan else {
+            panic!()
+        };
+        assert_eq!(cases[0].after, expected);
+        assert_eq!(frozen.answered, Some(1));
+        assert!(ids.insert(frozen.id.clone()));
+        frozen.current(&files).unwrap();
+        let guest = serde_json::to_value(frozen.plan.request(0).unwrap()).unwrap();
+        assert_eq!(guest["inputs"], json!([[1], [2]]));
+        assert!(guest.get("after").is_none());
+        for stale in [None, Some(0), Some(2), Some(usize::MAX)] {
+            frozen.answered = stale;
+            assert!(frozen.current(&files).is_err());
+        }
+    }
+}
+
+#[test]
+fn even_the_current_file_id_cannot_authorize_replacing_an_existing_expectation() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("examples.json");
+    let files = files("x + x");
+    let raw = sample().to_string();
+    std::fs::write(&path, &raw).unwrap();
+    Frozen::load(&path, &files, None)
+        .unwrap()
+        .current(&files)
+        .unwrap();
+    let hash = digest("bolt.contract-file/1", &[raw.as_bytes()]);
+    assert!(Frozen::load(&path, &files, Some(&format!("{hash}=7"))).is_err());
+    assert!(witness::answer(r#"{"a":1,"\u0061":2}"#).is_err());
+    assert!(witness::answer(&"0".repeat(2049)).is_err());
 }

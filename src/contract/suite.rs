@@ -27,6 +27,7 @@ impl Frozen {
         let id = hash_json("bolt.contract/1", &(&identity, checker_id(), &plan));
         Ok(Self {
             path: None,
+            answered: None,
             identity,
             id,
             plan,

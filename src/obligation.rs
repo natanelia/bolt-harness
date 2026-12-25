@@ -224,7 +224,7 @@ impl Receipt {
                         Some(&self.revision)
                     };
                     emit(
-                        json!({"id":format!("{phase}.{}",i+1),"origin":if preserve.is_some(){"operator contract"}else{"frozen project suite"},
+                        json!({"id":format!("{phase}.{}",i+1),"origin":if !baseline && f.answered==Some(i+1) {"operator witness"} else if preserve.is_some(){"operator contract"}else{"frozen project suite"},
                         "criterion":criterion,"preserve":preserve,"scope":revision,"inputs":[f.id,self.checker,self.scope.revision],
                         "verifier":verifier,"state":state(status),
                         "evidence_refs":grade.iter().filter(|_| status != "unavailable").map(|g|&g.observed_digest).collect::<Vec<_>>() }),

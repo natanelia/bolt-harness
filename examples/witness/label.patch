@@ -1,0 +1,6 @@
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -1,2 +1,2 @@
+-export const label = "Grey";
++export const label = "Gray";
+ export const saved = 42;

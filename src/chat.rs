@@ -40,6 +40,7 @@ const GUIDE: &str =
   /follow [ID]  re-read citations on next turn   /follow clear  drop this selection
   /clear        clear the selection              /show         preview permissions
   /contract PATH  choose JSON examples           /test PATH    choose failing test
+  /witness      inspect a missing expectation    /expect JSON  supply its after value
   /regression PATH  add a required test          /checks       show acceptance inputs
   /fail-fast on|off  stop after a failing test file in a grouped /fix
   /checks clear  reset future checks             /preview [ID] inspect publication impact
@@ -69,6 +70,7 @@ struct Session {
     cursor: Option<Cursor>,
     last_scan: Option<Observation>,
     required: Vec<Pin>,
+    question: Option<String>,
     unfinished_confirmation: bool,
 }
 enum Action {
@@ -76,6 +78,7 @@ enum Action {
     Command(Box<Command>),
     Lookup(Lookup),
     Pick(String),
+    Witness(PathBuf),
     Export(String, PathBuf),
 }
 fn split(line: &str) -> (&str, &str) {
@@ -190,6 +193,13 @@ impl Session {
         }
         if let Some(file) = &setup.scope.contract {
             println!("  Contract   {}", printable(&file.to_string_lossy()));
+            if setup.scope.expect.is_some() {
+                println!(
+                    "  Witness    answer selected for the next /fix · /expect clear discards it"
+                );
+            } else if self.question.is_some() {
+                println!("  Witness    waiting for /expect JSON");
+            }
         }
         if let Some(task) = &setup.scope.fork {
             println!(
@@ -244,6 +254,15 @@ impl Session {
             }
         }
         let mut setup = self.setup.clone();
+        // A missing expectation is a developer decision. Copy it to a
+        // single submission only, even when the task fails before dispatch.
+        if matches!(
+            op,
+            "ask" | "fix" | "clear" | "base" | "resume" | "fork" | "rewind"
+        ) {
+            self.question = None;
+            self.setup.scope.expect = None;
+        }
         let command = match op {
             "help" => {
                 println!("{GUIDE}");
@@ -306,8 +325,42 @@ impl Session {
                 }
                 return Ok(Action::Done);
             }
+            "witness" if arg.is_empty() => {
+                self.question = None;
+                if setup.scope.expect.is_some() {
+                    return Err(Problem::blocked(
+                        "An answer is pending. Use /expect clear before reviewing another witness.",
+                    ));
+                }
+                let path = setup
+                    .scope
+                    .contract
+                    .ok_or_else(|| Problem::blocked("Use /contract PATH before /witness."))?;
+                return Ok(Action::Witness(path));
+            }
+            "expect" => {
+                if arg == "clear" {
+                    self.question = None;
+                    self.setup.scope.expect = None;
+                    println!("  Pending witness and answer cleared.");
+                } else {
+                    let id = self.question.as_deref().ok_or_else(|| {
+                        Problem::blocked(
+                            "Use /witness to review the missing expectation before /expect JSON.",
+                        )
+                    })?;
+                    let value = crate::contract::witness::answer(arg)?;
+                    self.setup.scope.expect = Some(format!("{id}={value}"));
+                    self.question = None;
+                    println!(
+                        "  Answer selected for one submission. The next /fix rechecks the contract. No task has run."
+                    );
+                }
+                return Ok(Action::Done);
+            }
             "checks" if arg.is_empty() || arg == "clear" => {
                 if arg == "clear" {
+                    self.question = None;
                     self.setup.scope.clear_checks();
                 }
                 self.show();
@@ -526,9 +579,7 @@ impl Session {
                 self.setup.focus_queries.clear();
                 if op == "ask" {
                     setup.explain_change = false;
-                    setup.scope.test = None;
-                    setup.scope.regressions.clear();
-                    setup.scope.contract = None;
+                    setup.scope.clear_checks();
                     setup.scope.from = None;
                     setup.scope.fork = None;
                     setup.scope.at = None;
@@ -686,6 +737,14 @@ impl Session {
                         answer.status
                     })
             }
+            Action::Witness(path) => {
+                crate::contract::witness::Question::preview(&path, &self.setup.scope.base, &clock)
+                    .and_then(|question| {
+                        let status = question.show(ui, true)?;
+                        self.question = Some(question.identity);
+                        Ok(status)
+                    })
+            }
             Action::Pick(spec) => self.pick(&spec, &clock, ui),
             Action::Export(task, path) => self.export_reviewed(&task, &path, &clock, ui),
             Action::Command(command) => dispatch(*command, self.state.as_deref(), ui, &clock),
@@ -732,6 +791,7 @@ pub fn run(
         cursor: None,
         last_scan: None,
         required: vec![],
+        question: None,
         unfinished_confirmation: false,
     };
     if let Some(id) = &session.setup.session {
@@ -815,6 +875,8 @@ pub fn run(
             "exit" | "quit" if arg.is_empty() => break,
             "forget" if arg.is_empty() => {
                 editor.forget();
+                session.question = None;
+                session.setup.scope.expect = None;
                 session.last = None;
                 session.cursor = None;
                 session.last_scan = None;
