@@ -703,8 +703,31 @@ impl Ui {
                 );
                 self.progress("obligation", row, &text)
             })?;
-            let path = r.trace.path(r.elapsed_us);
+            let (path, checks) = r.trace.explain_path(r.elapsed_us, &r.scope.revision);
             self.progress("critical_path",path.clone(),&format!("{} μs dependent work · {} μs model · {} μs client wait · {} μs guest · {} μs controller",path["dependent_work_us"],path["model_request_us"],path["client_wait_us"],path["guest_stages_us"],path["controller_us"]))?;
+            if let Some(work) = checks {
+                let mut summary = format!(
+                    "Checks on this path · {} μs · {} μs on rejected edits",
+                    work.dependent_us, work.rejected_us
+                );
+                for a in &work.attempts {
+                    let role = if a.baseline { "base" } else { "edit" };
+                    let missing = if a.recorded {
+                        ""
+                    } else {
+                        " · check not recorded"
+                    };
+                    summary.push_str(&format!(
+                        "\n  {}  {}   {} μs   {}{}",
+                        role,
+                        short(a.revision),
+                        a.dependent_us,
+                        a.grade,
+                        missing
+                    ));
+                }
+                self.progress("check_work", json!(work), &summary)?;
+            }
             if !path["guest_host_intervals"].is_null() {
                 let times = &path["guest_host_intervals"];
                 self.progress("guest_timing",times.clone(),&format!("Guest host · {} μs input · {} μs creation · {} μs restart checks · {} μs attached (includes VM) · {} μs cleanup",

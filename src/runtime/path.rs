@@ -25,6 +25,10 @@ impl Trace {
     }
 
     pub fn path(&self, elapsed: u64) -> Value {
+        self.describe_path(elapsed, |_| {})
+    }
+
+    pub(super) fn describe_path(&self, elapsed: u64, selected: impl FnOnce(&[usize])) -> Value {
         if self
             .spans
             .first()
@@ -123,6 +127,7 @@ impl Trace {
             node = via[node];
         }
         path.reverse();
+        selected(&path);
         json!({"span_ids":path,"dependent_work_us":busy,"elapsed_us":elapsed,
             "outside_path_us":elapsed.saturating_sub(busy),"decision_gaps_us":gaps,
             "model_request_us":model,"client_wait_us":attached,"guest_stages_us":guest,

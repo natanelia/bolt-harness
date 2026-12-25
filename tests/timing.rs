@@ -45,6 +45,41 @@ fn path_preserves_an_unsuccessful_attempt_and_distinguishes_wait_from_compute() 
         .filter(|ev| ev["operation"] == "timing")
         .map(|ev| &ev["data"])
         .collect();
+    let work = &report
+        .events
+        .iter()
+        .find(|e| e["operation"] == "check_work")
+        .unwrap()["data"];
+    let attempts = work["attempts"].as_array().unwrap();
+    assert_eq!(attempts.len(), 3);
+    assert_eq!(attempts[0]["revision"], job.receipt()["base"]);
+    assert_eq!(attempts[2]["revision"], job.receipt()["candidate"]);
+    let mut total = 0;
+    for (i, a) in attempts.iter().enumerate() {
+        let checks = spans.iter().filter(|s| {
+            s["revision"] == a["revision"]
+                && matches!(
+                    s["operation"].as_str(),
+                    Some("grade" | "structure" | "baseline" | "candidate" | "record_check")
+                )
+        });
+        let mut ids = Vec::new();
+        let mut time = 0;
+        for s in checks {
+            ids.push(s["seq"].clone());
+            time += s["finish_us"].as_u64().unwrap() - s["start_us"].as_u64().unwrap();
+        }
+        assert_eq!(a["span_ids"].as_array().unwrap(), &ids);
+        assert_eq!(a["dependent_us"], time);
+        assert_eq!(a["recorded"], true);
+        assert_eq!(a["baseline"], i == 0);
+        assert_eq!(a["grade"], if i == 1 { "mismatch" } else { "matched" });
+        total += time;
+    }
+    assert_eq!(work["dependent_us"], total);
+    assert_eq!(work["rejected_us"], attempts[1]["dependent_us"]);
+    assert!(total <= us("dependent_work_us"));
+    assert!(job.events.iter().all(|ev| ev["operation"] != "check_work"));
     let mut seen = 0;
     for (i, span) in spans.iter().enumerate() {
         assert_eq!(span["seq"], i + 1);

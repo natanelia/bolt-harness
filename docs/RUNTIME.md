@@ -10,6 +10,12 @@
 - First-byte measurements are subsets of request durations. A model request includes inference, client processing and transport. Billing can remain unknown. QEMU and its driver execute inside the guest interval. Do not add their times to it or subtract timestamps from different clocks.
 - A failed grade remains in the trace after a successful repair. First eligibility measures the first fully passing private revision. Qualification and time to human acceptance need independent review.
 
+### Cost of a rejected edit
+
+`bh explain TASK` and `/why` show the time spent checking each private revision on the longest dependency path. A `check_work` event links the per-revision durations to `timing` span IDs. `dependent_us` counts structural checks, baseline or candidate observations, grading and recording. This includes guest setup inside a check interval. Shared launcher setup, model decisions, editing, human waits and gaps stay outside these totals. Never add the subtotal to the full path.
+
+`rejected_us` counts the subset for edits with a recorded assertion mismatch. An interrupted check, an unavailable grade or a mismatch on the base cannot contribute. A baseline match means Bolt reproduced the expected starting behavior. Only the terminal event gives the verdict. The breakdown describes historical observations and confers no authority to run an earlier revision.
+
 ### Deadline accounting
 
 The elapsed total in the receipt uses the longer of the monotonic task interval and elapsed time on a clock that includes system sleep. Linux uses CLOCK_BOOTTIME, Darwin uses CLOCK_MONOTONIC_RAW and Windows uses GetTickCount64. Windows timer granularity depends on the system. Civil time dates receipts and controls evidence expiry. Individual operation spans retain their original monotonic clock and can exclude sleep. If the deadline sample is unavailable or precedes its starting point the task stops. Cancellation has priority over exhaustion. A lost remote acknowledgement can still leave unresolved usage.

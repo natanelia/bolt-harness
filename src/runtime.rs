@@ -1,3 +1,4 @@
+mod checks;
 mod deadline;
 pub(crate) use deadline::Deadline;
 use deadline::boot_us;

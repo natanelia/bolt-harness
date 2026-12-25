@@ -54,6 +54,7 @@ const INPUTS: &[&str] = &[
     "src/recipe/esm.rs",
     "src/recipe/python.rs",
     "src/runtime.rs",
+    "src/runtime/checks.rs",
     "src/runtime/deadline.rs",
     "src/runtime/diagnostics.rs",
     "src/runtime/path.rs",
