@@ -1,7 +1,7 @@
 //! Development microbenchmark. Compile with bench_projection.py.
 //! Only the instrumentation build replaces the allocator.
 #[allow(dead_code)]
-#[path = "../src/provider/projection.rs"]
+#[path = "../crates/bolt-core/src/projection.rs"]
 mod projection;
 
 #[cfg(control_codec)]

@@ -51,7 +51,7 @@ def main():
     meta = dict(host=platform.platform(), rustc=subprocess.check_output(["rustc", "-V"], text=True).strip(),
                 pairs=args.pairs, binary=digest(binary), schema=hashlib.sha256(schema).hexdigest(),
                 benchmark=digest(ROOT / "scripts/bench_projection.rs"),
-                implementation=digest(ROOT / "src/provider/projection.rs"),
+                implementation=digest(ROOT / "crates/bolt-core/src/projection.rs"),
                 scope="serialization only, all output compared byte for byte, complete synthetic history per sample")
     if args.control_source:
         meta["control"] = digest(args.control_source)

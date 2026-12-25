@@ -5,7 +5,6 @@ pub mod chatgpt;
 mod https;
 mod legacy;
 pub mod local;
-pub mod projection;
 use crate::{
     edit::{Edit, LineRange},
     problem::{Problem, Result, Status, digest},
@@ -13,6 +12,7 @@ use crate::{
     source,
     store::Usage,
 };
+pub use bolt_core::projection;
 pub use projection::ToolSet;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

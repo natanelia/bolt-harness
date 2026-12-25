@@ -268,7 +268,7 @@ impl Editor {
             write!(stdout, "{}\x1b[?2004l", frame.erase())?;
             if let Input::Submit(line) = &outcome
                 && line.starts_with('/')
-                && crate::source::safe_text(line).is_ok()
+                && crate::safe_text(line).is_ok()
             {
                 writeln!(stdout, "{label} › {line}")?;
             }

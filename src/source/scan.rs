@@ -465,7 +465,7 @@ impl Scan<'_> {
             let mut offset = 0;
             let mut retained = 0;
             let mut line = 1;
-            let mut screen = disclosure::Screen::default();
+            let mut screen = Screen::default();
             for pattern in &mut self.patterns {
                 pattern.next = 0;
             }
@@ -1145,7 +1145,7 @@ mod tests {
         ] {
             for offset in [0, 1, 2, 3, 4, 9, 20, 29, 32] {
                 let body = format!("{}{} {}", " ".repeat(64 - offset), word, " ".repeat(64));
-                let mut screen = disclosure::Screen::default();
+                let mut screen = Screen::default();
                 let observed = screen
                     .page(&body[..96], 64)
                     .and_then(|_| screen.page(&body[64..], body.len() - 64));

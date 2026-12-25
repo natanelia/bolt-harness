@@ -224,7 +224,7 @@ The current conversation can provide decisions through local MCP tools or the JS
 
 ## Choose a build
 
-Developing Bolt from source? Use `cargo check --locked --profile quick --bin bh` for compiler feedback or `cargo build --locked --profile quick --bin bh` for a runnable CLI. Reuse the same target directory. See [development builds and focused tests](docs/BUILD.md#during-development) and [measured Rust build times](evidence/development/build/README.md).
+Developing Bolt from source? Use `cargo check --locked --profile quick --bin bh` for compiler feedback or `cargo build --locked --profile quick --bin bh` for a runnable CLI. Use `cargo test --locked --profile quick -p bolt-core --lib` for the editor, source screening and model context tests. Reuse the same target directory. See [development builds and focused tests](docs/BUILD.md#during-development) and [measured Rust build times](evidence/development/build/README.md).
 
 In the all-platform archive, executables are under `bin/`. A single-platform package has `bh` or `bh.exe` at its root. Use `./bh` on Unix or `.\bh.exe` in PowerShell when the folder is outside your PATH. Keep the executable and private state outside the checkout you are inspecting. The source archive contains no executable build.
 

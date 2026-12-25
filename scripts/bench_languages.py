@@ -20,7 +20,7 @@ from compare import environment, require, sha
 
 ROOT = Path(__file__).resolve().parents[1]
 EXP = ROOT / "experiments/language"
-PRODUCTION = ROOT / "src/source/disclosure.rs"
+PRODUCTION = ROOT / "crates/bolt-core/src/disclosure.rs"
 WIDE = PRODUCTION.with_suffix("") / "words_x86.rs"
 SEED = 95071
 MIB = 1 << 20

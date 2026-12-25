@@ -2,11 +2,9 @@
 //! No shell or argument-string re-parsing. A prompt is never an approval.
 mod checks;
 mod confirm;
-mod editor;
 mod export;
 mod pick;
 mod review;
-pub(crate) mod terminal;
 use crate::{
     Command, Setup, dispatch,
     edit::Workspace,
@@ -20,7 +18,8 @@ use crate::{
     },
     ui::{Ui, printable},
 };
-use editor::{Editor, Input};
+use bolt_core::editor::{Editor, Input};
+pub(crate) use bolt_core::terminal;
 use std::{
     io::{self, IsTerminal, Write},
     path::PathBuf,

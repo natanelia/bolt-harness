@@ -1,18 +1,17 @@
 //! Bounded, non-executing workspace reads. Directory handles confine each
 //! operation. There is no repository discovery or evaluation on this path.
-mod disclosure;
 mod glob;
 mod listing;
 pub mod scan;
 mod selection;
 use crate::problem::{Problem, Result, digest};
+pub(crate) use bolt_core::Screen;
+pub use bolt_core::{FILE_CAP, safe_text};
 use cap_fs_ext::{DirExt, FollowSymlinks, MetadataExt, OpenOptionsFollowExt};
 use cap_std::{
     ambient_authority,
     fs::{Dir, Metadata, OpenOptions},
 };
-pub(crate) use disclosure::Screen;
-pub use disclosure::safe_text;
 pub(crate) use selection::protected_role;
 pub use selection::{Approval, Inventory};
 use serde::{Deserialize, Serialize};
@@ -397,7 +396,6 @@ pub fn excludes(base: Option<&Path>, ancestor: &Path, handle: &Dir) -> Result<()
     Ok(())
 }
 
-pub const FILE_CAP: usize = 128 * 1024;
 pub const TREE_CAP: usize = 384 * 1024;
 pub const PATH_CAP: usize = 64;
 pub const PATCH_CAP: usize = 160 * 1024;

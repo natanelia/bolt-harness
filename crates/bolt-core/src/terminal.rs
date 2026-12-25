@@ -7,7 +7,7 @@ use std::sync::{
     Mutex,
     atomic::{AtomicBool, Ordering},
 };
-pub(crate) static INPUT: Mutex<()> = Mutex::new(());
+pub static INPUT: Mutex<()> = Mutex::new(());
 
 #[cfg(unix)]
 mod native {
@@ -150,13 +150,13 @@ pub use native::*;
 /// Only one command uses the terminal at a time. Both transitions use a
 /// rendezvous. A completed pause means the worker has left INPUT and will
 /// not poll, read or process any more keys until the next activation.
-pub(super) struct Watcher {
+pub struct Watcher {
     active: Option<std::sync::mpsc::SyncSender<bool>>,
     worker: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Watcher {
-    pub(super) fn new(stop: std::sync::Arc<AtomicBool>) -> io::Result<Self> {
+    pub fn new(stop: std::sync::Arc<AtomicBool>) -> io::Result<Self> {
         use std::sync::mpsc::{self, RecvTimeoutError};
         let (active, events) = mpsc::sync_channel(0);
         let worker = std::thread::Builder::new()
@@ -183,7 +183,7 @@ impl Watcher {
         })
     }
 
-    pub(super) fn during<T>(&self, action: impl FnOnce() -> T) -> io::Result<T> {
+    pub fn during<T>(&self, action: impl FnOnce() -> T) -> io::Result<T> {
         let send = |active| {
             self.active
                 .as_ref()

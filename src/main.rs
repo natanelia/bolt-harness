@@ -9,7 +9,6 @@ mod guidance;
 mod mcp;
 mod obligation;
 mod policy;
-mod problem;
 mod provider;
 mod recipe;
 mod runtime;
@@ -20,6 +19,7 @@ mod ui;
 mod wire;
 
 use agent::Request;
+use bolt_core::problem;
 use clap::{Args, Parser, Subcommand, error::ErrorKind};
 use problem::{Problem, Result, Status};
 use provider::{Route, chatgpt};

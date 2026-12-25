@@ -17,6 +17,19 @@ Check for a `CARGO_INCREMENTAL=0` environment override or a wrapper that recreat
 
 Use a release build for performance measurements and distribution. Optimization level 3, ThinLTO and one code generation unit per crate can add substantial compilation time. A quick build is unsuitable for judging agent throughput or validating release artifacts.
 
+### Compile just the code you are changing
+
+The `bolt-core` workspace package contains the terminal input and editor, source screening, context projection and status types. It excludes provider clients, guest launchers and agent state. A package selection lets Cargo skip compiling those dependencies for this test.
+
+```sh
+cargo test --locked --offline --profile quick -p bolt-core --lib
+cargo test --locked --offline --profile quick -p bolt-core --lib editor::
+cargo test --locked --offline --profile quick -p bolt-core --lib disclosure::
+cargo test --locked --offline --profile quick -p bolt-core --lib projection::
+```
+
+For other controller work select `--bin bh`. For a full pass use `cargo test --locked --offline --profile quick`. The workspace runs both packages and all integration suites by default. Running just the library cannot validate controller integration or release identity. [The measured tradeoff](../evidence/development/build/README.md#test-a-smaller-production-crate) includes the subsequent full CLI build.
+
 ### Integration tests
 
 Use the suite name followed by an optional module filter. Editing the shared helpers now recompiles four executables. A narrow edit recompiles its one owning suite. Cargo still discovers independent targets under `tests/`. For a new module in a suite, add `mod name;` in its `main.rs`.

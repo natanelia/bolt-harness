@@ -35,7 +35,8 @@ class CheckerInputs(unittest.TestCase):
             check_binary_source(data.replace(identity.encode(), identity[:63].encode()), identity)
 
     def test_file_coverage(self):
-        for name in ("src/provider/pages.ld", "guest/suite.py", "guest/suite.mjs", "src/store/recent.rs",
+        for name in ("crates/bolt-core/Cargo.toml", "crates/bolt-core/src/disclosure.rs",
+                     "crates/bolt-core/src/problem.rs", "src/provider/pages.ld", "guest/suite.py", "guest/suite.mjs", "src/store/recent.rs",
                      "tests/fixtures/lanes/acceptance.json", "tests/fixtures/lanes/graph.py",
                      "tests/fixtures/lanes/correct.patch"):
             with self.subTest(name=name):
