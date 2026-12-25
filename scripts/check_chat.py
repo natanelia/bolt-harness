@@ -114,6 +114,10 @@ def pages(exe, root):
 
         view = b"/view large selection/data.py"
         check(b"/context large selection", b"read tree")
+        check(view+b":2", b"LAST_PAGE", b"SECOND_PAGE")
+        check(b"/more", b"No next page")
+        check(view+b":2,1", b"combined read limit", b"LAST_PAGE")
+        check(view+b":2,3", b"past the end", b"LAST_PAGE")
         check(view, b"byte 0 to 12287", b"SECOND_PAGE")
         check(b"/more", "🔍SECOND_PAGE".encode(), b"LAST_PAGE")
         check(b"/more", b"LAST_PAGE", b"next page of this revision")
@@ -141,6 +145,8 @@ def pages(exe, root):
         check(b"/read neighbor.ts", b"neighbor.ts")
         check(b"/more", b"No next page", b"SECOND_PAGE")
         # Multi-file lookups check the identity of the entire sealed selection.
+        check(view+b":2", b"UPDATED", b"SECOND_PAGE")
+        check(b"/more", b"No next page")
         check(view, b"byte 0 to 12287", b"SECOND_PAGE")
         check(b"/require", b"First use")
         check(b"/more", b"SECOND_PAGE")

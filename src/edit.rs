@@ -51,6 +51,18 @@ pub struct LineRange {
     pub end: usize,
 }
 
+/// Shared syntax for exact line selectors in focus, chat and local reads.
+pub(crate) fn line_bounds(selector: &str) -> Option<(usize, usize)> {
+    fn number(raw: &str) -> Option<usize> {
+        if raw.is_empty() || raw.starts_with('0') || !raw.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        raw.parse().ok()
+    }
+    let (a, b) = selector.split_once('-').unwrap_or((selector, selector));
+    Some((number(a)?, number(b)?))
+}
+
 fn validate_ranges(ranges: &[LineRange]) -> Result<()> {
     for (i, item) in ranges.iter().enumerate() {
         if item.start == 0

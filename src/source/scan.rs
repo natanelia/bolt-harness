@@ -1,6 +1,7 @@
 //! Bounded local investigation. No index, model, journal or project code.
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
+mod lines;
 mod pins;
 use super::glob::Globs;
 use super::*;
@@ -11,6 +12,7 @@ use crate::{
     ui::Ui,
 };
 use clap::Args;
+use lines::Lines;
 use listing::{Kind, Listing};
 use memchr::{memchr_iter, memmem::Finder};
 pub use pins::{Pin, Pins};
@@ -59,7 +61,10 @@ pub struct ReadPage {
     /// First line, starting at one.
     #[arg(long,value_parser=clap::value_parser!(u64).range(1..))]
     line: Option<u64>,
-    /// Maximum bytes. A page ends on a character boundary.
+    /// Requested lines in order. Up to eight disjoint inclusive ranges, e.g. 7,20-24.
+    #[arg(long, value_name="RANGES", conflicts_with_all=["line","offset"])]
+    lines: Option<String>,
+    /// Maximum bytes per page or across all requested ranges.
     #[arg(long,default_value_t=12288,value_parser=clap::value_parser!(u32).range(4..=32768))]
     bytes: u32,
     /// Require the full rechecked file revision from an earlier read or single-file search.
@@ -100,7 +105,45 @@ pub struct Page {
     pub cursor: Option<Cursor>,
 }
 
-struct Window {
+enum Window {
+    Page(Slice),
+    Exact(Lines),
+}
+
+impl Window {
+    fn collect(
+        &mut self,
+        offset: usize,
+        line: u64,
+        through: u64,
+        text: &str,
+        last: bool,
+    ) -> Result<()> {
+        match self {
+            Self::Page(slice) => slice.collect(offset, line, text),
+            Self::Exact(lines) => {
+                lines.collect(offset, line, through, text, last);
+                Ok(())
+            }
+        }
+    }
+
+    fn page(&self, path: &str, bytes: usize, revision: &str) -> Result<Page> {
+        match self {
+            Self::Page(slice) => slice.page(path, bytes, revision),
+            Self::Exact(lines) => lines.page(path),
+        }
+    }
+
+    fn needs_lines(&self) -> bool {
+        match self {
+            Self::Page(slice) => !slice.found,
+            Self::Exact(lines) => lines.pending(),
+        }
+    }
+}
+
+struct Slice {
     start: Option<usize>,
     line: Option<u64>,
     bytes: usize,
@@ -169,7 +212,7 @@ impl Pattern<'_> {
     }
 }
 
-impl Window {
+impl Slice {
     fn new(start: Option<usize>, line: Option<u64>, bytes: usize) -> Self {
         Self {
             start,
@@ -310,7 +353,7 @@ impl Scan<'_> {
                 && !self.verify
                 && let Some(window) = &mut self.output
             {
-                window.collect(0, 1, "")?;
+                window.collect(0, 1, 1, "", true)?;
             }
             while offset < len {
                 self.clock.guard()?;
@@ -334,12 +377,23 @@ impl Scan<'_> {
                 for pattern in &mut self.patterns {
                     pattern.scan(path, offset, line, text, take);
                 }
+                // Once all requested line locations are known, only
+                // screening, hashing and any remaining match counts matter.
+                let locate = if last {
+                    matches!(&self.output, Some(Window::Exact(r)) if r.pending())
+                } else {
+                    self.output.as_ref().is_some_and(Window::needs_lines)
+                        || self.patterns.iter().any(|p| p.hits.len() < HITS)
+                };
+                let through = if locate {
+                    line + newlines(&text[..take])
+                } else {
+                    line
+                };
                 if let Some(window) = &mut self.output {
-                    window.collect(offset, line, &text[..take])?;
+                    window.collect(offset, line, through, &text[..take], last)?;
                 }
-                if !last {
-                    line += newlines(&text[..take]);
-                }
+                line = through;
                 offset += take;
                 retained = filled - take;
                 if retained > 0 {
@@ -507,7 +561,12 @@ impl Scan<'_> {
         let mut cursor = None;
         if let Some(window) = &self.output {
             let page = window.page(path, self.bytes as usize, &first)?;
-            result["page"] = page.value;
+            let field = if matches!(window, Window::Exact(_)) {
+                "ranges"
+            } else {
+                "page"
+            };
+            result[field] = page.value;
             text.push_str(&page.text);
             cursor = page.cursor;
         } else {
@@ -606,11 +665,14 @@ impl Search {
 }
 impl ReadPage {
     pub fn execute(self, ui: &mut Ui, clock: &Clock) -> Result<Status> {
-        let output = Window::new(
-            self.offset.map(|x| x as usize),
-            self.line,
-            self.bytes as usize,
-        );
+        let output = match self.lines {
+            Some(ranges) => Window::Exact(Lines::parse(&ranges, self.bytes as usize)?),
+            None => Window::Page(Slice::new(
+                self.offset.map(|x| x as usize),
+                self.line,
+                self.bytes as usize,
+            )),
+        };
         scanner(clock, &[], Some(output))?
             .run(
                 &self.base,
@@ -624,23 +686,32 @@ impl ReadPage {
 }
 
 impl Lookup {
-    fn page_request(&self) -> (&str, Option<&str>, Window) {
-        match self {
+    fn page_request(&self) -> Result<(&str, Option<&str>, Window)> {
+        Ok(match self {
             Self::Find(_) => unreachable!(),
-            Self::View(path) => (path, None, Window::new(None, None, CHAT_PAGE)),
+            Self::View(path) => match path.split_once(':') {
+                Some((name, ranges)) => {
+                    (name, None, Window::Exact(Lines::parse(ranges, CHAT_PAGE)?))
+                }
+                None => (
+                    path.as_str(),
+                    None,
+                    Window::Page(Slice::new(None, None, CHAT_PAGE)),
+                ),
+            },
             Self::More(c) => (
-                &c.path,
-                Some(&c.revision),
-                Window::new(Some(c.offset), None, CHAT_PAGE),
+                c.path.as_str(),
+                Some(c.revision.as_str()),
+                Window::Page(Slice::new(Some(c.offset), None, CHAT_PAGE)),
             ),
-        }
+        })
     }
 
     /// Multi-file selections and retained patches are reconstructed and
     /// guarded by the caller. Include object identities and membership,
     /// which need not be part of a content-only private revision.
     pub fn sealed_page(&self, scope: &Scope, files: &Files, revision: &str) -> Result<Page> {
-        let (path, expected, mut window) = self.page_request();
+        let (path, expected, mut window) = self.page_request()?;
         let file = files
             .get(path)
             .ok_or_else(|| Problem::blocked("Specify one approved path."))?;
@@ -650,7 +721,12 @@ impl Lookup {
                 "The selected sources or private revision changed. Start a fresh /view.",
             ));
         }
-        window.collect(0, 1, file)?;
+        let through = if matches!(window, Window::Exact(_)) {
+            1 + newlines(file)
+        } else {
+            1
+        };
+        window.collect(0, 1, through, file, true)?;
         window.page(path, file.len(), &key)
     }
 
@@ -684,7 +760,10 @@ impl Lookup {
                 }),
             );
         }
-        let (arg, expected, output) = self.page_request();
+        let (arg, expected, output) = match self.page_request() {
+            Ok(page) => page,
+            Err(issue) => return Some(Err(issue)),
+        };
         if folder {
             let relative = if *path == "." {
                 arg

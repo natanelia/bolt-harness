@@ -39,6 +39,7 @@ const GUIDE: &str =
   /regression PATH  add a required test          /checks       show acceptance inputs
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /find TEXT    local literal search             /view PATH    local excerpt
+  /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
   /session      checkpoint and recent turns     /more         next source page

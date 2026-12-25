@@ -103,6 +103,7 @@ fn withholding_is_all_or_nothing_even_after_the_requested_page() {
         for args in [
             &["search", "--read", "large.py", "DO_NOT_RELEASE"][..],
             &["read", "large.py", "--bytes", "100"],
+            &["read", "large.py", "--lines", "1"],
         ] {
             let run = repo.run(args, &[]);
             run.expect("blocked", 2);
@@ -400,4 +401,63 @@ fn revisions_never_expand_authority_or_resolve_conflicting_guards() {
     blocked(&["--expect-read", "src/view.ts=1234"]);
     blocked(&["--expect-tree", "src"]);
     blocked(&["--expect-read", f.as_str()].repeat(9));
+}
+
+#[test]
+fn distant_exact_lines_preserve_bytes_order_and_the_live_file_identity() {
+    let repo = Repo::new();
+    let mut text = String::from("☃ first\r\n");
+    text.push_str(&" ".repeat(65_274 - text.len()));
+    text.push_str("\nleft 👋\r\nright\n");
+    text.push_str(&" ".repeat(132_000 - text.len()));
+    text.push_str("\ntail");
+    repo.write("src/big.ts", &text);
+    let args = ["read", "src/big.ts", "--lines", "6,3-4,1"];
+    let run = repo.run(&args, &[]);
+    let result = page(&run);
+    assert_eq!(result["files"], 1);
+    assert_eq!(result["model_calls"], 0);
+    assert!(result.get("page").is_none());
+    let items = result["ranges"].as_array().unwrap();
+    assert_eq!(items.len(), 3);
+    for (entry, expected) in items
+        .iter()
+        .zip(["tail", "left 👋\r\nright\n", "☃ first\r\n"])
+    {
+        assert_eq!(entry["text"], expected);
+        assert_eq!(entry["offset"], text.find(expected).unwrap());
+        assert_eq!(
+            entry["next_offset"],
+            text.find(expected).unwrap() + expected.len()
+        );
+    }
+    let bytes = items
+        .iter()
+        .map(|v| v["text"].as_str().unwrap().len())
+        .sum::<usize>();
+    let pinned = result["revision"].as_str().unwrap();
+    let bounded = |size: usize| {
+        let limit = size.to_string();
+        let mut args = args.to_vec();
+        args.extend(["--bytes", &limit, "--expected-revision", pinned]);
+        repo.run(&args, &[])
+    };
+    assert_eq!(page(&bounded(bytes))["ranges"], result["ranges"]);
+    let small = bounded(bytes - 1);
+    small.expect("exhausted", 3);
+    assert!(!small.text.contains("left 👋"));
+    assert_eq!(
+        page(&repo.run(&["read", "src/big.ts", "--line", "3"], &[]))["revision"],
+        pinned
+    );
+    let missing = repo.run(&["read", "src/big.ts", "--lines", "1,7"], &[]);
+    missing.expect("partial", 5);
+    assert!(!missing.text.contains("first"));
+    // A byte outside all requested ranges changes the full revision.
+    let changed = text.replacen("      ", " extra", 1);
+    repo.write("src/big.ts", &changed);
+    let stale = bounded(bytes);
+    stale.expect("stale", 5);
+    assert!(!stale.text.contains("left 👋"));
+    assert!(!repo.state.exists());
 }

@@ -13,13 +13,6 @@ fn syntax() -> Problem {
     )
 }
 
-fn line(raw: &str) -> Result<usize> {
-    if raw.is_empty() || raw.starts_with('0') || !raw.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(syntax());
-    }
-    raw.parse().map_err(|_| syntax())
-}
-
 impl Focus {
     pub fn parse(raw: &str) -> Result<Self> {
         if raw.len() > 4096 {
@@ -38,13 +31,7 @@ impl Focus {
             let (path, lines) = part.split_once(':').ok_or_else(syntax)?;
             source::valid_path(path)?;
             source::safe_text(path)?;
-            let (start, end) = match lines.split_once('-') {
-                Some((a, b)) => (line(a)?, line(b)?),
-                None => {
-                    let n = line(lines)?;
-                    (n, n)
-                }
-            };
+            let (start, end) = super::line_bounds(lines).ok_or_else(syntax)?;
             if end < start || end - start >= 200 {
                 return Err(Problem::blocked(
                     "Choose an inclusive range of 1–200 lines.",
