@@ -64,3 +64,31 @@ The smaller child peak does not establish a lower whole-system memory cost. Rust
 `accounts-54896cf.json` contains 33 offline CLI outcomes. Use the CleverLang source at `54896cf`. Run `make -j3 CC=clang CFLAGS=-O1 build/bh-test-provider` and then run `python3 -EsB scripts/check_port_login.py /path/to/bolt-clever/build/bh-test-provider NEW.json` from the Rust tree. The script requires Linux, Python with cryptography, nm, a PTY and a private loopback callback. The comparison executable is a test target with an anonymous socket instead of HTTPS. It does not load an external model, a real registration or an outside account. Do not install this executable.
 
 The driver uses the same issuer, PKCE callbacks, response sequences, signed synthetic identities, two source questions, focus span and protected text assertion as `scripts/check_login.py`. It checks the explicit 4,096-token output bound before passing the other request fields to the original strict fixture. It verifies a single terminal event, unchanged source, usage including cache and reasoning subsets, and exactly one unresolved intent per ambiguous inference. Only counts and public statuses are retained. A missing single-query citation interrupted the first attempt. The fixed controller preserves the unique short line for model decisions. An attached client still opts in to receive that text. This is protocol compatibility evidence. Transport, keyring support, live entitlement and actual charges remain separate checks.
+
+## Release comparison through a failed edit
+
+The portable Linux releases `7742182` and `54896cf` were paired on the same host with 100 warm measurements and one warm-up per arm per case. `clever-54896cf-build.jsonl` records a 206.846 s clean build, a 0.173 s unchanged build and a 162.415 s one-line edit. The release executable was 2,249,672 bytes. The largest child RSS estimate in the clean build was 772,724 KiB. All 42 independent source controls passed.
+
+`session-54896cf.jsonl` includes seven conditions. The attached client changes Grey to Red, learns that the required new value is missing, and changes Red to Gray. The adjacent mark remains unchanged. With an extra read, the client explicitly asks for the exact span again before its second change. The context condition includes 60 additional selected TypeScript files. The external check consumes an independently provided diff. Review and export each reopen the one-file repair from that same pair. All expected revisions, patch digests and assertion observations are reconstructed outside both tools. The test excludes agent inference, user wait and human acceptance time. These are complete process invocations on warm RAM-backed scratch, including journal work. They do not measure persistent disk latency or power-loss recovery.
+
+| Process | Rust p50 / p95 ms | CleverLang p50 / p95 ms | Rust / CleverLang median peak KiB |
+| --- | ---: | ---: | ---: |
+| Repair | 18.033 / 27.280 | 12.009 / 17.735 | 5980 / 5260 |
+| Repair with extra read | 18.377 / 29.934 | 12.086 / 21.069 | 5980 / 5284 |
+| Repair with context | 34.219 / 53.826 | 33.677 / 45.967 | 6232 / 5820 |
+| Context and extra read | 35.787 / 53.687 | 36.073 / 46.622 | 6232 / 5784 |
+| External check | 12.900 / 20.451 | 11.397 / 20.096 | 5976 / 5076 |
+| Reopen review | 9.293 / 15.117 | 10.977 / 15.547 | 5892 / 5280 |
+| Inert export | 9.613 / 14.120 | 11.477 / 16.832 | 5712 / 5280 |
+
+`source-54896cf.jsonl` repeats the five original read-only conditions. This is a distinct batch. Do not add medians from the two experiments.
+
+| Work | Rust p50 / p95 ms | CleverLang p50 / p95 ms | Rust / CleverLang median peak KiB |
+| --- | ---: | ---: | ---: |
+| Version | 5.089 / 9.273 | 6.736 / 13.536 | 3344 / 2776 |
+| Glob | 9.915 / 17.390 | 14.804 / 27.486 | 4944 / 4428 |
+| Literals | 30.185 / 54.888 | 46.390 / 85.240 | 4946 / 4490 |
+| 1 MiB ranges | 12.580 / 21.158 | 21.722 / 35.786 | 4944 / 4564 |
+| 8 MiB ranges | 46.947 / 73.533 | 88.699 / 130.400 | 4948 / 4572 |
+
+For offline validation, run `python3 -EsB scripts/bench_port_session.py --audit evidence/development/ports/session-54896cf.jsonl` and the equivalent `bench_ports.py` command on the source file. To rerun, use `--rust BINARY --clever BINARY --rust-revision FULL_ID --clever-revision FULL_ID --samples 100 --work PRIVATE_TMPFS --out NEW.jsonl`. Add `--storage ram` for the session driver when using tmpfs. The audit checks structure, outcomes, counters, identities and pairing. It cannot attest to the origin of a log. Single machine samples and correlated synthetic tasks do not qualify either harness for an efficiency claim across projects.
