@@ -128,7 +128,7 @@ def measure(args, root, out):
             peers[arm] = proc, fd
         record(out, dict(schema=SCHEMA, seed=SEED, cycles=args.cycles, files=files, kib=kib,
                          fixture=identity, script=sha(Path(__file__)), executables=ids,
-                         host=platform.platform(), initial=initial,
+                         host=platform.platform(), initial=initial, baseline_reuses=args.baseline_reuses,
                          cpu=next(x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
                                   if x.startswith("model name")),
                          quota=Path("/sys/fs/cgroup/cpu.max").read_text().strip()))
@@ -168,6 +168,8 @@ def audit(path, verbose=True):
                 and set(h["executables"]) == set(ARMS) and h["fixture"] == fixture(kib, files),
                 "Unexpected parameters")
         expected = {k for k, _, _ in commands(kib, files)}
+        baseline_reuses = h.get("baseline_reuses", False)
+        require(type(baseline_reuses) is bool, "Unknown baseline read strategy")
         order, signature, rows = random.Random(SEED), None, []
         for trial in range(cycles+1):
             for arm in order.sample(ARMS, len(ARMS)):
@@ -180,7 +182,8 @@ def audit(path, verbose=True):
                         and r["process"]["Pss"] > 0 and r["process"]["threads"] > 0
                         and r["process"]["fds"] > 0, "Lost step or changed answer")
                 for step in expected:
-                    passes = 0 if step in NAMES else (2 if arm == "baseline" or step == "first" else 1)
+                    fresh = (arm == "baseline" and not baseline_reuses) or step == "first"
+                    passes = 0 if step in NAMES else (2 if fresh else 1)
                     require(0 <= r["rchar"][step] - passes*size < min(size, 65536),
                             ("Unexpected read volume", step, r["rchar"][step], passes*size))
                 rows.append(r)
@@ -199,12 +202,14 @@ def main():
     p.add_argument("--files", type=int, default=1)
     p.add_argument("--kib", type=int, default=512)
     p.add_argument("--cycles", type=int, default=100)
+    p.add_argument("--baseline-reuses", action="store_true",
+                   help="require five full source reads in both arms, including two on the first lookup")
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit", type=Path)
     mode.add_argument("--out", type=Path)
     args = p.parse_args()
     if args.audit:
-        if args.baseline or args.candidate:
+        if args.baseline or args.candidate or args.baseline_reuses:
             p.error("Use --audit FILE alone")
         audit(args.audit)
         return

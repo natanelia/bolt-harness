@@ -50,6 +50,18 @@ class RecheckMeasurements(unittest.TestCase):
                     next(r for r in damaged if r["trial"] == 2 and r["arm"] == "candidate")[group][name] = forged
                     with self.subTest(group=group, name=name, files=count), self.assertRaises(ValueError):
                         replay(damaged)
+                header["baseline_reuses"] = True
+                with self.assertRaises(ValueError):
+                    replay(rows)
+                equal = copy.deepcopy(rows)
+                for r in equal:
+                    if r["arm"] == "baseline":
+                        for step in lab.QUERIES[1:]:
+                            r["rchar"][step] -= k*1024
+                self.assertEqual(replay(equal), end["summary"])
+                header["baseline_reuses"] = "yes"
+                with self.assertRaises(ValueError):
+                    replay(equal)
 
 
 if __name__ == "__main__":
