@@ -68,3 +68,23 @@ The next paired comparison used `28d5611` and `acc40e8`. For each directory Bolt
 | [1,024 files, all selected](names-all.jsonl) | 42.20 / 71.08 → 39.86 / 59.38 | 41.12 → 38.16 | 3,508 → 3,508 | 66 / 100 |
 
 The same Linux protocol, 512-byte generated files and one warm-up per arm apply. All 606 runs agreed on their respective scopes and results. The 8,192-file median paired ratio was 0.748. A preliminary build before visibility and test changes also improved the larger filtered workload, with wall p50 33.63 → 26.83 ms. Its smaller workloads had higher p95 times, 16.28 → 19.09 ms filtered and 68.25 → 70.80 ms unfiltered. See the preliminary [large](names-probe-large.jsonl), [small](names-probe-small.jsonl) and [unfiltered](names-probe-all.jsonl) samples. Small-tree tail latency needs more trials on a quiet host. These are local tool measurements. They say nothing about provider speed or cost.
+
+## Whole repair with private directory grants
+
+The live search experiments measure one two-pass search. Private changes also recheck the directory inventory and source bytes at action and delivery boundaries. On Linux, `239078c` uses the borrowed directory reader on these walks. It keeps one 16 KiB scratch buffer per active level for reuse across siblings. Depth is bounded by the 16-component path limit. The prior release-profile build `9d76ce8` uses the portable directory iterator throughout. Directory identity, entry limits, path membership, approval and byte checks apply in both arms.
+
+Each fresh process opens the task, checks the baseline, inspects one approved file via `--focus`, accepts a scripted private replacement, checks the new revision, records its outcome and exits. These synthetic repairs use a four-example host text contract and an attached client. The controller supplies no model call, guest execution or human review. Each condition had one warm-up pair and 100 pairs with random order, warm files and independent journals. The driver checks the exact approved paths, the expected unified patch and both observation digests every time. It checks the full project fingerprint before and after the comparison.
+
+| Fixture and raw samples | Wall p50 / p95 ms, prior → revised | First eligible p50 ms | CPU p50 ms | Peak RSS p50 KiB | Revised finished first |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [One edit and 32 of 8,192 neighbors](private-filtered.jsonl) | 155.29 / 216.39 → 106.33 / 166.21 | 117.76 → 79.24 | 139.85 → 90.70 | 4,624 → 4,624 | 95 / 100 |
+| [One edit and 60 of 60 neighbors](private-all.jsonl) | 44.49 / 67.17 → 44.14 / 64.85 | 29.67 → 28.60 | 29.45 → 28.01 | 4,604 → 4,604 | 54 / 100 |
+
+The filtered workload had a median paired wall-time ratio of 0.692 and CPU ratio of 0.658. Median sampled controller PSS was 4,380 → 4,360 KiB filtered and 4,388 KiB on both unfiltered runs. This supports using the shared reader for a large filtered tree. There is little evidence of a benefit on the 61-file fixture. These two projects do not establish a general advantage for real agent sessions.
+
+```sh
+python3 -EsB scripts/bench_seal.py NEW --control PRIOR --cycles 100 --out filtered.jsonl
+python3 -EsB scripts/bench_seal.py NEW --control PRIOR --cycles 100 --unfiltered --out small.jsonl
+```
+
+Omit `--cycles` for five quick diagnostic pairs. Run on Linux with a C++23 compiler for the child counter helper. The raw captures include the executable and script digests, host, environment samples, order, individual measurements and summaries.
