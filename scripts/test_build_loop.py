@@ -13,6 +13,27 @@ AREA = Path(__file__).resolve().parents[1]/"evidence/development/build"
 
 
 class EditBuild(unittest.TestCase):
+    def test_an_isolated_unit_does_not_claim_a_controller_build(self):
+        self.assertEqual(lab.selectors("test", lab.LEAF), ("bh", lab.TEST))
+        self.assertEqual(lab.selectors("unit", lab.LEAF), ("bh", lab.TEST))
+        self.assertEqual(lab.selectors("unit", lab.CORE), ("bolt_core", lab.TEST))
+        self.assertEqual(lab.selectors("test", lab.CORE), ("bh", "bolt_edit_probe"))
+        self.assertEqual(lab.selectors("build", lab.CORE), ("bh", None))
+        self.assertIn(b"BOLT_CHECKER_SOURCES", lab.PROBE)
+        self.assertNotIn(b"BOLT_CHECKER_SOURCES", lab.UNIT_PROBE)
+        self.assertIn(b"Status::Partial.title()", lab.UNIT_PROBE)
+        with self.assertRaises(ValueError):
+            lab.selectors("unit", "src/wrong.rs")
+        messages = [dict(reason="build-finished", success=True)]
+        exe = dict(target=dict(name="bolt_core"), profile=dict(test=True), executable=__file__)
+        lines = [f"test {lab.TEST} ... ok", "test result: ok. 1 passed;"]
+        result = lab.check_result("unit", None, None, "", "abc", lines, messages, exe)
+        self.assertEqual(result["test"], lab.TEST)
+        with self.assertRaises(ValueError):
+            lab.check_result("test", None, None, "", "abc", lines, messages, exe)
+        with self.assertRaises(ValueError):
+            lab.check_result("unit", None, None, "", "abc", [], messages, exe)
+
     def test_require_the_right_source_even_for_a_type_check(self):
         exe = dict(profile=dict(test=False), executable=None)
         rows = [dict(reason="build-script-executed", env=[["BOLT_CHECKER_SOURCES", "abc"]]),

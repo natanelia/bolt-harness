@@ -22,15 +22,18 @@ from package import check_binary_source, command, require, source_fingerprint
 from search_fixtures import record
 
 SCHEMA = "bolt.build-loop/2"
-MODES = ("test", "check", "build")
+MODES = ("test", "unit", "check", "build")
+CORE = "crates/bolt-core/src/problem.rs"
 LEAF = "src/problem.rs"
 TITLE = "Incomplete evidence"
 TEST = "problem::bolt_edit_probe"
-PROBE = b'''
+PROBE_START = b'''
 #[test]
 fn bolt_edit_probe() {
     assert_eq!(Status::Partial.title(), std::env::var("BH_PROBE_TITLE").unwrap());
-    assert_eq!(env!("BOLT_CHECKER_SOURCES"), std::env::var("BH_PROBE_SOURCES").unwrap());
+'''
+UNIT_PROBE = PROBE_START + b"}\n"
+PROBE = PROBE_START + b'''    assert_eq!(env!("BOLT_CHECKER_SOURCES"), std::env::var("BH_PROBE_SOURCES").unwrap());
 }
 '''
 # Overlay only the settings being tested. Inherit Cargo's ordinary defaults
@@ -98,20 +101,33 @@ def validate_action(action, arms):
             "Release is measured with build. Backend trials need the test action.")
 
 
-def check_result(action, source, env, title, fingerprint, lines, messages, exe):
+def selectors(action, leaf):
+    """A unit probe only needs the target that owns the edited function."""
+    require(leaf in (LEAF, CORE), "Unknown location for the status text")
+    if action == "unit":
+        return ("bolt_core" if leaf == CORE else "bh"), TEST
+    if action == "test":
+        return "bh", (TEST if leaf == LEAF else "bolt_edit_probe")
+    return "bh", None
+
+
+def check_result(action, source, env, title, fingerprint, lines, messages, exe, test=TEST):
     expected = [[key, val] for msg in messages if msg["reason"] == "build-script-executed"
                 for key, val in msg["env"] if key == "BOLT_CHECKER_SOURCES"]
-    require(expected == [["BOLT_CHECKER_SOURCES", fingerprint]], "Unexpected checker build input")
+    if exe.get("target", {}).get("name") == "bolt_core":
+        require(action == "unit" and not expected, "Expected an isolated library test")
+    else:
+        require(expected == [["BOLT_CHECKER_SOURCES", fingerprint]], "Unexpected checker build input")
     require(messages[-1] == {"reason": "build-finished", "success": True}, "Incomplete Cargo result")
     if action == "check":
         require(exe["executable"] is None and not exe["profile"]["test"], "Expected a type check")
         return dict(executable_bytes=0, test=None)
     path = Path(exe["executable"])
-    if action == "test":
-        require(exe["profile"]["test"] and f"test {TEST} ... ok" in lines
+    if action in ("test", "unit"):
+        require(exe["profile"]["test"] and f"test {test} ... ok" in lines
                 and any(x.startswith("test result: ok. 1 passed;") for x in lines),
                 "Cargo did not run the intended probe")
-        return dict(executable_bytes=path.stat().st_size, test=TEST)
+        return dict(executable_bytes=path.stat().st_size, test=test)
     data = path.read_bytes()
     check_binary_source(data, fingerprint)
     require(not exe["profile"]["test"] and title.encode() in data, "Missing status text in the application")
@@ -120,13 +136,17 @@ def check_result(action, source, env, title, fingerprint, lines, messages, exe):
     return dict(executable_bytes=len(data), test=None, version=version, binary=hashlib.sha256(data).hexdigest())
 
 
-def measure(source, target, env, jobs, title, fingerprint, phase, arm, index, action):
+def measure(source, target, env, jobs, title, fingerprint, phase, arm, index, action, leaf):
+    program, test = selectors(action, leaf)
+    kind = "lib" if program == "bolt_core" else "bin"
+    select = ["-p", "bolt-core", "--lib"] if kind == "lib" else ["--bin", "bh"]
+    verb = "test" if test else action
     profile = ["--profile", arm] if arm in ("quick", "release") else []
-    argv = ["cargo", *compiler_args(arm), action, *profile, "--offline", "--locked", "--bin", "bh",
+    argv = ["cargo", *compiler_args(arm), verb, *profile, "--offline", "--locked", *select,
             "-j", str(jobs), "--timings", "--message-format=json"]
     run = env
-    if action == "test":
-        argv.extend(["--", "--exact", TEST])
+    if test:
+        argv.extend(["--", "--exact", test])
         run = dict(env, BH_PROBE_TITLE=title, BH_PROBE_SOURCES=fingerprint)
     start = time.perf_counter_ns()
     proc = subprocess.run(argv, cwd=source, env=run, stdin=subprocess.DEVNULL, capture_output=True,
@@ -142,8 +162,8 @@ def measure(source, target, env, jobs, title, fingerprint, phase, arm, index, ac
         raise ValueError("Cargo or the edit probe failed")
     confirm_backend(proc.stderr.decode(errors="replace"), arm, phase)
     artifacts = [m for m in messages if m["reason"] == "compiler-artifact"]
-    exe, = (m for m in artifacts if m["target"]["name"] == "bh" and m["target"]["kind"] == ["bin"])
-    result = check_result(action, source, env, title, fingerprint, lines, messages, exe)
+    exe, = (m for m in artifacts if m["target"]["name"] == program and m["target"]["kind"] == [kind])
+    result = check_result(action, source, env, title, fingerprint, lines, messages, exe, test)
     compiled = [m for m in artifacts if not m["fresh"]]
     deps = [m for m in compiled if not m["package_id"].startswith("path+")]
     require(exe["fresh"] == (phase == "unchanged") and (phase == "initial" or not deps),
@@ -180,31 +200,41 @@ def collect(args):
         root = Path(tmp).resolve()
         source = capture(revision, root)
         data = contents(source)
-        leaf = source/LEAF
-        template = data[LEAF]
+        relative, = (k for k in (LEAF, CORE) if k in data)
+        _, test = selectors(args.action, relative)
+        leaf = source/relative
+        template = data[relative]
         require(template.count(TITLE.encode()) == 1, "Changed title fixture")
         leaf.chmod(0o600)
         targets = {arm: root/("target-"+arm) for arm in args.arms}
         drive = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-        header = dict(schema=SCHEMA, action=args.action, revision=revision, source=source_fingerprint(data), driver=drive,
+        header = dict(schema=SCHEMA, action=args.action, leaf=relative, revision=revision, source=source_fingerprint(data), driver=drive,
                       arms=args.arms, overrides={a: ARMS[a] for a in args.arms}, count=args.edits, jobs=args.jobs,
                       cargo=command("cargo", "-V"), rustc=command("rustc", "-vV"),
                       host=platform.system(), arch=platform.machine(), started_ns=time.time_ns())
         record(f, header)
         print("Start", revision, *args.arms, flush=True)
+        if test == "bolt_edit_probe":
+            # The controller owns the whole-checker identity even when
+            # the edited value comes from another local package.
+            main = source/"src/main.rs"
+            main.chmod(0o600)
+            data["src/main.rs"] += PROBE
+            main.write_bytes(data["src/main.rs"])
+        elif test == TEST:
+            # Library-only tests cannot establish a controller fingerprint.
+            template += PROBE if args.action == "test" else UNIT_PROBE
         last = None
         for phase, index, arm in sequence(args.arms, args.edits):
-            title = title_for(index) if index or args.action == "test" else TITLE
-            if last != index and (index or args.action == "test"):
+            title = title_for(index) if index or test else TITLE
+            if last != index and (index or test):
                 body = template.replace(TITLE.encode(), title.encode())
-                if args.action == "test":
-                    body += PROBE
                 leaf.write_bytes(body)
-                data[LEAF] = body
+                data[relative] = body
                 last = index
             target = targets[arm]
             row = measure(source, target, build_env(arm, target), args.jobs, title, source_fingerprint(data),
-                          phase, arm, index, args.action)
+                          phase, arm, index, args.action, relative)
             record(f, row)
             os.fsync(f.fileno())
             print(arm, phase, index, round(row["wall_ns"]/1e9, 3), "s", row["dependencies"], "dependencies",
@@ -222,6 +252,7 @@ def audit(path):
     else:
         require(h["schema"] == SCHEMA, "Unknown build trial")
     validate_action(action, arms)
+    _, test = selectors(action, h.get("leaf", LEAF))
     require(0 < h["started_ns"] < footer["finished_ns"] and 1 <= n <= 100
             and 1 <= h["jobs"] <= 64 and len(set(arms)) == len(arms) and arms
             and all(a in ARMS for a in arms) and h["overrides"] == {a: ARMS[a] for a in arms}
@@ -238,7 +269,7 @@ def audit(path):
         require(row.get("backend") == backend and (not backend or "-nightly" in h["rustc"])
                 and row["debug"] == {"stock": 2, "lines": "line-tables-only", "quick": "line-tables-only"}.get(arm, 0),
                 "Unconfirmed backend or debug settings")
-        base = action != "test" and index == 0
+        base = test is None and index == 0
         if action == "build":
             sha = row["binary"]
             require(re.fullmatch(r"[0-9a-f]{64}", sha) and products.setdefault((arm, index), sha) == sha
@@ -248,7 +279,7 @@ def audit(path):
                 and seen.setdefault(index, root) == root
                 and row["fresh"] is (phase == "unchanged") and (row["dependencies"] > 0) == (phase == "initial")
                 and (row["compiled"] == 0) == (phase == "unchanged") and row["compiled"] >= row["dependencies"] >= 0
-                and row["test"] == (TEST if action == "test" else None) and row["verified"] is True
+                and row["test"] == test and row["verified"] is True
                 and (h["schema"] != SCHEMA or row["overflow"] is (arm != "release"))
                 and row["debug_assertions"] is (arm != "release") and row["opt"] == ("3" if arm == "release" else "0")
                 and row["wall_ns"] > 0 and row["target_bytes"] >= row["executable_bytes"] >= 0
@@ -271,7 +302,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit", type=Path)
     mode.add_argument("--revision", help="Trusted local Git revision to compile")
-    parser.add_argument("--action", choices=MODES, default="test")
+    parser.add_argument("--action", choices=MODES, default="test",
+                        help="test compiles the controller probe. unit selects only the package owning the edit.")
     parser.add_argument("--arms", choices=tuple(ARMS), nargs="+", default=["lean", "session", "stock", "lines"],
                         help="llvm and cranelift require the same nightly toolchain with the Cranelift component")
     parser.add_argument("--edits", type=int, default=5)
