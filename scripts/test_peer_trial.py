@@ -28,7 +28,8 @@ class TrialAudit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"trial.jsonl"
             for case in ("omission", "order", "wrong_model", "checkout", "unresolved", "paid", "usage",
-                         "calls", "receipt", "guest", "read_only", "green", "duplicate", "clock", "memory"):
+                         "calls", "receipt", "guest", "read_only", "green", "duplicate", "clock", "memory",
+                         "missing_check", "time", "focus", "stale"):
                 data = copy.deepcopy(sample)
                 ask, fix = data[1], data[-2]
                 if case == "omission":
@@ -59,11 +60,28 @@ class TrialAudit(unittest.TestCase):
                     fix["id"] = ask["id"]
                 elif case == "clock":
                     fix["first_eligible_us"] = fix["elapsed_us"]+1
+                elif case == "missing_check":
+                    fix["spans"].pop()
+                elif case == "time":
+                    ask["spans"][-1]["us"] = ask["wall_us"] + 1
+                elif case == "focus":
+                    data[2]["spans"][3]["op"] = "inspect"
+                elif case == "stale":
+                    fix["candidate"] = "unknown"
                 elif case == "memory":
                     ask["peer_kib"]["VmHWM"] = 0
                 with self.subTest(case=case), self.assertRaises(ValueError):
                     path.write_text("".join(json.dumps(d)+"\n" for d in data))
                     lab.audit(path)
+
+    def test_unmodified_peer_charged_all_blocked_attempts(self):
+        header, rows = lab.audit(ROOT/"standard.jsonl")
+        self.assertEqual(header["runtime"], "0.3.19")
+        self.assertEqual([r["status"] for r in rows], ["blocked", "blocked"])
+        self.assertEqual([r["usage"]["local_requests"] for r in rows], [2, 2])
+        self.assertFalse(any(lab.exact(r) for r in rows))
+        self.assertEqual(sum(r["usage"]["input_tokens"] for r in rows), 3830)
+        self.assertEqual(sum(r["usage"]["output_tokens"] for r in rows), 149)
 
     def test_stop_requires_both_sides_and_a_fresh_handshake(self):
         result = json.loads((ROOT/"fixture-stop.json").read_bytes())

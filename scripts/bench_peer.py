@@ -245,6 +245,17 @@ def audit(path):
         require([s["seq"] for s in spans] == list(range(1, len(spans)+1))
                 and len(local) == u["local_requests"] and 0 < len(local) <= 4
                 and all(s["us"] >= 0 for s in spans), "Missing local calls")
+        ops = [s["op"] for s in spans]
+        completed = [s["op"] for s in spans if s["outcome"] == "complete"]
+        require(ops[:3] == ["snapshot", "plan", "journal_open"]
+                and ops.count("focus") == int(row["mode"] == "focus")
+                and u["edits"] == completed.count("seal")
+                and u["checks"] == completed.count("record_check") == completed.count("grade")
+                and u["edits"] == completed.count("candidate")
+                and completed.count("baseline") == int(row["task"] == "fix")
+                and sum(s["us"] for s in local) <= row["elapsed_us"]
+                and all(s["first_byte_us"] is None or 0 <= s["first_byte_us"] <= s["us"] for s in local),
+                "Missing or stale tool timings")
         token_reports = [s["tokens"] for s in local if s["tokens"] is not None]
         require(len(token_reports) == u["reported_turns"]
                 and all(s["tokens"] is not None or s["outcome"] != "complete" for s in local)
@@ -271,7 +282,8 @@ def audit(path):
             require(row["candidate"] is None and row["empty_patch"] and not row["first_eligible_us"]
                     and u["edits"] == u["checks"] == 0, "Changed a read-only task")
         elif row["status"] == "verified":
-            require(row["first_eligible_us"] and row["candidate"] and not row["empty_patch"] and u["edits"] >= 1
+            require(row["first_eligible_us"] and re.fullmatch("[0-9a-f]{64}", row["candidate"] or "")
+                    and not row["empty_patch"] and u["edits"] >= 1
                     and u["checks"] == u["edits"]+1 and row["checks_passed"] == row["checks_total"] == 3,
                     "Wrong repair evidence")
         if row["task"] == "fix" and row["first_eligible_us"] is not None:

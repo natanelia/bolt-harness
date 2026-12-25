@@ -1,0 +1,36 @@
+# A real local decision loop
+
+This exercise sends **generated TypeScript only** to an explicitly selected CPU model. No ChatGPT, Bedrock, Codex CLI, metered inference or remote grading is involved. The GGUF, compiler and inference runtime are separate lab inputs. The Bolt controller is the static Linux x86-64 checkpoint build at `bf24b63`.
+
+## What counts
+
+A two-line file declares a color and an unrelated fallback. Each run gets an independent private state directory. The question needs the exact value `Grey` plus a citation covering the definition. The repair needs one exact `Grey` → `Gray` patch, all three frozen text checks and the unchanged checkout. The grader reads the patch back from `bh explain`. No project code runs. A pass on a simple text contract alone does not establish the requested edit.
+
+The [fixture](fixture.jsonl) deliberately returns a relevant citation with an uninformative answer. Both answers miss the independent grade. Both fixture edits pass. The [fixture interruptions](fixture-stop.json) exercise the observer with a finite artificial delay. Exclude fixture numbers from performance estimates.
+
+## First observations
+
+[Unmodified presentation](standard.jsonl) with `--focus label.ts`. The model already had the complete, cited source. It chose `discover` and then a blocked `inspect` on **both** tasks. No private edit or answer was accepted. Every task and decision is included. The trace records the blocked operation. It omits its arguments.
+
+| Task | Outcome | Wall seconds | Seconds waiting on model calls | Input / output tokens | Controller peak sampled PSS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Question | Blocked | 91.473 | 91.436 | 1,434 / 82 | 4,604 KiB |
+| Repair | Blocked | 138.031 | 137.959 | 2,396 / 67 | 4,736 KiB |
+
+The peer took 11.666 seconds to start separately. This includes the reference peer's model digest check, imports and initialization. The driver also checks the GGUF and executable outside the measured intervals. The largest reported peer VmHWM was 2,407,828 KiB. Linux VmHWM is an estimate for the whole Python model process, including file-backed mappings. It is distinct from controller PSS and the 4 GiB peer address-space ceiling. Local inference has no metered API charge here. Hardware cost is unknown. With zero exact answers or patches the cost and time **per success** are undefined.
+
+## Setup and replay
+
+- Linux x86-64 on a shared Intel Xeon Platinum 8573C host, four CPU equivalents and 16 GiB cgroup limit. Two computation threads, one OpenBLAS thread, CPU inference, temperature zero, 16,384-token context and up to 4,096 generated tokens. Each task permits four decisions and each repair two edits.
+- [Qwen2.5-Coder-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf), 1,117,320,768 bytes. SHA-256 `cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046`.
+- Python 3.12.14 and `llama-cpp-python==0.3.19`. PyPI source SHA-256 `6816e4a0a74ae9a356e7a0546e13147543f01f695c86a28d940e4b86519acf13`. GCC 14, CMake 3.31.10, `-DGGML_NATIVE=ON -DGGML_OPENMP=ON -DGGML_CUDA=OFF`. Locally built wheel SHA-256 `e53fda9642a22437039588b1356ada702e5891ce2d8bf037948e8baf8edf4359`. The wheel depends on this machine's instruction set.
+
+Run the [trial](../../../scripts/bench_peer.py) from the repository root with an already approved model file, trusted interpreter and a new output path. All commands that use the model require a host with sufficient headroom. Audit needs only Python. The capture contains timing, identities and grades. It excludes model text and connection details.
+
+```sh
+python3 -EsB scripts/bench_peer.py --audit evidence/development/local/standard.jsonl
+python3 -EsB scripts/bench_peer.py --binary "$BH" --python "$PYTHON" \
+  --gguf "$GGUF" --sha256 "$EXPECTED_SHA256" --modes focus --out sample.jsonl
+```
+
+These are development examples on one host. The cases are exposed and too few for a provider comparison or an estimate of real coding quality.
