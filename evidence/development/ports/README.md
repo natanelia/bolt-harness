@@ -114,3 +114,7 @@ python3 -EsB scripts/check_port_workflows.py --audit workflows.json
 ```
 
 The development machine needs Python 3.11 or later, Rust 2024 edition support, the locked test dependencies present in the offline Cargo cache and a trusted checkout of the named suites. The binaries must be trusted local builds. The script records supplied commit identifiers and computed binary digests. It cannot independently prove which sources produced a supplied executable.
+
+### Second compatibility pass
+
+`workflows-5bbf46e.json` records the same tests with CleverLang `5bbf46e` in the development profile and the same Rust release binary. The CleverLang port passed 65/65 agent actions, 60/60 checks, 45/55 protocols and 65/65 source tests (235/245). Rust passed 245/245. Every remaining failure exercised the explicitly selected legacy CLI process with a synthetic test peer. Direct sign-in is independent of that route. This run measures compatibility. It uses different build profiles and carries no inference cost or latency claim.

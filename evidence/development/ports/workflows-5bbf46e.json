@@ -1,0 +1,2787 @@
+{
+  "arms": {
+    "clever": {
+      "results": {
+        "actions.agent_cli::a_buffered_finish_cannot_turn_a_broken_source_stream_into_an_answer": {
+          "elapsed_ns": 123848604,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_change_elsewhere_invalidates_a_unique_match_before_delivery": {
+          "elapsed_ns": 68668031,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_full_group_preserves_requested_order_exact_offsets_and_current_references": {
+          "elapsed_ns": 187356142,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_group_reuses_spans_and_reordering_is_not_progress": {
+          "elapsed_ns": 74265765,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_multi_match_or_stale_group_cannot_authorize_a_repair": {
+          "elapsed_ns": 118579165,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_preselected_search_does_not_issue_a_grant_or_count_as_new_progress_twice": {
+          "elapsed_ns": 124214082,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_unique_literal_can_supply_the_same_citation_as_a_separate_inspection": {
+          "elapsed_ns": 233118014,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::an_attached_session_keeps_early_handles_after_many_large_reads": {
+          "elapsed_ns": 278190462,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::an_explicit_long_read_does_not_widen_edits_or_ordinary_pages": {
+          "elapsed_ns": 433191795,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::checks_do_not_run_again_and_repeated_unchanged_reads_stop": {
+          "elapsed_ns": 221876279,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::connected_agent_repairs_and_independent_checker_agrees": {
+          "elapsed_ns": 479000329,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::focus_cannot_grant_a_path_or_reuse_a_stale_handle": {
+          "elapsed_ns": 279714265,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::focus_is_the_same_bounded_inspection_before_the_first_decision": {
+          "elapsed_ns": 274792605,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::fresh_repair_context_eliminates_a_second_read_after_failure": {
+          "elapsed_ns": 118325018,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::group_validation_never_grants_a_prefix_handle": {
+          "elapsed_ns": 544565290,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::grouped_literals_do_not_grant_new_access_or_progress_from_reordering": {
+          "elapsed_ns": 527773504,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::grouped_literals_match_individual_searches_with_separate_limits_and_handles": {
+          "elapsed_ns": 123594445,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::grouped_literals_recheck_unread_neighbors_even_on_a_negative_result": {
+          "elapsed_ns": 74455662,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::human_feedback_is_bound_to_the_exact_revision": {
+          "elapsed_ns": 432280677,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::invalid_batches_are_atomic_and_handles_expire": {
+          "elapsed_ns": 120427896,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::invalid_preselected_search_stops_before_account_or_task": {
+          "elapsed_ns": 171241677,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::investigations_need_a_live_citation_and_forbid_execution": {
+          "elapsed_ns": 325159613,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::literal_citations_are_scoped_and_optional": {
+          "elapsed_ns": 433204045,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::literal_offsets_and_bounded_excerpts_agree_with_str_match_indices": {
+          "elapsed_ns": 476987925,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::malformed_and_incomplete_requests_make_no_extra_dispatch": {
+          "elapsed_ns": 169064731,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::mismatched_baseline_blocks_model_work_and_guard_limits_apply": {
+          "elapsed_ns": 228815286,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::mixed_or_malformed_file_requests_are_unavailable_until_corrected": {
+          "elapsed_ns": 323375005,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::negative_opening_search_depends_on_the_whole_selection_after_waiting": {
+          "elapsed_ns": 70493186,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::no_person_or_model_can_override_a_failed_assertion": {
+          "elapsed_ns": 129950026,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::revision_identity_rejects_unchanged_retries": {
+          "elapsed_ns": 123660789,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::search_spans_preserve_bytes_authority_and_scope_dependencies_in_repairs": {
+          "elapsed_ns": 179920823,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::starting_literals_use_the_same_evidence_before_the_first_decision": {
+          "elapsed_ns": 221216300,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::the_whole_selection_is_checked_even_for_one_requested_file": {
+          "elapsed_ns": 122757181,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::uncertain_or_large_hits_create_no_implicit_handles": {
+          "elapsed_ns": 281797387,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::unchecked_work_requires_explicit_export_and_never_verifies": {
+          "elapsed_ns": 269028721,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::wide_pages_preserve_exact_bytes_and_end_of_file": {
+          "elapsed_ns": 124242006,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::wide_reads_still_check_the_unread_tail_before_returning_more": {
+          "elapsed_ns": 72914194,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::a_fork_can_rewind_without_mutating_a_verified_parent": {
+          "elapsed_ns": 433236806,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::a_torn_parent_cannot_supply_historical_patches": {
+          "elapsed_ns": 171258921,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::attach_a_frozen_contract_to_an_unverified_proposal_for_zero_decisions": {
+          "elapsed_ns": 172324957,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::continuation_cannot_weaken_checks_change_grants_or_resume_after_a_rejection": {
+          "elapsed_ns": 330548539,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::continue_fresh_task_after_a_failed_change_without_replaying_the_parent": {
+          "elapsed_ns": 275488820,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::identity_scope_and_checks_are_revalidated_before_any_dispatch": {
+          "elapsed_ns": 274728361,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::restored_revision_uses_budget_and_never_restores_old_handles": {
+          "elapsed_ns": 327449227,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::all_citations_are_required_and_ordered_even_across_another_ask": {
+          "elapsed_ns": 284979504,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::duplicate_references_collapse_but_a_fifth_distinct_range_is_never_omitted": {
+          "elapsed_ns": 273824482,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::identical_replacement_or_edits_outside_the_cited_region_invalidate_the_file": {
+          "elapsed_ns": 221538893,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::incompatible_or_too_large_selections_never_dispatch": {
+          "elapsed_ns": 325519885,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::investigation_to_repair_reissues_only_the_cited_line_with_new_rights": {
+          "elapsed_ns": 222544286,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::one_missing_or_stale_citation_never_sends_the_remaining_excerpts": {
+          "elapsed_ns": 129956524,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.guidance::errors_are_mandatory_guidance_is_optional_and_cost_is_distinct": {
+          "elapsed_ns": 326189663,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.guidance::help_does_not_expand_authority_or_rerun_checks": {
+          "elapsed_ns": 217812308,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.guidance::one_hint_when_distinct_edits_show_the_identical_failure": {
+          "elapsed_ns": 118587477,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.guidance::repeated_lookup_only_offers_one_next_turn_and_no_extra_requests": {
+          "elapsed_ns": 124937082,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::a_changed_revision_expires_both_recall_and_full_replacement": {
+          "elapsed_ns": 171118950,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::adjacent_mixed_edits_require_exact_line_endings_and_distinct_intervals": {
+          "elapsed_ns": 117594852,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::handle_recall_reopens_all_inputs_after_the_client_wait": {
+          "elapsed_ns": 116385238,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::mixed_shapes_overlapping_edits_and_unissued_handles_never_install_a_prefix": {
+          "elapsed_ns": 600117199,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::recall_is_exact_scoped_and_never_progress": {
+          "elapsed_ns": 171933144,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::recall_of_whole_files_uses_the_existing_bounded_pager": {
+          "elapsed_ns": 168366004,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::replace_uses_full_immutable_interval_and_matches_an_exact_patch": {
+          "elapsed_ns": 172024505,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.learn::only_consented_examples_can_be_compared_and_one_pair_never_promotes": {
+          "elapsed_ns": 811707651,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.learn::rejection_is_never_a_learning_example": {
+          "elapsed_ns": 483902525,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.learn::remove_derived_data_with_the_origin_and_bind_cleanup_to_each_preimage": {
+          "elapsed_ns": 538827107,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.timing::path_preserves_an_unsuccessful_attempt_and_distinguishes_wait_from_compute": {
+          "elapsed_ns": 186827624,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.acceptance::changed_counts_require_writable_selection_before_starting_the_guest": {
+          "elapsed_ns": 173446505,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.acceptance::stale_structure_blocks_a_baseline_without_guest_or_model_and_replays": {
+          "elapsed_ns": 171818465,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::a_budget_stop_retains_the_patch_and_the_explanation_requirement": {
+          "elapsed_ns": 221794811,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::a_failed_case_and_missing_evidence_are_different": {
+          "elapsed_ns": 220993895,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::a_missing_expectation_identifies_one_example_without_dispatch": {
+          "elapsed_ns": 33286765,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::a_passing_patch_can_wait_for_a_cited_explanation_without_another_check": {
+          "elapsed_ns": 168629588,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::an_absence_depends_on_selected_files_and_an_unrelated_span_survives": {
+          "elapsed_ns": 174314186,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::an_attempt_to_mutate_the_retained_candidate_is_denied": {
+          "elapsed_ns": 115266624,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::no_query_or_unrequested_source_body_is_persisted": {
+          "elapsed_ns": 116469905,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.presence::erasing_bytes_cannot_satisfy_an_absence_claim": {
+          "elapsed_ns": 64825066,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.presence::malformed_or_ambiguous_selectors_never_reach_an_agent": {
+          "elapsed_ns": 177687386,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.presence::presence_uses_the_sealed_manifest_and_survives_replay": {
+          "elapsed_ns": 227798488,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::competing_destination_and_unhandled_import_forms_block_every_site": {
+          "elapsed_ns": 175314925,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::esm_preserves_comments_aliases_type_only_and_untouched_declarations": {
+          "elapsed_ns": 172977999,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::exact_import_set_and_externally_supplied_diff_receive_the_same_grade": {
+          "elapsed_ns": 336302307,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::explicit_contract_is_required_and_negative_control_cannot_be_overridden": {
+          "elapsed_ns": 232349388,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::guard_every_input_before_any_change_check_or_journal": {
+          "elapsed_ns": 544903701,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::a_repaired_fork_still_depends_on_the_restored_attempts_check_record": {
+          "elapsed_ns": 404695400,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::complete_recovery_is_historical_and_paged_by_durable_sequence": {
+          "elapsed_ns": 329658467,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::experimental_container_restarts_are_only_for_homogeneous_groups": {
+          "elapsed_ns": 124546307,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::fail_fast_applies_only_to_grouped_tests": {
+          "elapsed_ns": 73275803,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::lost_acknowledgement_keeps_reservation_and_never_retries": {
+          "elapsed_ns": 170106210,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::provider_reservation_outlives_a_torn_or_completed_task_launcher_removal": {
+          "elapsed_ns": 334014975,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::restart_never_revives_or_skips_a_group_member": {
+          "elapsed_ns": 222240225,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::truncation_and_corruption_cannot_promote_a_delivery": {
+          "elapsed_ns": 481908824,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::a_new_goal_can_repair_a_retained_patch_under_an_expanded_contract": {
+          "elapsed_ns": 438808426,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::a_weakened_selection_or_replaced_check_never_reaches_dispatch": {
+          "elapsed_ns": 379683725,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::append_to_a_selected_earlier_attempt_and_replay_every_later_edit": {
+          "elapsed_ns": 277198665,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::fresh_grades_are_independent_and_cannot_mutate_the_original_claim": {
+          "elapsed_ns": 489155046,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::only_an_explicit_fork_can_add_checks_and_it_cannot_substitute_expectations": {
+          "elapsed_ns": 374583063,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::regrade_an_earlier_failed_attempt_by_full_identity": {
+          "elapsed_ns": 483591410,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::torn_or_missing_candidate_cannot_start_a_check": {
+          "elapsed_ns": 185752072,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::aliases_modes_and_late_changes_block_removal_and_release": {
+          "elapsed_ns": 219955096,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::checked_removal_agrees_across_agent_plain_git_replay_and_export": {
+          "elapsed_ns": 444331988,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::combined_create_delete_and_edit_are_one_invertible_revision": {
+          "elapsed_ns": 282586458,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::explicit_rights_are_distinct_and_protected_paths_cannot_be_removed": {
+          "elapsed_ns": 289594624,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::filtered_tree_and_individually_selected_parent_remain_bound_for_undo": {
+          "elapsed_ns": 392131787,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::fresh_absence_is_citable_and_an_old_span_cannot_explain_a_removal": {
+          "elapsed_ns": 179763645,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::fresh_tool_inventories_require_the_declared_right_and_grants_do_not_transfer": {
+          "elapsed_ns": 322798677,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::only_the_exact_complete_deletion_form_can_remove_an_approved_file": {
+          "elapsed_ns": 871552988,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::ordinary_grants_and_partial_spans_cannot_remove_files": {
+          "elapsed_ns": 431285237,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::undo_observes_absence_and_rejects_an_empty_file_or_a_replaced_parent": {
+          "elapsed_ns": 375990156,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.retention::active_writer_blocks_cleanup_without_a_timeout_or_revived_grant": {
+          "elapsed_ns": 346476538,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.retention::keep_parent_while_child_is_live_or_cannot_be_read": {
+          "elapsed_ns": 664235867,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.retention::never_follow_or_delete_links_or_accept_a_changed_confirmation": {
+          "elapsed_ns": 273732359,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.retention::preview_is_inert_and_exact_for_history_and_review": {
+          "elapsed_ns": 447888482,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::changed_contract_or_unselected_work_cannot_authorize_an_inverse": {
+          "elapsed_ns": 226059419,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::commit_free_export_and_postimage_observation_cover_line_endings_and_no_newline": {
+          "elapsed_ns": 1461263161,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::created_files_can_be_proposed_for_removal_only_with_the_exact_approved_content": {
+          "elapsed_ns": 734585375,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::external_hunks_are_read_in_reverse_at_exact_positions_and_require_every_neighbor": {
+          "elapsed_ns": 380772188,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::symlinks_hardlinks_and_equal_bytes_in_replaced_neighbors_are_refused": {
+          "elapsed_ns": 333197569,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.verify_export::all_package_kinds_reconstruct_from_private_history_and_exact_working_inputs": {
+          "elapsed_ns": 741402088,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.verify_export::an_internally_consistent_replacement_is_still_not_the_original_receipt": {
+          "elapsed_ns": 682472046,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.verify_export::public_executable_and_aliased_payloads_and_destination_changes_are_rejected": {
+          "elapsed_ns": 394629588,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.volatile::names_only_lookup_needs_no_private_state_even_when_paging": {
+          "elapsed_ns": 124695096,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.volatile::no_history_refuses_mutation_and_provider_access_before_setup": {
+          "elapsed_ns": 130528104,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.volatile::volatile_lookup_never_opens_state_even_on_error": {
+          "elapsed_ns": 133808475,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.witness::answers_never_overwrite_expectations_or_select_multiple_slots": {
+          "elapsed_ns": 276792336,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.witness::denied_or_incomplete_witness_never_dispatches_an_agent": {
+          "elapsed_ns": 125042576,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.witness::one_external_answer_drives_session_and_model_free_check_and_survives_replay": {
+          "elapsed_ns": 286135469,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.bedrock::missing_key_never_inherits_a_different_identity": {
+          "elapsed_ns": 74422712,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.bedrock::require_both_metered_consent_and_explicit_destination": {
+          "elapsed_ns": 170741009,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::a_focused_approved_file_can_be_fixed_in_one_synthetic_turn": {
+          "elapsed_ns": 24160056,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::accepts_complete_frames_and_discards_intermediate_text": {
+          "elapsed_ns": 29194581,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::chatgpt_is_direct_by_default_without_codex_cli_mcp_or_api_keys": {
+          "elapsed_ns": 121706971,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::codex_route_runs_from_an_empty_staging_directory_and_tracks_reported_tokens": {
+          "elapsed_ns": 37518785,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::direct_login_rejects_project_storage_and_untrusted_account_names": {
+          "elapsed_ns": 172946298,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::direct_provider_never_starts_a_configured_cli": {
+          "elapsed_ns": 32918757,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::fresh_model_context_keeps_unaffected_reads_and_retires_changed_handles": {
+          "elapsed_ns": 25994788,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::login_is_checked_again_and_failure_never_selects_another_account": {
+          "elapsed_ns": 39625927,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::login_never_runs_with_redirected_output_or_in_ci": {
+          "elapsed_ns": 125514344,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::missing_login_stops_new_standalone_repairs_before_guest_setup": {
+          "elapsed_ns": 82587925,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::missing_or_ambiguous_acknowledgement_blocks_all_further_work": {
+          "elapsed_ns": 42489777,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::no_subscription_dispatch_in_continuous_integration": {
+          "elapsed_ns": 68956274,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::one_invalid_proposal_can_be_corrected_but_repetition_stops": {
+          "elapsed_ns": 42930864,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::oversized_diagnostics_do_not_deadlock_a_model_turn": {
+          "elapsed_ns": 21459826,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::parent_exit_cannot_leave_an_inherited_pipe_or_silently_repeat_a_turn": {
+          "elapsed_ns": 41519631,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::project_cannot_supply_credentials_launch_program_or_temp_space": {
+          "elapsed_ns": 128113422,
+          "exit": 101,
+          "failure_site": "mod.rs:181"
+        },
+        "protocols.codex::sign_in_status_is_local_and_never_contacts_a_cli": {
+          "elapsed_ns": 38269324,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.doctor::catalog_probe_does_not_imply_inference_entitlement_or_select_a_fallback": {
+          "elapsed_ns": 25847730,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.doctor::local_report_and_mutually_exclusive_explicit_probes": {
+          "elapsed_ns": 80077882,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.doctor::probe_rejects_changed_fixture_bytes_before_any_guest_or_provider": {
+          "elapsed_ns": 73741070,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::a_fully_escaped_attached_read_fits_both_transport_frames": {
+          "elapsed_ns": 176528342,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::ask_offers_a_single_line_citation_without_changing_required_fields": {
+          "elapsed_ns": 72106244,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::attaching_with_edit_access_still_supports_a_read_only_question": {
+          "elapsed_ns": 126203729,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::batched_line_schema_and_escaped_reply_fit_one_mcp_message": {
+          "elapsed_ns": 123383073,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::disconnect_cancels_the_agent_instead_of_dispatching_an_invented_action": {
+          "elapsed_ns": 118693344,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::explicit_connection_can_fork_a_private_proposal_but_model_arguments_cannot": {
+          "elapsed_ns": 227782313,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::focus_is_an_optional_inspection_inside_the_existing_mcp_scope": {
+          "elapsed_ns": 218216786,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::grouped_focus_on_a_preselected_tree_is_an_ordinary_mcp_observation": {
+          "elapsed_ns": 130102747,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::grouped_results_can_supply_an_exact_edit_in_one_inspection": {
+          "elapsed_ns": 123467355,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::grouped_search_bounds_even_long_paths_and_heavily_escaped_hits": {
+          "elapsed_ns": 119235465,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::largest_mcp_read_fits_even_with_nested_paths_splits_and_escaped_id": {
+          "elapsed_ns": 170816004,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::malformed_calls_are_framed_and_never_start_an_effect": {
+          "elapsed_ns": 32675382,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::mcp_groups_bound_double_escaping_and_reject_the_entire_oversize_request": {
+          "elapsed_ns": 323598239,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::one_inspect_tool_can_recall_and_replace_without_retransmitting_the_preimage": {
+          "elapsed_ns": 121392521,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::opening_queries_validate_before_claiming_the_single_start": {
+          "elapsed_ns": 126122375,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::read_only_clients_cannot_widen_scope_or_call_unoffered_tools": {
+          "elapsed_ns": 138941447,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::stdio_client_can_revise_the_patch_and_receive_a_sealed_result": {
+          "elapsed_ns": 154499056,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::clamps_limits_pins_digest_and_rechecks_for_disclosure": {
+          "elapsed_ns": 442841475,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::denied_before_read_or_dispatch_even_in_bare_print_mode": {
+          "elapsed_ns": 233497965,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::grouped_guest_permission_does_not_grant_cross_revision_launcher_holds": {
+          "elapsed_ns": 72317108,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::ordinary_managed_edit_access_never_authorizes_file_removal": {
+          "elapsed_ns": 176181828,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::rejects_invalid_or_repository_controlled_restrictions": {
+          "elapsed_ns": 136384007,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::revocation_during_a_wait_prevents_the_next_observation": {
+          "elapsed_ns": 72708562,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::session_ids_never_restore_permissions_or_cross_a_policy_change": {
+          "elapsed_ns": 299251756,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::another_valid_task_binding_does_not_belong_to_this_session": {
+          "elapsed_ns": 273968669,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::any_damaged_checkpoint_or_tail_is_held_even_after_a_prior_delivery": {
+          "elapsed_ns": 692358819,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::audit_replays_every_task_and_does_not_need_current_project_bytes": {
+          "elapsed_ns": 484018084,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::deletion_retains_the_active_tail_and_requires_a_fresh_checkpoint_preview": {
+          "elapsed_ns": 434449524,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::linked_checkpoints_cannot_be_read_or_extended": {
+          "elapsed_ns": 123859479,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::replay_respects_the_session_and_physical_project_identity": {
+          "elapsed_ns": 221172533,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::resumed_review_does_not_change_the_project_or_authorize_an_old_patch": {
+          "elapsed_ns": 337814683,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::second_writer_cannot_bypass_an_active_or_crashed_turn": {
+          "elapsed_ns": 231924266,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::session_pages_are_locators_and_never_copy_goals_or_permissions": {
+          "elapsed_ns": 1050207840,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::a_changed_filter_cannot_inherit_a_reviewed_scan_even_on_identical_files": {
+          "elapsed_ns": 126397759,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::filters_cannot_grant_files_unprotect_tests_or_skip_explicit_inputs": {
+          "elapsed_ns": 183622155,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::filters_do_not_raise_the_active_byte_or_file_limit": {
+          "elapsed_ns": 116994217,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::glob_does_not_suppress_directory_boundary_checks": {
+          "elapsed_ns": 36209091,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::one_selection_among_thousands_reconciles_search_repair_and_review": {
+          "elapsed_ns": 3098227520,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::validate_the_whole_filter_set_before_opening_any_task": {
+          "elapsed_ns": 222968218,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.impact::controls_are_never_editable_and_partial_proposals_have_no_publication_preflight": {
+          "elapsed_ns": 711822851,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.impact::creation_and_held_inputs_are_reported_without_guessing_from_output_directories": {
+          "elapsed_ns": 243965273,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.impact::preflight_uses_the_current_full_revision_and_review_never_implies_consent": {
+          "elapsed_ns": 340936383,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::a_larger_request_cannot_override_the_smallest_existing_ceiling": {
+          "elapsed_ns": 330656089,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::a_required_guest_is_reserved_before_a_runner_or_a_model_can_start": {
+          "elapsed_ns": 73036851,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::concurrent_reservations_never_exceed_a_single_margin_and_three_controllers": {
+          "elapsed_ns": 390146191,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::keep_individual_limits_and_volatile_reads_outside_the_pool": {
+          "elapsed_ns": 404516144,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::never_reclaim_or_lock_an_alias_to_a_user_file": {
+          "elapsed_ns": 226765025,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::reject_uncertain_files_and_busy_gate_before_any_dispatch": {
+          "elapsed_ns": 177940848,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::continuation_issues_a_focus_for_the_restored_version": {
+          "elapsed_ns": 272392905,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::exact_opening_view_is_all_or_nothing_and_keeps_the_normal_bounds": {
+          "elapsed_ns": 677465787,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::exact_ranges_agree_with_serial_lines_and_preserve_input_order": {
+          "elapsed_ns": 122614807,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::exceeding_the_shared_byte_or_line_limit_issues_no_prefix_handles": {
+          "elapsed_ns": 486661925,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::handles_are_private_edit_targets_and_only_affected_observations_expire": {
+          "elapsed_ns": 226037504,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::impossible_starting_lines_stop_before_the_first_guest_attempt": {
+          "elapsed_ns": 129323333,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::no_granted_prefix_on_bad_member_and_no_progress_from_regrouping": {
+          "elapsed_ns": 635858244,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::precise_opening_ranges_agree_with_inspection_and_save_one_decision": {
+          "elapsed_ns": 277464453,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::boundary_matches_equal_a_clean_utf8_scan_and_offsets_can_page_a_long_line": {
+          "elapsed_ns": 384389962,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::case_insensitive_reserved_stems_and_sensitive_components_stay_excluded": {
+          "elapsed_ns": 178449229,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::continued_pages_bind_to_the_entire_live_file_and_its_identity": {
+          "elapsed_ns": 288030600,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::directory_query_scales_beyond_an_edit_seal_and_does_not_create_history": {
+          "elapsed_ns": 798184573,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::distant_exact_lines_preserve_bytes_order_and_the_live_file_identity": {
+          "elapsed_ns": 280868065,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::listing_checks_object_type_and_case_even_after_the_page_is_full": {
+          "elapsed_ns": 130771874,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::membership_alone_is_not_a_pin_for_search_or_edit": {
+          "elapsed_ns": 175662894,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::multibyte_page_splits_preserve_offsets_and_withhold_incomplete_input": {
+          "elapsed_ns": 860276863,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::names_are_bounded_by_count_and_bytes_without_skipping_the_next_long_path": {
+          "elapsed_ns": 708169553,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::nested_directory_order_survives_case_folding_and_different_name_lengths": {
+          "elapsed_ns": 192387442,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::repeated_search_binds_absence_to_directory_membership": {
+          "elapsed_ns": 120696316,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::revisions_never_expand_authority_or_resolve_conflicting_guards": {
+          "elapsed_ns": 220314473,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::scanned_results_bind_to_a_sealed_task_and_replayed_receipt": {
+          "elapsed_ns": 226254900,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::scope_and_budget_controls_apply_to_large_read_mode_too": {
+          "elapsed_ns": 170759775,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::source_names_have_a_separate_identity_and_require_no_source_content": {
+          "elapsed_ns": 240003103,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::stale_scans_stop_before_a_task_provider_or_project_execution": {
+          "elapsed_ns": 176714689,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::withholding_is_all_or_nothing_even_after_the_requested_page": {
+          "elapsed_ns": 325548514,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::absence_bound_new_file_round_trips_without_a_host_write": {
+          "elapsed_ns": 274896835,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::approved_siblings_are_checked_after_each_wait_including_finish": {
+          "elapsed_ns": 221667290,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::attached_finish_checks_every_input_before_durable_or_volatile_delivery": {
+          "elapsed_ns": 234057564,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::bounded_history_breaks_timestamp_ties_and_skips_symlinks_and_directories": {
+          "elapsed_ns": 747611892,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::concurrent_review_cannot_accept_a_delivery_before_the_writer_releases_it": {
+          "elapsed_ns": 168257108,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::contract_input_is_frozen_before_decisions": {
+          "elapsed_ns": 121352375,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::crlf_utf8_missing_final_newline_and_ambiguous_edits": {
+          "elapsed_ns": 123706430,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::directory_changes_invalidate_absence_claims_before_the_next_action": {
+          "elapsed_ns": 150116825,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::directory_contents_and_modes_are_rechecked_during_review_and_export": {
+          "elapsed_ns": 306938862,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::each_byte_counts_once_at_the_full_selection_limit": {
+          "elapsed_ns": 475142310,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::failed_or_replaced_preimages_do_not_allow_a_patch": {
+          "elapsed_ns": 338924559,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::grouped_read_receipts_require_every_frame_and_the_current_source": {
+          "elapsed_ns": 424658796,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::guard_rechecks_every_byte_even_when_length_and_timestamp_match": {
+          "elapsed_ns": 269951639,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::guard_rejects_a_mode_change_or_an_added_link_between_turns": {
+          "elapsed_ns": 118297837,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::guard_rejects_a_new_identity_with_identical_bytes": {
+          "elapsed_ns": 125959648,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::interrupt_at_a_decision_has_a_recoverable_cancelled_result": {
+          "elapsed_ns": 122425389,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::links_aliases_and_nested_repositories_are_denied": {
+          "elapsed_ns": 178286038,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::patch_cursor_checks_hunk_positions_and_untouched_gaps": {
+          "elapsed_ns": 268614341,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::private_history_does_not_rerun_tools_or_present_stale_results_as_current": {
+          "elapsed_ns": 166346013,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::restart_at_each_frame_withholds_incomplete_results": {
+          "elapsed_ns": 676476538,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::tests_and_read_only_overrides_are_never_edit_targets": {
+          "elapsed_ns": 230120119,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::torn_and_modified_journals_cannot_restore_success": {
+          "elapsed_ns": 282798995,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::unchanged_neighbors_cannot_hide_a_credential_formed_by_joining_two_edits": {
+          "elapsed_ns": 74125387,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::unordered_edits_are_applied_together_after_rejecting_an_overlap": {
+          "elapsed_ns": 225512913,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::unsafe_selections_fail_before_approval_or_egress": {
+          "elapsed_ns": 270024401,
+          "exit": 0,
+          "failure_site": null
+        }
+      },
+      "revision": "5bbf46e3caefd3364f55ef5c9ac686eb008c9ccd",
+      "sha256": "246707a6864e344b7e67369d4fcc3119cd433c02cdcd527014983ba0e87d9eb5"
+    },
+    "rust": {
+      "results": {
+        "actions.agent_cli::a_buffered_finish_cannot_turn_a_broken_source_stream_into_an_answer": {
+          "elapsed_ns": 77789309,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_change_elsewhere_invalidates_a_unique_match_before_delivery": {
+          "elapsed_ns": 71147766,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_full_group_preserves_requested_order_exact_offsets_and_current_references": {
+          "elapsed_ns": 121781659,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_group_reuses_spans_and_reordering_is_not_progress": {
+          "elapsed_ns": 69123076,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_multi_match_or_stale_group_cannot_authorize_a_repair": {
+          "elapsed_ns": 119528071,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_preselected_search_does_not_issue_a_grant_or_count_as_new_progress_twice": {
+          "elapsed_ns": 121784966,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::a_unique_literal_can_supply_the_same_citation_as_a_separate_inspection": {
+          "elapsed_ns": 271745542,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::an_attached_session_keeps_early_handles_after_many_large_reads": {
+          "elapsed_ns": 236336530,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::an_explicit_long_read_does_not_widen_edits_or_ordinary_pages": {
+          "elapsed_ns": 270325505,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::checks_do_not_run_again_and_repeated_unchanged_reads_stop": {
+          "elapsed_ns": 180960118,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::connected_agent_repairs_and_independent_checker_agrees": {
+          "elapsed_ns": 324793841,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::focus_cannot_grant_a_path_or_reuse_a_stale_handle": {
+          "elapsed_ns": 174685705,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::focus_is_the_same_bounded_inspection_before_the_first_decision": {
+          "elapsed_ns": 175649800,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::fresh_repair_context_eliminates_a_second_read_after_failure": {
+          "elapsed_ns": 67887235,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::group_validation_never_grants_a_prefix_handle": {
+          "elapsed_ns": 232222302,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::grouped_literals_do_not_grant_new_access_or_progress_from_reordering": {
+          "elapsed_ns": 328550145,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::grouped_literals_match_individual_searches_with_separate_limits_and_handles": {
+          "elapsed_ns": 123533948,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::grouped_literals_recheck_unread_neighbors_even_on_a_negative_result": {
+          "elapsed_ns": 69002568,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::human_feedback_is_bound_to_the_exact_revision": {
+          "elapsed_ns": 219053668,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::invalid_batches_are_atomic_and_handles_expire": {
+          "elapsed_ns": 121411737,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::invalid_preselected_search_stops_before_account_or_task": {
+          "elapsed_ns": 121965902,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::investigations_need_a_live_citation_and_forbid_execution": {
+          "elapsed_ns": 184541792,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::literal_citations_are_scoped_and_optional": {
+          "elapsed_ns": 375789937,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::literal_offsets_and_bounded_excerpts_agree_with_str_match_indices": {
+          "elapsed_ns": 326501895,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::malformed_and_incomplete_requests_make_no_extra_dispatch": {
+          "elapsed_ns": 170533359,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::mismatched_baseline_blocks_model_work_and_guard_limits_apply": {
+          "elapsed_ns": 173748910,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::mixed_or_malformed_file_requests_are_unavailable_until_corrected": {
+          "elapsed_ns": 281845148,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::negative_opening_search_depends_on_the_whole_selection_after_waiting": {
+          "elapsed_ns": 67353399,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::no_person_or_model_can_override_a_failed_assertion": {
+          "elapsed_ns": 119847293,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::revision_identity_rejects_unchanged_retries": {
+          "elapsed_ns": 73149123,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::search_spans_preserve_bytes_authority_and_scope_dependencies_in_repairs": {
+          "elapsed_ns": 121920990,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::starting_literals_use_the_same_evidence_before_the_first_decision": {
+          "elapsed_ns": 172318762,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::the_whole_selection_is_checked_even_for_one_requested_file": {
+          "elapsed_ns": 122316775,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::uncertain_or_large_hits_create_no_implicit_handles": {
+          "elapsed_ns": 278984846,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::unchecked_work_requires_explicit_export_and_never_verifies": {
+          "elapsed_ns": 166451456,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::wide_pages_preserve_exact_bytes_and_end_of_file": {
+          "elapsed_ns": 73185602,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.agent_cli::wide_reads_still_check_the_unread_tail_before_returning_more": {
+          "elapsed_ns": 72937757,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::a_fork_can_rewind_without_mutating_a_verified_parent": {
+          "elapsed_ns": 323588202,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::a_torn_parent_cannot_supply_historical_patches": {
+          "elapsed_ns": 123526948,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::attach_a_frozen_contract_to_an_unverified_proposal_for_zero_decisions": {
+          "elapsed_ns": 124138085,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::continuation_cannot_weaken_checks_change_grants_or_resume_after_a_rejection": {
+          "elapsed_ns": 220661519,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::continue_fresh_task_after_a_failed_change_without_replaying_the_parent": {
+          "elapsed_ns": 223353234,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::identity_scope_and_checks_are_revalidated_before_any_dispatch": {
+          "elapsed_ns": 124046081,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.continuation::restored_revision_uses_budget_and_never_restores_old_handles": {
+          "elapsed_ns": 169947950,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::all_citations_are_required_and_ordered_even_across_another_ask": {
+          "elapsed_ns": 178167816,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::duplicate_references_collapse_but_a_fifth_distinct_range_is_never_omitted": {
+          "elapsed_ns": 171671562,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::identical_replacement_or_edits_outside_the_cited_region_invalidate_the_file": {
+          "elapsed_ns": 68006120,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::incompatible_or_too_large_selections_never_dispatch": {
+          "elapsed_ns": 222351855,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::investigation_to_repair_reissues_only_the_cited_line_with_new_rights": {
+          "elapsed_ns": 120553331,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.follow::one_missing_or_stale_citation_never_sends_the_remaining_excerpts": {
+          "elapsed_ns": 124546782,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.guidance::errors_are_mandatory_guidance_is_optional_and_cost_is_distinct": {
+          "elapsed_ns": 272680253,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.guidance::help_does_not_expand_authority_or_rerun_checks": {
+          "elapsed_ns": 170475131,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.guidance::one_hint_when_distinct_edits_show_the_identical_failure": {
+          "elapsed_ns": 123896027,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.guidance::repeated_lookup_only_offers_one_next_turn_and_no_extra_requests": {
+          "elapsed_ns": 118975913,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::a_changed_revision_expires_both_recall_and_full_replacement": {
+          "elapsed_ns": 174380466,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::adjacent_mixed_edits_require_exact_line_endings_and_distinct_intervals": {
+          "elapsed_ns": 68264514,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::handle_recall_reopens_all_inputs_after_the_client_wait": {
+          "elapsed_ns": 75794200,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::mixed_shapes_overlapping_edits_and_unissued_handles_never_install_a_prefix": {
+          "elapsed_ns": 524743441,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::recall_is_exact_scoped_and_never_progress": {
+          "elapsed_ns": 123234685,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::recall_of_whole_files_uses_the_existing_bounded_pager": {
+          "elapsed_ns": 72770721,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.handles::replace_uses_full_immutable_interval_and_matches_an_exact_patch": {
+          "elapsed_ns": 125976400,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.learn::only_consented_examples_can_be_compared_and_one_pair_never_promotes": {
+          "elapsed_ns": 482887623,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.learn::rejection_is_never_a_learning_example": {
+          "elapsed_ns": 270490477,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.learn::remove_derived_data_with_the_origin_and_bind_cleanup_to_each_preimage": {
+          "elapsed_ns": 274960440,
+          "exit": 0,
+          "failure_site": null
+        },
+        "actions.timing::path_preserves_an_unsuccessful_attempt_and_distinguishes_wait_from_compute": {
+          "elapsed_ns": 122683572,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.acceptance::changed_counts_require_writable_selection_before_starting_the_guest": {
+          "elapsed_ns": 120396927,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.acceptance::stale_structure_blocks_a_baseline_without_guest_or_model_and_replays": {
+          "elapsed_ns": 115507202,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::a_budget_stop_retains_the_patch_and_the_explanation_requirement": {
+          "elapsed_ns": 175849077,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::a_failed_case_and_missing_evidence_are_different": {
+          "elapsed_ns": 225483468,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::a_missing_expectation_identifies_one_example_without_dispatch": {
+          "elapsed_ns": 35708700,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::a_passing_patch_can_wait_for_a_cited_explanation_without_another_check": {
+          "elapsed_ns": 131242368,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::an_absence_depends_on_selected_files_and_an_unrelated_span_survives": {
+          "elapsed_ns": 173019717,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::an_attempt_to_mutate_the_retained_candidate_is_denied": {
+          "elapsed_ns": 73676518,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.obligations::no_query_or_unrequested_source_body_is_persisted": {
+          "elapsed_ns": 132904691,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.presence::erasing_bytes_cannot_satisfy_an_absence_claim": {
+          "elapsed_ns": 76614130,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.presence::malformed_or_ambiguous_selectors_never_reach_an_agent": {
+          "elapsed_ns": 167113683,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.presence::presence_uses_the_sealed_manifest_and_survives_replay": {
+          "elapsed_ns": 172559038,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::competing_destination_and_unhandled_import_forms_block_every_site": {
+          "elapsed_ns": 128832279,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::esm_preserves_comments_aliases_type_only_and_untouched_declarations": {
+          "elapsed_ns": 121547570,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::exact_import_set_and_externally_supplied_diff_receive_the_same_grade": {
+          "elapsed_ns": 177288330,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::explicit_contract_is_required_and_negative_control_cannot_be_overridden": {
+          "elapsed_ns": 171251147,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recipe::guard_every_input_before_any_change_check_or_journal": {
+          "elapsed_ns": 274256945,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::a_repaired_fork_still_depends_on_the_restored_attempts_check_record": {
+          "elapsed_ns": 228801622,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::complete_recovery_is_historical_and_paged_by_durable_sequence": {
+          "elapsed_ns": 223692958,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::experimental_container_restarts_are_only_for_homogeneous_groups": {
+          "elapsed_ns": 123162703,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::fail_fast_applies_only_to_grouped_tests": {
+          "elapsed_ns": 123597065,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::lost_acknowledgement_keeps_reservation_and_never_retries": {
+          "elapsed_ns": 121938839,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::provider_reservation_outlives_a_torn_or_completed_task_launcher_removal": {
+          "elapsed_ns": 273952173,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::restart_never_revives_or_skips_a_group_member": {
+          "elapsed_ns": 179891291,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.recovery::truncation_and_corruption_cannot_promote_a_delivery": {
+          "elapsed_ns": 383286623,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::a_new_goal_can_repair_a_retained_patch_under_an_expanded_contract": {
+          "elapsed_ns": 320807628,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::a_weakened_selection_or_replaced_check_never_reaches_dispatch": {
+          "elapsed_ns": 222624066,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::append_to_a_selected_earlier_attempt_and_replay_every_later_edit": {
+          "elapsed_ns": 220452740,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::fresh_grades_are_independent_and_cannot_mutate_the_original_claim": {
+          "elapsed_ns": 280902952,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::only_an_explicit_fork_can_add_checks_and_it_cannot_substitute_expectations": {
+          "elapsed_ns": 172523962,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::regrade_an_earlier_failed_attempt_by_full_identity": {
+          "elapsed_ns": 275300984,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.regrade::torn_or_missing_candidate_cannot_start_a_check": {
+          "elapsed_ns": 175082903,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::aliases_modes_and_late_changes_block_removal_and_release": {
+          "elapsed_ns": 174701702,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::checked_removal_agrees_across_agent_plain_git_replay_and_export": {
+          "elapsed_ns": 326623380,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::combined_create_delete_and_edit_are_one_invertible_revision": {
+          "elapsed_ns": 174360284,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::explicit_rights_are_distinct_and_protected_paths_cannot_be_removed": {
+          "elapsed_ns": 233010392,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::filtered_tree_and_individually_selected_parent_remain_bound_for_undo": {
+          "elapsed_ns": 284857538,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::fresh_absence_is_citable_and_an_old_span_cannot_explain_a_removal": {
+          "elapsed_ns": 218604715,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::fresh_tool_inventories_require_the_declared_right_and_grants_do_not_transfer": {
+          "elapsed_ns": 224298970,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::only_the_exact_complete_deletion_form_can_remove_an_approved_file": {
+          "elapsed_ns": 581787867,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::ordinary_grants_and_partial_spans_cannot_remove_files": {
+          "elapsed_ns": 373710072,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.removal::undo_observes_absence_and_rejects_an_empty_file_or_a_replaced_parent": {
+          "elapsed_ns": 224248976,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.retention::active_writer_blocks_cleanup_without_a_timeout_or_revived_grant": {
+          "elapsed_ns": 172636435,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.retention::keep_parent_while_child_is_live_or_cannot_be_read": {
+          "elapsed_ns": 277955673,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.retention::never_follow_or_delete_links_or_accept_a_changed_confirmation": {
+          "elapsed_ns": 123327391,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.retention::preview_is_inert_and_exact_for_history_and_review": {
+          "elapsed_ns": 274080318,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::changed_contract_or_unselected_work_cannot_authorize_an_inverse": {
+          "elapsed_ns": 165925860,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::commit_free_export_and_postimage_observation_cover_line_endings_and_no_newline": {
+          "elapsed_ns": 1038931360,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::created_files_can_be_proposed_for_removal_only_with_the_exact_approved_content": {
+          "elapsed_ns": 577425506,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::external_hunks_are_read_in_reverse_at_exact_positions_and_require_every_neighbor": {
+          "elapsed_ns": 266755370,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.undo::symlinks_hardlinks_and_equal_bytes_in_replaced_neighbors_are_refused": {
+          "elapsed_ns": 269852676,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.verify_export::all_package_kinds_reconstruct_from_private_history_and_exact_working_inputs": {
+          "elapsed_ns": 480088800,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.verify_export::an_internally_consistent_replacement_is_still_not_the_original_receipt": {
+          "elapsed_ns": 374583128,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.verify_export::public_executable_and_aliased_payloads_and_destination_changes_are_rejected": {
+          "elapsed_ns": 175573507,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.volatile::names_only_lookup_needs_no_private_state_even_when_paging": {
+          "elapsed_ns": 38694123,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.volatile::no_history_refuses_mutation_and_provider_access_before_setup": {
+          "elapsed_ns": 120386253,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.volatile::volatile_lookup_never_opens_state_even_on_error": {
+          "elapsed_ns": 128467936,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.witness::answers_never_overwrite_expectations_or_select_multiple_slots": {
+          "elapsed_ns": 169100152,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.witness::denied_or_incomplete_witness_never_dispatches_an_agent": {
+          "elapsed_ns": 78072285,
+          "exit": 0,
+          "failure_site": null
+        },
+        "checks.witness::one_external_answer_drives_session_and_model_free_check_and_survives_replay": {
+          "elapsed_ns": 281930606,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.bedrock::missing_key_never_inherits_a_different_identity": {
+          "elapsed_ns": 66788367,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.bedrock::require_both_metered_consent_and_explicit_destination": {
+          "elapsed_ns": 118501340,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::a_focused_approved_file_can_be_fixed_in_one_synthetic_turn": {
+          "elapsed_ns": 1084414106,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::accepts_complete_frames_and_discards_intermediate_text": {
+          "elapsed_ns": 835420017,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::chatgpt_is_direct_by_default_without_codex_cli_mcp_or_api_keys": {
+          "elapsed_ns": 127758883,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::codex_route_runs_from_an_empty_staging_directory_and_tracks_reported_tokens": {
+          "elapsed_ns": 1529531891,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::direct_login_rejects_project_storage_and_untrusted_account_names": {
+          "elapsed_ns": 119421617,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::direct_provider_never_starts_a_configured_cli": {
+          "elapsed_ns": 33725503,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::fresh_model_context_keeps_unaffected_reads_and_retires_changed_handles": {
+          "elapsed_ns": 2094420987,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::login_is_checked_again_and_failure_never_selects_another_account": {
+          "elapsed_ns": 2060354805,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::login_never_runs_with_redirected_output_or_in_ci": {
+          "elapsed_ns": 181166702,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::missing_login_stops_new_standalone_repairs_before_guest_setup": {
+          "elapsed_ns": 77234251,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::missing_or_ambiguous_acknowledgement_blocks_all_further_work": {
+          "elapsed_ns": 11522205948,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::no_subscription_dispatch_in_continuous_integration": {
+          "elapsed_ns": 78486113,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::one_invalid_proposal_can_be_corrected_but_repetition_stops": {
+          "elapsed_ns": 4899526194,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::oversized_diagnostics_do_not_deadlock_a_model_turn": {
+          "elapsed_ns": 1198692583,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::parent_exit_cannot_leave_an_inherited_pipe_or_silently_repeat_a_turn": {
+          "elapsed_ns": 2064820982,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::project_cannot_supply_credentials_launch_program_or_temp_space": {
+          "elapsed_ns": 594832134,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.codex::sign_in_status_is_local_and_never_contacts_a_cli": {
+          "elapsed_ns": 41946918,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.doctor::catalog_probe_does_not_imply_inference_entitlement_or_select_a_fallback": {
+          "elapsed_ns": 51333911,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.doctor::local_report_and_mutually_exclusive_explicit_probes": {
+          "elapsed_ns": 136988220,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.doctor::probe_rejects_changed_fixture_bytes_before_any_guest_or_provider": {
+          "elapsed_ns": 177187790,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::a_fully_escaped_attached_read_fits_both_transport_frames": {
+          "elapsed_ns": 120277451,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::ask_offers_a_single_line_citation_without_changing_required_fields": {
+          "elapsed_ns": 135525711,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::attaching_with_edit_access_still_supports_a_read_only_question": {
+          "elapsed_ns": 120274944,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::batched_line_schema_and_escaped_reply_fit_one_mcp_message": {
+          "elapsed_ns": 121615678,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::disconnect_cancels_the_agent_instead_of_dispatching_an_invented_action": {
+          "elapsed_ns": 128123281,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::explicit_connection_can_fork_a_private_proposal_but_model_arguments_cannot": {
+          "elapsed_ns": 224382909,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::focus_is_an_optional_inspection_inside_the_existing_mcp_scope": {
+          "elapsed_ns": 178956970,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::grouped_focus_on_a_preselected_tree_is_an_ordinary_mcp_observation": {
+          "elapsed_ns": 121957714,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::grouped_results_can_supply_an_exact_edit_in_one_inspection": {
+          "elapsed_ns": 121959286,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::grouped_search_bounds_even_long_paths_and_heavily_escaped_hits": {
+          "elapsed_ns": 72955154,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::largest_mcp_read_fits_even_with_nested_paths_splits_and_escaped_id": {
+          "elapsed_ns": 286450086,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::malformed_calls_are_framed_and_never_start_an_effect": {
+          "elapsed_ns": 170478118,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::mcp_groups_bound_double_escaping_and_reject_the_entire_oversize_request": {
+          "elapsed_ns": 229140654,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::one_inspect_tool_can_recall_and_replace_without_retransmitting_the_preimage": {
+          "elapsed_ns": 132879872,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::opening_queries_validate_before_claiming_the_single_start": {
+          "elapsed_ns": 126763212,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::read_only_clients_cannot_widen_scope_or_call_unoffered_tools": {
+          "elapsed_ns": 121425127,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.mcp::stdio_client_can_revise_the_patch_and_receive_a_sealed_result": {
+          "elapsed_ns": 132420465,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::clamps_limits_pins_digest_and_rechecks_for_disclosure": {
+          "elapsed_ns": 334078260,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::denied_before_read_or_dispatch_even_in_bare_print_mode": {
+          "elapsed_ns": 296275463,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::grouped_guest_permission_does_not_grant_cross_revision_launcher_holds": {
+          "elapsed_ns": 50422684,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::ordinary_managed_edit_access_never_authorizes_file_removal": {
+          "elapsed_ns": 180998344,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::rejects_invalid_or_repository_controlled_restrictions": {
+          "elapsed_ns": 194151138,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::revocation_during_a_wait_prevents_the_next_observation": {
+          "elapsed_ns": 74157891,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.policy::session_ids_never_restore_permissions_or_cross_a_policy_change": {
+          "elapsed_ns": 234198101,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::another_valid_task_binding_does_not_belong_to_this_session": {
+          "elapsed_ns": 383821117,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::any_damaged_checkpoint_or_tail_is_held_even_after_a_prior_delivery": {
+          "elapsed_ns": 771642404,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::audit_replays_every_task_and_does_not_need_current_project_bytes": {
+          "elapsed_ns": 444150269,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::deletion_retains_the_active_tail_and_requires_a_fresh_checkpoint_preview": {
+          "elapsed_ns": 450642550,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::linked_checkpoints_cannot_be_read_or_extended": {
+          "elapsed_ns": 196783970,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::replay_respects_the_session_and_physical_project_identity": {
+          "elapsed_ns": 282810238,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::resumed_review_does_not_change_the_project_or_authorize_an_old_patch": {
+          "elapsed_ns": 332146386,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::second_writer_cannot_bypass_an_active_or_crashed_turn": {
+          "elapsed_ns": 227533808,
+          "exit": 0,
+          "failure_site": null
+        },
+        "protocols.session::session_pages_are_locators_and_never_copy_goals_or_permissions": {
+          "elapsed_ns": 1146393109,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::a_changed_filter_cannot_inherit_a_reviewed_scan_even_on_identical_files": {
+          "elapsed_ns": 133409840,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::filters_cannot_grant_files_unprotect_tests_or_skip_explicit_inputs": {
+          "elapsed_ns": 225754839,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::filters_do_not_raise_the_active_byte_or_file_limit": {
+          "elapsed_ns": 130528819,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::glob_does_not_suppress_directory_boundary_checks": {
+          "elapsed_ns": 74581418,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::one_selection_among_thousands_reconciles_search_repair_and_review": {
+          "elapsed_ns": 1207631632,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.globs::validate_the_whole_filter_set_before_opening_any_task": {
+          "elapsed_ns": 346559463,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.impact::controls_are_never_editable_and_partial_proposals_have_no_publication_preflight": {
+          "elapsed_ns": 745963623,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.impact::creation_and_held_inputs_are_reported_without_guessing_from_output_directories": {
+          "elapsed_ns": 219730129,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.impact::preflight_uses_the_current_full_revision_and_review_never_implies_consent": {
+          "elapsed_ns": 332609700,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::a_larger_request_cannot_override_the_smallest_existing_ceiling": {
+          "elapsed_ns": 277126233,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::a_required_guest_is_reserved_before_a_runner_or_a_model_can_start": {
+          "elapsed_ns": 117570327,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::concurrent_reservations_never_exceed_a_single_margin_and_three_controllers": {
+          "elapsed_ns": 338610760,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::keep_individual_limits_and_volatile_reads_outside_the_pool": {
+          "elapsed_ns": 392645468,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::never_reclaim_or_lock_an_alias_to_a_user_file": {
+          "elapsed_ns": 238389181,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.pool::reject_uncertain_files_and_busy_gate_before_any_dispatch": {
+          "elapsed_ns": 129285284,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::continuation_issues_a_focus_for_the_restored_version": {
+          "elapsed_ns": 328262855,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::exact_opening_view_is_all_or_nothing_and_keeps_the_normal_bounds": {
+          "elapsed_ns": 431484743,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::exact_ranges_agree_with_serial_lines_and_preserve_input_order": {
+          "elapsed_ns": 127909343,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::exceeding_the_shared_byte_or_line_limit_issues_no_prefix_handles": {
+          "elapsed_ns": 428117399,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::handles_are_private_edit_targets_and_only_affected_observations_expire": {
+          "elapsed_ns": 236286795,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::impossible_starting_lines_stop_before_the_first_guest_attempt": {
+          "elapsed_ns": 120568357,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::no_granted_prefix_on_bad_member_and_no_progress_from_regrouping": {
+          "elapsed_ns": 591886093,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.ranges::precise_opening_ranges_agree_with_inspection_and_save_one_decision": {
+          "elapsed_ns": 272696484,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::boundary_matches_equal_a_clean_utf8_scan_and_offsets_can_page_a_long_line": {
+          "elapsed_ns": 175896809,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::case_insensitive_reserved_stems_and_sensitive_components_stay_excluded": {
+          "elapsed_ns": 227837819,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::continued_pages_bind_to_the_entire_live_file_and_its_identity": {
+          "elapsed_ns": 284990894,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::directory_query_scales_beyond_an_edit_seal_and_does_not_create_history": {
+          "elapsed_ns": 346439303,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::distant_exact_lines_preserve_bytes_order_and_the_live_file_identity": {
+          "elapsed_ns": 182619479,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::listing_checks_object_type_and_case_even_after_the_page_is_full": {
+          "elapsed_ns": 128296025,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::membership_alone_is_not_a_pin_for_search_or_edit": {
+          "elapsed_ns": 174092688,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::multibyte_page_splits_preserve_offsets_and_withhold_incomplete_input": {
+          "elapsed_ns": 599240190,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::names_are_bounded_by_count_and_bytes_without_skipping_the_next_long_path": {
+          "elapsed_ns": 279942274,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::nested_directory_order_survives_case_folding_and_different_name_lengths": {
+          "elapsed_ns": 121796957,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::repeated_search_binds_absence_to_directory_membership": {
+          "elapsed_ns": 130055119,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::revisions_never_expand_authority_or_resolve_conflicting_guards": {
+          "elapsed_ns": 235287861,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::scanned_results_bind_to_a_sealed_task_and_replayed_receipt": {
+          "elapsed_ns": 280036655,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::scope_and_budget_controls_apply_to_large_read_mode_too": {
+          "elapsed_ns": 228155443,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::source_names_have_a_separate_identity_and_require_no_source_content": {
+          "elapsed_ns": 176175602,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::stale_scans_stop_before_a_task_provider_or_project_execution": {
+          "elapsed_ns": 180181222,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.scan::withholding_is_all_or_nothing_even_after_the_requested_page": {
+          "elapsed_ns": 373672817,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::absence_bound_new_file_round_trips_without_a_host_write": {
+          "elapsed_ns": 277901878,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::approved_siblings_are_checked_after_each_wait_including_finish": {
+          "elapsed_ns": 278699840,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::attached_finish_checks_every_input_before_durable_or_volatile_delivery": {
+          "elapsed_ns": 285007777,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::bounded_history_breaks_timestamp_ties_and_skips_symlinks_and_directories": {
+          "elapsed_ns": 982023243,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::concurrent_review_cannot_accept_a_delivery_before_the_writer_releases_it": {
+          "elapsed_ns": 227456935,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::contract_input_is_frozen_before_decisions": {
+          "elapsed_ns": 176764265,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::crlf_utf8_missing_final_newline_and_ambiguous_edits": {
+          "elapsed_ns": 177572876,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::directory_changes_invalidate_absence_claims_before_the_next_action": {
+          "elapsed_ns": 131369826,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::directory_contents_and_modes_are_rechecked_during_review_and_export": {
+          "elapsed_ns": 290798788,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::each_byte_counts_once_at_the_full_selection_limit": {
+          "elapsed_ns": 343681819,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::failed_or_replaced_preimages_do_not_allow_a_patch": {
+          "elapsed_ns": 334274989,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::grouped_read_receipts_require_every_frame_and_the_current_source": {
+          "elapsed_ns": 330087779,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::guard_rechecks_every_byte_even_when_length_and_timestamp_match": {
+          "elapsed_ns": 230205984,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::guard_rejects_a_mode_change_or_an_added_link_between_turns": {
+          "elapsed_ns": 125913941,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::guard_rejects_a_new_identity_with_identical_bytes": {
+          "elapsed_ns": 74318363,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::interrupt_at_a_decision_has_a_recoverable_cancelled_result": {
+          "elapsed_ns": 176134149,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::links_aliases_and_nested_repositories_are_denied": {
+          "elapsed_ns": 121348227,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::patch_cursor_checks_hunk_positions_and_untouched_gaps": {
+          "elapsed_ns": 357814453,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::private_history_does_not_rerun_tools_or_present_stale_results_as_current": {
+          "elapsed_ns": 169969159,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::restart_at_each_frame_withholds_incomplete_results": {
+          "elapsed_ns": 618399561,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::tests_and_read_only_overrides_are_never_edit_targets": {
+          "elapsed_ns": 312802444,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::torn_and_modified_journals_cannot_restore_success": {
+          "elapsed_ns": 251932921,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::unchanged_neighbors_cannot_hide_a_credential_formed_by_joining_two_edits": {
+          "elapsed_ns": 125919532,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::unordered_edits_are_applied_together_after_rejecting_an_overlap": {
+          "elapsed_ns": 226695165,
+          "exit": 0,
+          "failure_site": null
+        },
+        "source.workspace::unsafe_selections_fail_before_approval_or_egress": {
+          "elapsed_ns": 272537500,
+          "exit": 0,
+          "failure_site": null
+        }
+      },
+      "revision": "77421822c0696d76597a76b4efa5d5d109a14bde",
+      "sha256": "ef20ddfb47500d5d4c5d75b61176d76cc6e3be23260409c5e596f472ba88c1a9"
+    }
+  },
+  "cases": [
+    "actions.agent_cli::a_buffered_finish_cannot_turn_a_broken_source_stream_into_an_answer",
+    "actions.agent_cli::a_change_elsewhere_invalidates_a_unique_match_before_delivery",
+    "actions.agent_cli::a_full_group_preserves_requested_order_exact_offsets_and_current_references",
+    "actions.agent_cli::a_group_reuses_spans_and_reordering_is_not_progress",
+    "actions.agent_cli::a_multi_match_or_stale_group_cannot_authorize_a_repair",
+    "actions.agent_cli::a_preselected_search_does_not_issue_a_grant_or_count_as_new_progress_twice",
+    "actions.agent_cli::a_unique_literal_can_supply_the_same_citation_as_a_separate_inspection",
+    "actions.agent_cli::an_attached_session_keeps_early_handles_after_many_large_reads",
+    "actions.agent_cli::an_explicit_long_read_does_not_widen_edits_or_ordinary_pages",
+    "actions.agent_cli::checks_do_not_run_again_and_repeated_unchanged_reads_stop",
+    "actions.agent_cli::connected_agent_repairs_and_independent_checker_agrees",
+    "actions.agent_cli::focus_cannot_grant_a_path_or_reuse_a_stale_handle",
+    "actions.agent_cli::focus_is_the_same_bounded_inspection_before_the_first_decision",
+    "actions.agent_cli::fresh_repair_context_eliminates_a_second_read_after_failure",
+    "actions.agent_cli::group_validation_never_grants_a_prefix_handle",
+    "actions.agent_cli::grouped_literals_do_not_grant_new_access_or_progress_from_reordering",
+    "actions.agent_cli::grouped_literals_match_individual_searches_with_separate_limits_and_handles",
+    "actions.agent_cli::grouped_literals_recheck_unread_neighbors_even_on_a_negative_result",
+    "actions.agent_cli::human_feedback_is_bound_to_the_exact_revision",
+    "actions.agent_cli::invalid_batches_are_atomic_and_handles_expire",
+    "actions.agent_cli::invalid_preselected_search_stops_before_account_or_task",
+    "actions.agent_cli::investigations_need_a_live_citation_and_forbid_execution",
+    "actions.agent_cli::literal_citations_are_scoped_and_optional",
+    "actions.agent_cli::literal_offsets_and_bounded_excerpts_agree_with_str_match_indices",
+    "actions.agent_cli::malformed_and_incomplete_requests_make_no_extra_dispatch",
+    "actions.agent_cli::mismatched_baseline_blocks_model_work_and_guard_limits_apply",
+    "actions.agent_cli::mixed_or_malformed_file_requests_are_unavailable_until_corrected",
+    "actions.agent_cli::negative_opening_search_depends_on_the_whole_selection_after_waiting",
+    "actions.agent_cli::no_person_or_model_can_override_a_failed_assertion",
+    "actions.agent_cli::revision_identity_rejects_unchanged_retries",
+    "actions.agent_cli::search_spans_preserve_bytes_authority_and_scope_dependencies_in_repairs",
+    "actions.agent_cli::starting_literals_use_the_same_evidence_before_the_first_decision",
+    "actions.agent_cli::the_whole_selection_is_checked_even_for_one_requested_file",
+    "actions.agent_cli::uncertain_or_large_hits_create_no_implicit_handles",
+    "actions.agent_cli::unchecked_work_requires_explicit_export_and_never_verifies",
+    "actions.agent_cli::wide_pages_preserve_exact_bytes_and_end_of_file",
+    "actions.agent_cli::wide_reads_still_check_the_unread_tail_before_returning_more",
+    "actions.continuation::a_fork_can_rewind_without_mutating_a_verified_parent",
+    "actions.continuation::a_torn_parent_cannot_supply_historical_patches",
+    "actions.continuation::attach_a_frozen_contract_to_an_unverified_proposal_for_zero_decisions",
+    "actions.continuation::continuation_cannot_weaken_checks_change_grants_or_resume_after_a_rejection",
+    "actions.continuation::continue_fresh_task_after_a_failed_change_without_replaying_the_parent",
+    "actions.continuation::identity_scope_and_checks_are_revalidated_before_any_dispatch",
+    "actions.continuation::restored_revision_uses_budget_and_never_restores_old_handles",
+    "actions.follow::all_citations_are_required_and_ordered_even_across_another_ask",
+    "actions.follow::duplicate_references_collapse_but_a_fifth_distinct_range_is_never_omitted",
+    "actions.follow::identical_replacement_or_edits_outside_the_cited_region_invalidate_the_file",
+    "actions.follow::incompatible_or_too_large_selections_never_dispatch",
+    "actions.follow::investigation_to_repair_reissues_only_the_cited_line_with_new_rights",
+    "actions.follow::one_missing_or_stale_citation_never_sends_the_remaining_excerpts",
+    "actions.guidance::errors_are_mandatory_guidance_is_optional_and_cost_is_distinct",
+    "actions.guidance::help_does_not_expand_authority_or_rerun_checks",
+    "actions.guidance::one_hint_when_distinct_edits_show_the_identical_failure",
+    "actions.guidance::repeated_lookup_only_offers_one_next_turn_and_no_extra_requests",
+    "actions.handles::a_changed_revision_expires_both_recall_and_full_replacement",
+    "actions.handles::adjacent_mixed_edits_require_exact_line_endings_and_distinct_intervals",
+    "actions.handles::handle_recall_reopens_all_inputs_after_the_client_wait",
+    "actions.handles::mixed_shapes_overlapping_edits_and_unissued_handles_never_install_a_prefix",
+    "actions.handles::recall_is_exact_scoped_and_never_progress",
+    "actions.handles::recall_of_whole_files_uses_the_existing_bounded_pager",
+    "actions.handles::replace_uses_full_immutable_interval_and_matches_an_exact_patch",
+    "actions.learn::only_consented_examples_can_be_compared_and_one_pair_never_promotes",
+    "actions.learn::rejection_is_never_a_learning_example",
+    "actions.learn::remove_derived_data_with_the_origin_and_bind_cleanup_to_each_preimage",
+    "actions.timing::path_preserves_an_unsuccessful_attempt_and_distinguishes_wait_from_compute",
+    "checks.acceptance::changed_counts_require_writable_selection_before_starting_the_guest",
+    "checks.acceptance::stale_structure_blocks_a_baseline_without_guest_or_model_and_replays",
+    "checks.obligations::a_budget_stop_retains_the_patch_and_the_explanation_requirement",
+    "checks.obligations::a_failed_case_and_missing_evidence_are_different",
+    "checks.obligations::a_missing_expectation_identifies_one_example_without_dispatch",
+    "checks.obligations::a_passing_patch_can_wait_for_a_cited_explanation_without_another_check",
+    "checks.obligations::an_absence_depends_on_selected_files_and_an_unrelated_span_survives",
+    "checks.obligations::an_attempt_to_mutate_the_retained_candidate_is_denied",
+    "checks.obligations::no_query_or_unrequested_source_body_is_persisted",
+    "checks.presence::erasing_bytes_cannot_satisfy_an_absence_claim",
+    "checks.presence::malformed_or_ambiguous_selectors_never_reach_an_agent",
+    "checks.presence::presence_uses_the_sealed_manifest_and_survives_replay",
+    "checks.recipe::competing_destination_and_unhandled_import_forms_block_every_site",
+    "checks.recipe::esm_preserves_comments_aliases_type_only_and_untouched_declarations",
+    "checks.recipe::exact_import_set_and_externally_supplied_diff_receive_the_same_grade",
+    "checks.recipe::explicit_contract_is_required_and_negative_control_cannot_be_overridden",
+    "checks.recipe::guard_every_input_before_any_change_check_or_journal",
+    "checks.recovery::a_repaired_fork_still_depends_on_the_restored_attempts_check_record",
+    "checks.recovery::complete_recovery_is_historical_and_paged_by_durable_sequence",
+    "checks.recovery::experimental_container_restarts_are_only_for_homogeneous_groups",
+    "checks.recovery::fail_fast_applies_only_to_grouped_tests",
+    "checks.recovery::lost_acknowledgement_keeps_reservation_and_never_retries",
+    "checks.recovery::provider_reservation_outlives_a_torn_or_completed_task_launcher_removal",
+    "checks.recovery::restart_never_revives_or_skips_a_group_member",
+    "checks.recovery::truncation_and_corruption_cannot_promote_a_delivery",
+    "checks.regrade::a_new_goal_can_repair_a_retained_patch_under_an_expanded_contract",
+    "checks.regrade::a_weakened_selection_or_replaced_check_never_reaches_dispatch",
+    "checks.regrade::append_to_a_selected_earlier_attempt_and_replay_every_later_edit",
+    "checks.regrade::fresh_grades_are_independent_and_cannot_mutate_the_original_claim",
+    "checks.regrade::only_an_explicit_fork_can_add_checks_and_it_cannot_substitute_expectations",
+    "checks.regrade::regrade_an_earlier_failed_attempt_by_full_identity",
+    "checks.regrade::torn_or_missing_candidate_cannot_start_a_check",
+    "checks.removal::aliases_modes_and_late_changes_block_removal_and_release",
+    "checks.removal::checked_removal_agrees_across_agent_plain_git_replay_and_export",
+    "checks.removal::combined_create_delete_and_edit_are_one_invertible_revision",
+    "checks.removal::explicit_rights_are_distinct_and_protected_paths_cannot_be_removed",
+    "checks.removal::filtered_tree_and_individually_selected_parent_remain_bound_for_undo",
+    "checks.removal::fresh_absence_is_citable_and_an_old_span_cannot_explain_a_removal",
+    "checks.removal::fresh_tool_inventories_require_the_declared_right_and_grants_do_not_transfer",
+    "checks.removal::only_the_exact_complete_deletion_form_can_remove_an_approved_file",
+    "checks.removal::ordinary_grants_and_partial_spans_cannot_remove_files",
+    "checks.removal::undo_observes_absence_and_rejects_an_empty_file_or_a_replaced_parent",
+    "checks.retention::active_writer_blocks_cleanup_without_a_timeout_or_revived_grant",
+    "checks.retention::keep_parent_while_child_is_live_or_cannot_be_read",
+    "checks.retention::never_follow_or_delete_links_or_accept_a_changed_confirmation",
+    "checks.retention::preview_is_inert_and_exact_for_history_and_review",
+    "checks.undo::changed_contract_or_unselected_work_cannot_authorize_an_inverse",
+    "checks.undo::commit_free_export_and_postimage_observation_cover_line_endings_and_no_newline",
+    "checks.undo::created_files_can_be_proposed_for_removal_only_with_the_exact_approved_content",
+    "checks.undo::external_hunks_are_read_in_reverse_at_exact_positions_and_require_every_neighbor",
+    "checks.undo::symlinks_hardlinks_and_equal_bytes_in_replaced_neighbors_are_refused",
+    "checks.verify_export::all_package_kinds_reconstruct_from_private_history_and_exact_working_inputs",
+    "checks.verify_export::an_internally_consistent_replacement_is_still_not_the_original_receipt",
+    "checks.verify_export::public_executable_and_aliased_payloads_and_destination_changes_are_rejected",
+    "checks.volatile::names_only_lookup_needs_no_private_state_even_when_paging",
+    "checks.volatile::no_history_refuses_mutation_and_provider_access_before_setup",
+    "checks.volatile::volatile_lookup_never_opens_state_even_on_error",
+    "checks.witness::answers_never_overwrite_expectations_or_select_multiple_slots",
+    "checks.witness::denied_or_incomplete_witness_never_dispatches_an_agent",
+    "checks.witness::one_external_answer_drives_session_and_model_free_check_and_survives_replay",
+    "protocols.bedrock::missing_key_never_inherits_a_different_identity",
+    "protocols.bedrock::require_both_metered_consent_and_explicit_destination",
+    "protocols.codex::a_focused_approved_file_can_be_fixed_in_one_synthetic_turn",
+    "protocols.codex::accepts_complete_frames_and_discards_intermediate_text",
+    "protocols.codex::chatgpt_is_direct_by_default_without_codex_cli_mcp_or_api_keys",
+    "protocols.codex::codex_route_runs_from_an_empty_staging_directory_and_tracks_reported_tokens",
+    "protocols.codex::direct_login_rejects_project_storage_and_untrusted_account_names",
+    "protocols.codex::direct_provider_never_starts_a_configured_cli",
+    "protocols.codex::fresh_model_context_keeps_unaffected_reads_and_retires_changed_handles",
+    "protocols.codex::login_is_checked_again_and_failure_never_selects_another_account",
+    "protocols.codex::login_never_runs_with_redirected_output_or_in_ci",
+    "protocols.codex::missing_login_stops_new_standalone_repairs_before_guest_setup",
+    "protocols.codex::missing_or_ambiguous_acknowledgement_blocks_all_further_work",
+    "protocols.codex::no_subscription_dispatch_in_continuous_integration",
+    "protocols.codex::one_invalid_proposal_can_be_corrected_but_repetition_stops",
+    "protocols.codex::oversized_diagnostics_do_not_deadlock_a_model_turn",
+    "protocols.codex::parent_exit_cannot_leave_an_inherited_pipe_or_silently_repeat_a_turn",
+    "protocols.codex::project_cannot_supply_credentials_launch_program_or_temp_space",
+    "protocols.codex::sign_in_status_is_local_and_never_contacts_a_cli",
+    "protocols.doctor::catalog_probe_does_not_imply_inference_entitlement_or_select_a_fallback",
+    "protocols.doctor::local_report_and_mutually_exclusive_explicit_probes",
+    "protocols.doctor::probe_rejects_changed_fixture_bytes_before_any_guest_or_provider",
+    "protocols.mcp::a_fully_escaped_attached_read_fits_both_transport_frames",
+    "protocols.mcp::ask_offers_a_single_line_citation_without_changing_required_fields",
+    "protocols.mcp::attaching_with_edit_access_still_supports_a_read_only_question",
+    "protocols.mcp::batched_line_schema_and_escaped_reply_fit_one_mcp_message",
+    "protocols.mcp::disconnect_cancels_the_agent_instead_of_dispatching_an_invented_action",
+    "protocols.mcp::explicit_connection_can_fork_a_private_proposal_but_model_arguments_cannot",
+    "protocols.mcp::focus_is_an_optional_inspection_inside_the_existing_mcp_scope",
+    "protocols.mcp::grouped_focus_on_a_preselected_tree_is_an_ordinary_mcp_observation",
+    "protocols.mcp::grouped_results_can_supply_an_exact_edit_in_one_inspection",
+    "protocols.mcp::grouped_search_bounds_even_long_paths_and_heavily_escaped_hits",
+    "protocols.mcp::largest_mcp_read_fits_even_with_nested_paths_splits_and_escaped_id",
+    "protocols.mcp::malformed_calls_are_framed_and_never_start_an_effect",
+    "protocols.mcp::mcp_groups_bound_double_escaping_and_reject_the_entire_oversize_request",
+    "protocols.mcp::one_inspect_tool_can_recall_and_replace_without_retransmitting_the_preimage",
+    "protocols.mcp::opening_queries_validate_before_claiming_the_single_start",
+    "protocols.mcp::read_only_clients_cannot_widen_scope_or_call_unoffered_tools",
+    "protocols.mcp::stdio_client_can_revise_the_patch_and_receive_a_sealed_result",
+    "protocols.policy::clamps_limits_pins_digest_and_rechecks_for_disclosure",
+    "protocols.policy::denied_before_read_or_dispatch_even_in_bare_print_mode",
+    "protocols.policy::grouped_guest_permission_does_not_grant_cross_revision_launcher_holds",
+    "protocols.policy::ordinary_managed_edit_access_never_authorizes_file_removal",
+    "protocols.policy::rejects_invalid_or_repository_controlled_restrictions",
+    "protocols.policy::revocation_during_a_wait_prevents_the_next_observation",
+    "protocols.policy::session_ids_never_restore_permissions_or_cross_a_policy_change",
+    "protocols.session::another_valid_task_binding_does_not_belong_to_this_session",
+    "protocols.session::any_damaged_checkpoint_or_tail_is_held_even_after_a_prior_delivery",
+    "protocols.session::audit_replays_every_task_and_does_not_need_current_project_bytes",
+    "protocols.session::deletion_retains_the_active_tail_and_requires_a_fresh_checkpoint_preview",
+    "protocols.session::linked_checkpoints_cannot_be_read_or_extended",
+    "protocols.session::replay_respects_the_session_and_physical_project_identity",
+    "protocols.session::resumed_review_does_not_change_the_project_or_authorize_an_old_patch",
+    "protocols.session::second_writer_cannot_bypass_an_active_or_crashed_turn",
+    "protocols.session::session_pages_are_locators_and_never_copy_goals_or_permissions",
+    "source.globs::a_changed_filter_cannot_inherit_a_reviewed_scan_even_on_identical_files",
+    "source.globs::filters_cannot_grant_files_unprotect_tests_or_skip_explicit_inputs",
+    "source.globs::filters_do_not_raise_the_active_byte_or_file_limit",
+    "source.globs::glob_does_not_suppress_directory_boundary_checks",
+    "source.globs::one_selection_among_thousands_reconciles_search_repair_and_review",
+    "source.globs::validate_the_whole_filter_set_before_opening_any_task",
+    "source.impact::controls_are_never_editable_and_partial_proposals_have_no_publication_preflight",
+    "source.impact::creation_and_held_inputs_are_reported_without_guessing_from_output_directories",
+    "source.impact::preflight_uses_the_current_full_revision_and_review_never_implies_consent",
+    "source.pool::a_larger_request_cannot_override_the_smallest_existing_ceiling",
+    "source.pool::a_required_guest_is_reserved_before_a_runner_or_a_model_can_start",
+    "source.pool::concurrent_reservations_never_exceed_a_single_margin_and_three_controllers",
+    "source.pool::keep_individual_limits_and_volatile_reads_outside_the_pool",
+    "source.pool::never_reclaim_or_lock_an_alias_to_a_user_file",
+    "source.pool::reject_uncertain_files_and_busy_gate_before_any_dispatch",
+    "source.ranges::continuation_issues_a_focus_for_the_restored_version",
+    "source.ranges::exact_opening_view_is_all_or_nothing_and_keeps_the_normal_bounds",
+    "source.ranges::exact_ranges_agree_with_serial_lines_and_preserve_input_order",
+    "source.ranges::exceeding_the_shared_byte_or_line_limit_issues_no_prefix_handles",
+    "source.ranges::handles_are_private_edit_targets_and_only_affected_observations_expire",
+    "source.ranges::impossible_starting_lines_stop_before_the_first_guest_attempt",
+    "source.ranges::no_granted_prefix_on_bad_member_and_no_progress_from_regrouping",
+    "source.ranges::precise_opening_ranges_agree_with_inspection_and_save_one_decision",
+    "source.scan::boundary_matches_equal_a_clean_utf8_scan_and_offsets_can_page_a_long_line",
+    "source.scan::case_insensitive_reserved_stems_and_sensitive_components_stay_excluded",
+    "source.scan::continued_pages_bind_to_the_entire_live_file_and_its_identity",
+    "source.scan::directory_query_scales_beyond_an_edit_seal_and_does_not_create_history",
+    "source.scan::distant_exact_lines_preserve_bytes_order_and_the_live_file_identity",
+    "source.scan::listing_checks_object_type_and_case_even_after_the_page_is_full",
+    "source.scan::membership_alone_is_not_a_pin_for_search_or_edit",
+    "source.scan::multibyte_page_splits_preserve_offsets_and_withhold_incomplete_input",
+    "source.scan::names_are_bounded_by_count_and_bytes_without_skipping_the_next_long_path",
+    "source.scan::nested_directory_order_survives_case_folding_and_different_name_lengths",
+    "source.scan::repeated_search_binds_absence_to_directory_membership",
+    "source.scan::revisions_never_expand_authority_or_resolve_conflicting_guards",
+    "source.scan::scanned_results_bind_to_a_sealed_task_and_replayed_receipt",
+    "source.scan::scope_and_budget_controls_apply_to_large_read_mode_too",
+    "source.scan::source_names_have_a_separate_identity_and_require_no_source_content",
+    "source.scan::stale_scans_stop_before_a_task_provider_or_project_execution",
+    "source.scan::withholding_is_all_or_nothing_even_after_the_requested_page",
+    "source.workspace::absence_bound_new_file_round_trips_without_a_host_write",
+    "source.workspace::approved_siblings_are_checked_after_each_wait_including_finish",
+    "source.workspace::attached_finish_checks_every_input_before_durable_or_volatile_delivery",
+    "source.workspace::bounded_history_breaks_timestamp_ties_and_skips_symlinks_and_directories",
+    "source.workspace::concurrent_review_cannot_accept_a_delivery_before_the_writer_releases_it",
+    "source.workspace::contract_input_is_frozen_before_decisions",
+    "source.workspace::crlf_utf8_missing_final_newline_and_ambiguous_edits",
+    "source.workspace::directory_changes_invalidate_absence_claims_before_the_next_action",
+    "source.workspace::directory_contents_and_modes_are_rechecked_during_review_and_export",
+    "source.workspace::each_byte_counts_once_at_the_full_selection_limit",
+    "source.workspace::failed_or_replaced_preimages_do_not_allow_a_patch",
+    "source.workspace::grouped_read_receipts_require_every_frame_and_the_current_source",
+    "source.workspace::guard_rechecks_every_byte_even_when_length_and_timestamp_match",
+    "source.workspace::guard_rejects_a_mode_change_or_an_added_link_between_turns",
+    "source.workspace::guard_rejects_a_new_identity_with_identical_bytes",
+    "source.workspace::interrupt_at_a_decision_has_a_recoverable_cancelled_result",
+    "source.workspace::links_aliases_and_nested_repositories_are_denied",
+    "source.workspace::patch_cursor_checks_hunk_positions_and_untouched_gaps",
+    "source.workspace::private_history_does_not_rerun_tools_or_present_stale_results_as_current",
+    "source.workspace::restart_at_each_frame_withholds_incomplete_results",
+    "source.workspace::tests_and_read_only_overrides_are_never_edit_targets",
+    "source.workspace::torn_and_modified_journals_cannot_restore_success",
+    "source.workspace::unchanged_neighbors_cannot_hide_a_credential_formed_by_joining_two_edits",
+    "source.workspace::unordered_edits_are_applied_together_after_rejecting_an_overlap",
+    "source.workspace::unsafe_selections_fail_before_approval_or_egress"
+  ],
+  "inputs": {
+    "Cargo.lock": "7a50dff01b2bbc8cadcd017a3d8c9b3f0b61dff59faddc0b189204547b3faeb7",
+    "tests/actions/agent_cli.rs": "f87d9726e7e1e7d41a8da3b14f31f5ae169456f19d56fe0e9b39641ec6c665a6",
+    "tests/actions/continuation.rs": "5451fa2e6fe0b270feb23c91f760e82a53091f4376f430e70a5c74c381bf6ed6",
+    "tests/actions/follow.rs": "035b551695fe1bf0f55e29e385c8f791b7cf1c6279bb60a387372c4d70de9865",
+    "tests/actions/guidance.rs": "ebd39e8148fb4191175cd4e48a3d7bb9ac3f9760574fea1c5be9d7c92c5cd468",
+    "tests/actions/handles.rs": "c29a571466c1a68ea10cbca3b7ce8ab74047395cb3b16f49ee415dbafb2916cf",
+    "tests/actions/learn.rs": "c93c770fd055d14e54a396ae261cf18d2461783927202e662379d80265eeabd9",
+    "tests/actions/main.rs": "d9fa333aff32794079b90e07351621776125345c88619642527d8ef4ac99738b",
+    "tests/actions/timing.rs": "84bf53aa57c94566dbcd867f2013b1083aad2bfe0f0fd03f839af107477d35a1",
+    "tests/archive.c": "77dc9d84faded096ac806bc365aab3c2592454f19457a3f25f9a2bec8a9ba013",
+    "tests/checks/acceptance.rs": "0a1a5b47599e03bc3f3af8f6d0e25a6019cae77fe7fc34cebccac39cbd5dd900",
+    "tests/checks/main.rs": "2cb81879c982a93269451a9a824504bb642e5701b95c3bfc2c00ee9a40ff94f6",
+    "tests/checks/obligations.rs": "54c2af5c9e0c53dd0cba5b147e6273220f0df1f3e4160b90bde036b1bfd4454f",
+    "tests/checks/presence.rs": "d8b8cc9dc40e0f0bbf36acc5ccc9b413ffc81e19d411823113a0604a275bd735",
+    "tests/checks/recipe.rs": "d16ae0c50f7462f4f31bdfc312b680ac09999847c058efa17e6bed6b965cb63e",
+    "tests/checks/recovery.rs": "1da928bbd62aa0e4b15d814a5f4704e1319f23a56e56b8ae4b250159ff7f1322",
+    "tests/checks/regrade.rs": "c6cec92a422153bd223afaaa026076df72cfac1bf5cf3bc93e90c825c4fedbd6",
+    "tests/checks/removal.rs": "ad3b16b5cbe6d703d63be433352ebb1943ad3845cdd6c3f5c67586b33e3ad5c8",
+    "tests/checks/retention.rs": "1b3a0a8701a56eee9c4ad7e1e0906f9bcc63e8dea27ed71ff791687a93543476",
+    "tests/checks/undo.rs": "b21ab6b77628bc00a95d7f1476399bf6ace5832a275a2299415601c0a7beab80",
+    "tests/checks/verify_export.rs": "11430a9b0dbd5d6577b8d2fb4ae15bf0577bffd810f920e3eb26f948dacbcef4",
+    "tests/checks/volatile.rs": "cf44c284c1cc31ae519be1bedb050d471a5c193b5743a14f60e745cd13360d3c",
+    "tests/checks/witness.rs": "fdd56e7b60d985b8018fe89b16fb0ea78e71ddc48ab9796df2a75d4f50b1af41",
+    "tests/common/mod.rs": "993937b721fe89de197adbcfe60846e89321ecd9ef0eec4c9040c91f4ac87da4",
+    "tests/fixtures/camelcase/README.md": "2427646a3e290fd9290834f02ace33556da1404115b0ab1922776a009cc2ae58",
+    "tests/fixtures/camelcase/acceptance.json": "f17d80b9be267c855de0eeef5644c70eca1ec56aff96da5e689e60f5929fad6e",
+    "tests/fixtures/camelcase/actions.jsonl": "75b6be9be6c657442af093e79bef3ec59360dae14966a4cc3f2f61334b4614f9",
+    "tests/fixtures/camelcase/canonical-release.patch": "8f1fa9c27681c28078b27fc7d1017ee84a9c3f71f955b98d0ad861f391675ce4",
+    "tests/fixtures/camelcase/codex.patch": "40a2f9683a4427ace15d8b58b95cc32e12758f331b33259ac405645e4f392f2f",
+    "tests/fixtures/camelcase/control.json": "92e15312d2daa11f1b58d62366b86c70ed44ff5209c6062575b8f068e989d4d2",
+    "tests/fixtures/camelcase/draft.json": "33fc66a7a4d36a9af080511dadd2e41ff0968e041da7f573ec6b066ec561ee84",
+    "tests/fixtures/camelcase/extended.json": "a10999bc2eb59bcc5845b1b48490ed618f2a311596ebf8646656ff2fbd07e608",
+    "tests/fixtures/camelcase/index.js": "3db80eb7a49994b1010af60638b3617e1aea666aedac59728518eed1ed4629cc",
+    "tests/fixtures/camelcase/issue.patch": "7e5c3e99c003110c80ca7546bcf5be4e9e6f71c5aca96600e3dba055cc856516",
+    "tests/fixtures/camelcase/license": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3",
+    "tests/fixtures/camelcase/release.patch": "c6ea071f359f4169527d9f7bd2f15f2719eb390ad7c3f4d3a3144a73a89ccbb9",
+    "tests/fixtures/chatgpt_server.py": "26633ee6edf0df6d704404a8c98ce1c56ce2ad393f193b0b9600202a2f3462f7",
+    "tests/fixtures/codex_cli.py": "cf6406c5b2904b07d090cca7662ae59297d7fa19c257c08b0aa4f5b01701c3b5",
+    "tests/fixtures/codex_signed_out.py": "7b9d4f8ee33e877eb422e41c52a26aba3db3b420f87d716456bd71e9929bb240",
+    "tests/fixtures/cpython/LICENSE": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+    "tests/fixtures/cpython/Lib/textwrap.py": "c5593eb24995fb47d3593aea5bcbab34b9c137102847e2cd620424bf07a303b3",
+    "tests/fixtures/cpython/README.md": "3e51298a39000e6d28f009ef9e1f5bc14cea5afe5de1f49c6740920a1b6702ca",
+    "tests/fixtures/cpython/acceptance.json": "ee433505b1d9eff8a15bf39310bd7fef189c58cf11cbc3a16152029f603f8844",
+    "tests/fixtures/cpython/codex.patch": "ae894e1e4d70d86d40adb9bc3a81eaa419ca7089c5f81904d352f0169e3015ab",
+    "tests/fixtures/cpython/collapse.patch": "9f43e4d9bef8546a36b629aaa9ba57ad122f59e89f3fad3aa774257cccbdedb1",
+    "tests/fixtures/cpython/upstream.patch": "670bfb08c56f09efa1015e39fe2fcc25a889fd5ba1709525f6ec8d45dce028f2",
+    "tests/fixtures/lanes/acceptance.json": "868fd23889c445ba0183c5eca57e7c1cea3399a3106b67dd3bbbd6f971d1035c",
+    "tests/fixtures/lanes/clear.patch": "acc5254c93f00761b1d7c6948032d7594f4734912cf7974398c40486e2ee03a2",
+    "tests/fixtures/lanes/correct.patch": "a3484b96cd51440aba29118a8d06aa471c0eefb33cbae52116c839afb5bb1f0e",
+    "tests/fixtures/lanes/graph.py": "93da17f5c28c2471c2f9e1e9ed7292820da45426df702d218538cea7589be2f9",
+    "tests/fixtures/lanes/mutate.patch": "eca00fca3b0385b907b47ff0a54a6638f1d76c30b24ca9f315d94328b035cd4e",
+    "tests/fixtures/web.patch": "5bf2228406328c45bd1a94353572e2239b832243bd3b5dcdf0e1dbc700313c5e",
+    "tests/protocols/bedrock.rs": "3cd51984395b524d2d018735e67110321289e6a51303b8526e6af510a66ae63d",
+    "tests/protocols/codex.rs": "8ba3ac2f42592a081bfbd12f2ccb095d0e0531452b26b132cdea62f6e508a612",
+    "tests/protocols/doctor.rs": "a8f8bfc73b138b43235f7d0794408f76b0b6566add49027ca7e55d349b19d603",
+    "tests/protocols/main.rs": "f9c8f02e0ec83321f9e5a17981e5d650e80ef3a7b304b1b0799f47af6d3fe261",
+    "tests/protocols/mcp.rs": "ac78ea9d361352d388ff4a2a3d954623f73f2c179acb0c24f69444e5c0b8002b",
+    "tests/protocols/policy.rs": "b2d15e84097e265f809f9711e99bc0bf1014444b4d16e6f0314ca086370183fc",
+    "tests/protocols/session.rs": "314c3cea21ae146284d37434405ce5382780e8ae50724393085538021b6e2b21",
+    "tests/source/globs.rs": "7d2bb44f35fc9cc8a23c8bfc6610a6b6999b8c00c1277729e318819b399f33b1",
+    "tests/source/impact.rs": "09f4134bb3eef1742f3090e306ad63f567ef929ab3f7aa19f48184c2e215b6b6",
+    "tests/source/main.rs": "ce581b237a1d3f1ff728b68d197f74e0c33afe10bd42e3d4f0704fd861328b52",
+    "tests/source/pool.rs": "c0f633c44ea9769e8880b5fb93750b904ae5cf9133695b80a6d4a3c71f3e8af5",
+    "tests/source/ranges.rs": "b3289f611129b3b94a91618edc1bb14da021eeefae5a0cb05082bb950174a581",
+    "tests/source/scan.rs": "49f9c9b9d745600022343ebe77e72a56b3fd223987cbfe388affdcb550f56caa",
+    "tests/source/workspace.rs": "5140599c73def859449dddce3da4b83226cc46c595375bea5c794b83192c337c"
+  },
+  "jobs": 3,
+  "machine": "x86_64",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "schema": "bolt.port-workflows/1",
+  "timeout_s": 30
+}
