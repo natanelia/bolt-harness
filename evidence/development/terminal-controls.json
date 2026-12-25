@@ -1,0 +1,59 @@
+{
+  "binary": "d5f6b8ee53a89b805f020092699bfa1cff9e8f393146161d374be9a77d5e9e79",
+  "bytes": 33554432,
+  "turns": 100,
+  "initial": {
+    "Rss": 3016,
+    "Pss": 3012,
+    "Pss_Anon": 124,
+    "Pss_File": 2888,
+    "Pss_Shmem": 0,
+    "SwapPss": 0,
+    "fds": 3,
+    "threads": 1,
+    "approx_hwm_kib": 3016
+  },
+  "warm": {
+    "Rss": 3932,
+    "Pss": 3924,
+    "Pss_Anon": 140,
+    "Pss_File": 3784,
+    "Pss_Shmem": 0,
+    "SwapPss": 0,
+    "fds": 4,
+    "threads": 3,
+    "approx_hwm_kib": 3932
+  },
+  "final": {
+    "Rss": 4124,
+    "Pss": 4116,
+    "Pss_Anon": 140,
+    "Pss_File": 3976,
+    "Pss_Shmem": 0,
+    "SwapPss": 0,
+    "fds": 4,
+    "threads": 3,
+    "approx_hwm_kib": 4124
+  },
+  "idle_switches": {
+    "bh-cancel": 0,
+    "bh-output": 0
+  },
+  "cancelled": [
+    {
+      "method": "command",
+      "bytes_read": 4703393,
+      "response_ns": 20950185
+    },
+    {
+      "method": "signal",
+      "bytes_read": 394907,
+      "response_ns": 4355365
+    },
+    {
+      "method": "command",
+      "bytes_read": 4964513,
+      "response_ns": 18342534
+    }
+  ]
+}

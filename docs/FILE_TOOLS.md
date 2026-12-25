@@ -64,6 +64,8 @@ Start with `/scope` to preserve permission for private edits in that directory. 
 
 The selected file must fit the agent's 128 KiB per-file allowance. The full file and its identity are checked again on the next task, including changes outside the displayed lines. A pick captures a fresh view of this file. It makes no claim that other files have stayed the same since a previous search. A question about all callers still needs the full relevant tree. Use `/clear` to release the selection, pins made in chat and configured checks.
 
+The [offline terminal run](../evidence/development/interactive.md) records the exact selected filenames, lines and prompt sizes observed by a local fixture.
+
 ## Ask several local questions together
 
 When the terms are independent, submit up to four distinct literals in one interactive command. For example, after selecting a project tree with `/context .`, enter the following.

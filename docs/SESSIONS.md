@@ -23,7 +23,7 @@ The receipt must belong to this project and policy. Changes to the receipt, revi
 bh verify-export TASK_ID --dir /home/ada/exports/rate-fix --expected-seal FULL_SEAL
 ```
 
-The [Linux terminal checks](../evidence/development/chat-export.json) exercise both editor modes, changes during approval, interrupted input, a deadline and package readback. The [TLA+ model](../formal/ExportPrompt.tla) checks the single-use rule under its stated assumptions.
+The [Linux terminal checks](../evidence/development/interactive.md#additional-checks-on-the-same-build) exercise both editor modes, changes during approval, interrupted input, a deadline and package readback. The [TLA+ model](../formal/ExportPrompt.tla) checks the single-use rule under its stated assumptions.
 
 ## Follow a cited location
 

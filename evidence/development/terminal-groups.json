@@ -1,0 +1,282 @@
+{
+  "binary": "d5f6b8ee53a89b805f020092699bfa1cff9e8f393146161d374be9a77d5e9e79",
+  "bytes": 100546,
+  "checks": [
+    {
+      "name": "scope",
+      "plain": true,
+      "rchar": 11,
+      "passes": null
+    },
+    {
+      "name": "four",
+      "plain": true,
+      "rchar": 204097,
+      "passes": 2
+    },
+    {
+      "name": "one_aba",
+      "plain": true,
+      "rchar": 103514,
+      "passes": 1
+    },
+    {
+      "name": "one_midpoint",
+      "plain": true,
+      "rchar": 103519,
+      "passes": 1
+    },
+    {
+      "name": "one_point",
+      "plain": true,
+      "rchar": 103516,
+      "passes": 1
+    },
+    {
+      "name": "one_missing",
+      "plain": true,
+      "rchar": 103518,
+      "passes": 1
+    },
+    {
+      "name": "unicode",
+      "plain": true,
+      "rchar": 103532,
+      "passes": 1
+    },
+    {
+      "name": "pin",
+      "plain": true,
+      "rchar": 9,
+      "passes": null
+    },
+    {
+      "name": "duplicate",
+      "plain": true,
+      "rchar": 25,
+      "passes": 0
+    },
+    {
+      "name": "invalidated",
+      "plain": true,
+      "rchar": 9,
+      "passes": null
+    },
+    {
+      "name": "oversize",
+      "plain": true,
+      "rchar": 32,
+      "passes": 0
+    },
+    {
+      "name": "empty",
+      "plain": true,
+      "rchar": 19,
+      "passes": 0
+    },
+    {
+      "name": "newline",
+      "plain": true,
+      "rchar": 23,
+      "passes": 0
+    },
+    {
+      "name": "control",
+      "plain": true,
+      "rchar": 25,
+      "passes": 0
+    },
+    {
+      "name": "secret",
+      "plain": true,
+      "rchar": 32,
+      "passes": 0
+    },
+    {
+      "name": "wrong_type",
+      "plain": true,
+      "rchar": 18,
+      "passes": 0
+    },
+    {
+      "name": "one",
+      "plain": true,
+      "rchar": 204066,
+      "passes": 2
+    },
+    {
+      "name": "clear",
+      "plain": true,
+      "rchar": 7,
+      "passes": null
+    },
+    {
+      "name": "tree",
+      "plain": true,
+      "rchar": 11,
+      "passes": null
+    },
+    {
+      "name": "both",
+      "plain": true,
+      "rchar": 204127,
+      "passes": 2
+    },
+    {
+      "name": "unsafe_tail",
+      "plain": true,
+      "rchar": 103572,
+      "passes": null
+    },
+    {
+      "name": "clear_again",
+      "plain": true,
+      "rchar": 7,
+      "passes": null
+    },
+    {
+      "name": "one_file",
+      "plain": true,
+      "rchar": 11,
+      "passes": null
+    },
+    {
+      "name": "two_files",
+      "plain": true,
+      "rchar": 11,
+      "passes": null
+    },
+    {
+      "name": "sealed",
+      "plain": true,
+      "rchar": 303209,
+      "passes": null
+    },
+    {
+      "name": "scope",
+      "plain": false,
+      "rchar": 11,
+      "passes": null
+    },
+    {
+      "name": "four",
+      "plain": false,
+      "rchar": 204083,
+      "passes": 2
+    },
+    {
+      "name": "unicode",
+      "plain": false,
+      "rchar": 103532,
+      "passes": 1
+    },
+    {
+      "name": "pin",
+      "plain": false,
+      "rchar": 9,
+      "passes": null
+    },
+    {
+      "name": "duplicate",
+      "plain": false,
+      "rchar": 25,
+      "passes": 0
+    },
+    {
+      "name": "invalidated",
+      "plain": false,
+      "rchar": 9,
+      "passes": null
+    },
+    {
+      "name": "oversize",
+      "plain": false,
+      "rchar": 32,
+      "passes": 0
+    },
+    {
+      "name": "empty",
+      "plain": false,
+      "rchar": 19,
+      "passes": 0
+    },
+    {
+      "name": "newline",
+      "plain": false,
+      "rchar": 23,
+      "passes": 0
+    },
+    {
+      "name": "control",
+      "plain": false,
+      "rchar": 25,
+      "passes": 0
+    },
+    {
+      "name": "secret",
+      "plain": false,
+      "rchar": 32,
+      "passes": 0
+    },
+    {
+      "name": "wrong_type",
+      "plain": false,
+      "rchar": 18,
+      "passes": 0
+    },
+    {
+      "name": "one",
+      "plain": false,
+      "rchar": 204066,
+      "passes": 2
+    },
+    {
+      "name": "clear",
+      "plain": false,
+      "rchar": 7,
+      "passes": null
+    },
+    {
+      "name": "tree",
+      "plain": false,
+      "rchar": 11,
+      "passes": null
+    },
+    {
+      "name": "both",
+      "plain": false,
+      "rchar": 204113,
+      "passes": 2
+    },
+    {
+      "name": "unsafe_tail",
+      "plain": false,
+      "rchar": 103558,
+      "passes": null
+    },
+    {
+      "name": "clear_again",
+      "plain": false,
+      "rchar": 7,
+      "passes": null
+    },
+    {
+      "name": "one_file",
+      "plain": false,
+      "rchar": 11,
+      "passes": null
+    },
+    {
+      "name": "two_files",
+      "plain": false,
+      "rchar": 11,
+      "passes": null
+    },
+    {
+      "name": "sealed",
+      "plain": false,
+      "rchar": 303195,
+      "passes": null
+    }
+  ]
+}

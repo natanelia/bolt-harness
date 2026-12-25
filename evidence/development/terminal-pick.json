@@ -1,0 +1,74 @@
+{
+  "binary": "d5f6b8ee53a89b805f020092699bfa1cff9e8f393146161d374be9a77d5e9e79",
+  "fixture": "synthetic local peer",
+  "inference": false,
+  "file_count": 132,
+  "bytes": 802158,
+  "selected": 56,
+  "prompts": [
+    {
+      "mode": "ask",
+      "files": [
+        "src/label.ts"
+      ],
+      "start": 2,
+      "end": 2,
+      "bytes": 3026
+    },
+    {
+      "mode": "fix",
+      "files": [
+        "src/label.ts"
+      ],
+      "start": 2,
+      "end": 2,
+      "bytes": 3770
+    }
+  ],
+  "receipts": [
+    {
+      "status": "answered",
+      "checks": 0
+    },
+    {
+      "status": "verified",
+      "checks": 2
+    }
+  ],
+  "checks": [
+    "none",
+    "tree",
+    "filter",
+    "too_wide",
+    "outside",
+    "filtered",
+    "oversize",
+    "range",
+    "no_change",
+    "search",
+    "tree_pin",
+    "existing_pin",
+    "clear_pin",
+    "read_pick",
+    "selection",
+    "no_promotion",
+    "changed_elsewhere",
+    "ask",
+    "clear",
+    "scope",
+    "protected",
+    "reset",
+    "editable",
+    "checks",
+    "focus",
+    "conflict",
+    "unfocus",
+    "edit_pick",
+    "preserved",
+    "repair",
+    "private",
+    "no_switch",
+    "recheck"
+  ],
+  "unchanged": true
+}

@@ -1,0 +1,151 @@
+{
+  "binary": "d5f6b8ee53a89b805f020092699bfa1cff9e8f393146161d374be9a77d5e9e79",
+  "length": 98315,
+  "records": [
+    {
+      "check": "grant",
+      "rchar": 16,
+      "expected_full_reads": null
+    },
+    {
+      "check": "first",
+      "rchar": 199600,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "other_query",
+      "rchar": 101282,
+      "expected_full_reads": 1
+    },
+    {
+      "check": "exact_view",
+      "rchar": 101291,
+      "expected_full_reads": 1
+    },
+    {
+      "check": "absence",
+      "rchar": 101288,
+      "expected_full_reads": 1
+    },
+    {
+      "check": "pin",
+      "rchar": 9,
+      "expected_full_reads": null
+    },
+    {
+      "check": "changed_bytes",
+      "rchar": 199600,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "repeat_changed",
+      "rchar": 101282,
+      "expected_full_reads": 1
+    },
+    {
+      "check": "original_requirement",
+      "rchar": 201161,
+      "expected_full_reads": null
+    },
+    {
+      "check": "unpin",
+      "rchar": 15,
+      "expected_full_reads": null
+    },
+    {
+      "check": "after_task",
+      "rchar": 199597,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "identical_replacement",
+      "rchar": 199606,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "screen_tail",
+      "rchar": 101307,
+      "expected_full_reads": null
+    },
+    {
+      "check": "withheld_pin",
+      "rchar": 9,
+      "expected_full_reads": null
+    },
+    {
+      "check": "after_error",
+      "rchar": 199597,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "clear",
+      "rchar": 7,
+      "expected_full_reads": null
+    },
+    {
+      "check": "grant_tree",
+      "rchar": 11,
+      "expected_full_reads": null
+    },
+    {
+      "check": "new_scope",
+      "rchar": 199600,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "same_tree",
+      "rchar": 101288,
+      "expected_full_reads": 1
+    },
+    {
+      "check": "added_file",
+      "rchar": 199631,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "other_file",
+      "rchar": 199606,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "tree_after_file",
+      "rchar": 199628,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "same_file_set_new_filter",
+      "rchar": 11,
+      "expected_full_reads": null
+    },
+    {
+      "check": "after_filter",
+      "rchar": 199628,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "listing",
+      "rchar": 2965,
+      "expected_full_reads": 0
+    },
+    {
+      "check": "listing_not_input",
+      "rchar": 199628,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "deleted_file",
+      "rchar": 199603,
+      "expected_full_reads": 2
+    },
+    {
+      "check": "forget",
+      "rchar": 8,
+      "expected_full_reads": null
+    },
+    {
+      "check": "fresh",
+      "rchar": 199600,
+      "expected_full_reads": 2
+    }
+  ]
+}
