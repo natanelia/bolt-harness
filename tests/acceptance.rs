@@ -86,5 +86,16 @@ fn stale_structure_blocks_a_baseline_without_guest_or_model_and_replays() {
     }
     assert_eq!(obligation("baseline.3")["state"], "contradicted");
     assert_eq!(obligation("baseline.4")["state"], "supported");
+    let recovered = repo.run(&["recover", run.task()], &[]);
+    assert_eq!(recovered.code, 0);
+    let events = recovered.last()["result"]["events"].as_array().unwrap();
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| e["kind"] == "check" && e["host_rejection"] == true)
+            .count(),
+        1
+    );
+    assert!(!events.iter().any(|e| e["kind"] == "intent"));
     assert_eq!(repo.source(), SRC);
 }

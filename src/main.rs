@@ -500,6 +500,9 @@ fn dispatch(
                     "\n  r{}  {}  {} bytes",
                     item.index, item.revision, item.bytes
                 ));
+                if item.host_rejection {
+                    summary.push_str(" · source mismatch · function cases not run");
+                }
             }
             if journal.receipt.outstanding() {
                 summary.push_str("\n  Unresolved effect · selection is blocked");
