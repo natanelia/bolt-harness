@@ -1,5 +1,7 @@
 # How long does one Rust edit take?
 
+[Compare edits, empty targets, unchanged runs and disk use in the offline report](report.html). The report includes each warm edit time. Regenerate it with `python3 -EsB scripts/report_build.py` or validate the saved page with `--check`.
+
 ## One focused test on the committed code
 
 **8.47 s to 1.10 s** for the median warm edit on this Linux host. Both builds used the same `quick` profile. The smaller crate avoided compiling the rest of the controller. Use `cargo test --locked --profile quick -p bolt-core --lib editor::` to select the editor tests, or replace the filter with `projection::` or `disclosure::`.
@@ -21,6 +23,27 @@ Source revisions `1f9a1a2` and `7742182` used the same Linux host, stable toolch
 python3 -EsB scripts/bench_build.py --audit evidence/development/build/unit-after.jsonl
 python3 -EsB scripts/bench_build.py --revision 7742182 --action unit --arms quick --edits 5 --out new-library.jsonl
 python3 -EsB scripts/bench_build.py --revision 1f9a1a2 --action unit --arms quick --edits 5 --out new-original.jsonl
+```
+
+## What happens to an agent edit?
+
+This comparison changed one validation message in `src/agent.rs`. Both revisions cover it in the checker source fingerprint. The executable check confirmed that the new text, source fingerprint and expected version were present. Type checking confirmed that Cargo rechecked the target with the right fingerprint and produced no executable. This measures developer waiting time. Running the coding agent has its own costs.
+
+| Command on a controller edit | Empty target | Unchanged | Median of 5 edits | Edit range | Initial build files |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Original CLI, quick](controller-before.jsonl) | 97.40 s | 0.205 s | 7.49 s | 6.89–8.02 s | 361.41 MiB |
+| [Split CLI, quick](controller-after.jsonl) | 110.50 s | 0.254 s | 7.15 s | 6.62–7.62 s | 370.26 MiB |
+| [Split check, quick](controller-check.jsonl) | 68.20 s | 0.166 s | 3.30 s | 3.02–4.20 s | 137.22 MiB |
+| [Split check, default](controller-check.jsonl) | 62.13 s | 0.180 s | 3.00 s | 2.86–3.67 s | 228.23 MiB |
+
+The two runnable builds had overlapping edit times. Building the split CLI in an empty target took 13.10 s longer in this run. Both initial builds produced 104 nonlocal Cargo artifacts. For checking, the default profile gave the lower median in this sample. The quick profile saved about 91 MiB of build files. Keep the profile consistent with the rest of your work.
+
+The paired check ran first with alternating edit order. Complete builds followed in original then split order. The test and build comparisons use the same revisions, machine, toolchain and storage. Empty targets are single observations. The median edit comparisons are descriptive.
+
+```sh
+python3 -EsB scripts/bench_build.py --revision 7742182 --action check --controller-edit --arms quick stock --edits 5 --out new-check.jsonl
+python3 -EsB scripts/bench_build.py --revision 1f9a1a2 --action build --controller-edit --arms quick --edits 5 --out new-before.jsonl
+python3 -EsB scripts/bench_build.py --revision 7742182 --action build --controller-edit --arms quick --edits 5 --out new-after.jsonl
 ```
 
 ## Stable compiler

@@ -11,7 +11,9 @@ cargo build --locked --offline --profile quick --bin bh
 ./target/quick/bh --version
 ```
 
-Use `cargo check` for compiler feedback. Run a focused test for behavior. These are separate actions, so running both on every edit can add work. A filter selects tests to run after compilation. The complete unit-test executable is still built. On Windows the executable is `target\quick\bh.exe`. Set `CARGO_TARGET_DIR` only if the default location is unsuitable.
+If you only need compiler feedback, start with `cargo check --locked --bin bh`. On this host the default profile took 3.00 s per controller edit at the median, compared with 3.30 s in `quick`. The smaller profile used about 91 MiB less target space in that trial. Both profiles reuse artifacts with subsequent commands in the same profile. [Compare all five samples and initial build costs](../evidence/development/build/report.html).
+
+Run a focused test for behavior. These are separate actions, so running both on every edit can add work. A filter selects tests to run after compilation. The complete unit-test executable is still built. On Windows the executable is `target\quick\bh.exe`. Set `CARGO_TARGET_DIR` only if the default location is unsuitable.
 
 Check for a `CARGO_INCREMENTAL=0` environment override or a wrapper that recreates the target directory if even a small edit is slow. [The local trial](../evidence/development/build/README.md) measures the effect on an actual edit. [Cargo profiles](https://doc.rust-lang.org/cargo/reference/profiles.html) describe the tradeoffs. Use `--timings` on any build command and open the Cargo timing report in the target directory to locate expensive crates.
 

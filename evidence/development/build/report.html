@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Bolt · Rust build times</title><style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#142d37;background:#f6f5ef;
+    font-variant-numeric:tabular-nums;--faint:#cfd6d2;--muted:#455d62;--sea:#006955;--dark:#122f38}
+*{box-sizing:border-box}body{margin:0}main{width:min(1128px,93%);margin:0 auto 3rem}
+header,section,.other{border-bottom:1px solid var(--faint)}
+header{padding:2.1rem 0 2.4rem;display:grid;gap:2.4rem 1rem;grid-template-columns:1.5fr 1fr}
+.byline{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    font:600 .78rem/1.3 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.brand{display:flex;align-items:center;gap:9px;color:var(--sea)}svg{display:block;width:26px;height:26px}
+h1,h2,p{margin:0}h1{max-width:690px;font-size:clamp(2rem,4.2vw,4.45rem);line-height:1.06;letter-spacing:-.045em}
+h2{font-size:1.19rem;line-height:1.25;letter-spacing:-.02em}
+p{font-size:.95rem;color:var(--muted);line-height:1.56;margin-top:.57rem;max-width:65ch}b{color:var(--dark)}
+header p{align-self:end;max-width:41ch;justify-self:end;font-size:1.03rem}
+fieldset{border:0;margin:1.8rem 0 0;padding:0;min-width:0}
+legend{font-weight:680;margin:0 0 .7rem}label{display:inline-block;font-size:.94rem;line-height:1.4;
+    cursor:pointer;border:1px solid #a4b5b2;border-radius:100px;margin:0 .4rem .5rem 0;padding:.55rem 1.04rem}
+input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+input:checked+label{background:var(--dark);border-color:var(--dark);color:white}
+label:hover{border-color:var(--dark);box-shadow:inset 0 0 0 1px var(--dark)}
+input:focus-visible+label,summary:focus-visible{outline:3px solid #9e5000;outline-offset:4px}
+.note{font-size:.88rem;display:none}.metric{display:none;grid-template-columns:1fr 6.45rem;align-items:center;gap:12px}
+section{display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 1.62fr);gap:clamp(1rem,4.5vw,4rem);
+    align-items:start;padding:2rem 0}.topic{display:flex;gap:1.1rem}.topic p{max-width:39ch}
+.n{font:600 .8rem/1.9 ui-monospace,monospace;color:var(--sea)}
+.series{display:grid;align-items:center;grid-template-columns:9.3rem 1fr;gap:9px;font-size:.91rem;margin-bottom:.9rem}
+.metric b{text-align:right;font:600 1rem/1.3 ui-monospace,monospace}
+.track{display:block;background:#e2e7e2;height:1.02rem}.track span{display:block;height:100%}
+.color0 .track span{background:#7b8f97}.color1 .track span{background:var(--sea)}
+.plots{min-width:0}details{margin-top:1rem}summary{cursor:pointer;width:fit-content;font-size:.85rem;
+    font-weight:600;color:var(--sea)}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:1rem}
+td,th{font-size:.86rem;padding:.55rem .3rem;border-bottom:1px solid var(--faint);text-align:right;white-space:nowrap}
+th:first-child{font-weight:520;text-align:left;white-space:normal}
+.other{display:grid;grid-template-columns:1fr 1fr;gap:clamp(1rem,5.5vw,5rem);padding:2rem 0 2.5rem}
+article table{margin:1.3rem 0}.other p{margin-top:.85rem}footer{padding-top:2rem}
+footer p{max-width:96ch}pre{padding:1.3rem;line-height:1.9;background:var(--dark);color:#defff4;
+    font-size:.87rem;overflow:auto}code{font-family:ui-monospace,monospace}
+@media(max-width:790px){header,section,.other{grid-template-columns:minmax(0,1fr);gap:1.3rem}
+header p{justify-self:start;max-width:60ch}header{padding:1.4rem 0 1.5rem}.topic p{max-width:60ch}.other{gap:2rem}}
+@media(max-width:490px){.series{grid-template-columns:1fr;gap:4px;margin-bottom:1rem}label{font-size:.89rem;
+    padding:.42rem .84rem}.n{display:none}td,th{font-size:.79rem}.byline{font-size:.68rem}.metric{grid-template-columns:1fr 6.3rem}}
+@media print{body{background:white}main{width:100%}section,article{break-inside:avoid}.track span{print-color-adjust:exact}}
+#edit:checked~.plots-list .metric.edit{display:grid}#edit:checked~.plots-list .note.edit{display:block}#cold:checked~.plots-list .metric.cold{display:grid}#cold:checked~.plots-list .note.cold{display:block}#repeat:checked~.plots-list .metric.repeat{display:grid}#repeat:checked~.plots-list .note.repeat{display:block}#disk:checked~.plots-list .metric.disk{display:grid}#disk:checked~.plots-list .note.disk{display:block}</style></head>
+<body><main><header>
+<div class="byline"><div class="brand"><svg viewBox="0 0 28 28" aria-hidden="true">
+<path fill="currentColor" d="M15 1 3 16h9l-1 11L25 10H15z"/></svg>Bolt / Engineering</div>
+<span>Linux x86-64 · 25 Dec 2026</span></div>
+<h1>What does one<br>Rust edit cost?</h1>
+<p>Compare the wait for a focused test, compiler feedback and a runnable copy of Bolt.
+Each row includes Cargo startup. Only the first pair runs a test.</p>
+</header>
+<fieldset><legend>Choose a measurement</legend><input type="radio" name="measure" id="edit" checked><label for="edit">After an edit</label><input type="radio" name="measure" id="cold"><label for="cold">Empty target</label><input type="radio" name="measure" id="repeat"><label for="repeat">Unchanged</label><input type="radio" name="measure" id="disk"><label for="disk">Build files</label><div class="plots-list">
+<p class="note edit">Median of five distinct edits. Each pair has its own scale. Shorter bars mean less time.</p>
+<p class="note cold">One build with an empty target and a populated offline registry. Operating system caches could be warm.</p>
+<p class="note repeat">One repeat without any source change. Cargo reused the previous artifacts.</p>
+<p class="note disk">Logical target directory size after the first build, in MiB. These files include compilation caches. Process memory is separate.</p>
+<section>
+        <div class="topic"><span class="n">01</span>
+        <div><h2>Run a focused unit test</h2><p>Same one-line change and status assertion, with the quick profile.</p></div></div>
+        <div class="plots"><div class="series color0"><span>Original package</span><div class="metric edit"><span class="track"><span style="width:100.000%"></span></span><b>8.47 s</b></div><div class="metric cold"><span class="track"><span style="width:100.000%"></span></span><b>105.02 s</b></div><div class="metric repeat"><span class="track"><span style="width:100.000%"></span></span><b>0.26 s</b></div><div class="metric disk"><span class="track"><span style="width:100.000%"></span></span><b>390.4 MiB</b></div></div><div class="series color1"><span>Core library</span><div class="metric edit"><span class="track"><span style="width:12.932%"></span></span><b>1.10 s</b></div><div class="metric cold"><span class="track"><span style="width:22.196%"></span></span><b>23.31 s</b></div><div class="metric repeat"><span class="track"><span style="width:48.230%"></span></span><b>0.13 s</b></div><div class="metric disk"><span class="track"><span style="width:21.189%"></span></span><b>82.7 MiB</b></div></div>
+        <details><summary>Five edit times in seconds</summary>
+        <div class="scroll"><table><thead><tr><th scope="col">Build</th>
+        <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+        <tbody><tr><th scope="row">Original package</th><td>7.142</td><td>8.469</td><td>8.864</td><td>7.624</td><td>9.000</td></tr><tr><th scope="row">Core library</th><td>1.253</td><td>0.993</td><td>1.298</td><td>1.095</td><td>1.086</td></tr></tbody></table></div></details></div></section><section>
+        <div class="topic"><span class="n">02</span>
+        <div><h2>Type-check the agent</h2><p>Controller diagnostic changed in the split workspace. Cargo check skips final linking.</p></div></div>
+        <div class="plots"><div class="series color0"><span>Default profile</span><div class="metric edit"><span class="track"><span style="width:90.950%"></span></span><b>3.00 s</b></div><div class="metric cold"><span class="track"><span style="width:91.091%"></span></span><b>62.13 s</b></div><div class="metric repeat"><span class="track"><span style="width:100.000%"></span></span><b>0.18 s</b></div><div class="metric disk"><span class="track"><span style="width:100.000%"></span></span><b>228.2 MiB</b></div></div><div class="series color1"><span>Quick profile</span><div class="metric edit"><span class="track"><span style="width:100.000%"></span></span><b>3.30 s</b></div><div class="metric cold"><span class="track"><span style="width:100.000%"></span></span><b>68.20 s</b></div><div class="metric repeat"><span class="track"><span style="width:91.967%"></span></span><b>0.17 s</b></div><div class="metric disk"><span class="track"><span style="width:60.124%"></span></span><b>137.2 MiB</b></div></div>
+        <details><summary>Five edit times in seconds</summary>
+        <div class="scroll"><table><thead><tr><th scope="col">Build</th>
+        <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+        <tbody><tr><th scope="row">Default profile</th><td>3.665</td><td>2.914</td><td>3.509</td><td>2.860</td><td>3.002</td></tr><tr><th scope="row">Quick profile</th><td>3.145</td><td>3.018</td><td>3.301</td><td>4.199</td><td>3.640</td></tr></tbody></table></div></details></div></section><section>
+        <div class="topic"><span class="n">03</span>
+        <div><h2>Build a runnable CLI</h2><p>Same agent-only edit, with the quick profile. Checked version, text and source ID.</p></div></div>
+        <div class="plots"><div class="series color0"><span>Original package</span><div class="metric edit"><span class="track"><span style="width:100.000%"></span></span><b>7.49 s</b></div><div class="metric cold"><span class="track"><span style="width:88.147%"></span></span><b>97.40 s</b></div><div class="metric repeat"><span class="track"><span style="width:80.500%"></span></span><b>0.20 s</b></div><div class="metric disk"><span class="track"><span style="width:97.610%"></span></span><b>361.4 MiB</b></div></div><div class="series color1"><span>Split workspace</span><div class="metric edit"><span class="track"><span style="width:95.454%"></span></span><b>7.15 s</b></div><div class="metric cold"><span class="track"><span style="width:100.000%"></span></span><b>110.50 s</b></div><div class="metric repeat"><span class="track"><span style="width:100.000%"></span></span><b>0.25 s</b></div><div class="metric disk"><span class="track"><span style="width:100.000%"></span></span><b>370.3 MiB</b></div></div>
+        <details><summary>Five edit times in seconds</summary>
+        <div class="scroll"><table><thead><tr><th scope="col">Build</th>
+        <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+        <tbody><tr><th scope="row">Original package</th><td>7.174</td><td>7.751</td><td>6.892</td><td>8.019</td><td>7.487</td></tr><tr><th scope="row">Split workspace</th><td>7.279</td><td>7.147</td><td>7.127</td><td>7.619</td><td>6.624</td></tr></tbody></table></div></details></div></section></div></fieldset><div class="other"><article>
+        <h2>245 integration tests</h2>
+        <p>Compilation time after building the CLI. Edits show the median of three runs.</p>
+        <table><thead><tr><th>Work</th><th>31 targets</th><th>4 suites</th></tr></thead>
+        <tbody><tr><th scope="row">First integration compilation</th><td>35.61 s</td><td>12.74 s</td></tr><tr><th scope="row">One test module changed</th><td>1.01 s</td><td>1.64 s</td></tr><tr><th scope="row">Common helper changed</th><td>9.44 s</td><td>3.21 s</td></tr></tbody></table>
+        <p>Fewer test executables reduced duplicate work. Changing just the acceptance module took longer.</p>
+        </article><article>
+        <h2>Where caching helped</h2>
+        <p>With debug symbols disabled, keeping the incremental cache reduced a median edit from
+        <b>38.65 s</b> to <b>8.73 s</b>. Cargo enables incremental development builds by default.</p>
+        <p>Changing the local test compiler backend on a single nightly gave similar results.
+        Cranelift took <b>9.41 s</b> and LLVM took <b>9.56 s</b> at the median.</p>
+        <p>Both comparisons use the original test layout and five edits per arm.</p>
+        </article></div>
+<footer><h2>Try the fast path</h2>
+<p>From a trusted copy of Bolt, fetch the locked dependencies once. Pick the command that answers your question. Keep the same profile and target directory. If you only need compiler feedback, the default Cargo check profile also works well.
+The first command below runs existing editor tests. The timed comparison used a single temporary assertion in the same library.</p>
+<pre><code>cargo test --locked --profile quick -p bolt-core --lib editor::
+cargo check --locked --profile quick --bin bh
+cargo build --locked --profile quick --bin bh</code></pre>
+<p>Rust 1.100.1 · Intel Xeon Platinum 8573C · four Cargo jobs · shared Linux host · private memory-backed storage.
+The two package layouts are revisions 1f9a1a2 and 7742182.
+The quick profile preserves debug assertions, overflow checks and local line tables.
+Separate builds ran in series. Short trials cannot establish a general speed ratio.
+No agent inference, project execution or release optimization was timed here.</p>
+</footer></main></body></html>
