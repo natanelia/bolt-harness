@@ -1,0 +1,202 @@
+{
+  "tla-ts": {
+    "models": {
+      "LivePage": {
+        "config": "2d5871135bf6f01353401887e8a46c9356a891638a810babf75dfb3e2df77193",
+        "counterexamples": {
+          "changed_tail": {
+            "steps": 4,
+            "violated": "Complete"
+          },
+          "external_pin": {
+            "steps": 2,
+            "violated": "Issued"
+          },
+          "identity": {
+            "steps": 4,
+            "violated": "Complete"
+          },
+          "listing": {
+            "steps": 2,
+            "violated": "Issued"
+          },
+          "lost_origin": {
+            "steps": 3,
+            "violated": "Bound"
+          },
+          "missing_comparison": {
+            "steps": 5,
+            "violated": "Charged"
+          },
+          "new_grant": {
+            "steps": 3,
+            "violated": "Bound"
+          },
+          "old_policy": {
+            "steps": 3,
+            "violated": "Bound"
+          },
+          "retry_after_error": {
+            "steps": 5,
+            "violated": "NoRetry"
+          },
+          "reuse_private": {
+            "steps": 2,
+            "violated": "Issued"
+          },
+          "revoked": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "short_read": {
+            "steps": 4,
+            "violated": "Complete"
+          },
+          "unconsumed": {
+            "steps": 3,
+            "violated": "Consumed"
+          },
+          "wrong_offset": {
+            "steps": 3,
+            "violated": "Bound"
+          }
+        },
+        "depth": 8,
+        "generated": 224,
+        "model": "39a424af3724d58b70fdc635e477f4dbbc9c0d1d8d31972d295710a6cbc8deaf",
+        "states": 118,
+        "witnesses": {
+          "ExternalPin": {
+            "steps": 3,
+            "violated": "UnreachableExternalPin"
+          },
+          "LastByte": {
+            "steps": 7,
+            "violated": "UnreachableLastByte"
+          },
+          "LateRevoke": {
+            "steps": 5,
+            "violated": "UnreachableLateRevoke"
+          },
+          "NewObject": {
+            "steps": 4,
+            "violated": "UnreachableNewObject"
+          },
+          "OtherGrant": {
+            "steps": 6,
+            "violated": "UnreachableOtherGrant"
+          },
+          "Sensitive": {
+            "steps": 4,
+            "violated": "UnreachableSensitive"
+          },
+          "TwoMore": {
+            "steps": 8,
+            "violated": "UnreachableTwoMore"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "LivePage": {
+        "config": "2d5871135bf6f01353401887e8a46c9356a891638a810babf75dfb3e2df77193",
+        "counterexamples": {
+          "changed_tail": {
+            "steps": 4,
+            "violated": "Complete"
+          },
+          "external_pin": {
+            "steps": 2,
+            "violated": "Issued"
+          },
+          "identity": {
+            "steps": 4,
+            "violated": "Complete"
+          },
+          "listing": {
+            "steps": 2,
+            "violated": "Issued"
+          },
+          "lost_origin": {
+            "steps": 3,
+            "violated": "Bound"
+          },
+          "missing_comparison": {
+            "steps": 5,
+            "violated": "Charged"
+          },
+          "new_grant": {
+            "steps": 3,
+            "violated": "Bound"
+          },
+          "old_policy": {
+            "steps": 3,
+            "violated": "Bound"
+          },
+          "retry_after_error": {
+            "steps": 5,
+            "violated": "NoRetry"
+          },
+          "reuse_private": {
+            "steps": 2,
+            "violated": "Issued"
+          },
+          "revoked": {
+            "steps": 5,
+            "violated": "Current"
+          },
+          "short_read": {
+            "steps": 4,
+            "violated": "Complete"
+          },
+          "unconsumed": {
+            "steps": 3,
+            "violated": "Consumed"
+          },
+          "wrong_offset": {
+            "steps": 3,
+            "violated": "Bound"
+          }
+        },
+        "depth": 8,
+        "generated": 224,
+        "model": "39a424af3724d58b70fdc635e477f4dbbc9c0d1d8d31972d295710a6cbc8deaf",
+        "states": 118,
+        "witnesses": {
+          "ExternalPin": {
+            "steps": 3,
+            "violated": "UnreachableExternalPin"
+          },
+          "LastByte": {
+            "steps": 7,
+            "violated": "UnreachableLastByte"
+          },
+          "LateRevoke": {
+            "steps": 5,
+            "violated": "UnreachableLateRevoke"
+          },
+          "NewObject": {
+            "steps": 4,
+            "violated": "UnreachableNewObject"
+          },
+          "OtherGrant": {
+            "steps": 6,
+            "violated": "UnreachableOtherGrant"
+          },
+          "Sensitive": {
+            "steps": 4,
+            "violated": "UnreachableSensitive"
+          },
+          "TwoMore": {
+            "steps": 8,
+            "violated": "UnreachableTwoMore"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

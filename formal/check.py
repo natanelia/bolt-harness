@@ -28,11 +28,28 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "ScanBinding": (369, 194, 5), "SharedPool": (3612, 1092, 10),
             "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9),
             "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6),
-            "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4)}
+            "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4),
+            "LivePage": (224, 118, 8)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "LivePage": {
+        "external_pin": ('issue == kind = "live"',r'issue == kind \in {"live","cliPin"}',"Issued"),
+        "listing": ('issue == kind = "live"',r'issue == kind \in {"live","listing"}',"Issued"),
+        "reuse_private": ('issue == kind = "live"',r'issue == kind \in {"live","private"}',"Issued"),
+        "lost_origin": (r'ready == s.cursor /\ op', r'ready == op',"Bound"),
+        "old_policy": ('op = "same"',r'op \in {"same","policy"}',"Bound"),
+        "wrong_offset": ('op = "same"',r'op \in {"same","offset"}',"Bound"),
+        "new_grant": ('op = "same"',r'op \in {"same","newGrant"}',"Bound"),
+        "unconsumed": ('!.cursor = FALSE','!.cursor = ready',"Consumed"),
+        "changed_tail": ('matched == observation = "same"',r'matched == observation \in {"same","tail"}',"Complete"),
+        "identity": ('matched == observation = "same"',r'matched == observation \in {"same","identity"}',"Complete"),
+        "short_read": ('matched == observation = "same"',r'matched == observation \in {"same","lost"}',"Complete"),
+        "missing_comparison": ('!.seen = s.seen + 1','!.seen = s.seen',"Charged"),
+        "revoked": ('display == gate = "allowed"',r'display == gate \in {"allowed","revoked"}',"Current"),
+        "retry_after_error": ('!.cursor = another,',r'!.cursor = another \/ ~display,',"NoRetry"),
+    },
     "EarlyReject": {
         "unknown_host": ('allowed == structure \\in {"fail"',r'allowed == structure \in {"missing","fail"',"Inputs"),
         "reject_pass": ('shortcut == structure = "fail"',r'shortcut == structure \in {"pass","fail"}',"Sufficient"),
@@ -363,6 +380,15 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "LivePage": {
+        "TwoMore": r's.pc = "done" /\ s.shown /\ s.count = 2 /\ s.seen = 4',
+        "ExternalPin": r's.pc = "done" /\ s.source = "cliPin" /\ s.action = "same" /\ ~s.accepted',
+        "OtherGrant": r's.pc = "done" /\ s.count = 1 /\ s.action = "newGrant" /\ ~s.shown',
+        "NewObject": r's.fresh = "identity" /\ s.pc = "done" /\ ~s.shown',
+        "LateRevoke": r's.final = "revoked" /\ s.equal /\ ~s.shown',
+        "Sensitive": r's.fresh = "unsafe" /\ s.pc = "done" /\ ~s.cursor',
+        "LastByte": r's.count = 1 /\ s.pc = "done" /\ s.fresh = "tail" /\ ~s.shown',
+    },
     "EarlyReject": {
         "Mismatch": r'a.short /\ a.recorded /\ a.stage = "base" /\ ~a.launched',
         "Rejected": r'a.short /\ a.failed /\ ~a.launched /\ a.prior = "new"',
