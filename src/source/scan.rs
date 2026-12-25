@@ -1,6 +1,7 @@
 //! Bounded local investigation. No index, model, journal or project code.
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
+mod listing;
 mod pins;
 use super::glob::Globs;
 use super::*;
@@ -11,6 +12,7 @@ use crate::{
     ui::Ui,
 };
 use clap::Args;
+use listing::{Kind, Listing};
 use memchr::{memchr_iter, memmem::Finder};
 pub use pins::{Pin, Pins};
 use serde_json::{Value, json};
@@ -245,6 +247,7 @@ struct Scan<'a> {
     globs: Globs,
     output: Option<Window>,
     buffer: Box<[u8]>,
+    listing: Listing,
     sealed: Option<(&'a Scope, &'a Original)>,
     verify: bool,
     tree: Sha256,
@@ -357,10 +360,7 @@ impl Scan<'_> {
             .map_err(|e| Problem::io("Cannot identify directory", e))?;
         self.mark(b'd', prefix, &meta);
         let mut children = Vec::new();
-        for entry in dir
-            .entries()
-            .map_err(|e| Problem::io("Cannot list sources", e))?
-        {
+        self.listing.read(dir, |name, kind| {
             self.entries += 1;
             if self.entries > MAX_ENTRIES {
                 return Err(Problem::exhausted(
@@ -370,46 +370,30 @@ impl Scan<'_> {
             if self.entries.is_multiple_of(128) {
                 self.clock.guard()?;
             }
-            let item = entry.map_err(|e| Problem::io("Cannot inspect source entry", e))?;
-            let name = item
-                .file_name()
-                .into_string()
-                .map_err(|_| Problem::blocked("Invalid source name."))?;
-            if selection::omitted(&name) {
+            if kind == Kind::Omitted || kind == Kind::File && !selection::code(name) {
                 self.omitted += 1;
-                continue;
+                return Ok(());
             }
-            let kind = item
-                .file_type()
-                .map_err(|e| Problem::io("Cannot inspect source type", e))?;
-            if kind.is_symlink() || !kind.is_dir() && !kind.is_file() {
-                return Err(Problem::blocked(
-                    "Directory contains links or special files. Choose one regular file.",
-                ));
-            }
-            if !kind.is_dir() && !selection::code(&name) {
-                self.omitted += 1;
-                continue;
-            }
-            if !kind.is_dir() && !self.globs.is_empty() {
+            if kind == Kind::File && !self.globs.is_empty() {
                 let include = if prefix == "." {
-                    self.globs.includes(&name)
+                    self.globs.includes(name)
                 } else {
                     self.globs.includes(&format!("{prefix}/{name}"))
                 };
                 if !include {
                     self.omitted += 1;
-                    continue;
+                    return Ok(());
                 }
             }
             // Allow for each String descriptor, allocation and Vec growth.
-            remaining = remaining.checked_sub(96 + name.capacity()).ok_or_else(|| {
+            remaining = remaining.checked_sub(96 + name.len()).ok_or_else(|| {
                 Problem::exhausted(
                     "Directory listing exceeds the 1 MiB name allowance. Select a smaller subtree.",
                 )
             })?;
-            children.push((name, kind.is_dir()));
-        }
+            children.push((name.to_owned(), kind == Kind::Directory));
+            Ok(())
+        })?;
         children.sort_unstable_by(|(a, _), (b, _)| {
             a.bytes()
                 .map(|c| c.to_ascii_lowercase())
@@ -598,6 +582,7 @@ fn scanner<'a>(
         patterns,
         globs: Globs::default(),
         buffer: Box::default(),
+        listing: Listing::default(),
         output,
         sealed: None,
         verify: false,
