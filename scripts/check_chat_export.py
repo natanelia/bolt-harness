@@ -16,6 +16,22 @@ from compare import require, sha, terminal as events
 QUESTION = b"Pasting is disabled."
 
 
+def type_code(proc, fd, code):
+    # Wait for the previous key to reach the controller. A
+    # sleep alone can batch two writes on an overloaded host.
+    counter = Path("/proc", str(proc.pid), "io").exists()
+    for c in code + b"\r":
+        before = read_chars(proc) if counter else None
+        os.write(fd, bytes([c]))
+        if counter:
+            deadline = time.monotonic()+3
+            while read_chars(proc) == before:
+                require(time.monotonic() < deadline, "Confirmation stopped reading")
+                time.sleep(.002)
+        else:
+            time.sleep(.12)
+
+
 def exercise(exe, root):
     project, state = root / "project", root / "tasks"
     project.mkdir()
@@ -79,21 +95,6 @@ def exercise(exe, root):
                 tokens.add(code)
                 return code, seal.decode()
 
-            def type_code(code):
-                # Wait for the previous key to reach the controller. A
-                # sleep alone can batch two writes on an overloaded host.
-                counter = Path("/proc", str(proc.pid), "io").exists()
-                for c in code + b"\r":
-                    before = read_chars(proc) if counter else None
-                    os.write(fd, bytes([c]))
-                    if counter:
-                        deadline = time.monotonic()+3
-                        while read_chars(proc) == before:
-                            require(time.monotonic() < deadline, "Confirmation stopped reading")
-                            time.sleep(.002)
-                    else:
-                        time.sleep(.12)
-
             target = parent / ("plain" if plain else "editor")
             if plain:
                 submit("/export "+str(target))
@@ -133,14 +134,14 @@ def exercise(exe, root):
             code, _ = challenge(target)
             os.write(fd, b"q")
             receive(fd, b"to return to chat.")
-            type_code(code)
+            type_code(proc, fd, code)
             expect(b"Export cancelled")
             require(not target.exists(), "A valid suffix repaired a rejected code")
             checks.append("no_recovery")
             if plain:
                 code, _ = challenge(target)
                 source.write_bytes(original+b"// in progress\n")
-                type_code(code)
+                type_code(proc, fd, code)
                 expect(b"Stale evidence")
                 require(not target.exists() and source.read_bytes() == original+b"// in progress\n",
                         "Lost developer work")
@@ -150,7 +151,7 @@ def exercise(exe, root):
                 moved = root / "moved"
                 parent.rename(moved)
                 parent.mkdir()
-                type_code(code)
+                type_code(proc, fd, code)
                 expect(b"Stale evidence")
                 require(not target.exists() and not (moved/target.name).exists(), "Parent swap")
                 checks.append("parent_moved")
@@ -158,7 +159,7 @@ def exercise(exe, root):
                 code, _ = challenge(conflict)
                 conflict.mkdir()
                 (conflict/"work").write_bytes(b"retain me")
-                type_code(code)
+                type_code(proc, fd, code)
                 expect(b"fresh private directory")
                 require(list(conflict.iterdir()) == [conflict/"work"]
                         and (conflict/"work").read_bytes() == b"retain me", "Lost existing destination")
@@ -166,12 +167,12 @@ def exercise(exe, root):
                 code, _ = challenge(target)
                 run(["review", good["task"], "--record", "accept", "--revision", good["candidate"],
                      "--review-ms", "1"])
-                type_code(code)
+                type_code(proc, fd, code)
                 expect(b"review changed")
                 require(not target.exists(), "Changed review accepted")
                 checks.append("review_changed")
             code, seal = challenge(target)
-            type_code(code)
+            type_code(proc, fd, code)
             screen = expect(b"Exported verified patch and inverse")
             require(seal.encode() in screen, "Wrong package digest")
             verify = run(["verify-export", good["task"], "--dir", target, "--expected-seal", seal],

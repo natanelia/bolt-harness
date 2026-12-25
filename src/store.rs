@@ -5,7 +5,7 @@ use frames::Frames;
 mod history;
 mod impact;
 mod launcher;
-pub use impact::Apply;
+pub use impact::{Apply, Impact};
 pub use launcher::LauncherLease;
 pub mod learn;
 pub mod meter;
@@ -17,6 +17,8 @@ mod recovery;
 mod regrade;
 pub use recovery::Reconcile;
 pub mod retention;
+mod review;
+pub(crate) use review::{Judgment, Timing};
 pub mod session;
 mod tokens;
 pub use tokens::Tokens;
@@ -406,42 +408,6 @@ impl Store {
         crate::source::with_journal(&self.dir, &format!("{task}.bolt"), LIMIT, |file, length| {
             validate_frames(task, Frames::new(file, length), visit)
         })
-    }
-    pub fn note(&self, r: &Receipt, action: &str, revision: &str, review_ms: u64) -> Result<()> {
-        r.current()?;
-        if r.revision != revision
-            || r.patch.is_empty()
-            || !matches!(action, "accept" | "reject" | "revise")
-        {
-            return Err(Problem::blocked(
-                "Record accept, reject or revise for the exact reviewed candidate.",
-            ));
-        }
-        let note = json!({"action":action,"task":r.task,"revision":revision,"review_ms":review_ms,"recorded_ms":wall_ms()});
-        put(
-            &self.dir,
-            &format!("{}.review", r.task),
-            &serde_json::to_vec(&note).unwrap(),
-        )
-    }
-    pub fn feedback(&self, r: &Receipt) -> Result<Option<Value>> {
-        let file = format!("{}.review", r.task);
-        if let Err(e) = self.dir.symlink_metadata(&file) {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                return Ok(None);
-            }
-            return Err(Problem::io("Cannot inspect feedback", e));
-        }
-        let v: Value = serde_json::from_slice(&read_checked(&self.dir, &file, 2048)?)
-            .map_err(|_| damaged())?;
-        if v["task"] != r.task
-            || v["revision"] != r.revision
-            || !matches!(v["action"].as_str(), Some("accept" | "reject" | "revise"))
-            || !v["review_ms"].is_u64()
-        {
-            return Err(damaged());
-        }
-        Ok(Some(v))
     }
 }
 

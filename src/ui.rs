@@ -663,6 +663,16 @@ impl Ui {
             ),
         )
     }
+    pub fn review(&mut self, r: &Receipt, impact: Option<crate::store::Impact>) -> Result<()> {
+        if let Ok(grade) = r.grade(false) {
+            self.progress("behavior", json!(&grade), &witness(&grade))?;
+        }
+        self.diff(&r.patch)?;
+        if let Some(report) = impact {
+            report.show(self)?;
+        }
+        Ok(())
+    }
     pub fn result(
         &mut self,
         r: &Receipt,
@@ -718,7 +728,7 @@ impl Ui {
         self.event("terminal", data, &msg)?;
         Ok(status)
     }
-    fn result_text(&self, r: &Receipt, feedback: Option<&Value>) -> String {
+    pub(crate) fn result_text(&self, r: &Receipt, feedback: Option<&Value>) -> String {
         let status = r.status;
         let mut msg = format!(
             "\n{}   {}\n  Task      {}",
@@ -907,9 +917,15 @@ impl Ui {
             ));
         }
         if let Some(v) = feedback {
+            let source = if v["time_source"] == "prompt_elapsed" {
+                "at confirmation prompt"
+            } else {
+                "reported"
+            };
             msg.push_str(&format!(
-                "\n  Review    {} · {} ms reported",
-                v["action"], v["review_ms"]
+                "\n  Review    {} · {} ms {source}",
+                v["action"].as_str().unwrap_or("unknown"),
+                v["review_ms"]
             ));
         }
         msg

@@ -1,9 +1,11 @@
 //! One bounded command at a time, with the same grants and verifier as the CLI.
 //! No shell or argument-string re-parsing. A prompt is never an approval.
 mod checks;
+mod confirm;
 mod editor;
 mod export;
 mod pick;
+mod review;
 pub(crate) mod terminal;
 use crate::{
     Command, Setup, dispatch,
@@ -52,6 +54,7 @@ const GUIDE: &str =
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
   /session      checkpoint and recent turns
   /tasks        recent tasks                     /review [ID]  inspect results and diff
+  /accept [ID]  /revise [ID]  /reject [ID]       review and record one local decision
   /export DIR   review and export a verified patch and its inverse to a fresh directory
   /history [ID] retained revisions              /resume ID    continue unfinished work
   /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
@@ -80,6 +83,7 @@ enum Action {
     Pick(String),
     Witness(PathBuf),
     Export(String, PathBuf),
+    Decide(String, crate::Judgment),
 }
 fn split(line: &str) -> (&str, &str) {
     let line = line.trim();
@@ -555,6 +559,14 @@ impl Session {
                 probe_guest: None,
             },
             "preview" => Command::Apply(crate::store::Apply::preview(self.select_id(arg)?)),
+            "accept" | "reject" | "revise" => {
+                let action = match op {
+                    "accept" => crate::Judgment::Accept,
+                    "revise" => crate::Judgment::Revise,
+                    _ => crate::Judgment::Reject,
+                };
+                return Ok(Action::Decide(self.select_id(arg)?, action));
+            }
             "review" => Command::Review {
                 id: self.select_id(arg)?,
                 record: None,
@@ -746,6 +758,7 @@ impl Session {
                     })
             }
             Action::Pick(spec) => self.pick(&spec, &clock, ui),
+            Action::Decide(task, choice) => self.decide(&task, choice, &clock, ui),
             Action::Export(task, path) => self.export_reviewed(&task, &path, &clock, ui),
             Action::Command(command) => dispatch(*command, self.state.as_deref(), ui, &clock),
             Action::Done => unreachable!(),

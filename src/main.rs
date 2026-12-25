@@ -20,7 +20,7 @@ mod ui;
 mod wire;
 
 use agent::Request;
-use clap::{Args, Parser, Subcommand, ValueEnum, error::ErrorKind};
+use clap::{Args, Parser, Subcommand, error::ErrorKind};
 use problem::{Problem, Result, Status};
 use provider::{Route, chatgpt};
 use runtime::{Clock, Limits};
@@ -30,6 +30,7 @@ use std::{
     process::ExitCode,
     sync::{Arc, atomic::AtomicBool},
 };
+use store::Judgment;
 use ui::Ui;
 
 #[derive(Parser)]
@@ -211,12 +212,6 @@ impl Setup {
     }
 }
 
-#[derive(Clone, ValueEnum)]
-enum Judgment {
-    Accept,
-    Reject,
-    Revise,
-}
 // Construct the selected command's options on demand. Help and aliases
 // live on the variants, so the top-level catalog stays available.
 #[derive(Subcommand)]
@@ -545,7 +540,18 @@ fn dispatch(
             record,
             revision,
             review_ms,
-        } => review(ui, &id, state, false, record, revision, review_ms),
+        } => {
+            let note = match (record, revision, review_ms) {
+                (Some(action), Some(id), Some(ms)) => Some((action, id, ms)),
+                (None, None, None) => None,
+                _ => {
+                    return Err(Problem::blocked(
+                        "Supply a decision, full revision and review time together.",
+                    ));
+                }
+            };
+            review(ui, &id, state, false, note, clock)
+        }
         Command::Learn(action) => action.run(state, clock, ui),
         Command::Pin { id } => store::retention::pin(state, clock, ui, &id, true),
         Command::Unpin { id } => store::retention::pin(state, clock, ui, &id, false),
@@ -555,7 +561,7 @@ fn dispatch(
             store::Store::open(state, None, false)?.recover(&id, after, clock, ui)
         }
         Command::Reconcile(action) => action.run(state, clock, ui),
-        Command::Explain { id } => review(ui, &id, state, true, None, None, None),
+        Command::Explain { id } => review(ui, &id, state, true, None, clock),
         Command::Export {
             id,
             out,
@@ -707,20 +713,14 @@ fn review(
     id: &str,
     state: Option<&std::path::Path>,
     explain: bool,
-    record: Option<Judgment>,
-    revision: Option<String>,
-    review_ms: Option<u64>,
+    note: Option<(Judgment, String, u64)>,
+    clock: &Clock,
 ) -> Result<Status> {
     ui.bind(id);
     let store = store::Store::open(state, None, false)?;
     let mut r = store.read(id)?;
-    if let Some(action) = record {
-        let label = match action {
-            Judgment::Accept => "accept",
-            Judgment::Reject => "reject",
-            Judgment::Revise => "revise",
-        };
-        store.note(&r, label, revision.as_deref().unwrap(), review_ms.unwrap())?;
+    if let Some((action, revision, ms)) = note {
+        store.note(&r, action, &revision, ms, store::Timing::Reported, clock)?;
     }
     let impact = match r.impact() {
         Ok(impact) => impact,
@@ -730,13 +730,7 @@ fn review(
         }
     };
     let feedback = store.feedback(&r)?;
-    if let Ok(grade) = r.grade(false) {
-        ui.progress("behavior", json!(&grade), &ui::witness(&grade))?;
-    }
-    ui.diff(&r.patch)?;
-    if let Some(report) = impact {
-        report.show(ui)?;
-    }
+    ui.review(&r, impact)?;
     ui.result(&r, feedback, explain)
 }
 

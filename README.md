@@ -42,6 +42,8 @@ Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End,
 
 For a large tree, try `/context src` and `/find-all ["shippingRate","applyVoucher"]`. Use [`/pick src/cart.ts:47-64,src/tax.ts:9`](docs/FILE_TOOLS.md#pick-files-for-the-agent) to preview those lines and replace the tree selection with just those two files. Bolt checks both whole-file revisions on the next task. `/show` displays the resulting permissions.
 
+Use [`/accept`, `/revise` or `/reject`](docs/CONTRACTS.md#receipt-review-and-cost) to record a local decision about the displayed patch. Append a full task ID to choose an earlier patch. The command shows the diff and asks for a fresh confirmation. This keeps your decision separate from the check result.
+
 After reviewing a verified patch, [`/export DIR`](docs/SESSIONS.md#export-a-reviewed-patch-in-chat) confirms a new directory outside the project. The inert package includes the inverse patch.
 
 ### Reopen a session

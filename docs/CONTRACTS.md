@@ -199,6 +199,10 @@ The agent must inspect the complete file in one current span marked `deletable`.
 bh review TASK_ID --record revise --revision FULL_CANDIDATE_ID --review-ms 42000
 ```
 
+In a terminal session, enter `/accept`, `/revise` or `/reject` for the selected task. Add the full task ID to select an earlier result in the same project. Bolt shows the behavior, patch, impact, original verdict and candidate ID. Review the displayed decision and type the fresh code to save it. Ctrl+C cancels. Buffered responses and recognized pastes are refused. A program able to simulate individual keystrokes is outside this protection. Changes to the reviewed inputs or receipt block confirmation.
+
+The review in `bh explain ID --json` reports `time_source`. A manual duration has the value `reported`. Chat uses `prompt_elapsed` for time between delivery of the code and the final keystroke. This interval includes waiting and typing. Previous inspection and time spent outside the prompt are unknown. The two measurements have different meanings.
+
 The feedback is a single local note. The values `accept`, `reject` and `revise` record human judgment only. They grant no execution or publication rights. `--from` opens a new task under fresh permissions for a current partial, failed or exhausted proposal. It refuses a closed decision, conflicting checks, changed permissions, unresolved effects, changed inputs or a different provider. It cannot recover a torn journal. [Guest reconciliation](RUNNER.md) handles one narrow lost-acknowledgement case.
 
 The default task allowance is 600 seconds, 12 decisions, 4 private changes and 1,024 MiB of admission capacity. Each model request or client action is counted, including a rejected choice. The checker runs the full registered set on the baseline and on each installed candidate. `run` returns existing evidence for that revision. There is no rerun-until-green option. A child task displays its parent's elapsed time and decisions separately. Add attempts and review time when comparing end-to-end cost.

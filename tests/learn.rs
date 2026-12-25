@@ -84,6 +84,9 @@ fn only_consented_examples_can_be_compared_and_one_pair_never_promotes() {
     assert_eq!(view["promoted"], false);
     assert_eq!(view["recipe"]["review_ms"], 2000);
     assert_eq!(view["control"]["review_ms"], 3000);
+    for arm in ["control", "recipe"] {
+        assert_eq!(view[arm]["review_time_source"], "reported");
+    }
     assert_eq!(view["control"]["decisions"], 2);
     assert!(view["control"]["billed_microusd"].is_null());
     assert_eq!(view["recipe"]["billed_microusd"], 0);

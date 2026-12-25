@@ -3,7 +3,7 @@
 The first proposal type records a reviewed import redirect. This can help a developer identify a repeated operation and test whether it eliminates work. No model or guest is called by `learn`. Suggestions are never injected into prompts, executed automatically or promoted to a default.
 
 1. Use the [recipe preview](RECIPES.md), inspect the patch and run it through the independent checker.
-2. Record your own decision with `bh review TASK --record accept --revision FULL_ID --review-ms N`. A rejection or revision request cannot seed a proposal.
+2. Record your own decision with `bh review TASK --record accept --revision FULL_ID --review-ms N`. Chat can also record `/accept TASK` after a fresh confirmation. The comparison labels that duration as time at the confirmation prompt. A rejection or revision request cannot seed a proposal.
 3. If the operation merits study, record a short owner label, an experiment ID and the time you spent. Labels accept 1–48 letters, digits, underscores or hyphens. A valid example follows.
 
 ```sh

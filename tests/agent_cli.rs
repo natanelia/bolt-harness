@@ -300,6 +300,26 @@ fn human_feedback_is_bound_to_the_exact_revision() {
     let r = repo.run(&["review", task.task()], &[]);
     assert_eq!(r.receipt()["review"]["action"], "accept");
     assert_eq!(r.receipt()["review"]["review_ms"], 1240);
+    assert_eq!(r.receipt()["review"]["time_source"], "reported");
+    let path = repo.state.join(format!("{}.review", task.task()));
+    let saved = fs::read(&path).unwrap();
+    record(task.revision()).expect("stale", 5);
+    assert_eq!(fs::read(&path).unwrap(), saved);
+    // Legacy notes lack a clock source. Never attribute them to chat.
+    let mut legacy: Value = serde_json::from_slice(&saved).unwrap();
+    legacy.as_object_mut().unwrap().remove("time_source");
+    fs::write(&path, legacy.to_string()).unwrap();
+    let old = repo.run(&["review", task.task()], &[]);
+    old.expect("verified", 0);
+    assert_eq!(old.receipt()["review"]["time_source"], "reported");
+    for field in ["time_source", "unauthorized_extra"] {
+        let mut invalid = legacy.clone();
+        invalid[field] = json!("do-not-display-this");
+        fs::write(&path, invalid.to_string()).unwrap();
+        let rejected = repo.run(&["review", task.task()], &[]);
+        assert_ne!(rejected.code, 0);
+        assert!(!rejected.text.contains("do-not-display-this"));
+    }
     assert_eq!(repo.source(), SRC);
 }
 

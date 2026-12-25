@@ -194,7 +194,7 @@ fn compare(
     let trial = |receipt: &Receipt, note: &Value, preparation: u64| {
         json!({"task":receipt.task,"mode":receipt.intent,"provider":receipt.provider,
             "elapsed_us":receipt.elapsed_us,"decisions":receipt.usage.decisions,
-            "preparation_ms":preparation,"review_ms":note["review_ms"],
+            "preparation_ms":preparation,"review_ms":note["review_ms"],"review_time_source":note["time_source"],
             "billed_microusd":receipt.usage.billed_microusd,
             "first_eligible_us":receipt.trace.first_valid_candidate_us})
     };
@@ -220,14 +220,22 @@ fn compare(
     clock.guard()?;
     r.current()?;
     clock.limits.permit(Some(&r.scope.root), &[Right::Learn])?;
+    let interval = |note: &Value| {
+        let label = if note["time_source"] == "prompt_elapsed" {
+            "at confirmation prompt"
+        } else {
+            "reported review"
+        };
+        format!("{} ms {label}", note["review_ms"])
+    };
     let text = format!(
-        "Experimental · one historical pair · no promotion\n  Control   {} μs · {} decisions · {} ms human review\n  Recipe    {} μs + {} ms preparation · {} ms human review\n  Difference {delta} μs before human review · {} ms one-time discovery\n  {}",
+        "Experimental · one historical pair · no promotion\n  Control   {} μs · {} decisions · {}\n  Recipe    {} μs + {} ms preparation · {}\n  Difference {delta} μs before human review · {} ms one-time discovery\n  {}",
         other.elapsed_us,
         other.usage.decisions,
-        other_review["review_ms"],
+        interval(&other_review),
         r.elapsed_us,
         proposal.preview_ms,
-        review["review_ms"],
+        interval(review),
         proposal.discovery_ms,
         view["limits"].as_str().unwrap()
     );
