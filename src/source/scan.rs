@@ -556,11 +556,20 @@ impl Scan<'_> {
             children.push((name.to_owned(), kind == Kind::Directory));
             Ok(())
         })?;
-        children.sort_unstable_by(|(a, _), (b, _)| {
-            a.bytes()
-                .map(|c| c.to_ascii_lowercase())
-                .cmp(b.bytes().map(|c| c.to_ascii_lowercase()))
-        });
+        // With no ASCII capitals, the byte order used for the revision
+        // already puts every possible alias together.
+        let fold = children
+            .iter()
+            .any(|(name, _)| name.bytes().any(|b| b.is_ascii_uppercase()));
+        if fold {
+            children.sort_unstable_by(|(a, _), (b, _)| {
+                a.bytes()
+                    .map(|c| c.to_ascii_lowercase())
+                    .cmp(b.bytes().map(|c| c.to_ascii_lowercase()))
+            });
+        } else {
+            children.sort_unstable();
+        }
         if children
             .windows(2)
             .any(|w| w[0].0.eq_ignore_ascii_case(&w[1].0))
@@ -569,13 +578,20 @@ impl Scan<'_> {
                 "Case-aliased source names are unsupported.",
             ));
         }
-        children.sort_unstable();
+        if fold {
+            children.sort_unstable();
+        }
+        // Only the recursion stack retains a path. Matching pages copy
+        // the names they actually return before this buffer is reused.
+        let mut path = String::with_capacity(prefix.len() + 256);
+        if prefix != "." {
+            path.push_str(prefix);
+            path.push('/');
+        }
+        let from = path.len();
         for (name, is_dir) in children {
-            let path = if prefix == "." {
-                name.clone()
-            } else {
-                format!("{prefix}/{name}")
-            };
+            path.truncate(from);
+            path.push_str(&name);
             if is_dir {
                 valid_path(&format!("{path}/file.py"))?;
                 self.directory(&below(dir, &name)?, &path, remaining)?;

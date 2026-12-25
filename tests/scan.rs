@@ -657,3 +657,57 @@ fn names_are_bounded_by_count_and_bytes_without_skipping_the_next_long_path() {
     assert_eq!(last["more"], false);
     assert!(!repo.state.exists());
 }
+
+#[test]
+fn nested_directory_order_survives_case_folding_and_different_name_lengths() {
+    let repo = Repo::new();
+    let expected = [
+        "tree/B/two/j.py",
+        "tree/B/two/zzzzz.ts",
+        "tree/COM10.py",
+        "tree/a/long.py",
+        "tree/a/x.js",
+        "tree/auxiliary.rs",
+        "tree/c.py",
+    ];
+    for name in expected.iter().rev() {
+        repo.write(name, "unique marker");
+    }
+    let list = repo.run(&["files", "--context", "tree"], &[]);
+    assert_eq!(page(&list)["paths"], serde_json::json!(expected));
+    let run = repo.run(&["search", "--context", "tree", "marker"], &[]);
+    let hits = page(&run)["results"][0]["hits"].as_array().unwrap();
+    assert_eq!(hits.len(), expected.len());
+    for (hit, name) in hits.iter().zip(expected) {
+        assert_eq!(hit["path"], name);
+        assert_eq!(hit["byte"], 7);
+    }
+    // Case aliases can be far apart in the ordinary bytewise ordering.
+    if !repo.work.join("tree/b").exists() {
+        repo.write("tree/b/extra.py", "alias");
+        repo.run(&["files", "--context", "tree"], &[])
+            .expect("blocked", 2);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn case_insensitive_reserved_stems_and_sensitive_components_stay_excluded() {
+    let repo = Repo::new();
+    for path in [
+        "a/PrN.py",
+        "a/CoN .ts",
+        "a/AuX.py",
+        "a/nUl.rs",
+        "a/CoM0.ts",
+        "a/lPT9.py",
+        "a/aCrEdEntIAlS.ts",
+        "a/SEcreTs.py",
+        "a/dir.Pem/b.rs",
+    ] {
+        repo.write(path, "must stay private");
+        let run = repo.run(&["search", "--read", path, "private"], &[]);
+        run.expect("blocked", 2);
+        assert!(!run.text.contains("must stay private"));
+    }
+}

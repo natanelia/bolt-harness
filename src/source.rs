@@ -141,16 +141,16 @@ pub fn component_ok(part: &str) -> bool {
     {
         return false;
     }
-    let upper = part
-        .split('.')
-        .next()
-        .unwrap()
-        .trim_end()
-        .to_ascii_uppercase();
-    !matches!(upper.as_str(), "PRN" | "AUX" | "CON" | "NUL")
-        && !(upper.len() == 4
-            && (upper.starts_with("COM") || upper.starts_with("LPT"))
-            && upper.as_bytes()[3].is_ascii_digit())
+    let stem = part.split('.').next().unwrap().trim_end().as_bytes();
+    match stem.len() {
+        3 => ![b"PRN", b"AUX", b"CON", b"NUL"]
+            .iter()
+            .any(|device| stem.eq_ignore_ascii_case(*device)),
+        4 if stem[3].is_ascii_digit() => {
+            !stem[..3].eq_ignore_ascii_case(b"COM") && !stem[..3].eq_ignore_ascii_case(b"LPT")
+        }
+        _ => true,
+    }
 }
 
 pub(crate) fn checked_leaf(
@@ -408,7 +408,13 @@ pub fn valid_path(path: &str) -> Result<()> {
     if path.len() > 384
         || path.split('/').count() > 16
         || path.split('/').any(|name| {
-            let s = name.to_ascii_lowercase();
+            let lower;
+            let s = if name.bytes().any(|c| c.is_ascii_uppercase()) {
+                lower = name.to_ascii_lowercase();
+                &*lower
+            } else {
+                name
+            };
             name.starts_with('.')
                 || !component_ok(name)
                 || [
@@ -424,7 +430,7 @@ pub fn valid_path(path: &str) -> Result<()> {
                     "npmrc",
                     "netrc",
                 ]
-                .contains(&s.as_str())
+                .contains(&s)
                 || s.contains("credential")
                 || s.starts_with("secrets.")
                 || s.ends_with(".pem")
