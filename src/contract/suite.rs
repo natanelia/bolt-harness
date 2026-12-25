@@ -109,12 +109,29 @@ fn read_row(row: &Row, entry: &str) -> Result<Vec<Test>> {
     Ok(rows)
 }
 
+/// A task may move one prior failing regression to the front. Every
+/// remaining file keeps its relative order. Numbers on the wire start at 1.
+pub(crate) fn test_order(count: usize, first: Option<u8>) -> Option<Vec<usize>> {
+    if count > 4 {
+        return None;
+    }
+    let mut order: Vec<_> = (0..count).collect();
+    if let Some(test) = first.map(usize::from) {
+        if !(2..=count).contains(&test) {
+            return None;
+        }
+        order[..test].rotate_right(1);
+    }
+    Some(order)
+}
+
 fn read(
     body: &ResponseBody,
     entry: &str,
     regressions: &[String],
-    members: usize,
+    order: &[usize],
 ) -> Result<Vec<Test>> {
+    let members = order.len();
     if body.error.is_some()
         || body.line.is_some()
         || body.rows.len() != members
@@ -123,7 +140,7 @@ fn read(
         return Err(incomplete());
     }
     let mut inventory = vec![];
-    for (i, row) in body.rows.iter().enumerate() {
+    for (&i, row) in order.iter().zip(&body.rows) {
         let path = if i == 0 { entry } else { &regressions[i - 1] };
         for mut test in read_row(row, path)? {
             test.member = i;
@@ -173,7 +190,12 @@ pub fn group_grade(
             .ok_or_else(incomplete)?
     };
     let full = regressions.len() + 1;
-    if original.host_rejection || original.stopped_after.is_some() || ev.host_rejection {
+    if original.host_rejection
+        || original.stopped_after.is_some()
+        || original.tested_first.is_some()
+        || ev.host_rejection
+        || ev.tested_first.is_some() && ev.stopped_after.is_none()
+    {
         return Err(incomplete());
     }
     let members = match ev.stopped_after.map(usize::from) {
@@ -181,14 +203,20 @@ pub fn group_grade(
         Some(n) if !baseline && (1..full).contains(&n) => n,
         _ => return Err(incomplete()),
     };
-    let before = read(&original.observed, entry, regressions, full)?;
-    let rows = read(&ev.observed, entry, regressions, members)?;
+    let canonical = test_order(full, None).ok_or_else(incomplete)?;
+    let order = test_order(full, ev.tested_first).ok_or_else(incomplete)?;
+    let attempted = &order[..members];
+    let before = read(&original.observed, entry, regressions, &canonical)?;
+    let rows = read(&ev.observed, entry, regressions, attempted)?;
     let names: Vec<&str> = before.iter().map(|t| t.name.as_str()).collect();
-    let expected = before.partition_point(|t| t.member < members);
+    let expected: Vec<_> = attempted
+        .iter()
+        .flat_map(|member| before.iter().filter(move |t| t.member == *member))
+        .collect();
     if !rows
         .iter()
         .map(|t| t.name.as_str())
-        .eq(names[..expected].iter().copied())
+        .eq(expected.iter().map(|t| t.name.as_str()))
     {
         return Err(Problem::partial(
             "Test inventory or order changed between the base and candidate. No success claim.",
@@ -199,7 +227,7 @@ pub fn group_grade(
             .iter()
             .find(|t| t.state == "assertion")
             .map(|t| t.member)
-            != Some(members - 1)
+            != attempted.last().copied()
     {
         // Only the first complete failing member can authorize a stop.
         return Err(incomplete());
@@ -233,7 +261,7 @@ pub fn group_grade(
         }
     }
     let test = &rows[example];
-    let prior = &before[example];
+    let prior = expected[example];
     let path = if test.member == 0 {
         entry
     } else {
@@ -248,7 +276,11 @@ pub fn group_grade(
         total: before.len(),
         passed: rows.len() - failures.len(),
         failures,
-        not_run: names[expected..].iter().map(|s| s.to_string()).collect(),
+        not_run: before
+            .iter()
+            .filter(|test| !attempted.contains(&test.member))
+            .map(|test| test.name.clone())
+            .collect(),
         skips: 0,
         example: json!({"name":test.name,"path":path,"line":test.line.or(prior.line),"before":prior.state,"expected":"pass",
             "actual":test.state,"diagnostic":test.detail,"inventory":hash_json("bolt.tests/1",&names)}),
@@ -284,6 +316,7 @@ mod tests {
             observed: body(tests),
             host_rejection: false,
             stopped_after: None,
+            tested_first: None,
         }
     }
     fn original() -> Evidence {
@@ -435,6 +468,78 @@ mod tests {
                 _ => rows[1].value.as_array_mut().unwrap().reverse(),
             }
             assert!(grade(&wrong).is_err(), "mode {mode}");
+        }
+    }
+
+    #[test]
+    fn every_retry_order_preserves_the_frozen_inventory_and_can_only_shorten_failures() {
+        for count in 2..=4 {
+            let extra: Vec<_> = (1..count).map(|i| format!("case{i}.py")).collect();
+            let mut base = ev(vec![row("check", false)], "base");
+            for path in &extra {
+                let mut item = body(vec![row("check", true)]).rows.remove(0);
+                item.after = vec![json!(path)];
+                base.observed.rows.push(item);
+            }
+            let grade = |e: &Evidence| {
+                group_grade("tests/test_app.py", &extra, e, false, Some(&base), "unit")
+            };
+            let mut all = base.clone();
+            all.revision = "next".into();
+            all.observed.rows[0].value[0] = row("check", true);
+            let complete = grade(&all).unwrap();
+            assert!(complete.complete_pass());
+            for priority in 1..=count {
+                let first = (priority > 1).then_some(priority as u8);
+                let order = test_order(count, first).unwrap();
+                assert_eq!(order[0], priority - 1);
+                assert!(order[1..].windows(2).all(|w| w[0] < w[1]));
+                let mut held = all.clone();
+                held.tested_first = first;
+                if first.is_some() {
+                    assert!(grade(&held).is_err());
+                }
+                for n in 1..count {
+                    let mut attempt = held.clone();
+                    attempt.stopped_after = Some(n as u8);
+                    attempt.observed.rows = order[..n]
+                        .iter()
+                        .map(|i| all.observed.rows[*i].clone())
+                        .collect();
+                    assert!(grade(&attempt).is_err(), "passing prefix");
+                    attempt.observed.rows[n - 1].value[0] = row("check", false);
+                    let failure = grade(&attempt).unwrap();
+                    assert!(!failure.complete_pass());
+                    assert_eq!(failure.failures, [format!("[{}] check", order[n - 1] + 1)]);
+                    assert_eq!(
+                        failure.not_run,
+                        order[n..]
+                            .iter()
+                            .map(|i| format!("[{}] check", i + 1))
+                            .collect::<Vec<_>>()
+                    );
+                    assert_eq!((failure.passed, failure.total), (n - 1, count));
+                    assert_eq!(failure.example["inventory"], complete.example["inventory"]);
+                    assert!(
+                        group_grade("tests/test_app.py", &extra, &attempt, true, None, "unit")
+                            .is_err()
+                    );
+                    for other in [None, Some(0), Some(1), Some(2), Some(3), Some(4), Some(255)] {
+                        if other != first {
+                            let mut bad = attempt.clone();
+                            bad.tested_first = other;
+                            assert!(grade(&bad).is_err(), "substituted test order");
+                        }
+                    }
+                    if n > 1 {
+                        attempt.observed.rows[0].value[0] = row("check", false);
+                        assert!(
+                            grade(&attempt).is_err(),
+                            "stop occurred after a known contradiction"
+                        );
+                    }
+                }
+            }
         }
     }
 

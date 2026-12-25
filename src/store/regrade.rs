@@ -41,14 +41,25 @@ impl Contract {
         if !matches!(self, Contract::Suite { .. }) || evidence.stopped_after.is_some() {
             return false;
         }
-        // At most three earlier stopping points. A prefix is accepted only
-        // by the digest of a previously validated, explicitly stopped group.
-        let mut prefix = evidence.clone();
-        for n in (1..prefix.observed.rows.len()).rev() {
-            prefix.observed.rows.truncate(n);
-            prefix.stopped_after = Some(n as u8);
-            if hash_json("bolt.evidence/1", &prefix) == prior {
-                return true;
+        // At most four orders and three stopping points. Only the digest
+        // of a previously validated stop can authorize a shorter comparison.
+        // A full repeated check still commits to every formerly observed row.
+        let count = evidence.observed.rows.len();
+        if evidence.tested_first.is_some() || !(2..=4).contains(&count) {
+            return false;
+        }
+        for first in 1..=count {
+            let mut prefix = evidence.clone();
+            if first > 1 {
+                prefix.observed.rows[..first].rotate_right(1);
+                prefix.tested_first = Some(first as u8);
+            }
+            for n in (1..count).rev() {
+                prefix.observed.rows.truncate(n);
+                prefix.stopped_after = Some(n as u8);
+                if hash_json("bolt.evidence/1", &prefix) == prior {
+                    return true;
+                }
             }
         }
         false
@@ -124,7 +135,10 @@ impl Prefix {
             }
             (0, 0)
         } else if let Some(n) = evidence.stopped_after.map(usize::from) {
-            if !matches!(plan, Contract::Suite { .. }) || !(1..self.primary).contains(&n) {
+            if !matches!(plan, Contract::Suite { .. })
+                || !(1..self.primary).contains(&n)
+                || contract::test_order(self.primary, evidence.tested_first).is_none()
+            {
                 return Err(damaged());
             }
             (n, n)
@@ -378,6 +392,7 @@ mod tests {
             revision: "b".repeat(64),
             host_rejection: false,
             stopped_after: None,
+            tested_first: None,
             observed: ResponseBody {
                 error: None,
                 line: None,
@@ -457,6 +472,45 @@ mod tests {
             }
             assert!(!prior.kept(&serde_json::from_value(changed).unwrap()));
         }
+    }
+
+    #[test]
+    fn replaying_a_full_suite_preserves_every_previously_tested_regression() {
+        let suite = |count: usize| Contract::Suite {
+            entry: "primary.py".into(),
+            regressions: (1..count).map(|i| format!("r{i}.py")).collect(),
+        };
+        let original = suite(3);
+        let prior = prefix(&original);
+        let larger = suite(4);
+        let mut full = evidence("e", &[1, 2, 3, 4]);
+        let mut old = evidence("d", &[3, 1]);
+        for sample in [&mut full, &mut old] {
+            for row in &mut sample.observed.rows {
+                row.id = 0;
+            }
+        }
+        old.stopped_after = Some(2);
+        old.tested_first = Some(3);
+        let digest = hash_json("bolt.evidence/1", &old);
+        prior.compare(&larger, &full, &digest).unwrap();
+        for i in 0..4 {
+            let mut changed = full.clone();
+            changed.observed.rows[i].value = json!(123);
+            assert_eq!(
+                prior.compare(&larger, &changed, &digest).is_ok(),
+                i == 1 || i == 3
+            );
+        }
+        let mut repeated = old.clone();
+        repeated.contract = full.contract.clone();
+        prior.compare(&larger, &repeated, &digest).unwrap();
+        repeated.tested_first = Some(4);
+        assert!(prior.compare(&larger, &repeated, &digest).is_err());
+        let mut shorter = old.clone();
+        shorter.observed.rows.truncate(1);
+        shorter.stopped_after = Some(1);
+        assert!(!original.matches_prior(&shorter, &digest));
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! arguments travel to a VM. A model may not register a new check or verdict.
 mod suite;
 pub(crate) mod witness;
-pub(crate) use suite::test_name;
+pub(crate) use suite::{test_name, test_order};
 #[cfg(test)]
 mod tests;
 use crate::{
@@ -144,6 +144,10 @@ pub struct Evidence {
     // to reject a candidate. Never inferred from a short guest response.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_after: Option<u8>,
+    // A shortened attempt can start with a specific regression. One-based,
+    // in the frozen order. Complete groups always use canonical row order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tested_first: Option<u8>,
 }
 
 /// A one-use measurement on a sealed revision. Successful measurements are
@@ -162,6 +166,7 @@ impl Structure {
             contract: self.contract.clone(),
             host_rejection: true,
             stopped_after: None,
+            tested_first: None,
             observed: ResponseBody {
                 error: None,
                 line: None,
@@ -743,6 +748,7 @@ impl Frozen {
             observed: body,
             host_rejection: false,
             stopped_after: None,
+            tested_first: None,
         })
     }
 
@@ -758,7 +764,9 @@ impl Frozen {
                 "Evidence was collected for another contract or revision.",
             ));
         }
-        if ev.stopped_after.is_some() && !matches!(&self.plan, Contract::Suite { .. }) {
+        if (ev.stopped_after.is_some() || ev.tested_first.is_some())
+            && !matches!(&self.plan, Contract::Suite { .. })
+        {
             return Err(Problem::partial("Unexpected shortened test inventory."));
         }
         let not_run = match &self.plan {
