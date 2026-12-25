@@ -260,3 +260,42 @@ fn grouped_guest_permission_does_not_grant_cross_revision_launcher_holds() {
     assert!(non_guest.text.contains("requires guest checks"));
     assert!(!r.state.exists());
 }
+
+#[test]
+fn ordinary_managed_edit_access_never_authorizes_file_removal() {
+    let repo = Repo::new();
+    let path = "src/obsolete.ts";
+    repo.write(path, "export const gone = true;\n");
+    repo.write(
+        "cases.json",
+        json!({"kind":"text","cases":[
+            {"name":"remove","path":path,"measure":"presence","before":1,"after":0},
+            {"name":"keep","path":"src/view.ts","measure":"presence","before":1,"after":1}
+        ]})
+        .to_string(),
+    );
+    let mut policy = rules(&repo);
+    let args = [FIX, &["--delete", path]].concat();
+    let actions = [
+        inspect(path),
+        json!({"op":"change","base":"r0","edits":[{"span":"s1","delete":true}]}),
+    ];
+    let denied = run(&repo, &policy, &args, &actions);
+    denied.expect("blocked", 2);
+    assert!(
+        denied
+            .events
+            .iter()
+            .all(|event| event["event"] != "decision_required")
+    );
+    policy["allow"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("delete"));
+    let ok = run(&repo, &policy, &args, &actions);
+    ok.expect("verified", 0);
+    let restricted = run(&repo, &rules(&repo), &["review", ok.task()], &[]);
+    restricted.expect("blocked", 2);
+    assert!(!restricted.text.contains("const gone"));
+    assert!(repo.work.join(path).is_file());
+}

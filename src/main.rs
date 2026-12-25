@@ -352,6 +352,9 @@ enum Command {
     Protocol {
         #[arg(long)]
         read_only: bool,
+        /// Show the schema used with an explicit --delete grant. Grants no rights.
+        #[arg(long, conflicts_with = "read_only")]
+        with_deletion: bool,
     },
 }
 
@@ -559,8 +562,11 @@ fn dispatch(
               json!({"exported":true,"requires":receipt.revision,"restores":receipt.scope.revision,
               "undo_bytes":bytes,"seal":package.seal,"domain":package.domain,"host_changes":false,"verified":false,"checks_run":0}))
         }
-        Command::Protocol { read_only } => {
-            let v = provider::schema(read_only);
+        Command::Protocol {
+            read_only,
+            with_deletion,
+        } => {
+            let v = provider::schema(provider::ToolSet::new(read_only, with_deletion));
             ui.answer(&serde_json::to_string_pretty(&v).unwrap(), v)
         }
         Command::Doctor {

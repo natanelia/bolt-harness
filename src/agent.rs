@@ -1239,12 +1239,16 @@ impl Agent<'_> {
         Ok(())
     }
 
+    fn tools(&self) -> provider::ToolSet {
+        provider::ToolSet::new(self.r.intent == "ask", self.r.scope.allows_deletion())
+    }
+
     fn direct(&mut self, req: &Request) -> Result<Box<chatgpt::ChatGpt>> {
         self.timed("account", |s, _| {
             let active = chatgpt::ChatGpt::open(
                 req.account.as_deref().unwrap_or("default"),
                 req.model.as_deref().unwrap_or(chatgpt::DEFAULT_MODEL),
-                s.r.intent == "ask",
+                s.tools(),
                 Some(&s.r.scope.root),
                 s.clock,
             )?;
@@ -1259,7 +1263,7 @@ impl Agent<'_> {
             Codex::open(
                 bin,
                 req.model.clone(),
-                s.r.intent == "ask",
+                s.tools(),
                 s.clock,
                 Some(&s.r.scope.root),
             )
@@ -1484,16 +1488,16 @@ impl Agent<'_> {
     fn describe(&self, name: &str) -> Result<Value> {
         match name {
             "workspace" => Ok(
-                json!({"paths":self.r.scope.paths(),"inventory":self.r.scope.inventory,"revision":self.r.revision,"base":self.workspace.alias()}),
+                json!({"paths":self.r.scope.current_paths(&self.workspace.files),"inventory":self.r.scope.inventory,"revision":self.r.revision,"base":self.workspace.alias()}),
             ),
             "checks" => Ok(
                 json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
                 "baseline":self.r.grade(true).ok(),"candidate":self.r.grade(false).ok()}),
             ),
             "tools" if self.r.provider == "session" && self.ui.json => {
-                Ok(provider::session_schema(self.r.intent == "ask"))
+                Ok(provider::session_schema(self.tools()))
             }
-            "tools" => Ok(provider::schema(self.r.intent == "ask")),
+            "tools" => Ok(provider::schema(self.tools())),
             _ => Err(Problem::partial(
                 "Discover one of workspace, tools or checks.",
             )),
@@ -1511,11 +1515,16 @@ impl Agent<'_> {
     }
     fn project(&mut self, goal: &str) -> Result<provider::projection::Prompt> {
         let mut context = json!({
-            "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":self.r.scope.paths(),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
+            "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":self.r.scope.current_paths(&self.workspace.files),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
             "remaining_decisions":self.r.limits.max_model_calls-self.r.usage.decisions,
             "remaining_edits":self.r.limits.max_changes-self.r.usage.edits,
             "checks":self.describe("checks")?,
         });
+        if self.r.scope.allows_deletion() {
+            context["removal"] = json!(
+                "Only a whole span marked deletable may be removed. Use span and delete=true. A fresh deleted=true handle cites the private absence."
+            );
+        }
         if self.r.explain_change {
             context["explain_change"] = json!(true);
             if self.explaining() {
@@ -1576,7 +1585,7 @@ impl Agent<'_> {
             Driver::Local(client) => {
                 let context = self.context(goal)?;
                 let ready = self.timed("authorize", |s, _| {
-                    client.prepare(context, s.r.intent == "ask", s.clock)
+                    client.prepare(context, s.tools(), s.clock)
                 })?;
                 self.ui.progress(
                     "decision",
@@ -1595,9 +1604,7 @@ impl Agent<'_> {
             }
             Driver::Bedrock(client) => {
                 let context = self.context(goal)?;
-                let ready = self.timed("authorize", |s, _| {
-                    client.prepare(context, s.r.intent == "ask")
-                })?;
+                let ready = self.timed("authorize", |s, _| client.prepare(context, s.tools()))?;
                 self.ui.progress(
                     "decision",
                     json!({"turn":turn,"bytes":ready.body.len()}),

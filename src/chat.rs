@@ -31,6 +31,7 @@ const GUIDE: &str =
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
   /create PATH  allow one new private file       /focus PATH   opening excerpt
+  /delete PATH  allow private removal only       checkout stays untouched
   /follow [ID]  re-read citations on next turn   /follow clear  drop this selection
   /clear        clear the selection              /show         preview permissions
   /contract PATH  choose JSON examples           /test PATH    choose failing test
@@ -184,6 +185,7 @@ impl Session {
                 | "context"
                 | "scope"
                 | "create"
+                | "delete"
                 | "glob"
                 | "clear"
                 | "base"
@@ -275,7 +277,7 @@ impl Session {
                 );
                 return Ok(Action::Done);
             }
-            "read" | "file" | "context" | "scope" | "create" | "glob" => {
+            "read" | "file" | "context" | "scope" | "create" | "delete" | "glob" => {
                 setup.scope.grant.add(op, arg)?;
                 setup.scope.pinned()?;
                 self.setup.scope.grant = setup.scope.grant;

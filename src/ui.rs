@@ -524,6 +524,8 @@ impl Ui {
                 "\n  {:9} {path}",
                 if !entry.manifest.present {
                     "Create"
+                } else if entry.removable() {
+                    "Delete"
                 } else if entry.writable {
                     "Edit"
                 } else {
@@ -731,6 +733,14 @@ impl Ui {
             msg.push_str(&format!("\n\n{}\n", printable(&r.answer)));
         }
         for v in &r.refs {
+            if v["absent"] == true {
+                msg.push_str(&format!(
+                    "\n  Source    {} · absent · {}",
+                    v["path"].as_str().unwrap_or(""),
+                    short(&r.revision)
+                ));
+                continue;
+            }
             msg.push_str(&format!(
                 "\n  Source    {} · line {} · {}",
                 v["path"].as_str().unwrap_or(""),

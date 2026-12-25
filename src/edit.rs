@@ -24,6 +24,10 @@ pub enum Edit {
         span: String,
         replace: String,
     },
+    Delete {
+        span: String,
+        delete: bool,
+    },
 }
 
 impl Edit {
@@ -31,6 +35,7 @@ impl Edit {
         match self {
             Self::Exact { span, old, new } => (span, Some(old), new),
             Self::Replace { span, replace } => (span, None, replace),
+            Self::Delete { span, .. } => (span, None, ""),
         }
     }
 }
@@ -164,7 +169,9 @@ impl Workspace {
                 // The match already supplies both byte bounds and the line.
                 // Use the same handle path as a range read without rescanning.
                 answer["citation"] = self.span_view(&path, from, to, line, line);
-                answer["edit"] = if self.scope.entries[&path].writable {
+                answer["edit"] = if self.scope.entries[&path].removable() {
+                    json!("private removal only, using a complete deletable span")
+                } else if self.scope.entries[&path].writable {
                     json!("use citation.span for this exact line")
                 } else {
                     json!("read only")
@@ -296,9 +303,21 @@ impl Workspace {
         last: usize,
     ) -> Value {
         let name = self.handle(path, begin, end, first, last, false);
-        let text = &self.files[path];
-        json!({"path":path,"start":first,"end":last,"more":end<text.len(),"span":name,"base":self.alias(),
-            "editable":self.scope.entries[path].writable,"new_file":!self.scope.entries[path].manifest.present,"text":&text[begin..end]})
+        self.describe_span(&name, &self.spans[&name])
+    }
+
+    fn describe_span(&self, id: &str, span: &Span) -> Value {
+        let source = &self.files[&span.path];
+        let entry = &self.scope.entries[&span.path];
+        let mut view = json!({"path":span.path,"start":span.line,"end":span.last,
+            "more":span.end<source.len(),"span":id,"base":self.alias(),"editable":entry.editable(),
+            "new_file":!entry.manifest.present && source.is_empty(),"text":&source[span.start..span.end]});
+        if entry.removable() {
+            view["deletable"] =
+                json!(span.start == 0 && span.end == source.len() && !source.is_empty());
+            view["deleted"] = json!(source.is_empty());
+        }
+        view
     }
 
     fn handle(
@@ -391,6 +410,13 @@ impl Workspace {
 
     pub fn reference(&self, id: &str) -> Result<Value> {
         let span = self.current_span(id)?;
+        let entry = &self.scope.entries[&span.path];
+        let text = &self.files[&span.path];
+        if entry.removable() && text.is_empty() {
+            return Ok(
+                json!({"path":span.path,"revision":span.revision,"absent":true,"content":entry.image(text).revision}),
+            );
+        }
         Ok(
             json!({"path":span.path,"line":span.line,"from":span.start,"to":span.end,
             "revision":span.revision,"content":span.hash}),
@@ -423,11 +449,7 @@ impl Workspace {
                 text: Arc::clone(source),
             }));
         }
-        Ok(Recalled::Window(
-            json!({"path":span.path,"start":span.line,"end":span.last,
-            "more":span.end<source.len(),"span":id,"base":self.alias(),"editable":entry.writable,
-            "new_file":!entry.manifest.present,"text":body}),
-        ))
+        Ok(Recalled::Window(self.describe_span(id, span)))
     }
 
     /// A retry gets only bounded, explicitly inspected ranges. An old handle
@@ -483,12 +505,34 @@ impl Workspace {
                 .spans
                 .get(id)
                 .ok_or_else(|| Problem::stale("Unknown span. Inspect before editing."))?;
-            if !self.scope.entries[&span.path].writable {
+            let entry = &self.scope.entries[&span.path];
+            if !entry.writable {
                 return Err(Problem::blocked("This path was approved for reading only."));
+            }
+            match edit {
+                Edit::Delete { delete: true, .. } if entry.removable() => (),
+                Edit::Delete { .. } => {
+                    return Err(Problem::blocked(
+                        "Deletion needs --delete on this exact path and delete=true.",
+                    ));
+                }
+                _ if entry.removable() => {
+                    return Err(Problem::blocked(
+                        "A removal grant does not allow text edits.",
+                    ));
+                }
+                _ => (),
             }
             if span.revision != self.revision {
                 return Err(Problem::stale(
                     "That span belongs to an old revision. Inspect it again.",
+                ));
+            }
+            if entry.removable()
+                && (span.start != 0 || span.end != self.files[&span.path].len() || span.end == 0)
+            {
+                return Err(Problem::partial(
+                    "Inspect the complete existing file before proposing deletion.",
                 ));
             }
             let body = &self.files[&span.path][span.start..span.end];
@@ -606,10 +650,16 @@ pub fn cites_change(refs: &[Value], base: &Files, candidate: &Files) -> bool {
 }
 
 /// Reconstruct every citation from the delivered bytes, even on recovery.
-pub fn valid_refs(refs: &[Value], revision: &str, files: &Files) -> bool {
+pub fn valid_refs(scope: &Scope, refs: &[Value], revision: &str, files: &Files) -> bool {
     refs.iter().all(|reference| {
         let check = || {
-            let text = files.get(reference["path"].as_str()?)?;
+            let path = reference["path"].as_str()?;
+            let text = files.get(path)?;
+            let entry = scope.entries.get(path)?;
+            if entry.removable() && text.is_empty() {
+                return Some(reference==&json!({"path":path,"revision":revision,"absent":true,"content":entry.image(text).revision}));
+            }
+            if reference.get("absent").is_some() {return Some(false);}
             let start = usize::try_from(reference["from"].as_u64()?).ok()?;
             let end = usize::try_from(reference["to"].as_u64()?).ok()?;
             let body = text.get(start..end)?;
@@ -636,7 +686,7 @@ pub(crate) fn diff(scope: &Scope, base: &Files, files: &Files) -> Result<String>
 }
 
 /// Generate an inert, canonical inverse and require an exact byte round trip.
-/// The only deletion this renderer can propose is a recorded creation.
+/// A creation and deletion must invert each other on the exact same path.
 pub(crate) fn inverse(scope: &Scope, base: &Files, files: &Files) -> Result<String> {
     let patch = render(scope, files, base, true)?;
     if &parse(scope, files, &patch, Direction::GeneratedUndo)? != base {
@@ -647,6 +697,13 @@ pub(crate) fn inverse(scope: &Scope, base: &Files, files: &Files) -> Result<Stri
     Ok(patch)
 }
 
+/// Only an explicit create or delete grant can move between membership
+/// states. A regular edit to zero bytes has two ordinary path headers.
+fn file_sides(entry: &source::Entry, inverse: bool) -> (bool, bool) {
+    let pair = (entry.manifest.present, !entry.removable());
+    if inverse { (pair.1, pair.0) } else { pair }
+}
+
 fn render(scope: &Scope, base: &Files, files: &Files, inverse: bool) -> Result<String> {
     let mut out = String::new();
     for (path, old) in base {
@@ -654,20 +711,21 @@ fn render(scope: &Scope, base: &Files, files: &Files, inverse: bool) -> Result<S
         if new == old {
             continue;
         }
-        let existed = scope.entries[path].manifest.present;
-        let from = if existed || inverse {
+        let entry = &scope.entries[path];
+        let (source, target) = file_sides(entry, inverse);
+        if (entry.present(old), entry.present(new)) != (source, target) {
+            return Err(Problem::recovery(
+                "Inconsistent file operation in the private patch.",
+            ));
+        }
+        let from = if source {
             format!("a/{path}")
         } else {
             "/dev/null".to_owned()
         };
-        let to = if existed || !inverse {
+        let to = if target {
             format!("b/{path}")
         } else {
-            if !new.is_empty() || old.is_empty() {
-                return Err(Problem::recovery(
-                    "Inconsistent creation in the inverse patch.",
-                ));
-            }
             "/dev/null".to_owned()
         };
         let patch = similar::TextDiff::configure()
@@ -723,8 +781,7 @@ pub fn apply(scope: &Scope, base: &Files, patch: &str) -> Result<Files> {
 }
 
 /// Read only the frozen forward patch in reverse to recover old bytes
-/// from an independently matched postimage. Never accept user-supplied
-/// deletion syntax through this interface.
+/// from an independently matched postimage. This direction is internal only.
 pub(crate) fn recover_base(scope: &Scope, candidate: &Files, forward: &str) -> Result<Files> {
     let original = parse(scope, candidate, forward, Direction::RecoverBase)?;
     if scope.version(&original)? != scope.revision
@@ -747,7 +804,7 @@ enum Direction {
 fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Result<Files> {
     let unsupported = || {
         Problem::blocked(
-            "Use exact unified hunks on selected editable files. No extra paths, file operations, mode changes or binary patches.",
+            "Use exact unified hunks on selected editable files. Creation and deletion need exact grants. No extra paths, mode changes or binary patches.",
         )
     };
     let conflict =
@@ -761,6 +818,7 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
     while lines.peek().is_some() {
         let git = lines.next_if(|s| s.starts_with("diff --git "));
         let creating = git.is_some() && lines.next_if_eq(&"new file mode 100644\n").is_some();
+        let deleting = git.is_some() && lines.next_if_eq(&"deleted file mode 100644\n").is_some();
         let index = if git.is_some() {
             lines.next_if(|s| s.starts_with("index "))
         } else {
@@ -769,7 +827,7 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
         let from = lines.next().ok_or_else(unsupported)?;
         let to = lines.next().ok_or_else(unsupported)?;
         let undo = direction == Direction::GeneratedUndo;
-        let old = if undo {
+        let old = if to == "+++ /dev/null\n" {
             from.strip_prefix("--- a/")
         } else {
             to.strip_prefix("+++ b/")
@@ -777,15 +835,23 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
         .and_then(|s| s.strip_suffix('\n'))
         .ok_or_else(unsupported)?;
         let entry = scope.entries.get(old).ok_or_else(unsupported)?;
-        let absent = !entry.manifest.present;
+        // RecoverBase consumes a frozen forward diff, whereas GeneratedUndo
+        // is a separately generated reverse diff. Check both header sides.
+        let (has_from, has_to) = file_sides(entry, undo);
         if !seen.insert(old)
             || !entry.writable
             || (undo && git.is_some())
-            || (undo && absent && to != "+++ /dev/null\n")
-            || (undo && !absent && to != format!("+++ b/{old}\n"))
-            || (!undo && absent && from != "--- /dev/null\n")
-            || (!undo && !absent && from != format!("--- a/{old}\n"))
-            || (git.is_some() && creating != absent)
+            || if has_from {
+                from != format!("--- a/{old}\n")
+            } else {
+                from != "--- /dev/null\n"
+            }
+            || if has_to {
+                to != format!("+++ b/{old}\n")
+            } else {
+                to != "+++ /dev/null\n"
+            }
+            || (git.is_some() && (creating == has_from || deleting == has_to))
             || git.is_some_and(|v| v != format!("diff --git a/{old} b/{old}\n"))
         {
             return Err(unsupported());
@@ -797,6 +863,7 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
                 .and_then(|s| s.split_once(".."))
                 .ok_or_else(unsupported)?;
             if creating && !x.bytes().all(|b| b == b'0')
+                || deleting && (!y.bytes().all(|b| b == b'0') || x.bytes().all(|b| b == b'0'))
                 || [x, y].iter().any(|s| {
                     !(4..=64).contains(&s.len()) || !s.bytes().all(|b| b.is_ascii_hexdigit())
                 })
@@ -813,19 +880,34 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
             }
         }
         let text = base.get(old).ok_or_else(unsupported)?;
+        let (source, target) = file_sides(entry, direction != Direction::Forward);
+        if entry.present(text) != source {
+            return Err(conflict());
+        }
         // A 128 KiB newline-only source would need a 2 MiB slice table.
         // Hunks are monotonically ordered, so one cursor is enough.
         let mut src = text.split_inclusive('\n');
         let line_count = src.clone().count();
         let mut next = String::with_capacity(text.len());
         let (mut taken, mut written) = (0, 0);
+        let mut hunks = 0;
         while let Some(h) = lines.next_if(|s| s.starts_with("@@ ")) {
+            hunks += 1;
             let (at, del, dst, add) = header(h).ok_or_else(unsupported)?;
             let (at, del, dst, add) = if direction == Direction::RecoverBase {
                 (dst, add, at, del)
             } else {
                 (at, del, dst, add)
             };
+            if entry.removable()
+                && (hunks != 1
+                    || at != 0
+                    || dst != 0
+                    || (target && (del != 0 || add == 0))
+                    || (!target && (del != line_count || add != 0)))
+            {
+                return Err(unsupported());
+            }
             if at < taken || at + del > line_count || written + at - taken != dst || del + add == 0
             {
                 return Err(conflict());
@@ -875,8 +957,7 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
         for l in src {
             next.push_str(l);
         }
-        if next == text.as_ref() || (direction != Direction::Forward && absent && !next.is_empty())
-        {
+        if next == text.as_ref() || entry.present(&next) != target {
             return Err(unsupported());
         }
         result.insert(old.into(), next.into());

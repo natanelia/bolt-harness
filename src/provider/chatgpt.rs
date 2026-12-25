@@ -383,7 +383,7 @@ pub struct ChatGpt {
     session: String,
     http: Client,
     model: String,
-    read_only: bool,
+    tools: crate::provider::ToolSet,
 }
 
 pub struct Ready<'a> {
@@ -419,7 +419,7 @@ impl ChatGpt {
     pub fn open(
         name: &str,
         model: &str,
-        read_only: bool,
+        tools: crate::provider::ToolSet,
         project: Option<&Path>,
         clock: &Clock,
     ) -> Result<Self> {
@@ -445,7 +445,7 @@ impl ChatGpt {
             session,
             http: Client::new(),
             model: model.into(),
-            read_only,
+            tools,
         })
     }
     fn acquire(&self, clock: &Clock) -> Result<(vault::Locked<'_>, identity::Grant)> {
@@ -538,7 +538,7 @@ impl ChatGpt {
         Ok((locked, new))
     }
     pub fn prepare(&self, context: super::projection::Prompt, clock: &Clock) -> Result<Ready<'_>> {
-        let body = stream::body(context.content(), &self.model, self.read_only, &self.codec)?;
+        let body = stream::body(context.content(), &self.model, self.tools, &self.codec)?;
         drop(context);
         let (lock, grant) = self.acquire(clock)?;
         let digest = digest(
@@ -579,7 +579,13 @@ pub fn probe_catalog(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status
 }
 
 fn catalog(account: &str, ui: &mut Ui, clock: &Clock, probe: bool) -> Result<Status> {
-    let c = ChatGpt::open(account, DEFAULT_MODEL, true, None, clock)?;
+    let c = ChatGpt::open(
+        account,
+        DEFAULT_MODEL,
+        super::ToolSet::ReadOnly,
+        None,
+        clock,
+    )?;
     let (lock, mut grant) = c.acquire(clock)?;
     clock.guard()?;
     clock

@@ -25,6 +25,7 @@ All fields are required. Unknown fields and rights, relative paths, expired rule
 | --- | --- |
 | `read` | Source lookups, task inspection and project access |
 | `edit` | Make or check a private patch |
+| `delete` | Also allow a private removal with `edit` and an exact `--delete PATH` selection. No checkout access is added. |
 | `guest` | Run isolated code or probe the guest profile |
 | `group_launcher` | Restart a stopped launcher within one same-runtime group on one revision |
 | `task_launcher` | Hold a stopped launcher across decisions and revisions of one task. Also requires `guest` |

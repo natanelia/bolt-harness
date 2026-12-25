@@ -20,6 +20,7 @@ use std::{
 pub enum Right {
     Read,
     Edit,
+    Delete,
     Guest,
     GroupLauncher,
     TaskLauncher,
@@ -168,6 +169,7 @@ impl Limits {
             || self.task_launcher && !m.allow.contains(&Right::TaskLauncher)
             || req.session.is_some() && !m.allow.contains(&Right::Retain)
             || edit && !m.allow.contains(&Right::Edit)
+            || edit && req.grant.allows_deletion() && !m.allow.contains(&Right::Delete)
             || edit && self.max_changes == 0
             || edit && m.require_contract && req.contract.is_none() && req.test.is_none()
             || req.test.is_some() && !m.allow.contains(&Right::Guest)
@@ -199,6 +201,7 @@ impl Receipt {
             || self.limits.task_launcher && !m.allow.contains(&Right::TaskLauncher)
             || self.session.is_some() && !m.allow.contains(&Right::Retain)
             || self.intent != "ask" && !m.allow.contains(&Right::Edit)
+            || self.scope.allows_deletion() && !m.allow.contains(&Right::Delete)
             || self.provider != "none" && !m.allow.contains(&Right::route(&self.provider)?)
             || self.frozen.as_ref().is_some_and(|f| f.plan.vm()) && !m.allow.contains(&Right::Guest)
             || m.require_contract && self.intent != "ask" && self.frozen.is_none()

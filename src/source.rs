@@ -32,6 +32,13 @@ pub struct Manifest {
 }
 
 impl Manifest {
+    /// Distinct from the manifest of an existing, zero-byte file.
+    fn absent(path: &str) -> Self {
+        let mut absent = Self::new(path, 0o644, "");
+        absent.revision = digest("bolt.absence/1", &[path.as_bytes()]);
+        absent.present = false;
+        absent
+    }
     pub fn new(path: &str, mode: u32, source: &str) -> Self {
         let content = digest("bolt.file/1", &[source.as_bytes()]);
         let revision = digest(
@@ -571,12 +578,29 @@ pub struct Entry {
     pub manifest: Manifest,
     id: String,
     pub writable: bool,
+    /// The selected parent/name identity. A normal edit never implies deletion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    deletion_slot: Option<String>,
 }
 
 impl Entry {
-    /// An empty creation slot is an edit target, not an existing empty file.
+    pub fn removable(&self) -> bool {
+        self.deletion_slot.is_some()
+    }
+    pub fn editable(&self) -> bool {
+        self.writable && !self.removable()
+    }
+    /// Every declared path keeps a slot. Only a creation or deletion
+    /// grant can bind an empty slot to an absent manifest.
     pub fn present(&self, body: &str) -> bool {
-        self.manifest.present || !body.is_empty()
+        (self.manifest.present && !self.removable()) || !body.is_empty()
+    }
+    pub fn image(&self, body: &str) -> Manifest {
+        if self.present(body) {
+            Manifest::new(&self.manifest.path, self.manifest.mode, body)
+        } else {
+            Manifest::absent(&self.manifest.path)
+        }
     }
 }
 
@@ -640,7 +664,25 @@ impl Scope {
                     "Duplicate or case-aliased path in the selected scope.",
                 ));
             }
-            let view = if selected.new_files.contains(path) {
+            let deletion_slot = selected
+                .deletions
+                .contains(path)
+                .then(|| selection::slot(&dir, path))
+                .transpose()?;
+            let view = if let Some(slot) = &deletion_slot {
+                let view = selection::observe_slot(&dir, path, slot)?;
+                if !writable
+                    || !view.manifest.present
+                    || view.source.is_empty()
+                    || view.manifest.mode & 0o111 != 0
+                    || view.manifest.mode & 0o200 == 0
+                {
+                    return Err(Problem::blocked(
+                        "--delete requires an existing nonempty, owner-writable, non-executable source file.",
+                    ));
+                }
+                view
+            } else if selected.new_files.contains(path) {
                 selection::absent(&dir, path)?
             } else {
                 read_selected(&dir, path)?
@@ -658,6 +700,7 @@ impl Scope {
                     manifest: view.manifest,
                     id: view.id,
                     writable,
+                    deletion_slot,
                 },
             );
             current.insert(path.clone(), view.source.into());
@@ -675,7 +718,7 @@ impl Scope {
             .values()
             .map(|e| (&e.manifest, e.writable))
             .collect();
-        scope.revision = hash_json("bolt.project/1", &nodes);
+        scope.revision = scope.hash_nodes(&nodes);
         let original = Original {
             revision: scope.revision.clone(),
             files: current,
@@ -684,6 +727,24 @@ impl Scope {
         Ok((scope, original))
     }
 
+    fn hash_nodes(&self, nodes: &impl Serialize) -> String {
+        // Preserve established revision IDs for grants without file removal.
+        // Bind the deleted preimage even when the candidate has no body.
+        let removals = self
+            .entries
+            .values()
+            .filter(|e| e.removable())
+            .map(|e| &e.manifest.revision)
+            .collect::<Vec<_>>();
+        if removals.is_empty() {
+            hash_json("bolt.project/1", nodes)
+        } else {
+            hash_json("bolt.project/2", &(nodes, removals))
+        }
+    }
+    pub fn allows_deletion(&self) -> bool {
+        self.entries.values().any(Entry::removable)
+    }
     pub fn version(&self, files: &Files) -> Result<String> {
         self.project_id(files, None)
     }
@@ -713,14 +774,24 @@ impl Scope {
                 entry.manifest.clone()
             } else {
                 safe_text(text)?;
-                Manifest::new(path, entry.manifest.mode, text)
+                entry.image(text)
             };
+            if entry.removable()
+                && (meta.present && meta != entry.manifest
+                    || !entry.manifest.present
+                    || entry.manifest.bytes == 0
+                    || !entry.writable)
+            {
+                return Err(Problem::blocked(
+                    "A removal grant cannot edit or create a file.",
+                ));
+            }
             if !entry.writable && meta != entry.manifest {
                 return Err(Problem::blocked("Read-only input cannot change."));
             }
             nodes.push((meta, entry.writable));
         }
-        Ok(hash_json("bolt.project/1", &nodes))
+        Ok(self.hash_nodes(&nodes))
     }
     fn current_root(&self, approved: Option<&Original>) -> Result<Dir> {
         let (location, dir) = root(&self.root).map_err(|_| stale_source())?;
@@ -755,6 +826,16 @@ impl Scope {
             guard_siblings(&dir, parent, |folder| {
                 while let Some((_, leaf, path, entry)) = entries.next_if(|e| e.0 == parent) {
                     let expected = original.get(path).ok_or_else(stale_source)?;
+                    if let Some(slot) = &entry.deletion_slot {
+                        let view = selection::observe_slot(&dir, path, slot)?;
+                        if view.id != entry.id
+                            || view.manifest != entry.manifest
+                            || view.source != expected.as_ref()
+                        {
+                            return Err(stale_source());
+                        }
+                        continue;
+                    }
                     if !entry.manifest.present {
                         let absent = selection::absent(&dir, path)?;
                         if absent.id != entry.id || absent.manifest != entry.manifest {
@@ -791,7 +872,9 @@ impl Scope {
         let mut current = Files::new();
         let mut total = 0;
         for (path, entry) in &self.entries {
-            let view = if entry.manifest.present {
+            let view = if let Some(slot) = &entry.deletion_slot {
+                selection::observe_slot(&dir, path, slot)
+            } else if entry.manifest.present {
                 read_selected(&dir, path)
             } else {
                 selection::absent(&dir, path)
@@ -825,14 +908,26 @@ impl Scope {
         let mut total = 0;
         let mut identities = Vec::with_capacity(self.entries.len());
         let mut created = BTreeSet::new();
+        let mut deleted = BTreeSet::new();
         for (path, entry) in &self.entries {
-            let view = if entry.manifest.present {
+            let view = if let Some(slot) = &entry.deletion_slot {
+                selection::observe_slot(&dir, path, slot)
+            } else if entry.manifest.present {
                 read_selected(&dir, path)
             } else {
-                selection::observe_creation(&dir, path, &entry.id)
+                selection::observe_slot(&dir, path, &entry.id)
             }
             .map_err(|_| stale_source())?;
-            if view.manifest.mode != entry.manifest.mode
+            if entry.removable() {
+                if view.manifest.present {
+                    if view.manifest != entry.manifest {
+                        return Err(stale_source());
+                    }
+                } else {
+                    deleted.insert(path.as_str());
+                }
+            }
+            if view.manifest.present && view.manifest.mode != entry.manifest.mode
                 || view.manifest == entry.manifest && view.id != entry.id
                 || !entry.writable && view.manifest != entry.manifest
             {
@@ -851,7 +946,9 @@ impl Scope {
             }
             current.insert(path.clone(), view.source.into());
         }
-        if self.version(&current)? != revision || !self.inventory.postimage(&dir, &created) {
+        if self.version(&current)? != revision
+            || !self.inventory.postimage(&dir, &created, &deleted)
+        {
             return Err(stale_source());
         }
         Ok((
@@ -874,7 +971,26 @@ impl Scope {
         }
     }
     pub fn paths(&self) -> Vec<serde_json::Value> {
-        self.entries.iter().map(|(p,e)|serde_json::json!({"path":p,"editable":e.writable,"bytes":e.manifest.bytes,"create":!e.manifest.present})).collect()
+        self.describe(None)
+    }
+    pub fn current_paths(&self, files: &Files) -> Vec<serde_json::Value> {
+        self.describe(Some(files))
+    }
+    fn describe(&self, files: Option<&Files>) -> Vec<serde_json::Value> {
+        self.entries
+            .iter()
+            .map(|(p, e)| {
+                let body = files.and_then(|f| f.get(p));
+                let mut path = serde_json::json!({"path":p,"editable":e.editable(),
+                "bytes":body.map_or(e.manifest.bytes, |s|s.len()),
+                "create":!e.manifest.present && body.is_none_or(|s|s.is_empty())});
+                if e.removable() {
+                    path["deleted"] = serde_json::json!(body.is_some_and(|s| s.is_empty()));
+                    path["deletable"] = serde_json::json!(body.is_none_or(|s| !s.is_empty()));
+                }
+                path
+            })
+            .collect()
     }
 }
 

@@ -162,7 +162,7 @@ impl Rule {
             ]
             .iter()
             .any(|mark| header.contains(mark));
-            if !scope.entries[path].writable
+            if !scope.entries[path].editable()
                 || generated
                 || [".d.ts", ".d.mts", ".d.cts"]
                     .iter()

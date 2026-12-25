@@ -243,6 +243,16 @@ impl Contract {
     }
 
     pub fn check_scope(&self, scope: &source::Scope) -> Result<()> {
+        if let Self::Function { entry, .. } = self
+            && scope
+                .entries
+                .get(entry)
+                .is_some_and(source::Entry::removable)
+        {
+            return Err(Problem::blocked(
+                "The required function entry cannot be removed.",
+            ));
+        }
         for c in self.counts().0 {
             let entry = scope
                 .entries
@@ -253,9 +263,15 @@ impl Contract {
                     "A changed source check requires an explicitly editable path.",
                 ));
             }
+            if c.literal.is_some() && entry.removable() {
+                return Err(Problem::blocked(
+                    "Use a presence check on a deletion target. A missing file cannot supply a literal count.",
+                ));
+            }
             if c.measure.is_some()
                 && c.before != c.after
-                && (entry.manifest.present || c.after != 1)
+                && !((!entry.manifest.present && c.after == 1)
+                    || (entry.removable() && c.after == 0))
             {
                 return Err(Problem::blocked(
                     "A presence change needs the matching file operation grant.",

@@ -127,7 +127,27 @@ Use forward slashes and project-relative paths. Paths support ASCII letters, num
 
 File reads reject links, special files, case collisions, hard-linked inputs and nested repositories below a selected root. Bolt seals a manifest, reopens selected inputs and checks for changes at action and delivery boundaries. This is a consistency check under a stable working view. It does not provide a filesystem-wide point-in-time snapshot or protection from a malicious local administrator.
 
-An inspect handle identifies the task's current revision, path, byte range and content. A private edit can contain up to 16 non-overlapping exact replacements. Each old substring must occur once in its referenced span. A conflict produces no write. Installing a revision expires old handles. No implicit formatting occurs. Diffs are canonicalized, reapplied locally and compared with the candidate. A reviewed external patch must use exact unified hunks and `a/` and `b/` paths. New files require `--create` and `--- /dev/null`. Non-text patches, deletion, renames, permission changes, extra paths and offsets requiring fuzzy matching are unsupported. The patch size limit is 160 KiB.
+An inspect handle identifies the task's current revision, path, byte range and content. A private edit can contain up to 16 non-overlapping exact replacements. Each old substring must occur once in its referenced span. A conflict produces no write. Installing a revision expires old handles. No implicit formatting occurs. Diffs are canonicalized, reapplied locally and compared with the candidate. A reviewed external patch must use exact unified hunks and `a/` and `b/` paths. New files require `--create` and `--- /dev/null`. Non-text patches, renames, permission changes, extra paths and offsets requiring fuzzy matching are unsupported. The patch size limit is 160 KiB.
+
+### Private file removal
+
+Choose `--delete src/retired.ts` or `/delete src/retired.ts` for a file that should disappear. This grants only reading and private removal of this file. An ordinary `--file` or `--scope` edit that empties a file leaves it present. A directory grant never implies removal. A managed policy must allow both `edit` and `delete`.
+
+The path must name an existing, nonempty, owner-writable, non-executable source file. Keep tests, control files and read-only trees protected. A writable scope can include the path, but a second explicit file grant for it conflicts. Bolt binds the spelling and identity of its parent directory, checks for aliases and limits the parent scan to 2,048 entries.
+
+A function contract can combine a behavioral example with this structural requirement. A text contract can use the same case in `cases`.
+
+```json
+{"name":"retire old copy","path":"src/retired.ts","measure":"presence","before":1,"after":0}
+```
+
+The agent must inspect the complete file in one current span marked `deletable`. This limits a model edit to a single view of at most 12 KiB. The change names the full span and cannot combine replacement fields with removal.
+
+```json
+{"op":"change","base":"r0","edits":[{"span":"s1","delete":true}]}
+```
+
+`bh protocol --with-deletion` shows the extended schema without granting authority. For larger files within the source and patch limits, `bh check --patch` accepts one exact hunk removing the entire file, with `--- a/src/retired.ts` and `+++ /dev/null`. Git headers may include `deleted file mode 100644`. A partial hunk or a missing deletion grant stops the whole batch. The guest receives only files present in that revision. A receipt covers the frozen examples and selected paths.
 
 ## Receipt, review and cost
 
@@ -181,7 +201,7 @@ Older receipts can lack per-attempt details. Use their matching build for contem
 
 ## Publication preflight
 
-`bh review TASK_ID` shows the witnessed result, diff and the selected files that would change. A current patch has a `progress` event with operation `impact`. The `bolt.impact/1` report includes before and after lengths, content digests and octal modes, creation absences, protected inputs, bounds of selection and the exact patch digest. Missing or stale evidence can leave a historical diff without a current impact report. The role names are based on the frozen test list and path rules. They cannot identify all generated files or prove that all dependencies were selected. An omitted directory counts as one omission during a walk.
+`bh review TASK_ID` shows the witnessed result, diff and the selected files that would change. A current patch has a `progress` event with operation `impact`. The `bolt.impact/1` report includes before and after lengths, content digests and octal modes, creation and removal absences, protected inputs, bounds of selection and the exact patch digest. Missing or stale evidence can leave a historical diff without a current impact report. The role names are based on the frozen test list and path rules. They cannot identify all generated files or prove that all dependencies were selected. An omitted directory counts as one omission during a walk.
 
 For an independently verified forward change, run one of the following commands. The optional `--revision` takes the full candidate ID printed by review.
 
@@ -200,9 +220,9 @@ Known tests, fixture paths, generated-file hints, manifests and project controls
 
 Before a change, use `bh export TASK_ID --out NEW_DIR --with-undo` for a forward and inverse pair. After installing a change independently, use `bh undo TASK_ID --out NEW_DIR` for a new observation and an inverse proposal alone. Use fresh absolute destinations outside the checkout. Both commands require export permission, the same verified task, a current contract and checker, and the seven-day evidence window. A partial patch cannot supply an inverse.
 
-The paired form requires the original working files. The standalone form requires the recorded project root, exact selected **candidate** bytes and modes, and the original identity of every unchanged input. It rechecks the selected directory inventory, allowing only the expected creations under the same parents. It reconstructs the old bytes from the recorded patch, checks the frozen evidence against those bytes, then reproduces both revisions in memory. A change to any input during preparation can invalidate the result. A completed proposal cannot promise that a later checkout still matches.
+The paired form requires the original working files. The standalone form requires the recorded project root, exact selected **candidate** bytes and modes, and the original identity of every unchanged input. It rechecks the selected directory inventory, allowing only the expected creations and removals under the same parents. Some patch tools remove an empty directory and recreate it during installation. That changes its identity and blocks standalone undo. Export the pair in advance to retain an inverse for review. It reconstructs the old bytes from the recorded patch, checks the frozen evidence against those bytes, then reproduces both revisions in memory. A change to any input during preparation can invalidate the result. A completed proposal cannot promise that a later checkout still matches.
 
-Review `candidate.json` for the required file manifest and `undo.json` for the two revision IDs, observation state, files to restore and files whose creation would be reversed. The inverse may propose removing an explicitly created file. Ordinary patch import still refuses deletions. `undo.patch` is inert. No tests run on that inverse, which can restore the original bug. These commands acquire no exclusive control over the checkout. They leave working files, the index and refs alone.
+Review `candidate.json` for the required file manifest and `undo.json` for the two revision IDs, observation state, files to restore and files whose creation would be reversed. The inverse may propose removing an explicitly created file or restoring the original contents of a removed one. For the latter, check `recreate_deleted_files` for the original mode. A text patch alone cannot restore mode metadata. `undo.patch` is inert. No tests run on that inverse, which can restore the original bug. These commands acquire no exclusive control over the checkout. They leave working files, the index and refs alone.
 
 The final `COMPLETE` marker detects accidental changes when checked against the files. Hash each part in order with SHA-256, prefixing each part with its eight-byte little-endian length. Use these sequences.
 

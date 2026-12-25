@@ -239,18 +239,43 @@ impl Write for Length {
 
 /// Compiled on first use and dropped with a single authenticated client.
 /// The fixed shell never contains a user prompt or project bytes.
+/// The serialized frame is reusable only for the same tool inventory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolSet {
+    ReadOnly,
+    Edit,
+    EditAndDelete,
+}
+
+impl ToolSet {
+    pub fn new(read_only: bool, deletion: bool) -> Self {
+        match (read_only, deletion) {
+            (true, _) => Self::ReadOnly,
+            (_, false) => Self::Edit,
+            (_, true) => Self::EditAndDelete,
+        }
+    }
+}
+
+// The stand-alone codec comparison also exercises the original two schemas.
+impl From<bool> for ToolSet {
+    fn from(read_only: bool) -> Self {
+        Self::new(read_only, false)
+    }
+}
+
 #[derive(Default)]
 pub struct Codec(OnceCell<Frame>);
 
 struct Frame {
-    read_only: bool,
+    tools: ToolSet,
     slot: &'static str,
     before: Box<str>,
     after: Box<str>,
 }
 
 impl Frame {
-    fn compile(read_only: bool, slot: &'static str, mut template: Value) -> Option<Self> {
+    fn compile(tools: ToolSet, slot: &'static str, mut template: Value) -> Option<Self> {
         // This value is used only in the trusted, empty template. Exactly one
         // encoded occurrence is required before accepting a split.
         const MARKER: &str = "\0bolt.prompt.slot/1\0";
@@ -266,7 +291,7 @@ impl Frame {
             return None;
         }
         Some(Self {
-            read_only,
+            tools,
             slot,
             before: before.into(),
             after: after.into(),
@@ -277,18 +302,17 @@ impl Frame {
 impl Codec {
     pub fn render(
         &self,
-        read_only: bool,
+        tools: impl Into<ToolSet>,
         slot: &'static str,
         payload: &str,
         template: impl FnOnce() -> Value,
     ) -> Option<String> {
+        let tools = tools.into();
         if self.0.get().is_none() {
-            self.0
-                .set(Frame::compile(read_only, slot, template())?)
-                .ok()?;
+            self.0.set(Frame::compile(tools, slot, template())?).ok()?;
         }
         let frame = self.0.get()?;
-        if frame.slot != slot || frame.read_only != read_only {
+        if frame.slot != slot || frame.tools != tools {
             return None;
         }
         let end = BODY.checked_sub(frame.after.len())?;
@@ -509,6 +533,11 @@ mod tests {
         }
         assert_eq!(called, 1);
         assert!(codec.render(true, slot, "", || panic!()).is_none());
+        assert!(
+            codec
+                .render(ToolSet::EditAndDelete, slot, "", || panic!())
+                .is_none()
+        );
         assert!(
             codec
                 .render(false, "/nested/a/1", "", || panic!())

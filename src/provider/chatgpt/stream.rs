@@ -61,24 +61,24 @@ fn failure(code: Option<&str>, status: u16) -> Problem {
     }
 }
 
-fn template(model: &str, read_only: bool) -> Value {
+fn template(model: &str, tools: crate::provider::ToolSet) -> Value {
     json!({
         "model":model,"store":false,"stream":true,"instructions":provider::POLICY,
         "input":[{"role":"user","content":null}],
         "text":{"format":{"type":"json_schema","name":"bolt_decision","strict":true,
-                         "schema":provider::schema(read_only)}}
+                         "schema":provider::schema(tools)}}
     })
 }
 
 pub(super) fn body(
     content: &str,
     model: &str,
-    read_only: bool,
+    tools: crate::provider::ToolSet,
     codec: &provider::projection::Codec,
 ) -> Result<String> {
     let bytes = codec
-        .render(read_only, "/input/0/content", content, || {
-            template(model, read_only)
+        .render(tools, "/input/0/content", content, || {
+            template(model, tools)
         })
         .ok_or_else(|| Problem::exhausted("ChatGPT request exceeds its byte budget."))?;
     crate::source::safe_text(&bytes)?;

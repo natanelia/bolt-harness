@@ -153,7 +153,7 @@ pub struct Ready {
     pub body: String,
     pub digest: String,
 }
-fn template(read_only: bool) -> Value {
+fn template(tools: crate::provider::ToolSet) -> Value {
     json!({
         "messages":[{"role":"user","content":[{"text":null}]}],
         "inferenceConfig":{"maxTokens":MAX_OUTPUT},
@@ -161,7 +161,7 @@ fn template(read_only: bool) -> Value {
             "tools":[{"toolSpec":{
                 "name":"bolt_action",
                 "description":"Propose exactly one coding action for Bolt to validate.",
-                "inputSchema":{"json":super::schema(read_only)}
+                "inputSchema":{"json":super::schema(tools)}
             }}],
             "toolChoice":{"tool":{"name":"bolt_action"}}
         }
@@ -181,7 +181,11 @@ impl Client {
         })
     }
     #[inline(never)]
-    pub fn prepare(&self, context: super::projection::Prompt, read_only: bool) -> Result<Ready> {
+    pub fn prepare(
+        &self,
+        context: super::projection::Prompt,
+        tools: crate::provider::ToolSet,
+    ) -> Result<Ready> {
         let url = self.plan.url();
         #[cfg(test)]
         let url = {
@@ -194,10 +198,10 @@ impl Client {
         let body = self
             .codec
             .render(
-                read_only,
+                tools,
                 "/messages/0/content/0/text",
                 context.as_str(),
-                || template(read_only),
+                || template(tools),
             )
             .ok_or_else(|| Problem::exhausted("Bedrock request exceeds its byte budget."))?;
         drop(context);

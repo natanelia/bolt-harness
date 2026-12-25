@@ -52,6 +52,7 @@ impl Receipt {
         let mut changed = vec![];
         let mut protected = vec![];
         let mut creates = 0;
+        let mut deletions = 0;
         let mut lines = String::new();
         let mut held = String::new();
         for (path, entry) in &self.scope.entries {
@@ -76,8 +77,11 @@ impl Receipt {
                     "A protected input appears in the changed paths.",
                 ));
             }
-            let new = Manifest::new(path, old.mode, &candidate[path]);
-            let action = if old.present {
+            let new = entry.image(&candidate[path]);
+            let action = if !new.present {
+                deletions += 1;
+                "delete"
+            } else if old.present {
                 "edit"
             } else {
                 creates += 1;
@@ -87,14 +91,14 @@ impl Receipt {
                 .push(json!({"path":path,"action":action,"before":image(old),"after":image(&new)}));
             lines.push_str(&format!(
                 "\n              {action:<6}  {path}  {:04o}  {} → {} bytes",
-                new.mode, old.bytes, new.bytes
+                old.mode, old.bytes, new.bytes
             ));
         }
         if changed.is_empty() {
             return Err(damaged());
         }
         let summary = format!(
-            "{} changed · {creates} created · {} unchanged · {} omitted during selection{lines}{held}\n              Selected paths only · no mode changes · no host writes",
+            "{} changed · {creates} created · {deletions} deleted · {} unchanged · {} omitted during selection{lines}{held}\n              Selected paths only · no mode changes · no host writes",
             changed.len(),
             self.scope.entries.len() - changed.len(),
             self.scope.inventory.omitted
@@ -102,7 +106,7 @@ impl Receipt {
         let report = json!({
             "schema":"bolt.impact/1","base":self.scope.revision,"candidate":self.revision,
             "contract":self.frozen.as_ref().map(|f|&f.id),"patch_digest":hash_json("bolt.patch/1",&self.patch),
-            "changed":changed,"protected":protected,"created":creates,
+            "changed":changed,"protected":protected,"created":creates,"deleted":deletions,
             "unchanged":self.scope.entries.len()-changed.len(),"mode_changes":0,
             "selection_omissions":self.scope.inventory.omitted,
             "scope":"Selected inputs only. Protected roles use frozen tests and path hints.",

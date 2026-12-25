@@ -20,6 +20,9 @@ pub struct Approval {
     /// Allow a new private file at this exact absent path. Its parent must exist.
     #[arg(long = "create", value_name = "PATH")]
     create: Vec<String>,
+    /// Allow only private deletion at this exact existing source. No host writes.
+    #[arg(long = "delete", value_name = "PATH")]
+    delete: Vec<String>,
     /// Limit directory grants to matching basenames or project-relative paths. Repeat for a union.
     #[arg(long = "glob", value_name = "PATTERN")]
     pub(crate) globs: Vec<String>,
@@ -32,6 +35,7 @@ impl Approval {
             ("edit tree", &self.scopes),
             ("read tree", &self.contexts),
             ("create", &self.create),
+            ("delete", &self.delete),
         ]
         .into_iter()
         .flat_map(|(kind, paths)| paths.iter().map(move |p| (kind, p.as_str())))
@@ -54,7 +58,7 @@ impl Approval {
         } else {
             valid_path(path)?;
             safe_text(path)?;
-            if matches!(kind, "file" | "create") && protected(path) {
+            if matches!(kind, "file" | "create" | "delete") && protected(path) {
                 return Err(Problem::blocked(
                     "Tests and project controls require a read-only grant.",
                 ));
@@ -66,6 +70,7 @@ impl Approval {
             "context" => &self.contexts,
             "scope" => &self.scopes,
             "create" => &self.create,
+            "delete" => &self.delete,
             _ => return Err(Problem::blocked("Unknown grant.")),
         };
         if same.iter().any(|v| v == path) {
@@ -97,6 +102,7 @@ impl Approval {
             .iter()
             .chain(&self.files)
             .chain(&self.create)
+            .chain(&self.delete)
             .any(|p| p == path)
         {
             return Err(Problem::blocked(
@@ -114,6 +120,7 @@ impl Approval {
             "context" => &mut self.contexts,
             "scope" => &mut self.scopes,
             "create" => &mut self.create,
+            "delete" => &mut self.delete,
             _ => unreachable!(),
         };
         paths.push(path.to_owned());
@@ -124,6 +131,7 @@ impl Approval {
             .files
             .iter()
             .chain(self.create.iter())
+            .chain(&self.delete)
             .any(|p| p.eq_ignore_ascii_case(path))
         {
             return Err(Problem::blocked(
@@ -135,11 +143,18 @@ impl Approval {
         }
         Ok(())
     }
+    pub fn allows_deletion(&self) -> bool {
+        !self.delete.is_empty()
+    }
     pub fn readonly(&self) -> bool {
-        self.files.is_empty() && self.scopes.is_empty() && self.create.is_empty()
+        self.files.is_empty()
+            && self.scopes.is_empty()
+            && self.create.is_empty()
+            && self.delete.is_empty()
     }
     pub fn restrict(&mut self) {
         self.read.append(&mut self.files);
+        self.read.append(&mut self.delete);
         self.contexts.append(&mut self.scopes);
         self.create.clear();
     }
@@ -400,9 +415,14 @@ impl Inventory {
         let id = hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted));
         Ok((walk, id))
     }
-    /// Subtract only newly created paths from the same directory inventory.
-    /// All unrelated paths and observed directory identities remain bound.
-    pub(super) fn postimage(&self, dir: &Dir, created: &BTreeSet<&str>) -> bool {
+    /// Reconstruct the original inventory from only the approved file
+    /// operations. Bind all unrelated paths and directory identities.
+    pub(super) fn postimage(
+        &self,
+        dir: &Dir,
+        created: &BTreeSet<&str>,
+        deleted: &BTreeSet<&str>,
+    ) -> bool {
         let Ok((mut walk, _)) = self.walk(dir, None) else {
             return false;
         };
@@ -421,6 +441,20 @@ impl Inventory {
                 return false;
             }
         }
+        for path in deleted {
+            let parent = path.rsplit_once('/').map_or(".", |p| p.0);
+            if !walk.dirs.contains_key(parent) {
+                continue;
+            }
+            if code(path) && self.globs.includes(path) {
+                // Deletion is never granted on a read-only tree or a protected path.
+                if walk.paths.insert((*path).to_owned(), true).is_some() {
+                    return false;
+                }
+            } else {
+                walk.omitted += 1;
+            }
+        }
         hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted)) == self.membership
     }
     pub(super) fn current(&self, dir: &Dir, approved: Option<&Original>) -> bool {
@@ -432,13 +466,14 @@ impl Inventory {
 pub(super) struct Selected {
     pub paths: BTreeMap<String, bool>,
     pub new_files: BTreeSet<String>,
+    pub deletions: BTreeSet<String>,
     pub inventory: Inventory,
 }
 
 impl Approval {
     pub(super) fn select(&self, dir: &Dir) -> Result<Selected> {
         if self.scopes.len() + self.contexts.len() > 16
-            || self.files.len() + self.read.len() + self.create.len() > PATH_CAP
+            || self.files.len() + self.read.len() + self.create.len() + self.delete.len() > PATH_CAP
         {
             return Err(Problem::exhausted(
                 "Select up to 16 disjoint directories and 64 total files.",
@@ -470,6 +505,7 @@ impl Approval {
             .map(|p| (p, true, false))
             .chain(self.read.iter().map(|p| (p, false, false)))
             .chain(self.create.iter().map(|p| (p, true, true)))
+            .chain(self.delete.iter().map(|p| (p, true, false)))
         {
             valid_path(p)?;
             safe_text(p)?;
@@ -503,6 +539,20 @@ impl Approval {
                 .and_modify(|allow| *allow &= writable)
                 .or_insert(writable);
         }
+        for path in &self.delete {
+            if paths.get(path) != Some(&true)
+                || self.contexts.iter().any(|root| {
+                    root == "."
+                        || path
+                            .strip_prefix(root)
+                            .is_some_and(|rest| rest.starts_with('/'))
+                })
+            {
+                return Err(Problem::blocked(
+                    "A read-only tree cannot authorize deletion.",
+                ));
+            }
+        }
         if paths.is_empty() {
             return Err(Problem::blocked(
                 "No source files selected. Use --scope, --file, --context or --read.",
@@ -514,14 +564,23 @@ impl Approval {
         Ok(Selected {
             paths,
             new_files,
+            deletions: self.delete.iter().cloned().collect(),
             inventory,
         })
     }
 }
 
-/// Before proposing removal of a newly created file, recover the parent
-/// identity that made the original absence meaningful and reject aliases.
-pub(super) fn observe_creation(dir: &Dir, path: &str, expected: &str) -> Result<FileView> {
+/// Bind either side of a create/delete operation to the exact parent.
+pub(super) fn slot(dir: &Dir, path: &str) -> Result<String> {
+    valid_path(path)?;
+    let folder = path.rsplit_once('/').map_or(".", |v| v.0);
+    let parent = select_dir(dir, folder)?;
+    let parent_id = identity(&parent.dir_metadata().map_err(|_| stale_source())?);
+    Ok(hash_json("bolt.absent/1", &(&parent_id, path)))
+}
+
+/// Observe a single exact name, rejecting aliases and a substituted parent.
+pub(super) fn observe_slot(dir: &Dir, path: &str, expected: &str) -> Result<FileView> {
     valid_path(path)?;
     let (folder, leaf) = path.rsplit_once('/').unwrap_or((".", path));
     let parent = select_dir(dir, folder)?;
@@ -530,7 +589,14 @@ pub(super) fn observe_creation(dir: &Dir, path: &str, expected: &str) -> Result<
         return Err(stale_source());
     }
     match parent.symlink_metadata(leaf) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return absent(dir, path),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let view = absent(dir, path)?;
+            return if view.id == expected {
+                Ok(view)
+            } else {
+                Err(stale_source())
+            };
+        }
         Ok(meta) if ordinary(&meta) => (),
         _ => return Err(stale_source()),
     }
@@ -597,9 +663,7 @@ pub(super) fn absent(dir: &Dir, path: &str) -> Result<FileView> {
             .map_err(|e| Problem::io("Cannot identify the new file's parent", e))?,
     );
     let id = hash_json("bolt.absent/1", &(&parent_id, path));
-    let mut manifest = Manifest::new(path, 0o644, "");
-    manifest.revision = digest("bolt.absence/1", &[path.as_bytes()]);
-    manifest.present = false;
+    let manifest = Manifest::absent(path);
     Ok(FileView {
         manifest,
         id,

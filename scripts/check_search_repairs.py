@@ -35,11 +35,37 @@ class Fixture(Service):
         require(multi["additionalProperties"] is False and sorted(multi["required"]) == ["op","ranges"]
                 and part["additionalProperties"] is False and sorted(part["required"]) == ["end","path","start"],
                 "Incomplete range schema")
+        change, = [s for s in shapes if "edits" in s["properties"]]
+        edits = change["properties"]["edits"]["items"]["anyOf"]
+        deletion = [s for s in edits if "delete" in s["properties"]]
+        require(len(deletion) == int(self.mode == "remove"), "Deletion leaked into a different grant")
+        if deletion:
+            require(sorted(deletion[0]["required"]) == ["delete","span"]
+                    and deletion[0]["properties"]["delete"]["enum"] == [True]
+                    and not deletion[0]["additionalProperties"], "Inconsistent removal operands")
         return super().response(request)
 
     def decision(self, context):
         require(context["mode"] == "fix" and len(context["files"]) == 2, "Unexpected access")
         rows = [item["result"] for item in context["recent"]]
+        if self.mode == "remove":
+            file, = [row for row in context["files"] if row["path"] == "names.ts"]
+            require("removal" in context and not file["editable"], "Removal grants are distinct")
+            if context["base"] == "r0":
+                require(file["deletable"] and not file["deleted"], "Missing explicit grant")
+                if not rows:
+                    return dict(op="inspect", path="names.ts", query="", start=1, end=0)
+                view, = rows
+                require(view["deletable"] and not view["editable"] and not view["more"]
+                        and view["text"] == LABEL+"export const saved = 42;\r\n", "Incomplete deletion view")
+                return dict(op="change",base="r0",edits=[dict(span=view["span"],delete=True)])
+            require(file["deleted"] and not file["deletable"] and file["bytes"] == 0
+                    and context["base"] == "r1" and len(rows)==1, "Stale file listing")
+            tombstone, = rows[0]["fresh"]
+            require(tombstone["deleted"] and tombstone["text"] == "" and not tombstone["deletable"]
+                    and tombstone["span"] != "s1", "Old content still available")
+            return dict(op="finish", refs=[tombstone["span"]], answer="The private revision omits names.ts.")
+        require("removal" not in context, "A regular edit was given removal instructions")
         if context["base"] == "r1":
             if self.mode == "range_explain":
                 retained = rows.pop(0)
@@ -153,7 +179,23 @@ def exercise(root, server, unit):
         trials[mode] = dict(requests=count, body_bytes=sizes, total_bytes=sum(sizes),
                             checks=receipt["usage"]["checks"], passed=receipt["after"]["passed"])
         print(mode, count, "requests,", sum(sizes), "request body bytes", flush=True)
-    return dict(schema="bolt.repair-search/1", unit=sha(unit), driver=sha(Path(__file__)),
+    contract = root/"retire.json"
+    contract.write_text(json.dumps(dict(kind="text",cases=[
+        dict(name="remove file",path="names.ts",measure="presence",before=1,after=0),
+        dict(name="preserve",path=NEIGHBOR,literal="approved",before=1,after=1)])))
+    events = run("remove", ["fix","Retire names and keep approved code","--delete","names.ts",
+                 "--read",NEIGHBOR,"--contract",str(contract),"--json","--explain-change","--model",MODEL],
+                 [RESPONSES]*3)
+    removed=events[-1]["receipt"]
+    require(removed["status"]=="verified" and removed["usage"]["edits"]==1
+            and removed["usage"]["checks"]==2 and removed["after"]["passed"]==2
+            and removed["references"][0]["absent"] and not removed["host_changes"]
+            and not removed["unresolved_effects"], "No current verified removal")
+    extra=dict(requests=3, body_bytes=server.sizes, checks=2, absence_cited=True, host_changes=False)
+    require(run("review",["--json","review",removed["task"]],[])[-1]["receipt"]==removed,
+            "Replayed removal changed")
+    print("Private removal with an absence citation passed",flush=True)
+    return dict(schema="bolt.repair-search/1", unit=sha(unit), driver=sha(Path(__file__)), removal=extra,
                 peer=sha(Path(__file__).resolve().parents[1]/"tests/fixtures/chatgpt_server.py"),
                 external_network=False,live_account=False, scripted=True,
                 same_revision_and_grade=True,reviewed_offline=True, trials=trials)

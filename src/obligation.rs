@@ -5,7 +5,6 @@ use crate::{
     contract::{Contract, Grade},
     edit::Workspace,
     problem::{Status, digest, hash_json},
-    source::Manifest,
     store::Receipt,
 };
 use serde::{Deserialize, Serialize};
@@ -40,7 +39,7 @@ fn identity(workspace: &Workspace, path: &str) -> String {
     if Arc::ptr_eq(f, &workspace.original[path]) {
         manifest.revision.clone()
     } else {
-        Manifest::new(path, manifest.mode, f).revision
+        workspace.scope.entries[path].image(f).revision
     }
 }
 

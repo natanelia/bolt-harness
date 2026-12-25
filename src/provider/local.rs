@@ -164,16 +164,16 @@ impl Client {
     pub fn prepare(
         &self,
         context: super::projection::Prompt,
-        read_only: bool,
+        tools: crate::provider::ToolSet,
         clock: &Clock,
     ) -> Result<Ready> {
         self.plan.admit(clock, false)?;
         self.guard()?;
         let request = self
             .codec
-            .render(read_only, "/prompt", context.as_str(), || {
+            .render(tools, "/prompt", context.as_str(), || {
                 json!({"model":self.plan.model,"prompt":null,
-            "response_schema":super::schema(read_only),"max_tokens":4096})
+            "response_schema":super::schema(tools),"max_tokens":4096})
             })
             .ok_or_else(|| Problem::exhausted("Local request exceeds its byte allowance."))?;
         drop(context);

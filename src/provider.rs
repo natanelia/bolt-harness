@@ -13,6 +13,7 @@ use crate::{
     source,
     store::Usage,
 };
+pub use projection::ToolSet;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -193,15 +194,16 @@ fn object(fields: Value) -> Value {
     let required: Vec<_> = fields.as_object().unwrap().keys().cloned().collect();
     json!({"type":"object","additionalProperties":false,"properties":fields,"required":required})
 }
-pub fn schema(read_only: bool) -> Value {
-    action_schema(read_only, false)
+pub fn schema(tools: ToolSet) -> Value {
+    action_schema(tools, false)
 }
 
-pub fn session_schema(read_only: bool) -> Value {
-    action_schema(read_only, true)
+pub fn session_schema(tools: ToolSet) -> Value {
+    action_schema(tools, true)
 }
 
-fn action_schema(read_only: bool, session: bool) -> Value {
+fn action_schema(tools: ToolSet, session: bool) -> Value {
+    let read_only = tools == ToolSet::ReadOnly;
     let text = json!({"type":"string"});
     let number = json!({"type":"integer"});
     let op = |name: &str| json!({"type":"string","enum":[name]});
@@ -276,8 +278,12 @@ fn action_schema(read_only: bool, session: bool) -> Value {
             "include_line":{"type":"boolean"}})));
     }
     if !read_only {
-        let edit = json!({"anyOf":[object(json!({"span":text,"old":text,"new":text})),
+        let mut edit = json!({"anyOf":[object(json!({"span":text,"old":text,"new":text})),
             object(json!({"span":text,"replace":{"type":"string","description":"Replace the whole exact inspected span, including its final newline if present."}}))]});
+        if tools == ToolSet::EditAndDelete {
+            edit["anyOf"].as_array_mut().unwrap().push(object(json!({"span":text,
+                "delete":{"type":"boolean","enum":[true],"description":"Private removal only. Use a complete span marked deletable. Never combine this with another edit on that path."}})));
+        }
         actions.push(object(
             json!({"op":op("change"),"base":text,"edits":{"type":"array","items":edit}}),
         ));
@@ -694,7 +700,7 @@ impl Codex {
     pub fn open(
         binary: PathBuf,
         model: Option<String>,
-        read_only: bool,
+        tools: ToolSet,
         clock: &Clock,
         root: Option<&Path>,
     ) -> Result<Self> {
@@ -710,7 +716,7 @@ impl Codex {
         let (directory, version) = stage(&binary, root, clock)?;
         legacy::probe(&binary, directory.path(), clock)?.require_chatgpt()?;
         let location = directory.path().join("action.schema.json");
-        fs::write(&location, serde_json::to_vec(&schema(read_only)).unwrap())
+        fs::write(&location, serde_json::to_vec(&schema(tools)).unwrap())
             .map_err(|e| Problem::io("Cannot stage Codex schema", e))?;
         Ok(Self {
             binary,

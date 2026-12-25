@@ -752,7 +752,7 @@ impl Receipt {
                 && self.explain_change
                 && (self.answer.is_empty()
                     || !edit::cites_change(&self.refs, base, &files)
-                    || !edit::valid_refs(&self.refs, &self.revision, &files))
+                    || !edit::valid_refs(&self.scope, &self.refs, &self.revision, &files))
             {
                 return Err(damaged());
             }
@@ -794,7 +794,7 @@ impl Receipt {
         if self.status == Status::Answered
             && (self.intent != "ask"
                 || self.refs.is_empty()
-                || !edit::valid_refs(&self.refs, &self.revision, base)
+                || !edit::valid_refs(&self.scope, &self.refs, &self.revision, base)
                 || self.answer.is_empty()
                 || !self.patch.is_empty())
         {

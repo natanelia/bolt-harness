@@ -1,7 +1,7 @@
 //! Inert exports only. Reconstruct both directions from the private receipt.
 //! A successful round trip is never permission to change the host.
 use super::*;
-use crate::{policy::Right, problem::digest, source::Manifest};
+use crate::{policy::Right, problem::digest};
 
 #[derive(Clone, Copy)]
 pub enum Package {
@@ -210,6 +210,7 @@ impl Inverse {
         let mut manifests = Vec::with_capacity(files.len());
         let mut restores = vec![];
         let mut removes = vec![];
+        let mut recreate = vec![];
         for (path, entry) in &scope.entries {
             let previous = &entry.manifest;
             if original[path] == files[path] {
@@ -221,10 +222,14 @@ impl Inverse {
             } else {
                 removes.push(path);
             }
-            manifests.push(Manifest::new(path, previous.mode, &files[path]));
+            let next = entry.image(&files[path]);
+            if !next.present {
+                recreate.push(previous);
+            }
+            manifests.push(next);
         }
         let postimage = serde_json::to_vec_pretty(&manifests).unwrap();
-        let record = serde_json::to_vec_pretty(&json!({
+        let mut record = json!({
             "schema":"bolt.inverse/1", "task":r.task,
             "requires":r.revision, "restores":scope.revision, "matches_checkout":installed,
             "forward_patch":hash_json("bolt.patch/1",&r.patch),
@@ -232,7 +237,11 @@ impl Inverse {
             "restore_files":restores, "remove_created_files":removes,
             "host_changes":false, "verified":false, "checks_run":0,
             "scope":"Private round trip only. Recheck every preimage and obtain exclusive access before any host change."
-        })).unwrap();
+        });
+        if !recreate.is_empty() {
+            record["recreate_deleted_files"] = json!(recreate);
+        }
+        let record = serde_json::to_vec_pretty(&record).unwrap();
         Ok(Self {
             postimage,
             patch,
