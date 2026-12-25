@@ -135,6 +135,8 @@ python3 scripts/check_chat.py ./bh --samples 100 --out editor.json
 python3 scripts/check_streams.py ./bh --mib 500 --samples 100 --out stream.json
 ```
 
+Use `python3 scripts/check_churn.py soak.jsonl --binary ./bh` to verify the executable digest, source generator, interval, sample count, peak, final changes and timing summary without launching any processes. Add `--progress` to read a still-growing paced run. A complete prefix without the final summary reports `complete: false` and exit 5. This checks internal consistency of the capture. The final post-loop sample is represented by aggregate deltas. The reader cannot establish independent provenance or reconstruct counters between prompts.
+
 ### Linux history ranking
 
 The Linux reader examines fixed-size lowercase task IDs with a bounded directory buffer. It requests file type and mtime relative to the open state directory with no symlink following. Worker queues hold at most 64 names and a top page each. Incomplete or unsupported statx data returns to the portable path with a fresh directory cursor. Ranking never decides whether a receipt is valid. Bolt still replays each displayed journal, including a damaged or pending one. In-place changes to any journal can affect rank even when the directory timestamp stays the same.
