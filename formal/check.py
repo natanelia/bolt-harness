@@ -28,11 +28,25 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "ScanBinding": (369, 194, 5), "SharedPool": (3612, 1092, 10),
             "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9),
             "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6),
-            "PathChange": (568, 294, 5)}
+            "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "EarlyReject": {
+        "unknown_host": ('allowed == structure \\in {"fail"',r'allowed == structure \in {"missing","fail"',"Inputs"),
+        "reject_pass": ('shortcut == structure = "fail"',r'shortcut == structure \in {"pass","fail"}',"Sufficient"),
+        "omit_prior": ('prefix \\in {"new","rejected"}',r'prefix \in {"new","rejected","full"}',"NoPriorLoss"),
+        "start_anyway": ('ELSE IF shortcut THEN "replay"','ELSE IF shortcut THEN "guest"',"Avoided"),
+        "startup": ('complete == result \\in {"pass","fail"}',r'complete == result \in {"pass","fail","startup"}',"Inventory"),
+        "injected": ('complete == result \\in {"pass","fail"}',r'complete == result \in {"pass","fail","injected"}',"Inventory"),
+        "truncated": ('complete == result \\in {"pass","fail"}',r'complete == result \in {"pass","fail","truncated"}',"Inventory"),
+        "stale": (r'known == same /\ consistent','known == consistent',"ReplayBound"),
+        "ignore_prior": (r'known == same /\ consistent','known == same',"ReplayBound"),
+        "ignore_calls": (r'pass == a.host = "pass" /\ a.calls = "pass"','pass == a.host = "pass"',"Complete"),
+        "baseline_verdict": (r'known /\ negative /\ a.stage = "change"',r'known /\ negative',"Failure"),
+        "silent_failure": (r'negative == a.host = "fail" \/ a.calls = "fail"','negative == a.calls = "fail"',"CannotExport"),
+    },
     "PathChange": {
         "overlap": ('permitted == kind \\in {"create"', 'permitted == kind \\in {"overlap","create"', "Authorized"),
         "managed": ('permitted == kind \\in {"create"', 'permitted == kind \\in {"policy","create"', "Authorized"),
@@ -349,6 +363,15 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "EarlyReject": {
+        "Mismatch": r'a.short /\ a.recorded /\ a.stage = "base" /\ ~a.launched',
+        "Rejected": r'a.short /\ a.failed /\ ~a.launched /\ a.prior = "new"',
+        "Repeated": r'a.short /\ a.failed /\ a.prior = "rejected"',
+        "HonorInventory": r'a.host = "fail" /\ a.launched /\ a.prior = "full" /\ a.failed',
+        "Pass": r'a.accepted /\ a.prior = "full"',
+        "BadBehavior": r'a.host = "pass" /\ a.failed /\ a.calls = "fail"',
+        "Stale": r'a.short /\ a.pc = "done" /\ ~a.current /\ ~a.recorded',
+    },
     "PathChange": {
         "SealedCreation": r'p.export /\ p.origin = "create" /\ p.restored = "absent"',
         "SealedRemoval": r'p.export /\ p.origin = "delete" /\ p.restored = "bytes"',

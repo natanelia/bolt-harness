@@ -1,0 +1,186 @@
+{
+  "tla-ts": {
+    "models": {
+      "EarlyReject": {
+        "config": "242997f0f731e69dba121f08953bd0e858546881d7a7ca0fdf4314f33c9aa46f",
+        "counterexamples": {
+          "baseline_verdict": {
+            "steps": 3,
+            "violated": "Failure"
+          },
+          "ignore_calls": {
+            "steps": 4,
+            "violated": "Complete"
+          },
+          "ignore_prior": {
+            "steps": 3,
+            "violated": "ReplayBound"
+          },
+          "injected": {
+            "steps": 4,
+            "violated": "Inventory"
+          },
+          "omit_prior": {
+            "steps": 2,
+            "violated": "NoPriorLoss"
+          },
+          "reject_pass": {
+            "steps": 2,
+            "violated": "Sufficient"
+          },
+          "silent_failure": {
+            "steps": 3,
+            "violated": "CannotExport"
+          },
+          "stale": {
+            "steps": 3,
+            "violated": "ReplayBound"
+          },
+          "start_anyway": {
+            "steps": 3,
+            "violated": "Avoided"
+          },
+          "startup": {
+            "steps": 4,
+            "violated": "Inventory"
+          },
+          "truncated": {
+            "steps": 4,
+            "violated": "Inventory"
+          },
+          "unknown_host": {
+            "steps": 3,
+            "violated": "Inputs"
+          }
+        },
+        "depth": 4,
+        "generated": 393,
+        "model": "e5cf049bcd24e473161575999b65819f445c3583d95b2d9cc30cc3562e3dd992",
+        "states": 217,
+        "witnesses": {
+          "BadBehavior": {
+            "steps": 4,
+            "violated": "UnreachableBadBehavior"
+          },
+          "HonorInventory": {
+            "steps": 4,
+            "violated": "UnreachableHonorInventory"
+          },
+          "Mismatch": {
+            "steps": 3,
+            "violated": "UnreachableMismatch"
+          },
+          "Pass": {
+            "steps": 4,
+            "violated": "UnreachablePass"
+          },
+          "Rejected": {
+            "steps": 3,
+            "violated": "UnreachableRejected"
+          },
+          "Repeated": {
+            "steps": 3,
+            "violated": "UnreachableRepeated"
+          },
+          "Stale": {
+            "steps": 3,
+            "violated": "UnreachableStale"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "EarlyReject": {
+        "config": "242997f0f731e69dba121f08953bd0e858546881d7a7ca0fdf4314f33c9aa46f",
+        "counterexamples": {
+          "baseline_verdict": {
+            "steps": 3,
+            "violated": "Failure"
+          },
+          "ignore_calls": {
+            "steps": 4,
+            "violated": "Complete"
+          },
+          "ignore_prior": {
+            "steps": 3,
+            "violated": "ReplayBound"
+          },
+          "injected": {
+            "steps": 4,
+            "violated": "Inventory"
+          },
+          "omit_prior": {
+            "steps": 2,
+            "violated": "NoPriorLoss"
+          },
+          "reject_pass": {
+            "steps": 2,
+            "violated": "Sufficient"
+          },
+          "silent_failure": {
+            "steps": 3,
+            "violated": "CannotExport"
+          },
+          "stale": {
+            "steps": 3,
+            "violated": "ReplayBound"
+          },
+          "start_anyway": {
+            "steps": 3,
+            "violated": "Avoided"
+          },
+          "startup": {
+            "steps": 4,
+            "violated": "Inventory"
+          },
+          "truncated": {
+            "steps": 4,
+            "violated": "Inventory"
+          },
+          "unknown_host": {
+            "steps": 3,
+            "violated": "Inputs"
+          }
+        },
+        "depth": 4,
+        "generated": 393,
+        "model": "e5cf049bcd24e473161575999b65819f445c3583d95b2d9cc30cc3562e3dd992",
+        "states": 217,
+        "witnesses": {
+          "BadBehavior": {
+            "steps": 4,
+            "violated": "UnreachableBadBehavior"
+          },
+          "HonorInventory": {
+            "steps": 4,
+            "violated": "UnreachableHonorInventory"
+          },
+          "Mismatch": {
+            "steps": 3,
+            "violated": "UnreachableMismatch"
+          },
+          "Pass": {
+            "steps": 4,
+            "violated": "UnreachablePass"
+          },
+          "Rejected": {
+            "steps": 3,
+            "violated": "UnreachableRejected"
+          },
+          "Repeated": {
+            "steps": 3,
+            "violated": "UnreachableRepeated"
+          },
+          "Stale": {
+            "steps": 3,
+            "violated": "UnreachableStale"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
