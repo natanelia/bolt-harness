@@ -52,3 +52,22 @@ The [driver](../../../scripts/bench_suites.py) takes a trusted revision with top
 python3 -EsB scripts/bench_suites.py --audit evidence/development/build/layout.jsonl
 python3 -EsB scripts/bench_suites.py --revision 09a452d --edits 3 --out new-layout.jsonl
 ```
+
+## Does a different Rust backend help?
+
+The [nightly series](nightly.jsonl) uses the same one-line test probe as the stable experiment, with a separate empty target per backend. Both arms used the same nightly (`rustc 1.103.0-nightly 33686a574`, LLVM 23.1.8). The requested backend applies only to the local test target. Cargo's verbose compiler command had to contain the expected `-Z codegen-backend` for `bh` on every build that recompiled it. Both kept incremental compilation on and debug symbols off. The trial used the same Linux machine and revision `09a452d` as the stable run.
+
+| Backend for the Bolt test | Empty target | Median of 5 edits | Range | Total of 5 edits | Initial test binary |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cranelift | 149.01 s | 9.41 s | 8.84–11.16 s | 48.50 s | 32.35 MiB |
+| LLVM | 156.10 s | 9.56 s | 8.06–12.79 s | 49.38 s | 26.97 MiB |
+
+Cranelift won two of five individual rounds. The small aggregate difference and overlapping ranges do not justify adding a nightly prerequisite. Initial times include all 104 nonlocal artifacts, built with the normal toolchain backend. The single empty-target samples have a fixed order. The stable run used a different compiler version and host load. None of these timings compare production runtime, application size or code quality.
+
+The first command audits this result offline. The second collects fresh data if the pinned nightly, its `rustc-codegen-cranelift-preview` component and the locked dependencies are already installed. Normal Bolt builds do not require these tools.
+
+```sh
+python3 -EsB scripts/bench_build.py --audit evidence/development/build/nightly.jsonl
+RUSTUP_TOOLCHAIN=nightly-2026-12-25 python3 -EsB scripts/bench_build.py \
+  --revision 09a452d --arms cranelift llvm --jobs 4 --edits 5 --out new-nightly.jsonl
+```

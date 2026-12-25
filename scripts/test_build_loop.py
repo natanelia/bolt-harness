@@ -48,6 +48,16 @@ class EditBuild(unittest.TestCase):
         with self.assertRaises(ValueError):
             lab.confirm_backend(live, "cranelift", "unchanged")
 
+    def test_alternate_codegen_must_select_the_backend_for_every_edit(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            header, rows = lab.audit(AREA/"nightly.jsonl")
+        self.assertEqual(header["arms"], ["cranelift", "llvm"])
+        self.assertEqual(header["action"], "test")
+        self.assertEqual(len(rows), 14)
+        for row in rows:
+            self.assertEqual(row.get("backend"), None if row["fresh"] else row["arm"])
+            self.assertTrue(row["overflow"])
+
     def test_stock_and_session_have_identical_edits(self):
         with contextlib.redirect_stdout(io.StringIO()):
             h, rows = lab.audit(AREA/"stable.jsonl")
