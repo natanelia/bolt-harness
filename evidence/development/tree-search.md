@@ -40,3 +40,19 @@ Bolt finished first against the one-thread Codex command on 100 and 96 of the pa
 Use the reproduction environment above, with the version of `scripts/bench_tree.py` that added `--filtered`. Invoke it twice with `--filtered --width 512 --cycles 100` and `--files 1024` or `--files 8192`. Server initialization took 425 and 613 ms respectively and is excluded. The unfiltered table above used another build and fixture. These trials measure the specified command paths on generated projects and provide no end-to-end comparison of agents.
 
 [Four terminal sessions](filtered-tty-release.json) with the same Bolt executable checked equivalent startup and interactive selections, including expiry of a previous result and page cursor. Repeat with `python3 scripts/check_path_filters.py /absolute/path/bh --out terminal.json`.
+
+## Reusing the directory buffer
+
+On Linux, tracing showed that a directory of 64 ordinary files could take four listing calls and three different buffer sizes per pass. Build `48a1fea` reuses one 16 KiB buffer and opens the listing relative to the directory already in hand. It copies only selected names and checks metadata when the filesystem cannot identify a type. The file-open and post-read checks, the second traversal, ordering and scope digest remain in place. The portable reader is the control for entry classification on Linux and remains the implementation elsewhere.
+
+Each row below compares `189173b` with `48a1fea` using the same Linux x86-64 checkpoint release profile. The script ran one warm-up and 100 pairs per row in randomized order. Both commands ran to completion each time. The driver checked both against the expected answers and required one matching revision throughout. These are separate runs from the Codex measurements. The C++23 helper times a fresh process and uses Linux `wait4` counters, including the child's peak RSS. That measure includes mapped code and excludes other processes.
+
+| Tree and raw samples | Wall p50 / p95 ms, prior → revised | CPU p50 ms, prior → revised | Peak RSS p50 KiB, prior → revised | Revised finished first |
+| --- | ---: | ---: | ---: | ---: |
+| [8,192 files, 256 selected](listing-large.jsonl) | 49.53 / 65.95 → 36.48 / 54.26 | 48.28 → 35.07 | 3,512 → 3,576 | 87 / 100 |
+| [1,024 files, 32 selected](listing-small.jsonl) | 11.86 / 20.13 → 9.78 / 16.44 | 9.77 → 8.54 | 3,512 → 3,576 | 69 / 100 |
+| [1,024 files, all selected](listing-all.jsonl) | 42.08 / 55.06 → 40.98 / 51.48 | 40.84 → 39.74 | 3,520 → 3,584 | 65 / 100 |
+
+For the larger filtered tree the median paired wall-time ratio was 0.728. Median minor faults fell from 544 to 303. The RSS medians rose by 64 KiB on all three conditions. The buffer itself accounts for at most 16 KiB of requested capacity. Mapping, allocator and image layout contributions have not been separated. Keeping this Linux change favors the filtered workload, with a small measured memory cost. These local observations do not meet the multi-project promotion gate in the PRD.
+
+`python3 scripts/bench_tree.py NEW --control PRIOR --files 8192 --width 512 --filtered --counters --cycles 100 --out fresh.jsonl` reproduces the first row with the two named binaries. Repeat at 1,024 files with and without `--filtered` for the others.
