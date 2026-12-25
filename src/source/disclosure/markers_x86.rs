@@ -8,20 +8,20 @@ use std::arch::x86_64::*;
 // Group numbers fit in a byte mask. The choice of fragment affects work
 // only. A const check below requires coverage of every configured literal.
 const PIECES: &[(&[u8; 4], usize)] = &[
-    (b"-beg", 0),
-    (b"arer", 0),
-    (b"oriz", 1),
-    (b"_pat", 1),
-    (b"ghp_", 2),
-    (b"oxb-", 2),
-    (b"sk-p", 3),
-    (b"sk-a", 3),
+    (b"---b", 0),
+    (b"xoxb", 0),
+    (b"i-ke", 1),
+    (b"i_ke", 1),
+    (b"b_pa", 2),
+    (b"riza", 2),
+    (b"ghp_", 3),
+    (b"-coo", 4),
     (b"sswo", 4),
-    (b"_sec", 5),
-    (b"_tok", 6),
-    (b"pi_k", 6),
-    (b"pi-k", 6),
-    (b"kie:", 7),
+    (b"sk-p", 5),
+    (b"sk-a", 5),
+    (b"eare", 6),
+    (b"ecre", 6),
+    (b"_tok", 7),
 ];
 
 struct Filter {
@@ -143,6 +143,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ordinary_type_annotations_skip_exact_confirmation() {
+        // An older grouping made "mber" a candidate on every annotation.
+        for window in b"export const total = (x: number) => x + 12.5;".windows(4) {
+            let mut groups = u8::MAX;
+            for (pos, byte) in window.iter().enumerate() {
+                groups &= FILTER.masks[pos][usize::from(*byte & 15)];
+            }
+            assert_eq!(groups, 0, "{window:?}");
+        }
+    }
+
+    #[test]
     fn every_mixed_case_literal_survives_each_lane_and_final_window() {
         for &literal in MARKERS {
             let mixed: Vec<_> = literal
@@ -175,7 +187,7 @@ mod tests {
 
     #[test]
     fn repetitive_false_matches_keep_the_full_remaining_scope() {
-        for repeated in [b"_tok", b"sswo", b"-beg", b"_sec", b"pi_k"] {
+        for repeated in [b"_tok", b"sswo", b"---b", b"ecre", b"i_ke"] {
             let mut data = repeated.repeat(128);
             assert!(!super::super::marker(&data));
             for &word in MARKERS {
