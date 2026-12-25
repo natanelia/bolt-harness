@@ -1,13 +1,13 @@
 //! Bounded UTF-8 prompt editor. Only the visible draft is redrawn.
 //! Normal command output stays in the terminal's native scrollback.
+mod frame;
 use super::terminal;
+use frame::Frame;
 use std::{
-    fmt::Write as _,
     io::{self, Write},
     sync::atomic::{AtomicBool, Ordering},
 };
 use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 const CAP: usize = 4096;
 const PASTE_END: &[u8] = b"\x1b[201~";
@@ -188,63 +188,6 @@ impl Editor {
         None
     }
 
-    fn render(&self, label: &str, size: (usize, usize), old: &mut Frame) -> String {
-        let mut out = old.erase();
-        let prefix = format!("{label} › ");
-        let columns = size.0.saturating_sub(prefix.width() + 1).clamp(1, CAP);
-        let visible = size.1.saturating_sub(3).clamp(1, 6);
-        let mut lines = Vec::new();
-        let mut start = 0;
-        let mut width = 0;
-        let mut caret = (0, 0);
-        for (i, g) in self.draft.grapheme_indices(true) {
-            if width > 0 && width + g.width() > columns {
-                lines.push(&self.draft[start..i]);
-                start = i;
-                width = 0;
-            }
-            if i == self.cursor {
-                caret = (lines.len(), width);
-            }
-            if g == "\n" {
-                lines.push(&self.draft[start..i]);
-                start = i + 1;
-                width = 0;
-            } else {
-                width += g.width();
-            }
-        }
-        if self.cursor == self.draft.len() {
-            caret = (lines.len(), width);
-        }
-        lines.push(&self.draft[start..]);
-        let top = (caret.0 + 1).saturating_sub(visible);
-        let end = lines.len().min(top + visible);
-        for (row, line) in lines[top..end].iter().enumerate() {
-            if row > 0 {
-                out.push_str("\r\n");
-            }
-            if row == 0 {
-                out.push_str(&prefix);
-            } else {
-                out.push_str(&" ".repeat(prefix.width() - 2));
-                out.push_str("│ ");
-            }
-            out.push_str(line);
-        }
-        if self.overflow {
-            out.push_str("\r\n4 KiB limit · Ctrl+U to clear");
-        }
-        old.caret = caret.0 - top;
-        old.rows = end - top + usize::from(self.overflow);
-        let up = old.rows - 1 - old.caret;
-        if up != 0 {
-            let _ = write!(out, "\x1b[{up}A");
-        }
-        let _ = write!(out, "\r\x1b[{}C", prefix.width() + caret.1);
-        out
-    }
-
     pub fn prompt(&mut self, label: &str, plain: bool, cancel: &AtomicBool) -> io::Result<Input> {
         let mut stdout = io::stdout().lock();
         let raw = if plain {
@@ -287,6 +230,14 @@ impl Editor {
             if n == 0 {
                 break Input::Exit;
             }
+            if raw.is_some() {
+                size = terminal::size();
+                if !dirty && self.append_ascii(&buf[..n], size, &mut frame) {
+                    stdout.write_all(&buf[..n])?;
+                    stdout.flush()?;
+                    continue;
+                }
+            }
             for &b in &buf[..n] {
                 if raw.is_none() {
                     if b == b'\n' {
@@ -308,7 +259,6 @@ impl Editor {
                 dirty = true;
             }
             if raw.is_some() && dirty && self.paste.is_none() {
-                size = terminal::size();
                 write!(stdout, "{}", self.render(label, size, &mut frame))?;
                 stdout.flush()?;
                 dirty = false;
@@ -327,26 +277,6 @@ impl Editor {
         Ok(outcome)
     }
 }
-#[derive(Default)]
-struct Frame {
-    rows: usize,
-    caret: usize,
-}
-impl Frame {
-    fn erase(&self) -> String {
-        let mut s = String::new();
-        if self.rows == 0 {
-            return s;
-        }
-        s.push('\r');
-        if self.caret > 0 {
-            let _ = write!(s, "\x1b[{}A", self.caret);
-        }
-        s.push_str("\x1b[J");
-        s
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

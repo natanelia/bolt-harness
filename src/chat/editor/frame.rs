@@ -1,0 +1,301 @@
+//! Only the visible rows of the draft are retained. No alternate screen,
+//! scrollback rewrite or project lookup is needed for editor updates.
+use super::{CAP, Editor};
+use std::fmt::Write as _;
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
+const ROWS: usize = 6;
+
+#[derive(Default)]
+pub(super) struct Frame {
+    lines: [String; ROWS],
+    rows: usize,
+    caret: usize,
+    column: usize,
+    size: (usize, usize),
+    overflow: bool,
+}
+
+impl Frame {
+    pub(super) fn erase(&self) -> String {
+        let mut s = String::new();
+        if self.rows != 0 {
+            s.push('\r');
+            if self.caret > 0 {
+                let _ = write!(s, "\x1b[{}A", self.caret);
+            }
+            s.push_str("\x1b[J");
+        }
+        s
+    }
+
+    fn position(&mut self, row: usize, column: usize, out: &mut String) {
+        if row != self.caret {
+            let code = if row < self.caret { 'A' } else { 'B' };
+            let _ = write!(out, "\x1b[{}{code}", row.abs_diff(self.caret));
+            self.caret = row;
+        }
+        if column != self.column {
+            out.push('\r');
+            if column > 0 {
+                let _ = write!(out, "\x1b[{column}C");
+            }
+            self.column = column;
+        }
+    }
+
+    fn draw(
+        &mut self,
+        size: (usize, usize),
+        prefix: &str,
+        lines: &[&str],
+        caret: (usize, usize),
+        overflow: bool,
+    ) -> String {
+        let indent = prefix.width();
+        let full = self.size != size || self.rows != lines.len() || self.overflow || overflow;
+        let mut out = if full { self.erase() } else { String::new() };
+        for (row, &line) in lines.iter().enumerate() {
+            if !full && self.lines[row] == line {
+                continue;
+            }
+            if full {
+                if row > 0 {
+                    out.push_str("\r\n");
+                }
+            } else {
+                // A non-ASCII edit can change the width of an earlier
+                // grapheme. Repaint this row from its own prefix.
+                self.position(row, 0, &mut out);
+            }
+            if row == 0 {
+                out.push_str(prefix);
+            } else {
+                for _ in 2..indent {
+                    out.push(' ');
+                }
+                out.push_str("│ ");
+            }
+            out.push_str(line);
+            if !full {
+                out.push_str("\x1b[K");
+            }
+            self.lines[row].clear();
+            self.lines[row].push_str(line);
+            self.caret = row;
+            self.column = if line.is_ascii() {
+                indent + line.len()
+            } else {
+                usize::MAX
+            };
+        }
+        if overflow {
+            out.push_str("\r\n4 KiB limit · Ctrl+U to clear");
+            self.caret += 1;
+        }
+        self.size = size;
+        self.overflow = overflow;
+        self.rows = lines.len() + usize::from(overflow);
+        // After a complete redraw explicitly anchor the cursor. An SSH
+        // terminal may calculate cell width differently for emoji.
+        if full {
+            self.column = usize::MAX;
+        }
+        self.position(caret.0, indent + caret.1, &mut out);
+        out
+    }
+}
+
+impl Editor {
+    /// The common typing path does no layout or output allocation. Never
+    /// echo a partial escape, pasted byte, terminal control or split UTF-8.
+    pub(super) fn append_ascii(
+        &mut self,
+        input: &[u8],
+        size: (usize, usize),
+        frame: &mut Frame,
+    ) -> bool {
+        if frame.rows == 0
+            || frame.size != size
+            || frame.overflow
+            || self.overflow
+            || self.cursor != self.draft.len()
+            || frame.caret + 1 != frame.rows
+            || self.cursor + input.len() > CAP
+            || frame.column + input.len() >= size.0
+            || self.paste.is_some()
+            || !self.escape.is_empty()
+            || !self.utf8.is_empty()
+            || self.draft.as_bytes().last().is_some_and(|b| !b.is_ascii())
+            || !input.iter().all(|b| (32..=126).contains(b))
+        {
+            return false;
+        }
+        let text = std::str::from_utf8(input).expect("only printable ASCII");
+        self.draft.push_str(text);
+        self.cursor += text.len();
+        frame.lines[frame.caret].push_str(text);
+        frame.column += text.len();
+        true
+    }
+
+    pub(super) fn render(&self, label: &str, size: (usize, usize), old: &mut Frame) -> String {
+        let prefix = format!("{label} › ");
+        let columns = size.0.saturating_sub(prefix.width() + 1).clamp(1, CAP);
+        let visible = size.1.saturating_sub(3).clamp(1, ROWS);
+        let mut lines = Vec::with_capacity(visible);
+        let mut start = 0;
+        let mut width = 0;
+        let mut caret = None;
+        for (i, g) in self.draft.grapheme_indices(true) {
+            let cells = g.width();
+            if width > 0 && width + cells > columns {
+                lines.push(&self.draft[start..i]);
+                if lines.len() == visible {
+                    if caret.is_some() {
+                        break;
+                    }
+                    lines.remove(0);
+                }
+                start = i;
+                width = 0;
+            }
+            if (i..i + g.len()).contains(&self.cursor) {
+                caret = Some((lines.len(), width));
+            }
+            if g == "\n" {
+                lines.push(&self.draft[start..i]);
+                if lines.len() == visible {
+                    if caret.is_some() {
+                        break;
+                    }
+                    lines.remove(0);
+                }
+                start = i + 1;
+                width = 0;
+            } else {
+                width += cells;
+            }
+        }
+        if lines.len() < visible {
+            if self.cursor == self.draft.len() {
+                caret = Some((lines.len(), width));
+            }
+            lines.push(&self.draft[start..]);
+        }
+        old.draw(
+            size,
+            &prefix,
+            &lines,
+            caret.unwrap_or_default(),
+            self.overflow,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn send(editor: &mut Editor, frame: &mut Frame, bytes: &[u8], size: (usize, usize)) -> String {
+        if editor.append_ascii(bytes, size, frame) {
+            return std::str::from_utf8(bytes).unwrap().to_owned();
+        }
+        for &b in bytes {
+            assert!(editor.key(b).is_none());
+        }
+        if editor.paste.is_some() {
+            String::new()
+        } else {
+            editor.render("ask", size, frame)
+        }
+    }
+
+    #[test]
+    fn append_and_move_do_only_the_requested_terminal_work() {
+        let mut editor = Editor::default();
+        let mut frame = Frame::default();
+        let size = (40, 10);
+        assert_eq!(editor.render("ask", size, &mut frame), "ask › \r\x1b[6C");
+        assert_eq!(send(&mut editor, &mut frame, b"abc", size), "abc");
+        assert_eq!(send(&mut editor, &mut frame, b"d", size), "d");
+        assert_eq!(send(&mut editor, &mut frame, b"\x1b[D", size), "\r\x1b[9C");
+        let inserted = send(&mut editor, &mut frame, b"X", size);
+        assert!(inserted.contains("abcXd") && !inserted.contains("\x1b[J"));
+        let changed = send(&mut editor, &mut frame, b"\x05\nanother", size);
+        assert!(changed.contains("another"));
+        let clipped = send(&mut editor, &mut frame, b"\x7f", size);
+        assert!(clipped.contains("anothe\x1b[K") && !clipped.contains("abcXd"));
+        assert_eq!(send(&mut editor, &mut frame, b"r", size), "r");
+        let resized = send(&mut editor, &mut frame, b"x", (24, 8));
+        assert!(resized.contains("abcXd") && resized.contains("anotherx"));
+        assert_eq!(editor.draft, "abcXd\nanotherx");
+    }
+
+    #[test]
+    fn controls_incomplete_input_and_full_width_do_not_take_the_append_path() {
+        let mut editor = Editor::default();
+        let mut frame = Frame::default();
+        let size = (11, 6);
+        editor.render("ask", size, &mut frame);
+        assert_eq!(send(&mut editor, &mut frame, b"abcd", size), "abcd");
+        assert!(!editor.append_ascii(b"e", size, &mut frame));
+        assert!(send(&mut editor, &mut frame, b"e", size).contains("│ e"));
+        assert_eq!(send(&mut editor, &mut frame, b"\x1b[2", size), "");
+        assert!(!editor.append_ascii(b"00~", size, &mut frame));
+        assert_eq!(send(&mut editor, &mut frame, b"00~", size), "");
+        assert!(!editor.append_ascii(b"!", size, &mut frame));
+        send(&mut editor, &mut frame, b"!\x1b[201~", size);
+        assert_eq!(editor.draft, "abcde!");
+        send(&mut editor, &mut frame, b"\xc3", size);
+        assert!(!editor.append_ascii(b"?", size, &mut frame));
+        send(&mut editor, &mut frame, b"\xa9", size);
+        assert_eq!(editor.draft, "abcde!é");
+        for b in [b"\r".as_slice(), b"\x1b", b"\x03", b"\t", b"\n", b"\x7f"] {
+            assert!(!editor.append_ascii(b, size, &mut frame));
+        }
+    }
+
+    #[test]
+    fn visible_window_agrees_with_full_layout_at_each_grapheme() {
+        let mut editor = Editor {
+            draft: "\nfee = 42\nA界e\u{301} xyz\t\n\n123456789\n\nq\n"
+                .repeat(3)
+                .replace('\t', " "),
+            ..Default::default()
+        };
+        let mut frame = Frame::default();
+        for width in 9..=23 {
+            let mut full = vec![String::new()];
+            let mut positions = vec![];
+            let mut col = 0;
+            for (i, g) in editor.draft.grapheme_indices(true) {
+                if col > 0 && col + g.width() > width - 7 {
+                    full.push(String::new());
+                    col = 0;
+                }
+                positions.push((i, full.len() - 1, col + 6));
+                if g == "\n" {
+                    full.push(String::new());
+                    col = 0;
+                } else {
+                    full.last_mut().unwrap().push_str(g);
+                    col += g.width();
+                }
+            }
+            positions.push((editor.draft.len(), full.len() - 1, col + 6));
+            for height in 4..=10 {
+                let visible = ROWS.min(height - 3);
+                for &(pos, row, column) in &positions {
+                    editor.cursor = pos;
+                    editor.render("ask", (width, height), &mut frame);
+                    let first = (row + 1).saturating_sub(visible);
+                    let end = full.len().min(first + visible);
+                    assert_eq!(&frame.lines[..frame.rows], &full[first..end]);
+                    assert_eq!((frame.caret, frame.column), (row - first, column));
+                }
+            }
+        }
+    }
+}
