@@ -32,6 +32,7 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
             "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10),
             "ReviewNote": (352, 190, 7),
+            "LocalStop": (114, 86, 12),
             "RetryOrder": (187, 103, 5),
             "SearchPick": (197, 105, 4),
             "PickGroup": (327, 179, 5),
@@ -40,6 +41,25 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "LocalStop": {
+        "underfunded": ('ok == grant = "ready"',r'ok == grant \in {"ready","noMemory"}',"Permitted"),
+        "changed": ('ok == grant = "ready"',r'ok == grant \in {"ready","mismatch"}',"Permitted"),
+        "denied": ('ok == grant = "ready"',r'ok == grant \in {"ready","denied"}',"Permitted"),
+        "unbound": ('IF ok THEN "first" ELSE "none"','"none"',"Bound"),
+        "multiple": ('!.started = IF ok THEN @ + 1','!.started = IF ok THEN @ + 2',"Single"),
+        "before": ('IF ok THEN "native" ELSE "reset"','IF ok THEN "native" ELSE "before"',"Stopped"),
+        "running": ('IF ok THEN next ELSE "reset"','IF ok THEN next ELSE "before"',"Stopped"),
+        "short": ('next == IF p.started = 3','next == IF p.started = 2',"Complete"),
+        "duplicate": ('complete == shape','complete == shape = "duplicate" \\/ shape',"Complete"),
+        "truncated": ('complete == shape','complete == shape = "truncated" \\/ shape',"Complete"),
+        "cancelled": ('complete == shape','complete == shape = "cancelled" \\/ shape',"Complete"),
+        "oversize": ('complete == shape','complete == shape = "oversize" \\/ shape',"Complete"),
+        "revoked": ('valid == p.message = "one"',r'valid == p.message \in {"one","revoked"}',"Authorized"),
+        "invalid": ('valid == p.message = "one"',r'valid == p.message \in {"one","badAction"}',"Authorized"),
+        "late": ('!.dispatch = valid','!.dispatch = p.message = "one"',"Authorized"),
+        "release": ('!.callback = "none"','!.callback = p.callback',"Cleared"),
+        "reuse": ('!.callback = "fresh"','!.callback = "first"',"Fresh"),
+    },
     "RetryOrder": {
         "stale": ('[] OTHER -> 0', '[] OTHER -> 3', "Ordered"),
         "disabled": ('prior = "three"', r'prior \in {"three","disabled"}', "Ordered"),
@@ -530,6 +550,17 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "LocalStop": {
+        "Denied": r'p.pc = "done" /\ p.grant = "noMemory" /\ ~p.sent',
+        "Before": r'p.pc = "done" /\ p.closed = "closed" /\ p.started = 0',
+        "Extra": r'p.pc = "done" /\ p.closed = "extra" /\ p.completed = 1',
+        "Prompt": r'p.pc = "done" /\ p.closed = "interrupt" /\ p.completed = 1',
+        "Token": r'p.pc = "done" /\ p.closed = "interrupt" /\ p.completed = 3',
+        "Malformed": r'p.pc = "done" /\ p.message = "duplicate" /\ ~p.proposed',
+        "Late": r'p.pc = "done" /\ p.message = "one" /\ p.proposed /\ ~p.dispatch',
+        "Revoked": r'p.pc = "done" /\ p.message = "revoked" /\ p.finished /\ ~p.dispatch',
+        "Fresh": r'p.pc = "done" /\ p.dispatch /\ p.callback = "fresh"',
+    },
     "RetryOrder": {
         "Repeat": r't.seen = <<3>> /\ t.hint = 3',
         "MovedFailure": r't.seen = <<3,1>> /\ t.result = "rejected" /\ t.hint = 0',

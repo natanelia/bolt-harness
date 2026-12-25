@@ -1,0 +1,242 @@
+{
+  "tla-ts": {
+    "models": {
+      "LocalStop": {
+        "config": "e725404a63cb22ca3f789064d4ee908cb11fed87458636903ce5e1b8c10a342c",
+        "counterexamples": {
+          "before": {
+            "steps": 3,
+            "violated": "Stopped"
+          },
+          "cancelled": {
+            "steps": 9,
+            "violated": "Complete"
+          },
+          "changed": {
+            "steps": 2,
+            "violated": "Permitted"
+          },
+          "denied": {
+            "steps": 2,
+            "violated": "Permitted"
+          },
+          "duplicate": {
+            "steps": 9,
+            "violated": "Complete"
+          },
+          "invalid": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "late": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "multiple": {
+            "steps": 3,
+            "violated": "Single"
+          },
+          "oversize": {
+            "steps": 9,
+            "violated": "Complete"
+          },
+          "release": {
+            "steps": 4,
+            "violated": "Cleared"
+          },
+          "reuse": {
+            "steps": 4,
+            "violated": "Fresh"
+          },
+          "revoked": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "running": {
+            "steps": 4,
+            "violated": "Stopped"
+          },
+          "short": {
+            "steps": 7,
+            "violated": "Complete"
+          },
+          "truncated": {
+            "steps": 9,
+            "violated": "Complete"
+          },
+          "unbound": {
+            "steps": 2,
+            "violated": "Bound"
+          },
+          "underfunded": {
+            "steps": 2,
+            "violated": "Permitted"
+          }
+        },
+        "depth": 12,
+        "generated": 114,
+        "model": "96003e64e0900815fc5d543e92af10933991d573aa6e62d2492ba3f9d9a231fb",
+        "states": 86,
+        "witnesses": {
+          "Before": {
+            "steps": 5,
+            "violated": "UnreachableBefore"
+          },
+          "Denied": {
+            "steps": 4,
+            "violated": "UnreachableDenied"
+          },
+          "Extra": {
+            "steps": 7,
+            "violated": "UnreachableExtra"
+          },
+          "Fresh": {
+            "steps": 12,
+            "violated": "UnreachableFresh"
+          },
+          "Late": {
+            "steps": 12,
+            "violated": "UnreachableLate"
+          },
+          "Malformed": {
+            "steps": 11,
+            "violated": "UnreachableMalformed"
+          },
+          "Prompt": {
+            "steps": 6,
+            "violated": "UnreachablePrompt"
+          },
+          "Revoked": {
+            "steps": 12,
+            "violated": "UnreachableRevoked"
+          },
+          "Token": {
+            "steps": 10,
+            "violated": "UnreachableToken"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "LocalStop": {
+        "config": "e725404a63cb22ca3f789064d4ee908cb11fed87458636903ce5e1b8c10a342c",
+        "counterexamples": {
+          "before": {
+            "steps": 3,
+            "violated": "Stopped"
+          },
+          "cancelled": {
+            "steps": 9,
+            "violated": "Complete"
+          },
+          "changed": {
+            "steps": 2,
+            "violated": "Permitted"
+          },
+          "denied": {
+            "steps": 2,
+            "violated": "Permitted"
+          },
+          "duplicate": {
+            "steps": 9,
+            "violated": "Complete"
+          },
+          "invalid": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "late": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "multiple": {
+            "steps": 3,
+            "violated": "Single"
+          },
+          "oversize": {
+            "steps": 9,
+            "violated": "Complete"
+          },
+          "release": {
+            "steps": 4,
+            "violated": "Cleared"
+          },
+          "reuse": {
+            "steps": 4,
+            "violated": "Fresh"
+          },
+          "revoked": {
+            "steps": 10,
+            "violated": "Authorized"
+          },
+          "running": {
+            "steps": 4,
+            "violated": "Stopped"
+          },
+          "short": {
+            "steps": 7,
+            "violated": "Complete"
+          },
+          "truncated": {
+            "steps": 9,
+            "violated": "Complete"
+          },
+          "unbound": {
+            "steps": 2,
+            "violated": "Bound"
+          },
+          "underfunded": {
+            "steps": 2,
+            "violated": "Permitted"
+          }
+        },
+        "depth": 12,
+        "generated": 114,
+        "model": "96003e64e0900815fc5d543e92af10933991d573aa6e62d2492ba3f9d9a231fb",
+        "states": 86,
+        "witnesses": {
+          "Before": {
+            "steps": 5,
+            "violated": "UnreachableBefore"
+          },
+          "Denied": {
+            "steps": 4,
+            "violated": "UnreachableDenied"
+          },
+          "Extra": {
+            "steps": 7,
+            "violated": "UnreachableExtra"
+          },
+          "Fresh": {
+            "steps": 12,
+            "violated": "UnreachableFresh"
+          },
+          "Late": {
+            "steps": 12,
+            "violated": "UnreachableLate"
+          },
+          "Malformed": {
+            "steps": 11,
+            "violated": "UnreachableMalformed"
+          },
+          "Prompt": {
+            "steps": 6,
+            "violated": "UnreachablePrompt"
+          },
+          "Revoked": {
+            "steps": 12,
+            "violated": "UnreachableRevoked"
+          },
+          "Token": {
+            "steps": 10,
+            "violated": "UnreachableToken"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
