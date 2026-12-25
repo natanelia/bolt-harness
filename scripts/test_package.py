@@ -46,6 +46,9 @@ class ReleaseRecords(unittest.TestCase):
             "Grouped search and exact private repair passed",
             "Independent recheck of retained revision passed",
             "Guarded export and inverse readback passed",
+            "Preselected searches and identical private patch passed",
+            "Filtered name listing and ordered line ranges passed",
+            "Private deletion and independent patch replay passed",
             "BOLT-PORTABLE-PASS",
         ]
 

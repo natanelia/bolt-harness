@@ -73,6 +73,60 @@ grep -q '"decisions":1' focus.jsonl
 grep -q '"checks":2' focus.jsonl
 cmp checkout/src/view.ts original
 echo 'Focused first decision and two checks passed'
+# One submitted edit from preselected search hits, identical to the
+# ordinary inspect/change pair. Test the actual single-line private span.
+bh --state state --json fix 'Correct label' --max-decisions 1 --provider session --base checkout --scope src --contract cases.json --focus-query Grey --focus-query 'saved = 42' < direct > selected.jsonl || { tail -c 650 selected.jsonl; exit 1; }
+check_result verified selected.jsonl
+grep -q '"decisions":1' selected.jsonl
+grep -q '"checks":2' selected.jsonl
+grep -q '"span":"s1"' selected.jsonl
+grep -q '"span":"s2"' selected.jsonl
+for label in focus selected; do
+  sed -n 's/.*"patch_digest":"\([a-f0-9]*\)".*/\1/p' "$label.jsonl" > "$label.sha"
+done
+test -s selected.sha
+cmp focus.sha selected.sha
+echo 'Preselected searches and identical private patch passed'
+# Only the TypeScript filename may be returned, and no file content.
+mkdir -p names/src
+cp original names/src/view.ts
+printf '%s\n' 'do not display' > names/src/ignored.py
+bh --json files --base names --context src --glob '*.ts' --limit 256 > names.jsonl
+check_result answered names.jsonl
+grep -Fq '"paths":["src/view.ts"]' names.jsonl
+grep -q '"source_bytes":0' names.jsonl
+grep -q '"contents_checked":false' names.jsonl
+if grep -Eq 'ignored[.]py|do not display|Grey' names.jsonl; then exit 1; fi
+bh --json read src/view.ts --lines 2,1 --base names > spans.jsonl
+check_result answered spans.jsonl
+grep -q '"start":2.*saved = 42.*"start":1.*Grey' spans.jsonl
+echo 'Filtered name listing and ordered line ranges passed'
+# Exercise the deletion-only grant and independently replay the exported diff.
+printf '%s\n' '// retired' > names/src/retired.ts
+cp names/src/retired.ts retained
+cat > removal.json <<'CASES'
+{"kind":"text","cases":[
+ {"name":"retire","path":"src/retired.ts","measure":"presence","before":1,"after":0},
+ {"name":"preserve","path":"src/view.ts","literal":"saved = 42","before":1,"after":1}
+]}
+CASES
+cat > remove_private <<'ACTIONS'
+{"op":"change","base":"r0","edits":[{"span":"s1","delete":true}]}
+ACTIONS
+bh --state state --json fix 'Retire the duplicate' --max-decisions 1 --provider session --base names --read src/view.ts --delete src/retired.ts --contract removal.json --focus src/retired.ts < remove_private > removed.jsonl || { tail -c 650 removed.jsonl; exit 1; }
+check_result verified removed.jsonl
+grep -q '"deletable":true' removed.jsonl
+removed=$(sed -n '1s/.*"task":"\([a-f0-9]*\)".*/\1/p' removed.jsonl)
+test "${#removed}" -eq 32
+bh --state state --json export "$removed" --out removed-bundle --with-undo > removed-export.jsonl
+check_result answered removed-export.jsonl
+test -s removed-bundle/undo.patch
+bh --state state --json check --base names --read src/view.ts --delete src/retired.ts --contract removal.json --patch removed-bundle/change.patch > checked-removal.jsonl
+check_result verified checked-removal.jsonl
+grep -q '"decisions":0' checked-removal.jsonl
+cmp retained names/src/retired.ts
+cmp original names/src/view.ts
+echo 'Private deletion and independent patch replay passed'
 mkdir pages
 i=0
 while [ "$i" -lt 1024 ]; do

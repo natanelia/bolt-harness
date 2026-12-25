@@ -296,7 +296,10 @@ def check_smoke(source, version, checkpoint, label, binary_sha):
         require(lines[:3] == expected, "Smoke profile, executable or driver mismatch for " + label)
         mandatory.extend(["Grouped search and exact private repair passed",
                           "Independent recheck of retained revision passed",
-                          "Guarded export and inverse readback passed"])
+                          "Guarded export and inverse readback passed",
+                          "Preselected searches and identical private patch passed",
+                          "Filtered name listing and ordered line ranges passed",
+                          "Private deletion and independent patch replay passed"])
     else:
         require(binary_sha in lines or "Executable SHA-256  " + binary_sha in lines,
                 "Wrong portable smoke test executable for " + label)
