@@ -18,7 +18,7 @@ bh ask "Where is delivery calculated?" --base examples/checkout --context shop
 1. Run `bh login` in your own interactive terminal. If you already have a usable grant, Bolt shows it. Otherwise, continue with ChatGPT in your browser and choose the intended account and workspace. Your ChatGPT password stays in the browser.
 2. Review the request to use your ChatGPT plan. Eligible model decisions can use your subscription or credits. Review limits at [ChatGPT usage](https://chatgpt.com/settings/usage). If the plan permission was declined, `bh login --enable-plan` opens the consent screen again on your request.
 3. Check local state with `bh login status --json`, or query the account's visible model catalog using `bh models`. No inference happens in either command. On an agent task, `--model ID` selects the exact model. The default is `gpt-6.2-sol` from the [direct inference example](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). If the account lacks access, choose a listed model explicitly. Bolt has no automatic upgrade or alternate billing route.
-4. Use `--focus PATH` on a selected source file to supply its first excerpt in the first decision. For read-only questions, the model can request up to four independent literal searches together and cite unique matches immediately.
+4. Use `--focus PATH` on a selected source file to supply its first excerpt in the first decision. For investigations and repairs, the model can search for up to four independent literals together. A unique short line can supply an [exact citation or edit handle](FILE_TOOLS.md#edit-from-an-exact-search-result).
 
 For a private repair with the [Linux guest](RUNNER.md), try the included project.
 

@@ -557,8 +557,27 @@ fn literal_citations_are_scoped_and_optional() {
     let mut mixed = locate("src/view.ts", "Grey");
     mixed["end"] = json!(1);
     repo.run(ASK, &[mixed]).expect("blocked", 2);
-    repo.run(FIX, &[locate("src/view.ts", "Grey")])
-        .expect("blocked", 2);
+    let patch = repo.run(
+        FIX,
+        &[
+            locate("src/view.ts", "Grey"),
+            change("r0", "s1", "Grey", "Gray"),
+        ],
+    );
+    patch.expect("verified", 0);
+    assert_eq!(observation(&patch)["citation"]["editable"], true);
+    assert_eq!(patch.receipt()["usage"]["decisions"], 2);
+    assert_eq!(patch.receipt()["after"]["passed"], 3);
+    let ambiguous = repo.run(
+        FIX,
+        &[
+            locate("", "Grey"),
+            inspect("src/view.ts"),
+            change("r0", "s1", "Grey", "Gray"),
+        ],
+    );
+    ambiguous.expect("verified", 0);
+    assert!(observation(&ambiguous).get("citation").is_none());
     assert_eq!(repo.source(), SRC);
 }
 
@@ -957,8 +976,15 @@ fn grouped_literals_do_not_grant_new_access_or_progress_from_reordering() {
         assert!(!r.text.contains("password="));
     }
     let group = literals(&["Grey", "saved"]);
-    repo.run(FIX, std::slice::from_ref(&group))
-        .expect("blocked", 2);
+    let patch = repo.run(FIX, &[group.clone(), change("r0", "s1", "Grey", "Gray")]);
+    patch.expect("verified", 0);
+    let hits = &observation(&patch)["results"];
+    assert_eq!(hits[0]["citation"]["span"], "s1");
+    assert_eq!(hits[1]["citation"]["span"], "s2");
+    assert_eq!(patch.receipt()["obligations"]["stale"], 4);
+    assert_eq!(patch.receipt()["usage"]["decisions"], 2);
+    assert_eq!(patch.receipt()["usage"]["checks"], 2);
+    assert_eq!(repo.source(), SRC);
     let repeat = repo.run(
         ASK,
         &[
@@ -996,4 +1022,79 @@ fn grouped_literals_recheck_unread_neighbors_even_on_a_negative_result() {
     let result = c.read();
     assert_eq!(result["status"], "stale");
     assert_eq!(c.close(), 5);
+}
+
+#[test]
+fn search_spans_preserve_bytes_authority_and_scope_dependencies_in_repairs() {
+    let repo = Repo::new();
+    repo.write("src/view.ts",format!("// duplicate: ababa\r\n// {}\r\nexport const label = \"Grey\"; // λ\r\nexport const saved = 42;", "Ω".repeat(516)));
+    repo.write("src/rule.ts", "// Graph reference only\r\n");
+    let args = [
+        "run",
+        "Use Gray",
+        "--provider",
+        "session",
+        "--file",
+        "src/view.ts",
+        "--read",
+        "src/rule.ts",
+        "--contract",
+        "cases.json",
+    ];
+    let group = literals(&["aba", "ΩΩ", "λ", "Graph"]);
+    let denied = repo.run(
+        &args,
+        &[group.clone(), change("r0", "s2", "Graph", "Schema")],
+    );
+    denied.expect("blocked", 2);
+    let hits = &observation(&denied)["results"];
+    assert_eq!(hits[0]["matches"], 1);
+    assert!(hits[0].get("citation").is_none());
+    assert!(hits[1].get("citation").is_none());
+    assert_eq!(
+        hits[2]["citation"]["text"],
+        "export const label = \"Grey\"; // λ\r\n"
+    );
+    assert_eq!(hits[2]["citation"]["span"], "s1");
+    assert_eq!(hits[2]["citation"]["start"], 3);
+    assert_eq!(hits[3]["citation"]["span"], "s2");
+    assert_eq!(hits[3]["citation"]["editable"], false);
+    let repair = repo.run(&args, &[group, change("r0", "s1", "Grey", "Gray")]);
+    repair.expect("verified", 0);
+    assert_eq!(repair.receipt()["obligations"]["stale"], 5);
+    assert_eq!(repair.receipt()["obligations"]["current"], 1);
+    repo.run(&["review", repair.task()], &[])
+        .expect("verified", 0);
+    assert!(repo.source().contains("Grey"));
+}
+
+#[test]
+fn a_multi_match_or_stale_group_cannot_authorize_a_repair() {
+    let repo = Repo::new();
+    repo.write("src/other.ts", "// other\n");
+    let mut c = repo.duplex(FIX);
+    c.wait_for("decision_required");
+    c.send(literals(&["Grey", "absent"]));
+    let result = c.wait_for("observation");
+    assert_eq!(result["result"]["results"][0]["citation"]["span"], "s1");
+    c.wait_for("decision_required");
+    repo.write("src/other.ts", "// Grey\n");
+    c.send(change("r0", "s1", "Grey", "Gray"));
+    let end = c.wait_for("terminal");
+    assert_eq!(end["status"], "stale");
+    assert_eq!(end["receipt"]["usage"]["edits"], 0);
+    assert_eq!(c.close(), 5);
+    let run = repo.run(
+        FIX,
+        &[
+            literals(&["Grey", "absent"]),
+            inspect("src/view.ts"),
+            change("r0", "s1", "Grey", "Gray"),
+        ],
+    );
+    run.expect("verified", 0);
+    let hit = &observation(&run)["results"][0];
+    assert_eq!(hit["matches"], 2);
+    assert!(hit.get("citation").is_none());
+    assert_eq!(repo.source(), SRC);
 }

@@ -1487,10 +1487,9 @@ impl Agent<'_> {
                 json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
                 "baseline":self.r.grade(true).ok(),"candidate":self.r.grade(false).ok()}),
             ),
-            "tools" if self.r.provider == "chatgpt" => {
-                Ok(provider::direct_schema(self.r.intent == "ask"))
+            "tools" if self.r.provider == "session" && self.ui.json => {
+                Ok(provider::session_schema(self.r.intent == "ask"))
             }
-            "tools" if self.attached_read() => Ok(provider::session_schema(true)),
             "tools" => Ok(provider::schema(self.r.intent == "ask")),
             _ => Err(Problem::partial(
                 "Discover one of workspace, tools or checks.",
@@ -1856,38 +1855,46 @@ impl Agent<'_> {
         let readonly = self.r.intent == "ask";
         let op = action.name();
         match action {
-            Action::Inspect(Inspection::Handle { handle }) => self.timed(op, |s,m| {
-                match s.workspace.recall(&handle)? {
+            Action::Inspect(Inspection::Handle { handle }) => {
+                self.timed(op, |s, m| match s.workspace.recall(&handle)? {
                     Recalled::Window(value) => {
                         m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
                         Ok(Some(Observation::Data(value)))
                     }
                     Recalled::File(file) => {
                         if !s.attached_read() {
-                            return Err(Problem::blocked("Whole-file reads require an attached JSON ask."));
+                            return Err(Problem::blocked(
+                                "Whole-file reads require an attached JSON ask.",
+                            ));
                         }
                         s.ui.read_budget()(&file.text)?;
                         let bytes = file.text.len();
                         m.bytes_out = bytes as u64;
-                        Ok(Some(Observation::Files(ReadGroup { files:vec![file], bytes, fresh:false })))
+                        Ok(Some(Observation::Files(ReadGroup {
+                            files: vec![file],
+                            bytes,
+                            fresh: false,
+                        })))
                     }
-                }
-            }),
+                })
+            }
             Action::Inspect(Inspection::Files { files }) => self.timed(op, |s, m| {
                 if !s.attached_read() {
-                    return Err(Problem::blocked("Whole-file reads require an attached JSON ask."));
+                    return Err(Problem::blocked(
+                        "Whole-file reads require an attached JSON ask.",
+                    ));
                 }
                 let group = s.workspace.read_group(files, s.ui.read_budget())?;
                 for file in &group.files {
-                    s.r.remember(Lookup::whole(&s.workspace,&file.path));
+                    s.r.remember(Lookup::whole(&s.workspace, &file.path));
                 }
                 m.bytes_out = group.bytes as u64;
                 Ok(Some(Observation::Files(group)))
             }),
-            Action::Inspect(Inspection::Literals { queries, include_line }) => self.timed(op, |s, m| {
-                if !(s.attached_read() || readonly && s.r.provider == "chatgpt") {
-                    return Err(Problem::blocked("Grouped searches require a direct ChatGPT or attached JSON ask."));
-                }
+            Action::Inspect(Inspection::Literals {
+                queries,
+                include_line,
+            }) => self.timed(op, |s, m| {
                 // One validated snapshot and one request. Keep the proven
                 // single-literal semantics, including overlap and hit limits.
                 let mut fresh = false;
@@ -1895,6 +1902,9 @@ impl Agent<'_> {
                 for query in queries {
                     s.clock.guard()?;
                     let mut found = s.workspace.search("", &query, include_line)?;
+                    if s.r.provider != "session" {
+                        provider::projection::bound_search(&mut found);
+                    }
                     fresh |= s.note_search("", &query, &found);
                     found["query"] = Value::String(query);
                     results.push(found);
@@ -1912,17 +1922,18 @@ impl Agent<'_> {
                 include_line,
             }) => self.timed(op, |s, m| {
                 let attached = s.attached_read();
-                let value = if readonly && s.r.provider == "chatgpt" && !query.is_empty() {
-                    s.workspace.search(&path, &query, true)?
-                } else if include_line {
-                    if !attached || query.is_empty() || start != 0 || end != 0 {
-                        return Err(Problem::blocked(
-                            "include_line needs an attached ask, a literal query and start = end = 0.",
-                        ));
-                    }
+                if include_line && (query.is_empty() || start != 0 || end != 0) {
+                    return Err(Problem::blocked(
+                        "include_line needs a literal query and start = end = 0.",
+                    ));
+                }
+                // Strict provider schemas use the ordinary single-query shape.
+                // Attached clients must explicitly request the exact line.
+                let value = if include_line || s.r.provider != "session" && !query.is_empty() {
                     s.workspace.search(&path, &query, true)?
                 } else {
-                    s.workspace.inspect_window(&path, start, end, &query, attached)?
+                    s.workspace
+                        .inspect_window(&path, start, end, &query, attached)?
                 };
                 m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
                 Ok(Some(if query.is_empty() {
@@ -1932,7 +1943,9 @@ impl Agent<'_> {
                     Observation::Search { value, fresh }
                 }))
             }),
-            Action::Discover { name } => self.timed(op, |s, _| s.describe(&name).map(Observation::Data).map(Some)),
+            Action::Discover { name } => self.timed(op, |s, _| {
+                s.describe(&name).map(Observation::Data).map(Some)
+            }),
             Action::Run { .. } | Action::Change { .. } if readonly => Err(Problem::blocked(
                 "A read-only investigation cannot change or execute code.",
             )),
@@ -1947,8 +1960,8 @@ impl Agent<'_> {
                     json!({"check":grade,"source":"current task observation","new_guest":false}),
                 )))
             }
-            Action::Change { .. } if self.explaining()=>Err(Problem::blocked(
-                "The first eligible patch is retained. Explain it with current references. Use a separate fork to explore a different fix."
+            Action::Change { .. } if self.explaining() => Err(Problem::blocked(
+                "The first eligible patch is retained. Explain it with current references. Use a separate fork to explore a different fix.",
             )),
             Action::Change { base, edits } => {
                 if self.r.usage.edits >= self.r.limits.max_changes {
@@ -1972,9 +1985,11 @@ impl Agent<'_> {
                     match self.check(false) {
                         Ok(grade) if grade.failures.is_empty() => {
                             self.accept()?;
-                            if !self.explaining() { return Ok(None); }
-                            value["check"]=json!(grade);
-                            value["pending"]=json!("explain_change");
+                            if !self.explaining() {
+                                return Ok(None);
+                            }
+                            value["check"] = json!(grade);
+                            value["pending"] = json!("explain_change");
                         }
                         Ok(grade) => value["check"] = json!(grade),
                         Err(p) if p.status == Status::Partial => {
@@ -2006,8 +2021,16 @@ impl Agent<'_> {
                 if readonly && refs.is_empty() {
                     return Err(Problem::partial("Cite a current inspected span in refs."));
                 }
-                if self.explaining() && !crate::edit::cites_change(&refs,&self.workspace.original,&self.workspace.files) {
-                    return Err(Problem::partial("Cite a current inspected span from a changed file to explain the retained patch."));
+                if self.explaining()
+                    && !crate::edit::cites_change(
+                        &refs,
+                        &self.workspace.original,
+                        &self.workspace.files,
+                    )
+                {
+                    return Err(Problem::partial(
+                        "Cite a current inspected span from a changed file to explain the retained patch.",
+                    ));
                 }
                 self.r.answer = answer;
                 self.r.refs = refs;

@@ -145,6 +145,28 @@ impl History {
     }
 }
 
+/// Bound a model-facing group's hit lists independently. Never truncate a
+/// line citation, occurrence count, or another literal's preview. Attached
+/// streams have separate page limits and retain the usual 24 hits per term.
+pub fn bound_search(result: &mut Value) {
+    const MAX_HITS_BYTES: usize = 8 * 1024;
+    let hits = result["hits"].as_array_mut().expect("search result");
+    // A unique line always fits, and absence has no preview.
+    if hits.len() <= 1 {
+        return;
+    }
+    let mut bytes = Length(2);
+    for i in 0..hits.len() {
+        bytes.0 += usize::from(i > 0);
+        serde_json::to_writer(&mut bytes, &hits[i]).expect("bounded hit");
+        if bytes.0 > MAX_HITS_BYTES {
+            hits.truncate(i);
+            result["truncated"] = Value::Bool(true);
+            return;
+        }
+    }
+}
+
 struct Length(usize);
 impl Write for Length {
     fn write(&mut self, data: &[u8]) -> io::Result<usize> {
@@ -300,6 +322,28 @@ mod tests {
             assert_eq!(actual.as_str(), format!("policy\n{expected}\n"));
             assert!(h.payload() <= CONTEXT);
             assert_eq!(h.rows.len(), rows.len());
+        }
+    }
+
+    #[test]
+    fn grouped_hit_budgets_count_escaped_bytes_without_dropping_matches() {
+        let hit = json!({"path":"x".repeat(384),"line":1,"byte":0,"excerpt":"\\".repeat(96)});
+        let mut result = json!({"matches":24,"truncated":false,"hits":vec![&hit;24]});
+        bound_search(&mut result);
+        let mut items = result["hits"].as_array().unwrap().clone();
+        assert!(!items.is_empty());
+        assert!(serde_json::to_vec(&items).unwrap().len() <= 8 * 1024);
+        items.push(hit);
+        assert!(serde_json::to_vec(&items).unwrap().len() > 8 * 1024);
+        assert_eq!(result["matches"], 24);
+        assert_eq!(result["truncated"], true);
+        for mut short in [
+            json!({"matches":0,"hits":[]}),
+            json!({"matches":1,"hits":[{}],"citation":{"span":"s1"}}),
+        ] {
+            let original = short.clone();
+            bound_search(&mut short);
+            assert_eq!(short, original);
         }
     }
 

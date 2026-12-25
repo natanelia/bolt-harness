@@ -1,0 +1,58 @@
+{
+  "schema": "bolt.repair-search/1",
+  "unit": "b7cff021fc202f51ffc57e8c73e2dc91dac182c8c6df2406471a4c21ebcf27ad",
+  "driver": "75ab65114d7ad1bf1e79c1fb669c1b18de89bf33b7fe9c7dc9cc2a2095de1f35",
+  "peer": "26633ee6edf0df6d704404a8c98ce1c56ce2ad393f193b0b9600202a2f3462f7",
+  "external_network": false,
+  "live_account": false,
+  "scripted": true,
+  "same_revision_and_grade": true,
+  "reviewed_offline": true,
+  "trials": {
+    "separate": {
+      "requests": 5,
+      "body_bytes": [
+        6336,
+        6799,
+        7244,
+        8346,
+        8530
+      ],
+      "total_bytes": 37255,
+      "checks": 2,
+      "passed": 3
+    },
+    "grouped": {
+      "requests": 2,
+      "body_bytes": [
+        6336,
+        8491
+      ],
+      "total_bytes": 14827,
+      "checks": 2,
+      "passed": 3
+    },
+    "dense": {
+      "requests": 3,
+      "body_bytes": [
+        6336,
+        38668,
+        40824
+      ],
+      "total_bytes": 85828,
+      "checks": 2,
+      "passed": 3
+    },
+    "explain": {
+      "requests": 3,
+      "body_bytes": [
+        6360,
+        8515,
+        8093
+      ],
+      "total_bytes": 22968,
+      "checks": 2,
+      "passed": 3
+    }
+  }
+}

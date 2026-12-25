@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Compare separate and grouped repair searches through a scripted loopback peer.
+The unit binary is built with the isolated broker fixture. No live account is used.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import tempfile
+import threading
+
+from check_login import AUTH, LOGIN, MARK, MODEL, RESPONSES, Service, interact
+from compare import require, sha, tree
+
+WORDS = ["Grey", "saved = 42", "approved", "missing"]
+DENSE = ["north", "south", "east", "west"]
+LABEL = 'export const label = "Grey"; // λ\r\n'
+NEIGHBOR = "src/" + "a"*175 + "/" + "b"*179 + ".ts"
+
+
+def byte_count(value):
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+
+
+class Fixture(Service):
+    def response(self, request):
+        self.sizes.append(byte_count(request))
+        shapes = request["text"]["format"]["schema"]["properties"]["action"]["anyOf"]
+        group, = [s for s in shapes if "queries" in s["properties"]]
+        require(group["additionalProperties"] is False and
+                sorted(group["required"]) == ["include_line", "op", "queries"],
+                "Incomplete grouped action schema")
+        return super().response(request)
+
+    def decision(self, context):
+        require(context["mode"] == "fix" and len(context["files"]) == 2, "Unexpected access")
+        rows = [item["result"] for item in context["recent"]]
+        if context["base"] == "r1":
+            require(self.mode == "explain" and len(rows) == 1 and "check" in rows[0],
+                    "Superseded grouped result carried across revisions")
+            current, = rows[0]["fresh"]
+            require(current["base"] == "r1" and current["span"] != "s1"
+                    and current["text"] == LABEL.replace("Grey", "Gray"), "Stale explanation span")
+            return dict(op="finish", refs=[current["span"]], answer="The label uses Gray in names.ts.")
+        require(context["base"] == "r0", "Unexpected private base")
+        if self.mode == "dense":
+            if not rows:
+                return dict(op="inspect", queries=DENSE, include_line=True)
+            dense = rows.pop(0)["results"]
+            require([r["query"] for r in dense] == DENSE and
+                    all(r["matches"] == 24 and r["truncated"] and 0 < len(r["hits"]) < 24
+                        and byte_count(r["hits"]) <= 8192 and "citation" not in r
+                        for r in dense), "A dense result lost a count or exceeded its preview")
+        if self.mode == "separate":
+            if len(rows) < len(WORDS):
+                return dict(op="inspect", query=WORDS[len(rows)], path="", start=0, end=0)
+        elif not rows:
+            return dict(op="inspect", queries=WORDS, include_line=True)
+        else:
+            rows = rows[0]["results"]
+            require([r["query"] for r in rows] == WORDS, "Group order changed")
+        require([r["matches"] for r in rows] == [1, 1, 1, 0] and
+                "citation" not in rows[-1] and not rows[2]["citation"]["editable"],
+                "Missing preservation evidence or changed grants")
+        line = rows[0]["citation"]
+        require(line["text"] == LABEL and line["editable"] and line["path"] == "names.ts"
+                and line["base"] == "r0" and line["span"] == "s1", "Bad preimage")
+        return dict(op="change", base=line["base"],
+                    edits=[dict(span=line["span"], old="Grey", new="Gray")])
+
+
+def exercise(root, server, unit):
+    work, home, state = root/"repo", root/"home", root/"state"
+    for entry in (work, home, root/"empty"):
+        entry.mkdir(mode=0o700)
+    (root/"temporary-fixture").touch()
+    (work/"names.ts").write_bytes((LABEL + "export const saved = 42;\r\n").encode())
+    neighbor = work/NEIGHBOR
+    neighbor.parent.mkdir(parents=True)
+    neighbor.write_text("// approved\n" + "".join(("// " + w + "Ω"*94 + "\n")*24 for w in DENSE))
+    checks = [dict(name=n, path="names.ts", literal=t, before=b, after=a) for n,t,b,a in
+              (("old","Grey",1,0),("new","Gray",0,1),("keep","saved = 42",1,1))]
+    (root/"checks.json").write_text(json.dumps(dict(kind="text", cases=checks)))
+    original = tree(work)
+
+    def run(mode, args, routes):
+        server.mode, server.sizes = mode, []
+        server.calls.clear()
+        env = dict(HOME=str(home), PATH=str(root/"empty"), LC_ALL="C", LANG="C",
+                   BOLT_UNIT_PORT=str(server.server_port),
+                   BOLT_UNIT_ARGS=json.dumps(["bh", "--state", str(state), *args]))
+        code, events, _ = interact([unit,"--ignored","--exact",MARK,"--nocapture"], env, work,
+                                   server,mode,False,True,False)
+        require(code == 0 and not server.failed and server.calls == routes,
+                (mode,code,server.failed,len(server.calls)))
+        require(tree(work) == original, "Modified host project")
+        if "--json" in args:
+            require(sum(e["event"] == "terminal" for e in events) == 1 and
+                    events[-1]["event"] == "terminal", "Missing terminal event")
+        return events
+
+    run("login", LOGIN, AUTH)
+    trials = {}
+    reference = None
+    for mode, count in (("separate",5), ("grouped",2), ("dense",3), ("explain",3)):
+        args = ["fix","Use Gray in the label","--file","names.ts","--read",NEIGHBOR,
+                "--json","--contract",str(root/"checks.json"),"--model",MODEL,"--max-decisions","5"]
+        if mode == "explain":
+            args.append("--explain-change")
+        events = run(mode, args, [RESPONSES]*count)
+        receipt = events[-1]["receipt"]
+        sizes = [e["data"]["bytes"] for e in events if e.get("operation")=="decision"]
+        require(receipt["status"] == "verified" and receipt["provider"] == "chatgpt" and
+                receipt["usage"]["decisions"] == receipt["usage"]["chatgpt_requests"] == len(sizes) == count
+                and sizes == server.sizes and not receipt["host_changes"] and not receipt["unresolved_effects"]
+                and receipt["usage"]["checks"] == 2 and receipt["after"]["passed"] == 3,
+                "Incomplete repair")
+        result = {k:receipt[k] for k in ("base","candidate","before","after")}
+        if reference is None:
+            reference = result
+        require(result == reference and result["candidate"] != result["base"], "Different artifact or grade")
+        require(run("review",["--json","review",receipt["task"]],[])[-1]["receipt"] == receipt,
+                "Replay changed the evidence")
+        trials[mode] = dict(requests=count, body_bytes=sizes, total_bytes=sum(sizes),
+                            checks=receipt["usage"]["checks"], passed=receipt["after"]["passed"])
+        print(mode, count, "requests,", sum(sizes), "request body bytes", flush=True)
+    return dict(schema="bolt.repair-search/1", unit=sha(unit), driver=sha(Path(__file__)),
+                peer=sha(Path(__file__).resolve().parents[1]/"tests/fixtures/chatgpt_server.py"),
+                external_network=False,live_account=False, scripted=True,
+                same_revision_and_grade=True,reviewed_offline=True, trials=trials)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--unit",required=True,type=Path)
+    parser.add_argument("--out",required=True,type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    with Fixture() as server, tempfile.TemporaryDirectory(prefix="bolt-login-test-") as root:
+        thread = threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        try:
+            report = exercise(Path(root),server,args.unit.resolve(strict=True))
+        finally:
+            server.shutdown()
+            thread.join()
+    with args.out.open("x") as output:
+        print(json.dumps(report,indent=2),file=output)
+
+
+if __name__=="__main__":
+    main()

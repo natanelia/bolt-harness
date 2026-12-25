@@ -62,19 +62,11 @@ fn failure(code: Option<&str>, status: u16) -> Problem {
 }
 
 fn template(model: &str, read_only: bool) -> Value {
-    let policy = if read_only {
-        format!(
-            "{}\nFor independent searches, inspect 2 to 4 distinct single-line literals together with queries and include_line true. A single-literal query also requests a citation. When a unique short line supplies enough evidence, cite its citation.span directly in finish.",
-            provider::POLICY
-        )
-    } else {
-        provider::POLICY.to_owned()
-    };
     json!({
-        "model":model,"store":false,"stream":true,"instructions":policy,
+        "model":model,"store":false,"stream":true,"instructions":provider::POLICY,
         "input":[{"role":"user","content":null}],
         "text":{"format":{"type":"json_schema","name":"bolt_decision","strict":true,
-                         "schema":provider::direct_schema(read_only)}}
+                         "schema":provider::schema(read_only)}}
     })
 }
 

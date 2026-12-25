@@ -119,15 +119,8 @@ impl Workspace {
                     if hits.len() < 24 {
                         line += memchr::memchr_iter(b'\n', &text.as_bytes()[next..start]).count();
                         next = start;
-                        if include_line && total == 0 && !self.scope.entries[p].writable {
-                            // Normal search counts non-overlapping hits. Withhold the shortcut
-                            // even for an overlapping second occurrence, e.g. "aba" in "ababa".
-                            let from = text[..next].rfind('\n').map_or(0, |i| i + 1);
-                            let to = text[next..].find('\n').map_or(text.len(), |i| next + i + 1);
-                            if to - from <= 1024 && text[from..to].rfind(query) == Some(next - from)
-                            {
-                                candidate = Some((p.clone(), line));
-                            }
+                        if include_line && total == 0 {
+                            candidate = Some((p.clone(), line, next));
                         }
                         let sample: String = text[next..]
                             .chars()
@@ -142,11 +135,25 @@ impl Workspace {
         }
         let mut answer = json!({"matches":total,"truncated":total>hits.len(),"hits":hits,"scope":"selected files only","edit":"inspect the exact lines to obtain a span"});
         if total == 1
-            && let Some((path, line)) = candidate
+            && let Some((path, line, start)) = candidate
         {
-            // Reuse the ordinary inspection code, including handle reuse and byte bounds.
-            answer["citation"] = self.inspect(&path, line, line, "")?;
-            answer["edit"] = json!("read only");
+            // Defer extracting a line until we know there is just one hit.
+            // Non-overlapping counts alone miss "aba" twice in "ababa".
+            let text = &self.files[&path];
+            let from = text[..start].rfind('\n').map_or(0, |i| i + 1);
+            let to = text[start..]
+                .find('\n')
+                .map_or(text.len(), |i| start + i + 1);
+            if to - from <= 1024 && text[from..to].rfind(query) == Some(start - from) {
+                // The match already supplies both byte bounds and the line.
+                // Use the same handle path as a range read without rescanning.
+                answer["citation"] = self.span_view(&path, from, to, line, line);
+                answer["edit"] = if self.scope.entries[&path].writable {
+                    json!("use citation.span for this exact line")
+                } else {
+                    json!("read only")
+                };
+            }
         }
         Ok(answer)
     }
@@ -212,13 +219,21 @@ impl Workspace {
                 "No complete line fit the requested range or {kib} KiB span allowance."
             ))
         })?;
-        let name = self.handle(path, begin, bytes, from, last, false);
+        Ok(self.span_view(path, begin, bytes, from, last))
+    }
+
+    fn span_view(
+        &mut self,
+        path: &str,
+        begin: usize,
+        end: usize,
+        first: usize,
+        last: usize,
+    ) -> Value {
+        let name = self.handle(path, begin, end, first, last, false);
         let text = &self.files[path];
-        let body = &text[begin..bytes];
-        Ok(
-            json!({"path":path,"start":from,"end":last,"more":bytes<text.len(),"span":name,"base":self.alias(),
-            "editable":self.scope.entries[path].writable,"new_file":!self.scope.entries[path].manifest.present,"text":body}),
-        )
+        json!({"path":path,"start":first,"end":last,"more":end<text.len(),"span":name,"base":self.alias(),
+            "editable":self.scope.entries[path].writable,"new_file":!self.scope.entries[path].manifest.present,"text":&text[begin..end]})
     }
 
     fn handle(

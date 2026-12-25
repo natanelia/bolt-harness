@@ -614,3 +614,32 @@ fn one_inspect_tool_can_recall_and_replace_without_retransmitting_the_preimage()
     assert_eq!(repo.source(), SRC);
     assert_eq!(c.close(), 0);
 }
+
+#[test]
+fn grouped_results_can_supply_an_exact_edit_in_one_inspection() {
+    let repo = Repo::new();
+    let mut c = start(&repo, "--scope", "2025-06-18");
+    let schema = rpc(&mut c, 2, "tools/list", json!({}));
+    let shape = &schema["result"]["tools"][1]["inputSchema"];
+    assert_eq!(shape["properties"]["queries"]["maxItems"], 4);
+    assert!(shape["properties"].get("files").is_none());
+    call(&mut c, 3, "start", json!({"goal":"Use Gray","mode":"fix"}));
+    let result = call(
+        &mut c,
+        4,
+        "inspect",
+        json!({"queries":["Grey","saved"],"include_line":true}),
+    );
+    let span = &result["events"][0]["result"]["results"][0]["citation"];
+    assert_eq!(span["editable"], true);
+    assert_eq!(span["text"], "export const label = \"Grey\";\n");
+    let patch = call(
+        &mut c,
+        5,
+        "change",
+        json!({"base":span["base"],"edits":[{"span":span["span"],"old":"Grey","new":"Gray"}]}),
+    );
+    assert_eq!(last(&patch)["status"], "verified");
+    assert_eq!(repo.source(), SRC);
+    assert_eq!(c.close(), 0);
+}

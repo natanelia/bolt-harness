@@ -62,7 +62,7 @@ The grant is scoped to one task per server connection. Start a new connection to
 | Tool | What it can do |
 | --- | --- |
 | `bolt_start` | Begin one `ask` or `fix` with a goal. Optional `focus` selects the first inspection inside the launcher's fixed grant. |
-| `bolt_inspect` | Return exact lines, a handle or bounded literal matches. An attached `ask` can group 2–4 independent literal searches in `queries`, request a short, unique matching line or read whole files with `files`. |
+| `bolt_inspect` | Return exact lines, a handle or bounded literal matches. Use `queries` to group 2–4 independent literal searches and `include_line` for a short, unique matching line. An editable `citation.span` can be used directly in `bolt_change`. Whole-file reads via `files` require `ask`. |
 | `bolt_change` | Validate a batch, seal a private revision and run its required checks. |
 | `bolt_run` | Read the current registered evidence using `name = required`. |
 | `bolt_discover` | Show workspace, checks or tool schema. |

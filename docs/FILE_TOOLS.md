@@ -73,7 +73,20 @@ For example, if the response assigned `s1` and `s2`, a final decision can cite b
 {"op":"finish","answer":"The pricing function and shipping helper are defined in the two selected files.","refs":["s1","s2"]}
 ```
 
-The examples above show the attached JSON protocol. Direct ChatGPT uses a separate strict schema for investigations, with an additional `queries` and `include_line` form. The optional CLI adapter keeps its single-search schema. Private changes still require exact handles and preimages. Read about [direct sign-in](CHATGPT.md) and [attached sessions](CODEX.md) for account and permission boundaries.
+The examples above show the attached JSON protocol. The same grouped searches work in `ask`, `fix` and `run`. Direct ChatGPT, Bedrock, the local model and the optional CLI adapter use a strict shape with both `queries` and `include_line`. Single-literal searches through those routes include a unique short line automatically. For each literal in a group, a model receives at most 8 KiB of encoded hit previews. A shortened preview sets `truncated`. Counts and citations remain independent. The attached protocol retains up to 24 hits per term.
+
+## Edit from an exact search result
+
+An attached repair can inspect the target and its neighbor in one decision. If the first result includes an editable `citation` with the expected text, use its actual base and handle in the next decision.
+
+```jsonl
+{"op":"inspect","queries":["Grey","saved = 42"],"include_line":true}
+{"op":"change","base":"r0","edits":[{"span":"s1","old":"Grey","new":"Gray"}]}
+```
+
+Always inspect a range if the exact line is absent or lacks context. A search excerpt alone grants no edit. The receipt tracks each search against the entire selected revision, including negative results, and each inspected line against its own file. Editable handles expire on the next private revision. A read-only reference stays read-only. Read about [direct sign-in](CHATGPT.md) and [attached sessions](CODEX.md) for account and permission boundaries.
+
+The [offline protocol fixture](../scripts/check_search_repairs.py) performed the same checked TypeScript repair with [five separate requests and two grouped requests](../evidence/development/repair-search.json). This includes one edit request in each run. Request bodies totaled 37,255 and 14,827 UTF-8 bytes respectively. The fixture also checks dense result limits and a cited explanation after the edit. It uses a scripted loopback peer and synthetic account. These numbers measure request bodies, with no live model, billing or latency comparison.
 
 ## Run the short diagnostic without a client
 

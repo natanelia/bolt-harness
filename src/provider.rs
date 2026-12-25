@@ -189,21 +189,6 @@ pub fn schema(read_only: bool) -> Value {
     action_schema(read_only, false)
 }
 
-// Native requests use strict Structured Outputs. One inspect can answer
-// several independent questions without additional remote round trips.
-pub fn direct_schema(read_only: bool) -> Value {
-    let mut schema = schema(read_only);
-    if read_only {
-        schema["properties"]["action"]["anyOf"]
-            .as_array_mut()
-            .unwrap()
-            .push(object(json!({"op":{"type":"string","enum":["inspect"]},
-                "queries":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":4},
-                "include_line":{"type":"boolean"}})));
-    }
-    schema
-}
-
 pub fn session_schema(read_only: bool) -> Value {
     action_schema(read_only, true)
 }
@@ -218,7 +203,7 @@ fn action_schema(read_only: bool, session: bool) -> Value {
     if session {
         inspect["properties"]["handle"] = handle.clone();
         // Optional on the attached transport. Keep the provider's strict schema unchanged.
-        inspect["properties"]["include_line"] = json!({"type":"boolean","description":"During ask only, set start and end to 0 with a literal query. If exactly one occurrence matches and its line fits 1 KiB, citation contains its exact text and span. Otherwise inspect a location separately."});
+        inspect["properties"]["include_line"] = json!({"type":"boolean","description":"Set start and end to 0 with a literal query. If exactly one occurrence matches and its line fits 1 KiB, citation contains its exact text and span. Otherwise inspect a location separately."});
         inspect["properties"]["files"] = json!({
             "type":"array","items":text,"minItems":1,"maxItems":16,"uniqueItems":true,
             "description":"During ask only, supply files alone for a complete read of up to 128 KiB total. On MCP, heavily escaped groups may require a smaller request. Join file parts in offset order until result.more is false. Cite their span handles."
@@ -226,7 +211,7 @@ fn action_schema(read_only: bool, session: bool) -> Value {
         inspect["properties"]["queries"] = json!({
             "type":"array","items":{"type":"string","minLength":1,"maxLength":160},
             "minItems":2,"maxItems":4,"uniqueItems":true,
-            "description":"During ask only, search the full selection for 2–4 independent single-line literals, up to 160 UTF-8 bytes each. Use queries alone or with include_line. Results follow input order and have separate hit limits."
+            "description":"Search the full selection for 2–4 independent single-line literals, up to 160 UTF-8 bytes each. Use queries alone or with include_line. Results follow input order and have separate hit limits."
         });
         inspect["required"] = json!(["op"]);
         inspect["oneOf"] = json!([
@@ -235,6 +220,17 @@ fn action_schema(read_only: bool, session: bool) -> Value {
             {"required":["files"],"not":{"anyOf":[{"required":["handle"]},{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]},{"required":["queries"]}]}},
             {"required":["queries"],"not":{"anyOf":[{"required":["handle"]},{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["files"]}]}}
         ]);
+    }
+    if session && !read_only {
+        // Whole-file paging is only available for an attached investigation.
+        inspect["properties"]
+            .as_object_mut()
+            .unwrap()
+            .remove("files");
+        inspect["oneOf"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|shape| shape["required"][0] != "files");
     }
     let mut actions = vec![
         inspect,
@@ -245,6 +241,10 @@ fn action_schema(read_only: bool, session: bool) -> Value {
     ];
     if !session {
         actions.push(object(json!({"op":op("inspect"),"handle":handle})));
+        // Structured Outputs require a separate shape with all fields required.
+        actions.push(object(json!({"op":op("inspect"),
+            "queries":{"type":"array","items":text,"minItems":2,"maxItems":4},
+            "include_line":{"type":"boolean"}})));
     }
     if !read_only {
         let edit = json!({"anyOf":[object(json!({"span":text,"old":text,"new":text})),
