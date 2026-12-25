@@ -1,0 +1,202 @@
+{
+  "tla-ts": {
+    "models": {
+      "RecentLookup": {
+        "config": "4b7f13dd7c67b5374d7c5a2afab0bd5f4f0cd92ea62049f931df6b9e5791b681",
+        "counterexamples": {
+          "bypass_slot": {
+            "steps": 3,
+            "violated": "Slot"
+          },
+          "external_pin": {
+            "steps": 3,
+            "violated": "Domain"
+          },
+          "ignore_change": {
+            "steps": 3,
+            "violated": "Fresh"
+          },
+          "late_deny": {
+            "steps": 4,
+            "violated": "Current"
+          },
+          "leak": {
+            "steps": 4,
+            "violated": "NamesOnly"
+          },
+          "missed_walk": {
+            "steps": 3,
+            "violated": "Fresh"
+          },
+          "mix_pages": {
+            "steps": 5,
+            "violated": "Pinned"
+          },
+          "names_as_source": {
+            "steps": 3,
+            "violated": "Domain"
+          },
+          "other_grant": {
+            "steps": 3,
+            "violated": "Domain"
+          },
+          "skip_reopen": {
+            "steps": 4,
+            "violated": "Independent"
+          },
+          "unchecked_repeat": {
+            "steps": 4,
+            "violated": "Independent"
+          },
+          "unsafe": {
+            "steps": 4,
+            "violated": "Screened"
+          },
+          "wrong_policy": {
+            "steps": 3,
+            "violated": "Domain"
+          }
+        },
+        "depth": 5,
+        "generated": 821,
+        "model": "9691ed7c0ebb7f434eecd8dbd34b809656e9e5f04c0d0110d3a52747bdc87fb8",
+        "states": 471,
+        "witnesses": {
+          "ChangedNames": {
+            "steps": 3,
+            "violated": "UnreachableChangedNames"
+          },
+          "Cli": {
+            "steps": 5,
+            "violated": "UnreachableCli"
+          },
+          "File": {
+            "steps": 4,
+            "violated": "UnreachableFile"
+          },
+          "LateDeny": {
+            "steps": 4,
+            "violated": "UnreachableLateDeny"
+          },
+          "LaterNames": {
+            "steps": 4,
+            "violated": "UnreachableLaterNames"
+          },
+          "Rechecked": {
+            "steps": 5,
+            "violated": "UnreachableRechecked"
+          },
+          "Replaced": {
+            "steps": 4,
+            "violated": "UnreachableReplaced"
+          },
+          "Tree": {
+            "steps": 4,
+            "violated": "UnreachableTree"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "RecentLookup": {
+        "config": "4b7f13dd7c67b5374d7c5a2afab0bd5f4f0cd92ea62049f931df6b9e5791b681",
+        "counterexamples": {
+          "bypass_slot": {
+            "steps": 3,
+            "violated": "Slot"
+          },
+          "external_pin": {
+            "steps": 3,
+            "violated": "Domain"
+          },
+          "ignore_change": {
+            "steps": 3,
+            "violated": "Fresh"
+          },
+          "late_deny": {
+            "steps": 4,
+            "violated": "Current"
+          },
+          "leak": {
+            "steps": 4,
+            "violated": "NamesOnly"
+          },
+          "missed_walk": {
+            "steps": 3,
+            "violated": "Fresh"
+          },
+          "mix_pages": {
+            "steps": 5,
+            "violated": "Pinned"
+          },
+          "names_as_source": {
+            "steps": 3,
+            "violated": "Domain"
+          },
+          "other_grant": {
+            "steps": 3,
+            "violated": "Domain"
+          },
+          "skip_reopen": {
+            "steps": 4,
+            "violated": "Independent"
+          },
+          "unchecked_repeat": {
+            "steps": 4,
+            "violated": "Independent"
+          },
+          "unsafe": {
+            "steps": 4,
+            "violated": "Screened"
+          },
+          "wrong_policy": {
+            "steps": 3,
+            "violated": "Domain"
+          }
+        },
+        "depth": 5,
+        "generated": 821,
+        "model": "9691ed7c0ebb7f434eecd8dbd34b809656e9e5f04c0d0110d3a52747bdc87fb8",
+        "states": 471,
+        "witnesses": {
+          "ChangedNames": {
+            "steps": 3,
+            "violated": "UnreachableChangedNames"
+          },
+          "Cli": {
+            "steps": 5,
+            "violated": "UnreachableCli"
+          },
+          "File": {
+            "steps": 4,
+            "violated": "UnreachableFile"
+          },
+          "LateDeny": {
+            "steps": 4,
+            "violated": "UnreachableLateDeny"
+          },
+          "LaterNames": {
+            "steps": 4,
+            "violated": "UnreachableLaterNames"
+          },
+          "Rechecked": {
+            "steps": 5,
+            "violated": "UnreachableRechecked"
+          },
+          "Replaced": {
+            "steps": 4,
+            "violated": "UnreachableReplaced"
+          },
+          "Tree": {
+            "steps": 4,
+            "violated": "UnreachableTree"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

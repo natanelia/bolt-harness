@@ -29,11 +29,27 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9),
             "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6),
             "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4),
-            "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7)}
+            "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
+            "RecentLookup": (821, 471, 5)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "RecentLookup": {
+        "bypass_slot": ('eligible == context /\\ source = request','eligible == TRUE',"Slot"),
+        "wrong_policy": (r'status = "same" /\ v.match',r'status = "same"',"Domain"),
+        "external_pin": (r'v.match /\ v.old = v.kind', r'v.match /\ (v.old = v.kind \/ v.old = "cli")',"Domain"),
+        "names_as_source": (r'v.match /\ v.old = v.kind', r'v.match /\ (v.old = v.kind \/ v.old = "names")',"Domain"),
+        "other_grant": (r'v.match /\ v.old = v.kind',r'v.match',"Domain"),
+        "ignore_change": ('equal == status = "same"','equal == usable',"Fresh"),
+        "missed_walk": ('!.walks = 1,','!.walks = 0,',"Fresh"),
+        "unsafe": ('usable == status \\in {"same","changed"}','usable == TRUE',"Screened"),
+        "mix_pages": ('v.kind = "names" THEN "done"', 'FALSE THEN "done"',"Pinned"),
+        "unchecked_repeat": ('ready == second = "ok"', 'ready == TRUE',"Independent"),
+        "skip_reopen": ('!.walks = v.walks + 1','!.walks = v.walks',"Independent"),
+        "leak": ('!.content = display /\\ v.kind # "names"','!.content = display',"NamesOnly"),
+        "late_deny": ('display == policy = "current"','display == TRUE',"Current"),
+    },
     "GroupRejection": {
         "skip_base": ('start == before = "reproduced"','start == TRUE',"BaseReady"),
         "skip_reservation": ('reserved == mode # "underfunded"','reserved == TRUE',"Reserved"),
@@ -393,6 +409,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "RecentLookup": {
+        "File": r'v.shown /\ v.kind = "file" /\ v.reused',
+        "Tree": r'v.shown /\ v.kind = "tree" /\ v.reused',
+        "LaterNames": r'v.shown /\ v.kind = "names" /\ v.reused',
+        "ChangedNames": r'v.kind = "names" /\ v.observation = "changed" /\ ~v.shown',
+        "Rechecked": r'v.old = "tree" /\ v.kind = "tree" /\ v.observation = "changed" /\ v.shown',
+        "Cli": r'v.old = "cli" /\ v.shown /\ v.walks = 2',
+        "Replaced": r'v.repeat = "stale" /\ ~v.shown',
+        "LateDeny": r'v.gate = "revoked" /\ v.reused /\ ~v.shown',
+    },
     "GroupRejection": {
         "FirstFile": r'g.result = "failed" /\ g.stopped /\ g.count = 1',
         "Regression": r'g.result = "failed" /\ g.stopped /\ g.count = 2',
