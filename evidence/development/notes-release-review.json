@@ -1,0 +1,60 @@
+{
+  "binary": "c23543f557b9184989515fd8f85a8538612eb729945644eb8af9908dc0f39cb4",
+  "fixture": "scripted local decisions, no human study",
+  "cases": [
+    "rejected_paste",
+    "cancelled",
+    "expired_code",
+    "source_changed",
+    "contract_changed",
+    "confirmed",
+    "single_note",
+    "verdict_preserved",
+    "competing_note",
+    "other_project",
+    "rejected_paste",
+    "cancelled",
+    "expired_code",
+    "source_changed",
+    "contract_changed",
+    "confirmed",
+    "single_note",
+    "verdict_preserved",
+    "deadline"
+  ],
+  "prompts": 16,
+  "reviews": [
+    {
+      "action": "accept",
+      "method": "prompt_elapsed",
+      "verdict": "verified",
+      "prompt_ms": 22
+    },
+    {
+      "action": "reject",
+      "method": "prompt_elapsed",
+      "verdict": "failed",
+      "prompt_ms": 17
+    },
+    {
+      "action": "revise",
+      "method": "reported",
+      "verdict": "verified",
+      "prompt_ms": null
+    },
+    {
+      "action": "accept",
+      "method": "prompt_elapsed",
+      "verdict": "verified",
+      "prompt_ms": 25
+    },
+    {
+      "action": "revise",
+      "method": "prompt_elapsed",
+      "verdict": "failed",
+      "prompt_ms": 23
+    }
+  ],
+  "checkout_unchanged": true,
+  "journals_unchanged": true
+}
