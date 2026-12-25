@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select one source from an oversized tree in a real Bolt terminal and check actual model inputs."""
+"""Select exact sources from an oversized tree in a real Bolt terminal and check actual model inputs."""
 import argparse
 import importlib.util
 import json
@@ -17,6 +17,12 @@ from compare import require, sha
 
 FILE = "src/label.ts"
 PRIVATE = "notSelectedMarker"
+HIDDEN_LINE = "hiddenCallerTail"
+CALLER = "src/widget.ts"
+TEST = "src/price.test.ts"
+GROUP = [FILE, TEST, CALLER]
+RANGES = [(CALLER, 2), (FILE, 2), (TEST, 1), (CALLER, 3)]
+SPEC = ",".join(f"{p}:{n}" for p,n in RANGES)
 
 
 def fixture(directory):
@@ -29,15 +35,34 @@ def fixture(directory):
         prompt = request["prompt"]
         context = json.loads(prompt.strip().splitlines()[-1])
         files = [f["path"] for f in context["files"]]
-        require(files == [FILE] and PRIVATE not in prompt and "padding0.ts" not in prompt,
-                "Unexpected source reached the peer")
+        require(PRIVATE not in prompt and HIDDEN_LINE not in prompt and "padding0.ts" not in prompt and "first comment" not in prompt
+                and "later comment" not in prompt, "Unexpected source reached the peer")
         focus = context["recent"][-1]["result"]
-        require(focus["start"] == focus["end"] == 2 and "Grey" in focus["text"]
-                and "first comment" not in prompt and "later comment" not in prompt,
-                "Unexpected focus")
+        if files == GROUP:
+            rows = focus["ranges"]
+            require([(row["path"],row["start"]) for row in rows] == RANGES
+                    and all(row["end"] == row["start"] for row in rows), "Wrong ranges or order")
+            require(context["mode"] == "fix" and len(context["recent"]) == 1
+                    and all(row["editable"] == (row["path"] != TEST)
+                            for row in context["files"] + rows), "Unexpected authority")
+            require([row["span"] for row in rows] == ["s1","s2","s3","s4"] and
+                    [row["text"] for row in rows] == ["const fallback = 'Grey';\n",
+                        "const color = 'Grey';\n","export const testCase = 1;\n",
+                        "export const title = fallback;\n"], "Unexpected opening bytes")
+            with (directory.parent/"requests.jsonl").open("a") as log:
+                print(json.dumps(dict(mode="fix", files=files, ranges=RANGES,
+                                      selected=sum(f["bytes"] for f in context["files"]),
+                                      excerpt=sum(len(r["text"].encode()) for r in rows),
+                                      bytes=len(prompt.encode()))), file=log)
+            edits = [dict(span=r["span"], old="Grey", new="Gray") for r in rows[:2]]
+            action = dict(op="change", base=context["base"], edits=edits)
+            return dict(input_tokens=0, output_tokens=0, action=action)
+        require(files == [FILE], "Wrong single file")
+        require(focus["start"] == focus["end"] == 2 and "Grey" in focus["text"], "Unexpected focus")
         with (directory.parent/"requests.jsonl").open("a") as log:
             print(json.dumps(dict(mode=context["mode"], files=files, start=focus["start"],
-                                  end=focus["end"], bytes=len(prompt.encode()))), file=log)
+                                  end=focus["end"], selected=context["files"][0]["bytes"],
+                                  excerpt=len(focus["text"].encode()), bytes=len(prompt.encode()))), file=log)
         return previous(request)
 
     peer.decide_fixture = inspect
@@ -45,7 +70,7 @@ def fixture(directory):
     peer.main()
 
 
-def test(binary, root, witness=False):
+def test(binary, root, witness=False, group=False):
     project = root/"project"
     state, transport = root/"state", root/"peer"
     profile = transport/"profile.json"
@@ -70,6 +95,17 @@ def test(binary, root, witness=False):
         del partial["cases"][1]["after"]
         rule.write_text(json.dumps(partial))
     contract = rule.read_bytes()
+    if group:
+        caller = project/CALLER
+        body = ("// "+HIDDEN_LINE+"\nconst fallback = 'Grey';\nexport const title = fallback;\n// "+HIDDEN_LINE+"\n").encode()
+        caller.write_bytes(body)
+        (folder/"chunk.ts").write_text(("//"+"a"*6200+"\n") * 2)
+        batch = root/"group.json"
+        cases = [dict(name=tag+str(i),path=p,literal=token,before=n,after=1-n)
+                 for i,p in enumerate([CALLER,FILE])
+                 for tag,token,n in [("old","Grey",1),("new","Gray",0)]]
+        cases.append(dict(name="preserved",path=TEST,literal="testCase",before=1,after=1))
+        batch.write_text(json.dumps(dict(kind="text",cases=cases)))
     before = {p:sha(p) for p in folder.iterdir()}
     key = secrets.token_hex(32)
     env = dict(PATH=os.defpath, HOME=str(root), BOLT_LOCAL_SECRET=key)
@@ -87,9 +123,11 @@ def test(binary, root, witness=False):
                 os.write(fd, command.encode()+b"\r")
                 response = receive(fd, PLAIN, 15)
                 require(key.encode() not in response, "Credential exposed")
-                require(all(w.encode() in response for w in wanted) and forbidden.encode() not in response,
-                        (name, response[-365:]))
+                missing = [w for w in wanted if w.encode() not in response]
+                require(not missing and forbidden.encode() not in response,
+                        (name, missing, forbidden.encode() in response, response[-1400:]))
                 names.append(name)
+                return response
 
             submit("none", "/pick src/label.ts", "one /context")
             submit("tree", "/context src","read tree")
@@ -115,6 +153,43 @@ def test(binary, root, witness=False):
             source.write_bytes(original)
             submit("ask", "/ask Where is the label?", "Matched", "The label is defined")
             submit("clear", "/clear", "selection cleared")
+            if group:
+                submit("multi_context", "/context src", "read tree")
+                submit("multi_glob", "/glob *.ts", "*.ts")
+                for scenario, selector, message in [
+                        ("outside", "src2/a.ts:1", "inside the selected"),
+                        ("filtered", "src/hidden.py:1", "outside the filtered"),
+                        ("range", CALLER+":7", "range"),
+                        ("overlap", FILE+":1-2", "disjoint"),
+                        ("oversized", "src/large.ts:1", "Budget exhausted"),
+                        ("aggregate", "src/chunk.ts:1,src/chunk.ts:2", "12 KiB total"),
+                        ("empty", "", "Focus needs"),
+                        ("missing_line", TEST, "Focus needs"),
+                        ("too_many", ",".join([TEST+":1"]*8), "Focus needs")]:
+                    submit("batch_"+scenario, "/pick "+FILE+":2,"+selector, message, forbidden="Grey")
+                submit("nothing_pinned", "/show", "read tree", "*.ts", forbidden="Require ")
+                submit("multi_read", "/pick "+SPEC, "read only", "Opening lines 3", forbidden="private edits allowed")
+                submit("no_multi_promote", "/file "+CALLER, "different grant")
+                submit("multi_reset", "/clear", "selection cleared")
+                submit("max_context", "/context src", "read tree")
+                eight = ",".join(f"src/padding{i}.ts:2" for i in range(8))
+                result = submit("max_pick", "/pick "+eight, "read only", "filler")
+                require(result.count(b"whole file pinned") == 8, "Missing an exact file pin")
+                submit("max_reset", "/clear", "selection cleared")
+                submit("multi_scope", "/scope src", "edit tree")
+                submit("multi_rule", "/contract ../group.json", "No check has run")
+                result = submit("multi_pick", "/pick "+SPEC, "private edits allowed", "read only", "testCase", "fallback")
+                require(HIDDEN_LINE.encode() not in result, "Unselected caller line in preview")
+                submit("multi_show", "/show", "Require", CALLER, FILE, TEST, forbidden="edit tree")
+                submit("multi_protected", "/file "+TEST, "read-only")
+                stamp = caller.stat().st_mtime_ns
+                caller.write_bytes(body[:-2]+b"X\n")
+                os.utime(caller, ns=(stamp, stamp))
+                submit("multi_stale", "/fix Change both labels", "Stale evidence")
+                require(len(requests.read_text().splitlines()) == 1, "Changed peer file reached the model")
+                caller.write_bytes(body)
+                submit("multi_new", "/fix Change both labels", "Verified for this contract","checkout untouched")
+                submit("multi_done", "/clear", "selection cleared")
             submit("scope", "/scope src", "edit tree")
             submit("protected", "/pick src/price.test.ts:1", "read only", "testCase")
             submit("reset", "/clear", "selection cleared")
@@ -143,7 +218,7 @@ def test(binary, root, witness=False):
                 submit("changed_contract", "/fix Change Grey to Gray", "Stale evidence", "reviewed contract changed")
                 rule.write_bytes(contract)
                 submit("consumed", "/fix Change Grey to Gray", "example 2 (new)", "/witness")
-                require(len(requests.read_text().splitlines()) == 1, "Blocked repairs reached the peer")
+                require(len(requests.read_text().splitlines()) == 1+int(group), "Blocked repairs reached the peer")
                 submit("fresh", "/witness", "example 2 (new)")
                 submit("again", "/expect 1", "one submission")
             submit("repair", "/fix Change Grey to Gray", "Matched", "Verified for this contract",
@@ -156,24 +231,28 @@ def test(binary, root, witness=False):
         peer.terminate()
         peer.wait(timeout=5)
     calls = list(map(json.loads,requests.read_text().splitlines()))
-    require([a["mode"] for a in calls] == ["ask","fix"], "Incorrect dispatch count")
+    require([a["mode"] for a in calls] == ["ask"]+["fix"]*(1+int(group)), "Incorrect dispatch count")
     summaries = []
     for path in sorted(state.glob("*.bolt")):
         result = subprocess.run([binary,"--state",state,"--json","explain",path.stem],
                                 cwd=project,env=env,capture_output=True,check=True,timeout=6)
         r = json.loads(result.stdout.splitlines()[-1])["receipt"]
+        multiple = len(r["matched_scans"]) > 1
+        wanted = GROUP if multiple else [FILE]
         require(r["usage"]["local_requests"] == 1 and
-                [(p["directory"],p["path"]) for p in r["matched_scans"]] == [(False,FILE)],
+                [(p["directory"],p["path"]) for p in r["matched_scans"]] == [(False,p) for p in wanted],
                 "Missing reviewed file identity")
-        if witness:
+        if witness and not multiple:
             require(r.get("answered_case") == (2 if r["status"] == "verified" else None),
                     "Wrong witness origin")
-        summaries.append(dict(status=r["status"], checks=r["usage"]["checks"]))
+        summaries.append(dict(status=r["status"], checks=r["usage"]["checks"], files=wanted,
+                              answered_case=r.get("answered_case")))
+    require(sum(s["files"] == GROUP for s in summaries) == int(group), "Multi-file receipt missing")
     require(rule.read_bytes() == contract, "Contract was rewritten")
-    require(sorted((s["status"],s["checks"]) for s in summaries) == [("answered",0),("verified",2)]
+    require(sorted((s["status"],s["checks"]) for s in summaries) == [("answered",0)]+[("verified",2)]*(1+int(group))
             and before == {p:sha(p) for p in folder.iterdir()}, "Unexpected outcome or changed checkout")
     return dict(binary=sha(binary), fixture="synthetic local peer", inference=False, file_count=len(before),
-                bytes=sum(p.stat().st_size for p in before), selected=len(original), prompts=calls,
+                bytes=sum(p.stat().st_size for p in before), prompts=calls,
                 receipts=summaries, checks=names, unchanged=True)
 
 
@@ -185,9 +264,10 @@ if __name__ == "__main__":
         parser.add_argument("binary",type=Path)
         parser.add_argument("--out",type=Path)
         parser.add_argument("--witness",action="store_true",help="Fill one expectation interactively")
+        parser.add_argument("--group",action="store_true",help="Pin and repair a mixed three-file selection")
         args = parser.parse_args()
         with tempfile.TemporaryDirectory(prefix="bh-pick-") as temp:
-            report = test(args.binary.resolve(strict=True), Path(temp), args.witness)
+            report = test(args.binary.resolve(strict=True), Path(temp), args.witness, args.group)
         if args.out:
             with args.out.open("x") as file:
                 print(json.dumps(report,indent=2), file=file)

@@ -45,7 +45,7 @@ A continuation consumes that cursor. Bolt checks the current grant, reopens and 
 
 The [paired terminal measurements](../evidence/development/terminal-pages.md) cover all three pages, read volume and memory. Standalone commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
 
-## Pick one file for the agent
+## Pick files for the agent
 
 Start locally, then narrow the selection before giving the agent a task. The directory can exceed the agent's input limit.
 
@@ -58,11 +58,15 @@ Start locally, then narrow the selection before giving the agent a task. The dir
 /ask What happens to shipping when the coupon expires?
 ```
 
-`/pick` takes one project-relative path and an optional line or inclusive range. With no range it previews the opening excerpt. It keeps the selected file and drops the tree and glob grants. The agent starts with the excerpt and may request other lines **in the same approved file**. Other inputs you explicitly add later and configured checks still apply. Use `/show` and `/checks` to review them. Selection itself sends nothing.
+For a question spanning a call and its definition, use `/pick src/cart.ts:47-64,src/tax.ts:9-14,src/cart.ts:80` in place of the single-file pick. This shows the three excerpts in the requested order. Both files stay available for later reads. Selecting them sends nothing to a provider.
+
+- Use one plain path to preview its opening lines or give up to eight comma-separated `PATH:LINE` or `PATH:START-END` selections. Each range must fit exactly within 200 lines. Use nonoverlapping ranges and at most 12 KiB total.
+- Every path must match the same directory and glob selection. Repeating a path adds another view with the same permission and a single whole-file pin.
+- The preview lists the access each file keeps. A successful pick drops the tree and glob grants. The agent can request other lines within the selected files. Configured checks and any other inputs you explicitly add still apply. Use `/show` and `/checks` to review the selection.
 
 Start with `/scope` to preserve permission for private edits in that directory. A narrowed read-only grant stays read-only. Tests and protected files stay read-only in either case. Picking requires one live tree. Use `/base` to leave a private branch first. A pending different focus, follow-up or tree pin can block narrowing. An error leaves the old selection in place.
 
-The selected file must fit the agent's 128 KiB per-file allowance. The full file and its identity are checked again on the next task, including changes outside the displayed lines. A pick captures a fresh view of this file. It makes no claim that other files have stayed the same since a previous search. A question about all callers still needs the full relevant tree. Use `/clear` to release the selection, pins made in chat and configured checks.
+The selected files must fit the agent's 128 KiB per-file and 384 KiB total allowances. The next task checks each file's identity and full contents, including bytes outside the preview. A change to any of them blocks the task before inference. A pick captures a fresh view of those files. A question about all callers still needs the full relevant tree. Use `/clear` to release the selection, pins made in chat and configured checks. To withdraw just the chat pins, use `/require clear`. Startup requirements still apply.
 
 The [offline terminal run](../evidence/development/interactive.md) records the exact selected filenames, lines and prompt sizes observed by a local fixture.
 

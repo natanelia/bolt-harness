@@ -32,7 +32,7 @@ const GUIDE: &str =
     "  /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
-  /pick PATH[:N-M]  replace one tree with one pinned file and preview the opening lines
+  /pick PATH or /pick a.py:2,b.py:5-7  narrow one tree and pin the selected files
   /create PATH  allow one new private file       /focus PATH   opening excerpt
   /focus src/a.py:30-40,src/b.py:7              exact opening lines
   /focus-query TEXT    preselect a search for the next task (up to four, no text clears)

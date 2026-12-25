@@ -47,6 +47,23 @@ impl Focus {
         Ok(Self::Lines(ranges))
     }
 
+    /// Ordered unique files behind the opening excerpts. Repeated disjoint
+    /// ranges share one grant and one whole-file comparison.
+    pub fn paths(&self) -> Vec<&str> {
+        match self {
+            Self::Opening(path) => vec![path],
+            Self::Lines(ranges) => {
+                let mut paths = Vec::with_capacity(ranges.len());
+                for item in ranges {
+                    if !paths.contains(&item.path.as_str()) {
+                        paths.push(item.path.as_str());
+                    }
+                }
+                paths
+            }
+        }
+    }
+
     pub fn approved(&self, scope: &Scope) -> bool {
         match self {
             Self::Opening(path) => scope.entries.contains_key(path),

@@ -1,4 +1,4 @@
-//! Narrow a single tree to one file for the next agent task. The preview,
+//! Narrow a single tree to exact files for the next agent task. The preview,
 //! opening focus and required identity all refer to the same captured bytes.
 use super::*;
 use crate::{edit::Focus, policy::Right};
@@ -6,8 +6,10 @@ use serde_json::Value;
 
 impl Session {
     pub(super) fn pick(&mut self, spec: &str, clock: &Clock, ui: &mut Ui) -> Result<Status> {
-        if spec.is_empty() || spec.contains(',') {
-            return Err(Problem::blocked("Use /pick PATH or /pick PATH:START-END."));
+        if spec.is_empty() {
+            return Err(Problem::blocked(
+                "Use /pick PATH or /pick PATH:START-END,OTHER:LINE.",
+            ));
         }
         if self.setup.scope.from.is_some() || self.setup.scope.fork.is_some() {
             return Err(Problem::blocked(
@@ -28,49 +30,37 @@ impl Session {
         }
 
         let focus = Focus::parse(spec)?;
-        let path = spec.split_once(':').map_or(spec, |(p, _)| p);
         let selected = &self.setup.scope;
-        let is_check = selected
-            .test
-            .iter()
-            .chain(&selected.regressions)
-            .any(|test| test.eq_ignore_ascii_case(path));
-        let grant = selected.grant.narrow(path, is_check)?;
+        let grant = selected.grant.narrow(&focus.paths(), |path| {
+            selected
+                .test
+                .iter()
+                .chain(&selected.regressions)
+                .any(|test| test.eq_ignore_ascii_case(path))
+        })?;
         clock.admit_controller(false)?;
         clock.limits.permit(Some(&selected.base), &[Right::Read])?;
         let (scope, original) = Scope::seal(&selected.base, &grant)?;
         let scope = Arc::new(scope);
         let mut workspace = Workspace::new(scope.clone(), original);
         let opening = focus.inspect(&mut workspace)?;
-        let pin = Pin::file(path, &scope, &workspace.original, clock)?;
 
-        // An explicit tree pin cannot be discharged by this one file.
-        // Reconcile all requirements against the smaller scope first.
+        // A subset of named files cannot discharge a tree pin. Reconcile
+        // all requirements before preparing new pins or showing any lines.
         let mut required = selected.pins.clone();
         for prior in &self.required {
             required.require(prior)?;
         }
-        let already = required
-            .reconcile(&scope, &workspace.original, clock)?
-            .contains(&pin);
-        if !already {
-            required.require(&pin)?;
+        let mut pins = required.reconcile(&scope, &workspace.original, clock)?;
+        let previous = pins.len();
+        for path in scope.entries.keys() {
+            if !pins.iter().any(|p| p.path == *path) {
+                let pin = Pin::file(path, &scope, &workspace.original, clock)?;
+                required.require(&pin)?;
+                pins.push(pin);
+            }
         }
-        let mode = if grant.readonly() {
-            "read only"
-        } else {
-            "private edits allowed"
-        };
-        let source = opening["text"]
-            .as_str()
-            .ok_or_else(|| Problem::recovery("No opening excerpt for the selected file."))?;
-        let excerpt = source.trim_end_matches('\n').replace('\n', "\n  │ ");
-        let text = format!(
-            "Selected {path} · {mode} · whole file pinned {}\n  Opening lines {}–{}\n  │ {excerpt}\n  The tree and filters are no longer selected. Configured checks remain.\n  /show  inspect permissions   /clear  reset selection and checks",
-            short(&pin.revision),
-            opening["start"],
-            opening["end"]
-        );
+        let text = preview(&opening, &pins)?;
         scope.guard(&workspace.original)?;
         clock.guard()?;
         clock.limits.permit(Some(&selected.base), &[Right::Read])?;
@@ -78,9 +68,41 @@ impl Session {
         // Commit only after a complete preview and a successful output barrier.
         self.setup.scope.grant = grant;
         self.setup.focus = Some(spec.to_owned());
-        if !already {
-            self.required.push(pin);
-        }
+        self.required.extend(pins.into_iter().skip(previous));
         Ok(status)
     }
+}
+
+fn preview(opening: &Value, pins: &[Pin]) -> Result<String> {
+    let views = match opening.get("ranges") {
+        None => std::slice::from_ref(opening),
+        Some(Value::Array(ranges)) if !ranges.is_empty() => ranges,
+        _ => return Err(Problem::recovery("Missing opening ranges.")),
+    };
+    let mut text = String::new();
+    for view in views {
+        let (Some(path), Some(source), Some(editable)) = (
+            view["path"].as_str(),
+            view["text"].as_str(),
+            view["editable"].as_bool(),
+        ) else {
+            return Err(Problem::recovery("Missing opening excerpt."));
+        };
+        let pin = pins
+            .iter()
+            .find(|p| p.path == path && !p.directory)
+            .ok_or_else(|| Problem::recovery("Missing file identity."))?;
+        let mode = if editable {
+            "private edits allowed"
+        } else {
+            "read only"
+        };
+        let excerpt = source.trim_end_matches('\n').replace('\n', "\n  │ ");
+        text.push_str(&format!(
+            "Selected {path} · {mode} · whole file pinned {}\n  Opening lines {}–{}\n  │ {excerpt}\n",
+            short(&pin.revision), view["start"], view["end"]
+        ));
+    }
+    text.push_str("  The tree and filters are no longer selected. Configured checks remain.\n  /show  inspect permissions   /clear  reset selection and checks");
+    Ok(text)
 }

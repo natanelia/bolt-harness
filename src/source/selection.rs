@@ -127,30 +127,36 @@ impl Approval {
         paths.push(path.to_owned());
         Ok(())
     }
-    /// A local lookup may replace a single tree with one of its members.
-    /// Do this before capture so even a large tree need not enter the task.
-    pub(crate) fn narrow(&self, path: &str, is_check: bool) -> Result<Self> {
+    /// Replace a single tree with a subset of eligible members. Reject
+    /// the complete batch before capture if any path falls outside the tree.
+    pub(crate) fn narrow(&self, paths: &[&str], is_check: impl Fn(&str) -> bool) -> Result<Self> {
         let grants = self.summary();
         let [(kind @ ("read tree" | "edit tree"), root)] = grants.as_slice() else {
             return Err(Problem::blocked(
                 "Use /pick with one /context or /scope directory.",
             ));
         };
-        valid_path(path)?;
-        safe_text(path)?;
-        if !member(root, path) {
-            return Err(Problem::blocked(
-                "Choose a code file inside the selected directory.",
-            ));
+        if !(1..=8).contains(&paths.len()) {
+            return Err(Problem::blocked("Choose one to eight files."));
         }
-        if !Globs::new(&self.globs)?.includes(path) {
-            return Err(Problem::blocked(
-                "That path is outside the filtered selection.",
-            ));
-        }
-        let edit = *kind == "edit tree" && !protected(path) && !is_check;
+        let globs = Globs::new(&self.globs)?;
         let mut selected = Self::default();
-        selected.add(if edit { "file" } else { "read" }, path)?;
+        for &path in paths {
+            valid_path(path)?;
+            safe_text(path)?;
+            if !member(root, path) {
+                return Err(Problem::blocked(
+                    "Choose a code file inside the selected directory.",
+                ));
+            }
+            if !globs.includes(path) {
+                return Err(Problem::blocked(
+                    "That path is outside the filtered selection.",
+                ));
+            }
+            let edit = *kind == "edit tree" && !protected(path) && !is_check(path);
+            selected.add(if edit { "file" } else { "read" }, path)?;
+        }
         Ok(selected)
     }
 
@@ -704,7 +710,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn one_member_keeps_only_rights_the_tree_would_supply() {
+    fn selected_members_keep_only_rights_the_tree_would_supply() {
         for op in ["scope", "context"] {
             let mut grant = Approval::default();
             grant.add(op, "src").unwrap();
@@ -719,7 +725,10 @@ mod tests {
                 "src/Vendor/a.ts",
                 "src/venv/a.ts",
             ] {
-                assert!(grant.narrow(invalid, false).is_err(), "{invalid}");
+                assert!(
+                    grant.narrow(&["src/main.ts", invalid], |_| false).is_err(),
+                    "{invalid}"
+                );
             }
             for (path, check) in [
                 ("src/main.ts", false),
@@ -727,7 +736,7 @@ mod tests {
                 ("src/tests/a.ts", false),
                 ("src/main.test.ts", false),
             ] {
-                let picked = grant.narrow(path, check).unwrap();
+                let picked = grant.narrow(&[path], |_| check).unwrap();
                 let mode = if op == "scope" && !check && path == "src/main.ts" {
                     "edit"
                 } else {
@@ -737,8 +746,17 @@ mod tests {
                 assert!(picked.globs.is_empty());
                 assert!(!picked.allows_deletion());
             }
+            let paths = ["src/main.ts", "src/tests/ok.ts", "src/demo.ts", "src/a.ts"];
+            let picked = grant.narrow(&paths, |p| p == "src/demo.ts").unwrap();
+            let edit = if op == "scope" { "edit" } else { "read" };
+            for (path, right) in paths.iter().zip([edit, "read", "read", edit]) {
+                assert!(picked.summary().contains(&(right, *path)));
+            }
+            assert_eq!(picked.summary().len(), 4);
+            assert!(grant.narrow(&[], |_| false).is_err());
+            assert!(grant.narrow(&["src/z.ts"; 9], |_| false).is_err());
             grant.add("read", "extra.ts").unwrap();
-            assert!(grant.narrow("src/main.ts", false).is_err());
+            assert!(grant.narrow(&["src/main.ts"], |_| false).is_err());
         }
     }
 
