@@ -36,4 +36,6 @@ The profile pins a socket, model SHA-256 and memory allowance. The receipt binds
 
 Requests have a 128 KiB wire limit, a 64 KiB prompt cap and a 4,096-token generation ceiling. The reference peer uses a 16,384-token model context. Responses have a 64 KiB wire limit. Invalid or incomplete responses cannot trigger tools. The process is explicitly managed by the operator. Bolt closes the socket when cancelled. An already running inference may continue in the peer until its own limit. No client-side retry or paid fallback occurs.
 
+The reference peer passes `--threads` to both prompt processing and token generation. It sets the OpenMP count before importing the runtime and requests one OpenBLAS thread. These are library settings. Apply independent OS limits when a hard ceiling is required. The peer accepts only a complete, single JSON action and rejects duplicate keys before encoding a response.
+
 Budget both processes and any required guest. Linux's reference peer applies an address-space limit. An operator-managed peer can have different resource behavior. Bolt reports its own memory separately. Native macOS memory enforcement, actual model speed, semantic accuracy and whole-workload resource measurements still need independent qualification.

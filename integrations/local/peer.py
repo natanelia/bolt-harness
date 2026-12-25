@@ -43,12 +43,30 @@ def decide_fixture(request):
     return {"input_tokens": 0, "output_tokens": 0, "action": action}
 
 
+def strict_object(frame):
+    # Re-encoding a plain dict would erase duplicate fields before the
+    # controller could see and reject them. Check every object first.
+    def unique(pairs):
+        value = dict(pairs)
+        if len(value) != len(pairs):
+            raise ValueError("Repeated JSON field")
+        return value
+
+    def reject(_):
+        raise ValueError("Non-finite JSON number")
+
+    value = json.loads(frame, object_pairs_hook=unique, parse_constant=reject)
+    if not isinstance(value, dict):
+        raise ValueError("Expected a JSON object")
+    return value
+
+
 def llama_backend(path, threads):
     from llama_cpp import Llama
 
     with path.open("rb") as file:
         identity = hashlib.file_digest(file, "sha256").hexdigest()
-    model = Llama(model_path=str(path), n_ctx=16384, n_threads=threads,
+    model = Llama(model_path=str(path), n_ctx=16384, n_threads=threads, n_threads_batch=threads,
                   n_gpu_layers=0, use_mmap=True, verbose=False)
 
     def decide(request):
@@ -60,7 +78,12 @@ def llama_backend(path, threads):
         choice, = answer["choices"]
         if choice["finish_reason"] != "stop":
             raise ValueError
-        body = json.loads(choice["message"]["content"])
+        text = choice["message"]["content"]
+        if not isinstance(text, str) or len(text.encode()) > 65536:
+            raise ValueError
+        body = strict_object(text)
+        if set(body) != {"action"} or not isinstance(body["action"], dict):
+            raise ValueError
         return {"input_tokens": answer["usage"]["prompt_tokens"],
                 "output_tokens": answer["usage"]["completion_tokens"], "action": body["action"]}
 
@@ -85,10 +108,10 @@ def handle(conn, profile, key, decide):
     frame = exact(conn, n)
     if not hmac.compare_digest(hmac.digest(key, REQUEST + pair + frame, "sha256"), tag):
         return
-    request = json.loads(frame)
+    request = strict_object(frame.decode("utf-8"))
     if request["model"] != model or request["max_tokens"] != 4096:
         return
-    output = json.dumps(decide(request), separators=(",", ":")).encode()
+    output = json.dumps(decide(request), separators=(",", ":"), allow_nan=False).encode()
     if not 1 <= len(output) <= 65536:
         return
     conn.sendall(struct.pack(">I", len(output)) + hmac.digest(key, RESPONSE + pair + output, "sha256") + output)
@@ -137,6 +160,10 @@ def main():
     if args.fixture:
         identity, decide = FIXTURE, decide_fixture
     else:
+        # Configure the numerical backends before importing the optional
+        # runtime. Thread requests do not constitute an OS resource limit.
+        os.environ["OPENBLAS_NUM_THREADS"] = "1"
+        os.environ["OMP_NUM_THREADS"] = str(args.threads)
         identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads)
     served = bytes.fromhex(raw)
     del raw
