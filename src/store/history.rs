@@ -108,6 +108,17 @@ impl Store {
                 "Select an eligible coding task with the same provider, profile and model. Use --fork for a new goal on a verified patch.",
             ));
         }
+        if parent.chatgpt.is_some()
+            && !parent
+                .registration
+                .as_ref()
+                .zip(child.registration.as_ref())
+                .is_some_and(|(a, b)| a.same_owner(b))
+        {
+            return Err(Problem::blocked(
+                "The saved patch belongs to a different or unavailable ChatGPT registration. Restore the original account or start a new task.",
+            ));
+        }
         if parent.explain_change && !child.explain_change && !fork {
             return Err(Problem::blocked(
                 "Keep --explain-change on this continuation or explicitly fork a new goal.",

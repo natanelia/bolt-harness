@@ -309,6 +309,70 @@ pub fn logout(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
     Err(unconfirmed())
 }
 
+/// Private comparison values. A profile name is an alias, not an identity.
+/// Scope the stable subject to this project. A fresh login may start a new
+/// task for the same principal. A login swap within one task must stop it.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Registration {
+    principal: String,
+    grant: Option<String>,
+}
+
+impl Registration {
+    fn new(project: &Path, host: &str, identity: &str, session: Option<&str>, task: &str) -> Self {
+        // identity already binds the verified issuer, registered client and
+        // subject. These tags contain no access, ID or refresh token.
+        let principal = digest(
+            "bolt.chatgpt.project/1",
+            &[
+                project.as_os_str().as_encoded_bytes(),
+                host.as_bytes(),
+                identity.as_bytes(),
+            ],
+        );
+        let grant = session.map(|id| {
+            digest(
+                "bolt.chatgpt.grant/1",
+                &[task.as_bytes(), principal.as_bytes(), id.as_bytes()],
+            )
+        });
+        Self { principal, grant }
+    }
+
+    /// Inspect registration metadata only. No key access, credential
+    /// decryption, login or network call. These values cannot authorize use.
+    pub fn inspect(profile: &str, project: &Path, task: &str) -> Result<Option<Self>> {
+        let Some(vault) = Vault::locate(profile, Some(project), false)? else {
+            return Ok(None);
+        };
+        let Some(p) = vault.profile()? else {
+            return Ok(None);
+        };
+        let host = vault.host()?.ok_or_else(signed_out)?;
+        Ok(Some(Self::new(
+            project,
+            &host.id,
+            &p.identity,
+            p.session.as_ref().map(|s| s.id.as_str()),
+            task,
+        )))
+    }
+
+    pub fn same_owner(&self, other: &Self) -> bool {
+        self.principal == other.principal
+    }
+
+    pub fn valid(&self, sent: bool) -> bool {
+        crate::problem::valid_hex(&self.principal, 64)
+            && (!sent || self.grant.is_some())
+            && self
+                .grant
+                .as_deref()
+                .is_none_or(|v| crate::problem::valid_hex(v, 64))
+    }
+}
+
 pub struct ChatGpt {
     codec: super::projection::Codec,
     vault: Vault,
@@ -331,6 +395,27 @@ pub struct Ready<'a> {
 }
 
 impl ChatGpt {
+    pub fn confirm(
+        &self,
+        expected: Option<&Registration>,
+        project: &Path,
+        task: &str,
+    ) -> Result<()> {
+        let actual = Registration::new(
+            project,
+            &self.host,
+            &self.identity,
+            Some(&self.session),
+            task,
+        );
+        if expected != Some(&actual) {
+            return Err(Problem::blocked(
+                "The ChatGPT registration or login changed after selection. Start a fresh task.",
+            ));
+        }
+        Ok(())
+    }
+
     pub fn open(
         name: &str,
         model: &str,
@@ -588,4 +673,37 @@ fn isolated_broker_process() {
         .find(|n| std::process::ExitCode::from(*n) == code)
         .unwrap();
     std::process::exit(n.into());
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    #[test]
+    fn renewal_keeps_the_principal_but_cannot_replace_a_planned_login() {
+        let new = |project: &str, host: &str, subject: &str, session: Option<&str>, task: &str| {
+            Registration::new(Path::new(project), host, subject, session, task)
+        };
+        let initial = new("work", "host-a", "user-a", Some("grant-a"), "task-a");
+        for other in [
+            new("project", "host-a", "user-a", Some("grant-a"), "task-a"),
+            new("work", "host-b", "user-a", Some("grant-a"), "task-a"),
+            new("work", "host-a", "user-b", Some("grant-a"), "task-a"),
+        ] {
+            assert!(!initial.same_owner(&other));
+            assert_ne!(initial, other);
+        }
+        assert!(initial.valid(true));
+        for change in [
+            new("work", "host-a", "user-a", Some("grant-b"), "task-a"),
+            new("work", "host-a", "user-a", Some("grant-a"), "task-b"),
+            new("work", "host-a", "user-a", None, "task-b"),
+        ] {
+            assert!(initial.same_owner(&change));
+            assert_ne!(initial, change);
+            assert_eq!(change.valid(true), change.grant.is_some());
+            for input in ["user-a", "grant-b", "grant-a", "task-b", "host-a", "work"] {
+                assert!(!serde_json::to_string(&change).unwrap().contains(input));
+            }
+        }
+    }
 }

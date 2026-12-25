@@ -454,7 +454,24 @@ pub fn run(
     } else {
         None
     };
+    let registration = if matches!(req.provider, Some(Route::ChatGpt)) {
+        let mark = trace.start(clock, "registration", &scope.revision);
+        clock.guard()?;
+        clock
+            .limits
+            .permit(Some(&scope.root), &[crate::policy::Right::Chatgpt])?;
+        let value = chatgpt::Registration::inspect(
+            req.account.as_deref().unwrap_or("default"),
+            &scope.root,
+            &task,
+        )?;
+        trace.finish(clock, &task, mark, Metrics::default(), None);
+        value
+    } else {
+        None
+    };
     let mut r = Receipt {
+        registration,
         pins,
         follow,
         session: None,
@@ -1208,14 +1225,15 @@ impl Agent<'_> {
 
     fn direct(&mut self, req: &Request) -> Result<Box<chatgpt::ChatGpt>> {
         self.timed("account", |s, _| {
-            chatgpt::ChatGpt::open(
+            let active = chatgpt::ChatGpt::open(
                 req.account.as_deref().unwrap_or("default"),
                 req.model.as_deref().unwrap_or(chatgpt::DEFAULT_MODEL),
                 s.r.intent == "ask",
                 Some(&s.r.scope.root),
                 s.clock,
-            )
-            .map(Box::new)
+            )?;
+            active.confirm(s.r.registration.as_ref(), &s.r.scope.root, &s.r.task)?;
+            Ok(Box::new(active))
         })
     }
 

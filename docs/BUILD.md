@@ -53,6 +53,7 @@ unit=$(cargo test --locked --offline --features checkpoint --bin bh \
   --config 'profile.test.package.ring.opt-level=3' --no-run --message-format=json |
   python3 -c 'import json,sys; print(next(m["executable"] for m in map(json.loads,sys.stdin) if m.get("executable")))')
 python3 -EsB scripts/check_login.py ./target/release/bh --unit "$unit" --out login.json
+python3 -EsB scripts/check_principal.py --unit "$unit" --out principal.json
 python3 -EsB scripts/bench_login.py ./target/release/bh --out login-timing.jsonl
 python3 -EsB scripts/check_standalone.py ./target/release/bh --out standalone.json
 ```

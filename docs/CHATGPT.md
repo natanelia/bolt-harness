@@ -35,6 +35,10 @@ If the system browser does not open on this computer, run `bh login --no-browser
 
 ## Accounts and control
 
+A saved repair branch belongs to the project and registered ChatGPT account that created it. Bolt privately binds the local vault host and verified issuer, client and subject to this project. Each task also pins its active sign-in. Sign in again with the same registered account to continue with a new grant. Reusing an alias for another account or replacing the vault cannot transfer that branch. Start a separate task to change accounts. A local review remains available under its normal evidence and retention rules.
+
+During task planning, only the direct ChatGPT route reads registration metadata. Decryption, renewal and networking remain separate. Neither account tags nor provider credentials appear in public plans or receipts. A local [two-account fixture](../evidence/development/principal.json) tests renewed access, rejection before inference and independent access after a registration change. It does not establish entitlement to a live model.
+
 | Command | Effect |
 | --- | --- |
 | `bh login --account work` | Create or reuse a separate local registration. Use the same `--account work` on status, models, tasks and logout. The name defaults to `default`. |

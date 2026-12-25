@@ -518,6 +518,9 @@ pub struct Receipt {
     pub provider: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chatgpt: Option<ChatGptPlan>,
+    // Private, project-scoped comparison only. Not part of the public plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registration: Option<crate::provider::chatgpt::Registration>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bedrock: Option<crate::provider::bedrock::Plan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -594,6 +597,10 @@ impl Receipt {
         };
         let base = match &self.chatgpt {
             Some(plan) => hash_json("bolt.chatgpt.plan/1", &(&base, plan)),
+            None => base,
+        };
+        let base = match &self.registration {
+            Some(registration) => hash_json("bolt.chatgpt.registration/1", &(&base, registration)),
             None => base,
         };
         let base = match &self.local {
@@ -1391,6 +1398,9 @@ fn validate_frames(
                         r.provider == "chatgpt"
                             && crate::provider::chatgpt::validate(&plan.profile, &plan.model)
                                 .is_ok()
+                    })
+                    && r.registration.as_ref().is_none_or(|registration| {
+                        r.provider == "chatgpt" && registration.valid(r.usage.chatgpt_requests > 0)
                     })
                     && local_attempts == usize::from(r.usage.local_requests)
                     && (r.provider == "local" || local_attempts == 0)

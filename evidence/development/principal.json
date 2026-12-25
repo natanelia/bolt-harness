@@ -1,0 +1,50 @@
+{
+  "schema": "bolt.principal/1",
+  "unit": "678cb4c04d38889e2287d5d65d782306b2227a6a87b05af08127d28389f09fc8",
+  "driver": "f272f2ab3f2cc00bf627ad09f8d96dbd0912b5b25dd6703c35c6df118cfe28a4",
+  "external_network": false,
+  "live_account": false,
+  "unchanged_parent": true,
+  "cases": [
+    {
+      "mode": "login",
+      "exit": 0,
+      "inference": 0
+    },
+    {
+      "mode": "fix",
+      "exit": 0,
+      "inference": 1
+    },
+    {
+      "mode": "reauthorize",
+      "exit": 0,
+      "inference": 0
+    },
+    {
+      "mode": "same_subject",
+      "exit": 0,
+      "inference": 1
+    },
+    {
+      "mode": "wrong_account",
+      "exit": 0,
+      "inference": 0
+    },
+    {
+      "mode": "different_subject",
+      "exit": 2,
+      "inference": 0
+    },
+    {
+      "mode": "review",
+      "exit": 0,
+      "inference": 0
+    },
+    {
+      "mode": "independent",
+      "exit": 0,
+      "inference": 1
+    }
+  ]
+}
