@@ -23,7 +23,7 @@ bh fix "Preserve lane connections" --file lanes.py \
   --test tests/test_removal.py --regression tests/test_snapshot.py
 ```
 
-With `--fail-fast` and one or more regressions, a confirmed assertion can end a candidate check after its first failing **file**. Put the most useful witness first. All tests in each observed file must match the frozen order and inventory. The baseline and any accepted patch still require the full group. Bolt reserves enough starts for the entire group before launching it. A missing or partial result never authorizes this shortcut.
+With `--fail-fast` and one or more regressions, a confirmed assertion can end a candidate check after its first failing **file**. Put the most useful witness first. In chat, use `/fail-fast on` or `/fail-fast off`. The switch applies to `/fix` and stays set until changed or the terminal closes. Read-only questions never launch test guests. All tests in each observed file must match the frozen order and inventory. The baseline and any accepted patch still require the full group. Bolt reserves enough starts for the entire group before launching it. A missing or partial result never authorizes this shortcut.
 
 `bh explain` lists the omitted tests under `not_run` and marks their files unavailable. This is separate from skips reported by the test framework. A later edit starts the group again. Rechecking a retained patch must reproduce the earlier observations. A previous full result still requires those rows, even with `--fail-fast`. A new full run may add observations to a recorded early failure only if it reproduces the complete recorded prefix.
 

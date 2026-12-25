@@ -38,6 +38,7 @@ const GUIDE: &str =
   /clear        clear the selection              /show         preview permissions
   /contract PATH  choose JSON examples           /test PATH    choose failing test
   /regression PATH  add a required test          /checks       show acceptance inputs
+  /fail-fast on|off  stop after a failing test file in a grouped /fix
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /files        list names in one tree           /more         next page
   /find TEXT    local literal search             /view PATH    local excerpt
@@ -154,6 +155,11 @@ impl Session {
         if setup.scope.test.is_none() && setup.scope.contract.is_none() {
             println!("  Checks     None selected · /fix can only propose a patch");
         }
+        if self.limits.fail_fast {
+            println!(
+                "  Fail fast  on for /fix · needs /test and /regression · full group required for a pass"
+            );
+        }
         if let Some(file) = &setup.scope.test {
             println!("  Test       {}", printable(file));
             for item in &setup.scope.regressions {
@@ -261,6 +267,19 @@ impl Session {
             }
             "stop" => {
                 println!("  No active task.");
+                return Ok(Action::Done);
+            }
+            "fail-fast" => {
+                self.limits.fail_fast = match arg {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err(Problem::blocked("Use /fail-fast on or /fail-fast off.")),
+                };
+                if self.limits.fail_fast {
+                    self.show();
+                } else {
+                    println!("  Fail fast  off · run the full test group");
+                }
                 return Ok(Action::Done);
             }
             "checks" if arg.is_empty() || arg == "clear" => {
@@ -582,7 +601,15 @@ impl Session {
     }
 
     fn perform(&mut self, action: Action, cancel: &Arc<AtomicBool>) -> Status {
-        let clock = Clock::new(self.limits.clone(), cancel.clone());
+        let mut limits = self.limits.clone();
+        if matches!(&action, Action::Command(cmd) if matches!(cmd.as_ref(), Command::Ask(_))) {
+            // Repair-only options never apply to an investigation. Keep
+            // them configured for the next repair without granting execution.
+            limits.group_launcher = false;
+            limits.task_launcher = false;
+            limits.fail_fast = false;
+        }
+        let clock = Clock::new(limits, cancel.clone());
         let done = AtomicBool::new(false);
         let mut ui = Ui::new(false, self.plain);
         let result = std::thread::scope(|scope| {

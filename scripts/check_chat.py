@@ -227,12 +227,15 @@ def why(exe, root):
     (root/"project/src").mkdir()
     (root/"project/src/view.ts").write_text('export const label = "Grey";\n')
     args = ["chat", "--read", "src/view.ts", "--provider", "codex", "--codex", peer,
-            "--model", "test-coding", "--state", root/"tasks", "-p"]
+            "--model", "test-coding", "--state", root/"tasks", "--task-launcher", "-p"]
     with terminal(exe,root,args) as (_,fd,_):
         receive(fd,PLAIN)
-        for cmd, result in [(b"/help-level guided",b"no additional model requests"),
+        for cmd, result in [(b"/fail-fast yes",b"Use /fail-fast"),
+                            (b"/fail-fast on",b"on for /fix"),
+                            (b"/help-level guided",b"no additional model requests"),
                             (b"Where is the label?",b"Look at label."),
                             (b"/why",b"token and price impact unknown"),
+                            (b"/checks",b"on for /fix"), (b"/fail-fast off",b"full test group"),
                             (b"/help-level minimal",b"minimal"), (b"/show",b"minimal")]:
             os.write(fd,cmd+b"\r")
             data=receive(fd,PLAIN,12)
