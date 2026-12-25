@@ -53,3 +53,26 @@ class ChurnAudit(unittest.TestCase):
                     altered = deepcopy(complete)
                     altered[index][field] = value
                     observe(altered, True)
+
+    def test_complete_coverage_of_three_distinct_pages(self):
+        rows = list(map(json.loads, PRIOR.read_bytes().splitlines()))
+        header, opening, *prompts, summary = [rows[0], *rows[103:]]
+        header.update(script=churn.PAGED, pages=3, interval_ms=5000)
+        digests = [s*64 for s in "abc"]
+        opening["reply"] = digests
+        for row in prompts:
+            row.update(at_ns=row["round"]*5_000_000_000, reply=digests)
+        summary.update(duration_ns=prompts[-1]["at_ns"]+prompts[-1]["elapsed_ns"]+1)
+        complete = [header, opening, *prompts, summary]
+        with TemporaryDirectory() as name:
+            path = Path(name)/"fixture.jsonl"
+            def observe(rows):
+                path.write_text("".join(json.dumps(v)+"\n" for v in rows))
+                return churn.audit(path)
+            self.assertEqual(observe(complete)["samples"][0]["total_pages"], 3000)
+            for i, field, value in ((0,"pages",1),(0,"pages",2),(1,"reply",digests[:2]),
+                                    (1,"reply",[digests[0]]*3),(3,"reply",digests[::-1])):
+                altered = deepcopy(complete)
+                altered[i][field] = value
+                with self.assertRaises(ValueError):
+                    observe(altered)

@@ -46,23 +46,28 @@ def sample(peers):
 
 
 def rounds(peers, expected, expected_size):
-    # A response is small enough to buffer per pseudoterminal. All processes
-    # are prompted before the first response is consumed.
+    # Measure each round from command submission to the last prompt.
+    # All controllers receive one command before any reply is consumed.
     started = time.monotonic_ns()
-    for _,fd in peers:
-        os.write(fd,b"/view large.py\r")
-    identities = set()
-    for _,fd in peers:
-        block = receive(fd,PLAIN,60)
-        require(expected in block and f"{expected_size} bytes".encode() in block
-                and b"0 omitted" in block and b"live, rechecked" in block,
-                "Incomplete result or changed read semantics")
-        identities.add(hashlib.sha256(block).hexdigest())
-    require(len(identities)==1,"Terminal responses differ")
-    return time.monotonic_ns()-started, identities.pop()
+    signatures = []
+    for i, excerpt in enumerate(expected):
+        command = b"/view large.py\r" if not i else b"/more\r"
+        for _,fd in peers:
+            require(os.write(fd, command) == len(command), "Incomplete input")
+        identities = set()
+        for _,fd in peers:
+            block = receive(fd,PLAIN,60)
+            require(block.count(excerpt) == 1 and f"{expected_size} bytes".encode() in block
+                    and b"0 omitted" in block and b"live, rechecked" in block
+                    and b"next page of this revision" in block, "Wrong page or changed read semantics")
+            identities.add(hashlib.sha256(block).hexdigest())
+        require(len(identities)==1,"Terminal responses differ")
+        signatures.append(identities.pop())
+    require(len(set(signatures)) == len(expected), "Repeated a page")
+    return time.monotonic_ns()-started, signatures
 
 
-def workload(exe, root, size_mib, sessions, count, emit, interval_ns=0):
+def workload(exe, root, size_mib, sessions, count, emit, interval_ns=0, pages=1):
     project=root/"project"
     project.mkdir(exist_ok=True)
     line=b"    total = price + delivery - voucher  # keep shipping\n"
@@ -72,7 +77,8 @@ def workload(exe, root, size_mib, sessions, count, emit, interval_ns=0):
         with path.open("xb") as body:
             for _ in range(size_mib):
                 body.write(data)
-    expected=b"byte 0 to 12288\r\n"+data[:PAGE].replace(b"\n",b"\r\n")
+    expected = [f"byte {i*PAGE} to {(i+1)*PAGE}\r\n".encode()
+                +data[i*PAGE:(i+1)*PAGE].replace(b"\n",b"\r\n") for i in range(pages)]
     source=sha(path)
     signature=None
     with ExitStack() as children:
@@ -107,7 +113,7 @@ def workload(exe, root, size_mib, sessions, count, emit, interval_ns=0):
             peak=max(peak,sum(p["Pss"] for p in values))
             max_fd_delta=max(max_fd_delta,max(post["fds"]-pre["fds"] for post,pre in zip(values,warm,strict=True)))
             times.append(elapsed)
-            emit(dict(event="prompt",sessions=sessions,round=i,at_ns=at,elapsed_ns=elapsed,processes=values))
+            emit(dict(event="prompt",sessions=sessions,round=i,at_ns=at,elapsed_ns=elapsed,processes=values,reply=reply))
         last=sample(peers)
         duration=time.monotonic_ns()-started
         for _,fd in peers:
@@ -133,6 +139,8 @@ def main():
     p.add_argument("--cycles",type=int,default=100)
     p.add_argument("--mib",type=int,default=4)
     p.add_argument("--sessions",type=int,default=10)
+    p.add_argument("--pages",type=int,choices=(1,3),default=1,
+                   help="Select the opening view alone or follow it with two checked /more commands.")
     p.add_argument("--interval-ms",type=int,default=0,
                    help="Pace the group only, starting one interval after warm-up. Zero runs both burst conditions.")
     p.add_argument("--out",type=Path,required=True)
@@ -145,20 +153,22 @@ def main():
     with tempfile.TemporaryDirectory(prefix="bolt-churn-") as temp,a.out.open("x") as log:
         def emit(item):
             print(json.dumps(item,separators=(",",":")),file=log,flush=True)
+        exe_hash=sha(exe)
         processor=re.search(r"^model name\s*:\s*(.+)",Path("/proc/cpuinfo").read_text(),re.M)
-        emit(dict(schema="bolt.terminal-churn/1",binary=sha(exe),script=sha(Path(__file__)),
+        emit(dict(schema="bolt.terminal-churn/1",binary=exe_hash,script=sha(Path(__file__)),
                   cpu=processor.group(1) if processor else None,threads=os.cpu_count(),
                   kernel=platform.release(),machine=platform.machine(),initial=ambient(),page_bytes=PAGE,
-                  size_mib=a.mib,cycles=a.cycles,warmups=5,interval_ms=a.interval_ms,
+                  size_mib=a.mib,cycles=a.cycles,warmups=5,interval_ms=a.interval_ms,pages=a.pages,
                   scope="Independent plain terminal controllers, no provider or guest. Warm file. Prompt samples only. "
                         "HWM is approximate RSS per process. Cgroup counters include unrelated work. "
                         "Round latency covers all requests until the last prompt. Sampling is outside the round."))
         for sessions in ((a.sessions,) if a.interval_ms else (1,a.sessions)):
-            result=workload(exe,Path(temp),a.mib,sessions,a.cycles,emit,a.interval_ms*1000000)
+            result=workload(exe,Path(temp),a.mib,sessions,a.cycles,emit,a.interval_ms*1000000,a.pages)
             require(max(result["pss_growth_kib"])<2048 and max(result["fds_growth"])<=0
                     and max(result["threads_growth"])<=0
                     and result["duration_ns"]>=a.cycles*a.interval_ms*1000000,
                     "Investigate quiescent growth before promotion")
+        require(sha(exe)==exe_hash, "Changed executable during capture")
 
 
 if __name__=="__main__":
