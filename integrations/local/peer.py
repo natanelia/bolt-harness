@@ -85,14 +85,55 @@ def checked_runtime(runtime):
         def eval(self, tokens):
             if self.checkpoint is None:
                 return super().eval(tokens)
-            # Keep the backend's original batch boundaries. An in-progress
-            # native evaluation must return before cancellation takes effect.
+            # Preserve the native batch boundaries. These checks work even
+            # when the optional in-evaluation CPU callback is unavailable.
             for start in range(0, len(tokens), self.n_batch):
                 self.checkpoint()
                 super().eval(tokens[start:start + self.n_batch])
             self.checkpoint()
 
     return LocalModel
+
+
+class NativeCancel:
+    """One CPU model, one in-flight request, one synchronous abort callback."""
+
+    def __init__(self, model, binding):
+        self.binding = binding
+        self.check = None
+        self.cancelled = False
+        # llama.cpp borrows this function pointer. Keep its Python owner
+        # alive until the model closes, including while no client is active.
+        model.bolt_abort_hook = binding.ggml_abort_callback(self.poll)
+        binding.llama_set_abort_callback(model.ctx, model.bolt_abort_hook, None)
+
+    def poll(self, _data):
+        # A Python exception must never propagate through the C callback.
+        if self.cancelled:
+            return True
+        try:
+            if self.check is not None:
+                self.check()
+        except BaseException:
+            self.cancelled = True
+        return self.cancelled
+
+    def release(self, model):
+        self.check = None
+        if self.cancelled:
+            # llama_decode can leave an already processed microbatch in
+            # memory. Stop serving if the reset cannot be confirmed.
+            try:
+                self.binding.llama_synchronize(model.ctx)
+                memory = self.binding.llama_get_memory(model.ctx)
+                if not memory:
+                    raise ValueError
+                self.binding.llama_memory_clear(memory, True)
+                model.reset()
+            except Exception:
+                raise SystemExit("Cannot clear the interrupted model context. Restart the peer.") from None
+            self.cancelled = False
+            raise EOFError from None
 
 
 def operation_first(schema):
@@ -109,15 +150,20 @@ def operation_first(schema):
     return {**schema, "properties": {**fields, "action": {**action, "anyOf": variants}}}
 
 
-def llama_backend(path, threads, batch_tokens=512, *, op_first=False):
-    from llama_cpp import Llama
+def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_eval=False):
+    import llama_cpp
+
+    if interrupt_eval and getattr(llama_cpp, "__version__", None) != "0.3.19":
+        raise SystemExit("Native interruption is tested only with llama-cpp-python 0.3.19.")
 
     with path.open("rb") as file:
         identity = hashlib.file_digest(file, "sha256").hexdigest()
-    model = checked_runtime(Llama)(
+    model = checked_runtime(llama_cpp.Llama)(
         model_path=str(path), n_ctx=16384, n_batch=batch_tokens, n_ubatch=batch_tokens,
         n_threads=threads, n_threads_batch=threads,
         n_gpu_layers=0, use_mmap=True, verbose=False)
+
+    interrupt = NativeCancel(model, llama_cpp) if interrupt_eval else None
 
     def decide(request, checkpoint=None):
         schema = request["response_schema"]
@@ -125,6 +171,8 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False):
             schema = operation_first(schema)
         model.reset()
         model.checkpoint = checkpoint
+        if interrupt is not None:
+            interrupt.check = checkpoint
         try:
             answer = model.create_chat_completion(
                 messages=[{"role": "user", "content": request["prompt"]}],
@@ -133,6 +181,8 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False):
         finally:
             # Never consult another request's socket on the next inference.
             model.checkpoint = None
+            if interrupt is not None:
+                interrupt.release(model)
         choice, = answer["choices"]
         if choice["finish_reason"] != "stop":
             raise ValueError
@@ -210,6 +260,8 @@ def main():
     parser.add_argument("--batch-tokens", type=int, default=512,
                         help="Max prompt tokens per native evaluation (1–512, default 512). "
                              "Smaller batches check cancellation more often.")
+    parser.add_argument("--interrupt-eval", action="store_true",
+                        help="Experimental CPU abort callback with llama-cpp-python 0.3.19")
     parser.add_argument("--operation-first", action="store_true",
                         help="Emit the operation name before its arguments in the local grammar.")
     model = parser.add_mutually_exclusive_group(required=True)
@@ -223,8 +275,8 @@ def main():
         parser.error("Invalid memory or CPU allowance")
     if not 1 <= args.batch_tokens <= 512:
         parser.error("Use a prompt batch size of 1–512 tokens.")
-    if args.fixture and (args.batch_tokens != 512 or args.operation_first):
-        parser.error("Prompt batch and grammar controls require --gguf.")
+    if args.fixture and (args.batch_tokens != 512 or args.operation_first or args.interrupt_eval):
+        parser.error("Prompt batch, grammar and evaluation controls require --gguf.")
     if sys.platform.startswith("linux"):
         cap = args.memory_mib * 1048576
         resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
@@ -236,7 +288,8 @@ def main():
         os.environ["OPENBLAS_NUM_THREADS"] = "1"
         os.environ["OMP_NUM_THREADS"] = str(args.threads)
         identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads,
-                                         args.batch_tokens, op_first=args.operation_first)
+                                         args.batch_tokens, op_first=args.operation_first,
+                                         interrupt_eval=args.interrupt_eval)
     served = bytes.fromhex(raw)
     del raw
     serve(args.directory, args.memory_mib, identity, decide, served)

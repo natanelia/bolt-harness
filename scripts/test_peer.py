@@ -14,13 +14,14 @@ from check_local import peer
 
 
 class ModelPeer(unittest.TestCase):
-    def backend(self, threads, batch_tokens=512, *, op_first=False):
+    def backend(self, threads, batch_tokens=512, *, op_first=False, native=None):
         runtime = MagicMock()
 
         class Model:
             def __init__(self, **kwargs):
                 runtime(**kwargs)
                 runtime.instance = self
+                self.ctx = "cpu"
                 self.n_batch = kwargs["n_batch"]
                 self.reset = runtime.return_value.reset
                 self.create_chat_completion = runtime.return_value.create_chat_completion
@@ -31,8 +32,11 @@ class ModelPeer(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "fake.gguf"
             source.write_bytes(b"synthetic weights")
-            with patch.dict(sys.modules, llama_cpp=types.SimpleNamespace(Llama=Model)):
-                digest, decide = peer.llama_backend(source, threads, batch_tokens, op_first=op_first)
+            binding = types.SimpleNamespace() if native is None else native
+            binding.Llama = Model
+            with patch.dict(sys.modules, llama_cpp=binding):
+                digest, decide = peer.llama_backend(source, threads, batch_tokens, op_first=op_first,
+                                                    interrupt_eval=native is not None)
             self.assertEqual(digest, hashlib.sha256(source.read_bytes()).hexdigest())
             runtime.assert_called_once_with(model_path=str(source), n_ctx=16384, n_threads=threads,
                                             n_batch=batch_tokens, n_ubatch=batch_tokens,
@@ -66,6 +70,80 @@ class ModelPeer(unittest.TestCase):
         variants[0]["required"].remove("op")
         with self.assertRaises(ValueError):
             peer.operation_first(schema)
+
+    @staticmethod
+    def binding():
+        module = MagicMock()
+        module.__version__ = "0.3.19"
+        module.ggml_abort_callback.side_effect = lambda callback: callback
+        module.llama_get_memory.return_value = "kv"
+        return module
+
+    def test_native_abort_is_scoped_and_clears_interrupted_state(self):
+        binding = self.binding()
+        model, decide = self.backend(2, native=binding)
+        request = dict(prompt="sample", response_schema={}, max_tokens=32)
+        hook = model.bolt_abort_hook
+        binding.llama_set_abort_callback.assert_called_once_with(model.ctx, hook, None)
+        seen = []
+
+        def inside(**_kwargs):
+            self.assertTrue(hook(None))
+            self.assertTrue(hook(None))
+            raise RuntimeError("aborted")
+
+        def disconnected():
+            seen.append("before")
+            raise EOFError
+
+        model.create_chat_completion.side_effect = inside
+        with self.assertRaises(EOFError):
+            decide(request, disconnected)
+        self.assertIsNone(model.checkpoint)
+        self.assertFalse(hook(None))
+        self.assertEqual(seen, ["before"])
+        binding.llama_synchronize.assert_called_once_with(model.ctx)
+        binding.llama_memory_clear.assert_called_once_with("kv", True)
+        self.assertEqual(model.reset.call_count, 2)
+
+        def resumed(**_kwargs):
+            self.assertFalse(hook(None))
+            return self.result('{"action":{"op":"discover","name":"tools"}}')
+
+        model.create_chat_completion.side_effect = resumed
+        reply = decide(request, lambda: seen.append("after"))
+        self.assertEqual(reply["action"]["op"], "discover")
+        self.assertEqual(seen, ["before", "after"])
+        self.assertFalse(hook(None))
+        binding.llama_memory_clear.assert_called_once()
+
+    def test_native_reset_failure_stops_even_when_the_backend_returns_text(self):
+        for missing in (True, False):
+            binding = self.binding()
+            if missing:
+                binding.llama_get_memory.return_value = None
+            else:
+                binding.llama_memory_clear.side_effect = RuntimeError("secret")
+            model, decide = self.backend(2, native=binding)
+
+            def returns_anyway(**_kwargs):
+                self.assertTrue(model.bolt_abort_hook(None))
+                return self.result('{"action":{"op":"run","name":"required"}}')
+
+            model.create_chat_completion.side_effect = returns_anyway
+            with self.assertRaises(SystemExit) as ex:
+                decide(dict(prompt="sample", response_schema={}, max_tokens=32),
+                       MagicMock(side_effect=OSError("socket closed")))
+            self.assertNotIn("secret", str(ex.exception))
+            self.assertIsNone(model.checkpoint)
+            self.assertTrue(model.bolt_abort_hook(None))
+
+    def test_unsupported_callback_is_not_silently_ignored(self):
+        binding = self.binding()
+        binding.__version__ = "unknown"
+        with self.assertRaises(SystemExit):
+            self.backend(1, native=binding)
+        binding.llama_set_abort_callback.assert_not_called()
 
     def test_checkpoint_cadence_preserves_prompt_tokens(self):
         for batch in (1, 16, 64, 512):

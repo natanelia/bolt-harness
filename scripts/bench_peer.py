@@ -25,7 +25,7 @@ from search_fixtures import record
 
 ROOT = Path(__file__).resolve().parents[1]
 PEER = ROOT / "integrations/local/peer.py"
-SCHEMA = "bolt.peer-trial/2"
+SCHEMA = "bolt.peer-trial/3"
 ORIGINAL_PEER = "9c7986eeb3258b377606f0a042de47b8e405503cc3021788c91e2e6b5c6cbd39"
 FIXTURE = hashlib.sha256(b"bolt.local/1 deterministic fixture").hexdigest()
 TASKS = ("ask", "fix")
@@ -78,6 +78,8 @@ def session(args, root, env, *, service=(PEER,)):
     memory = 128 if args.fixture else args.memory_mib
     commands = [args.python.absolute(), "-I", *service, root/"server", "--threads", str(args.threads),
                 "--memory-mib", str(memory), "--batch-tokens", str(args.batch_tokens), *model]
+    if getattr(args, "interrupt_eval", False):
+        commands.append("--interrupt-eval")
     if getattr(args, "operation_first", False):
         commands.append("--operation-first")
     start = now()
@@ -187,7 +189,7 @@ def capture(args):
                            peer=sha(PEER), driver=sha(Path(__file__)), fixture=fixture_id(),
                            tasks=args.tasks, modes=args.modes, memory_mib=memory, threads=args.threads,
                            batch_tokens=None if args.fixture else args.batch_tokens,
-                           operation_first=args.operation_first,
+                           operation_first=args.operation_first, interrupt_eval=args.interrupt_eval,
                            started_ns=start, startup_us=launch_us, peer_kib=peer_memory(proc.pid),
                            environment=environment()))
             print(f"Local peer ready in {launch_us/1e6:.3f} s", flush=True)
@@ -225,12 +227,16 @@ def display(row):
 def batch_size(record, version):
     synthetic = record["model"] == FIXTURE
     if record["schema"] == version+"/1":
-        require("batch_tokens" not in record and record["peer"] == ORIGINAL_PEER,
+        require("interrupt_eval" not in record and "batch_tokens" not in record and record["peer"] == ORIGINAL_PEER,
                 "Unknown legacy inference batch")
         return None if synthetic else 512
     size = record["batch_tokens"]
-    require(record["schema"] == version+"/2" and
-            (size is None if synthetic else type(size) is int and 1 <= size <= 512),
+    if record["schema"] == version+"/2":
+        require("interrupt_eval" not in record, "Legacy peers did not use native interruption")
+    else:
+        require(record["schema"] == version+"/3" and type(record.get("interrupt_eval")) is bool
+                and (not synthetic or not record["interrupt_eval"]), "Invalid interrupt setting")
+    require((size is None if synthetic else type(size) is int and 1 <= size <= 512),
             "Invalid or missing inference batch")
     return size
 
@@ -256,61 +262,65 @@ def audit(path):
              for mode in (modes if i % 2 == 0 else modes[::-1])]
     require([(r["task"], r["mode"]) for r in rows] == order, "Missing observations")
     for row in rows:
-        u = row["usage"]
-        require(row["model"] == h["model"] and row["provider"] == "local" and not row["host_changes"]
-                and row["checkout_unchanged"] and row["historical_match"] and not row["unresolved"]
-                and 0 < row["elapsed_us"] <= row["wall_us"] and u["guest_attempts"] == 0
-                and not any(u.get(k) for k in ("api_key_calls", "codex_invocations", "bedrock_requests",
-                                               "chatgpt_requests")), "Changed source, provider or timing")
-        spans = row["spans"]
-        local = [s for s in spans if s["op"] == "local"]
-        require([s["seq"] for s in spans] == list(range(1, len(spans)+1))
-                and len(local) == u["local_requests"] and 0 < len(local) <= 4
-                and all(s["us"] >= 0 for s in spans), "Missing local calls")
-        ops = [s["op"] for s in spans]
-        completed = [s["op"] for s in spans if s["outcome"] == "complete"]
-        require(ops[:3] == ["snapshot", "plan", "journal_open"]
-                and ops.count("focus") == int(row["mode"] == "focus")
-                and u["edits"] == completed.count("seal")
-                and u["checks"] == completed.count("record_check") == completed.count("grade")
-                and u["edits"] == completed.count("candidate")
-                and completed.count("baseline") == int(row["task"] == "fix")
-                and sum(s["us"] for s in local) <= row["elapsed_us"]
-                and all(s["first_byte_us"] is None or 0 <= s["first_byte_us"] <= s["us"] for s in local),
-                "Missing or stale tool timings")
-        token_reports = [s["tokens"] for s in local if s["tokens"] is not None]
-        require(len(token_reports) == u["reported_turns"]
-                and all(s["tokens"] is not None or s["outcome"] != "complete" for s in local)
-                and all(s["tokens"] is None or s["op"] == "local" for s in spans)
-                and all(0 <= t["input"] <= 1048576 and 0 <= t["output"] <= 4096 for t in token_reports)
-                and all(sum(t[k] for t in token_reports) == (u[k+"_tokens"] or 0) for k in ("input","output")),
-                "Token usage differs from the observed responses")
-        if row["peer_kib"] is not None:
-            p = row["peer_kib"]
-            require(0 < p["VmRSS"] <= p["VmHWM"] <= 1024 * h["memory_mib"] and p["VmSwap"] >= 0,
-                    "Invalid peer memory")
-        require(all(re.fullmatch("[0-9a-f]{64}", row[k]) for k in ("base", "checker"))
-                and re.fullmatch("[0-9a-f]{32}", row["id"]) and row["exit"] == EXIT.get(row["status"])
-                and all(type(row[k]) is bool for k in ("cited", "correct_answer", "empty_patch", "exact_patch"))
-                and not (row["empty_patch"] and row["exact_patch"]), "Missing identity or inconsistent outcome")
-        require(all(row["usage"][k] == 0 for k in ("input_tokens", "output_tokens"))
-                if h["model"] == FIXTURE else all(t["input"] and t["output"] for t in token_reports),
-                "Unexpected model or fixture counts")
-        if row["exit"] == 0:
-            require(row["status"] == ("answered" if row["task"] == "ask" else "verified")
-                    and (h["model"] == FIXTURE or u["input_tokens"] > 0 and u["output_tokens"] > 0),
-                    "Unsupported successful outcome")
-        if row["task"] == "ask":
-            require(row["candidate"] is None and row["empty_patch"] and not row["first_eligible_us"]
-                    and u["edits"] == u["checks"] == 0, "Changed a read-only task")
-        elif row["status"] == "verified":
-            require(row["first_eligible_us"] and re.fullmatch("[0-9a-f]{64}", row["candidate"] or "")
-                    and not row["empty_patch"] and u["edits"] >= 1
-                    and u["checks"] == u["edits"]+1 and row["checks_passed"] == row["checks_total"] == 3,
-                    "Wrong repair evidence")
-        if row["task"] == "fix" and row["first_eligible_us"] is not None:
-            require(0 < row["first_eligible_us"] <= row["elapsed_us"], "Invalid first eligible time")
+        audit_result(h, row)
     return h, rows
+
+
+def audit_result(h, row):
+    u = row["usage"]
+    require(row["model"] == h["model"] and row["provider"] == "local" and not row["host_changes"]
+            and row["checkout_unchanged"] and row["historical_match"] and not row["unresolved"]
+            and 0 < row["elapsed_us"] <= row["wall_us"] and u["guest_attempts"] == 0
+            and not any(u.get(k) for k in ("api_key_calls", "codex_invocations", "bedrock_requests",
+                                           "chatgpt_requests")), "Changed source, provider or timing")
+    spans = row["spans"]
+    local = [s for s in spans if s["op"] == "local"]
+    require([s["seq"] for s in spans] == list(range(1, len(spans)+1))
+            and len(local) == u["local_requests"] and 0 < len(local) <= 4
+            and all(s["us"] >= 0 for s in spans), "Missing local calls")
+    ops = [s["op"] for s in spans]
+    completed = [s["op"] for s in spans if s["outcome"] == "complete"]
+    require(ops[:3] == ["snapshot", "plan", "journal_open"]
+            and ops.count("focus") == int(row["mode"] == "focus")
+            and u["edits"] == completed.count("seal")
+            and u["checks"] == completed.count("record_check") == completed.count("grade")
+            and u["edits"] == completed.count("candidate")
+            and completed.count("baseline") == int(row["task"] == "fix")
+            and sum(s["us"] for s in local) <= row["elapsed_us"]
+            and all(s["first_byte_us"] is None or 0 <= s["first_byte_us"] <= s["us"] for s in local),
+            "Missing or stale tool timings")
+    token_reports = [s["tokens"] for s in local if s["tokens"] is not None]
+    require(len(token_reports) == u["reported_turns"]
+            and all(s["tokens"] is not None or s["outcome"] != "complete" for s in local)
+            and all(s["tokens"] is None or s["op"] == "local" for s in spans)
+            and all(0 <= t["input"] <= 1048576 and 0 <= t["output"] <= 4096 for t in token_reports)
+            and all(sum(t[k] for t in token_reports) == (u[k+"_tokens"] or 0) for k in ("input","output")),
+            "Token usage differs from the observed responses")
+    if row["peer_kib"] is not None:
+        p = row["peer_kib"]
+        require(0 < p["VmRSS"] <= p["VmHWM"] <= 1024 * h["memory_mib"] and p["VmSwap"] >= 0,
+                "Invalid peer memory")
+    require(all(re.fullmatch("[0-9a-f]{64}", row[k]) for k in ("base", "checker"))
+            and re.fullmatch("[0-9a-f]{32}", row["id"]) and row["exit"] == EXIT.get(row["status"])
+            and all(type(row[k]) is bool for k in ("cited", "correct_answer", "empty_patch", "exact_patch"))
+            and not (row["empty_patch"] and row["exact_patch"]), "Missing identity or inconsistent outcome")
+    require(all(row["usage"][k] == 0 for k in ("input_tokens", "output_tokens"))
+            if h["model"] == FIXTURE else all(t["input"] and t["output"] for t in token_reports),
+            "Unexpected model or fixture counts")
+    if row["exit"] == 0:
+        require(row["status"] == ("answered" if row["task"] == "ask" else "verified")
+                and (h["model"] == FIXTURE or u["input_tokens"] > 0 and u["output_tokens"] > 0),
+                "Unsupported successful outcome")
+    if row["task"] == "ask":
+        require(row["candidate"] is None and row["empty_patch"] and not row["first_eligible_us"]
+                and u["edits"] == u["checks"] == 0, "Changed a read-only task")
+    elif row["status"] == "verified":
+        require(row["first_eligible_us"] and re.fullmatch("[0-9a-f]{64}", row["candidate"] or "")
+                and not row["empty_patch"] and u["edits"] >= 1
+                and u["checks"] == u["edits"]+1 and row["checks_passed"] == row["checks_total"] == 3,
+                "Wrong repair evidence")
+    if row["task"] == "fix" and row["first_eligible_us"] is not None:
+        require(0 < row["first_eligible_us"] <= row["elapsed_us"], "Invalid first eligible time")
 
 
 def main():
@@ -328,6 +338,7 @@ def main():
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--batch-tokens", type=int, default=512)
     parser.add_argument("--operation-first", action="store_true")
+    parser.add_argument("--interrupt-eval", action="store_true")
     parser.add_argument("--memory-mib", type=int, default=4096)
     args = parser.parse_args()
     if args.audit:
@@ -340,8 +351,8 @@ def main():
             parser.error("Supply --binary, --out and the expected --sha256 for a GGUF")
         if len(set(args.tasks)) != len(args.tasks) or len(set(args.modes)) != len(args.modes):
             parser.error("Choose each task and mode once")
-        if args.fixture and args.operation_first:
-            parser.error("A grammar experiment requires a GGUF")
+        if args.fixture and (args.operation_first or args.interrupt_eval):
+            parser.error("Grammar and evaluation experiments require a GGUF")
         if not 1 <= args.batch_tokens <= 512 or (args.fixture and args.batch_tokens != 512):
             parser.error("Use 1–512 batch tokens for a GGUF and the default for fixtures")
         if not 1 <= args.threads <= 16 or not 128 <= args.memory_mib <= 32768:

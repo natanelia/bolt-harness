@@ -142,6 +142,31 @@ class TrialAudit(unittest.TestCase):
         with self.assertRaises(ValueError):
             stop.audit(dict(fixture, schema="bolt.peer-stop/2", batch_tokens=32))
 
+    def test_respond_to_an_independent_task_after_cancellation(self):
+        result = json.loads((ROOT/"fixture-after-fix.json").read_bytes())
+        stop.audit(result)
+        self.assertFalse(result["interrupt_eval"])
+        self.assertTrue(lab.exact(result["after"]))
+        self.assertEqual(result["after"]["task"], "fix")
+        for key, value in (("interrupt_eval", True), ("operation_first", True), ("batch_tokens", 512)):
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                stop.audit(dict(result, **{key: value}))
+        for change in ("reset", "stale", "unreported", "source", "check"):
+            trial = copy.deepcopy(result)
+            row = trial["after"]
+            if change == "reset":
+                trial["samples"][0]["native_resets"] = 1
+            if change == "stale":
+                row["historical_match"] = False
+            if change == "unreported":
+                row["usage"]["reported_turns"] = 0
+            if change == "source":
+                row["checkout_unchanged"] = False
+            if change == "check":
+                row["checks_passed"] = 1
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                stop.audit(trial)
+
     def test_stop_requires_both_sides_and_a_fresh_handshake(self):
         result = json.loads((ROOT/"fixture-stop.json").read_bytes())
         stop.audit(result)

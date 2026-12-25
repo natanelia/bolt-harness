@@ -78,3 +78,15 @@ The [operation-first run](operation-first.jsonl) used `--operation-first --modes
 The repair reached its first eligible revision after 69.232 seconds. One model call proposed the exact private change. The question again requested a blocked inspection. Both outcomes are retained. Peer startup took 15.097 seconds separately. Its largest reported VmHWM was 2,413,072 KiB. The byte and token counts don't establish prompt equality by themselves. The binding test checks message equality and the [grammar comparison](grammar.json) checks the decoder input.
 
 The exposed repair has a narrow text oracle. There was no independent human review, live subscription, hidden project suite or end-to-end comparison against Codex. Keep the option experimental.
+
+### Interrupted native inference
+
+The optional `--interrupt-eval` experiment attaches the CPU backend's abort callback in `llama-cpp-python==0.3.19`. A closed socket stops the current request. If the callback fired, the peer synchronizes the backend, clears model memory and resets its token count before returning to service. An unavailable reset terminates the peer. Ordinary batch-boundary checks remain active. Use the default path for other versions.
+
+[The plumbing check](fixture-after-fix.json) cancels two requests, authenticates a new connection after each and then requests a different task in the same process. It produced the exact repair and three passing checks. This deterministic fixture uses no model or native callbacks. Its deliberate delay is excluded from speed comparisons.
+
+```sh
+python3 -EsB scripts/check_local_stop.py --audit evidence/development/local/fixture-after-fix.json
+python3 -EsB scripts/check_local_stop.py --binary ./target/release/bh \
+  --fixture --count 2 --after fix --out fixture-after.json
+```
