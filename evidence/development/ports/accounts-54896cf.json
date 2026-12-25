@@ -1,0 +1,460 @@
+{
+  "binary_sha256": "a5f3255e883efdb8ef054432a9674577860e277033ed6edceb718b044ec12d16",
+  "https": false,
+  "offline": true,
+  "results": {
+    "ambiguous_catalog": {
+      "browser": false,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 4,
+      "prompts": 1,
+      "status": "provider"
+    },
+    "bad_final_id": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "bad_reasoning": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "bad_usage": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "changed_final": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "ci": {
+      "browser": false,
+      "calls": [],
+      "exit": 2,
+      "prompts": 0,
+      "status": "blocked"
+    },
+    "different_text": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "disconnected": {
+      "browser": false,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 4,
+      "prompts": 1,
+      "status": "provider"
+    },
+    "doctor": {
+      "browser": false,
+      "calls": [],
+      "exit": 0,
+      "prompts": 0,
+      "status": "answered"
+    },
+    "done": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "pending": 0,
+      "prompts": 1,
+      "status": "verified",
+      "usage": {
+        "cached_input_tokens": 5,
+        "input_tokens": 84,
+        "output_tokens": 12,
+        "provider_attempts": 1,
+        "reasoning_tokens": 3
+      }
+    },
+    "duplicate": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "duplicate_models": {
+      "browser": false,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 4,
+      "prompts": 1,
+      "status": "provider"
+    },
+    "first": {
+      "browser": true,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "prompts": 2,
+      "status": "answered"
+    },
+    "fix": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "pending": 0,
+      "prompts": 1,
+      "status": "verified",
+      "usage": {
+        "cached_input_tokens": 5,
+        "input_tokens": 84,
+        "output_tokens": 12,
+        "provider_attempts": 1,
+        "reasoning_tokens": 3
+      }
+    },
+    "grouped": {
+      "browser": false,
+      "calls": [
+        "/v1/responses",
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "pending": 0,
+      "prompts": 1,
+      "status": "answered",
+      "usage": {
+        "cached_input_tokens": 10,
+        "input_tokens": 168,
+        "output_tokens": 24,
+        "provider_attempts": 2,
+        "reasoning_tokens": 6
+      }
+    },
+    "logout": {
+      "browser": false,
+      "calls": [
+        "/api/accounts/oauth/revoke"
+      ],
+      "exit": 0,
+      "prompts": 1,
+      "status": "answered"
+    },
+    "lost": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "missing_end": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "models": {
+      "browser": false,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 0,
+      "prompts": 1,
+      "status": "answered"
+    },
+    "no_details": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "pending": 0,
+      "prompts": 1,
+      "status": "verified",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": 84,
+        "output_tokens": 12,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "offline_hint": {
+      "browser": false,
+      "calls": [],
+      "exit": 0,
+      "prompts": 0,
+      "status": "answered"
+    },
+    "premature_done": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "redirect": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "reenable": {
+      "browser": true,
+      "calls": [
+        "/api/accounts/oauth/token",
+        "/.well-known/jwks.json"
+      ],
+      "exit": 0,
+      "prompts": 1,
+      "status": "answered"
+    },
+    "refusal": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 4,
+      "pending": 0,
+      "prompts": 1,
+      "status": "provider",
+      "usage": {
+        "cached_input_tokens": 5,
+        "input_tokens": 84,
+        "output_tokens": 12,
+        "provider_attempts": 1,
+        "reasoning_tokens": 3
+      }
+    },
+    "repeated_item": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "sequence_gap": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "signed_out": {
+      "browser": false,
+      "calls": [],
+      "exit": 0,
+      "prompts": 0,
+      "status": "answered"
+    },
+    "single": {
+      "browser": false,
+      "calls": [
+        "/v1/responses",
+        "/v1/responses"
+      ],
+      "exit": 0,
+      "pending": 0,
+      "prompts": 1,
+      "status": "answered",
+      "usage": {
+        "cached_input_tokens": 10,
+        "input_tokens": 168,
+        "output_tokens": 24,
+        "provider_attempts": 2,
+        "reasoning_tokens": 6
+      }
+    },
+    "status": {
+      "browser": false,
+      "calls": [],
+      "exit": 0,
+      "prompts": 0,
+      "status": "answered"
+    },
+    "tool": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    },
+    "unsafe_catalog": {
+      "browser": false,
+      "calls": [
+        "/v1/models"
+      ],
+      "exit": 4,
+      "prompts": 1,
+      "status": "provider"
+    },
+    "wrong_id": {
+      "browser": false,
+      "calls": [
+        "/v1/responses"
+      ],
+      "exit": 6,
+      "pending": 1,
+      "prompts": 1,
+      "status": "unresolved",
+      "usage": {
+        "cached_input_tokens": null,
+        "input_tokens": null,
+        "output_tokens": null,
+        "provider_attempts": 1,
+        "reasoning_tokens": null
+      }
+    }
+  },
+  "schema": "bolt.port-accounts/1",
+  "short": false
+}

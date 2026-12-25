@@ -44,3 +44,23 @@ The original development target regenerated the entire controller for an unchang
 | Literals | 36.069 / 61.147 | 53.162 / 84.399 | 4972 / 4080 |
 | 1 MiB ranges | 14.343 / 22.107 | 24.458 / 43.712 | 4968 / 4192 |
 | 8 MiB ranges | 52.395 / 85.390 | 96.336 / 162.785 | 4996 / 4192 |
+
+## CPU-specific development experiment
+
+The `ssse3.jsonl` arm uses `de457e6` again, this time with Clang `-O3 -DNDEBUG -mssse3`. This requires SSSE3. Do not distribute this profile as generic x86-64. All 42 source controls and all 100 paired outputs per condition passed. A single release build took 122.935 s from clean, 0.016 s unchanged and 184.919 s after an edit. The edit overlapped other workloads on this shared host. Check `clever-ssse3-build.jsonl` and `clever-ssse3-controls.json` for exact inputs.
+
+| Work | Rust p50 / p95 ms | CleverLang p50 / p95 ms | Rust / CleverLang median peak KiB |
+| --- | ---: | ---: | ---: |
+| Version | 4.274 / 10.534 | 6.603 / 13.436 | 3324 / 2632 |
+| Glob | 10.027 / 20.392 | 16.120 / 26.877 | 4968 / 4060 |
+| Literals | 34.028 / 57.272 | 48.811 / 86.021 | 4972 / 4080 |
+| 1 MiB ranges | 12.795 / 21.843 | 17.564 / 30.465 | 5028 / 4140 |
+| 8 MiB ranges | 50.356 / 87.714 | 60.027 / 105.083 | 5028 / 4200 |
+
+The smaller child peak does not establish a lower whole-system memory cost. Rust led all five median timings in this batch. The lower absolute 8 MiB time compared with the earlier CleverLang build motivates an isolated dispatch experiment. The two batches were separate runs with different load.
+
+## Independent direct-account trial
+
+`accounts-54896cf.json` contains 33 offline CLI outcomes. Use the CleverLang source at `54896cf`. Run `make -j3 CC=clang CFLAGS=-O1 build/bh-test-provider` and then run `python3 -EsB scripts/check_port_login.py /path/to/bolt-clever/build/bh-test-provider NEW.json` from the Rust tree. The script requires Linux, Python with cryptography, nm, a PTY and a private loopback callback. The comparison executable is a test target with an anonymous socket instead of HTTPS. It does not load an external model, a real registration or an outside account. Do not install this executable.
+
+The driver uses the same issuer, PKCE callbacks, response sequences, signed synthetic identities, two source questions, focus span and protected text assertion as `scripts/check_login.py`. It checks the explicit 4,096-token output bound before passing the other request fields to the original strict fixture. It verifies a single terminal event, unchanged source, usage including cache and reasoning subsets, and exactly one unresolved intent per ambiguous inference. Only counts and public statuses are retained. A missing single-query citation interrupted the first attempt. The fixed controller preserves the unique short line for model decisions. An attached client still opts in to receive that text. This is protocol compatibility evidence. Transport, keyring support, live entitlement and actual charges remain separate checks.
