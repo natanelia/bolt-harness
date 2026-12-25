@@ -30,11 +30,27 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6),
             "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4),
             "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
-            "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10)}
+            "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10),
+            "SelectFile": (247, 133, 5)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "SelectFile": {
+        "private": (r'single == tree \in {"read","edit"}','single == TRUE',"OneTree"),
+        "outside": (r'member == file \in {"code","check","protected"}','member == TRUE',"Member"),
+        "drop_tree_pin": ('allowed == result = "ok"',r'allowed == result \in {"ok","treePin"}',"Input"),
+        "unsafe": ('allowed == result = "ok"',r'allowed == result \in {"ok","unsafe"}',"Input"),
+        "disconnected": ('apply == seen = "complete"','apply == TRUE',"Visible"),
+        "read_to_edit": (r'writable == s.tree = "edit" /\ s.file = "code"','writable == s.file = "code"',"Restricted"),
+        "check_to_edit": (r'writable == s.tree = "edit" /\ s.file = "code"','writable == s.tree = "edit"',"Restricted"),
+        "pin_absent": ('!.pinned = apply','!.pinned = FALSE',"Exact"),
+        "pin_on_failure": ('!.pinned = apply','!.pinned = TRUE',"NoCommit"),
+        "keep_tree": ('IF apply THEN "one"', 'IF FALSE THEN "one"',"Exact"),
+        "forget_checks": ('!.checks = s.checks','!.checks = FALSE',"Preserve"),
+        "stale": ('open == status = "same"',r'open == status \in {"same","differentLine"}',"Dispatch"),
+        "revoked": ('open == status = "same"',r'open == status \in {"same","revoked"}',"Dispatch"),
+    },
     "ExportPrompt": {
         "other_project": ('admit == basis = "verified"',r'admit == basis \in {"verified","foreign"}',"Eligible"),
         "partial_display": ('prompt == proof = "delivered"', 'prompt == TRUE',"Displayed"),
@@ -424,6 +440,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "SelectFile": {
+        "Read": r's.sent /\ ~s.edit /\ s.tree = "read"',
+        "Repair": r's.sent /\ s.edit',
+        "Protected": r's.sent /\ ~s.edit /\ s.tree = "edit" /\ s.file = "protected"',
+        "TreePin": r's.capture = "treePin" /\ s.pc = "done" /\ ~s.pinned',
+        "Absent": r's.file = "filtered" /\ s.pc = "done" /\ ~s.sent',
+        "Dropped": r's.preview = "disconnected" /\ s.scope = "original"',
+        "ChangedElsewhere": r's.current = "differentLine" /\ s.pinned /\ ~s.sent',
+        "LateDeny": r's.current = "revoked" /\ s.pinned /\ ~s.sent',
+    },
     "ExportPrompt": {
         "Exported": r'e.shown /\ e.marker /\ e.files = 2 /\ e.uses = 1',
         "Detached": r'e.pc = "done" /\ e.marker /\ ~e.shown',

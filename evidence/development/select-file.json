@@ -1,0 +1,202 @@
+{
+  "tla-ts": {
+    "models": {
+      "SelectFile": {
+        "config": "0756b9851b258c80dd9e90c813b384cc465a6ece3aafc2682180c39e941bb81c",
+        "counterexamples": {
+          "check_to_edit": {
+            "steps": 4,
+            "violated": "Restricted"
+          },
+          "disconnected": {
+            "steps": 4,
+            "violated": "Visible"
+          },
+          "drop_tree_pin": {
+            "steps": 3,
+            "violated": "Input"
+          },
+          "forget_checks": {
+            "steps": 4,
+            "violated": "Preserve"
+          },
+          "keep_tree": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "outside": {
+            "steps": 2,
+            "violated": "Member"
+          },
+          "pin_absent": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "pin_on_failure": {
+            "steps": 4,
+            "violated": "NoCommit"
+          },
+          "private": {
+            "steps": 2,
+            "violated": "OneTree"
+          },
+          "read_to_edit": {
+            "steps": 4,
+            "violated": "Restricted"
+          },
+          "revoked": {
+            "steps": 5,
+            "violated": "Dispatch"
+          },
+          "stale": {
+            "steps": 5,
+            "violated": "Dispatch"
+          },
+          "unsafe": {
+            "steps": 3,
+            "violated": "Input"
+          }
+        },
+        "depth": 5,
+        "generated": 247,
+        "model": "4c4c912d40f9f658a03b483bb88a6136cc1026f71136f597bffb17588666ff88",
+        "states": 133,
+        "witnesses": {
+          "Absent": {
+            "steps": 2,
+            "violated": "UnreachableAbsent"
+          },
+          "ChangedElsewhere": {
+            "steps": 5,
+            "violated": "UnreachableChangedElsewhere"
+          },
+          "Dropped": {
+            "steps": 4,
+            "violated": "UnreachableDropped"
+          },
+          "LateDeny": {
+            "steps": 5,
+            "violated": "UnreachableLateDeny"
+          },
+          "Protected": {
+            "steps": 5,
+            "violated": "UnreachableProtected"
+          },
+          "Read": {
+            "steps": 5,
+            "violated": "UnreachableRead"
+          },
+          "Repair": {
+            "steps": 5,
+            "violated": "UnreachableRepair"
+          },
+          "TreePin": {
+            "steps": 3,
+            "violated": "UnreachableTreePin"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "SelectFile": {
+        "config": "0756b9851b258c80dd9e90c813b384cc465a6ece3aafc2682180c39e941bb81c",
+        "counterexamples": {
+          "check_to_edit": {
+            "steps": 4,
+            "violated": "Restricted"
+          },
+          "disconnected": {
+            "steps": 4,
+            "violated": "Visible"
+          },
+          "drop_tree_pin": {
+            "steps": 3,
+            "violated": "Input"
+          },
+          "forget_checks": {
+            "steps": 4,
+            "violated": "Preserve"
+          },
+          "keep_tree": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "outside": {
+            "steps": 2,
+            "violated": "Member"
+          },
+          "pin_absent": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "pin_on_failure": {
+            "steps": 4,
+            "violated": "NoCommit"
+          },
+          "private": {
+            "steps": 2,
+            "violated": "OneTree"
+          },
+          "read_to_edit": {
+            "steps": 4,
+            "violated": "Restricted"
+          },
+          "revoked": {
+            "steps": 5,
+            "violated": "Dispatch"
+          },
+          "stale": {
+            "steps": 5,
+            "violated": "Dispatch"
+          },
+          "unsafe": {
+            "steps": 3,
+            "violated": "Input"
+          }
+        },
+        "depth": 5,
+        "generated": 247,
+        "model": "4c4c912d40f9f658a03b483bb88a6136cc1026f71136f597bffb17588666ff88",
+        "states": 133,
+        "witnesses": {
+          "Absent": {
+            "steps": 2,
+            "violated": "UnreachableAbsent"
+          },
+          "ChangedElsewhere": {
+            "steps": 5,
+            "violated": "UnreachableChangedElsewhere"
+          },
+          "Dropped": {
+            "steps": 4,
+            "violated": "UnreachableDropped"
+          },
+          "LateDeny": {
+            "steps": 5,
+            "violated": "UnreachableLateDeny"
+          },
+          "Protected": {
+            "steps": 5,
+            "violated": "UnreachableProtected"
+          },
+          "Read": {
+            "steps": 5,
+            "violated": "UnreachableRead"
+          },
+          "Repair": {
+            "steps": 5,
+            "violated": "UnreachableRepair"
+          },
+          "TreePin": {
+            "steps": 3,
+            "violated": "UnreachableTreePin"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
