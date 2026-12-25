@@ -41,6 +41,10 @@ class Screen:
                 require(hit, "Unexpected control sequence")
                 count = int(hit[1] or "1")
                 op = hit[2]
+                if op in "KJ":
+                    require(not hit[1], "Unexpected erase mode")
+                else:
+                    require(count > 0, "Invalid cursor movement")
                 if op == "A":
                     self.row -= count
                 elif op == "B":
