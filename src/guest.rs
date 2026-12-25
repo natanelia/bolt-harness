@@ -651,34 +651,46 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
         .truncated()
         .then_some([response.err.data.len() as u64, response.err.bytes]);
     m.truncated = m.stdout_lost.is_some() || m.stderr_lost.is_some();
-    let missing = || {
-        Problem::partial(
-            "The observation stream is incomplete or invalid. No result was certified.",
-        )
-    };
+    // Only trusted phase names belong in the receipt. Guest diagnostics
+    // and parser messages can contain source bytes or terminal controls.
+    let missing =
+        |phase: &'static str| Problem::partial(format!("{phase} No result was certified."));
     if response.code == Some(124) {
         return Err(Problem::exhausted(
             "The emulator reached its wall-time limit.",
         ));
     }
-    if !response.complete() || response.sent != expected_sent {
-        return Err(missing());
+    if m.truncated {
+        return Err(missing("Guest output exceeded the capture limit."));
     }
-    let meters = std::str::from_utf8(&response.err.data).map_err(|_| missing())?;
-    let [elapsed, cpu, rss] =
-        numbers(meters.strip_suffix('\n').ok_or_else(missing)?, "BOLT/M ").ok_or_else(missing)?;
+    if response.code != Some(0) {
+        return Err(missing("The guest launcher did not exit successfully."));
+    }
+    if response.sent != expected_sent {
+        return Err(missing(
+            "The guest input byte count differed from the request.",
+        ));
+    }
+    let meter_error = || missing("The emulator resource report was missing or invalid.");
+    let [elapsed, cpu, rss] = std::str::from_utf8(&response.err.data)
+        .ok()
+        .and_then(|text| text.strip_suffix('\n'))
+        .and_then(|text| numbers(text, "BOLT/M "))
+        .ok_or_else(meter_error)?;
     m.qemu_elapsed_us = Some(elapsed);
     m.qemu_cpu_us = Some(cpu);
     m.qemu_rss_kib = Some(rss);
-    let raw = std::str::from_utf8(&response.out.data).map_err(|_| missing())?;
-    if !raw.ends_with('\n') {
-        return Err(missing());
+    let framing = || missing("The guest observation frame was incomplete or invalid.");
+    let raw = std::str::from_utf8(&response.out.data)
+        .map_err(|_| missing("The guest output contained invalid UTF-8."))?;
+    if raw.is_empty() {
+        return Err(missing("The guest returned no observations."));
     }
     let mut lines = raw.lines();
-    if lines.next() != Some("") {
-        return Err(missing());
+    if !raw.ends_with('\n') || lines.next() != Some("") {
+        return Err(framing());
     }
-    let metrics = lines.next().ok_or_else(missing)?;
+    let metrics = lines.next().ok_or_else(framing)?;
     if matches!(metrics, "BOLT/1 ERROR wall" | "BOLT/1 ERROR output-limit") {
         return Err(Problem::exhausted(
             "The guest exceeded an execution or output limit.",
@@ -695,7 +707,8 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
             "The isolated supervisor could not establish a valid run.",
         ));
     }
-    let [boot, driver, worker] = numbers(metrics, "BOLT/1 METRICS ").ok_or_else(missing)?;
+    let [boot, driver, worker] = numbers(metrics, "BOLT/1 METRICS ")
+        .ok_or_else(|| missing("The guest resource report was missing or invalid."))?;
     m.guest_uptime_at_driver_us = Some(boot);
     m.guest_driver_us = Some(driver);
     m.worker_rss_kib = Some(worker);
@@ -703,17 +716,17 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
         .next()
         .and_then(|l| l.strip_prefix("BOLT/1 OK "))
         .and_then(|n| n.parse().ok())
-        .ok_or_else(missing)?;
-    let json = lines.next().ok_or_else(missing)?;
-    if count != json.len()
-        || count > 65536
-        || lines.next() != Some("BOLT/1 END")
-        || lines.next().is_some()
-    {
-        return Err(missing());
+        .ok_or_else(framing)?;
+    let json = lines.next().ok_or_else(framing)?;
+    if count != json.len() || count > 65536 {
+        return Err(missing("The guest observation length was invalid."));
+    }
+    if lines.next() != Some("BOLT/1 END") || lines.next().is_some() {
+        return Err(framing());
     }
     m.driver_exit = Some(0);
-    crate::wire::parse(json.as_bytes()).map_err(|_| missing())
+    crate::wire::parse(json.as_bytes())
+        .map_err(|_| missing("The guest observation body failed schema validation."))
 }
 
 /// Callers must sync the effect intent before entry and store settlement
@@ -833,23 +846,70 @@ mod tests {
         assert!(!matches_created(&actual, &effect, &"4".repeat(64)));
     }
 
+    fn guest_reply(s: &str) -> Response {
+        let mut out = Captured::default();
+        let mut err = Captured::default();
+        for piece in s.as_bytes().chunks(3) {
+            out.accept(piece, OUT_LIMIT, 3)
+        }
+        err.accept(b"BOLT/M 100 82 4\n", ERR_LIMIT, 8);
+        Response {
+            out,
+            err,
+            code: Some(0),
+            sent: 512,
+        }
+    }
+    const FRAME: &str =
+        "\r\nBOLT/1 METRICS 10 40 5\r\nBOLT/1 OK 11\r\n{\"rows\":[]}\r\nBOLT/1 END\r\n";
+
+    #[test]
+    fn failed_observations_name_only_the_trusted_phase() {
+        use crate::problem::Status;
+        let mut signal = guest_reply(FRAME);
+        signal.code = None;
+        let mut short = guest_reply(FRAME);
+        short.sent -= 1;
+        let mut lost = guest_reply(FRAME);
+        lost.out.bytes += 1;
+        let mut noisy = guest_reply(FRAME);
+        noisy.err.accept(b"secret", ERR_LIMIT, 10);
+        let mut malformed = guest_reply(FRAME);
+        malformed.out.accept(&[0xff], OUT_LIMIT, 10);
+        for (input, stage) in [
+            (signal, "launcher"),
+            (short, "input byte"),
+            (lost, "capture limit"),
+            (noisy, "emulator resource"),
+            (malformed, "UTF-8"),
+            (guest_reply(""), "no observations"),
+            (guest_reply("secret"), "frame"),
+            (guest_reply("\nsecret\n"), "guest resource"),
+            (guest_reply(&FRAME.replace("OK 11", "OK 14")), "length"),
+            (
+                guest_reply(&FRAME.replace("{\"rows\":[]}", "secret data")),
+                "schema",
+            ),
+        ] {
+            let err = decode(input, 512, &mut Metrics::default()).unwrap_err();
+            assert_eq!(err.status, Status::Partial);
+            assert!(err.reason.contains(stage), "{stage} in {err}");
+            assert!(!err.reason.contains("secret"));
+        }
+        let mut expired = guest_reply("");
+        expired.code = Some(124);
+        assert_eq!(
+            decode(expired, 512, &mut Metrics::default())
+                .unwrap_err()
+                .status,
+            Status::Exhausted
+        );
+    }
+
     #[test]
     fn only_complete_frames_are_decoded() {
-        let response = |s: &str| {
-            let mut out = Captured::default();
-            let mut err = Captured::default();
-            for piece in s.as_bytes().chunks(3) {
-                out.accept(piece, OUT_LIMIT, 3)
-            }
-            err.accept(b"BOLT/M 100 82 4\n", ERR_LIMIT, 8);
-            Response {
-                out,
-                err,
-                code: Some(0),
-                sent: 512,
-            }
-        };
-        let full = "\r\nBOLT/1 METRICS 10 40 5\r\nBOLT/1 OK 11\r\n{\"rows\":[]}\r\nBOLT/1 END\r\n";
+        let full = FRAME;
+        let response = guest_reply;
         assert!(decode(response(full), 512, &mut Metrics::default()).is_ok());
         for i in 0..full.len() {
             assert!(decode(response(&full[..i]), 512, &mut Metrics::default()).is_err());

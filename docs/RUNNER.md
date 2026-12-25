@@ -56,6 +56,8 @@ Each baseline and candidate gets a fresh offline QEMU process and private guest 
 | Project process | UID and GID 65534, clear environment, no new privileges, 4 MiB temporary filesystem, 16 processes, 64 descriptors, 128 KiB file limit, 14 CPU seconds. |
 | Transport | 512 KiB input archive, 64 KiB framed guest response. The host drains stdout and stderr with bounded buffers. Missing or truncated evidence cannot verify a result. |
 
+If a run ends with incomplete observations, the receipt names the first failed validation step. Check the launcher exit, bytes sent, lost ranges and available emulator timings with `bh explain TASK_ID`. A missing emulator report, empty guest stream, malformed frame and invalid response body have separate messages. The controller withholds raw guest diagnostics and parser excerpts. A failed step identifies where evidence stopped, which can leave the underlying cause unknown.
+
 The profile uses CPU emulation for portability of the image. Guest boot and test startup can take tens of seconds. `bh explain TASK_ID` reports actual intervals. Controller memory samples, emulator peak RSS and in-guest counters describe different domains. They cannot simply be added together. The task's memory flag controls admission. It is not an aggregate operating-system memory limit for Codex, the Docker daemon and the whole host.
 
 This alpha trusts the controller binary, engine, local operator, guest image, emulator and host kernel. It has not undergone a production security audit. A hostile module could influence the interpreter collecting its own test results. Review changes and prefer additional external checks for sensitive work.
