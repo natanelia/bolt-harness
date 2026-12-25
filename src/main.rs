@@ -527,9 +527,19 @@ fn dispatch(
                 if item.host_rejection {
                     summary.push_str(" · source mismatch · function cases not run");
                 }
-                if let Some(n) = item.stopped_after {
+                if !item.tested_files.is_empty() {
+                    let numbers = item
+                        .tested_files
+                        .iter()
+                        .map(u8::to_string)
+                        .collect::<Vec<_>>();
+                    summary.push_str(&format!(" · test order {}", numbers.join(" → ")));
+                }
+                if item.stopped_after.is_some()
+                    && let Some(member) = item.tested_files.last()
+                {
                     summary.push_str(&format!(
-                        " · assertion failed in file {n} · remaining files not run"
+                        " · assertion failed in file {member} · remaining files not run"
                     ));
                 }
             }
