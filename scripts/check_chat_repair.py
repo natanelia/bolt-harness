@@ -91,6 +91,9 @@ def run(exe, root, session=False, follow=False):
             choose("/review","impact","src/label.ts","Gray")
             choose("/preview","Preimages match","exclusive access unavailable","checkout untouched")
             choose("/fork","Selected")
+            choose('/find-all ["Grey","Gray","// context","absent_symbol"]',
+                   "Grey · 0 matches","Gray · 1 matches","// context · 1300 matches",
+                   "Showing first 8", "absent_symbol · 0 matches")
             require(b"Grey" not in choose("/view src/label.ts","Gray","next page of this revision"),
                     "Private view mixed in working bytes")
             choose("/more","end retained")
@@ -98,6 +101,9 @@ def run(exe, root, session=False, follow=False):
             choose("/view src/label.ts","Gray","next page of this revision")
             choose("/base","working view")
             choose("/more","No next page")
+            choose('/find-all ["Grey","Gray","// context","absent_symbol"]',
+                   "Grey · 1 matches","Gray · 0 matches","// context · 1300 matches",
+                   "absent_symbol · 0 matches")
             choose("/view src/label.ts","Grey","next page of this revision")
             choose("/checks clear","None selected")
             choose("/forget","history cleared")

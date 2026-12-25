@@ -183,7 +183,7 @@ impl<'a> Comparison<'a> {
 
 pub enum Lookup {
     Files,
-    Find(String),
+    Find(Vec<String>),
     View(String),
     More(Cursor),
 }
@@ -735,9 +735,13 @@ impl Scan<'_> {
                 if truncated {
                     text.push_str("\n  Showing the first 8 matches.");
                 }
-                results.push(json!({"query":p.query,"matches":p.matches,"hits":p.hits,"truncated":truncated}));
+                if ui.json {
+                    results.push(json!({"query":p.query,"matches":p.matches,"hits":p.hits,"truncated":truncated}));
+                }
             }
-            result["results"] = json!(results);
+            if ui.json {
+                result["results"] = Value::Array(results);
+            }
         }
         self.clock.guard()?;
         self.clock
@@ -918,14 +922,12 @@ impl Lookup {
             Ok(filters) if !folder && !filters.is_empty() => return None,
             Ok(filters) => filters,
         };
-        if let Self::Find(query) = self {
-            return Some(
-                scanner(clock, std::slice::from_ref(query), None).and_then(|mut scan| {
-                    scan.globs = filters;
-                    let comparison = recent.map_or(Comparison::Fresh(None), Comparison::Recent);
-                    scan.run(base, path, folder, comparison, ui)
-                }),
-            );
+        if let Self::Find(queries) = self {
+            return Some(scanner(clock, queries, None).and_then(|mut scan| {
+                scan.globs = filters;
+                let comparison = recent.map_or(Comparison::Fresh(None), Comparison::Recent);
+                scan.run(base, path, folder, comparison, ui)
+            }));
         }
         let (arg, expected, output) = match self.page_request() {
             Ok(page) => page,

@@ -45,11 +45,27 @@ A continuation consumes that cursor. Bolt checks the current grant, reopens and 
 
 The [paired terminal measurements](../evidence/development/terminal-pages.md) cover all three pages, read volume and memory. Standalone commands, including `bh read --expected-revision`, still perform both passes. Directory listings, retained private revisions and multi-file selections have separate checks. These live reads cannot establish a simultaneous snapshot of a changing project.
 
+## Ask several local questions together
+
+When the terms are independent, submit up to four distinct literals in one interactive command. For example, after selecting a project tree with `/context .`, enter the following.
+
+```text
+/find-all ["calculateTax(", "vatRate", "export class Invoice"]
+```
+
+In the editor, you can also type `/find calculateTax(`, add another line with Ctrl+J, type `vatRate` and press Enter once. Each line is a literal. The JSON form preserves leading and trailing spaces and works in plain mode. A single-line `/find` always treats its argument as literal text, including brackets. Each term is at most 160 UTF-8 bytes and must fit on one line.
+
+The live scanner reads the selected files once per required pass for the whole group. Counts use non-overlapping matches within each literal. Different literals can overlap. Each term keeps its own count and first eight locations. A bad term or an unsafe input withholds the entire answer. Grouped searches also work on several selected files or the current private candidate. A private view cannot become a live scan requirement.
+
+These searches stay local. `/require` pins the full live selection for subsequent tasks. To send initial searches to the agent on the next turn, use `/focus-query` separately for each term.
+
 ## Repeat a local lookup
 
 In one terminal, run `/find shipping` followed by `/find voucher` in the same directory, or alternate `/find` and `/view` on a single file. Bolt keeps the last successful live content revision and its policy in memory. Each lookup searches or extracts its own results from a complete new read, including screening all selected bytes. If that read matches the previous revision for the same selection, it supplies the second observation. No old text or search hits are copied into the answer.
 
 If the source changed, an independent request makes a second fresh pass. A continuation with `/more` instead stops on a mismatch. Changing grants, switching branches, starting a task, a failed lookup or `/forget` clears the comparison. An explicitly required revision still applies until cleared. A list of names, a supplied revision string and a private branch cannot shorten a content scan.
+
+The [600 paired terminal trials](../evidence/development/terminal-lookups.md) include the 128 KiB slowdown, timings for repeated queries, and checks on the volume of data read.
 
 ## Start with a known symbol or message
 

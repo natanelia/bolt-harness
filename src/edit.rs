@@ -167,6 +167,18 @@ impl Workspace {
         format!("r{}", self.generation)
     }
     pub fn search(&mut self, path: &str, query: &str, include_line: bool) -> Result<Value> {
+        self.search_limited(path, query, include_line, 24)
+    }
+    pub fn preview_search(&mut self, query: &str, grouped: bool) -> Result<Value> {
+        self.search_limited("", query, false, if grouped { 8 } else { 24 })
+    }
+    fn search_limited(
+        &mut self,
+        path: &str,
+        query: &str,
+        include_line: bool,
+        limit: usize,
+    ) -> Result<Value> {
         validate_literal(query)?;
         if !path.is_empty() && !self.files.contains_key(path) {
             return Err(Problem::blocked("Search path is outside the approval."));
@@ -182,7 +194,7 @@ impl Workspace {
                 let mut line = 1;
                 let mut next = 0;
                 for start in pattern.find_iter(text.as_bytes()) {
-                    if hits.len() < 24 {
+                    if hits.len() < limit {
                         line += memchr::memchr_iter(b'\n', &text.as_bytes()[next..start]).count();
                         next = start;
                         if include_line && total == 0 {

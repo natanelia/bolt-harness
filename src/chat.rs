@@ -42,7 +42,8 @@ const GUIDE: &str =
   /fail-fast on|off  stop after a failing test file in a grouped /fix
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /files        list names in one tree           /more         next page
-  /find TEXT    local literal search             /view PATH    local excerpt
+  /find TEXT    local search, Ctrl+J adds a term    /view PATH    local excerpt
+  /find-all [\"tax\",\"rate\"]    group up to four independent searches
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
@@ -82,6 +83,20 @@ fn split(line: &str) -> (&str, &str) {
         .split_once(char::is_whitespace)
         .unwrap_or((&line[1..], ""));
     (verb, rest.trim())
+}
+
+// Plain terminals submit one line at a time. The editor also accepts
+// several literal lines as a single request. Neither path runs the text.
+fn local_queries(op: &str, arg: &str) -> Result<Vec<String>> {
+    let queries = if op == "find-all" {
+        serde_json::from_str::<Vec<String>>(arg)
+            .map_err(|_| Problem::blocked(r#"Use /find-all ["literal", "another literal"]."#))?
+    } else {
+        // Stop at the first over-limit member, even for a large paste.
+        arg.lines().take(5).map(str::to_owned).collect()
+    };
+    crate::edit::validate_literals(&queries)?;
+    Ok(queries)
 }
 
 impl Session {
@@ -214,11 +229,12 @@ impl Session {
                 | "forget"
                 | "view"
                 | "find"
+                | "find-all"
                 | "fix"
                 | "ask"
         ) {
             self.cursor = None;
-            if !matches!(op, "view" | "find") || arg.is_empty() {
+            if !matches!(op, "view" | "find" | "find-all") || arg.is_empty() {
                 self.last_scan = None;
             }
         }
@@ -373,7 +389,17 @@ impl Session {
                 return Ok(Action::Done);
             }
             "files" if arg.is_empty() => return Ok(Action::Lookup(Lookup::Files)),
-            "find" if !arg.is_empty() => return Ok(Action::Lookup(Lookup::Find(arg.into()))),
+            "find" | "find-all" => {
+                // Consume the previous observation on a malformed request too.
+                let queries = match local_queries(op, arg) {
+                    Ok(q) => q,
+                    Err(e) => {
+                        self.last_scan = None;
+                        return Err(e);
+                    }
+                };
+                return Ok(Action::Lookup(Lookup::Find(queries)));
+            }
             "view" if !arg.is_empty() => return Ok(Action::Lookup(Lookup::View(arg.into()))),
             "more" if arg.is_empty() => {
                 let cursor = self
@@ -579,21 +605,32 @@ impl Session {
             short(&workspace.revision),
             scope.entries.len()
         );
-        let (value, cursor) = if let Lookup::Find(arg) = request {
-            let value = workspace.search("", &arg, false)?;
-            text.push_str(&format!("  ·  {} matches", value["matches"]));
-            for hit in value["hits"].as_array().unwrap() {
-                text.push_str(&format!(
-                    "\n  {}:{}  {}",
-                    hit["path"].as_str().unwrap_or(""),
-                    hit["line"],
-                    hit["excerpt"].as_str().unwrap_or("")
-                ));
+        let (value, cursor) = if let Lookup::Find(queries) = request {
+            let grouped = queries.len() > 1;
+            for query in queries {
+                clock.guard()?;
+                let result = workspace.preview_search(&query, grouped)?;
+                if grouped {
+                    text.push_str(&format!("\n{query} · {} matches", result["matches"]));
+                } else {
+                    text.push_str(&format!("  ·  {} matches", result["matches"]));
+                }
+                let hits = result["hits"].as_array().unwrap();
+                for hit in hits {
+                    text.push_str(&format!(
+                        "\n  {}:{}  {}",
+                        hit["path"].as_str().unwrap_or(""),
+                        hit["line"],
+                        hit["excerpt"].as_str().unwrap_or("")
+                    ));
+                }
+                if result["truncated"] == true {
+                    text.push_str(&format!("\n  Showing first {} matches.", hits.len()));
+                }
             }
-            if value["truncated"] == true {
-                text.push_str("\n  Showing first 24 matches.");
-            }
-            (value, None)
+            // Chat is terminal-only. Release each set of structured hits
+            // as soon as its bounded display is ready.
+            (serde_json::Value::Null, None)
         } else {
             let page = request.sealed_page(&scope, &workspace.files, &workspace.revision)?;
             text.push_str(&page.text);
@@ -820,4 +857,47 @@ pub fn run(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn single_literals_are_opaque_and_grouped_terms_keep_their_order() {
+        assert_eq!(local_queries("find", "[1,2]").unwrap(), ["[1,2]"]);
+        assert_eq!(
+            local_queries("find", "tax\nrate\na/b\nΔ").unwrap(),
+            local_queries("find-all", r#"["tax","rate","a/b","\u0394"]"#).unwrap()
+        );
+        assert_eq!(
+            local_queries("find-all", r#"["  ","a, \"b\""]"#).unwrap(),
+            ["  ", "a, \"b\""]
+        );
+        assert!(local_queries("find", &"ñ".repeat(80)).is_ok());
+    }
+
+    #[test]
+    fn one_bad_literal_or_ambiguous_group_stops_the_entire_request() {
+        for invalid in [
+            "",
+            "[]",
+            "{}",
+            r#"["x",null]"#,
+            r#"["x",""]"#,
+            r#"["x","x"]"#,
+            r#"["x","\u0078"]"#,
+            r#"["a","b","c","d","e"]"#,
+            r#"["x","y\nz"]"#,
+            r#"["x","\u001b"]"#,
+            r#"["x","\u200f"]"#,
+            r#"["x","api\u005fkey="]"#,
+            r#"["x"] trailing"#,
+        ] {
+            assert!(local_queries("find-all", invalid).is_err(), "{invalid}");
+        }
+        for invalid in ["", "one\n\ntwo", "a\na", "a\nb\nc\nd\ne", &"ñ".repeat(81)] {
+            assert!(local_queries("find", invalid).is_err());
+        }
+    }
 }
