@@ -14,6 +14,7 @@ import platform
 import random
 import shutil
 import signal
+import subprocess
 import tempfile
 from time import monotonic_ns as clock
 
@@ -45,17 +46,27 @@ def reference(ranges):
     return "".join(source(i) for first,last in ranges for i in range(first, last+1))
 
 
-def single(exe, args, root, env):
-    data, _ = native(exe, ["--json", "read", FILE, *args], root, env)
+def single(exe, args, root, env, launcher=None):
+    command = ["--json", "read", FILE, *args]
+    metrics = {}
+    if launcher:
+        proc = subprocess.run([launcher, exe, *command], cwd=root, env=env, capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=25, check=True)
+        data = proc.stdout.decode()
+        metrics = json.loads(proc.stderr)
+        require(metrics["wall_ns"] > 0 and metrics["maxrss_kib"] > 0 and metrics["cpu_us"] > 0,
+                "Missing process counters")
+    else:
+        data, _ = native(exe, command, root, env)
     events = list(map(json.loads,data.splitlines()))
     require(len(events) == 1, "Expected one local terminal event")
     last = events[0]
     require(last["schema"] == "bolt.event/1" and last["event"] == "terminal" and last["seq"] == 1
             and last["status"] == "answered" and last["exit"] == 0, "Unexpected Bolt command")
-    return last["result"]
+    return last["result"], metrics
 
 
-def bolt(exe, root, env, kib, ranges, serial):
+def bolt(exe, root, env, kib, ranges, serial, launcher=None):
     started = clock()
     pinned, output, seen, again = None, [], 0, 0
     args = [["--line", str(first), "--bytes", str(RANGE*WIDTH)] for first,_ in ranges] if serial else [
@@ -63,7 +74,7 @@ def bolt(exe, root, env, kib, ranges, serial):
     for i, command in enumerate(args):
         if pinned:
             command.extend(["--expected-revision", pinned])
-        r = single(exe, command, root, env)
+        r, counters = single(exe, command, root, env, launcher)
         pinned = pinned or r["revision"]
         require(r["schema"] == "bolt.scan/1" and r["revision"] == pinned and len(pinned) == 64
                 and r["scope"] == FILE and not r["directory"] and not r["host_changes"]
@@ -82,7 +93,10 @@ def bolt(exe, root, env, kib, ranges, serial):
                 for p,(start,end) in zip(output,ranges,strict=True)), "Wrong path or byte range")
     data = "".join(r["text"] for r in output)
     elapsed = clock()-started
-    return data,dict(ns=elapsed, calls=len(args), revision=pinned, observed_us=seen, recheck_us=again)
+    if launcher:
+        require(len(args) == 1, "Expected one measured child")
+        elapsed = counters.pop("wall_ns")
+    return data,dict(ns=elapsed, calls=len(args), revision=pinned, observed_us=seen, recheck_us=again, **counters)
 
 
 def measure(args, root, out):
@@ -98,13 +112,22 @@ def measure(args, root, out):
     identity = digest(filename)
     ranges = selections(args.kib)
     expected = reference(ranges)
-    exes = dict(bolt=args.binary.resolve(strict=True), sed=Path(shutil.which("sed",path=env["PATH"])).resolve())
-    if args.codex:
-        exes["codex"] = args.codex.resolve(strict=True)
-    command = [str(exes["sed"]), "-n", *[s for a,b in ranges for s in ["-e", f"{a},{b}p"]], "--", FILE]
+    exes = dict(bolt=args.binary.resolve(strict=True))
+    launcher, driver, command = None, {}, None
+    if args.control:
+        exes["control"] = args.control.resolve(strict=True)
+        launcher = root/"measure"
+        source_file = Path(__file__).with_name("measure_child.cpp")
+        subprocess.run(["g++", "-std=c++23", "-O2", source_file, "-o", launcher], check=True, timeout=60)
+        driver = dict(wait4=True, source=digest(source_file), executable=digest(launcher))
+    else:
+        exes["sed"] = Path(shutil.which("sed",path=env["PATH"])).resolve()
+        if args.codex:
+            exes["codex"] = args.codex.resolve(strict=True)
+        command = [str(exes["sed"]), "-n", *[s for a,b in ranges for s in ["-e", f"{a},{b}p"]], "--", FILE]
     labels = {k:describe(exe,env,root) for k,exe in exes.items()}
     arms = list(exes)
-    if not args.no_serial:
+    if not (args.no_serial or args.control):
         arms.append("serial")
     randomizer = random.Random(SEED)
     times = {k:[] for k in arms}
@@ -119,7 +142,7 @@ def measure(args, root, out):
             signal.alarm(0)
         record(out, dict(schema="bolt.ranges/1", seed=SEED, arms=arms, cycles=args.cycles, kib=args.kib,
                          path=FILE, source=identity, script=digest(Path(__file__)), binaries=labels,
-                         codex_ready_ns=startup, command=command, lines=ranges,
+                         codex_ready_ns=startup, command=command, lines=ranges, driver=driver,
                          output_bytes=len(expected), output=hashlib.sha256(expected.encode()).hexdigest(),
                          host=platform.platform(), initial=environment(),
                          cpu=next(x.split(":",1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
@@ -127,8 +150,9 @@ def measure(args, root, out):
                          quota=Path("/sys/fs/cgroup/cpu.max").read_text().strip()))
         for i in range(args.cycles+1):
             for name in randomizer.sample(arms,len(arms)):
-                if name in ("bolt","serial"):
-                    text, metrics = bolt(exes["bolt"], project, env, args.kib, ranges, name=="serial")
+                if name in ("bolt","serial","control"):
+                    exe = exes["control" if name=="control" else "bolt"]
+                    text, metrics = bolt(exe, project, env, args.kib, ranges, name=="serial", launcher)
                     revision = revision or metrics["revision"]
                     require(metrics["revision"] == revision, "Rechecked file identity changed")
                 elif name == "codex":
@@ -179,15 +203,21 @@ def audit(path, verbose=True):
         for n in range(1, h["kib"]*1024//WIDTH + 1):
             original.update(source(n).encode("ascii"))
         command = ["-n", *[s for a,b in ranges for s in ["-e", f"{a},{b}p"]], "--", FILE]
-        require(h["command"][1:] == command and Path(h["command"][0]).name == "sed"
-                and h["source"] == original.hexdigest()
+        if "control" in arms:
+            require(arms == ["bolt", "control"] and set(arms) == set(h["binaries"]) and h["command"] is None
+                    and h["driver"]["wait4"] is True and len(h["driver"]["source"]) == 64
+                    and len(h["driver"]["executable"]) == 64, "Missing process measurement identity")
+        else:
+            require(h["command"][1:] == command and Path(h["command"][0]).name == "sed"
+                    and arms == ["bolt","sed"] + (["codex"] if "codex" in h["binaries"] else [])
+                                               + (["serial"] if "serial" in arms else [])
+                    and not h.get("driver"), "Different comparison command")
+        require(h["source"] == original.hexdigest()
                 and ("codex" in arms) == (h["codex_ready_ns"] is not None)
                 and all(len(d["sha256"]) == 64 for d in h["binaries"].values()),
                 "Nonmatching source or tool command")
         require(h["schema"]=="bolt.ranges/1" and h["seed"]==SEED and 1 <= h["cycles"] <= 500
                 and [tuple(row) for row in h["lines"]] == ranges and h["path"] == FILE
-                and arms == ["bolt","sed"] + (["codex"] if "codex" in h["binaries"] else [])
-                                           + (["serial"] if "serial" in arms else [])
                 and h["output_bytes"] == len(expected) and h["output"] == hashlib.sha256(expected).hexdigest(),
                 "Unexpected measurement parameters")
         randomizer = random.Random(SEED)
@@ -198,7 +228,12 @@ def audit(path, verbose=True):
                 r = json.loads(next(data))
                 require((r["trial"],r["arm"]) == (i,arm) and isinstance(r["ns"],int) and r["ns"]>0
                         and r["calls"] == (COUNT if arm=="serial" else 1), "Missing or reordered observation")
-                if arm in ("serial","bolt"):
+                if "control" in arms:
+                    require(all(type(r[k]) is int and r[k] > 0 for k in ("maxrss_kib", "cpu_us"))
+                            and all(type(r[k]) is int and r[k] >= 0 for k in
+                                    ("minor_faults", "voluntary_switches", "forced_switches")),
+                            "Missing process counters")
+                if arm in ("serial","bolt","control"):
                     revision = revision or r["revision"]
                     require(r["revision"] == revision and len(revision) == 64 and r["observed_us"] >= 0
                             and r["recheck_us"] >= 0, "Stale or missing revision evidence")
@@ -216,7 +251,9 @@ def audit(path, verbose=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path, nargs="?")
-    parser.add_argument("--codex", type=Path)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--codex", type=Path)
+    group.add_argument("--control", type=Path, help="Compare two binaries with Linux wait4 counters only.")
     parser.add_argument("--kib", type=int, default=128)
     parser.add_argument("--cycles", type=int, default=5)
     parser.add_argument("--no-serial",action="store_true",help="Omit eight separate reads on large fixtures.")
@@ -224,7 +261,7 @@ def main():
     parser.add_argument("--audit", type=Path)
     args = parser.parse_args()
     if args.audit:
-        if args.binary or args.codex or args.out:
+        if args.binary or args.codex or args.control or args.out:
             parser.error("Use --audit alone")
         return audit(args.audit)
     if not args.binary or not args.out or not 2 <= args.kib <= 32768 or not 1 <= args.cycles <= 500:

@@ -51,3 +51,32 @@ class ReadBenchmark(unittest.TestCase):
                          [head,*rows,dict(last,summary={})]):
                 with self.assertRaises(ValueError):
                     check(data)
+
+    def test_resource_comparison_requires_all_child_counters(self):
+        arms = ["bolt", "control"]
+        ranges = bench.selections(2)
+        text = bench.reference(ranges).encode()
+        data = "".join(bench.source(n) for n in range(1, 33)).encode()
+        h = dict(schema="bolt.ranges/1", seed=bench.SEED, arms=arms, cycles=2, kib=2,
+                 path=bench.FILE, lines=ranges, output_bytes=len(text), command=None,
+                 source=bench.hashlib.sha256(data).hexdigest(), output=bench.hashlib.sha256(text).hexdigest(),
+                 codex_ready_ns=None, binaries={a:dict(sha256="c"*64) for a in arms},
+                 driver=dict(source="e"*64,executable="f"*64,wait4=True))
+        rng = random.Random(bench.SEED)
+        rows = [dict(trial=i, arm=k, ns=i+1, calls=1, revision="d"*64,
+                     observed_us=0, recheck_us=0, maxrss_kib=30, cpu_us=700,
+                     minor_faults=8, voluntary_switches=2, forced_switches=0)
+                for i in range(3) for k in rng.sample(arms, 2)]
+        last = dict(summary={k:bench.distribution([2,3]) for k in arms},final={})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"data"
+            def check(contents):
+                path.write_text("".join(json.dumps(e)+"\n" for e in contents))
+                return bench.audit(path,verbose=False)
+            self.assertEqual(check([h,*rows,last]), last["summary"])
+            for defect in [dict(maxrss_kib=0), dict(cpu_us=-1), dict(forced_switches=-1),
+                           dict(calls=0), dict(revision="e"*64)]:
+                with self.assertRaises(ValueError):
+                    check([h,*rows[:-1],dict(rows[-1],**defect),last])
+            with self.assertRaises(ValueError):
+                check([dict(h,driver=dict(h["driver"],wait4=False)),*rows,last])
