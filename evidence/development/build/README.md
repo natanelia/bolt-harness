@@ -94,3 +94,32 @@ For this trial use the earlier method with `--families`. The different first-bui
 python3 -EsB scripts/bench_suites.py --audit evidence/development/build/families.jsonl
 python3 -EsB scripts/bench_suites.py --revision 09a452d --families --edits 3 --out new-families.jsonl
 ```
+
+## Test a smaller production crate
+
+An individual filter can avoid running tests, yet Cargo must still build their entire test executable. To change **what gets compiled**, we moved the editor and terminal, source screening, model context projection and error types into the `bolt-core` library. The full CLI uses that library directly. The library has no provider or project execution dependencies. The workspace keeps the same locked third-party versions and includes both packages by default.
+
+In [this comparison](split.jsonl) a fresh target ran 29 existing tests and a new probe of one edited status message. The same 30 names, normalized for the change of module root, passed in all ten samples. Both arms used `--profile quick` on the stable Linux toolchain above. We then built the complete CLI **in the same target directory** for each arm. Every application binary had to contain the changed message and expected source identity and report the expected version.
+
+| Wall time or size | Original package | Split workspace |
+| --- | ---: | ---: |
+| Compile and run the same 30 tests, empty target | 120.82 s | 28.64 s |
+| Re-run those tests unchanged | 4.41 s | 4.32 s |
+| Edit the status text and run those tests, median of 3 | 11.87 s | 4.48 s |
+| Target size after the first test | 390.27 MiB | 82.66 MiB |
+| Build the complete CLI after the test series | 37.27 s | 88.88 s |
+| Edit the shared status text and rebuild the CLI, median of 3 | 6.25 s | 7.12 s |
+| All ten commands per arm | 217.19 s | 156.74 s |
+
+For a contributor working on the extracted code, `cargo test --profile quick --locked -p bolt-core --lib` avoids the rest of the controller. The first run needed 32 nonlocal artifacts instead of 104. A later complete CLI build then needed 79 more nonlocal compilation steps. These are Cargo artifacts and can include several builds of the same dependency. Editing the shared code also invalidates both the library and controller, so a repeated whole-CLI build took longer here. The 60.45 s saving in the complete sequence depends on its mix of tests and builds. The comparison contains one initial build per arm and three short edits per phase on a shared host. It does not measure cold application-only builds, release performance or a different language.
+
+### Reproduce the prototype
+
+[The original experiment](prototype.py) is frozen with its raw samples. It copies the trusted `1f9a1a2` tree to two new temporary directories, applies the proposed extraction only in one, and adds a title probe only during the test phase. The `build` phase removes the probe. Each phase starts with a different status title, runs again unchanged and makes three new one-line edits, alternating arm order. No package downloads are part of the measurement. The earlier draft caught two references to the old module when compiling the full application. The recorded retry includes both corrections. Final source formatting and subsequent changes can alter the checker identity.
+
+From the repository root, run the audit first. The second command performs the full compilation experiment on a Linux host and requires the trusted historical revision, the offline toolchain, a private temporary parent directory and a fresh output name.
+
+```sh
+python3 -EsB scripts/test_build_loop.py
+python3 -EsB evidence/development/build/prototype.py 1f9a1a2 /path/to/scratch new-split.jsonl 3 core,mono
+```

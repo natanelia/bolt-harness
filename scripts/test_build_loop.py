@@ -1,6 +1,7 @@
 """Negative controls for the isolated Cargo developer loop."""
 import contextlib
 import copy
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -13,6 +14,40 @@ AREA = Path(__file__).resolve().parents[1]/"evidence/development/build"
 
 
 class EditBuild(unittest.TestCase):
+    def test_prototype_preserved_selected_tests_and_produced_each_cli(self):
+        sample = AREA/"split.jsonl"
+        header, *rows, end = map(json.loads, sample.read_text().splitlines())
+        self.assertEqual(header["schema"], "bolt.component/1")
+        self.assertEqual(header["driver"], hashlib.sha256((AREA/"prototype.py").read_bytes()).hexdigest())
+        self.assertEqual(header["edits"], 3)
+        self.assertEqual(header["arms"], ["core", "mono"])
+        self.assertEqual(end, dict(complete=True))
+        self.assertEqual([(r["goal"], r["phase"], r["index"], r["arm"]) for r in rows],
+                         [(action, *item) for action in ("test", "build")
+                          for item in lab.sequence(header["arms"], 3)])
+        names = rows[0]["passed"]
+        self.assertEqual(len(names), 30)
+        self.assertEqual(sorted(set(names)), names)
+        self.assertIn(lab.TEST, names)
+        for r in rows:
+            self.assertGreater(r["wall_ns"], 0)
+            self.assertGreaterEqual(r["target_bytes"], r["executable_bytes"])
+            self.assertEqual(r["fresh"], r["phase"] == "unchanged")
+            self.assertEqual(r["cargo"] == 0, r["fresh"])
+            if r["phase"] != "initial":
+                self.assertEqual(r["dependencies"], 0)
+            if r["goal"] == "test":
+                self.assertEqual(r["passed"], names)
+                continue
+            self.assertEqual(r["version"], "bh 5.0.0-alpha.6")
+            self.assertRegex(r["identity"], r"^[a-f0-9]{64}$")
+            self.assertRegex(r["binary"], r"^[a-f0-9]{64}$")
+        for arm in header["arms"]:
+            apps = [r for r in rows if r["goal"] == "build" and r["arm"] == arm]
+            for key in ("identity", "binary"):
+                self.assertEqual(apps[0][key], apps[1][key])
+                self.assertEqual(len({r[key] for r in apps}), 4)
+
     def test_an_isolated_unit_does_not_claim_a_controller_build(self):
         self.assertEqual(lab.selectors("test", lab.LEAF), ("bh", lab.TEST))
         self.assertEqual(lab.selectors("unit", lab.LEAF), ("bh", lab.TEST))
