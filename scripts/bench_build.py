@@ -193,6 +193,19 @@ def title_for(index, original=TITLE):
     return f"{original} {index:04d}"
 
 
+def keep_product(target, arm, row, destination):
+    """Retain only the unmodified, verified executable for runtime comparisons."""
+    folder = arm if arm in ("quick", "release") else "debug"
+    binary = target/folder/("bh.exe" if os.name == "nt" else "bh")
+    data = binary.read_bytes()
+    require(row["phase"] == "initial" and row["test"] is None and
+            hashlib.sha256(data).hexdigest() == row["binary"] and row["executable_bytes"] == len(data),
+            "Refusing a changed application or a test executable")
+    with destination.open("xb") as output:
+        require(output.write(data) == len(data), "Short copy")
+    destination.chmod(0o500)
+
+
 def collect(args):
     revision = command("git", "rev-parse", "--verify", "--end-of-options", args.revision+"^{commit}")
     validate_action(args.action, args.arms)
@@ -244,6 +257,8 @@ def collect(args):
             target = targets[arm]
             row = measure(source, target, build_env(arm, target), args.jobs, title, source_fingerprint(data),
                           phase, arm, index, args.action, relative)
+            if args.keep_binary and phase == "initial":
+                keep_product(target, arm, row, args.keep_binary)
             record(f, row)
             os.fsync(f.fileno())
             print(arm, phase, index, round(row["wall_ns"]/1e9, 3), "s", row["dependencies"], "dependencies",
@@ -302,7 +317,8 @@ def audit(path):
         print(arm, "initial / unchanged / median edit",
               *(round(t/1e9, 3) for t in (initial["wall_ns"], fresh["wall_ns"],
                                           statistics.median(r["wall_ns"] for r in edits))),
-              "s, peak target", round(max(r["target_bytes"] for r in edits)/1048576, 1), "MiB")
+              "s, largest sampled target", round(max(r["target_bytes"] for r in [initial, fresh, *edits])/1048576, 1),
+              "MiB")
     return h, data
 
 
@@ -319,6 +335,8 @@ def main():
                         help="llvm and cranelift require the same nightly toolchain with the Cranelift component")
     parser.add_argument("--edits", type=int, default=1)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--keep-binary", type=Path,
+                        help="Copy the initial application to a new path. Requires one build arm.")
     parser.add_argument("--work", type=Path, help="Existing parent directory for isolated temporary builds")
     parser.add_argument("--out", type=Path, help="New output path outside the temporary builds")
     args = parser.parse_args()
@@ -329,6 +347,9 @@ def main():
         parser.error("Provide --out, unique build arms, 1–100 edits and 1–64 build jobs")
     if args.controller_edit and args.action not in ("build", "check"):
         parser.error("Use --controller-edit with --action build or --action check")
+    if args.keep_binary and (args.action != "build" or len(args.arms) != 1 or
+                             args.keep_binary.exists() or args.keep_binary.is_symlink()):
+        parser.error("Use --keep-binary with one build arm and a fresh output name")
     collect(args)
     audit(args.out)
 

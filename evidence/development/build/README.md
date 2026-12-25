@@ -169,3 +169,48 @@ From the repository root, run the audit first. The second command performs the f
 python3 -EsB scripts/test_build_loop.py
 python3 -EsB evidence/development/build/prototype.py 1f9a1a2 /path/to/scratch new-split.jsonl 3 core,mono
 ```
+
+## What still takes minutes?
+
+[One release trial](release.jsonl) built the native Linux executable from `7742182`, ran it unchanged, then changed the same agent diagnostic as the quick build. The offline command took **325.52 s** with an empty target, **0.38 s** unchanged and **286.55 s** after the edit. The build log shows a single non-fresh local artifact after the edit and zero recompiled third-party artifacts. The final native executable is 6.94 MiB. The release build uses level 3 optimization, one code generation unit per crate and ThinLTO across the program. The edit still requires a new optimized CLI.
+
+This is one observation per condition. Other work on this host included checking and compiling parts of an experimental port. That makes these observations unsuitable for estimating a precise ratio against another language. They motivate using the cheaper test and check paths.
+
+| Repeat on the split workspace | Initial | Unchanged | Edit median, n = 5 | Initial target |
+| --- | ---: | ---: | ---: | ---: |
+| [Core unit, stock](unit-profiles.jsonl) | 28.58 s | 0.110 s | 1.26 s | 130.29 MiB |
+| [Core unit, quick](unit-profiles.jsonl) | 25.30 s | 0.119 s | 1.43 s | 82.72 MiB |
+| [Controller test, stock](test-profiles.jsonl) | 125.03 s | 0.177 s | 9.79 s | 683.62 MiB |
+| [Controller test, quick](test-profiles.jsonl) | 95.75 s | 0.187 s | 8.31 s | 395.28 MiB |
+
+Each pair changes the same status text. The controller test also checks the whole checker source identity. A test of only the owning library saves the most time on this edit. The earlier 1.10 s core median and this repetition's 1.43 s are both retained. With the original layout, the [quick controller check](controller-check-before.jsonl) had a 3.63 s median across five edits. The split layout gave 3.30 s in the prior trial.
+
+```sh
+python3 -EsB scripts/bench_build.py --revision 7742182 --arms stock quick --action unit --edits 5 --out check-library.jsonl
+python3 -EsB scripts/bench_build.py --revision 7742182 --arms stock quick --action test --edits 5 --out check-complete.jsonl
+python3 -EsB scripts/bench_build.py --revision 7742182 --arms release --action build --controller-edit --edits 1 --keep-binary ./bh-original --out check-release.jsonl
+```
+
+The optional `--keep-binary` stores the verified initial executable in a new file before editing the private snapshot. It refuses to replace an existing file. The timed interval excludes this copy.
+
+## Which compiler stage is expensive?
+
+The [nightly diagnostic](diagnostics.jsonl) compares the compiler's default frontend with four frontend workers. Only the final CLI received the flags. The four Cargo jobs, quick profile, compiler and source revisions were unchanged. The setup order was fixed and the edit order alternated each round. All edited products were checked for the correct version, new text and updated source identity.
+
+| Median seconds for five edits | Default | Four frontend workers |
+| --- | ---: | ---: |
+| Whole Cargo command | 9.524 | 9.670 |
+| Final rustc process | 8.892 | 9.405 |
+| Macro expansion | 1.219 | 1.225 |
+| Type checking | 0.382 | 0.287 |
+| MIR checking | 0.174 | 0.264 |
+| Code generation | 2.356 | 2.182 |
+| LLVM passes | 1.114 | 0.897 |
+| Running the linker | 0.801 | 0.715 |
+
+The rows overlap, so adding them would overstate the work. This nightly includes instrumentation overhead. Other compilation and filesystem activity affected the run. The two empty targets took 207.32 s and 123.92 s. Most third-party work in those builds had identical flags, so those two times also illustrate the size of the confounding effects. There is insufficient evidence to require nightly or to force a worker count. Faster linking alone could only remove a fraction of the observed edit latency.
+
+```sh
+python3 -EsB scripts/bench_compiler.py --audit evidence/development/build/diagnostics.jsonl
+RUSTUP_TOOLCHAIN=nightly-2026-12-25 python3 -EsB scripts/bench_compiler.py --revision 7742182 --edits 5 --workers 4 --out passes.jsonl
+```

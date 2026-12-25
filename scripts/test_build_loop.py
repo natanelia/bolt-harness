@@ -14,6 +14,28 @@ AREA = Path(__file__).resolve().parents[1]/"evidence/development/build"
 
 
 class EditBuild(unittest.TestCase):
+    def test_kept_binary_is_the_initial_verified_application(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root/"release"
+            folder.mkdir()
+            binary = folder/("bh.exe" if lab.os.name == "nt" else "bh")
+            body = b"fixture"
+            binary.write_bytes(body)
+            verified = dict(phase="initial", binary=hashlib.sha256(body).hexdigest(),
+                            executable_bytes=len(body), test=None)
+            destination = root/"retained"
+            for bad in (dict(test="demo"), dict(binary="a"*64), dict(phase="edit"),
+                        dict(executable_bytes=3)):
+                with self.assertRaises(ValueError):
+                    lab.keep_product(root,"release",{**verified,**bad},destination)
+                self.assertFalse(destination.exists())
+            lab.keep_product(root,"release",verified,destination)
+            with self.assertRaises(FileExistsError):
+                lab.keep_product(root,"release",verified,destination)
+            self.assertEqual(destination.read_bytes(), body)
+            destination.chmod(0o600)
+
     def test_published_one_unit_trials_have_the_same_probe_and_flags(self):
         with contextlib.redirect_stdout(io.StringIO()):
             old, before = lab.audit(AREA/"unit-before.jsonl")
