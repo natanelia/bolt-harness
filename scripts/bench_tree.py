@@ -28,16 +28,23 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def build(project, count, width):
-    # Every query has an independent location except the last, which is absent.
-    targets = {n * (count - 1) // 6: word for n, word in enumerate(QUERIES[:-1])}
+FILTER = "focus_*"
+
+
+def build(project, count, width, filtered=False):
+    # Seven unique locations. In the narrowed workload the eighth literal
+    # occurs only outside the selection. Counting it invalidates the run.
+    selected = [i for i in range(count) if not filtered or i % 64 < 2]
+    require(len(selected) >= 7, "Not enough selected files")
+    targets = {selected[n * (len(selected) - 1) // 6]: word for n, word in enumerate(QUERIES[:-1])}
     expected = []
     for n in range(count):
         python = n % 2 == 0
-        name = f"pkg{n // 64:03}/source_{n:06}." + ("py" if python else "ts")
+        stem = "focus" if filtered and n % 64 < 2 else "source"
+        name = f"pkg{n // 64:03}/{stem}_{n:06}." + ("py" if python else "ts")
         path = project / name
         path.parent.mkdir(mode=0o700, exist_ok=True)
-        marker = targets.get(n, f"price_row_{n:06}")
+        marker = QUERIES[-1] if filtered and n == 2 else targets.get(n, f"price_row_{n:06}")
         start = "" if python else "export const "
         prefix = f"{start}model_id = {n}\n{start}"
         line = f"{prefix}{marker} = model_id + 7\n"
@@ -61,8 +68,9 @@ def fingerprint(project):
     return h.hexdigest()
 
 
-def rg_args(rg, threads):
-    return [str(rg), "--no-config", "--no-ignore", "--hidden", "-nHFbo", "--color", "never",
+def rg_args(rg, threads, filtered=False):
+    filters = ["--glob", FILTER] if filtered else []
+    return [str(rg), *filters, "--no-config", "--no-ignore", "--hidden", "-nHFbo", "--color", "never",
             "--no-heading", "-j", str(threads), *[a for q in QUERIES for a in ("-e", q)], "--", "."]
 
 
@@ -83,8 +91,10 @@ def read_rg(stdout):
     return sorted(rows)
 
 
-def bolt(binary, project, env, count, width, state, workers=1, launcher=None):
+def bolt(binary, project, env, count, width, state, workers=1, launcher=None, filtered=False):
     mode = ["--workers", str(workers)] if workers > 1 else []
+    if filtered:
+        mode.extend(["--glob", FILTER])
     args = ["--json", "--no-history", "--state", state, "search", "--context", ".", *mode, *QUERIES]
     if launcher:
         proc = subprocess.run([launcher, binary, *args], env=env, cwd=project, stdin=subprocess.DEVNULL,
@@ -99,7 +109,10 @@ def bolt(binary, project, env, count, width, state, workers=1, launcher=None):
     require(len(events) == 1 and events[0]["event"] == "terminal"
             and events[0]["status"] == "answered", "Incomplete Bolt search")
     result = events[0]["result"]
-    require(result["files"] == count and result["bytes"] == width * count and not result["omitted"]
+    selected = count // 32 if filtered else count
+    require(result["files"] == selected and result["bytes"] == width * selected
+            and result["omitted"] == count - selected
+            and result.get("globs", []) == ([FILTER] if filtered else [])
             and not result["host_changes"] and result["view"] == "live, rechecked"
             and not result["model_calls"] and not state.exists(), "Different Bolt scope")
     require([r["query"] for r in result["results"]] == list(QUERIES), "Unstable query order")
@@ -130,7 +143,7 @@ def describe(exe, env, root):
 def benchmark(args, root, out):
     project = root/"code"
     project.mkdir()
-    expected = build(project, args.files, args.width)
+    expected = build(project, args.files, args.width, args.filtered)
     before = fingerprint(project)
     home = root/"home"
     home.mkdir()
@@ -172,6 +185,8 @@ def benchmark(args, root, out):
             signal.alarm(0)
         record(out, dict(schema="bolt.tree-search/1", seed=SEED, files=args.files,
                          width=args.width, queries=QUERIES, expected=expected, binaries=labels,
+                         globs=[FILTER] if args.filtered else [],
+                         selected=args.files // 32 if args.filtered else args.files,
                          source=before, script=digest(Path(__file__)), cycles=args.cycles,
                          codex_ready_ns=startup, kernel=platform.release(), arch=platform.machine(),
                          cpu=next(x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text()
@@ -184,11 +199,11 @@ def benchmark(args, root, out):
                 if arm in ("bolt", "control") or arm in variants:
                     binary = tools["bolt" if arm in variants else arm]
                     rows, result = bolt(binary, project, env, args.files, args.width, root/"state",
-                                        variants.get(arm, 1), launcher)
+                                        variants.get(arm, 1), launcher, args.filtered)
                     revision = revision or result["revision"]
                     require(revision == result["revision"], "Changed live revision")
                 else:
-                    cmd = rg_args(tools["rg"], int(arm[-1]))
+                    cmd = rg_args(tools["rg"], int(arm[-1]), args.filtered)
                     if arm.startswith("codex"):
                         signal.alarm(20)
                         response, start = live.rpc("command/exec", command=cmd, cwd=str(project),
@@ -239,11 +254,15 @@ def main():
                    help="Only run Bolt arms with a small wait4 launcher. No Codex or raw rg.")
     p.add_argument("--codex", type=Path, help="Optional official CLI for a disposable app-server. No model calls.")
     p.add_argument("--files", type=int, default=1024)
+    p.add_argument("--filtered", action="store_true",
+                   help="Select one Python and one TypeScript file in every directory with an explicit basename glob.")
     p.add_argument("--width", type=int, default=512)
     p.add_argument("--cycles", type=int, default=3)
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
     require(not (args.counters and args.codex), "Measure child counters separately from Codex")
+    if args.filtered:
+        require(args.files >= 256 and args.files % 64 == 0, "Choose a multiple of 64 files, at least 256")
     require(8 <= args.files <= 25000 and 96 <= args.width <= 65536
             and args.files * args.width <= 128 * 1024 * 1024 and 1 <= args.cycles <= 500,
             "Choose 8–25,000 files, 96–65,536 bytes each, up to 128 MiB total and 1–500 trials")

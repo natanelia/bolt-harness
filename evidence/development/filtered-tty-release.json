@@ -1,0 +1,11 @@
+{
+  "schema": "bolt.chat-globs/1",
+  "driver": "993afd4edf9c64ddd586915e7de74eefcd94b330488eac7d895ba1ddfd608f9d",
+  "binary": "3eeb0e907e9734957fdc47724967d1553ae9fb0178969acb6ffc768442f9b297",
+  "sessions": 4,
+  "model_calls": 0,
+  "history": false,
+  "host_changes": false,
+  "matching_selections": true,
+  "cursor_invalidated": true
+}

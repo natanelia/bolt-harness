@@ -44,6 +44,20 @@ class SearchTrials(unittest.TestCase):
             self.assertEqual(cmd[cmd.index("-j")+1], str(jobs))
             self.assertEqual(cmd.count("-e"), len(tree.QUERIES))
 
+    def test_filtered_arms_exclude_a_real_hit_outside_the_declared_set(self):
+        with TemporaryDirectory() as tmp:
+            project=Path(tmp)
+            expected=tree.build(project,256,512,True)
+            self.assertEqual(len(expected),7)
+            allowed=list(project.rglob(tree.FILTER))
+            self.assertEqual(len(allowed),8)
+            self.assertEqual(sum(tree.QUERIES[-1] in f.read_text() for f in allowed), 0)
+            self.assertEqual(sum(tree.QUERIES[-1] in f.read_text()
+                                 for f in project.rglob("*") if f.is_file()),1)
+            cmd=tree.rg_args("/bin/rg",4,True)
+            self.assertEqual(cmd[cmd.index("--glob")+1],tree.FILTER)
+            self.assertEqual(sorted(q for q,_,_,_ in expected),list(tree.QUERIES[:-1]))
+
     def test_incomplete_scan_data_cannot_be_timed_as_success(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
