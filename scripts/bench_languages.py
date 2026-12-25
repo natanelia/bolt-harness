@@ -53,7 +53,10 @@ def compile_cases(directory, profile, mode):
         "gcc": ["g++", "-march="+target, *cpp, "gcc.o"],
         "clang": ["zig", "c++", "-target", "x86_64-linux-gnu", "-mcpu="+profile, *cpp, "clang.o"],
     }
-    if mode in ("tuned", "mask"):
+    if mode == "avx2":
+        for compiler in ["gcc", "clang"]:
+            options[compiler].insert(-4, "-DAVX2_CLASSIFIER")
+    if mode in ("tuned", "mask", "avx2"):
         options["gcc"].insert(-4, "-DMASK_DELIMITERS")
     if mode == "mask":
         options["clang"].insert(-4, "-DMASK_DELIMITERS")
@@ -188,7 +191,7 @@ def main():
     parser.add_argument("--samples", type=int, default=102, help="multiple of 6 for complete order balance")
     parser.add_argument("--mib", type=int, default=4)
     parser.add_argument("--profile", choices=("baseline", "native"), default="baseline")
-    parser.add_argument("--cpp", choices=("tuned", "mask", "literal"), default="tuned")
+    parser.add_argument("--cpp", choices=("avx2", "tuned", "mask", "literal"), default="avx2")
     parser.add_argument("--cpu", type=int)
     args = parser.parse_args()
     require(platform.system()=="Linux" and platform.machine()=="x86_64", "This test targets Linux x86-64")
