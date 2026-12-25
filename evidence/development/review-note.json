@@ -1,0 +1,234 @@
+{
+  "tla-ts": {
+    "models": {
+      "ReviewNote": {
+        "config": "bcd44632caea79aa38dbd5c6958a9c3524f6804c598714f785d43b9a4ab104fd",
+        "counterexamples": {
+          "changed": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "competing": {
+            "steps": 5,
+            "violated": "Prepared"
+          },
+          "draft": {
+            "steps": 5,
+            "violated": "Withheld"
+          },
+          "early": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "early_read": {
+            "steps": 6,
+            "violated": "Withheld"
+          },
+          "effect": {
+            "steps": 2,
+            "violated": "Current"
+          },
+          "failed_save": {
+            "steps": 7,
+            "violated": "Withheld"
+          },
+          "foreign": {
+            "steps": 2,
+            "violated": "Current"
+          },
+          "lost_ack": {
+            "steps": 7,
+            "violated": "Acknowledged"
+          },
+          "missed_sync": {
+            "steps": 5,
+            "violated": "Prepared"
+          },
+          "paste": {
+            "steps": 4,
+            "violated": "Explicit"
+          },
+          "promote": {
+            "steps": 7,
+            "violated": "NoPromotion"
+          },
+          "publish": {
+            "steps": 7,
+            "violated": "NoPromotion"
+          },
+          "replay": {
+            "steps": 4,
+            "violated": "Explicit"
+          },
+          "revoked": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "substitute": {
+            "steps": 7,
+            "violated": "Bound"
+          }
+        },
+        "depth": 7,
+        "generated": 352,
+        "model": "71499d35a7f0cc9f1347d45799ec9dbbb5023cc048b0383e664a166e29376fe5",
+        "states": 190,
+        "witnesses": {
+          "Accept": {
+            "steps": 7,
+            "violated": "UnreachableAccept"
+          },
+          "Changed": {
+            "steps": 6,
+            "violated": "UnreachableChanged"
+          },
+          "Competing": {
+            "steps": 5,
+            "violated": "UnreachableCompeting"
+          },
+          "Disk": {
+            "steps": 7,
+            "violated": "UnreachableDisk"
+          },
+          "Interrupted": {
+            "steps": 5,
+            "violated": "UnreachableInterrupted"
+          },
+          "Preserved": {
+            "steps": 7,
+            "violated": "UnreachablePreserved"
+          },
+          "Reject": {
+            "steps": 7,
+            "violated": "UnreachableReject"
+          },
+          "Revise": {
+            "steps": 7,
+            "violated": "UnreachableRevise"
+          },
+          "Unknown": {
+            "steps": 7,
+            "violated": "UnreachableUnknown"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "ReviewNote": {
+        "config": "bcd44632caea79aa38dbd5c6958a9c3524f6804c598714f785d43b9a4ab104fd",
+        "counterexamples": {
+          "changed": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "competing": {
+            "steps": 5,
+            "violated": "Prepared"
+          },
+          "draft": {
+            "steps": 5,
+            "violated": "Withheld"
+          },
+          "early": {
+            "steps": 3,
+            "violated": "Complete"
+          },
+          "early_read": {
+            "steps": 6,
+            "violated": "Withheld"
+          },
+          "effect": {
+            "steps": 2,
+            "violated": "Current"
+          },
+          "failed_save": {
+            "steps": 7,
+            "violated": "Withheld"
+          },
+          "foreign": {
+            "steps": 2,
+            "violated": "Current"
+          },
+          "lost_ack": {
+            "steps": 7,
+            "violated": "Acknowledged"
+          },
+          "missed_sync": {
+            "steps": 5,
+            "violated": "Prepared"
+          },
+          "paste": {
+            "steps": 4,
+            "violated": "Explicit"
+          },
+          "promote": {
+            "steps": 7,
+            "violated": "NoPromotion"
+          },
+          "publish": {
+            "steps": 7,
+            "violated": "NoPromotion"
+          },
+          "replay": {
+            "steps": 4,
+            "violated": "Explicit"
+          },
+          "revoked": {
+            "steps": 6,
+            "violated": "Fresh"
+          },
+          "substitute": {
+            "steps": 7,
+            "violated": "Bound"
+          }
+        },
+        "depth": 7,
+        "generated": 352,
+        "model": "71499d35a7f0cc9f1347d45799ec9dbbb5023cc048b0383e664a166e29376fe5",
+        "states": 190,
+        "witnesses": {
+          "Accept": {
+            "steps": 7,
+            "violated": "UnreachableAccept"
+          },
+          "Changed": {
+            "steps": 6,
+            "violated": "UnreachableChanged"
+          },
+          "Competing": {
+            "steps": 5,
+            "violated": "UnreachableCompeting"
+          },
+          "Disk": {
+            "steps": 7,
+            "violated": "UnreachableDisk"
+          },
+          "Interrupted": {
+            "steps": 5,
+            "violated": "UnreachableInterrupted"
+          },
+          "Preserved": {
+            "steps": 7,
+            "violated": "UnreachablePreserved"
+          },
+          "Reject": {
+            "steps": 7,
+            "violated": "UnreachableReject"
+          },
+          "Revise": {
+            "steps": 7,
+            "violated": "UnreachableRevise"
+          },
+          "Unknown": {
+            "steps": 7,
+            "violated": "UnreachableUnknown"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

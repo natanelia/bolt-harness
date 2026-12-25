@@ -31,12 +31,31 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4),
             "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
             "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10),
+            "ReviewNote": (352, 190, 7),
             "PickGroup": (327, 179, 5),
             "SelectFile": (247, 133, 5), "WitnessChoice": (124, 68, 6)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "ReviewNote": {
+        "foreign": ('ready == basis = "current"',r'ready == basis \in {"current","foreign"}',"Current"),
+        "effect": ('ready == basis = "current"',r'ready == basis \in {"current","effect"}',"Current"),
+        "early": ('seen == result = "all"',r'seen == result \in {"all","partial"}',"Complete"),
+        "paste": ('valid == key = "fresh"',r'valid == key \in {"fresh","pasted"}',"Explicit"),
+        "replay": ('valid == key = "fresh"',r'valid == key \in {"fresh","old"}',"Explicit"),
+        "competing": ('ok == status = "synced"',r'ok == status \in {"synced","competing"}',"Prepared"),
+        "missed_sync": ('ok == status = "synced"',r'ok == status \in {"synced","directory"}',"Prepared"),
+        "changed": ('publish == now = "same"',r'publish == now \in {"same","source"}',"Fresh"),
+        "revoked": ('publish == now = "same"',r'publish == now \in {"same","policy"}',"Fresh"),
+        "early_read": ('!.locked = publish','!.locked = FALSE',"Withheld"),
+        "draft": ('THEN "partial" ELSE "none"','THEN v.choice ELSE "none"',"Withheld"),
+        "failed_save": (r'saved == delivered \/ result = "lostAck"','saved == TRUE',"Withheld"),
+        "substitute": ('IF saved THEN v.note','IF saved THEN "accept"',"Bound"),
+        "lost_ack": ('!.announced = delivered','!.announced = saved',"Acknowledged"),
+        "publish": ('!.grant = FALSE','!.grant = TRUE',"NoPromotion"),
+        "promote": ('!.verdict = v.verdict','!.verdict = "verified"',"NoPromotion"),
+    },
     "PickGroup": {
         "outside": (r'all == peer \in {"code","test","repeat"}', 'all == TRUE', "Members"),
         "tree_pin": (r'valid == result \in {"ok","existingPin"}', r'valid == result \in {"ok","existingPin","treePin"}', "Complete"),
@@ -472,6 +491,17 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "ReviewNote": {
+        "Accept": r'v.announced /\ v.note = "accept" /\ v.verdict = "verified"',
+        "Reject": r'v.announced /\ v.note = "reject" /\ v.verdict = "failed"',
+        "Revise": r'v.announced /\ v.note = "revise"',
+        "Preserved": r'v.announced /\ v.note = "accept" /\ v.verdict = "failed"',
+        "Interrupted": r'v.prepared = "crash" /\ ~Visible /\ ~v.announced',
+        "Unknown": r'v.finish = "lostAck" /\ Visible /\ ~v.announced',
+        "Disk": r'v.finish = "disk" /\ ~Visible /\ ~v.announced',
+        "Competing": r'v.prepared = "competing" /\ ~v.announced',
+        "Changed": r'v.fresh = "contract" /\ ~v.announced',
+    },
     "PickGroup": {
         "Both": r'p.sent /\ p.edits = {"A","B"}',
         "ReadBoth": r'p.sent /\ p.edits = {} /\ p.pins = {"A","B"}',
