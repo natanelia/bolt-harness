@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Read eight disjoint excerpts from one generated file with one request per tool.
+
+Separate Bolt reads use the first revision for every subsequent call. The
+local sed and optional Codex controls use a single non-shell sed command.
+"""
+import argparse
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import random
+import shutil
+import signal
+import tempfile
+from time import monotonic_ns as clock
+
+from bench_tree import describe, digest, native
+from compare import distribution, environment, require
+from search_codex import Files
+from search_fixtures import clean_env, record
+from search_sessions import close, stop, timeout
+
+
+SEED = 778943
+FILE = "events.ts"
+WIDTH = 64
+RANGE = 4
+COUNT = 8
+
+
+def selections(kib):
+    lines = kib * 1024 // WIDTH
+    starts = [1 + (lines - RANGE) * i // (COUNT-1) for i in range(COUNT)]
+    return [(n, n+RANGE-1) for n in starts]
+
+
+def source(n):
+    return f"export const value{n:08d} = {n};  // approved sample".ljust(WIDTH-1) + "\n"
+
+
+def reference(ranges):
+    return "".join(source(i) for first,last in ranges for i in range(first, last+1))
+
+
+def single(exe, args, root, env):
+    data, _ = native(exe, ["--json", "read", FILE, *args], root, env)
+    events = list(map(json.loads,data.splitlines()))
+    require(len(events) == 1, "Expected one local terminal event")
+    last = events[0]
+    require(last["schema"] == "bolt.event/1" and last["event"] == "terminal" and last["seq"] == 1
+            and last["status"] == "answered" and last["exit"] == 0, "Unexpected Bolt command")
+    return last["result"]
+
+
+def bolt(exe, root, env, kib, ranges, serial):
+    started = clock()
+    pinned, output, seen, again = None, [], 0, 0
+    args = [["--line", str(first), "--bytes", str(RANGE*WIDTH)] for first,_ in ranges] if serial else [
+        ["--lines", ",".join(f"{first}-{last}" for first,last in ranges)]]
+    for i, command in enumerate(args):
+        if pinned:
+            command.extend(["--expected-revision", pinned])
+        r = single(exe, command, root, env)
+        pinned = pinned or r["revision"]
+        require(r["schema"] == "bolt.scan/1" and r["revision"] == pinned and len(pinned) == 64
+                and r["scope"] == FILE and not r["directory"] and not r["host_changes"]
+                and not r["model_calls"] and r["files"] == 1 and r["bytes"] == kib*1024
+                and r["view"] == "live, rechecked", "Bolt selection or identity changed")
+        seen += r["observed_us"]
+        again += r["recheck_us"]
+        if serial:
+            require(r["page"]["line"] == ranges[i][0], "Wrong start line")
+            output.append(r["page"])
+        else:
+            require([(p["start"],p["end"]) for p in r["ranges"]] == ranges, "Wrong line intervals")
+            output = r["ranges"]
+    require(all(p["path"] == FILE and p["offset"] == (start-1)*WIDTH
+                and p["next_offset"] == end*WIDTH and len(p["text"]) == RANGE*WIDTH
+                for p,(start,end) in zip(output,ranges,strict=True)), "Wrong path or byte range")
+    data = "".join(r["text"] for r in output)
+    elapsed = clock()-started
+    return data,dict(ns=elapsed, calls=len(args), revision=pinned, observed_us=seen, recheck_us=again)
+
+
+def measure(args, root, out):
+    project,home = root/"project",root/"empty"
+    project.mkdir()
+    home.mkdir()
+    env = dict(clean_env(home), CODEX_HOME=str(home))
+    filename = project / FILE
+    with filename.open("x", encoding="ascii") as f:
+        for n in range(1, args.kib*1024//WIDTH + 1):
+            f.write(source(n))
+    require(filename.stat().st_size == args.kib * 1024, "Wrong fixture size")
+    identity = digest(filename)
+    ranges = selections(args.kib)
+    expected = reference(ranges)
+    exes = dict(bolt=args.binary.resolve(strict=True), sed=Path(shutil.which("sed",path=env["PATH"])).resolve())
+    if args.codex:
+        exes["codex"] = args.codex.resolve(strict=True)
+    command = [str(exes["sed"]), "-n", *[s for a,b in ranges for s in ["-e", f"{a},{b}p"]], "--", FILE]
+    labels = {k:describe(exe,env,root) for k,exe in exes.items()}
+    arms = list(exes)
+    if not args.no_serial:
+        arms.append("serial")
+    randomizer = random.Random(SEED)
+    times = {k:[] for k in arms}
+    client, startup, revision = None, None, None
+    try:
+        if args.codex:
+            signal.alarm(20)
+            start = clock()
+            client = Files(exes["codex"],project,env,{})
+            client.initialize()
+            startup = clock()-start
+            signal.alarm(0)
+        record(out, dict(schema="bolt.ranges/1", seed=SEED, arms=arms, cycles=args.cycles, kib=args.kib,
+                         path=FILE, source=identity, script=digest(Path(__file__)), binaries=labels,
+                         codex_ready_ns=startup, command=command, lines=ranges,
+                         output_bytes=len(expected), output=hashlib.sha256(expected.encode()).hexdigest(),
+                         host=platform.platform(), initial=environment(),
+                         cpu=next(x.split(":",1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
+                                  if x.startswith("model name")),
+                         quota=Path("/sys/fs/cgroup/cpu.max").read_text().strip()))
+        for i in range(args.cycles+1):
+            for name in randomizer.sample(arms,len(arms)):
+                if name in ("bolt","serial"):
+                    text, metrics = bolt(exes["bolt"], project, env, args.kib, ranges, name=="serial")
+                    revision = revision or metrics["revision"]
+                    require(metrics["revision"] == revision, "Rechecked file identity changed")
+                elif name == "codex":
+                    signal.alarm(20)
+                    reply, start = client.rpc("command/exec", command=command, cwd=str(project),
+                                              timeoutMs=14000, sandboxPolicy=dict(type="readOnly", networkAccess=False))
+                    require(reply["exitCode"] == 0 and not reply["stderr"], "Failed Codex read")
+                    text = reply["stdout"]
+                    metrics = dict(ns=clock()-start,calls=1)
+                    signal.alarm(0)
+                else:
+                    start = clock()
+                    text,_ = native(command[0], command[1:], project, env)
+                    metrics = dict(ns=clock()-start,calls=1)
+                require(text == expected, "Wrong source bytes")
+                if i:
+                    times[name].append(metrics["ns"])
+                record(out,dict(trial=i,arm=name,**metrics))
+            if i and i%25 == 0:
+                print(f"Validated {i}/{args.cycles} cycles",flush=True)
+        if client:
+            signal.alarm(20)
+            close(client.p)
+    finally:
+        if client:
+            stop(client.p)
+    if args.codex:
+        while True:
+            try:
+                _, status = os.waitpid(-1,0)
+            except ChildProcessError:
+                break
+            require(os.waitstatus_to_exitcode(status) == 0, "Codex worker failed")
+        signal.alarm(0)
+    require(identity == digest(filename) and list(project.iterdir()) == [filename]
+            and all(digest(path) == labels[k]["sha256"] for k,path in exes.items()), "Changed fixture or tool")
+    record(out,dict(summary={k:distribution(v) for k,v in times.items()},final=environment()))
+
+
+def audit(path, verbose=True):
+    with path.open() as data:
+        h = json.loads(next(data))
+        arms = h["arms"]
+        require(isinstance(h["kib"],int) and 2 <= h["kib"] <= 32768, "File outside the supported range")
+        ranges = selections(h["kib"])
+        expected = reference(ranges).encode()
+        original = hashlib.sha256()
+        for n in range(1, h["kib"]*1024//WIDTH + 1):
+            original.update(source(n).encode("ascii"))
+        command = ["-n", *[s for a,b in ranges for s in ["-e", f"{a},{b}p"]], "--", FILE]
+        require(h["command"][1:] == command and Path(h["command"][0]).name == "sed"
+                and h["source"] == original.hexdigest()
+                and ("codex" in arms) == (h["codex_ready_ns"] is not None)
+                and all(len(d["sha256"]) == 64 for d in h["binaries"].values()),
+                "Nonmatching source or tool command")
+        require(h["schema"]=="bolt.ranges/1" and h["seed"]==SEED and 1 <= h["cycles"] <= 500
+                and [tuple(row) for row in h["lines"]] == ranges and h["path"] == FILE
+                and arms == ["bolt","sed"] + (["codex"] if "codex" in h["binaries"] else [])
+                                           + (["serial"] if "serial" in arms else [])
+                and h["output_bytes"] == len(expected) and h["output"] == hashlib.sha256(expected).hexdigest(),
+                "Unexpected measurement parameters")
+        randomizer = random.Random(SEED)
+        samples = {k:[] for k in arms}
+        revision = None
+        for i in range(h["cycles"]+1):
+            for arm in randomizer.sample(arms,len(arms)):
+                r = json.loads(next(data))
+                require((r["trial"],r["arm"]) == (i,arm) and isinstance(r["ns"],int) and r["ns"]>0
+                        and r["calls"] == (COUNT if arm=="serial" else 1), "Missing or reordered observation")
+                if arm in ("serial","bolt"):
+                    revision = revision or r["revision"]
+                    require(r["revision"] == revision and len(revision) == 64 and r["observed_us"] >= 0
+                            and r["recheck_us"] >= 0, "Stale or missing revision evidence")
+                if i:
+                    samples[arm].append(r["ns"])
+        stats = {k:distribution(v) for k,v in samples.items()}
+        last = json.loads(next(data))
+        require(last["summary"] == stats and "final" in last and not data.read(), "Incomplete or incorrect summary")
+    if verbose:
+        for arm,v in stats.items():
+            print(f"{arm:8}  p50 {v['p50']/1e6:8.3f} ms  p95 {v['p95']/1e6:8.3f} ms  {v['n']} trials")
+    return stats
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path, nargs="?")
+    parser.add_argument("--codex", type=Path)
+    parser.add_argument("--kib", type=int, default=128)
+    parser.add_argument("--cycles", type=int, default=5)
+    parser.add_argument("--no-serial",action="store_true",help="Omit eight separate reads on large fixtures.")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--audit", type=Path)
+    args = parser.parse_args()
+    if args.audit:
+        if args.binary or args.codex or args.out:
+            parser.error("Use --audit alone")
+        return audit(args.audit)
+    if not args.binary or not args.out or not 2 <= args.kib <= 32768 or not 1 <= args.cycles <= 500:
+        parser.error("Use BINARY --out FILE, 2 to 32768 KiB, and 1 to 500 cycles")
+    if args.codex:
+        require(ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0, "Linux subreaper unavailable")
+        signal.signal(signal.SIGALRM,timeout)
+    with tempfile.TemporaryDirectory(prefix="bolt-ranges-") as tmp, args.out.open("x") as output:
+        measure(args,Path(tmp),output)
+    audit(args.out)
+
+
+if __name__ == "__main__":
+    main()

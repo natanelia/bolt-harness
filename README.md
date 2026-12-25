@@ -55,12 +55,13 @@ bh search --context src "removeLane" "connections" "savedMap"
 bh search --context src --glob 'src/**/graph*.ts' "removeLane"
 bh search --read src/view.ts "label" --json
 bh read src/view.ts --line 12 --bytes 2048
+bh read src/large.py --lines 7,400-405,9000 --json
 bh read src/large.py --offset 65536 --bytes 32768 --json
 ```
 
 Use these for local investigation without sign-in, model calls, project execution or saved history. A single approved file or directory in chat also enables the larger read path for `/find` and `/view`. Private revisions continue to use the sealed workspace.
 
-In chat, run `/view PATH` and then `/more` for each following 12 KiB page. Each page ends on a UTF-8 boundary. Bolt checks the full file identity again, including bytes beyond the page. For multi-file workspaces and retained patches it also checks the selection and private revision. A changed selection, new task, branch switch or `/forget` discards the cursor. It holds no source bytes and cannot grant access.
+For [several known locations](docs/FILE_TOOLS.md#read-distant-lines-without-a-model), use `--lines 7,400-405,9000` or `/view PATH:7,400-405,9000`. All excerpts share one read limit, a full-file scan and a fresh comparison. In chat, run `/view PATH` and then `/more` for each following 12 KiB page. Each page ends on a UTF-8 boundary. Bolt checks the full file identity again, including bytes beyond the page. For multi-file workspaces and retained patches it also checks the selection and private revision. A changed selection, new task, branch switch or `/forget` discards the cursor. It holds no source bytes and cannot grant access.
 
 Search checks up to eight distinct UTF-8 literals in one scan. Counts are case sensitive, single-line and non-overlapping per literal. Each query gets eight example hits with one-based lines and zero-based byte offsets. Read pages end at character boundaries.
 

@@ -4,6 +4,21 @@ During an investigation, Bolt can return the one matching line and its citation 
 
 The direct ChatGPT provider can use these search shortcuts without an attached client. Run `bh login`, then try `bh ask "Where are shipping and pricing calculated?" --base examples/checkout --context shop`. A literal search in this mode includes a citation when a unique short line qualifies. A grouped request can explicitly ask for those lines. Only the approved selection can be searched. Whole-file group reads stay local to the attached session interface.
 
+## Read distant lines without a model
+
+Use `--lines` to compare several parts of a long file in one request. To inspect where shipping comes from and how it enters the order total, try the bundled example.
+
+```sh
+bh read shop/pricing.py --base examples/checkout --lines 1,6-7 --json
+```
+
+With the same project open in chat, grant `/read shop/pricing.py` and use `/view shop/pricing.py:1,6-7`. The same selector works on an already selected private revision. A grouped view ends after the requested ranges. For contiguous pages use `/view PATH` and `/more`.
+
+- Select one to eight nonoverlapping ranges in a file. Each contains 1–200 complete lines. Use positive decimal line numbers with no leading zero. The bounds are inclusive and start at one. Keep `--offset` and `--line` for individual pages.
+- The shared limit on source bytes is 12 KiB by default, including the original line endings. The CLI accepts `--bytes` from 4 to 32,768. A single oversized result withholds every excerpt and returns exit 3. A missing line returns exit 5. A final newline does not create another line. An empty file permits an empty first line.
+- The JSON terminal event contains `result.ranges` in request order. Each member has `path`, `start`, `end`, zero-based `offset`, exclusive `next_offset` and exact `text`. The offsets refer to UTF-8 source bytes. There is one `result.revision` for the complete file. Pin it on another read with `--expected-revision`.
+- The live reader screens the complete file and reopens it for an independent comparison before returning any excerpts. It retains just the bounded selections between passes. A changed tail invalidates the read, even if every excerpt matches.
+
 ## Start at known lines
 
 A traceback or a review comment can already identify the relevant lines. Select the files first, then pass the locations as one argument. This example asks about two matching parts of the checkout example.

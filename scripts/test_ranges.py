@@ -1,0 +1,53 @@
+"""Paired read benchmarks require exact byte equality, coverage and stable revisions."""
+import json
+import random
+import tempfile
+import unittest
+from pathlib import Path
+
+import bench_ranges as bench
+
+
+class ReadBenchmark(unittest.TestCase):
+    def test_one_sed_invocation_and_independent_reference_agree(self):
+        import subprocess
+        for kib in (2, 8, 128):
+            with self.subTest(kib=kib):
+                ranges = bench.selections(kib)
+                self.assertEqual(ranges[0][0], 1)
+                self.assertEqual(ranges[-1][1]*bench.WIDTH, kib*1024)
+                self.assertTrue(all(a[1]<b[0] for a,b in zip(ranges,ranges[1:])))
+                text = "".join(bench.source(i) for i in range(1,ranges[-1][1]+1))
+                self.assertEqual(len(text), kib*1024)
+                command = ["sed", "-n", *[v for a,b in ranges for v in ("-e",f"{a},{b}p")]]
+                result = subprocess.run(command, input=text, capture_output=True, text=True, check=True)
+                self.assertEqual(len(result.stdout), 2048)
+                self.assertEqual(result.stdout, bench.reference(ranges))
+
+    def test_missing_and_changed_read_results_are_not_samples(self):
+        arms = ["bolt","sed","serial"]
+        ranges = bench.selections(2)
+        digest = bench.hashlib.sha256(bench.reference(ranges).encode()).hexdigest()
+        head = dict(schema="bolt.ranges/1", seed=bench.SEED, arms=arms, cycles=2, kib=2,
+                    path=bench.FILE, lines=ranges, output_bytes=2048, source=digest, output=digest,
+                    codex_ready_ns=None, binaries=dict(bolt=dict(sha256="a"*64),sed=dict(sha256="b"*64)),
+                    command=["/bin/sed","-n", *[v for a,b in ranges for v in ("-e", f"{a},{b}p")],
+                             "--",bench.FILE])
+        reorder = random.Random(bench.SEED)
+        rows = [dict(trial=i,arm=k,ns=i+1,calls=8 if k=="serial" else 1,revision="c"*64,
+                     observed_us=0,recheck_us=0)
+                for i in range(3) for k in reorder.sample(arms,3)]
+        last = dict(summary={k:bench.distribution([2,3]) for k in arms},final={})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"data"
+            def check(contents):
+                path.write_text("".join(json.dumps(e)+"\n" for e in contents))
+                return bench.audit(path,verbose=False)
+
+            self.assertEqual(check([head,*rows,last]), last["summary"])
+            alternate = [dict(row,revision="d"*64) if row["arm"]=="serial" else row for row in rows]
+            for data in ([head,*rows[1:],last], [head,*alternate,last],
+                         [head,*rows,last,last], [dict(head,source="e"*64),*rows,last],
+                         [head,*rows,dict(last,summary={})]):
+                with self.assertRaises(ValueError):
+                    check(data)
