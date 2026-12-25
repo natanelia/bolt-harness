@@ -4,6 +4,25 @@ Run `bh chat --session new` from a project root. Save the session ID in the gree
 
 After closing Bolt, run `bh chat --session SESSION_ID` from the same project. Choose the same private `--state` directory if you changed it. The last task is available for review. The editor starts without the old prompt. Choose files, checks and an account for the next task. Use `/resume TASK_ID` or `/fork TASK_ID` with the required selection if you intend to carry forward a private edit. Every new request uses fresh authorization, checks and task limits.
 
+## Export a reviewed patch in chat
+
+Select the verified task, then choose a **new** directory under an existing private parent outside the project. Use an absolute path. Spaces are allowed. For example, if the current project is under `/home/ada/work`, enter these commands separately.
+
+```text
+/review TASK_ID
+/export /home/ada/exports/rate-fix
+```
+
+Check the behavior, diff, affected files, human review status, full candidate ID, destination and package seal. Type the fresh eight characters shown by Bolt and press Enter. Ctrl+C cancels. The prompt expires within 90 seconds or sooner if the task deadline is shorter. Confirmation authorizes only this inert package. It records no review decision and makes no changes to the project, Git index or refs.
+
+Use a trusted local terminal. Pending input is flushed. Bulk input and bracketed paste are rejected. Very fast typing can be rejected too. A terminal or input driver able to synthesize individual keys can imitate a person. Both the regular editor and plain mode require an interactive terminal.
+
+The receipt must belong to this project and policy. Changes to the receipt, review, source or destination during confirmation can invalidate the request. An occupied path is never overwritten. The directory includes the patch, inverse, manifests and receipt. Treat an interruption or missing completion seal as incomplete. From the same project and private state, compare the result to the seal you saw.
+
+```sh
+bh verify-export TASK_ID --dir /home/ada/exports/rate-fix --expected-seal FULL_SEAL
+```
+
 ## Follow a cited location
 
 When an investigation identifies the relevant lines, ask Bolt to open them for the next turn. This works with or without a session. For example, select a file for editing, ask a read-only question, then request a private repair with an independent test.

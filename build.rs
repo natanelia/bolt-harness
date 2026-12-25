@@ -13,6 +13,7 @@ const INPUTS: &[&str] = &[
     "src/chat/checks.rs",
     "src/chat/editor.rs",
     "src/chat/editor/frame.rs",
+    "src/chat/export.rs",
     "src/chat/terminal.rs",
     "src/codex.txt",
     "src/console.rs",

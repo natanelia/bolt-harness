@@ -105,7 +105,9 @@ mod native {
                 {
                     return Err(io::Error::last_os_error());
                 }
-                FlushConsoleInputBuffer(i);
+                if FlushConsoleInputBuffer(i) == 0 {
+                    return Err(io::Error::last_os_error());
+                }
                 Ok(guard)
             }
         }

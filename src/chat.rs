@@ -2,6 +2,7 @@
 //! No shell or argument-string re-parsing. A prompt is never an approval.
 mod checks;
 mod editor;
+mod export;
 pub(crate) mod terminal;
 use crate::{
     Command, Setup, dispatch,
@@ -47,6 +48,7 @@ const GUIDE: &str =
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
   /session      checkpoint and recent turns
   /tasks        recent tasks                     /review [ID]  inspect results and diff
+  /export DIR   review and export a verified patch and its inverse to a fresh directory
   /history [ID] retained revisions              /resume ID    continue unfinished work
   /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
   /base         select the working view         /why [ID]     guidance, evidence and timing
@@ -69,6 +71,7 @@ enum Action {
     Done,
     Command(Box<Command>),
     Lookup(Lookup),
+    Export(String, PathBuf),
 }
 fn split(line: &str) -> (&str, &str) {
     let line = line.trim();
@@ -441,6 +444,14 @@ impl Session {
                 );
                 return Ok(Action::Done);
             }
+            "export" => {
+                if arg.is_empty() || arg.chars().any(char::is_control) {
+                    return Err(Problem::blocked(
+                        "Use /export DIR with a new directory outside the project.",
+                    ));
+                }
+                return Ok(Action::Export(self.select_id("")?, PathBuf::from(arg)));
+            }
             "session" if arg.is_empty() => Command::Session(crate::store::session::Command {
                 id: setup.session.clone().ok_or_else(|| {
                     Problem::blocked("Start with bh chat --session new or --session ID.")
@@ -602,6 +613,9 @@ impl Session {
 
     fn perform(&mut self, action: Action, cancel: &Arc<AtomicBool>) -> Status {
         let mut limits = self.limits.clone();
+        if matches!(&action, Action::Export(..)) {
+            limits.seconds = limits.seconds.min(90);
+        }
         if matches!(&action, Action::Command(cmd) if matches!(cmd.as_ref(), Command::Ask(_))) {
             // Repair-only options never apply to an investigation. Keep
             // them configured for the next repair without granting execution.
@@ -638,6 +652,7 @@ impl Session {
                             answer.status
                         })
                 }
+                Action::Export(task, path) => self.export_reviewed(&task, &path, &clock, &mut ui),
                 Action::Command(command) => {
                     dispatch(*command, self.state.as_deref(), &mut ui, &clock)
                 }

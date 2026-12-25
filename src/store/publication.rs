@@ -21,8 +21,65 @@ pub struct PackageInfo {
     pub undo_bytes: usize,
 }
 
+/// Keep the reviewed parent open until exclusive creation. A path
+/// that resolves to a different parent after the prompt cannot inherit
+/// the approval. The child must still be absent at the instant of creation.
+struct Slot {
+    location: PathBuf,
+    parent: Dir,
+    name: String,
+}
+
+impl Slot {
+    fn open(path: &Path, project: &Path) -> Result<Self> {
+        let path = destination(path)?;
+        let (location, parent) = root(path.parent().unwrap())?;
+        excludes(Some(project), &location, &parent)?;
+        let name = path
+            .file_name()
+            .unwrap()
+            .to_str()
+            .filter(|name| component_ok(name))
+            .ok_or_else(|| Problem::blocked("Unsupported directory name."))?
+            .to_owned();
+        Ok(Self {
+            location,
+            parent,
+            name,
+        })
+    }
+
+    fn preview(&self) -> Result<PathBuf> {
+        match self.parent.symlink_metadata(&self.name) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            _ => return Err(Problem::blocked("Choose a new, absent export directory.")),
+        }
+        let path = self.location.join(&self.name);
+        crate::source::safe_text(
+            path.to_str()
+                .ok_or_else(|| Problem::blocked("Use a UTF-8 destination."))?,
+        )?;
+        Ok(path)
+    }
+
+    fn recheck(&self, path: &Path, project: &Path) -> Result<()> {
+        let current = destination(path)?;
+        let (location, _) = root(current.parent().unwrap())?;
+        if location != self.location
+            || current.file_name().and_then(|n| n.to_str()) != Some(&self.name)
+        {
+            return Err(Problem::stale("The reviewed export destination changed."));
+        }
+        // excludes also compares the named object with the retained handle.
+        excludes(Some(project), &location, &self.parent)
+    }
+}
+
+type Approval<'a> = Box<dyn FnOnce(&Path, &str) -> Result<()> + 'a>;
+
 enum Target<'a> {
     Write,
+    Confirm(Approval<'a>),
     Compare {
         dir: &'a Dir,
         expected: Option<&'a str>,
@@ -94,8 +151,16 @@ impl Material<'_> {
         let project = &self.receipt.scope.root;
         let fresh_dir;
         let (directory, comparing) = match target {
-            Target::Write => {
-                fresh_dir = fresh(self.path, Some(project))?;
+            Target::Write | Target::Confirm(_) => {
+                let slot = Slot::open(self.path, project)?;
+                if let Target::Confirm(approve) = target {
+                    approve(&slot.preview()?, &seal)?;
+                    self.authorize()?;
+                    check()?;
+                    slot.recheck(self.path, project)?;
+                    self.authorize()?;
+                }
+                fresh_dir = create_directory(&slot.parent, &slot.name)?;
                 for (name, data) in self.artifacts {
                     self.authorize()?;
                     check_destination(self.path, &fresh_dir, project)?;
@@ -252,6 +317,27 @@ impl Inverse {
 
 pub fn export(r: &Receipt, path: &Path, kind: Package, clock: &Clock) -> Result<PackageInfo> {
     transfer(r, path, kind, clock, Target::Write)
+}
+
+/// A terminal can request only an inert, verified forward and inverse
+/// package. The callback is one-use and receives the exact destination
+/// and digest of the already assembled bytes.
+pub fn review_export(
+    r: &Receipt,
+    path: &Path,
+    clock: &Clock,
+    approve: impl FnOnce(&Path, &str) -> Result<()>,
+) -> Result<PackageInfo> {
+    transfer(
+        r,
+        path,
+        Package::Forward {
+            unverified: false,
+            with_undo: true,
+        },
+        clock,
+        Target::Confirm(Box::new(approve)),
+    )
 }
 
 fn transfer(

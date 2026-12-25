@@ -11,7 +11,7 @@ pub mod learn;
 pub mod meter;
 mod pool;
 mod publication;
-pub use publication::{Package, VerifyExport, export};
+pub use publication::{Package, VerifyExport, export, review_export};
 mod recent;
 mod recovery;
 mod regrade;
@@ -126,18 +126,6 @@ fn destination(path: &Path) -> Result<PathBuf> {
         ));
     }
     Ok(abs)
-}
-
-fn fresh(path: &Path, source: Option<&Path>) -> Result<Dir> {
-    let path = destination(path)?;
-    let (location, parent) = root(path.parent().unwrap())?;
-    excludes(source, &location, &parent)?;
-    let name = path
-        .file_name()
-        .unwrap()
-        .to_str()
-        .ok_or_else(|| Problem::blocked("Unsupported directory name."))?;
-    create_directory(&parent, name)
 }
 
 pub(crate) fn create_file(dir: &Dir, name: &str, readback: bool) -> Result<File> {
