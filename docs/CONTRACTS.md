@@ -85,6 +85,10 @@ Set `"purpose":"equivalence"` to require the same typed results on both revision
 
 The guest receives only the function name, module and arguments. Bolt rejects extra rows, grades argument preservation, counts the approved source literals on the host and recomputes those counts at review. `bh explain` separates function observations from host counts for each revision. Names must be unique across both lists. Repairs and features can also add `structure` checks. Those counts cannot replace their required changed and preserved function examples.
 
+Bolt measures the structure of the sealed revision before starting a function guest. A mismatch on the original working files makes the baseline incomplete. No edit, model decision or guest is needed to discover that mismatch. A private revision that contradicts a required source condition fails. The receipt names every omitted function in `not_run`. The corresponding obligations are unavailable and carry no evidence. This is distinct from a skip reported by a test runner. A later corrected revision must still pass every source and behavior check.
+
+The [paired guest runs](../evidence/development/early-rejection.md) cover both Python and TypeScript. A retained candidate can already have complete behavior observations. Bolt repeats those calls even when an added structural requirement would reject that revision. A previous source-only rejection may short-circuit again only when the fresh observations for the original cases match its entire recorded digest.
+
 The claim is limited to the supplied inputs and literal counts. Counts include comments and strings. They cannot establish the meaning of an expression or prove equivalence for other inputs. Run `python3 scripts/check_equivalence.py /path/to/bh` with the matching Linux guest to exercise both checks, counterexamples, review and export.
 
 ### Exact text checks on any platform
