@@ -206,8 +206,10 @@ def exercise(binary, root, server, short):
 
     ready = case("doctor", ["doctor"], 0)["result"]
     require(ready["chatgpt_direct"] and not ready["codex_required"], "CLI dependency")
-    require(case("status", ["login", "status"], 0)["result"]["state"] == "signed_out",
-            "Unexpected account")
+    first = case("status", ["login", "status"], 4)["result"]
+    require(first["login"] == first["state"] == "signed_out" and first["direct"]
+            and first["credential_owner"] == "bolt" and all(first[k] is False for k in
+            ("inference", "codex_cli", "api_key_route", "mcp")), "Unexpected account")
     case("ci", LOGIN, 2, ci=True)
     require(not (root/"home"/".bolt-clever-auth").exists(), "A probe made a registration")
     case("first", LOGIN, 0, AUTH)
@@ -231,7 +233,7 @@ def exercise(binary, root, server, short):
             case(mode, FIX, 6, [RESPONSES])
         case("refusal", FIX, 4, [RESPONSES])
     case("logout", ["logout"], 0, [REVOKE])
-    require(case("signed_out", ["login", "status"], 0)["result"]["state"] == "signed_out",
+    require(case("signed_out", ["login", "status"], 4)["result"]["state"] == "signed_out",
             "Local registration stayed active")
     for p in root.rglob("*"):
         if p.is_file():
