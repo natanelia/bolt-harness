@@ -17,3 +17,30 @@ Each command starts a new process in a clean environment with private, memory-ba
 Run `python3 -EsB scripts/check_port_safety.py PATH_TO_BINARY FRESH_JSON` to exercise independent controls on new files. Rust passed 42/42. The first CleverLang build passed 41/42 and rejected a valid read combining `--no-history` and `--state`. These controls are separate from timings. The reports keep verdicts and categories. No source or provider content is included.
 
 The independent Rust rebuild in `rust-release.jsonl` produced the same SHA-256 as the earlier native release. Across two trials, clean builds took 325.5 and 403.2 seconds, unchanged builds took 0.38 and 0.43 seconds, and one controller edit took 286.5 and 265.5 seconds. Build samples include variable shared load. Reported times describe the specific configurations only.
+
+## Timed builds and cache invalidation
+
+The first CleverLang CLI with sessions, review and export at `de457e6` was built in the same private RAM-backed Linux scratch as Rust with four Make jobs. The release executable passed all 42 independent source controls. The Clever compiler generated C for the controller and the provider. Clang 19.1.7 compiled those units and the C host adapters. Every edit appends the same numbered suffix to the same controller diagnostic used in Rust. The driver exercises the binary after every build and checks the updated diagnostic and embedded checker identity outside the timing interval.
+
+| Profile | Clean s | Unchanged s | Median edit s | Edits |
+| --- | ---: | ---: | ---: | ---: |
+| Rust release `7742182` repeat | 403.175 | 0.425 | 265.502 | 1 |
+| CleverLang release `de457e6` | 157.191 | 0.016 | 96.076 | 1 |
+| CleverLang development `de457e6` | 13.565 | 9.838 | 10.491 | 5 |
+| Same development sources, Make rules from `dce9733` | 12.655 | 0.193 | 8.585 | 5 |
+
+The original development target regenerated the entire controller for an unchanged tree. The revised target rebuilt zero generated units in that condition. The new rules examine source bytes and build settings on every invocation. An edit still regenerates the controller. The individual edit times vary substantially, including a 38.196 s sample. Do not infer a reliable edit speedup from five samples. Both release measurements include code generation and static linkage where configured, with different features, dependencies and optimization profiles. No cross-language build winner follows from these samples.
+
+`python3 -EsB scripts/bench_clever_build.py --audit evidence/development/ports/clever-revised.jsonl` checks the second development sequence. The first sequence is `clever-dev.jsonl`. Reproduce with `--repository ../bolt-clever --revision de457e6 --profile dev --edits 5 --work PRIVATE_TMPFS --out NEW.jsonl` and repeat with `--build-revision dce9733` and a fresh output name. The overlay replaces exactly the three build-rule files listed in the report. For `clever-release.jsonl` use `--profile release --edits 1` without the overlay. Peak child RSS is the largest child estimate, separate from aggregate memory or controller runtime.
+
+## Portable release after the first scan change
+
+`revised.jsonl` uses the same protocol as `initial.jsonl` on the `de457e6` release, with the verified Rust executable unchanged. All 100 pairs agreed per case. This revision includes additional functionality. Comparing the two CleverLang revisions includes that change in feature set and shared machine variability.
+
+| Work | Rust p50 / p95 ms | CleverLang p50 / p95 ms | Rust / CleverLang median peak KiB |
+| --- | ---: | ---: | ---: |
+| Version | 5.621 / 11.915 | 7.135 / 15.351 | 3324 / 2632 |
+| Glob | 11.978 / 21.886 | 17.338 / 31.413 | 4970 / 4056 |
+| Literals | 36.069 / 61.147 | 53.162 / 84.399 | 4972 / 4080 |
+| 1 MiB ranges | 14.343 / 22.107 | 24.458 / 43.712 | 4968 / 4192 |
+| 8 MiB ranges | 52.395 / 85.390 | 96.336 / 162.785 | 4996 / 4192 |

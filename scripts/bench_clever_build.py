@@ -32,6 +32,7 @@ PROFILES = {"dev":("dev","build/dev","-O0"),
             "release":("build/bh","build/bh","-O3 -DNDEBUG"),
             "ssse3":("build/bh","build/bh","-O3 -DNDEBUG -mssse3")}
 SUBDIRS = ("build","providers/build",".clever-home")
+BUILD_INPUTS = ("Makefile","providers/Makefile","tools/input-id.sh")
 ID = re.compile("[0-9a-f]{64}")
 
 
@@ -57,6 +58,22 @@ def extract(repository, revision, source):
     return commit, sha(data)
 
 
+def overlay(repository,revision,source):
+    """Replace only the build rules in a separate source snapshot for causal comparisons."""
+    if not revision:
+        return None
+    commit = subprocess.check_output(["git","-C",repository,"rev-parse","--verify","--end-of-options",
+                                      revision+"^{commit}"],timeout=15).decode().strip()
+    files = {}
+    for name in BUILD_INPUTS:
+        b = subprocess.check_output(["git","-C",repository,"show",commit+":"+name],timeout=15)
+        dest = source/name
+        dest.parent.mkdir(exist_ok=True,parents=True)
+        dest.write_bytes(b)
+        files[name] = sha(b)
+    return dict(revision=commit,files=files)
+
+
 def confirm(binary, text, home):
     p = subprocess.run([binary,"--json","ask","","--provider","session","--file","label.ts"],
                        env=clean_env(home),cwd=home,stdin=subprocess.DEVNULL,capture_output=True,timeout=15)
@@ -80,6 +97,7 @@ def measure(args):
         home = root/"clean"
         home.mkdir()
         commit, archive = extract(args.repository,args.revision,source)
+        rules=overlay(args.repository,args.build_revision,source)
         cc = shutil.which(args.cc)
         clever = shutil.which("clever")
         require(cc and clever,"Need Clever and a C compiler")
@@ -89,7 +107,7 @@ def measure(args):
             return subprocess.check_output([exe,"--version"],cwd=source,env=env,text=True,
                                            timeout=45,stderr=subprocess.STDOUT).strip().splitlines()[0]
         cmd=["make",f"-j{args.jobs}","CC="+args.cc,"CFLAGS="+flags,target]
-        h=dict(schema=SCHEMA,profile=args.profile,revision=commit,archive=archive,leaf=LEAF,
+        h=dict(schema=SCHEMA,profile=args.profile,revision=commit,rules=rules,archive=archive,leaf=LEAF,
                driver=sha(DRIVER.read_bytes()),compiler=version(cc),clever=version(clever),
                host=platform.system(),arch=platform.machine(),kernel=platform.release(),
                quota=Path("/sys/fs/cgroup/cpu.max").read_text().strip(),
@@ -112,7 +130,10 @@ def measure(args):
                 binary = source/exe
                 result = confirm(binary,text,home)
                 data = binary.read_bytes()
-                ident = (source/"build/checker.h").read_text()
+                header = source/"build/dev-checker.h"
+                if args.profile != "dev" or not header.exists():
+                    header = source/"build/checker.h"
+                ident = header.read_text()
                 checker,=re.findall('"([0-9a-f]{64})"',ident)
                 require(checker.encode() in data, "Compiled checker identity missing")
                 if args.keep_binary and phase=="initial":
@@ -140,6 +161,11 @@ def audit(path):
             ID.fullmatch(head["driver"]) and 0<head["started_ns"]<end["finished_ns"] and
             type(count) is int and 1<=count<=30 and
             [(r["phase"],r["index"]) for r in rows]==sequence(count),"Incomplete build sequence")
+    rules=head.get("rules")
+    if rules is not None:
+        require(re.fullmatch("[a-f0-9]{40}",rules["revision"]) and
+                set(rules["files"])==set(BUILD_INPUTS) and all(ID.fullmatch(x) for x in rules["files"].values()),
+                "Unidentified build overlay")
     for r in rows:
         require(r["code"]==0 and all(type(r[k]) is int and r[k]>0 for k in
                 ["wall_ns","cpu_us","max_child_rss_kib","executable_bytes","target_bytes"]) and
@@ -161,6 +187,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repository",type=Path)
     ap.add_argument("--revision",default="HEAD")
+    ap.add_argument("--build-revision",help="Use these Make rules on the unchanged source revision")
     ap.add_argument("--profile",choices=PROFILES,default="dev")
     ap.add_argument("--cc",choices=["cc","clang","gcc"],default="clang")
     ap.add_argument("--jobs",type=int,default=4)

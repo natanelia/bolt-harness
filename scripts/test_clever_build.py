@@ -46,6 +46,10 @@ class BuildTest(unittest.TestCase):
         self.h["command"][3] = "CFLAGS=-O3"
         self.assertRaises(ValueError,self.audit)
 
+    def test_unidentified_overlay(self):
+        self.h["rules"]=dict(revision="b"*40,files={"Makefile":"d"*64})
+        self.assertRaisesRegex(ValueError,"overlay",self.audit)
+
     def test_bad_memory(self):
         self.rows[0]["target_bytes"] = 0
         self.assertRaises(ValueError,self.audit)
