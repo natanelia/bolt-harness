@@ -1,0 +1,194 @@
+{
+  "tla-ts": {
+    "models": {
+      "LocalReset": {
+        "config": "e6bd887de0d92daa8725033b8f973bf14a213501e4045e4265de41844b6ac583",
+        "counterexamples": {
+          "abort_returns_text": {
+            "steps": 7,
+            "violated": "Discarded"
+          },
+          "borrow_first": {
+            "steps": 3,
+            "violated": "Single"
+          },
+          "deliver_error": {
+            "steps": 4,
+            "violated": "Discarded"
+          },
+          "ignore_error": {
+            "steps": 2,
+            "violated": "Latched"
+          },
+          "kv_error": {
+            "steps": 5,
+            "violated": "FailedClosed"
+          },
+          "reset_error": {
+            "steps": 6,
+            "violated": "FailedClosed"
+          },
+          "skip_clear": {
+            "steps": 4,
+            "violated": "Emptied"
+          },
+          "skip_reset": {
+            "steps": 6,
+            "violated": "Reusable"
+          },
+          "skip_sync": {
+            "steps": 3,
+            "violated": "Waited"
+          },
+          "stale_socket": {
+            "steps": 5,
+            "violated": "Single"
+          },
+          "sticky_abort": {
+            "steps": 7,
+            "violated": "Reusable"
+          },
+          "sync_error": {
+            "steps": 4,
+            "violated": "FailedClosed"
+          }
+        },
+        "depth": 8,
+        "generated": 97,
+        "model": "c1564d1b9b9532735e311e635d4040413751f08b74edddafb7199ebdf319dccb",
+        "states": 65,
+        "witnesses": {
+          "Answer": {
+            "steps": 5,
+            "violated": "UnreachableAnswer"
+          },
+          "Error": {
+            "steps": 5,
+            "violated": "UnreachableError"
+          },
+          "Extra": {
+            "steps": 8,
+            "violated": "UnreachableExtra"
+          },
+          "LateText": {
+            "steps": 8,
+            "violated": "UnreachableLateText"
+          },
+          "NoClear": {
+            "steps": 5,
+            "violated": "UnreachableNoClear"
+          },
+          "NoReset": {
+            "steps": 6,
+            "violated": "UnreachableNoReset"
+          },
+          "NoSync": {
+            "steps": 4,
+            "violated": "UnreachableNoSync"
+          },
+          "PollFailed": {
+            "steps": 8,
+            "violated": "UnreachablePollFailed"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "LocalReset": {
+        "config": "e6bd887de0d92daa8725033b8f973bf14a213501e4045e4265de41844b6ac583",
+        "counterexamples": {
+          "abort_returns_text": {
+            "steps": 7,
+            "violated": "Discarded"
+          },
+          "borrow_first": {
+            "steps": 3,
+            "violated": "Single"
+          },
+          "deliver_error": {
+            "steps": 4,
+            "violated": "Discarded"
+          },
+          "ignore_error": {
+            "steps": 2,
+            "violated": "Latched"
+          },
+          "kv_error": {
+            "steps": 5,
+            "violated": "FailedClosed"
+          },
+          "reset_error": {
+            "steps": 6,
+            "violated": "FailedClosed"
+          },
+          "skip_clear": {
+            "steps": 4,
+            "violated": "Emptied"
+          },
+          "skip_reset": {
+            "steps": 6,
+            "violated": "Reusable"
+          },
+          "skip_sync": {
+            "steps": 3,
+            "violated": "Waited"
+          },
+          "stale_socket": {
+            "steps": 5,
+            "violated": "Single"
+          },
+          "sticky_abort": {
+            "steps": 7,
+            "violated": "Reusable"
+          },
+          "sync_error": {
+            "steps": 4,
+            "violated": "FailedClosed"
+          }
+        },
+        "depth": 8,
+        "generated": 97,
+        "model": "c1564d1b9b9532735e311e635d4040413751f08b74edddafb7199ebdf319dccb",
+        "states": 65,
+        "witnesses": {
+          "Answer": {
+            "steps": 5,
+            "violated": "UnreachableAnswer"
+          },
+          "Error": {
+            "steps": 5,
+            "violated": "UnreachableError"
+          },
+          "Extra": {
+            "steps": 8,
+            "violated": "UnreachableExtra"
+          },
+          "LateText": {
+            "steps": 8,
+            "violated": "UnreachableLateText"
+          },
+          "NoClear": {
+            "steps": 5,
+            "violated": "UnreachableNoClear"
+          },
+          "NoReset": {
+            "steps": 6,
+            "violated": "UnreachableNoReset"
+          },
+          "NoSync": {
+            "steps": 4,
+            "violated": "UnreachableNoSync"
+          },
+          "PollFailed": {
+            "steps": 8,
+            "violated": "UnreachablePollFailed"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

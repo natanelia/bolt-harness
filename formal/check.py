@@ -33,6 +33,7 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10),
             "ReviewNote": (352, 190, 7),
             "LocalStop": (114, 86, 12),
+            "LocalReset": (97, 65, 8),
             "RetryOrder": (187, 103, 5),
             "SearchPick": (197, 105, 4),
             "PickGroup": (327, 179, 5),
@@ -41,6 +42,20 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "LocalReset": {
+        "ignore_error": ('!.latched = signal # "open"', r'!.latched = signal \in {"disconnect","extra"}', "Latched"),
+        "borrow_first": ('!.owner = "none"', '!.owner = "first"', "Single"),
+        "abort_returns_text": ('p.pc = "finish" /\\ p.returned = "text"', 'p.returned = "text"', "Discarded"),
+        "deliver_error": ('p.pc = "finish" /\\ p.returned = "text"', 'p.pc = "finish"', "Discarded"),
+        "skip_sync": ('p.latched THEN "sync"', 'p.latched THEN "clear"', "Waited"),
+        "skip_clear": ('ok THEN "clear"', 'ok THEN "reset"', "Emptied"),
+        "skip_reset": ('ok THEN "reset"', 'ok THEN "abandon"', "Reusable"),
+        "sync_error": ('THEN "clear" ELSE "stop"', 'THEN "clear" ELSE "finish"', "FailedClosed"),
+        "kv_error": ('THEN "reset" ELSE "stop"', 'THEN "reset" ELSE "finish"', "FailedClosed"),
+        "reset_error": ('THEN "abandon" ELSE "stop"', 'THEN "abandon" ELSE "abandon"', "FailedClosed"),
+        "sticky_abort": ('!.latched = ~ok', '!.latched = TRUE', "Reusable"),
+        "stale_socket": ('!.owner = "next"', '!.owner = "first"', "Single"),
+    },
     "LocalStop": {
         "underfunded": ('ok == grant = "ready"',r'ok == grant \in {"ready","noMemory"}',"Permitted"),
         "changed": ('ok == grant = "ready"',r'ok == grant \in {"ready","mismatch"}',"Permitted"),
@@ -550,6 +565,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "LocalReset": {
+        "Answer": r'p.pc = "next" /\ p.delivered /\ ~p.reset',
+        "Error": r'p.pc = "next" /\ p.event = "open" /\ ~p.delivered',
+        "LateText": r'p.pc = "next" /\ p.event = "disconnect" /\ p.returned = "text" /\ ~p.delivered',
+        "Extra": r'p.pc = "next" /\ p.event = "extra" /\ p.reset',
+        "PollFailed": r'p.pc = "next" /\ p.event = "pollError" /\ p.reset',
+        "NoSync": r'p.pc = "stop" /\ ~p.synced',
+        "NoClear": r'p.pc = "stop" /\ p.synced /\ ~p.cleared',
+        "NoReset": r'p.pc = "stop" /\ p.cleared /\ ~p.reset',
+    },
     "LocalStop": {
         "Denied": r'p.pc = "done" /\ p.grant = "noMemory" /\ ~p.sent',
         "Before": r'p.pc = "done" /\ p.closed = "closed" /\ p.started = 0',
