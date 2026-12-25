@@ -30,3 +30,25 @@ From a trusted checkout with the toolchain and dependencies installed, run the o
 python3 -EsB scripts/bench_build.py --audit evidence/development/build/stable.jsonl
 python3 -EsB scripts/bench_build.py --revision 09a452d --jobs 4 --edits 5 --out new.jsonl
 ```
+
+## How much does the integration test layout cost?
+
+The [initial layout comparison](layout.jsonl) built Bolt and its dependencies **once** in 119.54 s, then compiled the same 245 Linux integration tests as 31 executables or as modules in one executable. The controller digest stayed fixed. The runner required every test name to pass in every sample, including unchanged builds. It used four jobs and four test threads, the same machine, source revision and offline registry as the stable trial, and incremental development builds without debug symbols.
+
+| Work after building the CLI | 31 executables | One executable |
+| --- | ---: | ---: |
+| First integration compilation | 29.21 s | 14.82 s |
+| No change | 0.37 s | 0.47 s |
+| Edit one acceptance test module, median of 3 | 1.05 s | 3.66 s |
+| Edit the shared helper, median of 3 | 9.51 s | 3.06 s |
+| Execute the entire suite, median of 8 | 29.77 s | 25.12 s |
+| Initial test executables, total | 55.82 MiB | 4.60 MiB |
+
+A single executable reduced repeated helper compilation, linking and executable storage. It also made a narrow change more expensive. We tested a local edit by adding a different anonymous constant to one file each round, then another to the helper. This measures invalidation and compiler cost for minor changes. CLI code and the test logic stayed constant. The compile clock includes Cargo startup. Execution is the sum of the test binaries run sequentially, including process launches, excluding separate inventory checks. The number of concurrent tests can differ by module size. These are small observed samples on a shared host.
+
+The [driver](../../../scripts/bench_suites.py) takes a trusted revision with top-level integration tests. It writes to a private temporary tree. The command below with `--edits 3` executes 3,920 test cases including local fixtures. Use just the audit to check existing data without compiling or running the project.
+
+```sh
+python3 -EsB scripts/bench_suites.py --audit evidence/development/build/layout.jsonl
+python3 -EsB scripts/bench_suites.py --revision 09a452d --edits 3 --out new-layout.jsonl
+```
