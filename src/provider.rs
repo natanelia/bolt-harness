@@ -7,7 +7,7 @@ mod legacy;
 pub mod local;
 pub mod projection;
 use crate::{
-    edit::Edit,
+    edit::{Edit, LineRange},
     problem::{Problem, Result, Status, digest},
     runtime::{Clock, Metrics},
     source,
@@ -71,6 +71,9 @@ pub enum Inspection {
     },
     Files {
         files: Vec<String>,
+    },
+    Ranges {
+        ranges: Vec<LineRange>,
     },
     Literals {
         queries: Vec<String>,
@@ -148,6 +151,11 @@ impl Action {
                     }
                 }
             }
+            Self::Inspect(Inspection::Ranges { ranges }) => {
+                for item in ranges {
+                    source::safe_text(&item.path)?;
+                }
+            }
             Self::Inspect(Inspection::Files { files }) => {
                 if !(1..=16).contains(&files.len()) {
                     return Err(Problem::blocked(
@@ -197,6 +205,11 @@ fn action_schema(read_only: bool, session: bool) -> Value {
     let text = json!({"type":"string"});
     let number = json!({"type":"integer"});
     let op = |name: &str| json!({"type":"string","enum":[name]});
+    let ranges = json!({
+        "type":"array", "minItems":2, "maxItems":8,
+        "items":object(json!({"path":text,"start":number,"end":number})),
+        "description":"Disjoint exact line ranges. Use 1-based inclusive bounds, up to 200 lines each and 12 KiB total."
+    });
     let mut inspect =
         object(json!({"op":op("inspect"),"path":text,"start":number,"end":number,"query":text}));
     let handle = json!({"type":"string","description":"Recall an exact inspected span such as s1 on the current private revision."});
@@ -213,13 +226,28 @@ fn action_schema(read_only: bool, session: bool) -> Value {
             "minItems":2,"maxItems":4,"uniqueItems":true,
             "description":"Search the full selection for 2–4 independent single-line literals, up to 160 UTF-8 bytes each. Use queries alone or with include_line. Results follow input order and have separate hit limits."
         });
+        inspect["properties"]["ranges"] = ranges.clone();
         inspect["required"] = json!(["op"]);
-        inspect["oneOf"] = json!([
-            {"required":["handle"],"not":{"anyOf":[{"required":["files"]},{"required":["queries"]},{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]}]}},
-            {"required":["path"],"not":{"anyOf":[{"required":["files"]},{"required":["queries"]},{"required":["handle"]}]}},
-            {"required":["files"],"not":{"anyOf":[{"required":["handle"]},{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["include_line"]},{"required":["queries"]}]}},
-            {"required":["queries"],"not":{"anyOf":[{"required":["handle"]},{"required":["path"]},{"required":["start"]},{"required":["end"]},{"required":["query"]},{"required":["files"]}]}}
-        ]);
+        // Each selector owns a distinct set of arguments. Derive exclusions
+        // so adding one shape cannot accidentally allow a mixed request.
+        let fields = inspect["properties"].as_object().unwrap();
+        let shapes = ["handle", "path", "files", "queries", "ranges"].map(|key| {
+            let exclusions = fields
+                .keys()
+                .filter(|arg| {
+                    arg.as_str() != "op"
+                        && *arg != key
+                        && !matches!(
+                            (key, arg.as_str()),
+                            ("path", "start" | "end" | "query" | "include_line")
+                                | ("queries", "include_line")
+                        )
+                })
+                .map(|name| json!({"required":[name]}))
+                .collect::<Vec<_>>();
+            json!({"required":[key], "not":{"anyOf":exclusions}})
+        });
+        inspect["oneOf"] = json!(shapes);
     }
     if session && !read_only {
         // Whole-file paging is only available for an attached investigation.
@@ -241,6 +269,7 @@ fn action_schema(read_only: bool, session: bool) -> Value {
     ];
     if !session {
         actions.push(object(json!({"op":op("inspect"),"handle":handle})));
+        actions.push(object(json!({"op":op("inspect"),"ranges":ranges})));
         // Structured Outputs require a separate shape with all fields required.
         actions.push(object(json!({"op":op("inspect"),
             "queries":{"type":"array","items":text,"minItems":2,"maxItems":4},

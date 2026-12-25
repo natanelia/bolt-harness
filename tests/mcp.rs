@@ -643,3 +643,40 @@ fn grouped_results_can_supply_an_exact_edit_in_one_inspection() {
     assert_eq!(repo.source(), SRC);
     assert_eq!(c.close(), 0);
 }
+
+#[test]
+fn batched_line_schema_and_escaped_reply_fit_one_mcp_message() {
+    let repo = Repo::new();
+    let path = format!("src/{}/{}.ts", "m".repeat(181), "n".repeat(190));
+    repo.write(&path, format!("{}\n", "\"".repeat(1535)).repeat(8));
+    let mut c = start(&repo, "--scope", "2025-06-18");
+    let schema = rpc(&mut c, 2, "tools/list", json!({}));
+    let inspect = &schema["result"]["tools"][1]["inputSchema"];
+    let ranges = &inspect["properties"]["ranges"];
+    assert_eq!(ranges["maxItems"], 8);
+    assert_eq!(ranges["items"]["additionalProperties"], false);
+    for variant in inspect["oneOf"].as_array().unwrap() {
+        let key = variant["required"][0].as_str().unwrap();
+        let denied = variant["not"]["anyOf"].as_array().unwrap();
+        assert_eq!(
+            denied.iter().any(|p| p["required"][0] == "ranges"),
+            key != "ranges"
+        );
+    }
+    call(
+        &mut c,
+        3,
+        "start",
+        json!({"goal":"Check two statements","mode":"fix"}),
+    );
+    let lines: Vec<_> = (1..=8)
+        .map(|i| json!({"path":path,"start":i,"end":i}))
+        .collect();
+    let data = call(&mut c, 4, "inspect", json!({"ranges":lines}));
+    assert_eq!(last(&data)["event"], "decision_required");
+    let rows = data["events"][0]["result"]["ranges"].as_array().unwrap();
+    assert_eq!(rows.len(), 8);
+    assert_eq!(rows[7]["span"], "s8");
+    assert_eq!(rows[7]["text"].as_str().unwrap().len(), 1536);
+    assert_eq!(c.close(), 0);
+}

@@ -58,6 +58,18 @@ A line request is one-based and inclusive. The normal maximum is 200 lines and 1
 {"op":"inspect","path":"shop/pricing.py","query":"","start":1,"end":10}
 ```
 
+## Read known lines together
+
+When the line numbers are known, the agent can inspect multiple files or several disjoint parts of one file in one decision. Both investigations and repairs support this form. The example reads the two related functions from the checkout project.
+
+```json
+{"op":"inspect","ranges":[{"path":"shop/pricing.py","start":4,"end":7},{"path":"shop/shipping.py","start":4,"end":7}]}
+```
+
+Use 2–8 ranges in the requested order. Every range needs explicit inclusive bounds from line 1 onward, a maximum of 200 lines, and an approved path. The complete group must fit 12 KiB. A missing last line, unapproved path, overlap or size error rejects the entire group before Bolt issues any handles. When the end is unknown, request a single page first.
+
+Each `result.ranges` entry includes exact text, line numbers, an edit flag and a revision-bound `span`. Read-only spans can supply citations. Use only editable spans for a change. Reordering old spans counts as a repeated read. After a private edit, Bolt drops ranges from changed files and reissues the others with current handles in the next model context. The `omitted_stale` count records how many were removed. Attached clients must get fresh handles after a change.
+
 ## Search for several independent names
 
 When all the names are known up front, use one `inspect` with 2–4 distinct, single-line literals. On MCP, omit `op` and pass the remaining arguments to `bolt_inspect`.
@@ -104,6 +116,10 @@ An attached repair can inspect the target and its neighbor in one decision. If t
 Always inspect a range if the exact line is absent or lacks context. A search excerpt alone grants no edit. The receipt tracks each search against the entire selected revision, including negative results, and each inspected line against its own file. Editable handles expire on the next private revision. A read-only reference stays read-only. Read about [direct sign-in](CHATGPT.md) and [attached sessions](CODEX.md) for account and permission boundaries.
 
 The [offline protocol fixture](../scripts/check_search_repairs.py) performed the same checked TypeScript repair with [five separate requests and two grouped requests](../evidence/development/repair-search.json). This includes one edit request in each run. Request bodies totaled 37,255 and 14,827 UTF-8 bytes respectively. The fixture also checks dense result limits and a cited explanation after the edit. It uses a scripted loopback peer and synthetic account. These numbers measure request bodies, with no live model, billing or latency comparison.
+
+A [second recording with the range schema](../evidence/development/repair-ranges.json) compared three known line requests and a change with one range request and the same change. The serial run sent four requests and 29,642 request-body bytes. The grouped run sent two requests and 14,733 bytes. Both produced the identical private revision and passed the same three text checks. A separate explanation round verified that two stale line observations disappeared and the unchanged read-only range got a fresh handle.
+
+The larger schema and instructions also added 562 bytes per request to the established literal-search fixture. Grouped literal search grew to 15,951 bytes. Use the range form when the exact locations are known and independent. These scripted exchanges measure request count and UTF-8 body size. Model quality, elapsed inference time and charges remain unmeasured.
 
 ## Run the short diagnostic without a client
 

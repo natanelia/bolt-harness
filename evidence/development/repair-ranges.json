@@ -1,0 +1,91 @@
+{
+  "schema": "bolt.repair-search/1",
+  "unit": "95d5f978d058259d4eb020af3fd271cbe2bf16310f811bb74a20a15626bc6e83",
+  "driver": "12446dab914d6df727432b3ada085b7a8a9e11d28a7e0e36cb3c6a132a5d3437",
+  "peer": "26633ee6edf0df6d704404a8c98ce1c56ce2ad393f193b0b9600202a2f3462f7",
+  "external_network": false,
+  "live_account": false,
+  "scripted": true,
+  "same_revision_and_grade": true,
+  "reviewed_offline": true,
+  "trials": {
+    "separate": {
+      "requests": 5,
+      "body_bytes": [
+        6898,
+        7361,
+        7806,
+        8908,
+        9092
+      ],
+      "total_bytes": 40065,
+      "checks": 2,
+      "passed": 3
+    },
+    "grouped": {
+      "requests": 2,
+      "body_bytes": [
+        6898,
+        9053
+      ],
+      "total_bytes": 15951,
+      "checks": 2,
+      "passed": 3
+    },
+    "dense": {
+      "requests": 3,
+      "body_bytes": [
+        6898,
+        39230,
+        41386
+      ],
+      "total_bytes": 87514,
+      "checks": 2,
+      "passed": 3
+    },
+    "explain": {
+      "requests": 3,
+      "body_bytes": [
+        6922,
+        9077,
+        8655
+      ],
+      "total_bytes": 24654,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_serial": {
+      "requests": 4,
+      "body_bytes": [
+        6898,
+        7134,
+        7694,
+        7916
+      ],
+      "total_bytes": 29642,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_group": {
+      "requests": 2,
+      "body_bytes": [
+        6898,
+        7835
+      ],
+      "total_bytes": 14733,
+      "checks": 2,
+      "passed": 3
+    },
+    "range_explain": {
+      "requests": 3,
+      "body_bytes": [
+        6922,
+        7859,
+        9250
+      ],
+      "total_bytes": 24031,
+      "checks": 2,
+      "passed": 3
+    }
+  }
+}

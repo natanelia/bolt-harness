@@ -12,8 +12,66 @@ pub const CONTEXT: usize = 54 * 1024;
 const BODY: usize = 128 * 1024;
 const COUNT: usize = 8;
 
+#[derive(Default)]
+pub enum Tracking {
+    #[default]
+    None,
+    Single(usize),
+    Ranges(Vec<usize>),
+}
+
+impl From<Option<usize>> for Tracking {
+    fn from(index: Option<usize>) -> Self {
+        index.map_or(Self::None, Self::Single)
+    }
+}
+
+impl Tracking {
+    fn refresh(
+        &mut self,
+        view: &mut Value,
+        update: &mut impl FnMut(usize, &mut Value) -> bool,
+    ) -> bool {
+        match self {
+            Self::None => false,
+            Self::Single(index) => update(*index, view),
+            Self::Ranges(indices) => {
+                // Keep one complete response in the prompt. Reissue each
+                // surviving member independently with a current handle.
+                let Some(rows) = view["result"]["ranges"].as_array_mut() else {
+                    return false;
+                };
+                if rows.len() != indices.len() {
+                    return false;
+                }
+                rows.clear();
+                let mut base = Value::Null;
+                let count = indices.len();
+                indices.retain(|&i| {
+                    let mut member = json!({});
+                    if !update(i, &mut member) {
+                        return false;
+                    }
+                    base = member["base"].take();
+                    rows.push(member["result"].take());
+                    true
+                });
+                if indices.is_empty() {
+                    return false;
+                }
+                view["base"] = base;
+                if indices.len() < count {
+                    let prior = view["result"]["omitted_stale"].as_u64().unwrap_or(0);
+                    view["result"]["omitted_stale"] = json!(prior + (count - indices.len()) as u64);
+                }
+                true
+            }
+        }
+    }
+}
+
 struct Observation {
-    lookup: Option<usize>,
+    lookup: Tracking,
     encoded: Box<str>,
 }
 
@@ -49,7 +107,8 @@ impl History {
         self.bytes -= old.encoded.len();
     }
 
-    pub fn push(&mut self, lookup: Option<usize>, view: &Value) -> Option<usize> {
+    pub fn push(&mut self, lookup: impl Into<Tracking>, view: &Value) -> Option<usize> {
+        let lookup = lookup.into();
         let encoded = serde_json::to_string(view).ok()?.into_boxed_str();
         let length = encoded.len();
         if length > CONTEXT {
@@ -68,13 +127,13 @@ impl History {
     pub fn refresh(&mut self, mut update: impl FnMut(usize, &mut Value) -> bool) {
         self.bytes = 0;
         self.rows.retain_mut(|row| {
-            let Some(index) = row.lookup else {
+            if matches!(row.lookup, Tracking::None) {
                 return false;
-            };
+            }
             let Ok(mut view) = serde_json::from_str(&row.encoded) else {
                 return false;
             };
-            if !update(index, &mut view) {
+            if !row.lookup.refresh(&mut view, &mut update) {
                 return false;
             }
             let Ok(encoded) = serde_json::to_string(&view) else {
@@ -290,6 +349,36 @@ mod tests {
     fn render(h: &mut History, fixed: Value) -> Option<String> {
         h.render(fixed, "policy", |_, _| ())
             .map(Prompt::into_string)
+    }
+
+    #[test]
+    fn an_inspection_group_keeps_only_reissued_ranges_across_revisions() {
+        let mut h = History::default();
+        let entry =
+            json!({"op":"inspect","base":"r0","result":{"ranges":["old A","old B","old C"]}});
+        h.push(Tracking::Ranges(vec![4, 5, 6]), &entry).unwrap();
+        for rev in 1..=3 {
+            h.refresh(|index, view| {
+                if index >= 7 - rev {
+                    return false;
+                }
+                view["base"] = json!(format!("r{rev}"));
+                view["result"] = json!(format!("new {index} on {rev}"));
+                true
+            });
+            let wire = render(&mut h, json!({})).unwrap();
+            assert!(!wire.contains("old"));
+            if rev == 3 {
+                assert!(h.rows.is_empty());
+            } else {
+                assert_eq!(h.rows.len(), 1);
+                let row: Value = serde_json::from_str(&h.rows[0].encoded).unwrap();
+                assert_eq!(row["base"], format!("r{rev}"));
+                assert_eq!(row["result"]["omitted_stale"], rev);
+                assert_eq!(row["result"]["ranges"].as_array().unwrap().len(), 3 - rev);
+                assert_eq!(row["result"]["ranges"][0], format!("new 4 on {rev}"));
+            }
+        }
     }
 
     #[test]

@@ -35,6 +35,22 @@ impl Edit {
     }
 }
 
+/// Inclusive, explicit line bounds for a single member of an inspection.
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct LineRange {
+    pub path: String,
+    pub start: usize,
+    pub end: usize,
+}
+
+struct Bounds {
+    begin: usize,
+    end: usize,
+    first: usize,
+    last: usize,
+}
+
 pub enum Recalled {
     Window(Value),
     File(ReadFile),
@@ -173,6 +189,50 @@ impl Workspace {
         if !query.is_empty() {
             return self.search(path, query, false);
         }
+        let b = self.bounds(path, start, end, attached_read)?;
+        Ok(self.span_view(path, b.begin, b.end, b.first, b.last))
+    }
+
+    /// Validate the entire batch, including its aggregate byte cost, before
+    /// issuing any handles. There is no partial prefix or implicit paging.
+    pub fn inspect_ranges(&mut self, ranges: &[LineRange]) -> Result<Value> {
+        if !(2..=8).contains(&ranges.len()) {
+            return Err(Problem::blocked("Select 2–8 explicit line ranges."));
+        }
+        let mut bounds = Vec::with_capacity(ranges.len());
+        let mut bytes = 0;
+        for (i, item) in ranges.iter().enumerate() {
+            let LineRange { path, start, end } = item;
+            if *start == 0
+                || *end == 0
+                || ranges[..i]
+                    .iter()
+                    .any(|p| p.path == *path && p.start <= *end && p.end >= *start)
+            {
+                return Err(Problem::blocked(
+                    "Use disjoint 1-based inclusive line ranges.",
+                ));
+            }
+            let b = self.bounds(path, *start, *end, false)?;
+            bytes += b.end - b.begin;
+            if b.last != *end || bytes > 12 * 1024 {
+                return Err(Problem::partial(
+                    "Each range must fit exactly. Choose existing lines within 12 KiB total.",
+                ));
+            }
+            bounds.push(b);
+        }
+        let spans = ranges
+            .iter()
+            .zip(bounds)
+            .map(|(item, b)| self.span_view(&item.path, b.begin, b.end, b.first, b.last))
+            .collect::<Vec<_>>();
+        let mut value = json!({});
+        value["ranges"] = Value::Array(spans);
+        Ok(value)
+    }
+
+    fn bounds(&self, path: &str, start: usize, end: usize, attached_read: bool) -> Result<Bounds> {
         let text = self.files.get(path).ok_or_else(|| {
             Problem::blocked("Specify one approved path or search for a literal.")
         })?;
@@ -219,7 +279,12 @@ impl Workspace {
                 "No complete line fit the requested range or {kib} KiB span allowance."
             ))
         })?;
-        Ok(self.span_view(path, begin, bytes, from, last))
+        Ok(Bounds {
+            begin,
+            end: bytes,
+            first: from,
+            last,
+        })
     }
 
     fn span_view(

@@ -1,5 +1,6 @@
 //! One owner for the bounded coding loop. Tool data and model proposals are
 //! untrusted. Only a fresh grade of the delivered revision can close a fix.
+use crate::provider::projection::Tracking;
 use crate::{
     contract::{self, Evidence, Frozen, Grade, REQUIRED},
     edit::{ReadGroup, Recalled, Workspace},
@@ -69,7 +70,7 @@ struct Agent<'a> {
     ui: &'a mut Ui,
     clock: &'a Clock,
     recent: provider::projection::History,
-    last_lookup: Option<usize>,
+    last_lookup: Tracking,
     results: BTreeSet<String>,
     no_progress: u8,
     mistakes: u8,
@@ -676,7 +677,7 @@ pub fn run(
         ui,
         clock,
         recent: provider::projection::History::default(),
-        last_lookup: None,
+        last_lookup: Tracking::None,
         results: BTreeSet::new(),
         no_progress: 0,
         mistakes: 0,
@@ -1665,9 +1666,22 @@ impl Agent<'_> {
     }
 
     fn note_observation(&mut self, op: &str, payload: &Value) -> bool {
+        if op == "inspect"
+            && let Some(rows) = payload["ranges"].as_array()
+        {
+            let mut fresh = false;
+            let mut keys = Vec::with_capacity(rows.len());
+            for row in rows {
+                let (index, new) = self.r.remember(Lookup::span(&self.workspace, row));
+                keys.push(index);
+                fresh |= new;
+            }
+            self.last_lookup = Tracking::Ranges(keys);
+            return fresh;
+        }
         if op == "inspect" && payload.get("span").is_some() {
             let (index, new) = self.r.remember(Lookup::span(&self.workspace, payload));
-            self.last_lookup = Some(index);
+            self.last_lookup = Tracking::Single(index);
             return new;
         }
         self.results.insert(hash_json(
@@ -1689,7 +1703,7 @@ impl Agent<'_> {
             // Reopen the full selection *after* the client wait. This guard
             // covers every action, including invalid requests and finish.
             self.guard()?;
-            self.last_lookup = None;
+            self.last_lookup = Tracking::None;
             let mut op = "decision";
             let result = match action {
                 Ok(action) => {
@@ -1821,7 +1835,7 @@ impl Agent<'_> {
         } else {
             let bytes = self
                 .recent
-                .push(self.last_lookup.take(), &observation)
+                .push(std::mem::take(&mut self.last_lookup), &observation)
                 .ok_or_else(|| {
                     Problem::exhausted(
                         "The active observation exceeds the 54 KiB context allowance.",
@@ -1844,7 +1858,7 @@ impl Agent<'_> {
         let (index, new) = self
             .r
             .remember(Lookup::literal(&self.workspace, path, query, result));
-        self.last_lookup = Some(index);
+        self.last_lookup = Tracking::Single(index);
         let new_citation = result
             .get("citation")
             .is_some_and(|c| self.r.remember(Lookup::span(&self.workspace, c)).1);
@@ -1878,6 +1892,11 @@ impl Agent<'_> {
                     }
                 })
             }
+            Action::Inspect(Inspection::Ranges { ranges }) => self.timed(op, |s, m| {
+                let value = s.workspace.inspect_ranges(&ranges)?;
+                m.bytes_out = serde_json::to_vec(&value).unwrap().len() as u64;
+                Ok(Some(Observation::Data(value)))
+            }),
             Action::Inspect(Inspection::Files { files }) => self.timed(op, |s, m| {
                 if !s.attached_read() {
                     return Err(Problem::blocked(

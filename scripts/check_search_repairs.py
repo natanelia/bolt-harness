@@ -30,19 +30,47 @@ class Fixture(Service):
         require(group["additionalProperties"] is False and
                 sorted(group["required"]) == ["include_line", "op", "queries"],
                 "Incomplete grouped action schema")
+        multi, = [s for s in shapes if "ranges" in s["properties"]]
+        part = multi["properties"]["ranges"]["items"]
+        require(multi["additionalProperties"] is False and sorted(multi["required"]) == ["op","ranges"]
+                and part["additionalProperties"] is False and sorted(part["required"]) == ["end","path","start"],
+                "Incomplete range schema")
         return super().response(request)
 
     def decision(self, context):
         require(context["mode"] == "fix" and len(context["files"]) == 2, "Unexpected access")
         rows = [item["result"] for item in context["recent"]]
         if context["base"] == "r1":
-            require(self.mode == "explain" and len(rows) == 1 and "check" in rows[0],
+            if self.mode == "range_explain":
+                retained = rows.pop(0)
+                member, = retained["ranges"]
+                require(retained["omitted_stale"] == 2 and member["path"] == NEIGHBOR
+                        and not member["editable"] and member["text"] == "// approved\n"
+                        and member["base"] == "r1" and member["span"] not in ("s1","s2","s3"),
+                        "Unchanged range was missing or stale")
+            require(self.mode in ("explain","range_explain") and len(rows) == 1 and "check" in rows[0],
                     "Superseded grouped result carried across revisions")
             current, = rows[0]["fresh"]
             require(current["base"] == "r1" and current["span"] != "s1"
                     and current["text"] == LABEL.replace("Grey", "Gray"), "Stale explanation span")
             return dict(op="finish", refs=[current["span"]], answer="The label uses Gray in names.ts.")
         require(context["base"] == "r0", "Unexpected private base")
+        if self.mode.startswith("range_"):
+            lines = [dict(path=path,start=index,end=index) for path,index in
+                     [("names.ts",1), (NEIGHBOR,1), ("names.ts",2)]]
+            if self.mode == "range_serial":
+                if len(rows) < len(lines):
+                    return dict(op="inspect", query="", **lines[len(rows)])
+            elif not rows:
+                return dict(op="inspect", ranges=lines)
+            else:
+                rows, = rows
+                rows = rows["ranges"]
+            require([{k:row[k] for k in ("path","start","end")} for row in rows] == lines
+                    and [row["text"] for row in rows] == [LABEL,"// approved\n","export const saved = 42;\r\n"]
+                    and [row["editable"] for row in rows] == [True,False,True]
+                    and [row["span"] for row in rows] == ["s1","s2","s3"],"Incomplete ranges")
+            return dict(op="change", base="r0", edits=[dict(span="s1",old="Grey",new="Gray")])
         if self.mode == "dense":
             if not rows:
                 return dict(op="inspect", queries=DENSE, include_line=True)
@@ -102,10 +130,11 @@ def exercise(root, server, unit):
     run("login", LOGIN, AUTH)
     trials = {}
     reference = None
-    for mode, count in (("separate",5), ("grouped",2), ("dense",3), ("explain",3)):
+    for mode, count in (("separate",5), ("grouped",2), ("dense",3), ("explain",3),
+                        ("range_serial",4), ("range_group",2), ("range_explain",3)):
         args = ["fix","Use Gray in the label","--file","names.ts","--read",NEIGHBOR,
                 "--json","--contract",str(root/"checks.json"),"--model",MODEL,"--max-decisions","5"]
-        if mode == "explain":
+        if mode in ("explain","range_explain"):
             args.append("--explain-change")
         events = run(mode, args, [RESPONSES]*count)
         receipt = events[-1]["receipt"]
