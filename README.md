@@ -40,7 +40,7 @@ When a contract is missing one expected result, use [`/witness` and `/expect JSO
 
 Enter submits. Ctrl+J or Alt+Enter inserts a newline. Use arrow keys, Home, End, Ctrl+W and Ctrl+U to edit. Failed requests stay editable. If Bolt needs a selection before starting, set it and use `/edit` to recover the goal. The last submitted goal stays in memory until `/forget` or exit. Ctrl+C or `/stop` cancels active work. `/review` shows the latest task and `/why` shows its trace. Use `/exit` or Ctrl+D to leave. `bh chat --print` uses plain, line-oriented input and output. Use `/edit` to append to the previous request. For automation, use `bh run --json`.
 
-For a large tree, try `/context src` and `/find-all ["shippingRate","applyVoucher"]`. Use [`/pick src/cart.ts:47-64,src/tax.ts:9`](docs/FILE_TOOLS.md#pick-files-for-the-agent) to preview those lines and replace the tree selection with just those two files. Bolt checks both whole-file revisions on the next task. `/show` displays the resulting permissions.
+For a large tree, try `/context src` and `/find-all ["shippingRate","applyVoucher"]`. Use `/pick matches` to select the matching lines from a complete search. Use [`/pick src/cart.ts:47-64,src/tax.ts:9`](docs/FILE_TOOLS.md#pick-files-for-the-agent) to preview those lines and replace the tree selection with just those two files. Bolt checks both whole-file revisions on the next task. `/show` displays the resulting permissions.
 
 Use [`/accept`, `/revise` or `/reject`](docs/CONTRACTS.md#receipt-review-and-cost) to record a local decision about the displayed patch. Append a full task ID to choose an earlier patch. The command shows the diff and asks for a fresh confirmation. This keeps your decision separate from the check result.
 

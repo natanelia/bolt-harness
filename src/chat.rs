@@ -35,6 +35,7 @@ const GUIDE: &str =
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
   /pick PATH or /pick a.py:2,b.py:5-7  narrow one tree and pin the selected files
+  /pick matches   select all matching lines from the last tree search
   /create PATH  allow one new private file       /focus PATH   opening excerpt
   /focus src/a.py:30-40,src/b.py:7              exact opening lines
   /focus-query TEXT    preselect a search for the next task (up to four, no text clears)
@@ -80,7 +81,7 @@ enum Action {
     Done,
     Command(Box<Command>),
     Lookup(Lookup),
-    Pick(String),
+    Pick(String, Option<Observation>),
     Witness(PathBuf),
     Export(String, PathBuf),
     Decide(String, crate::Judgment),
@@ -228,6 +229,11 @@ impl Session {
         Ok(id.into())
     }
     fn parse(&mut self, op: &str, arg: &str) -> Result<Action> {
+        let matches = if op == "pick" && arg == "matches" {
+            self.last_scan.take()
+        } else {
+            None
+        };
         // A continuation must not cross a selection or branch transition.
         // Consume it before dispatch so any error also clears it.
         if matches!(
@@ -450,7 +456,13 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
-            "pick" => return Ok(Action::Pick(arg.into())),
+            "pick" if arg == "matches" => {
+                let prior = matches.ok_or_else(|| {
+                    Problem::blocked("First use /find or /find-all with one live tree selected.")
+                })?;
+                return Ok(Action::Pick(prior.selection()?.to_string(), Some(prior)));
+            }
+            "pick" => return Ok(Action::Pick(arg.into(), None)),
             "files" if arg.is_empty() => return Ok(Action::Lookup(Lookup::Files)),
             "find" | "find-all" => {
                 // Consume the previous observation on a malformed request too.
@@ -757,7 +769,7 @@ impl Session {
                         Ok(status)
                     })
             }
-            Action::Pick(spec) => self.pick(&spec, &clock, ui),
+            Action::Pick(spec, prior) => self.pick(&spec, prior.as_ref(), &clock, ui),
             Action::Decide(task, choice) => self.decide(&task, choice, &clock, ui),
             Action::Export(task, path) => self.export_reviewed(&task, &path, &clock, ui),
             Action::Command(command) => dispatch(*command, self.state.as_deref(), ui, &clock),

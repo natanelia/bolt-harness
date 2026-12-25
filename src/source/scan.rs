@@ -2,6 +2,8 @@
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
 mod lines;
+mod matches;
+use matches::Input;
 mod paths;
 mod pins;
 use super::glob::Globs;
@@ -99,6 +101,7 @@ pub struct PathCursor {
 /// Retained only between terminal lookups. A supplied pin has no constructor
 /// for this type. The comparison covers the entire input, never old hits.
 pub struct Observation {
+    lines: Option<String>,
     pin: Pin,
     policy: Option<String>,
 }
@@ -111,7 +114,7 @@ impl Observation {
     fn matches(&self, scan: &Scan<'_>, path: &str, directory: bool, revision: &str) -> bool {
         self.policy == scan.clock.limits.policy_id
             && scan.paths.is_none()
-            && scan.sealed.is_none()
+            && scan.input.live()
             && self.pin.path == path
             && self.pin.directory == directory
             && self.pin.revision == revision
@@ -151,7 +154,7 @@ impl<'a> Comparison<'a> {
                     && path == page.path
                     && scan.patterns.is_empty()
                     && scan.output.is_none()
-                    && scan.sealed.is_none()
+                    && scan.input.live()
                     && page.policy == scan.clock.limits.policy_id
                     && scan
                         .paths
@@ -168,7 +171,7 @@ impl<'a> Comparison<'a> {
                     && path == page.path
                     && scan.patterns.is_empty()
                     && scan.paths.is_none()
-                    && scan.sealed.is_none()
+                    && scan.input.live()
                     && matches!(&scan.output, Some(Window::Page(view)) if view.start == Some(page.offset))
                     && matches!(&page.origin, Origin::Live{policy} if *policy == scan.clock.limits.policy_id) =>
             {
@@ -389,7 +392,7 @@ struct Scan<'a> {
     paths: Option<paths::Paths>,
     buffer: Box<[u8]>,
     listing: Listing,
-    sealed: Option<(&'a Scope, &'a Original)>,
+    input: Input<'a>,
     verify: bool,
     tree: Sha256,
     files: usize,
@@ -428,7 +431,7 @@ impl Scan<'_> {
             self.files += 1;
             return Ok(());
         }
-        if let Some((scope, original)) = self.sealed {
+        if let Some((scope, original)) = self.input.sealed_file(path) {
             let entry = scope.entries.get(path).ok_or_else(stale_source)?;
             let text = original.get(path).ok_or_else(stale_source)?;
             let meta = dir.symlink_metadata(name).map_err(|_| stale_source())?;
@@ -624,12 +627,7 @@ impl Scan<'_> {
         let root_meta = dir
             .dir_metadata()
             .map_err(|e| Problem::io("Cannot identify source root", e))?;
-        if self
-            .sealed
-            .is_some_and(|(scope, _)| scope.root_id != identity(&root_meta))
-        {
-            return Err(stale_source());
-        }
+        self.input.check_root(&root_meta)?;
         self.mark(b'r', ".", &root_meta);
         if folder {
             self.directory(
@@ -767,6 +765,7 @@ impl Scan<'_> {
             status: ui.answer(&text, result)?,
             cursor,
             scan: Some(Observation {
+                lines: None,
                 pin: Pin {
                     path: path.to_owned(),
                     directory: folder,
@@ -808,7 +807,7 @@ fn scanner<'a>(
         listing: Listing::default(),
         output,
         paths: None,
-        sealed: None,
+        input: Input::Live,
         verify: false,
         tree: Sha256::new(),
         files: 0,
@@ -942,7 +941,11 @@ impl Lookup {
             return Some(scanner(clock, queries, None).and_then(|mut scan| {
                 scan.globs = filters;
                 let comparison = recent.map_or(Comparison::Fresh(None), Comparison::Recent);
-                scan.run(base, path, folder, comparison, ui)
+                let mut answer = scan.run(base, path, folder, comparison, ui)?;
+                if folder && let Some(observed) = &mut answer.scan {
+                    observed.lines = matches::lines(&scan.patterns);
+                }
+                Ok(answer)
             }));
         }
         let (arg, expected, output) = match self.page_request() {
@@ -1055,6 +1058,7 @@ mod tests {
         let (version, hits) = pass("price");
         assert_eq!(hits, 1);
         let mut prior = Observation {
+            lines: None,
             pin: Pin {
                 directory: true,
                 path: ".".into(),

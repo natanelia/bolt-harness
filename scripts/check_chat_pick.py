@@ -70,7 +70,7 @@ def fixture(directory):
     peer.main()
 
 
-def test(binary, root, witness=False, group=False):
+def test(binary, root, witness=False, group=False, matches=False):
     project = root/"project"
     state, transport = root/"state", root/"peer"
     profile = transport/"profile.json"
@@ -142,7 +142,28 @@ def test(binary, root, witness=False, group=False):
             submit("tree_pin", "/require", "must match")
             submit("existing_pin", "/pick src/label.ts:2", "exact directory grant")
             submit("clear_pin", "/require clear", "cleared", "read tree")
-            submit("read_pick", "/pick src/label.ts:2", "read only", "pinned", "Grey", forbidden="later comment")
+            if matches:
+                submit("consumed", "/pick matches", "First use /find")
+                submit("empty_term", '/find-all ["Grey","missingLabel"]', "0 matches")
+                submit("missing_term", "/pick matches", "Every term must match", forbidden="Grey")
+                submit("truncated", "/find filler", "first 8 matches")
+                submit("require_complete", "/pick matches", "no truncation", forbidden="whole file pinned")
+                submit("mutable", "/find const color", "1 matches")
+                stamp = source.stat().st_mtime_ns
+                source.write_bytes(original.replace(b"later", b"other"))
+                os.utime(source, ns=(stamp, stamp))
+                submit("changed_match", "/pick matches", "Stale evidence", forbidden="Grey")
+                source.write_bytes(original)
+                submit("membership", "/find const color", "1 matches")
+                new = folder/"new.ts"
+                new.write_bytes(b"// no previous hit\n")
+                submit("new_member", "/pick matches", "Stale evidence", forbidden="Grey")
+                new.unlink()
+                submit("retry", "/pick matches", "First use /find")
+                submit("unchanged", "/show", "read tree", "*.ts", forbidden="Require ")
+                submit("single", '/find-all ["const color","color ="]', "1 matches")
+                require(not requests.exists(), "A local lookup reached the peer")
+            submit("read_pick", "/pick matches" if matches else "/pick src/label.ts:2", "read only", "pinned", "Grey", forbidden="later comment")
             submit("selection", "/show", "read", "Require", "src/label.ts:2", forbidden="read tree")
             submit("no_promotion", "/file src/label.ts", "different grant")
             stamp = source.stat().st_mtime_ns
@@ -178,7 +199,10 @@ def test(binary, root, witness=False, group=False):
                 submit("max_reset", "/clear", "selection cleared")
                 submit("multi_scope", "/scope src", "edit tree")
                 submit("multi_rule", "/contract ../group.json", "No check has run")
-                result = submit("multi_pick", "/pick "+SPEC, "private edits allowed", "read only", "testCase", "fallback")
+                if matches:
+                    submit("joint", '/find-all ["const fallback","Grey","testCase","export const title"]',
+                           "2 matches", "1 matches", "src/widget.ts:3")
+                result = submit("multi_pick", "/pick matches" if matches else "/pick "+SPEC, "private edits allowed", "read only", "testCase", "fallback")
                 require(HIDDEN_LINE.encode() not in result, "Unselected caller line in preview")
                 submit("multi_show", "/show", "Require", CALLER, FILE, TEST, forbidden="edit tree")
                 submit("multi_protected", "/file "+TEST, "read-only")
@@ -265,9 +289,10 @@ if __name__ == "__main__":
         parser.add_argument("--out",type=Path)
         parser.add_argument("--witness",action="store_true",help="Fill one expectation interactively")
         parser.add_argument("--group",action="store_true",help="Pin and repair a mixed three-file selection")
+        parser.add_argument("--matches",action="store_true",help="Choose exact lines from a live search")
         args = parser.parse_args()
         with tempfile.TemporaryDirectory(prefix="bh-pick-") as temp:
-            report = test(args.binary.resolve(strict=True), Path(temp), args.witness, args.group)
+            report = test(args.binary.resolve(strict=True), Path(temp), args.witness, args.group, args.matches)
         if args.out:
             with args.out.open("x") as file:
                 print(json.dumps(report,indent=2), file=file)

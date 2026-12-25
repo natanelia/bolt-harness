@@ -5,10 +5,16 @@ use crate::{edit::Focus, policy::Right};
 use serde_json::Value;
 
 impl Session {
-    pub(super) fn pick(&mut self, spec: &str, clock: &Clock, ui: &mut Ui) -> Result<Status> {
+    pub(super) fn pick(
+        &mut self,
+        spec: &str,
+        prior: Option<&Observation>,
+        clock: &Clock,
+        ui: &mut Ui,
+    ) -> Result<Status> {
         if spec.is_empty() {
             return Err(Problem::blocked(
-                "Use /pick PATH or /pick PATH:START-END,OTHER:LINE.",
+                "Use /pick matches, /pick PATH or /pick PATH:START-END,OTHER:LINE.",
             ));
         }
         if self.setup.scope.from.is_some() || self.setup.scope.fork.is_some() {
@@ -41,6 +47,9 @@ impl Session {
         clock.admit_controller(false)?;
         clock.limits.permit(Some(&selected.base), &[Right::Read])?;
         let (scope, original) = Scope::seal(&selected.base, &grant)?;
+        if let Some(search) = prior {
+            search.check_selection(&selected.grant, &scope, &original, clock)?;
+        }
         let scope = Arc::new(scope);
         let mut workspace = Workspace::new(scope.clone(), original);
         let opening = focus.inspect(&mut workspace)?;

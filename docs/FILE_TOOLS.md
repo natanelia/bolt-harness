@@ -53,12 +53,16 @@ Start locally, then narrow the selection before giving the agent a task. The dir
 /context src
 /glob *.ts
 /find checkoutPrice
-/pick src/cart.ts:47-64
+/pick matches
 /show
 /ask What happens to shipping when the coupon expires?
 ```
 
-For a question spanning a call and its definition, use `/pick src/cart.ts:47-64,src/tax.ts:9-14,src/cart.ts:80` in place of the single-file pick. This shows the three excerpts in the requested order. Both files stay available for later reads. Selecting them sends nothing to a provider.
+With `/pick matches`, Bolt proposes one opening range for each distinct matching line. If two literals occur on the same line, it appears once. The preview follows term order, then file and byte order within each term. Use `/find-all ["checkoutPrice","shippingRate"]` to find a definition and a caller together.
+
+Every term must match, all matches must be visible and the result must fit eight distinct lines. The terminal keeps just those locations and the search identity for this selection. It rechecks the entire filtered tree against that identity before previewing the files. Changing a nonmatching file in scope, adding a new caller, or changing a selected line cancels the pick. A failed attempt leaves the existing grants in place. Run a fresh search before trying `/pick matches` again. A file listing, a private lookup or a partial result cannot serve as the search.
+
+Use `/pick src/cart.ts:47-64` to include surrounding context or choose a subset yourself. For a question spanning a call and its definition, use `/pick src/cart.ts:47-64,src/tax.ts:9-14,src/cart.ts:80` in place of the single-file pick. This shows the three excerpts in the requested order. Both files stay available for later reads. Selecting them sends nothing to a provider.
 
 - Use one plain path to preview its opening lines or give up to eight comma-separated `PATH:LINE` or `PATH:START-END` selections. Each range must fit exactly within 200 lines. Use nonoverlapping ranges and at most 12 KiB total.
 - Every path must match the same directory and glob selection. Repeating a path adds another view with the same permission and a single whole-file pin.

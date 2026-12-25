@@ -23,7 +23,7 @@ impl Pin {
         clock: &Clock,
     ) -> Result<Self> {
         let mut scan = scanner(clock, &[], None)?;
-        scan.sealed = Some((scope, original));
+        scan.input = Input::Sealed(scope, original);
         scan.verify = true;
         let revision = scan.pass(&scope.root, path, false)?;
         Ok(Self {
@@ -124,7 +124,7 @@ impl Pins {
             .limits
             .permit(Some(&scope.root), &[crate::policy::Right::Read])?;
         let mut scan = scanner(clock, &[], None)?;
-        scan.sealed = Some((scope, original));
+        scan.input = Input::Sealed(scope, original);
         scan.globs = scope.inventory.globs.clone();
         scan.verify = true;
         for pin in &pins {
