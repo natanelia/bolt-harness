@@ -1,0 +1,295 @@
+{
+  "schema": "bolt.guest-removal/1",
+  "driver": "a66ebf43c9eb2ffeb8e6d487dce009d5259c32c9fd986ef3bedb2ef390b8b0de",
+  "binary": "1cb83fd38c9b73d8eb2fd1dee0286d28a11c99230509546a62aa87b3aa408eac",
+  "cases": [
+    {
+      "language": "python",
+      "project": {
+        "empty.py": [
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          33152
+        ],
+        "legacy.py": [
+          "dbab12665d98aef021ba64953c61b0ed8a908cfb56a1c01e2fcb4b052b71a2a1",
+          33152
+        ],
+        "registry.py": [
+          "dc950852c8a84ea50412b1fe3fcc730e837f4a5ca309fb38fc0e87c8dd79844b",
+          33152
+        ]
+      },
+      "checked": {
+        "base": "aa1c5020191e2d7639d8ca367234c958d2d1ea626a031e2cd3db28e7c0101bac",
+        "candidate": "ad6a36ce7301b45e0b8c2aa1fd3cb28d7dde539a14e3e99433c82db2d3209b0a",
+        "patch_digest": "b05eb959362db09eb88437327abf8b569b1c00309d1f5e06f3d94df995577a47",
+        "contract": "6200e401329df7efc9266ce5eda2204c2e398fc49d42c12f59d9084606339c03",
+        "before": {
+          "baseline": true,
+          "check": "function examples \u00b7 offline guest \u00b7 host comparison and source checks",
+          "contract": "6200e401329df7efc9266ce5eda2204c2e398fc49d42c12f59d9084606339c03",
+          "example": {
+            "actual": true,
+            "arguments_unchanged": true,
+            "before": true,
+            "expected": false,
+            "input": [
+              "legacy.py"
+            ],
+            "name": "retire legacy"
+          },
+          "failures": [],
+          "observed_digest": "5d98afacec5c378cce034040399a370623b73bdd9d7ec711747928d5f90c4de2",
+          "passed": 4,
+          "revision": "aa1c5020191e2d7639d8ca367234c958d2d1ea626a031e2cd3db28e7c0101bac",
+          "skips": 0,
+          "total": 4
+        },
+        "after": {
+          "baseline": false,
+          "check": "function examples \u00b7 offline guest \u00b7 host comparison and source checks",
+          "contract": "6200e401329df7efc9266ce5eda2204c2e398fc49d42c12f59d9084606339c03",
+          "example": {
+            "actual": false,
+            "arguments_unchanged": true,
+            "before": true,
+            "expected": false,
+            "input": [
+              "legacy.py"
+            ],
+            "name": "retire legacy"
+          },
+          "failures": [],
+          "observed_digest": "02a02a9eff171dca8e26a198affadbf6d72cdc52cac83adf6880b1eb18fed95a",
+          "passed": 4,
+          "revision": "ad6a36ce7301b45e0b8c2aa1fd3cb28d7dde539a14e3e99433c82db2d3209b0a",
+          "skips": 0,
+          "total": 4
+        },
+        "checker": "67af73b915f3ebe68e1fadb945a87d33e05e3cb4b0586ad76719e5e5a14a857c",
+        "guest_profile": "linux-amd64/qemu-checkpoint/1",
+        "runner": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f"
+      },
+      "outcomes": [
+        {
+          "route": "fix",
+          "elapsed_us": 20082800,
+          "usage": {
+            "api_key_calls": 0,
+            "billed_microusd": null,
+            "cached_input_tokens": null,
+            "chatgpt_requests": 0,
+            "checks": 2,
+            "codex_invocations": 0,
+            "decisions": 2,
+            "edits": 1,
+            "guest_attempts": 2,
+            "input_tokens": null,
+            "invalid_actions": 0,
+            "new_input_tokens": null,
+            "non_reasoning_output_tokens": null,
+            "output_tokens": null,
+            "reasoning_tokens": null,
+            "repeated_reads": 0,
+            "reported_turns": 0,
+            "token_coverage": {
+              "attempts": null,
+              "cache_reports": 0,
+              "complete": false,
+              "effective_cached_share": null,
+              "eligible_hit_rate": null,
+              "reasoning_reports": 0,
+              "reported": 0,
+              "scope": "reported turns only",
+              "source": "client unobserved"
+            }
+          },
+          "first_eligible_us": 20076807,
+          "guest": {
+            "attach_us": 9806330,
+            "cleanup_us": 1968599,
+            "create_us": 6880217,
+            "pack_us": 47,
+            "restart_check_us": 356367,
+            "restarts": 1,
+            "samples": 2
+          }
+        },
+        {
+          "route": "check",
+          "elapsed_us": 13978095,
+          "usage": {
+            "api_key_calls": 0,
+            "billed_microusd": 0,
+            "cached_input_tokens": 0,
+            "chatgpt_requests": 0,
+            "checks": 2,
+            "codex_invocations": 0,
+            "decisions": 0,
+            "edits": 1,
+            "guest_attempts": 2,
+            "input_tokens": 0,
+            "invalid_actions": 0,
+            "output_tokens": 0,
+            "repeated_reads": 0,
+            "reported_turns": 0
+          },
+          "first_eligible_us": 13970869,
+          "guest": {
+            "attach_us": 8973542,
+            "cleanup_us": 1334147,
+            "create_us": 2433791,
+            "pack_us": 50,
+            "restart_check_us": 516013,
+            "restarts": 1,
+            "samples": 2
+          }
+        }
+      ]
+    },
+    {
+      "language": "javascript",
+      "project": {
+        "empty.js": [
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          33152
+        ],
+        "legacy.js": [
+          "920bb679b1057d30ee293eef1b7f6a6a385c7162294c0c8059f164cc20b8cf04",
+          33152
+        ],
+        "registry.js": [
+          "f577895cf0e8b424807e45061fc3c545361be8f566c4126f83bec630efa6b3bd",
+          33152
+        ]
+      },
+      "checked": {
+        "base": "9b87f11bad6ba208d5011f2f9fbfd618d27c50c630d3f3e5c7f1bac3c9349030",
+        "candidate": "13a8f3bcd956b5df0d9deff89ec81678e633c1a431e16afe6ef5c39ee6129d4e",
+        "patch_digest": "4487d6ebe9f9eda8e0adab5d646475eb4f78192e63b8e975218325cc97d4fe9b",
+        "contract": "c2f3bf04f018a86e91cbc842c95c67c4168141200176b98238bc9121e5ec19aa",
+        "before": {
+          "baseline": true,
+          "check": "function examples \u00b7 offline guest \u00b7 host comparison and source checks",
+          "contract": "c2f3bf04f018a86e91cbc842c95c67c4168141200176b98238bc9121e5ec19aa",
+          "example": {
+            "actual": true,
+            "arguments_unchanged": true,
+            "before": true,
+            "expected": false,
+            "input": [
+              "legacy.js"
+            ],
+            "name": "retire legacy"
+          },
+          "failures": [],
+          "observed_digest": "42918d34bffab4c89959eacdf1e394ad6a03a3c2b94c861d0c4470dccc371675",
+          "passed": 4,
+          "revision": "9b87f11bad6ba208d5011f2f9fbfd618d27c50c630d3f3e5c7f1bac3c9349030",
+          "skips": 0,
+          "total": 4
+        },
+        "after": {
+          "baseline": false,
+          "check": "function examples \u00b7 offline guest \u00b7 host comparison and source checks",
+          "contract": "c2f3bf04f018a86e91cbc842c95c67c4168141200176b98238bc9121e5ec19aa",
+          "example": {
+            "actual": false,
+            "arguments_unchanged": true,
+            "before": true,
+            "expected": false,
+            "input": [
+              "legacy.js"
+            ],
+            "name": "retire legacy"
+          },
+          "failures": [],
+          "observed_digest": "fdc298a7b9d88e508b306a35ca24244e659f4a163f202b1c3b9a991c6e7a811f",
+          "passed": 4,
+          "revision": "13a8f3bcd956b5df0d9deff89ec81678e633c1a431e16afe6ef5c39ee6129d4e",
+          "skips": 0,
+          "total": 4
+        },
+        "checker": "67af73b915f3ebe68e1fadb945a87d33e05e3cb4b0586ad76719e5e5a14a857c",
+        "guest_profile": "linux-amd64/qemu-checkpoint/1",
+        "runner": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f"
+      },
+      "outcomes": [
+        {
+          "route": "fix",
+          "elapsed_us": 23028999,
+          "usage": {
+            "api_key_calls": 0,
+            "billed_microusd": null,
+            "cached_input_tokens": null,
+            "chatgpt_requests": 0,
+            "checks": 2,
+            "codex_invocations": 0,
+            "decisions": 2,
+            "edits": 1,
+            "guest_attempts": 2,
+            "input_tokens": null,
+            "invalid_actions": 0,
+            "new_input_tokens": null,
+            "non_reasoning_output_tokens": null,
+            "output_tokens": null,
+            "reasoning_tokens": null,
+            "repeated_reads": 0,
+            "reported_turns": 0,
+            "token_coverage": {
+              "attempts": null,
+              "cache_reports": 0,
+              "complete": false,
+              "effective_cached_share": null,
+              "eligible_hit_rate": null,
+              "reasoning_reports": 0,
+              "reported": 0,
+              "scope": "reported turns only",
+              "source": "client unobserved"
+            }
+          },
+          "first_eligible_us": 23024230,
+          "guest": {
+            "attach_us": 17933871,
+            "cleanup_us": 1362263,
+            "create_us": 2583311,
+            "pack_us": 50,
+            "restart_check_us": 297948,
+            "restarts": 1,
+            "samples": 2
+          }
+        },
+        {
+          "route": "check",
+          "elapsed_us": 24448686,
+          "usage": {
+            "api_key_calls": 0,
+            "billed_microusd": 0,
+            "cached_input_tokens": 0,
+            "chatgpt_requests": 0,
+            "checks": 2,
+            "codex_invocations": 0,
+            "decisions": 0,
+            "edits": 1,
+            "guest_attempts": 2,
+            "input_tokens": 0,
+            "invalid_actions": 0,
+            "output_tokens": 0,
+            "repeated_reads": 0,
+            "reported_turns": 0
+          },
+          "first_eligible_us": 24442927,
+          "guest": {
+            "attach_us": 19716889,
+            "cleanup_us": 1339617,
+            "create_us": 2395365,
+            "pack_us": 72,
+            "restart_check_us": 293058,
+            "restarts": 1,
+            "samples": 2
+          }
+        }
+      ]
+    }
+  ]
+}
