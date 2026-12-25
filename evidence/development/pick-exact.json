@@ -1,0 +1,167 @@
+{
+  "binary": "c910587115a642e2418f3372d07bbe6ee85234734bf24bbdf8c154834010af82",
+  "fixture": "synthetic local peer",
+  "inference": false,
+  "file_count": 134,
+  "bytes": 814660,
+  "prompts": [
+    {
+      "mode": "ask",
+      "files": [
+        "src/label.ts"
+      ],
+      "start": 2,
+      "end": 2,
+      "selected": 56,
+      "excerpt": 22,
+      "bytes": 3026
+    },
+    {
+      "mode": "fix",
+      "files": [
+        "src/label.ts",
+        "src/price.test.ts",
+        "src/widget.ts"
+      ],
+      "ranges": [
+        [
+          "src/widget.ts",
+          2
+        ],
+        [
+          "src/label.ts",
+          2
+        ],
+        [
+          "src/price.test.ts",
+          1
+        ],
+        [
+          "src/widget.ts",
+          3
+        ]
+      ],
+      "selected": 179,
+      "excerpt": 105,
+      "bytes": 4544
+    },
+    {
+      "mode": "fix",
+      "files": [
+        "src/label.ts"
+      ],
+      "start": 2,
+      "end": 2,
+      "selected": 56,
+      "excerpt": 22,
+      "bytes": 3770
+    }
+  ],
+  "receipts": [
+    {
+      "status": "answered",
+      "checks": 0,
+      "files": [
+        "src/label.ts"
+      ],
+      "answered_case": null
+    },
+    {
+      "status": "verified",
+      "checks": 2,
+      "files": [
+        "src/label.ts",
+        "src/price.test.ts",
+        "src/widget.ts"
+      ],
+      "answered_case": null
+    },
+    {
+      "status": "verified",
+      "checks": 2,
+      "files": [
+        "src/label.ts"
+      ],
+      "answered_case": 2
+    }
+  ],
+  "checks": [
+    "none",
+    "tree",
+    "filter",
+    "too_wide",
+    "outside",
+    "filtered",
+    "oversize",
+    "range",
+    "no_change",
+    "search",
+    "tree_pin",
+    "existing_pin",
+    "clear_pin",
+    "read_pick",
+    "selection",
+    "no_promotion",
+    "changed_elsewhere",
+    "ask",
+    "clear",
+    "multi_context",
+    "multi_glob",
+    "batch_outside",
+    "batch_filtered",
+    "batch_range",
+    "batch_overlap",
+    "batch_oversized",
+    "batch_aggregate",
+    "batch_empty",
+    "batch_missing_line",
+    "batch_too_many",
+    "nothing_pinned",
+    "multi_read",
+    "no_multi_promote",
+    "multi_reset",
+    "max_context",
+    "max_pick",
+    "max_reset",
+    "multi_scope",
+    "multi_rule",
+    "multi_pick",
+    "multi_show",
+    "multi_protected",
+    "multi_stale",
+    "multi_new",
+    "multi_done",
+    "scope",
+    "protected",
+    "reset",
+    "editable",
+    "checks",
+    "focus",
+    "conflict",
+    "unfocus",
+    "edit_pick",
+    "preserved",
+    "missing_answer",
+    "no_preview",
+    "witness",
+    "invalid_json",
+    "answered",
+    "pending",
+    "drop",
+    "preview_again",
+    "pre_forget",
+    "forget_answer",
+    "forget_review",
+    "before_change",
+    "bind",
+    "changed_contract",
+    "consumed",
+    "fresh",
+    "again",
+    "repair",
+    "private",
+    "no_switch",
+    "recheck"
+  ],
+  "unchanged": true
+}

@@ -53,3 +53,16 @@ The test also selected eight files, kept requirements across a conflicting pick 
 ```sh
 python3 -EsB scripts/check_chat_pick.py "$BH" --witness --group --out selection.json
 ```
+
+## Select complete search matches
+
+Linux x86-64 checkpoint build `2ee32e7` ran [the explicit range sequence](pick-exact.json) and [the selection from matches](pick-matches.json) on fresh copies of the same generated tree. Both returned the same selected lines in the same order, the same prompt byte counts in all three requests and the same receipt summaries after sorting by task. Both left every source file intact. The scripts use an offline Unix socket peer and no model.
+
+For the two-file repair, the search used four literals. Two terms landed on the same line. `/pick matches` yielded the same four ranges in three files as `/pick src/widget.ts:2,src/label.ts:2,src/price.test.ts:1,src/widget.ts:3`. The middle test file stayed read-only. The initial request carried 105 source bytes in a 4,544-byte prompt, as in the table above.
+
+The matches sequence includes 13 additional terminal operations. It checks that an absent term, a truncated list, a change elsewhere in a selected file with its mtime restored, and a new nonmatching file all prevent selection. It also checks that retrying a failed pick requires another search. This compares behavior and disclosure. It does not estimate time saved typing or live model success.
+
+```sh
+python3 -EsB scripts/check_chat_pick.py "$BH" --witness --group --out explicit.json
+python3 -EsB scripts/check_chat_pick.py "$BH" --witness --group --matches --out matches.json
+```
