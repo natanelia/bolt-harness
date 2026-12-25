@@ -30,11 +30,26 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6),
             "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4),
             "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7),
-            "RecentLookup": (821, 471, 5)}
+            "RecentLookup": (821, 471, 5), "ExportPrompt": (73, 41, 10)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "ExportPrompt": {
+        "other_project": ('admit == basis = "verified"',r'admit == basis \in {"verified","foreign"}',"Eligible"),
+        "partial_display": ('prompt == proof = "delivered"', 'prompt == TRUE',"Displayed"),
+        "buffered": ('accept == input = "fresh"',r'accept == input \in {"fresh","pasted"}',"FreshKey"),
+        "prior_prompt": ('accept == input = "fresh"',r'accept == input \in {"fresh","previous"}',"FreshKey"),
+        "changed_review": ('current == state = "same"',r'current == state \in {"same","review"}',"Rebound"),
+        "moved_parent": ('current == state = "same"',r'current == state \in {"same","parent"}',"Rebound"),
+        "raced_create": (r'start == e.grant /\ dest = "absent"','start == e.grant',"Exclusive"),
+        "leak_grant": (r'!.grant = e.grant /\ current','!.grant = e.grant',"NoGrant"),
+        "unspent": ('!.uses = e.uses + 1','!.uses = e.uses',"Consumed"),
+        "reuse": ('!.uses = e.uses + 1','!.uses = e.uses + 2',"Single"),
+        "truncated": ('IF total = 2 THEN','IF total = 1 THEN',"Complete"),
+        "mixed": ('valid == result = "same"',r'valid == result \in {"same","mixed"}',"Exact"),
+        "no_marker": ('!.marker = valid','!.marker = FALSE',"Sealed"),
+    },
     "RecentLookup": {
         "bypass_slot": ('eligible == context /\\ source = request','eligible == TRUE',"Slot"),
         "wrong_policy": (r'status = "same" /\ v.match',r'status = "same"',"Domain"),
@@ -409,6 +424,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "ExportPrompt": {
+        "Exported": r'e.shown /\ e.marker /\ e.files = 2 /\ e.uses = 1',
+        "Detached": r'e.pc = "done" /\ e.marker /\ ~e.shown',
+        "Conflict": r'e.pc = "done" /\ e.create = "raced" /\ e.files = 0',
+        "Interrupted": r'e.pc = "done" /\ e.files = 1 /\ ~e.marker',
+        "Replaced": r'e.pc = "done" /\ e.fresh = "receipt" /\ e.uses = 0',
+        "Pasted": r'e.pc = "done" /\ e.answer = "pasted" /\ ~e.grant',
+        "Moved": r'e.pc = "done" /\ e.readback = "moved" /\ ~e.marker',
+        "Deadline": r'e.pc = "done" /\ e.fresh = "deadline" /\ ~e.grant',
+    },
     "RecentLookup": {
         "File": r'v.shown /\ v.kind = "file" /\ v.reused',
         "Tree": r'v.shown /\ v.kind = "tree" /\ v.reused',

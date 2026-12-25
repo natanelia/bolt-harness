@@ -1,0 +1,202 @@
+{
+  "tla-ts": {
+    "models": {
+      "ExportPrompt": {
+        "config": "826fd95e0fd923431bad38139d874d5b86fb7323f9cd5a4a3698c211c4493812",
+        "counterexamples": {
+          "buffered": {
+            "steps": 4,
+            "violated": "FreshKey"
+          },
+          "changed_review": {
+            "steps": 5,
+            "violated": "Rebound"
+          },
+          "leak_grant": {
+            "steps": 5,
+            "violated": "NoGrant"
+          },
+          "mixed": {
+            "steps": 9,
+            "violated": "Exact"
+          },
+          "moved_parent": {
+            "steps": 5,
+            "violated": "Rebound"
+          },
+          "no_marker": {
+            "steps": 10,
+            "violated": "Sealed"
+          },
+          "other_project": {
+            "steps": 2,
+            "violated": "Eligible"
+          },
+          "partial_display": {
+            "steps": 3,
+            "violated": "Displayed"
+          },
+          "prior_prompt": {
+            "steps": 4,
+            "violated": "FreshKey"
+          },
+          "raced_create": {
+            "steps": 6,
+            "violated": "Exclusive"
+          },
+          "reuse": {
+            "steps": 6,
+            "violated": "Single"
+          },
+          "truncated": {
+            "steps": 7,
+            "violated": "Complete"
+          },
+          "unspent": {
+            "steps": 6,
+            "violated": "Consumed"
+          }
+        },
+        "depth": 10,
+        "generated": 73,
+        "model": "e5644bb529725c2e06af844aa80a04a51bac6bed97bf18c7bbe1d234ab05cfc1",
+        "states": 41,
+        "witnesses": {
+          "Conflict": {
+            "steps": 6,
+            "violated": "UnreachableConflict"
+          },
+          "Deadline": {
+            "steps": 5,
+            "violated": "UnreachableDeadline"
+          },
+          "Detached": {
+            "steps": 10,
+            "violated": "UnreachableDetached"
+          },
+          "Exported": {
+            "steps": 10,
+            "violated": "UnreachableExported"
+          },
+          "Interrupted": {
+            "steps": 8,
+            "violated": "UnreachableInterrupted"
+          },
+          "Moved": {
+            "steps": 9,
+            "violated": "UnreachableMoved"
+          },
+          "Pasted": {
+            "steps": 4,
+            "violated": "UnreachablePasted"
+          },
+          "Replaced": {
+            "steps": 5,
+            "violated": "UnreachableReplaced"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "ExportPrompt": {
+        "config": "826fd95e0fd923431bad38139d874d5b86fb7323f9cd5a4a3698c211c4493812",
+        "counterexamples": {
+          "buffered": {
+            "steps": 4,
+            "violated": "FreshKey"
+          },
+          "changed_review": {
+            "steps": 5,
+            "violated": "Rebound"
+          },
+          "leak_grant": {
+            "steps": 5,
+            "violated": "NoGrant"
+          },
+          "mixed": {
+            "steps": 9,
+            "violated": "Exact"
+          },
+          "moved_parent": {
+            "steps": 5,
+            "violated": "Rebound"
+          },
+          "no_marker": {
+            "steps": 10,
+            "violated": "Sealed"
+          },
+          "other_project": {
+            "steps": 2,
+            "violated": "Eligible"
+          },
+          "partial_display": {
+            "steps": 3,
+            "violated": "Displayed"
+          },
+          "prior_prompt": {
+            "steps": 4,
+            "violated": "FreshKey"
+          },
+          "raced_create": {
+            "steps": 6,
+            "violated": "Exclusive"
+          },
+          "reuse": {
+            "steps": 6,
+            "violated": "Single"
+          },
+          "truncated": {
+            "steps": 7,
+            "violated": "Complete"
+          },
+          "unspent": {
+            "steps": 6,
+            "violated": "Consumed"
+          }
+        },
+        "depth": 10,
+        "generated": 73,
+        "model": "e5644bb529725c2e06af844aa80a04a51bac6bed97bf18c7bbe1d234ab05cfc1",
+        "states": 41,
+        "witnesses": {
+          "Conflict": {
+            "steps": 6,
+            "violated": "UnreachableConflict"
+          },
+          "Deadline": {
+            "steps": 5,
+            "violated": "UnreachableDeadline"
+          },
+          "Detached": {
+            "steps": 10,
+            "violated": "UnreachableDetached"
+          },
+          "Exported": {
+            "steps": 10,
+            "violated": "UnreachableExported"
+          },
+          "Interrupted": {
+            "steps": 8,
+            "violated": "UnreachableInterrupted"
+          },
+          "Moved": {
+            "steps": 9,
+            "violated": "UnreachableMoved"
+          },
+          "Pasted": {
+            "steps": 4,
+            "violated": "UnreachablePasted"
+          },
+          "Replaced": {
+            "steps": 5,
+            "violated": "UnreachableReplaced"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
