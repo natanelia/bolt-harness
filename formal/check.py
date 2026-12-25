@@ -29,11 +29,24 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "TaskLauncher": (150, 95, 15), "Regrade": (57, 30, 9),
             "ExtendedFork": (57, 31, 8), "Principal": (128, 70, 6),
             "PathChange": (568, 294, 5), "EarlyReject": (393, 217, 4),
-            "LivePage": (224, 118, 8)}
+            "LivePage": (224, 118, 8), "GroupRejection": (547, 291, 7)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "GroupRejection": {
+        "skip_base": ('start == before = "reproduced"','start == TRUE',"BaseReady"),
+        "skip_reservation": ('reserved == mode # "underfunded"','reserved == TRUE',"Reserved"),
+        "implicit": (r'stop == g.request = "fast" /\ n', r'stop == n',"Authorized"),
+        "passing_file": (r'valid /\ first = n /\ consistent', r'valid /\ consistent',"CompleteFile"),
+        "partial": (r'n < 3 /\ valid /\ first', r'n < 3 /\ first',"CompleteFile"),
+        "shorten_full": (r'first = n /\ consistent', r'first = n',"Original"),
+        "no_omission": ('IF stop THEN 3 - n ELSE 0','0',"Accounted"),
+        "false_green": ('g.bad # 0 THEN "failed"', 'g.bad # 0 THEN "verified"', "Sound"),
+        "stale_gate": (r'current == outcome = "ok" /\ g.valid', 'current == g.valid',"Current"),
+        "repeat_pass": (r'agrees == g.parent # "short" \/ g.bad = 1','agrees == TRUE',"Repeat"),
+        "false_failure": ('g.bad # 0 THEN "failed"','g.bad >= 0 THEN "failed"',"Disproved"),
+    },
     "LivePage": {
         "external_pin": ('issue == kind = "live"',r'issue == kind \in {"live","cliPin"}',"Issued"),
         "listing": ('issue == kind = "live"',r'issue == kind \in {"live","listing"}',"Issued"),
@@ -380,6 +393,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "GroupRejection": {
+        "FirstFile": r'g.result = "failed" /\ g.stopped /\ g.count = 1',
+        "Regression": r'g.result = "failed" /\ g.stopped /\ g.count = 2',
+        "Required": r'g.result = "verified" /\ g.request = "fast" /\ g.count = 3',
+        "FullParent": r'g.parent = "full" /\ g.request = "fast" /\ g.bad = 1 /\ g.result = "failed"',
+        "RepeatFull": r'g.parent = "short" /\ g.request = "full" /\ g.result = "failed"',
+        "NoSilentPass": r'g.parent = "short" /\ g.valid /\ g.bad = 0 /\ g.gate = "ok" /\ g.result = "blocked"',
+        "Torn": r'g.stopped /\ g.gate = "torn" /\ g.result = "blocked"',
+        "LostFile": r'~g.valid /\ g.bad = 2 /\ g.result = "blocked"',
+    },
     "LivePage": {
         "TwoMore": r's.pc = "done" /\ s.shown /\ s.count = 2 /\ s.seen = 4',
         "ExternalPin": r's.pc = "done" /\ s.source = "cliPin" /\ s.action = "same" /\ ~s.accepted',

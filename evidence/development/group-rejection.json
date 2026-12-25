@@ -1,0 +1,186 @@
+{
+  "tla-ts": {
+    "models": {
+      "GroupRejection": {
+        "config": "540fecbb786d8a021a7a26e047566fd3e42411ad68ed0d5d44b8ae934bbba798",
+        "counterexamples": {
+          "false_failure": {
+            "steps": 7,
+            "violated": "Disproved"
+          },
+          "false_green": {
+            "steps": 5,
+            "violated": "Sound"
+          },
+          "implicit": {
+            "steps": 4,
+            "violated": "Authorized"
+          },
+          "no_omission": {
+            "steps": 4,
+            "violated": "Accounted"
+          },
+          "partial": {
+            "steps": 5,
+            "violated": "CompleteFile"
+          },
+          "passing_file": {
+            "steps": 4,
+            "violated": "CompleteFile"
+          },
+          "repeat_pass": {
+            "steps": 7,
+            "violated": "Repeat"
+          },
+          "shorten_full": {
+            "steps": 4,
+            "violated": "Original"
+          },
+          "skip_base": {
+            "steps": 4,
+            "violated": "BaseReady"
+          },
+          "skip_reservation": {
+            "steps": 4,
+            "violated": "Reserved"
+          },
+          "stale_gate": {
+            "steps": 5,
+            "violated": "Current"
+          }
+        },
+        "depth": 7,
+        "generated": 547,
+        "model": "68b3015cd0d92192524c9de1b55a87bf2185d09dd900ba269dc566e03a6a1b07",
+        "states": 291,
+        "witnesses": {
+          "FirstFile": {
+            "steps": 5,
+            "violated": "UnreachableFirstFile"
+          },
+          "FullParent": {
+            "steps": 7,
+            "violated": "UnreachableFullParent"
+          },
+          "LostFile": {
+            "steps": 7,
+            "violated": "UnreachableLostFile"
+          },
+          "NoSilentPass": {
+            "steps": 7,
+            "violated": "UnreachableNoSilentPass"
+          },
+          "Regression": {
+            "steps": 6,
+            "violated": "UnreachableRegression"
+          },
+          "RepeatFull": {
+            "steps": 7,
+            "violated": "UnreachableRepeatFull"
+          },
+          "Required": {
+            "steps": 7,
+            "violated": "UnreachableRequired"
+          },
+          "Torn": {
+            "steps": 5,
+            "violated": "UnreachableTorn"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "GroupRejection": {
+        "config": "540fecbb786d8a021a7a26e047566fd3e42411ad68ed0d5d44b8ae934bbba798",
+        "counterexamples": {
+          "false_failure": {
+            "steps": 7,
+            "violated": "Disproved"
+          },
+          "false_green": {
+            "steps": 5,
+            "violated": "Sound"
+          },
+          "implicit": {
+            "steps": 4,
+            "violated": "Authorized"
+          },
+          "no_omission": {
+            "steps": 4,
+            "violated": "Accounted"
+          },
+          "partial": {
+            "steps": 5,
+            "violated": "CompleteFile"
+          },
+          "passing_file": {
+            "steps": 4,
+            "violated": "CompleteFile"
+          },
+          "repeat_pass": {
+            "steps": 7,
+            "violated": "Repeat"
+          },
+          "shorten_full": {
+            "steps": 4,
+            "violated": "Original"
+          },
+          "skip_base": {
+            "steps": 4,
+            "violated": "BaseReady"
+          },
+          "skip_reservation": {
+            "steps": 4,
+            "violated": "Reserved"
+          },
+          "stale_gate": {
+            "steps": 5,
+            "violated": "Current"
+          }
+        },
+        "depth": 7,
+        "generated": 547,
+        "model": "68b3015cd0d92192524c9de1b55a87bf2185d09dd900ba269dc566e03a6a1b07",
+        "states": 291,
+        "witnesses": {
+          "FirstFile": {
+            "steps": 5,
+            "violated": "UnreachableFirstFile"
+          },
+          "FullParent": {
+            "steps": 7,
+            "violated": "UnreachableFullParent"
+          },
+          "LostFile": {
+            "steps": 7,
+            "violated": "UnreachableLostFile"
+          },
+          "NoSilentPass": {
+            "steps": 7,
+            "violated": "UnreachableNoSilentPass"
+          },
+          "Regression": {
+            "steps": 6,
+            "violated": "UnreachableRegression"
+          },
+          "RepeatFull": {
+            "steps": 7,
+            "violated": "UnreachableRepeatFull"
+          },
+          "Required": {
+            "steps": 7,
+            "violated": "UnreachableRequired"
+          },
+          "Torn": {
+            "steps": 5,
+            "violated": "UnreachableTorn"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
