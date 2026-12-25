@@ -80,6 +80,8 @@ The live scanner reads the selected files once per required pass for the whole g
 
 These searches stay local. `/require` pins the full live selection for subsequent tasks. To send initial searches to the agent on the next turn, use `/focus-query` separately for each term.
 
+The [six paired search workloads](../evidence/development/grouped-search.md) compare one group with four individual Bolt queries, a warm Codex command and direct ripgrep. The largest file and the largest tree still took longer than the Codex command.
+
 ## Repeat a local lookup
 
 In one terminal, run `/find shipping` followed by `/find voucher` in the same directory, or alternate `/find` and `/view` on a single file. Bolt keeps the last successful live content revision and its policy in memory. Each lookup searches or extracts its own results from a complete new read, including screening all selected bytes. If that read matches the previous revision for the same selection, it supplies the second observation. No old text or search hits are copied into the answer.
