@@ -14,6 +14,8 @@ bh files --base examples/checkout --context . --glob '*.py' --limit 2 --json
 
 The terminal event contains `result.paths`, `files`, `omitted`, `revision`, `more` and `next_offset` under `bolt.files/1`. Zero matches is a complete empty answer. The CLI returns up to 32 names by default. Use `--limit 256` for a larger page. The limit accepts 1–256 names. Each page also stops at 32 KiB of combined path bytes (`path_bytes`), so use the returned offset even when the page is shorter than requested. If `more` is true, repeat the request with `--offset` set to the zero-based `next_offset` and `--expected-revision` set to the full 64-character `revision`. Start from the beginning if the list changes.
 
+The [Linux filename comparison](../evidence/development/paths.md#one-larger-bounded-page) measures full answers, extra pages, empty results and a warm Codex command.
+
 In chat, select a single live directory with `/context shop` or `/scope shop`. Use `/glob *.py` if desired, then `/files` and `/more`. An active private branch or a selection of several unrelated files is outside the listing scope. The command needs no sign-in and saves no task.
 
 Bolt walks the complete scope twice, including names after the displayed page. The path revision covers the root and traversed directories, selected paths, object identities, modes, filters and omission count. A replacement can change it even if the name stays the same. In-place edits can leave it unchanged. File bodies are neither read nor screened. The listing alone cannot establish what a file contains, authorize an edit or supply a content revision to another command.

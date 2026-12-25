@@ -18,6 +18,25 @@ These [runs](../../scripts/bench_paths.py) used `bh` from `29aee92`, a static mu
 
 Returning 256 names took **four Bolt processes**. Each page rechecked the full selection against the original path revision. The other tools supplied all the names with one request. The paired ratio and win count show no clear advantage at this size. Direct ripgrep had the lowest median in every condition.
 
+## One larger bounded page
+
+In a [fresh comparison](wide-8192-256.jsonl), we varied the page limit on a single build from `4b740ae`. All 256 names from 8,192 files fit the 32 KiB path budget. Each cycle produced the same ordered answer four times. The driver checked every page, revalidated the full revision and charged each process from invocation through reply decoding.
+
+| Request | p50 ms | p95 ms |
+| --- | ---: | ---: |
+| Bolt, `--limit 256` | 22.18 | 31.44 |
+| Bolt, four pages of 64 | 90.04 | 108.84 |
+| Codex command using ripgrep | 89.77 | 140.69 |
+| Direct ripgrep | 17.62 | 21.93 |
+
+The one-page call finished first against the four-page control and Codex in all 100 cycles. The median paired time ratios were 0.249 and 0.246 respectively. Direct ripgrep won 89/100 against the single page. Server startup took 475 ms separately. The comparison establishes a benefit for a bounded batch of short paths on this fixture. Longer names can require additional pages. The 32-name default is unchanged.
+
+```sh
+python3 scripts/bench_paths.py "$BH" --files 8192 --matches 256 --cycles 100 \
+  --codex "$CODEX" --page 256 --control-page 64 --out results.jsonl
+python3 scripts/bench_paths.py --audit results.jsonl
+```
+
 ## Interpretation
 
 Bolt did two directory walks with path, identity, mode, filter and omission checks on every request. No file contents were read by `bh files`. A live listing cannot serve as a content pin or a point-in-time snapshot. Both ripgrep controls used the same version 15.2.0 executable, one thread, no ignore processing, hidden entries included and a single positive glob. They returned the selected names without a revision. The script normalized the leading `./` and sorted the ripgrep answers. Each measurement includes decoding and assembling the result. The empty control required ripgrep's no-match status.
