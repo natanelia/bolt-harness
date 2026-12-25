@@ -159,6 +159,44 @@ def pages(exe, root):
     assert not state.exists(), "Local views should not create history"
 
 
+def filenames(exe, root):
+    folder = root/"project"/"names"
+    folder.mkdir()
+    for n in range(36):
+        (folder/f"part{n:02}.py").write_text("NeverDisplay\n")
+    (folder/"extra.ts").write_text("Ignored\n")
+    state = root/"paths-state"
+    with terminal(exe, root, ["chat","-p","--state",state]) as (_,fd,_):
+        receive(fd,PLAIN)
+
+        def check(cmd,want,absent=b"NeverDisplay"):
+            os.write(fd,cmd+b"\r")
+            data = receive(fd,PLAIN,10)
+            assert want in data and absent not in data and b"NeverDisplay" not in data, (cmd,data[-400:])
+
+        check(b"/files",b"single /context")
+        check(b"/context names",b"read tree")
+        check(b"/glob *.py",b"*.py")
+        check(b"/files",b"36 matching files",b"part32")
+        check(b"/more",b"part35.py",b"part31")
+        check(b"/require",b"First use")
+        check(b"/files",b"next page of names",b"extra.ts")
+        (folder/"part33.py").write_text("Another value in the same object\n")
+        check(b"/more",b"part33.py",b"Another value")
+        check(b"/files",b"part00.py")
+        (folder/"later.py").write_text("Added\n")
+        check(b"/more",b"Stale evidence",b"part33.py")
+        check(b"/more",b"No next page")
+        check(b"/files",b"37 matching files")
+        check(b"/view names/extra.ts",b"outside",b"Ignored")
+        check(b"/more",b"No next page")
+        check(b"/files",b"contents unchecked")
+        check(b"/clear",b"Source selection cleared")
+        check(b"/more",b"No next page")
+        os.write(fd,b"/exit\r")
+    assert not state.exists(), "Name discovery must not write task or account state"
+
+
 def why(exe, root):
     # This test executable reads a synthetic prompt, verifies its exact
     # intervention boundary and has no real provider or CLI configuration.
@@ -199,6 +237,7 @@ def main():
         source.write_text(body)
         exercise(exe, root)
         pages(exe, root)
+        filenames(exe, root)
         why(exe, root)
         assert source.read_text()==body
         print("Terminal checks passed")

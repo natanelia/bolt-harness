@@ -2,6 +2,7 @@
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
 mod lines;
+mod paths;
 mod pins;
 use super::glob::Globs;
 use super::*;
@@ -15,6 +16,7 @@ use clap::Args;
 use lines::Lines;
 use listing::{Kind, Listing};
 use memchr::{memchr_iter, memmem::Finder};
+pub use paths::FileList;
 pub use pins::{Pin, Pins};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -81,13 +83,21 @@ struct Pattern<'a> {
 }
 
 /// A single in-memory continuation. It confers no read permission.
-pub struct Cursor {
-    path: String,
-    revision: String,
-    offset: usize,
+pub enum Cursor {
+    Page {
+        path: String,
+        revision: String,
+        offset: usize,
+    },
+    Paths {
+        path: String,
+        revision: String,
+        offset: usize,
+    },
 }
 
 pub enum Lookup {
+    Files,
     Find(String),
     View(String),
     More(Cursor),
@@ -232,7 +242,7 @@ impl Slice {
         let start = self.start.unwrap();
         let next = start + self.text.len();
         let more = next < bytes;
-        let cursor = more.then(|| Cursor {
+        let cursor = more.then(|| Cursor::Page {
             path: path.to_owned(),
             revision: revision.to_owned(),
             offset: next,
@@ -288,6 +298,7 @@ struct Scan<'a> {
     patterns: Vec<Pattern<'a>>,
     globs: Globs,
     output: Option<Window>,
+    paths: Option<paths::Paths>,
     buffer: Box<[u8]>,
     listing: Listing,
     sealed: Option<(&'a Scope, &'a Original)>,
@@ -311,6 +322,24 @@ impl Scan<'_> {
 
     fn file(&mut self, dir: &Dir, name: &str, path: &str) -> Result<()> {
         self.clock.guard()?;
+        if self.paths.is_some() {
+            let meta = dir
+                .symlink_metadata(name)
+                .map_err(|e| Problem::io("Cannot identify a source name", e))?;
+            if !regular_leaf(&meta, usize::MAX) {
+                return Err(Problem::blocked(
+                    "Files must be single-link ordinary files with supported modes.",
+                ));
+            }
+            self.mark(b'p', path, &meta);
+            if !self.verify
+                && let Some(page) = self.paths.as_mut()
+            {
+                page.visit(self.files, path);
+            }
+            self.files += 1;
+            return Ok(());
+        }
         if let Some((scope, original)) = self.sealed {
             let entry = scope.entries.get(path).ok_or_else(stale_source)?;
             let text = original.get(path).ok_or_else(stale_source)?;
@@ -478,7 +507,11 @@ impl Scan<'_> {
         self.entries = 0;
         self.bytes = 0;
         self.omitted = 0;
-        self.tree.update(b"bolt.live-scan/1");
+        if self.paths.is_some() {
+            self.tree.update(b"bolt.live-paths/1");
+        } else {
+            self.tree.update(b"bolt.live-scan/1");
+        }
         if folder && !self.globs.is_empty() {
             self.tree
                 .update(hash_json("bolt.live-globs/1", &self.globs));
@@ -534,7 +567,7 @@ impl Scan<'_> {
                 "The selected source no longer matches the requested revision. Start a fresh read or search.",
             ));
         }
-        if self.files == 0 {
+        if self.files == 0 && self.paths.is_none() {
             return Err(Problem::blocked("No selected source files."));
         }
         let observed = self.clock.elapsed();
@@ -542,6 +575,13 @@ impl Scan<'_> {
         let second = self.pass(base, path, folder)?;
         if first != second {
             return Err(stale_source());
+        }
+        if let Some(paths) = self.paths.take() {
+            self.clock.guard()?;
+            self.clock
+                .limits
+                .permit(Some(base), &[crate::policy::Right::Read])?;
+            return paths.render(self, path, first, observed, ui);
         }
         let mut text = format!(
             "Local · {} · {} files · {} bytes · {} omitted · live, rechecked",
@@ -634,6 +674,7 @@ fn scanner<'a>(
         buffer: Box::default(),
         listing: Listing::default(),
         output,
+        paths: None,
         sealed: None,
         verify: false,
         tree: Sha256::new(),
@@ -699,11 +740,20 @@ impl Lookup {
                     Window::Page(Slice::new(None, None, CHAT_PAGE)),
                 ),
             },
-            Self::More(c) => (
-                c.path.as_str(),
-                Some(c.revision.as_str()),
-                Window::Page(Slice::new(Some(c.offset), None, CHAT_PAGE)),
+            Self::More(Cursor::Page {
+                path,
+                revision,
+                offset,
+            }) => (
+                path.as_str(),
+                Some(revision.as_str()),
+                Window::Page(Slice::new(Some(*offset), None, CHAT_PAGE)),
             ),
+            Self::Files | Self::More(Cursor::Paths { .. }) => {
+                return Err(Problem::blocked(
+                    "A path list cannot authorize a source read.",
+                ));
+            }
         })
     }
 

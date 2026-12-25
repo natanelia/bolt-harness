@@ -213,6 +213,8 @@ enum Judgment {
 enum Command {
     /// Inspect one private planning budget and any outstanding reservation.
     Budget { id: String },
+    /// List matching source paths without reading their file contents.
+    Files(source::scan::FileList),
     /// Search up to eight literals over a named source tree or file, without a model.
     Search(source::scan::Search),
     /// Read a bounded UTF-8 page from an approved file without creating a task.
@@ -416,6 +418,7 @@ fn dispatch(
             ui.answer(&text, value)
         }
         Command::Search(options) => options.execute(ui, clock),
+        Command::Files(options) => options.execute(ui, clock),
         Command::Read(options) => options.execute(ui, clock),
         Command::Login(options) => {
             clock.limits.permit(None, &[policy::Right::Chatgpt])?;

@@ -38,11 +38,12 @@ const GUIDE: &str =
   /contract PATH  choose JSON examples           /test PATH    choose failing test
   /regression PATH  add a required test          /checks       show acceptance inputs
   /checks clear  reset future checks             /preview [ID] inspect publication impact
+  /files        list names in one tree           /more         next page
   /find TEXT    local literal search             /view PATH    local excerpt
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
-  /session      checkpoint and recent turns     /more         next source page
+  /session      checkpoint and recent turns
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /history [ID] retained revisions              /resume ID    continue unfinished work
   /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
@@ -316,6 +317,7 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
+            "files" if arg.is_empty() => return Ok(Action::Lookup(Lookup::Files)),
             "find" if !arg.is_empty() => return Ok(Action::Lookup(Lookup::Find(arg.into()))),
             "view" if !arg.is_empty() => return Ok(Action::Lookup(Lookup::View(arg.into()))),
             "more" if arg.is_empty() => {
@@ -464,6 +466,15 @@ impl Session {
             .from
             .as_ref()
             .or(self.setup.scope.fork.as_ref());
+        if request.is_listing() {
+            if selected.is_some() {
+                return Err(Problem::blocked(
+                    "Use /files on the live tree. Clear the selected private revision first.",
+                ));
+            }
+            grant.restrict();
+            return request.listing(&self.setup.scope.base, &grant, ui, clock);
+        }
         if selected.is_none() {
             grant.restrict();
             if let Some(result) = request.live(&self.setup.scope.base, &grant, ui, clock) {
@@ -545,11 +556,14 @@ impl Session {
             let _stop = Stop(&done, watcher.thread().clone());
             match action {
                 Action::Lookup(request) => {
+                    self.cursor = None;
                     self.last_scan = None;
                     self.lookup(request, &mut ui, &clock).map(|answer| {
                         self.cursor = answer.cursor;
                         self.last_scan = answer.scan;
-                        if self.cursor.is_some() {
+                        if matches!(self.cursor, Some(Cursor::Paths { .. })) {
+                            println!("  /more  next page of names");
+                        } else if self.cursor.is_some() {
                             println!("  /more  next page of this revision");
                         }
                         answer.status

@@ -461,3 +461,141 @@ fn distant_exact_lines_preserve_bytes_order_and_the_live_file_identity() {
     assert!(!stale.text.contains("left 👋"));
     assert!(!repo.state.exists());
 }
+
+#[test]
+fn source_names_have_a_separate_identity_and_require_no_source_content() {
+    let repo = Repo::new();
+    repo.write("src/pkg/b.ts", "throw new Error('untrusted')\n");
+    repo.write("src/pkg/a.py", "do_not_print\n");
+    repo.write(
+        "src/pkg/special.ts",
+        "Authorization: should_never_be_read\n",
+    );
+    repo.write("src/pkg/big.js", [0xff, 0x00]);
+    repo.write("src/node_modules/ignored.ts", "unselected");
+    repo.write("src/.hidden/ignored.ts", "unselected");
+    repo.write("src/ignored.txt", "unselected");
+    let list = |args: &[&str]| {
+        let mut cmd = vec!["files", "--context", "src"];
+        cmd.extend_from_slice(args);
+        repo.run(&cmd, &[])
+    };
+    let first = list(&["--limit", "2"]);
+    let r = page(&first);
+    assert_eq!(r["schema"], "bolt.files/1");
+    assert_eq!(r["files"], 5);
+    assert_eq!(r["omitted"], 3);
+    assert_eq!(r["source_bytes"], 0);
+    assert_eq!(r["contents_checked"], false);
+    assert_eq!(r["model_calls"], 0);
+    assert_eq!(r["host_changes"], false);
+    assert_eq!(
+        r["paths"],
+        serde_json::json!(["src/pkg/a.py", "src/pkg/b.ts"])
+    );
+    assert_eq!(r["more"], true);
+    assert_eq!(r["next_offset"], 2);
+    assert!(!first.text.contains("do_not_print"));
+    let rev = r["revision"].as_str().unwrap();
+    repo.write("src/pkg/a.py", "unrelated content with different size");
+    let next = || list(&["--offset", "2", "--expected-revision", rev]);
+    let rest = next();
+    assert_eq!(
+        page(&rest)["paths"],
+        serde_json::json!(["src/pkg/big.js", "src/pkg/special.ts", "src/view.ts"])
+    );
+    assert_eq!(page(&rest)["more"], false);
+    assert!(!rest.text.contains("should_never_be_read"));
+    repo.run(&["read", "src/pkg/special.ts"], &[])
+        .expect("blocked", 2);
+    repo.run(&["read", "src/pkg/big.js"], &[])
+        .expect("blocked", 2);
+    let none = list(&["--glob", "missing*.py"]);
+    assert_eq!(page(&none)["paths"], serde_json::json!([]));
+    assert_eq!(page(&none)["files"], 0);
+    let filter = list(&["--glob", "src/pkg/*.ts"]);
+    assert_eq!(
+        page(&filter)["paths"],
+        serde_json::json!(["src/pkg/b.ts", "src/pkg/special.ts"])
+    );
+    list(&["--glob", "*.ts", "--expected-revision", rev]).expect("stale", 5);
+    list(&["--offset", "6", "--expected-revision", rev]).expect("partial", 5);
+    repo.write("src/pkg/something.py", "not disclosed");
+    let stale = next();
+    stale.expect("stale", 5);
+    assert!(!stale.text.contains("something.py"));
+    assert!(!repo.state.exists());
+}
+
+#[test]
+fn membership_alone_is_not_a_pin_for_search_or_edit() {
+    let repo = Repo::new();
+    let names = repo.run(&["files", "--context", "src"], &[]);
+    let id = page(&names)["revision"].as_str().unwrap();
+    repo.run(
+        &[
+            "search",
+            "--context",
+            "src",
+            "--expected-revision",
+            id,
+            "saved",
+        ],
+        &[],
+    )
+    .expect("stale", 5);
+    let required = format!("src={id}");
+    let denied = repo.run(
+        &[
+            "ask",
+            "where?",
+            "--context",
+            "src",
+            "--provider",
+            "session",
+            "--expect-tree",
+            &required,
+        ],
+        &[],
+    );
+    denied.expect("stale", 5);
+    assert!(!denied.events.iter().any(|e| e["event"] == "decision"));
+    let matched = repo.run(&["search", "--context", "src", "saved"], &[]);
+    let content = page(&matched)["revision"].as_str().unwrap();
+    assert_ne!(content, id);
+    repo.run(
+        &["files", "--context", "src", "--expected-revision", content],
+        &[],
+    )
+    .expect("stale", 5);
+}
+
+#[cfg(unix)]
+#[test]
+fn listing_checks_object_type_and_case_even_after_the_page_is_full() {
+    for special in ["symlink", "alias", "hardlink", "mode"] {
+        let repo = Repo::new();
+        let source = repo.work.join("src/view.ts");
+        let extra = repo.work.join("src/z.ts");
+        match special {
+            "symlink" => std::os::unix::fs::symlink(&source, &extra).unwrap(),
+            "alias" => {
+                if !repo.work.join("src/VIEW.ts").exists() {
+                    repo.write("src/VIEW.ts", "alias");
+                } else {
+                    continue;
+                }
+            }
+            "hardlink" => std::fs::hard_link(&source, &extra).unwrap(),
+            "mode" => {
+                use std::os::unix::fs::PermissionsExt;
+                repo.write("src/z.ts", "extra");
+                std::fs::set_permissions(&extra, std::fs::Permissions::from_mode(0o1700)).unwrap();
+            }
+            _ => unreachable!(),
+        }
+        let run = repo.run(&["files", "--limit", "1", "--context", "src"], &[]);
+        run.expect("blocked", 2);
+        assert!(run.last().get("result").is_none());
+    }
+}
