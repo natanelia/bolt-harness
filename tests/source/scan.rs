@@ -710,3 +710,132 @@ fn case_insensitive_reserved_stems_and_sensitive_components_stay_excluded() {
         assert!(!run.text.contains("must stay private"));
     }
 }
+
+// Independently reproduce the old live format from the observed filesystem.
+// Include the new single-file format without using the streaming implementation.
+#[cfg(unix)]
+fn live_ids(root: &std::path::Path, directory: bool, bytes: &[u8]) -> (String, String) {
+    use sha2::{Digest, Sha256};
+    use std::os::unix::fs::MetadataExt;
+    let mut stream = Sha256::new();
+    stream.update(b"bolt.live-scan/1");
+    for (tag, name) in [(b'r', "."), (b'd', "src"), (b'f', "src/view.ts")] {
+        if !directory && tag == b'd' {
+            continue;
+        }
+        let meta = root.join(name).symlink_metadata().unwrap();
+        stream.update([tag]);
+        stream.update((name.len() as u64).to_le_bytes());
+        stream.update(name.as_bytes());
+        stream.update(meta.dev().to_le_bytes());
+        stream.update(meta.ino().to_le_bytes());
+        stream.update((meta.mode() & 0o7777).to_le_bytes());
+    }
+    stream.update((bytes.len() as u64).to_le_bytes());
+    let mut fast = Sha256::new();
+    fast.update(b"bolt.live-file/2");
+    fast.update(stream.clone().finalize());
+    fast.update(blake3::hash(bytes).as_bytes());
+    fast.update(0u64.to_le_bytes());
+    stream.update(bytes);
+    stream.update(0u64.to_le_bytes());
+    (hex::encode(stream.finalize()), hex::encode(fast.finalize()))
+}
+
+#[test]
+#[cfg(unix)]
+fn large_file_revision_also_honors_existing_read_and_search_pins() {
+    let repo = Repo::new();
+    let path = "src/view.ts";
+    const MIB: usize = 1 << 20;
+    for len in [MIB - 1, MIB, MIB + 1, MIB + 65_535] {
+        let mut text = " ".repeat(len);
+        text.replace_range(0..6, "MARKER");
+        text.replace_range(65_533..65_537, "🚀");
+        text.replace_range(len - 4..len, "TAIL");
+        repo.write(path, &text);
+        let (v1, v2) = live_ids(&repo.work, false, text.as_bytes());
+        let (tree, _) = live_ids(&repo.work, true, text.as_bytes());
+        let read = repo.run(&["read", path, "--bytes", "6"], &[]);
+        let answer = page(&read);
+        assert_eq!(answer["page"]["text"], "MARKER");
+        let current = if len < MIB { &v1 } else { &v2 };
+        assert_eq!(answer["revision"], *current);
+        if len < MIB {
+            assert!(answer.get("revision_scheme").is_none());
+        } else {
+            assert_eq!(answer["revision_scheme"], "bolt.live-file/2");
+        }
+        let selection = repo.run(&["search", "--context", "src", "TAIL"], &[]);
+        assert_eq!(page(&selection)["revision"], tree);
+        assert!(page(&selection).get("revision_scheme").is_none());
+
+        let search = repo.run(
+            &[
+                "search",
+                "--read",
+                path,
+                "TAIL",
+                "--expected-revision",
+                current,
+            ],
+            &[],
+        );
+        assert_eq!(page(&search)["revision"], *current);
+        assert_eq!(page(&search)["results"][0]["hits"][0]["byte"], len - 4);
+        if len >= MIB {
+            let old = repo.run(
+                &["search", "--read", path, "TAIL", "--expected-revision", &v1],
+                &[],
+            );
+            assert_eq!(page(&old)["revision"], v1);
+            assert_eq!(page(&old)["revision_scheme"], "bolt.live-scan/1");
+            assert_eq!(page(&old)["results"], page(&search)["results"]);
+        }
+        text.replace_range(len - 4..len, "NEXT");
+        repo.write(path, &text);
+        for expected in [&v1, &v2, &tree] {
+            let stale = repo.run(
+                &[
+                    "read",
+                    path,
+                    "--bytes",
+                    "6",
+                    "--expected-revision",
+                    expected,
+                ],
+                &[],
+            );
+            stale.expect("stale", 5);
+            assert!(!stale.text.contains("MARKER"));
+        }
+    }
+    assert!(!repo.state.exists());
+}
+
+#[test]
+fn large_file_rechecks_the_hidden_tail_before_disclosure() {
+    let repo = Repo::new();
+    let path = "src/view.ts";
+    let prefix = "MUST_STAY_PRIVATE\n".to_owned() + &" ".repeat(1 << 20);
+    repo.write(path, &prefix);
+    let initial = repo.run(&["read", path, "--bytes", "32"], &[]);
+    let id = page(&initial)["revision"].as_str().unwrap();
+    let mut changed = prefix.into_bytes();
+    *changed.last_mut().unwrap() = b'X';
+    std::fs::write(repo.work.join(path), &changed).unwrap();
+    let stale = repo.run(
+        &["read", path, "--bytes", "32", "--expected-revision", id],
+        &[],
+    );
+    stale.expect("stale", 5);
+    assert!(!stale.text.contains("MUST_STAY_PRIVATE"));
+    for tail in [b"\napi_key=fixture_only".as_slice(), b"\xff", b"\xf0\x9f"] {
+        let mut bad = changed.clone();
+        bad.extend_from_slice(tail);
+        std::fs::write(repo.work.join(path), bad).unwrap();
+        let blocked = repo.run(&["read", path, "--bytes", "32"], &[]);
+        blocked.expect("blocked", 2);
+        assert!(!blocked.text.contains("MUST_STAY_PRIVATE"));
+    }
+}

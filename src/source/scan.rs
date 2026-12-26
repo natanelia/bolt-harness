@@ -26,6 +26,12 @@ use sha2::{Digest, Sha256};
 const CHAT_PAGE: usize = 12 * 1024;
 const PAGE: usize = 64 * 1024;
 const LOOKAHEAD: usize = 256;
+
+// Large standalone files cannot enter a private edit scope. Keep the exact
+// v1 identity for every pinnable input, all trees and names-only listings.
+const LARGE_FILE: u64 = 1024 * 1024;
+const LARGE_SCHEME: &str = "bolt.live-file/2";
+const _: () = assert!(LARGE_FILE > FILE_CAP as u64);
 const MAX_FILE: usize = 1024 * 1024 * 1024;
 const MAX_TOTAL: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_ENTRIES: usize = 250_000;
@@ -397,6 +403,8 @@ struct Scan<'a> {
     input: Input<'a>,
     verify: bool,
     tree: Sha256,
+    // Requested only on a fresh, independent recheck of an old CLI pin.
+    legacy: Option<Sha256>,
     files: usize,
     entries: usize,
     omitted: usize,
@@ -413,7 +421,7 @@ impl Scan<'_> {
         self.tree.update(mode(meta).to_le_bytes());
     }
 
-    fn file(&mut self, dir: &Dir, name: &str, path: &str) -> Result<()> {
+    fn file(&mut self, dir: &Dir, name: &str, path: &str, single: bool) -> Result<()> {
         self.clock.guard()?;
         if self.paths.is_some() {
             let meta = dir
@@ -463,6 +471,17 @@ impl Scan<'_> {
         }
         self.files += 1;
         self.tree.update(meta.len().to_le_bytes());
+        // The prefix binds the full root, path, file identity, mode and
+        // length. Hash only the contiguous body separately. Preserve the
+        // original stream too if an explicit v1 revision needs comparison.
+        let mut body = if single && meta.len() >= LARGE_FILE {
+            if let Some(previous) = &mut self.legacy {
+                previous.clone_from(&self.tree);
+            }
+            Some(Box::new(blake3::Hasher::new()))
+        } else {
+            None
+        };
         checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
             let mut offset = 0;
             let mut retained = 0;
@@ -483,7 +502,15 @@ impl Scan<'_> {
                 let buf = &mut self.buffer[..filled];
                 file.read_exact(&mut buf[retained..])
                     .map_err(|e| Problem::io("Cannot read source page", e))?;
-                self.tree.update(&buf[retained..]);
+                let fresh = &buf[retained..];
+                if let Some(hash) = &mut body {
+                    hash.update(fresh);
+                    if let Some(previous) = &mut self.legacy {
+                        previous.update(fresh);
+                    }
+                } else {
+                    self.tree.update(fresh);
+                }
                 if self.verify {
                     offset += filled;
                     continue;
@@ -523,7 +550,14 @@ impl Scan<'_> {
                 }
             }
             Ok(())
-        })
+        })?;
+        if let Some(hash) = body {
+            let prefix = self.tree.finalize_reset();
+            self.tree.update(LARGE_SCHEME.as_bytes());
+            self.tree.update(prefix);
+            self.tree.update(hash.finalize().as_bytes());
+        }
+        Ok(())
     }
 
     /// Only the sorted sibling names of active ancestors are resident.
@@ -605,7 +639,7 @@ impl Scan<'_> {
                 if !self.verify {
                     safe_text(&path)?;
                 }
-                self.file(dir, &name, &path)?;
+                self.file(dir, &name, &path, false)?;
             }
         }
         Ok(())
@@ -639,10 +673,14 @@ impl Scan<'_> {
             )?;
         } else {
             with_selected(&dir, selected, |parent, name| {
-                self.file(parent, name, selected)
+                self.file(parent, name, selected, true)
             })?;
         }
-        self.tree.update((self.omitted as u64).to_le_bytes());
+        let omissions = (self.omitted as u64).to_le_bytes();
+        self.tree.update(omissions);
+        if let Some(previous) = &mut self.legacy {
+            previous.update(omissions);
+        }
         self.clock.guard()?;
         Ok(hex::encode(self.tree.finalize_reset()))
     }
@@ -666,11 +704,21 @@ impl Scan<'_> {
             .limits
             .permit(Some(base), &[crate::policy::Right::Read])?;
         safe_text(path)?;
-        let first = self.pass(base, path, folder)?;
-        if expected.is_some_and(|id| id != first) {
-            return Err(Problem::stale(
+        let mut first = self.pass(base, path, folder)?;
+        let large = !folder && self.bytes >= LARGE_FILE;
+        let mismatch = || {
+            Problem::stale(
                 "The selected source no longer matches the requested revision. Start a fresh read or search.",
-            ));
+            )
+        };
+        if expected.is_some_and(|id| id != first) {
+            // An older Bolt may have returned a v1 revision for a large
+            // file. Compute v1 during the mandatory second pass, never on
+            // a cursor or in place of checking the current v2 identity.
+            if !large || !matches!(comparison, Comparison::Fresh(Some(_))) {
+                return Err(mismatch());
+            }
+            self.legacy = Some(Sha256::new());
         }
         if self.files == 0 && self.paths.is_none() {
             return Err(Problem::blocked("No selected source files."));
@@ -694,6 +742,15 @@ impl Scan<'_> {
             }
             elapsed
         };
+        let historical = self.legacy.take();
+        let legacy = historical.is_some();
+        if let Some(previous) = historical {
+            let revision = hex::encode(previous.finalize());
+            if expected != Some(revision.as_str()) {
+                return Err(mismatch());
+            }
+            first = revision;
+        }
         if let Some(paths) = self.paths.take() {
             self.clock.guard()?;
             self.clock
@@ -712,6 +769,13 @@ impl Scan<'_> {
             "view":"live, rechecked","files":self.files,"bytes":self.bytes,"omitted":self.omitted,
             "observed_us":observed,"recheck_us":self.clock.elapsed().saturating_sub(observed),
             "host_changes":false,"model_calls":0});
+        if large {
+            result["revision_scheme"] = json!(if legacy {
+                "bolt.live-scan/1"
+            } else {
+                LARGE_SCHEME
+            });
+        }
         if continued {
             result["comparison"] = json!("prior live view");
         }
@@ -812,6 +876,7 @@ fn scanner<'a>(
         input: Input::Live,
         verify: false,
         tree: Sha256::new(),
+        legacy: None,
         files: 0,
         entries: 0,
         omitted: 0,
