@@ -1,0 +1,612 @@
+{
+  "schema": "bolt.streams/1",
+  "binary": "99f840c49a3b35d1cd133d98ad91d3779300f8c24d4b269cfc280d555c13e4ea",
+  "machine": "x86_64",
+  "os": "Linux",
+  "kernel": "6.18.64",
+  "mib": 500,
+  "scope": "Synthetic legacy adapter, no account. Cooked PTY echo during one task. Controller memory excludes the producer and kernel buffers.",
+  "optional": {
+    "echo": [
+      {
+        "at_mib": 1,
+        "echo_us": 992,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 5,
+        "echo_us": 51,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 10,
+        "echo_us": 44,
+        "pss_kib": 2611
+      },
+      {
+        "at_mib": 15,
+        "echo_us": 558,
+        "pss_kib": 2611
+      },
+      {
+        "at_mib": 20,
+        "echo_us": 38,
+        "pss_kib": 2611
+      },
+      {
+        "at_mib": 25,
+        "echo_us": 36,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 30,
+        "echo_us": 33,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 35,
+        "echo_us": 31,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 40,
+        "echo_us": 55,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 45,
+        "echo_us": 51,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 51,
+        "echo_us": 34,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 55,
+        "echo_us": 30,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 60,
+        "echo_us": 41,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 65,
+        "echo_us": 34,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 70,
+        "echo_us": 85,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 75,
+        "echo_us": 30,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 80,
+        "echo_us": 31,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 85,
+        "echo_us": 47,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 90,
+        "echo_us": 29,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 96,
+        "echo_us": 32,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 100,
+        "echo_us": 48,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 105,
+        "echo_us": 49,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 110,
+        "echo_us": 33,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 116,
+        "echo_us": 51,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 120,
+        "echo_us": 34,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 125,
+        "echo_us": 52,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 130,
+        "echo_us": 38,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 135,
+        "echo_us": 35,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 140,
+        "echo_us": 50,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 146,
+        "echo_us": 49,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 150,
+        "echo_us": 53,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 155,
+        "echo_us": 32,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 160,
+        "echo_us": 31,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 165,
+        "echo_us": 34,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 170,
+        "echo_us": 35,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 175,
+        "echo_us": 31,
+        "pss_kib": 2611
+      },
+      {
+        "at_mib": 180,
+        "echo_us": 49,
+        "pss_kib": 2603
+      },
+      {
+        "at_mib": 185,
+        "echo_us": 29,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 190,
+        "echo_us": 27,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 195,
+        "echo_us": 25,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 200,
+        "echo_us": 27,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 205,
+        "echo_us": 37,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 210,
+        "echo_us": 51,
+        "pss_kib": 2597
+      },
+      {
+        "at_mib": 215,
+        "echo_us": 31,
+        "pss_kib": 2596
+      },
+      {
+        "at_mib": 220,
+        "echo_us": 535,
+        "pss_kib": 2611
+      },
+      {
+        "at_mib": 227,
+        "echo_us": 34,
+        "pss_kib": 2603
+      },
+      {
+        "at_mib": 231,
+        "echo_us": 75,
+        "pss_kib": 2599
+      },
+      {
+        "at_mib": 235,
+        "echo_us": 22,
+        "pss_kib": 2596
+      },
+      {
+        "at_mib": 240,
+        "echo_us": 727,
+        "pss_kib": 2596
+      },
+      {
+        "at_mib": 245,
+        "echo_us": 52,
+        "pss_kib": 2611
+      },
+      {
+        "at_mib": 250,
+        "echo_us": 26,
+        "pss_kib": 2602
+      },
+      {
+        "at_mib": 262,
+        "echo_us": 35,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 263,
+        "echo_us": 37,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 265,
+        "echo_us": 20,
+        "pss_kib": 2612
+      },
+      {
+        "at_mib": 276,
+        "echo_us": 33,
+        "pss_kib": 2626
+      },
+      {
+        "at_mib": 276,
+        "echo_us": 184,
+        "pss_kib": 2626
+      },
+      {
+        "at_mib": 279,
+        "echo_us": 31,
+        "pss_kib": 2626
+      },
+      {
+        "at_mib": 285,
+        "echo_us": 30,
+        "pss_kib": 2626
+      },
+      {
+        "at_mib": 290,
+        "echo_us": 50,
+        "pss_kib": 2626
+      },
+      {
+        "at_mib": 294,
+        "echo_us": 597,
+        "pss_kib": 2624
+      },
+      {
+        "at_mib": 300,
+        "echo_us": 28,
+        "pss_kib": 2623
+      },
+      {
+        "at_mib": 306,
+        "echo_us": 39,
+        "pss_kib": 2623
+      },
+      {
+        "at_mib": 309,
+        "echo_us": 119,
+        "pss_kib": 2621
+      },
+      {
+        "at_mib": 315,
+        "echo_us": 58,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 320,
+        "echo_us": 341,
+        "pss_kib": 2618
+      },
+      {
+        "at_mib": 326,
+        "echo_us": 36,
+        "pss_kib": 2618
+      },
+      {
+        "at_mib": 329,
+        "echo_us": 95,
+        "pss_kib": 2618
+      },
+      {
+        "at_mib": 341,
+        "echo_us": 808,
+        "pss_kib": 2612
+      },
+      {
+        "at_mib": 341,
+        "echo_us": 89,
+        "pss_kib": 2612
+      },
+      {
+        "at_mib": 344,
+        "echo_us": 34,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 349,
+        "echo_us": 31,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 354,
+        "echo_us": 28,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 360,
+        "echo_us": 25,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 370,
+        "echo_us": 30,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 371,
+        "echo_us": 16,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 376,
+        "echo_us": 36,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 379,
+        "echo_us": 28,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 384,
+        "echo_us": 25,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 392,
+        "echo_us": 25,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 397,
+        "echo_us": 23,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 399,
+        "echo_us": 34,
+        "pss_kib": 2613
+      },
+      {
+        "at_mib": 404,
+        "echo_us": 627,
+        "pss_kib": 2627
+      },
+      {
+        "at_mib": 409,
+        "echo_us": 38,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 414,
+        "echo_us": 35,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 419,
+        "echo_us": 32,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 424,
+        "echo_us": 43,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 429,
+        "echo_us": 31,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 434,
+        "echo_us": 30,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 439,
+        "echo_us": 55,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 444,
+        "echo_us": 31,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 449,
+        "echo_us": 29,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 454,
+        "echo_us": 31,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 459,
+        "echo_us": 36,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 464,
+        "echo_us": 30,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 469,
+        "echo_us": 72,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 474,
+        "echo_us": 30,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 479,
+        "echo_us": 31,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 484,
+        "echo_us": 33,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 489,
+        "echo_us": 32,
+        "pss_kib": 2619
+      },
+      {
+        "at_mib": 494,
+        "echo_us": 28,
+        "pss_kib": 2619
+      }
+    ],
+    "command_us": 1397833,
+    "status": "answered",
+    "metrics": {
+      "response_clock": "cli_stdout",
+      "first_byte_us": 1025244,
+      "command_exit": 0,
+      "bytes_out": 381,
+      "bytes_err": 524288000,
+      "truncated": true,
+      "stdout_lost": null,
+      "diagnostics": {
+        "head_end": 4096,
+        "tail_start": 524255232,
+        "focus": [
+          262139904,
+          262156288
+        ],
+        "category": null,
+        "lost": [
+          [
+            4096,
+            262139904
+          ],
+          [
+            262156288,
+            524255232
+          ]
+        ],
+        "invalid_utf8_at": null,
+        "withheld": true
+      }
+    },
+    "memory": {
+      "host_start": {
+        "available_kib": 17343944,
+        "cgroup_v2": {
+          "current_bytes": 1494085632,
+          "limit_bytes": 17179869184
+        }
+      },
+      "host_finish": {
+        "available_kib": 17330596,
+        "cgroup_v2": {
+          "current_bytes": 1493929984,
+          "limit_bytes": 17179869184
+        }
+      },
+      "workload_cgroup_peak_kib": null,
+      "aggregate_enforced": false,
+      "controller_pss_peak_sample_kib": null,
+      "qemu_peak_rss_kib": null,
+      "guest_worker_peak_rss_kib": null,
+      "controller_vmhwm_estimate_kib": 17152
+    },
+    "elapsed_us": 1395704
+  },
+  "required": {
+    "command_us": 1732677,
+    "status": "unresolved",
+    "metrics": {
+      "response_clock": "cli_stdout",
+      "first_byte_us": 59323,
+      "command_exit": 0,
+      "bytes_out": 524288381,
+      "bytes_err": 524288000,
+      "truncated": true,
+      "stdout_lost": [
+        98387,
+        524288381
+      ],
+      "diagnostics": {
+        "head_end": 4096,
+        "tail_start": 524255232,
+        "focus": [
+          262139904,
+          262156288
+        ],
+        "category": null,
+        "lost": [
+          [
+            4096,
+            262139904
+          ],
+          [
+            262156288,
+            524255232
+          ]
+        ],
+        "invalid_utf8_at": null,
+        "withheld": true
+      }
+    },
+    "memory": {
+      "controller_vmhwm_estimate_kib": 17152,
+      "controller_pss_peak_sample_kib": null,
+      "workload_cgroup_peak_kib": null,
+      "aggregate_enforced": false
+    },
+    "elapsed_us": 1721682
+  }
+}

@@ -1,4 +1,44 @@
-# Rust and CleverLang, first measured overlap
+# Bolt will use Rust
+
+The CleverLang experiment ended on 26 December 2026. Bolt now has one supported source tree and one build, in Rust. The experimental checkout, compiler and binaries were removed. Only the historical comparison data and analysis remain. The older build and account commands below describe the archived experiments. Their drivers were last present in Rust commit `a84bfc0`, and the separate experimental sources are no longer available in this workspace.
+
+## What changed the decision
+
+The development target is time to a correct, reviewable patch under the requested budget. For a short repair the CleverLang controller took about 2 ms less. Rust took about 2 ms less on the 61-file repair and used less peak memory there. Rust also finished the larger reads, searches, checks, reviews and exports sooner. A live model request or a second repair attempt can cost more than these local differences. A small, synthetic lead cannot establish a live advantage. Continuing with Rust also retains the existing platform work, integration suite and release pipeline.
+
+Both optimized binaries passed the same [245 CLI tests](workflows-af156bd.json). Further testing with repeated lines exposed a Rust undo defect outside those 245 cases. The raw release results below describe the binaries **before** that correction. The CleverLang arm passed its [42 source controls](controls-af156bd.json) and the [bounded stream trial](streams-af156bd.json). Its 18-hour terminal run was cancelled at retirement. There is no completed soak comparison.
+
+## Final paired measurements
+
+Linux x86-64, Intel Xeon Platinum 8573C, four CPU quota, kernel 6.18.64. Each row is 100 warm, alternating pairs after a warm-up, with a new process per command. The columns show p50 / p95 wall time in milliseconds and the median per-child peak RSS in KiB, from `wait4`. This does not measure total system memory. Rust release `7742182` and CleverLang release `af156bd` used private RAM-backed synthetic files. The two-edit repair uses a scripted client that first tries a wrong value. The 61-file case adds 60 selected TypeScript files. The independent check consumes a diff. Review and export reopen the one-file result. These are separate workloads. Do not add their medians. The figures exclude inference, network, project VM execution and human review.
+
+| Workload | Rust ms | CleverLang ms | Rust KiB | CleverLang KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Two edits, one file | 11.361 / 17.952 | 9.396 / 15.603 | 5994 | 6364 |
+| One file, extra read | 11.843 / 21.400 | 9.432 / 12.777 | 6056 | 6364 |
+| Two edits, 61 files | 22.178 / 30.908 | 24.476 / 32.922 | 6276 | 7060 |
+| 61 files, extra read | 23.196 / 32.117 | 25.146 / 38.504 | 6248 | 7072 |
+| External patch check | 8.196 / 13.643 | 8.704 / 13.893 | 5996 | 6108 |
+| Review | 5.902 / 9.579 | 8.237 / 11.485 | 5856 | 5272 |
+| Export | 6.247 / 9.226 | 8.718 / 16.086 | 5728 | 5256 |
+| Version | 3.807 / 7.446 | 5.478 / 10.460 | 3324 | 2820 |
+| File glob, 64 of 1,024 files | 6.507 / 11.910 | 10.813 / 18.056 | 4972 | 4740 |
+| Eight literals, 1,024 files | 19.937 / 37.004 | 29.725 / 44.268 | 4970 | 4740 |
+| Eight ranges, 1 MiB | 8.318 / 13.684 | 12.391 / 21.393 | 4980 | 4648 |
+| Eight ranges, 8 MiB | 30.417 / 45.347 | 46.006 / 69.791 | 5032 | 4648 |
+
+The Rust binary was 7,281,944 bytes. The smaller 3,826,208-byte comparison binary required the platform crypto library. The sizes do not include shared libraries. The last clean release build log for this port was interrupted after producing its binary and has no complete edit sequence. The [Rust build study](../build/README.md) covers the feedback loop separately.
+
+To audit the results without either executable, run these commands from the repository root.
+
+```sh
+python3 -EsB scripts/check_port_workflows.py --audit evidence/development/ports/workflows-af156bd.json
+python3 -EsB scripts/bench_port_session.py --audit evidence/development/ports/session-af156bd.jsonl
+python3 -EsB scripts/bench_ports.py --audit evidence/development/ports/source-af156bd.jsonl
+```
+
+## Earlier experiments
+
 
 This first CleverLang build contains local commands. It has less linked functionality than the Rust CLI. Treat its memory and file size as observations about this revision. Use a later matched build to make a replacement decision.
 
