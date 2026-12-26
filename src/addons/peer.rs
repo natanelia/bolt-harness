@@ -196,12 +196,17 @@ impl Profile {
         Ok(())
     }
 
-    pub fn catalog(&self) -> Value {
+    pub fn catalog(&self, code_mode: bool) -> Value {
         let alias = &self.selection.name;
-        json!({"op":"run","name":"mcp","alias":alias,"description":self.selection.description,
-            "input":json!({"name":alias}).to_string(),
-            "available":self.handle.as_ref().is_some_and(Handle::available),
-            "scope":"One advisory call with the developer's fixed arguments. No other fields. In Code Mode use await tools.mcp({name:alias})."})
+        let available = self.handle.as_ref().is_some_and(Handle::available);
+        let example = json!({"name":alias}).to_string();
+        let mut view = json!({"op":"run","name":"mcp","alias":alias,"description":self.selection.description,
+            "input":example, "available":available,
+            "scope":"One advisory call with the developer's fixed arguments. No other fields."});
+        if available && code_mode {
+            view["code"] = json!(format!("return await tools.mcp({example});"));
+        }
+        view
     }
 
     pub fn prepare(&self, args: &Value) -> Result<Call<'_>> {

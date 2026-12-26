@@ -110,6 +110,15 @@ def decide(request, enabled, turn, source):
             and json.loads(catalog["mcp"]["input"]) == {"name": "handbook"}
             and "arguments" not in catalog["mcp"] and tool["program"] not in json.dumps(catalog),
             "Incorrect catalog or one-use MCP availability")
+    # These are model-facing examples. Never teach a missing binding or a second use.
+    extension = catalog["extension"]
+    require(catalog["builtins"]["workspace"] == "return await tools.workspace({});"
+            and catalog["builtins"]["checks"] == "return await tools.checks({});"
+            and json.loads(extension["input"]) == {"name": "source.definition", "input": {}}
+            and extension["code"] == f'return await tools.extension({extension["input"]});'
+            and catalog["mcp"].get("code") == (
+                'return await tools.mcp({"name":"handbook"});' if turn == 0 else None),
+            "Incorrect Code Mode examples or stale MCP advice")
     if turn == 0:
         require(not context["recent"] and RULE not in request["prompt"], "Unexpected prior advice")
         return RUN
