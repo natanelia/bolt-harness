@@ -1,5 +1,6 @@
 """Offline first-screen controls. No CLI executable, external account or PTY is needed."""
 from collections import Counter
+from contextlib import redirect_stdout
 import hashlib
 import io
 import json
@@ -9,6 +10,7 @@ import struct
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import bench_first_screen as screen
 from bench_first_screen import cli
@@ -117,7 +119,14 @@ class Isolation(unittest.TestCase):
         self.assertEqual((len(prior), set(prior.values())), (20, {2}))
 
 
-def fixture():
+def memory(status="sampled"):
+    if status == "sampled":
+        return dict(status=status, processes=2, elapsed_ns=500, rss_kib=4896, pss_kib=2500, swap_pss_kib=0)
+    return dict(status=status, processes=None if status == "scope" else 2,
+                elapsed_ns=0 if status == "scope" else 20, rss_kib=None, pss_kib=None, swap_pss_kib=None)
+
+
+def fixture(pss=False, cycles=1):
     digest = "0"*64
     item = dict(bytes=1, sha256=digest)
     binaries = {arm: item.copy() for arm in cli.ARMS}
@@ -125,15 +134,18 @@ def fixture():
     drivers = dict.fromkeys(("script", "helper", "bwrap", "reader", "launcher"), digest)
     drivers.update(libraries=dict.fromkeys(cli.LIBRARIES, digest),
                    runtime=dict.fromkeys(screen.runtime_files(Path(".")), item))
-    head = dict(schema=screen.SCHEMA, scope=screen.SCOPE, cycles=1, warmups=1, seed=cli.SEED,
+    head = dict(schema=screen.SCHEMA, scope=screen.SCOPE, cycles=cycles, warmups=1, seed=cli.SEED,
                 markers=screen.MARKERS, host=dict(machine="x86_64", os="Linux"),
                 environment={arm: screen.terminal_env(arm, "/run/user/42") for arm in cli.ARMS},
                 versions=dict(bolt="bh 1.2.3", codex="codex-cli 1.2.3", agy="1.2.3",
                               claude="1.2.3 (Claude Code)", pi="1.2.3"),
                 start=dict(time_ns=1), binaries=binaries, drivers=drivers)
+    if pss:
+        head.update(schema=screen.PSS_SCHEMA, scope=screen.PSS_SCOPE)
+        drivers.update(screen.pss_sources())
     rows = [head]
     samples = screen.groups()
-    for cycle, sequence in screen.order(1):
+    for cycle, sequence in screen.order(cycles):
         for position, arm in enumerate(sequence):
             blocked = arm == "claude"
             final = 10 if cycle else 60
@@ -141,11 +153,18 @@ def fixture():
                        kind=screen.MARKERS[arm]["kind"], replies=0, bytes=123, prefix_sha256=digest,
                        diagnostic_ns=final if blocked else None, screen_ns=None if blocked else final,
                        stop_ns=90, wait4_maxrss_kib=20)
+            if pss:
+                row["pss"] = memory("sampled" if cycle else "changed")
             rows.append(row)
             if cycle:
                 samples[arm].append(row)
-    rows.append(dict(end=dict(time_ns=2), summary=screen.summary(samples)))
+    rows.append(dict(end=dict(time_ns=2), summary=(screen.pss_summary if pss else screen.summary)(samples)))
     return rows
+
+
+def write(path, rows):
+    body = b"".join(map(cli.encode, rows[:-1]))
+    path.write_bytes(body + cli.encode(dict(rows[-1], records_sha256=hashlib.sha256(body).hexdigest())))
 
 
 class Replay(unittest.TestCase):
@@ -154,8 +173,7 @@ class Replay(unittest.TestCase):
             path = Path(tmp)/"sample.jsonl"
 
             def check(rows):
-                body = b"".join(map(cli.encode, rows[:-1]))
-                path.write_bytes(body + cli.encode(dict(rows[-1], records_sha256=hashlib.sha256(body).hexdigest())))
+                write(path, rows)
                 return screen.audit(path)[1]
 
             result = check(fixture())
@@ -175,6 +193,88 @@ class Replay(unittest.TestCase):
                     rows[1]["stop_ns"] = 1
                 with self.subTest(change=change), self.assertRaises(ValueError):
                     check(rows)
+
+
+class Memory(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "pss.jsonl"
+
+    def test_separate_modes_and_source_pins(self):
+        write(self.path, fixture())
+        with self.assertRaises(ValueError):
+            screen.audit_pss(self.path)
+        write(self.path, fixture(pss=True))
+        with self.assertRaises(ValueError):
+            screen.audit(self.path)
+        head, stats = screen.audit_pss(self.path)
+        self.assertEqual(head["schema"], screen.PSS_SCHEMA)
+        self.assertEqual(stats["claude"]["kind"], "network-blocked")
+        for row in stats.values():
+            self.assertTrue(row["complete"])
+            self.assertEqual(row["missing"], 0)
+            self.assertEqual(row["pss_kib"], dict(n=1, p50=2500, p95=2500))
+            self.assertEqual(row["swap_pss_kib"]["p95"], 0)
+        for key in screen.pss_sources():
+            rows = fixture(pss=True)
+            rows[0]["drivers"][key] = "0"*64
+            write(self.path, rows)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                screen.audit_pss(self.path)
+
+        rows = fixture()
+        rows[1]["pss"] = memory()
+        write(self.path, rows)
+        with self.assertRaises(ValueError):
+            screen.audit(self.path)
+
+    def test_partial_and_unreadable_counts(self):
+        rows = fixture(pss=True, cycles=4)
+        samples = screen.groups()
+        for row in rows[1:-1]:
+            arm, cycle = row["arm"], row["cycle"]
+            if cycle:
+                if arm == "bolt":
+                    row["pss"] = memory(screen.PSS_STATUSES[cycle-1])
+                if arm == "claude":
+                    row["pss"] = memory("unavailable")
+                samples[arm].append(row)
+        rows[-1]["summary"] = screen.pss_summary(samples)
+        write(self.path, rows)
+        _, result = screen.audit_pss(self.path)
+        self.assertFalse(result["bolt"]["complete"])
+        self.assertEqual(result["bolt"]["counts"], dict.fromkeys(screen.PSS_STATUSES, 1))
+        self.assertEqual(result["bolt"]["missing"], 3)
+        self.assertEqual(result["bolt"]["pss_kib"], dict(n=1, p50=2500, p95=2500))
+        self.assertEqual(result["bolt"]["elapsed_ns"]["n"], 4)
+        self.assertIsNone(result["claude"]["pss_kib"])
+        self.assertEqual(result["claude"]["sampled"], 0)
+        with patch("sys.argv", ["driver", "--audit", str(self.path), "--pss"]), redirect_stdout(io.StringIO()) as log:
+            with self.assertRaises(SystemExit) as status:
+                screen.main()
+            self.assertEqual(status.exception.code, 5)
+            self.assertIn("0/4 sampled   PSS unavailable", log.getvalue())
+        rows[-1]["summary"]["bolt"]["complete"] = True
+        write(self.path, rows)
+        with self.assertRaises(ValueError):
+            screen.audit_pss(self.path)
+
+    def test_reject_missing_and_contradictory_memory_fields_even_on_warmup(self):
+        for invalid in (None, memory() | dict(swap_pss_kib=False), memory() | dict(pss_kib=0),
+                        memory() | dict(rss_kib=200), memory() | dict(processes=0),
+                        memory() | dict(processes=129), memory() | dict(elapsed_ns=-1),
+                        memory() | dict(status="unavailable"), memory() | dict(extra="field"),
+                        memory("scope") | dict(processes=1), memory("changed") | dict(rss_kib=0),
+                        memory("unavailable") | dict(status="unknown")):
+            rows = fixture(pss=True)
+            if invalid is None:
+                del rows[1]["pss"]
+            else:
+                rows[1]["pss"] = invalid
+            write(self.path, rows)
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                screen.audit_pss(self.path)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,9 @@ has its own metric. No interactive measurement is inferred.
 
 Only fixed CSI device, keyboard, cursor and mode replies are allowed. OSC
 palette queries receive no reply, so a tool's own fallback wait is included.
+
+Use --pss for a separate Linux memory run. The reader samples the CLI and
+helpers after recognizing each screen. Missing samples remain in the record.
 """
 import argparse
 import codecs
@@ -32,6 +35,7 @@ from compare import distribution, environment, require
 
 WIDTH, HEIGHT = 120, 40
 SOURCE = Path(__file__).with_name("measure_screen.cpp")
+PSS_HEADER = SOURCE.with_name("screen_pss.h")
 REPLIES = {"c": b"A\0\0", "0c": b"A\0\0", ">c": b"B\0\0", ">0c": b"B\0\0", "?u": b"K\0\0",
            "?1007$p": b"D\0\0", "?2026$p": b"S\0\0", "?2027$p": b"U\0\0"}
 
@@ -358,14 +362,28 @@ METRICS = ("first_byte_ns", "intro_ns", "screen_ns", "diagnostic_ns", "wait4_max
 SCOPE = ("Linux x86-64, blank profile, isolated network, 120x40 xterm-256color. "
          "Fork to PTY read containing first recognized UI. No sign-in or prompt. "
          "Child wait4 peak RSS through forced stop. No PSS or total workload measurement.")
+PSS_SCHEMA = "bolt.first-screen-pss/1"
+PSS_SCOPE = ("Linux x86-64, blank profile, isolated network, 120x40 xterm-256color. "
+             "CLI and helper PSS sampled after recognition and before shutdown. "
+             "Sequential reads with matching process sets. No peak or lifetime coverage. "
+             "Percentiles use sampled rows only. Summed RSS can count shared pages repeatedly.")
+PSS_STATUSES = ("sampled", "unavailable", "changed", "scope")
+PSS_KIB = ("rss_kib", "pss_kib", "swap_pss_kib")
 
 
-def identities(paths, node, launcher):
+def pss_sources():
+    return dict(script=cli.digest(Path(__file__)), helper=cli.digest(Path(cli.__file__)),
+                reader=cli.digest(SOURCE), pss_header=cli.digest(PSS_HEADER))
+
+
+def identities(paths, node, launcher, pss=False):
     tools, drivers = cli.identities(paths, node, launcher)
     tools["codex"]["package"] = {name: cli.pinned(part) for name, part in codex_files(paths["codex"]).items()}
     drivers["runtime"] = {name: cli.pinned(path) for name, path in runtime_files(launcher.parent).items()}
     del drivers["wait4"]
     drivers.update(helper=drivers["script"], script=cli.digest(Path(__file__)), reader=cli.digest(SOURCE))
+    if pss:
+        drivers["pss_header"] = cli.digest(PSS_HEADER)
     return tools, drivers
 
 
@@ -378,8 +396,49 @@ def summary(samples):
             for arm, rows in samples.items()}
 
 
-def benchmark(paths, node, cycles, launcher, stream):
-    tools, drivers = identities(paths, node, launcher)
+def validate_pss(row, pss):
+    require(("pss" in row) == pss, "Memory receipt does not match measurement mode")
+    if not pss:
+        return
+    data = row["pss"]
+    # After sending the stop request the controller allows four seconds
+    # for the reader to finish sampling and reap the direct child.
+    require(isinstance(data, dict) and set(data) == {"status", "processes", "elapsed_ns", *PSS_KIB}
+            and data["status"] in PSS_STATUSES
+            and type(data["elapsed_ns"]) is int and 0 <= data["elapsed_ns"] <= 4_000_000_000,
+            "Malformed memory receipt")
+    n = data["processes"]
+    # The private reader inventories at most 128 processes. It withholds
+    # all counters if it cannot establish the fresh PID namespace first.
+    require((n is None or (type(n) is int and 0 <= n <= 128))
+            and (data["status"] != "scope" or (n is None and data["elapsed_ns"] == 0))
+            and (data["status"] != "changed" or n is not None),
+            "Invalid process inventory")
+    if data["status"] == "sampled":
+        # screen_pss.h rejects per-process values above 2**45 KiB and zero PSS.
+        require(n and all(type(data[k]) is int and 0 <= data[k] <= n * (1 << 45) for k in PSS_KIB)
+                and n <= data["pss_kib"] <= data["rss_kib"],
+                "Incomplete memory sample")
+    else:
+        require(all(data[k] is None for k in PSS_KIB), "Unavailable memory must be null")
+
+
+def pss_summary(samples):
+    """Summarize measured rounds only. Preserve every missing observation in coverage."""
+    result = {}
+    for arm, rows in samples.items():
+        attempts = [row["pss"] for row in rows]
+        counts = {s: sum(r["status"] == s for r in attempts) for s in PSS_STATUSES}
+        valid = [r for r in attempts if r["status"] == "sampled"]
+        result[arm] = dict(kind=MARKERS[arm]["kind"], counts=counts, sampled=len(valid),
+                           missing=len(rows)-len(valid), complete=bool(valid) and len(valid) == len(rows),
+                           elapsed_ns=distribution(r["elapsed_ns"] for r in attempts),
+                           **{k: distribution(r[k] for r in valid) for k in ("processes", *PSS_KIB)})
+    return result
+
+
+def benchmark(paths, node, cycles, launcher, stream, pss=False):
+    tools, drivers = identities(paths, node, launcher, pss)
     versions = {}
     for arm, path in paths.items():
         cli.subreaper()
@@ -396,13 +455,15 @@ def benchmark(paths, node, cycles, launcher, stream):
         stream.flush()
         series.update(raw)
 
-    save(dict(schema=SCHEMA, scope=SCOPE, markers=MARKERS, binaries=tools, drivers=drivers,
+    save(dict(schema=PSS_SCHEMA if pss else SCHEMA, scope=PSS_SCOPE if pss else SCOPE,
+              markers=MARKERS, binaries=tools, drivers=drivers,
               versions=versions, host=cli.host(), start=environment(), cycles=cycles, warmups=1,
               seed=cli.SEED, environment={arm: terminal_env(arm) for arm in cli.ARMS}))
     records = groups()
     for cycle, sequence in order(cycles):
         for position, arm in enumerate(sequence):
             sample = observe(arm, paths[arm], node, launcher)
+            validate_pss(sample, pss)
             save(dict(cycle=cycle, position=position, arm=arm, **sample))
             if cycle:
                 records[arm].append(sample)
@@ -411,8 +472,8 @@ def benchmark(paths, node, cycles, launcher, stream):
         elif cycle % 10 == 0:
             print(f"Completed {cycle}/{cycles} rounds", flush=True)
     end = environment()
-    require(identities(paths, node, launcher) == (tools, drivers), "Changed binaries or drivers")
-    save(dict(end=end, summary=summary(records), records_sha256=series.hexdigest()))
+    require(identities(paths, node, launcher, pss) == (tools, drivers), "Changed binaries or drivers")
+    save(dict(end=end, summary=pss_summary(records) if pss else summary(records), records_sha256=series.hexdigest()))
 
 
 def validate_inputs(head):
@@ -447,13 +508,22 @@ def validate_inputs(head):
 
 def audit(path):
     """Rebuild order and summaries. Digests identify raw prefixes but cannot prove what was painted."""
+    return checked_audit(path, False)
+
+
+def audit_pss(path):
+    """Return the memory capture header and measured coverage and distributions for each CLI."""
+    return checked_audit(path, True)
+
+
+def checked_audit(path, pss):
     try:
-        return _audit(path)
+        return _audit(path, pss)
     except (KeyError, TypeError, AttributeError, OverflowError, RecursionError) as exc:
         raise ValueError("Malformed first-screen evidence") from exc
 
 
-def _audit(path):
+def _audit(path, pss):
     samples = groups()
     series = hashlib.sha256()
     with path.open("rb") as stream:
@@ -468,20 +538,27 @@ def _audit(path):
 
         head = read()
         cycles = head["cycles"]
-        require(head["schema"] == SCHEMA and head["scope"] == SCOPE and head["markers"] == MARKERS
-                and head["warmups"] == 1 and head["seed"] == cli.SEED and cli.valid_cycles(cycles),
+        require(head["schema"] == (PSS_SCHEMA if pss else SCHEMA)
+                and head["scope"] == (PSS_SCOPE if pss else SCOPE) and head["markers"] == MARKERS
+                and type(head["warmups"]) is int and head["warmups"] == 1
+                and head["seed"] == cli.SEED and cli.valid_cycles(cycles),
                 "Invalid screen benchmark configuration")
         validate_inputs(head)
+        require(("pss_header" in head["drivers"]) == pss, "Mismatched reader mode")
+        if pss:
+            require(pss_sources().items() <= head["drivers"].items(), "Changed memory measurement sources")
         for cycle, sequence in order(cycles):
             for position, arm in enumerate(sequence):
                 row = read()
+                validate_pss(row, pss)
                 blocked = MARKERS[arm]["kind"] == "network-blocked"
                 final = row["diagnostic_ns" if blocked else "screen_ns"]
                 require(row["kind"] == MARKERS[arm]["kind"] and type(final) is int
                         and row["screen_ns" if blocked else "diagnostic_ns"] is None, "Invalid outcome type")
                 require((row["cycle"], row["position"], row["arm"]) == (cycle, position, arm)
-                        and all(type(row[k]) is int for k in ("first_byte_ns", "intro_ns", "wait4_maxrss_kib",
-                                                             "stop_ns", "replies", "frames", "bytes"))
+                        and all(type(row[k]) is int for k in ("cycle", "position", "first_byte_ns", "intro_ns",
+                                                             "wait4_maxrss_kib", "stop_ns", "replies",
+                                                             "frames", "bytes"))
                         and 0 < row["first_byte_ns"] <= row["intro_ns"] <= final <= row["stop_ns"] <= 25*10**9
                         and row["wait4_maxrss_kib"] > 0 and 0 <= row["replies"] <= 64
                         and 1 <= row["frames"] <= 1024 and row["frames"] <= row["bytes"] <= cli.LIMIT
@@ -489,8 +566,8 @@ def _audit(path):
                 if cycle:
                     samples[arm].append(row)
         end = read(False)
-        rebuilt = summary(samples)
-        require(end["records_sha256"] == series.hexdigest() and end["summary"] == rebuilt and
+        rebuilt = pss_summary(samples) if pss else summary(samples)
+        require(end["records_sha256"] == series.hexdigest() and cli.encode(end["summary"]) == cli.encode(rebuilt) and
                 end["end"]["time_ns"] > head["start"]["time_ns"] and not stream.read(1),
                 "Changed records, summary or trailer")
         return head, rebuilt
@@ -499,6 +576,8 @@ def _audit(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audit", type=Path, help="Check a saved series without launching a CLI")
+    parser.add_argument("--pss", action="store_true",
+                        help="Measure or audit CLI and helper PSS after screen recognition. Missing coverage exits 5.")
     for arm in cli.ARMS:
         parser.add_argument("--"+arm, type=Path, help="Path to trusted executable or staged Pi entrypoint")
     parser.add_argument("--node", type=Path, help="Node runtime with the staged Pi bundle")
@@ -508,7 +587,7 @@ def main():
     paths = {arm: getattr(args, arm) for arm in cli.ARMS}
     if args.audit:
         if args.out or args.node or args.cycles is not None or any(paths.values()):
-            parser.error("Use --audit FILE alone")
+            parser.error("Use --audit FILE, optionally with --pss")
     else:
         if not (args.out and all(paths.values()) and cli.valid_cycles(args.cycles)):
             parser.error("Supply all five CLI paths, --cycles and --out FILE")
@@ -516,12 +595,27 @@ def main():
         paths = {arm: path.resolve(strict=True) for arm, path in paths.items()}
         with tempfile.TemporaryDirectory(prefix="bolt-screen-") as temp, args.out.open("xb") as stream:
             launcher = Path(temp)/"measure"
-            subprocess.run(["/usr/bin/g++", "-O2", "-std=c++23", SOURCE.resolve(), "-o", launcher, "-lutil"],
+            flags = ["-DBOLT_SCREEN_PSS"] if args.pss else []
+            before = pss_sources() if args.pss else None
+            subprocess.run(["/usr/bin/g++", "-O2", "-std=c++23", *flags, SOURCE.resolve(), "-o", launcher, "-lutil"],
                            cwd=temp, env=cli.HOST_ENV, check=True, timeout=60)
+            if args.pss:
+                require(pss_sources() == before, "Changed sources while building the memory reader")
             profile(launcher.parent)
-            benchmark(paths, args.node, args.cycles, launcher, stream)
-    head, results = audit(args.audit or args.out)
+            benchmark(paths, args.node, args.cycles, launcher, stream, args.pss)
+    head, results = (audit_pss if args.pss else audit)(args.audit or args.out)
     print(head["scope"])
+    if args.pss:
+        for arm, row in results.items():
+            data = row["pss_kib"]
+            measured = (f"PSS p50 / p95 {data['p50']:,} / {data['p95']:,} KiB" if data else "PSS unavailable")
+            print(f"{arm:6} {row['kind']:16} {row['sampled']}/{head['cycles']} sampled   {measured}")
+            if row["missing"]:
+                reasons = [f"{k} {v}" for k, v in row["counts"].items() if v and k != "sampled"]
+                print("       Missing " + ", ".join(reasons))
+        if not all(row["complete"] for row in results.values()):
+            raise SystemExit(5)
+        return
     for arm, row in results.items():
         ns = row["screen_ns"] or row["diagnostic_ns"]
         kind = MARKERS[arm]["kind"] if row["screen_ns"] else "UI unavailable, diagnostic"
