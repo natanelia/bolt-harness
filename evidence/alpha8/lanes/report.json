@@ -1,0 +1,15 @@
+{
+  "binary": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+  "checker": "c4c8101f5ebcf447e1e9b69cf3e5161a5d20c1bd5d29902d360e9b0755074add",
+  "contract": "868fd23889c445ba0183c5eca57e7c1cea3399a3106b67dd3bbbd6f971d1035c",
+  "schema": "bolt.lanes/1",
+  "script": "0a036c3f0d9bb586804cd5bf3cb3984c95416feca1e79a44b0b2cd621d1e7d43",
+  "source": "93da17f5c28c2471c2f9e1e9ed7292820da45426df702d218538cea7589be2f9",
+  "tasks": {
+    "clear": "41558d31327dd156f072a461060865db",
+    "correct": "0463392a72a29c24f0e5ce9f5582ee77",
+    "mutate": "f6ac42d66fe3865a03f3dc4d1f23f709",
+    "scripted": "d19aa662dd4f6ec10858c0a412f03159",
+    "stale": "08cb7b7e0363adab5c8f740c7319ddcd"
+  }
+}
