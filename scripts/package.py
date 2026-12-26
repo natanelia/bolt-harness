@@ -365,6 +365,11 @@ def checked_builds(capture, source, version, checkpoint):
     require(header["schema"] == "bolt.build/1" and header["revision"] == revision and
             header.get("checkpoint", False) is checkpoint, "Wrong build ID or profile")
     require(len(logs) == len(TARGETS), "Incomplete platform capture")
+    if any("llvm_ir" in row for row in logs):
+        # The CLI carries every release manifest used during independent
+        # readback. Check them before spending time compressing the archives.
+        from package_ir import check_records
+        check_records(source, evidence, header, logs)
     binaries = {}
     for row in logs:
         label = row["label"]

@@ -61,6 +61,19 @@ def local_indexes(modules, with_core):
     return tables
 
 
+def check_records(source, evidence, header, rows):
+    """Require the exact per-target records needed to read back a paired CLI and IR release."""
+    require([row["label"] for row in rows] == list(TARGETS)
+            and all("llvm_ir" in row for row in rows),
+            "Expected the combined six-target capture from package_ir.py")
+    directory = evidence.removesuffix("platforms/") + "ir/"
+    for row in rows:
+        path = directory + row["label"] + ".json"
+        require(path in source, "Missing committed LLVM manifest " + path)
+        modules = check_manifest(header, row, source[path])
+        local_indexes(modules, CORE_MANIFEST in source)
+
+
 def gather(captures):
     header, builds, inputs = None, {}, None
     for root in captures:
