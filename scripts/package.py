@@ -341,6 +341,7 @@ def check_smoke(source, version, checkpoint, label, binary_sha):
                           "Guarded export and inverse readback passed",
                           "Preselected searches and identical private patch passed",
                           "Filtered name listing and ordered line ranges passed",
+                          "Pinned 1 MiB search and withheld stale preview passed",
                           "Private deletion and independent patch replay passed"])
     else:
         require(binary_sha in lines or "Executable SHA-256  " + binary_sha in lines,

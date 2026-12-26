@@ -101,6 +101,7 @@ class ReleaseRecords(unittest.TestCase):
             "Guarded export and inverse readback passed",
             "Preselected searches and identical private patch passed",
             "Filtered name listing and ordered line ranges passed",
+            "Pinned 1 MiB search and withheld stale preview passed",
             "Private deletion and independent patch replay passed",
             "BOLT-PORTABLE-PASS",
         ]

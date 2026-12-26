@@ -146,6 +146,39 @@ grep -q '"offset":40960' pages.jsonl
 grep -q '"more":false' pages.jsonl
 grep -q '"decisions":2' pages.jsonl
 echo 'Grouped 128 KiB read and two citations passed'
+# Use the same file and length for both observations. Only a line well
+# outside the first page changes. Keep the fixture portable to BusyBox.
+large_file() {
+  printf '%-63s\n' LARGE_PREVIEW
+  tail -n +2 pages/first.ts
+  i=0
+  while [ "$i" -lt 14 ]; do cat pages/first.ts; i=$((i + 1)); done
+  head -n 1023 pages/first.ts
+  printf '%-63s\n' "$1"
+}
+large_file LARGE_EDGE > pages/large.ts
+bh --json read large.ts --base pages --bytes 13 > large.jsonl
+check_result answered large.jsonl
+grep -Fq '"bytes":1048576,' large.jsonl
+grep -Fq '"text":"LARGE_PREVIEW"' large.jsonl
+grep -Fq '"revision_scheme":"bolt.live-file/2"' large.jsonl
+version=$(sed -n 's/.*"revision":"\([a-f0-9]*\)".*/\1/p' large.jsonl)
+test "${#version}" -eq 64
+bh --json search --base pages --read large.ts --expected-revision "$version" LARGE_EDGE > pinned.jsonl
+check_result answered pinned.jsonl
+grep -Fq '"revision":"'"$version"'"' pinned.jsonl
+grep -Fq '"revision_scheme":"bolt.live-file/2"' pinned.jsonl
+grep -Fq '"byte":1048512,' pinned.jsonl
+grep -Fq '"line":16384,' pinned.jsonl
+large_file LARGE_EDIT > pages/large.ts
+if bh --json read large.ts --base pages --bytes 13 --expected-revision "$version" > changed.jsonl; then
+  exit 1
+else
+  test "$?" -eq 5
+fi
+check_result stale changed.jsonl
+if grep -Eq 'LARGE_PREVIEW|LARGE_EDIT|"page":' changed.jsonl; then exit 1; fi
+echo 'Pinned 1 MiB search and withheld stale preview passed'
 bh --state state --json fix 'Correct label' --provider session --base checkout --scope src --contract cases.json < actions > fix.jsonl || { tail -c 650 fix.jsonl; exit 1; }
 check_result verified fix.jsonl
 grep -q '"edits":2' fix.jsonl
