@@ -13,6 +13,7 @@ import package_site as web
 VERSION = "5.0.0-alpha.7"
 PREFIX = f"Bolt-{VERSION}-preview-"
 SAMPLES = "evidence/alpha7/cli/pss.jsonl"
+GUIDE = "docs/BENCH_READ_TASK.md"
 
 
 class SitePackage(unittest.TestCase):
@@ -31,13 +32,23 @@ class SitePackage(unittest.TestCase):
         self.site = {"index.html": "".join(f'<a href="downloads/{n}"></a>' for n in sorted(self.names)).encode(),
                      "measurements.html": b'<a href="downloads/bolt-measurements.zip"></a>'
                                           b'<a href="downloads/SHA256SUMS"></a>',
-                     "assets/script.js": b"live"}
+                     "assets/script.js": b"live", "measurement-data.js": b"data"}
+        self.inputs = [self.root / SAMPLES, self.root / GUIDE]
+        for path, contents in zip(self.inputs, (b"ok", b"guide")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(contents)
+        self.audit = self.enterContext(patch.object(web, "site_evidence", spec=["inputs", "verify_site", "landing"]))
+        self.audit.inputs.return_value = ({"audit": True}, self.inputs)
+        self.audit.verify_site.return_value = web.sha(self.site["measurement-data.js"])
+        self.audit.landing.side_effect = lambda results, home: home
         for name in self.names | {PREFIX + "all.zip", "extra.zip"}:
             (self.dist / name).write_bytes(name.encode())
         with zipfile.ZipFile(self.source, "w") as src:
             for name, body in self.site.items():
                 src.writestr(self.source.stem + "/website/" + name, body)
             src.writestr(self.source.stem + "/" + SAMPLES, b"ok")
+            src.writestr(self.source.stem + "/" + GUIDE, b"guide")
+            src.writestr(self.source.stem + "/docs/EXTRA.md", b"extra")
         self.measure()
         self.manifest = self.dist / web.SUMS
         self.manifest.write_text("".join(f"{web.sha(p.read_bytes())}  {p.name}\n" for p in self.dist.iterdir()))
@@ -48,6 +59,7 @@ class SitePackage(unittest.TestCase):
     def measure(self, name=SAMPLES, body=b"ok"):
         with zipfile.ZipFile(self.data, "w") as raw:
             raw.writestr(name, body)
+            raw.writestr(GUIDE, b"guide")
 
     def archive(self):
         buf = io.BytesIO()
@@ -71,6 +83,7 @@ class SitePackage(unittest.TestCase):
         (preview / ".env").write_bytes(b"untracked")
         prefix = self.build()
         self.assertEqual(prefix, f"Bolt-{VERSION}-website/")
+        self.audit.verify_site.assert_called_once_with({"audit": True})
         self.assertIn("HEAD", self.snapshot.call_args.args[0])
         downloads = {n: (self.dist / n).read_bytes() for n in self.names}
         downloads[web.MEASUREMENTS] = self.data.read_bytes()
@@ -116,6 +129,33 @@ class SitePackage(unittest.TestCase):
         self.site["assets/script.js"] = b"changed"
         self.snapshot.return_value = self.archive()
         with self.assertRaisesRegex(ValueError, "differs from release"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
+    def test_reject_incomplete_or_extra_release_evidence(self):
+        with zipfile.ZipFile(self.data, "w") as raw:
+            raw.writestr(SAMPLES, b"ok")
+        with self.assertRaisesRegex(ValueError, "audited file set"):
+            self.build()
+        self.measure()
+        with zipfile.ZipFile(self.data, "a") as raw:
+            raw.writestr("docs/EXTRA.md", b"extra")
+        with self.assertRaisesRegex(ValueError, "audited file set"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
+    def test_reject_drift_from_audited_files_and_chart(self):
+        self.inputs[0].write_bytes(b"working copy changed")
+        with self.assertRaisesRegex(ValueError, "audited input"):
+            self.build()
+        self.audit.verify_site.return_value = web.sha(b"new chart")
+        with self.assertRaisesRegex(ValueError, "Committed charts"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
+    def test_reject_stale_committed_landing(self):
+        self.audit.landing.side_effect = lambda results, home: home + "changed"
+        with self.assertRaisesRegex(ValueError, "first-prompt"):
             self.build()
         self.assertFalse(self.out.exists())
 

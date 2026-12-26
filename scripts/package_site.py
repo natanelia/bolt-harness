@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 import zipfile
 
+import site_evidence
 from check_package_examples import TARGETS, suffix
 from package import ROOT, package_version, platform_dir, require, sha, stream_digest
 
@@ -68,6 +69,12 @@ def checksums(path):
 
 def verify_inputs(source, measurements, site, evidence):
     """Match measurement data and web assets to the exact released source, without extraction."""
+    results, files = site_evidence.inputs()
+    require(site_evidence.verify_site(results) == sha(site["measurement-data.js"]),
+            "Committed charts differ from the audited measurements")
+    home = site["index.html"].decode()
+    require(site_evidence.landing(results, home) == home, "Stale committed first-prompt metrics")
+    expected = {p.relative_to(ROOT).as_posix(): p for p in files}
     with measurements.open("rb") as raw, zipfile.ZipFile(source) as release, zipfile.ZipFile(raw) as data:
         raw.seek(0)
         digest = stream_digest(raw)
@@ -78,13 +85,15 @@ def verify_inputs(source, measurements, site, evidence):
             with release.open(prefix + "website/" + name) as stream:
                 require(stream_digest(stream) == sha(body), "Committed site differs from release")
         require(any(n.startswith(evidence) for n in data.namelist()), "Missing measurement evidence")
+        require(set(data.namelist()) == expected.keys(), "Measurement ZIP differs from audited file set")
         for info in data.infolist():
             name = info.filename
             require(safe(name) and name.startswith((evidence, "docs/"))
                     and name == info.orig_filename and stat.S_IFMT(info.external_attr >> 16) in (0, stat.S_IFREG),
                     "Unexpected measurement entry")
-            with data.open(info) as measured, release.open(prefix + name) as saved:
-                require(stream_digest(measured) == stream_digest(saved), "Measurement differs from release")
+            with data.open(info) as measured, release.open(prefix + name) as saved, expected[name].open("rb") as audited:
+                require(stream_digest(measured) == stream_digest(saved) == stream_digest(audited),
+                        "Measurement differs from release or audited input")
     return digest
 
 

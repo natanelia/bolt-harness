@@ -270,11 +270,13 @@ In the all-platform archive, executables are under `bin/`. A single-platform pac
 
 | Platform | All-platform archive | Evidence for this alpha |
 | --- | --- | --- |
-| Linux x86-64 | `linux-x86_64/bh` | Native CLI and isolated Python, JavaScript and TypeScript checks |
-| Linux ARM64 | `linux-arm64/bh` | CLI exercised in emulated ARM Linux |
-| macOS 13+ on Apple Silicon or Intel | `macos-universal/bh` | Both slices cross-compiled. Mach-O metadata and ARM code pages inspected. No native Mac run |
-| Windows x64 | `windows-x86_64/bh.exe` | CLI exercised under Wine |
-| Windows ARM64 | `windows-arm64/bh.exe` | CLI exercised under ARM Wine in an emulated Linux guest |
+| Linux x86-64 | `bin/linux-x86_64/bh` | Native CLI and isolated Python, JavaScript and TypeScript checks |
+| Linux ARM64 | `bin/linux-arm64/bh` | CLI exercised in emulated ARM Linux |
+| macOS 13+ on Apple Silicon or Intel | `bin/macos-universal/bh` | Both slices cross-compiled. Mach-O metadata and ARM code pages inspected. No native Mac run |
+| Windows x64 | `bin/windows-x86_64/bh.exe` | CLI exercised under Wine |
+| Windows ARM64 | `bin/windows-arm64/bh.exe` | CLI exercised under ARM Wine in an emulated Linux guest |
+
+If ZIP extraction dropped the executable bit on Linux or macOS, verify the file's SHA-256 against its entry in `BUILD.json` after checking the archive. Then restore permission for your user with `chmod u+x` and the path above, for example `chmod u+x bin/macos-universal/bh`.
 
 [Verify the archive and test it on your OS](docs/NATIVE_VALIDATION.md). Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-FileHash`. On macOS use `shasum -a 256`. These are unsigned developer builds without publisher identity or Apple notarization. Follow your platform's trust settings. [Build and validation](docs/BUILD.md) includes a portable offline self-test.
 
