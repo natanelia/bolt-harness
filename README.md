@@ -274,7 +274,7 @@ In the all-platform archive, executables are under `bin/`. A single-platform pac
 | Windows x64 | `windows-x86_64/bh.exe` | CLI exercised under Wine |
 | Windows ARM64 | `windows-arm64/bh.exe` | CLI exercised under ARM Wine in an emulated Linux guest |
 
-Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-FileHash`. On macOS use `shasum -a 256`. These are unsigned developer builds without publisher identity or Apple notarization. Follow your platform's trust settings. [Build and validation](docs/BUILD.md) includes a portable offline self-test.
+[Verify the archive and test it on your OS](docs/NATIVE_VALIDATION.md). Check SHA-256 against `SHA256SUMS` before using a package. On Windows use `Get-FileHash`. On macOS use `shasum -a 256`. These are unsigned developer builds without publisher identity or Apple notarization. Follow your platform's trust settings. [Build and validation](docs/BUILD.md) includes a portable offline self-test.
 
 **Execution boundary.** Bolt runs as a native Rust process. The guest runs the Python, JavaScript or TypeScript code and tests from the project you selected. Reading source, proposing a patch and checking literal counts need no guest. Only the Linux x86-64 profile can run project code in this alpha. It requires the separate pinned offline guest. WSL, native macOS, Windows and Linux ARM execution profiles are unavailable. On those hosts use inspection, private proposals, review, export and exact text contracts. Unsupported execution is blocked.
 
