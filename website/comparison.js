@@ -40,6 +40,10 @@
       label: "First byte", title: "First terminal byte", divisor: 1e6, unit: "ms",
       note: "The first terminal byte can be a control sequence that appears well before the terminal has any readable text."
     },
+    pss_kib: {
+      label: "PSS", title: "Memory at the first screen", divisor: 1024, unit: "MiB",
+      note: "A separate run samples the CLI and its helpers after the screen or warning appears. Proportional set size (PSS) divides shared pages among processes. We show percentiles only for clients with all 100 samples."
+    },
     wait4_maxrss_kib: {
       label: "Peak RSS", title: "Peak resident memory", divisor: 1024, unit: "MiB",
       note: "Linux reports peak resident memory through the forced stop after the observed screen. It cannot measure simultaneous usage across the process tree."
@@ -54,7 +58,7 @@
     wall_ns: "Timing includes startup, reading, editing and shutdown. The artifact measurement also includes collection after exit and Bolt’s separate export.",
     maxrss_kib: "Linux reports a process peak for the editing command. This excludes Bolt’s separate export and cannot measure simultaneous usage across the process tree."
   };
-  const compact = {"read-task": "Read", "edit-task": "Edit", terminal: "Screen", wall_ns: "Wall", maxrss_kib: "RSS"};
+  const compact = {"read-task": "Read", "edit-task": "Edit", terminal: "Screen", first_byte_ns: "Byte", wait4_maxrss_kib: "RSS", wall_ns: "Wall", maxrss_kib: "RSS"};
   const views = timings.commands;
   const number = new Intl.NumberFormat("en-US", {minimumFractionDigits: 3, maximumFractionDigits: 3});
   const integer = new Intl.NumberFormat("en-US");
@@ -173,7 +177,8 @@
       }
       row.append(name);
       if (!values) {
-        const reason = element("span", tool.reason || "Unavailable", "unavailable");
+        const message = metric === "pss_kib" ? tool.pssReason : tool.reason;
+        const reason = element("span", message || "Unavailable", "unavailable");
         const dash = element("span", "—", "missing");
         dash.setAttribute("aria-hidden", "true");
         row.append(reason, dash, dash.cloneNode(true));

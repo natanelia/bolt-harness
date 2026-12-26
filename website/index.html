@@ -96,15 +96,15 @@
     <section class="performance" id="performance" aria-label="Local startup performance">
       <div class="wrap stats">
         <div class="metric">
-          <span class="value">0.87<span>ms</span></span>
+          <span class="value" data-measure="time">0.69<span>ms</span></span>
           <p>Median time to<br>first prompt</p>
         </div>
         <div class="metric">
-          <span class="value">1.84<span>MiB</span></span>
+          <span class="value" data-measure="pss">0.93<span>MiB</span></span>
           <p>Median memory at<br>first prompt (PSS)</p>
         </div>
         <div class="provenance">
-          <p>100 fresh starts with a warm file cache<br>Linux x86-64 · Build <code>77b59e8</code> · No model</p>
+          <p>100 fresh starts with a warm file cache<br>Linux x86-64 · Build <code data-measure="revision">53bdf00</code> · No model</p>
           <div class="evidence-links">
             <a class="text-link" href="measurements.html#lab">Prompt results <svg class="icon" aria-hidden="true"><use href="#north"/></svg></a>
             <a class="text-link" href="measurements.html#compare">Compare 5 CLIs <svg class="icon" aria-hidden="true"><use href="#north"/></svg></a>
@@ -300,6 +300,7 @@
           </div>
         </details>
       </div>
+      <p class="small-note"><a class="text-link" href="checkout.html">See what four passing tests missed <svg class="icon" aria-hidden="true"><use href="#north"/></svg></a></p>
     </section>
 
     <section id="quickstart" class="quickstart" aria-labelledby="start-heading">

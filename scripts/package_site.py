@@ -25,7 +25,7 @@ class DownloadLinks(HTMLParser):
     def __init__(self, site):
         super().__init__()
         self.files = set()
-        for page in ("index.html", "measurements.html"):
+        for page in sorted(name for name in site if name.endswith(".html")):
             self.feed(site[page].decode())
         self.close()
 
@@ -88,7 +88,8 @@ def verify_inputs(source, measurements, site, evidence):
         require(set(data.namelist()) == expected.keys(), "Measurement ZIP differs from audited file set")
         for info in data.infolist():
             name = info.filename
-            require(safe(name) and name.startswith((evidence, "docs/"))
+            require(safe(name) and (name.startswith((evidence, "docs/")) or name in (
+                        "tests/checkout-review/contract.json", "tests/checkout-review/alternate.patch"))
                     and name == info.orig_filename and stat.S_IFMT(info.external_attr >> 16) in (0, stat.S_IFREG),
                     "Unexpected measurement entry")
             with data.open(info) as measured, release.open(prefix + name) as saved, expected[name].open("rb") as audited:

@@ -78,7 +78,7 @@
     </section>
     <section class="tools-heading" aria-labelledby="tools-title">
       <h2 id="tools-title">Inside Bolt<span>.</span></h2>
-      <p>Inspect each of the 100 runs for the terminal, search and file reader. These experiments used earlier builds and different workloads.</p>
+      <p>Inspect each of the 100 runs for the terminal, search and file reader. The same Bolt release ran each experiment. The terminal test also includes a reference build.</p>
     </section>
     <section class="lab" id="lab" aria-label="Bolt tool benchmarks" hidden>
       <div class="toolbar">
@@ -125,10 +125,10 @@
       <h2>How we measured</h2>
       <div>
         <p>Each condition had one warm-up and 100 measured runs. We varied the order across rounds. After sorting the values from lowest to highest, the median (p50) is the 50th value. The p95 is the 95th.</p>
-        <p>Each CLI starts in a fresh sandbox with an isolated home and no external network. The machine can reuse cached file pages. Timing starts just before launching each process, after sandbox setup. No account or live model participates.</p>
+        <p>In the five-CLI comparison, each process starts in a fresh sandbox with an isolated home and no external network. The machine can reuse cached file pages. Timing starts just before launching each process, after sandbox setup. No account or live model participates.</p>
         <p data-method="read-task" hidden><strong>Read a file.</strong> A local test provider asks for a 65-line Python file. The driver checks its contents, the final answer and the unchanged source. Bolt, Pi and Claude Code use native reads. Codex launches <code>cat</code>. Each CLI uses its own tools, prompts and session settings. Antigravity has no comparable result here.</p>
         <p data-method="edit-task" hidden><strong>Edit a file.</strong> A scripted provider requests one read and one edit to <code>label.py</code>. Bolt checks a private patch against three protected text assertions and returns a receipt after two provider requests. Codex, Pi and Claude Code edit disposable working copies and return a final answer after three requests. We check the exact patch and inverse for Bolt and every output byte for the other CLIs. No inference runs.</p>
-        <p data-method="terminal" hidden><strong>First screen.</strong> A 120 × 40 terminal answers a fixed set of startup queries. We stop at an editor, a sign-in choice or an offline warning. Only editors and sign-in choices count as interactive. We submit no prompt and exclude display rendering.</p>
+        <p data-method="terminal" hidden><strong>First screen.</strong> A 120 × 40 terminal answers a fixed set of startup queries. Palette queries receive no reply, so each tool’s fallback wait counts. We stop at an editor, a sign-in choice or an offline warning. Only editors and sign-in choices count as interactive. We submit no prompt and exclude display rendering. The PSS tab uses a separate set of 100 launches per client. It includes helpers observed in the isolated session. A changing process list or unreadable counter leaves a gap.</p>
         <p><strong>Version and help.</strong> We check each tool’s exit status, output stream and exact output against its own warm-up. The tools print different amounts of text. These command timings cannot predict interactive readiness or coding quality.</p>
         <p>All trials ran on a shared Linux x86-64 machine with an Intel Xeon Platinum 8573C, a four-CPU quota and a 16 GiB memory limit. Host activity can affect results. Other operating systems, processors and real projects can behave differently.</p>
         <p>The separate search and read comparisons use generated code, a warm Codex CLI 0.172.0-alpha.2 app server and a read-only local command with networking disabled. The direct tools run the same command outside Codex. Each path checks its output against the fixture. These timings cannot predict which agent will fix a bug sooner.</p>

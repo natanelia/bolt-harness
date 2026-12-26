@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "website"
 LANES = ROOT / "tests/fixtures/lanes"
-PAGES = ("index.html", "measurements.html")
+PAGES = ("index.html", "measurements.html", "checkout.html")
 VARIANTS = ("clear", "mutate", "correct")
 
 
@@ -96,7 +96,7 @@ def static_checks(require_downloads):
     for variant in VARIANTS:
         patch = (LANES/(variant + ".patch")).read_text(encoding="utf-8")
         require(patch in demo, f"Demo patch diverged from {variant}.patch")
-    print("Checked both pages, local assets, anchors and bundled diffs.")
+    print("Checked three pages, local assets, anchors and bundled diffs.")
     downloads(files, require_downloads)
 
 
@@ -233,8 +233,19 @@ def audited_conditions(views):
         import bench_first_screen
         path = release / "terminal.jsonl"
         header, stats = bench_first_screen.audit(path)
-        metrics = ("screen_ns", "first_byte_ns", "wait4_maxrss_kib")
-        yield "terminal", header["cycles"], metrics, stats, records(path)
+        metrics = ("screen_ns", "first_byte_ns", "wait4_maxrss_kib", "pss_kib")
+        memory = release / "pss.jsonl"
+        head, pss = bench_first_screen.audit_pss(memory)
+        require(head["binaries"] == header["binaries"] and head["cycles"] == header["cycles"],
+                "Mismatched first-screen memory trial")
+        # Use the common counterbalanced order to check the separate memory series.
+        rows = records(path)
+        for row, sample in zip(rows, records(memory), strict=True):
+            require(all(row[k] == sample[k] for k in ("arm", "cycle", "kind")), "Misaligned memory sample")
+            row["pss_kib"] = sample["pss"]["pss_kib"]
+        for arm, series in stats.items():
+            series["pss_kib"] = pss[arm]["pss_kib"] if pss[arm]["complete"] else None
+        yield "terminal", header["cycles"], metrics, stats, rows
 
 
 def check_distribution(page, view, metric, stats, samples):
@@ -320,7 +331,7 @@ def check_comparison(page):
         viewport = page.viewport_size
         # Check both sides of the narrowest phone layout, and the point where
         # the two rows of controls return to a single row on larger screens.
-        widths = (365, 366, 426, 1111, viewport["width"]) if key == "edit-task" else (viewport["width"],)
+        widths = (365, 366, 426, 1111, viewport["width"]) if key in ("edit-task", "terminal") else (viewport["width"],)
         for width in widths:
             if width != page.viewport_size["width"]:
                 page.set_viewport_size({**viewport, "width": width})
@@ -356,7 +367,7 @@ def check_lab(page):
     page.locator(".menu-toggle").click()
     page.locator('#nav a[href="#lab"]').click()
     reader = page.locator("#inspect")
-    for kind, size in (("terminal", "tui"), ("search", "tree"), ("read", None)):
+    for kind, size in (("terminal", "tui"), ("search", "flat"), ("search", "folder"), ("search", "tree"), ("read", None)):
         page.locator(f'button[data-kind="{kind}"]').click()
         if size:
             page.locator("#condition").select_option(size)
@@ -425,6 +436,36 @@ def check_interactions(page):
     require(not page.locator("dialog.picker").is_visible(), "Quickstart left the modal open")
 
 
+def check_checkout(page):
+    import checkout_story as story
+
+    page.goto(ORIGIN + "index.html#tools", timeout=15000)
+    page.locator('a[href="checkout.html"]').click()
+    require(page.locator("#free").is_checked() and
+            page.locator(".alternate .total .free").is_visible() and
+            page.locator(".alternate .total .free").inner_text() == "−4,999",
+            "Wrong initial checkout example")
+    page.locator("#free").press("ArrowRight")
+    require(page.locator("#empty").is_checked() and
+            page.locator(".alternate .total .empty").is_visible() and
+            page.locator(".alternate .total .empty").inner_text() == "−27" and
+            not page.locator(".alternate .total .free").is_visible(),
+            "Could not switch checkout by keyboard")
+    for selector, path in (("alternate", story.pricing.ALTERNATE), ("checkout", story.pricing.DELIVERY)):
+        from html import unescape
+        panel = page.locator(f"#patches .{selector}")
+        panel.locator("summary").click()
+        require(panel.locator("pre code").inner_text() == unescape(story.changes(path)),
+                "Displayed checkout diff changed")
+    page.locator("#cases summary").click()
+    require(page.locator("#cases tbody tr").count() == 18 and
+            page.locator("#cases .miss").all_text_contents() == ["−27", "−4,999"],
+            "Missing or different checkout totals")
+    for width in (320, 390, 768, 1024, 1440):
+        page.set_viewport_size(dict(width=width, height=884))
+        fits(page, f"Checkout comparison at {width}px")
+
+
 def browser_checks(executable):
     try:
         from playwright.sync_api import sync_playwright
@@ -455,6 +496,7 @@ def browser_checks(executable):
         page.goto(ORIGIN + "index.html")
         page.evaluate("document.fonts.ready")
         check_interactions(page)
+        check_checkout(page)
         context.close()
 
         plain = instance.new_context(java_script_enabled=False, service_workers="block")
@@ -469,6 +511,7 @@ def browser_checks(executable):
         page.goto(ORIGIN + "measurements.html", timeout=15000)
         require(page.locator("a.download[download]").is_visible() and not page.locator("#compare").is_visible(),
                 "Missing raw measurements or empty chart visible without scripts")
+        check_checkout(page)
         plain.close()
         instance.close()
     require(not issues, "\n".join(issues))

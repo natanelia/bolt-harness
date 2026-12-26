@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const options = {
     terminal: [["bh", "bh"], ["chat", "bh chat"], ["tui", "bh tui"]],
-    search: [["large", "32 MiB file"], ["medium", "8 MiB file"], ["small", "128 KiB file"], ["tree", "8,192 files · 4 MiB"]],
+    search: [["large", "32 MiB file"], ["medium", "8 MiB file"], ["small", "128 KiB file"], ["flat", "1 file · 4 MiB"], ["folder", "1,024 files · 4 MiB"], ["tree", "8,192 files · 4 MiB"]],
     read: [["excerpts", "32 MiB file"]]
   };
   const tools = {
@@ -66,15 +66,15 @@
       const memory = (rank(data.memory, 50)/1024).toFixed(2);
       $("scope").textContent = memory + " MiB median PSS at the prompt";
       $("title").textContent = "What changed?";
-      $("detail").textContent = "Bolt opened the terminal sooner in "+winCount+" of 100 pairs. Build 77b59e8 opens an empty chat without running the argument parser. The earlier build was b4b56f4. Both honor the same permissions. We timed launch through the last cursor move. The first file preview alone took longer in the new build, even though the combined active time fell. PSS measures the process’s proportional share of resident memory.";
+      $("detail").textContent = "Bolt opened the terminal sooner in "+winCount+" of 100 pairs. We timed launch through the last cursor move. Build "+data.revision+" groups startup code on fewer Linux memory pages. The reference build "+data.earlier+" used "+(rank(data.controlMemory,50)/1024).toFixed(2)+" MiB at the prompt. PSS counts private pages and the process’s share of shared pages.";
     } else {
       $("scope").textContent = "Bolt finished ahead of Codex in "+winCount+" of 100 pairs";
       $("title").textContent = "What ran?";
-      const faster = winner+" had the lowest median. ";
+      const faster = winner+" had the lowest median among the three paths shown. ";
       const workload = kind === "search"
-        ? "Bolt’s /find-all checked four literals together in a warm terminal. Codex ran one ripgrep command with four threads. "+direct.name+" ran it outside Codex. "+(id === "tree" ? "This earlier tree test used Bolt build 8271136. " : "This single-file test used Bolt build b4b56f4. ")
-        : "A fresh Bolt process read eight ranges in one request. We compared that with one sed invocation through Codex and the same command run directly. All three returned the same 2,048 bytes. The Bolt build was b4b56f4. ";
-      $("detail").textContent = faster + workload + "Both Bolt tests screen the source and recheck every selected byte. The direct tools perform less work.";
+        ? "Bolt’s /find-all checked four literals together in a warm terminal. Codex ran one ripgrep command with four threads. "+direct.name+" ran it outside Codex. The download also includes one-thread runs and four separate Bolt queries. "
+        : "A fresh Bolt process read eight ranges in one request. We compared that with one sed invocation through Codex and the same command run directly. All three returned the same 2,048 bytes. ";
+      $("detail").textContent = faster + workload + "Bolt build "+timings.bh.revision+" screens the source and rechecks the selected bytes. The direct tools perform less work.";
     }
   }
 
