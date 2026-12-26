@@ -20,7 +20,7 @@ Each architecture has its own `bh.ll` and dependency modules. The byte counts be
 
 Open `linux-x86_64/bh.ll` in the IR bundle, or decompress the separate `.ll.gz` download. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
 
-Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The older alpha.7 package has one index per platform.
+Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The alpha.7 archive includes both indexes for each platform.
 
 ```sh
 cd linux-x86_64
@@ -91,8 +91,8 @@ With the matching Linux Rust toolchain, run the following on trusted local build
 
 ```sh
 python3 -EsB scripts/verify_release.py \
-  dist/alpha7/Bolt-5.0.0-alpha.7-preview-all.zip \
-  dist/alpha7/ir/Bolt-5.0.0-alpha.7-all-llvm-ir.zip \
+  dist/alpha8/Bolt-5.0.0-alpha.8-preview-all.zip \
+  dist/alpha8/ir/Bolt-5.0.0-alpha.8-all-llvm-ir.zip \
   --out readback.json
 ```
 

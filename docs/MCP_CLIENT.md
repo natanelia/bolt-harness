@@ -9,10 +9,10 @@ Both work without installing Codex. The client preview uses a Unix socket pair o
 
 ## Try the client in one command
 
-From a trusted copy of this repository, point the example at your `bh` binary. It needs Python 3.10 or newer and the included checkout fixture. No sign-in, network connection, project execution or API key is needed.
+Open the extracted Linux or macOS package in your terminal. In a source checkout, replace `./bh` with the path to your trusted binary. It needs Python 3.10 or newer and the included checkout fixture. No sign-in, network connection, project execution or API key is needed.
 
 ```sh
-python3 -IS integrations/addons/handbook.py /absolute/path/to/bh
+python3 -IS integrations/addons/handbook.py ./bh
 ```
 
 A local handbook service knows the voucher policy. A scripted session combines one handbook lookup with two exact source reads in a single [Code Mode](CODE_MODE.md) program. For 500 cents of goods, a 550-cent delivery fee and a 750-cent voucher, the checkout expression gives 300 cents. The policy gives 550. Bolt cites both source spans. The arithmetic is an illustration for review. The example leaves the checkout untouched and removes its temporary state on exit.
@@ -21,10 +21,10 @@ Add `--probe` to list the handbook tool and its schema without calling it. Compa
 
 ## Check both ends with one Bolt installation
 
-The [local transport exercise](../scripts/check_mcp_pair.py) works with an alpha.7 Linux x86-64 binary and Python 3.11+. Run from an updated source checkout. Set `BH` to the absolute path of the trusted executable.
+Run the [local transport exercise](../scripts/check_mcp_pair.py) from the same package with Python 3.11+. It creates its own private Unix socket pair. The [recorded exchange](../evidence/alpha8/offline/pair.json) used Linux x86-64.
 
 ```sh
-python3 -ISB scripts/check_mcp_pair.py "$BH"
+python3 -ISB scripts/check_mcp_pair.py ./bh
 ```
 
 Two Bolt processes get different temporary read-only projects. The client sees the server's four inspection tools. A deliberate inventory mismatch must stop before the server starts a task. A second, approved call opens `fees.py:1` on the service side. The client then cites `invoice.py:1` in its own answer. Each side issued an `s1` handle. The exercise checks that the citation points to the client's bytes and the advisory preview stays out of its journal.

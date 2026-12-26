@@ -4,17 +4,17 @@
 
 ## Try it offline
 
-From an extracted Linux or macOS Bolt alpha.7 package, set `KIT` to the absolute path of the directory containing this guide. If you built Bolt from source, run from the repository root and replace `./bh` with your binary. Keep it outside the selected project. Review [the pack](review.json) and the skill before selecting them.
+Run from the root of an extracted Linux or macOS alpha.8 package. The included kit is ready to use. For a separate copy, set `KIT` to the absolute path of the directory containing this guide. If you built Bolt from source, run from the repository root and replace `./bh` with your binary. Keep it outside the selected project. Review [the pack](review.json) and the skill before selecting them.
 
 ```sh
-KIT=/absolute/path/to/review-tools
+KIT=integrations/addons/review-tools
 ./bh addons --bare --base examples/checkout \
   --extension "$KIT/review.json" --skill "$KIT/review-boundaries/SKILL.md"
 ./bh code --bare --base examples/checkout \
   --read shop/pricing.py --read tests/test_checkout.py \
   --extension "$KIT/review.json" \
-  --input '{"first":"return max(","second":"invoice_total(cart, 3000), 550"}' \
-  --program 'return await tools.extension({name:"review.pair",input:input});'
+  --call review.pair \
+  --input '{"first":"return max(","second":"invoice_total(cart, 3000), 550"}'
 ```
 
 Look for the return expression at `shop/pricing.py:7` and the 550-cent expectation at `tests/test_checkout.py:9`. The commands use no model and run no project code. A line from a test tells you what it expects. You still need a test run to know the outcome.
@@ -35,13 +35,13 @@ With Python 3.11+ and the same paths, run the following from your extracted pack
 python3 -ISB "$KIT/check.py" ./bh "$KIT"
 ```
 
-On Windows, replace the paths in this PowerShell example with the locations you extracted.
+On Windows, use PowerShell in the extracted package root. Adjust `$Kit` for a separate copy.
 
 ```powershell
-$Kit = 'C:\tools\review-tools'
+$Kit = '.\integrations\addons\review-tools'
 py -3 -ISB "$Kit\check.py" .\bh.exe "$Kit"
 ```
 
 The check covers 14 Python, TypeScript and JavaScript input pairs and two attached sessions with scripted actions. It verifies the source bytes, offsets, citations, host changes and detached receipts, including the blocked request when the caller selects only the skill. It preserves an existing managed policy. A policy that disallows local tools can block the exercise.
 
-The kit was tested with the Linux x86-64 binary. Native macOS and Windows runs are still pending.
+The kit was tested with the alpha.8 Linux x86-64 binary. Native macOS and Windows runs are still pending.

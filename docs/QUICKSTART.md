@@ -58,4 +58,14 @@ These optional demos use Python 3.11+ and temporary state.
 | [Bolt serves four read-only tools](MCP_QUICKSTART.md) over standard input and output | `python3 -IS integrations/mcp/checkout.py ./bh` | `py -3 -IS .\integrations\mcp\checkout.py .\bh.exe` |
 | [Bolt queries a local handbook](MCP_CLIENT.md) over a private Unix socket pair | `python3 -IS integrations/addons/handbook.py ./bh` | Client unavailable |
 
-The first demo cites line 7. The second makes one approved call and compares the calculation with the handbook. To see a private repair and independent check, follow the [checkout review](ADDONS.md#check-a-private-fix) on Linux x86-64.
+The first demo cites line 7. The second makes one approved call and compares the calculation with the handbook.
+
+## Try all four together
+
+On Linux or macOS with Python 3.11+ and local Unix sockets, run the bundled agent once with the skill, extension, Code Mode and MCP selected, then once without those grants. Both runs use scripted decisions and temporary storage. The demo sets a temporary managed policy for the checkout fixture.
+
+```sh
+python3 -EsB scripts/check_agent_addons.py ./bh
+```
+
+Look for `selected answered` and `no_grants blocked`. The second result shows that a model request cannot grant access to a tool. [Inspect the two decisions](ADDONS.md#run-the-agent-offline) or [check a private repair](ADDONS.md#check-a-private-fix) with the separate Linux x86-64 guest.

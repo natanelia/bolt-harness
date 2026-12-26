@@ -32,7 +32,7 @@ A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use 
 python3 -EsB scripts/check_agent_addons.py ./bh
 ```
 
-The [recorded repair](evidence/alpha7/offline/README.md) goes further. It reproduces a failing assertion, edits the private copy and independently checks the exported patch.
+The [recorded repair](evidence/alpha8/offline/repair.json) goes further. It reproduces a failing assertion, edits the private copy and independently checks the exported patch.
 
 ## Agent skills
 
@@ -48,7 +48,7 @@ A [Code Mode](docs/CODE_MODE.md) program can follow a search hit to its exact so
   --call source.definition --input '{"query":"def invoice_total"}'
 ```
 
-Use the optional [review kit](integrations/addons/review-tools/README.md) to compare a calculation with its test in one named tool call. It includes a selectable skill and a short offline check for Linux. The kit works with the alpha.7 binary as a separate download.
+Use the optional [review kit](integrations/addons/review-tools/README.md) to compare a calculation with its test in one named tool call. It includes a selectable skill and a short offline check for Linux. The alpha.8 package includes it under `integrations/addons/review-tools/`.
 
 ## MCP client and server
 
@@ -157,7 +157,7 @@ On Linux and macOS, `--provider local --local-profile /private/peer/profile.json
 
 ## Amazon Bedrock preview
 
-The alpha.7 preview includes Bedrock. To build from source, use `cargo build --locked --release`. ChatGPT remains the default. Bedrock works independently of ChatGPT sign-in.
+The alpha.8 preview includes Bedrock. To build from source, use `cargo build --locked --release`. ChatGPT remains the default. Bedrock works independently of ChatGPT sign-in.
 
 Provide a short-lived [Amazon Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) through the process environment variable `AWS_BEARER_TOKEN_BEDROCK`. Use a trusted secret manager and restrict the key to the intended model. Keep it out of command arguments, source files and shell history. Bolt does not read AWS profiles, sign requests with IAM credentials or consult endpoint overrides. It cannot identify the AWS account behind a key.
 

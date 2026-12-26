@@ -70,7 +70,7 @@ cargo build --release --locked --offline
 python3 scripts/check_host.py ./target/release/bh
 ```
 
-The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.7 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [earlier measurements](../evidence/alpha6/RESULTS.md) cover alpha.6. See [LLVM IR](LLVM.md) to emit, index and verify the compiler output.
+The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.8 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [earlier measurements](../evidence/alpha6/RESULTS.md) cover alpha.6. See [LLVM IR](LLVM.md) to emit, index and verify the compiler output.
 
 For a Windows PowerShell session with an installed Rust toolchain and C++ build tools, use the native executable name.
 
@@ -96,7 +96,7 @@ cargo test --locked --offline --features checkpoint
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
 
-To check the [alpha.7 records](../evidence/alpha7/RESULTS.md), use Python 3.11+ on Linux. Run `python3 -EsB scripts/check_alpha7.py` from the root of a complete source or CLI package. In the Linux x86-64 single-platform package, add `--binary ./bh` to verify the executable’s size and SHA-256 without running it. The audit compares the captured builds, platform and guest evidence, terminal receipts, formal results, CLI trials and chart data. A matching aggregate includes deliberately rejected edits and a failed TypeScript run under load. Inspect the fields for the actual outcomes.
+To check the [alpha.7 records](../evidence/alpha7/RESULTS.md), use Python 3.11+ on Linux. Run `python3 -EsB scripts/check_alpha7.py` from the root of a complete source or CLI package. Add `--binary /path/to/alpha7/bh` only when checking the archived alpha.7 Linux x86-64 executable. This verifies its size and SHA-256 without running it. The audit compares the captured builds, platform and guest evidence, terminal receipts, formal results, CLI trials and chart data. A matching aggregate includes deliberately rejected edits and a failed TypeScript run under load. Inspect the fields for the actual outcomes.
 
 To validate the alpha.6 file benchmark and release records, run `python3 scripts/check_alpha6.py`. Run `python3 -m unittest discover -s scripts` for the corresponding negative controls and earlier regression tests. These commands work without a model or a guest.
 

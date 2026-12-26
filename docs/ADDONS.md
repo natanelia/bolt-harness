@@ -4,13 +4,12 @@ Can a voucher pay for shipping? In the [checkout example](../examples/checkout/s
 
 ## Run the agent offline
 
-Run from the root of a trusted single-platform package on Linux or macOS with Python 3.11+. In a [source checkout](BUILD.md), replace the first line with the path to your executable, such as `BH="$(pwd -P)/target/quick/bh"`. This demo uses local Unix sockets, scripted model decisions and temporary copies of the example files. You need no account, model download or guest.
+Run from the root of a trusted single-platform package on Linux or macOS with Python 3.11+. In a [source checkout](BUILD.md), replace `./bh` with your executable path, such as `./target/quick/bh`. This demo uses local Unix sockets, scripted model decisions and temporary copies of the example files. You need no account, model download or guest.
 
 The three demo scripts below set a temporary managed policy for the bundled fixture. Use the manual commands to check which selections your own policy permits.
 
 ```sh
-BH="$(pwd -P)/bh"
-python3 -EsB scripts/check_agent_addons.py "$BH"
+python3 -EsB scripts/check_agent_addons.py ./bh
 ```
 
 Expect `selected answered and independently reviewed`, then `no_grants blocked and independently reviewed`. The [demo](../scripts/check_agent_addons.py) reopens both receipts with `bh review`. The second run confirms that a model request cannot enable an unselected tool. It makes zero MCP calls.
@@ -24,27 +23,27 @@ In the first run the agent gets two decisions. It gathers evidence in the first 
 | [Extension](../examples/addons/source.json) | `source.definition` finds the unique function definition and reads its source span. |
 | [MCP client](MCP_CLIENT.md) | Calls the local handbook once with the [approved shipping question](../integrations/addons/handbook.json). The reply is advice. |
 
-The [saved result](../evidence/alpha7/offline/agent-addons.json) counts five calls including the extension's internal search and read. Code Mode allows eight per program. Its JavaScript subset has no shell, imports or writes.
+The [saved result](../evidence/alpha8/offline/agent-addons.json) counts five calls including the extension's internal search and read. Code Mode allows eight per program. Its JavaScript subset has no shell, imports or writes.
 
 To exercise the full terminal interaction on Linux, the following script opens a temporary terminal, submits the same investigation to the local peer and compares `/review` with a separate `bh review`. It checks each of the two citations and confirms that the journal records one settled handbook lookup.
 
 ```sh
-python3 -EsB scripts/check_chat_agent_addons.py "$BH"
+python3 -EsB scripts/check_chat_agent_addons.py ./bh
 ```
 
 ## Check what the first tests missed
 
-[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. The [saved boundary checks](../evidence/alpha7/pricing/README.md) keep all 18 additional cases and both negative totals. They also show how to rerun the two patches under the same contract.
+[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. The [alpha.7 boundary checks](../evidence/alpha7/pricing/README.md) keep all 18 additional cases and both negative totals. They also show how to rerun the two patches under the same contract.
 
 ## Inspect the same selection yourself
 
 Preview the four choices without contacting a service. Then run just the extension against one approved file. Look for `invoice_total` on line 4 and the span `s1`.
 
 ```sh
-"$BH" addons --base examples/checkout --code-mode \
+./bh addons --base examples/checkout --code-mode \
   --skill integrations/addons/review-pricing/SKILL.md \
   --extension examples/addons/source.json --mcp-server integrations/addons/handbook.json
-"$BH" code --base examples/checkout --read shop/pricing.py \
+./bh code --base examples/checkout --read shop/pricing.py \
   --extension examples/addons/source.json \
   --call source.definition --input '{"query":"def invoice_total"}'
 ```
@@ -52,7 +51,7 @@ Preview the four choices without contacting a service. Then run just the extensi
 Open native chat with the three local choices. Try `/addons`, `/view shop/pricing.py`, `/addons clear` and `/exit`. These commands stay local. Submitting a question can send selected instructions, source and tool results to your provider and consume quota.
 
 ```sh
-"$BH" chat --base examples/checkout --read shop/pricing.py --code-mode \
+./bh chat --base examples/checkout --read shop/pricing.py --code-mode \
   --skill integrations/addons/review-pricing/SKILL.md --extension examples/addons/source.json
 ```
 
@@ -60,7 +59,7 @@ Keep reviewed [skills](SKILLS.md) and [extension packs](EXTENSIONS.md) outside t
 
 ## Compare a line with its test
 
-The optional [review kit](../integrations/addons/review-tools/README.md) works with alpha.7. Supply two literals, such as one expression from the implementation and one from the regression test. The extension returns both exact spans only when each literal has one visible match. Its offline check also tries an ambiguous term, a missing file grant and the skill without the extension.
+The package includes the optional [review kit](../integrations/addons/review-tools/README.md). Supply two literals, such as one expression from the implementation and one from the regression test. The extension returns both exact spans only when each literal has one visible match. Its offline check also tries an ambiguous term, a missing file grant and the skill without the extension.
 
 ## Connect MCP in either direction
 
@@ -75,17 +74,12 @@ py -3 -IS .\integrations\mcp\checkout.py .\bh.exe
 
 ## Check a private fix
 
-This step requires Linux x86-64, rootless Docker and the [matching checkpoint guest](RUNNER.md#install-the-separate-guest). The Linux x86-64 preview archive already includes the matching controller. If you built from source, enable the checkpoint profile before running the repair.
+This step requires Linux x86-64, rootless Docker and the [matching checkpoint guest](RUNNER.md#install-the-separate-guest). The Linux x86-64 preview archive already includes the matching controller. If you built from source, enable the checkpoint profile with `cargo build --locked --offline --profile quick --features checkpoint --bin bh` and use `./target/quick/bh` in the command below.
+
+From the extracted package root, run the repair with the same four selections.
 
 ```sh
-cargo build --locked --offline --profile quick --features checkpoint --bin bh
-BH="$(pwd -P)/target/quick/bh"
+python3 -EsB scripts/check_addon_repair.py ./bh
 ```
 
-With `BH` set to the preview or checkpoint build, run the repair with the same four selections.
-
-```sh
-python3 -EsB scripts/check_addon_repair.py "$BH"
-```
-
-`bh fix` reproduces [the failing assertion](../examples/checkout/tests/test_checkout.py#L9), then changes one private expression so the voucher applies before shipping. All four tests must pass. The demo exports the patch to temporary storage and runs `bh check` without a model. Both [receipts](../evidence/alpha7/offline/repair.json) must agree on the revision, assertion and full test inventory. The original checkout stays untouched.
+`bh fix` reproduces [the failing assertion](../examples/checkout/tests/test_checkout.py#L9), then changes one private expression so the voucher applies before shipping. All four tests must pass. The demo exports the patch to temporary storage and runs `bh check` without a model. Both [receipts](../evidence/alpha8/offline/repair.json) must agree on the revision, assertion and full test inventory. The original checkout stays untouched.
