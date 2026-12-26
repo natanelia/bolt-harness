@@ -39,6 +39,16 @@ Use the [voucher pack](../examples/addons/vouchers.json) to trace two orders wit
 
 Look for match counts `[1, 1, 1, 2]`. The pack uses four searches and three reads to collect the calculation, the delivery threshold and both test cases. Check the source returned in those spans. An unexpected count, path, order or incomplete read leaves the spans empty. The probe only reads files. It cannot establish whether the tests pass.
 
+A tempting fix calls `delivery_fee` with the discounted subtotal. For the smaller cart, that subtotal is zero, so the empty-cart rule erases the delivery charge. For the 5,000-cent cart, it drops to 2,000 and the order loses free delivery. The resulting 2,550 cents would break the second example. Check that the fee still uses the original subtotal.
+
+Try the same review in a scripted session with Python 3.11 or later.
+
+```sh
+python3 -ISB scripts/check_vouchers.py ./bh
+```
+
+In Windows PowerShell use `py -3 -ISB .\scripts\check_vouchers.py .\bh.exe`. The [exercise](../scripts/check_vouchers.py) selects the [pricing skill](../integrations/addons/review-pricing/SKILL.md) and three read-only files in a temporary checkout. Code Mode spends its eighth call invoking the extension. The session cites the three spans and checks the saved answer with `bh review`. No model or project code runs.
+
 ## Use from an agent task
 
 Pass `--extension /path/to/source.json` on `ask`, `fix`, `run` or `chat`. In chat, `/extension PATH` adds a reviewed pack. `/addons` shows the active selection. `/tools` lists the selected packs’ callable names. `/extensions clear` drops packs. `/addons clear` or `/clear` clears all optional selections. Reopening a saved task requires fresh selections.
