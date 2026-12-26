@@ -34,10 +34,10 @@ esac
 After verifying the hash, run the following in the same shell.
 
 ```sh
-tar -xzf "$archive" && cd "${archive%.tar.gz}"
-./bh --bare doctor
-python3 -ISB scripts/check_host.py ./bh --out ../bolt-host.json
-python3 -ISB integrations/mcp/checkout.py ./bh
+tar -xzf "$archive" && cd "${archive%.tar.gz}" &&
+  python3 -ISB scripts/check_host.py ./bh --build BUILD.json --out ../bolt-host.json &&
+  ./bh --bare doctor &&
+  python3 -ISB integrations/mcp/checkout.py ./bh
 ```
 
 ### Windows PowerShell
@@ -52,9 +52,11 @@ Compare the hashes ignoring letter case. After verifying the hash, stay in the s
 
 ```powershell
 Expand-Archive -LiteralPath $archive -DestinationPath . -ErrorAction Stop
-Set-Location -LiteralPath ([IO.Path]::GetFileNameWithoutExtension($archive))
+Set-Location -LiteralPath ([IO.Path]::GetFileNameWithoutExtension($archive)) -ErrorAction Stop
+py -3 -ISB .\scripts\check_host.py .\bh.exe --build .\BUILD.json --out ..\bolt-host.json
+if ($LASTEXITCODE -ne 0) { throw 'Bolt self-test failed' }
 .\bh.exe --bare doctor
-py -3 -ISB .\scripts\check_host.py .\bh.exe --out ..\bolt-host.json
+if ($LASTEXITCODE -ne 0) { throw 'Bolt doctor failed' }
 py -3 -ISB .\integrations\mcp\checkout.py .\bh.exe
 ```
 
@@ -66,4 +68,4 @@ To explore the example files yourself, follow the [offline checkout walkthrough]
 2. The [portable self-test](../scripts/check_host.py) runs 18 checks in temporary storage, including skill selection, Code Mode, an extension, a rejected edit, private repair, independent replay and stale-source refusal. Check for exit zero and a **new** `bolt-host.json` beside the archive. Pick a fresh `--out` path on repeat runs.
 3. The separate [MCP server test](../integrations/mcp/checkout.py) should cite `shop/pricing.py:7` and report four read-only tools. Bolt’s **MCP client** requires a trusted launcher and a Unix socket pair on Linux or macOS. Try the [four-tool walkthrough](ADDONS.md) there.
 
-Compare the report’s `binary_sha256` with the corresponding `executables` entry in the package’s `BUILD.json`. Use the archive label, such as `linux-arm64` or `macos-universal`. Keep the report with the archive digest, actual hardware and OS, and the separate MCP outcome. Provider access, guest isolation and performance need independent tests.
+`--build BUILD.json` checks the executable’s size and SHA-256 before launch. It checks the version, target, guest profile and checker against the manifest and hashes the executable again at the end. Both Mac targets share one universal executable. The manifest comes from the same archive, so the initial archive check still matters. Keep the report with the archive digest, actual hardware and OS, and the separate MCP outcome. Provider access, guest isolation and performance need independent tests.

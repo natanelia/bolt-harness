@@ -81,7 +81,7 @@ cargo build --release --locked --offline
 py -3 scripts/check_host.py .\target\release\bh.exe
 ```
 
-If you downloaded the all-platform archive, select the executable directly, for example `python3 scripts/check_host.py bin/macos-universal/bh` or `py -3 scripts/check_host.py bin\windows-x86_64\bh.exe`. If an archive tool dropped Unix mode bits, inspect the executable's checksum and then use `chmod u+x` on the intended trusted file.
+If you downloaded the all-platform archive, select the executable directly, for example `python3 scripts/check_host.py bin/macos-universal/bh` or `py -3 scripts/check_host.py bin\windows-x86_64\bh.exe`. Add `--build BUILD.json` when using a [verified package](NATIVE_VALIDATION.md). If an archive tool dropped Unix mode bits, inspect the executable's checksum and then use `chmod u+x` on the intended trusted file.
 
 The self-test uses a temporary directory, a synthetic TypeScript file with CRLF line endings, a private child task, and a text contract. It checks refusal of redirected browser and manual login, a grouped search, skill and extension selection, a nested Code Mode lookup, denial without a grant, a one-decision focused repair, an investigation, a negative result, continuation, review, export, independent verification, source preservation, denied traversal and stale input. It requires no provider login, network or Docker. `--out report.json` writes a new report. A successful self-test does not validate the operating system's sandbox, account access, package signing or production workload.
 

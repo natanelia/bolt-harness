@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import tempfile
 
@@ -89,7 +90,75 @@ def check_addons(root, original, run):
             and denied[-1]["receipt"]["references"] == [], "Extension enabled unselected Code Mode")
 
 
-def verify(binary, root):
+TARGETS = {
+    "linux-x86_64": ("linux-x86_64",),
+    "linux-arm64": ("linux-aarch64",),
+    "windows-x86_64": ("windows-x86_64",),
+    "windows-arm64": ("windows-aarch64",),
+    "macos-universal": ("macos-x86_64", "macos-aarch64"),
+}
+
+
+def binary_id(binary):
+    with binary.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def package(binary, path):
+    """Check the selected executable before running it. Trust comes from the archive's provenance."""
+    def unique(items):
+        fields = dict(items)
+        require(len(fields) == len(items), "Duplicate BUILD.json field")
+        return fields
+
+    with path.open("rb") as stream:
+        data = stream.read(65537)
+    require(len(data) <= 65536, "Oversized BUILD.json")
+    build = json.loads(data, object_pairs_hook=unique)
+    require(isinstance(build, dict) and build.get("schema") == "bolt.distribution/1"
+            and type(build.get("checkpoint")) is bool and isinstance(build.get("version"), str)
+            and build["version"] and isinstance(build.get("executables"), dict)
+            and build["executables"].keys() == TARGETS.keys()
+            and isinstance(build.get("checker"), str) and re.fullmatch("[a-f0-9]{64}", build["checker"]),
+            "Expected a Bolt distribution BUILD.json")
+    sha = binary_id(binary)
+    size = binary.stat().st_size
+    labels = [label for label, item in build["executables"].items()
+              if isinstance(item, dict) and type(item.get("bytes")) is int
+              and item["bytes"] == size > 0 and item.get("sha256") == sha]
+    require(len(labels) == 1, "Executable does not match exactly one BUILD.json entry")
+    return build, labels[0], sha
+
+
+def check_profile(doctor, build, label):
+    # Target metadata cannot tell whether the process is running under translation.
+    require(doctor["host"] in TARGETS[label] and doctor["version"] == build["version"],
+            "Doctor target or version differs from BUILD.json")
+    profile = "linux-amd64/qemu-checkpoint/1" if build["checkpoint"] else "linux-amd64/qemu-project/1"
+    require(doctor["guest_profile"] == profile and
+            ("guest_image" not in build or doctor["image"] == build["guest_image"]),
+            "Guest profile differs from BUILD.json")
+
+
+def check_delivery(continued, focused, replayed, checker):
+    fields = ("checker", "base", "contract", "candidate", "patch_digest", "before", "after")
+    for phase, revision in (("before", "base"), ("after", "candidate")):
+        grade = continued[phase]
+        require(isinstance(grade, dict) and grade["revision"] == continued[revision]
+                and grade["baseline"] is (phase == "before") and grade["contract"] == continued["contract"]
+                and grade["passed"] == grade["total"] == 3 and grade["skips"] == 0
+                and grade["failures"] == [] and not grade.get("not_run"),
+                f"Missing required text checks {phase} the edit")
+    require(continued["checker"] == checker
+            and all(continued[k] == focused[k] == replayed[k] for k in fields)
+            and replayed["usage"]["decisions"] == 0, "Private repair and independent replay differ")
+
+
+def verify(binary, root, build_path=None):
+    build = None
+    initial = None
+    if build_path is not None:
+        build, label, initial = package(binary, build_path)
     state = root/"state"
     project = root/"working tree"
     project.mkdir()
@@ -120,6 +189,8 @@ def verify(binary, root):
     doctor = run("doctor", "answered", 0, ["doctor"])["result"]
     require(doctor["inference"] is False and doctor["host_apply"] is False, "Unexpected profile")
     require(doctor["chatgpt_direct"] and not doctor["codex_required"],"Unexpected CLI dependency")
+    if build is not None:
+        check_profile(doctor, build, label)
     # Redirected sign-in must fail before unlocking credentials or opening a browser.
     for kind,flags in (("browser", []), ("manual", ["--no-browser"])):
         denial = run("deny_redirected_"+kind, "blocked", 2, ["login", *flags])
@@ -147,16 +218,15 @@ def verify(binary, root):
             and receipt["usage"]["codex_invocations"] == 0, "Unexpected task lineage")
     focused = run("focused_repair", "verified", 0, [*fix, "--focus", "names.ts", "--max-decisions", "1"],
                   [edit("r0", "s1", "Grey", "Gray")])["receipt"]
-    require(focused["usage"]["checks"] == 2 and focused["usage"]["decisions"] == 1
-            and all(focused[k] == receipt[k] for k in ("base","contract","candidate","patch_digest")),
-            "Focused repair and independently continued result differ")
+    require(focused["usage"]["checks"] == 2 and focused["usage"]["decisions"] == 1,
+            "Unexpected focused repair work")
     run("review", "verified", 0, ["review", fixed["task"]])
     out = root/"export"
     run("export", "answered", 0, ["export", fixed["task"], "--out", out])
     require((out/"COMPLETE").is_file(), "Incomplete export")
     independent = run("independent_check", "verified", 0,
                       ["check", *scope, "--patch", out/"change.patch", "--expected-revision", receipt["candidate"]])
-    require(independent["receipt"]["usage"]["decisions"] == 0, "Unexpected decisions")
+    check_delivery(receipt, focused, independent["receipt"], build["checker"] if build else receipt["checker"])
     run("deny_traversal", "blocked", 2, ["ask", "read", "--file", "../cases.json", "--provider", "session"])
     require(list(project.iterdir()) == [source] and source.read_bytes() == original, "Checkout changed")
     passed.append("checkout_unchanged")
@@ -164,8 +234,10 @@ def verify(binary, root):
     run("stale_review", "stale", 5, ["review", fixed["task"]])
     run("stale_export", "stale", 5, ["export", fixed["task"], "--out", root/"stale"])
     require(not (root/"stale").exists(), "Unexpected stale artifact")
+    final = binary_id(binary)
+    require(build is None or initial == final, "Executable changed during host check")
     return {"schema": "bolt.host-check/1", "host": platform.system(), "machine": platform.machine(),
-            "os_release": platform.release(), "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+            "os_release": platform.release(), "binary_sha256": final,
             "bh_version": doctor["version"], "bh_target": doctor["host"], "passed": passed,
             "scope": "local CLI and text contracts only", "inference": False, "guest": False}
 
@@ -173,12 +245,17 @@ def verify(binary, root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path, help="Path to the trusted bh or bh.exe")
+    parser.add_argument("--build", type=Path,
+                        help="Check the executable and receipts against a trusted package BUILD.json")
     parser.add_argument("--out", type=Path, help="Optional fresh report path")
     args = parser.parse_args()
-    binary = args.binary.resolve(strict=True)
-    require(binary.is_file() and os.access(binary, os.X_OK), "Expected a runnable file")
-    with tempfile.TemporaryDirectory(prefix="bolt-host-") as tmp:
-        report = verify(binary, Path(tmp))
+    try:
+        binary = args.binary.resolve(strict=True)
+        require(binary.is_file() and os.access(binary, os.X_OK), "Expected a runnable file")
+        with tempfile.TemporaryDirectory(prefix="bolt-host-") as tmp:
+            report = verify(binary, Path(tmp), args.build)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
+        parser.error(f"Host check failed. {exc}")
     data = json.dumps(report, indent=2, sort_keys=True)
     print(data)
     if args.out:
