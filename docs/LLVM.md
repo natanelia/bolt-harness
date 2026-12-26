@@ -2,9 +2,23 @@
 
 The IR belongs to the `bh` harness. These builds compile Rust and its dependencies. They do not download a model, send a prompt or execute code from a selected project.
 
+## Alpha.8 module inventory
+
+Each target includes its controller, core crate and dependency modules from the release build. The controller count is for `bh.ll` alone. The Linux x86-64 `bolt-core` module contributes another 156 indexed functions. All byte counts refer to uncompressed modules and individual executable slices. [Coverage by host](../evidence/alpha8/platforms/README.md) distinguishes compilation from native tests.
+
+| Target | Modules | Controller functions | Controller IR bytes | Total IR bytes | Executable bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x86_64 | 98 | 2,841 | 144,493,626 | 214,891,530 | 7,524,384 |
+| linux-arm64 | 97 | 2,835 | 143,296,646 | 212,774,145 | 6,386,784 |
+| macos-arm64 | 95 | 2,784 | 142,173,252 | 209,747,296 | 6,339,120 |
+| macos-x86_64 | 96 | 2,787 | 142,936,511 | 211,538,907 | 7,209,480 |
+| windows-x86_64 | 101 | 2,768 | 138,500,928 | 207,805,319 | 7,187,968 |
+| windows-arm64 | 102 | 2,768 | 137,573,962 | 205,555,953 | 5,939,200 |
+| All targets | 589 | 16,783 | 848,974,925 | 1,262,313,150 | 40,586,936 |
+
 ## Alpha.7 module inventory
 
-Each architecture has its own `bh.ll` and dependency modules. The byte counts below refer to uncompressed files and individual executable slices. The controller column counts definitions in `bh.ll` alone. In this release the Linux x86-64 core module contributes another 156 indexed functions. Cross-compilation and native execution are [tracked separately](../README.md#choose-a-build).
+The [archived build records](../evidence/alpha7/platforms/builds.jsonl) and [module manifests](../evidence/alpha7/ir/) belong to the previous preview.
 
 | Target | Modules | Controller functions | Controller IR bytes | Total IR bytes | Executable bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -20,7 +34,7 @@ Each architecture has its own `bh.ll` and dependency modules. The byte counts be
 
 Open `linux-x86_64/bh.ll` in the IR bundle, or decompress the separate `.ll.gz` download. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
 
-Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The alpha.7 archive includes both indexes for each platform.
+Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. Both the alpha.8 and alpha.7 archives include the two indexes for each platform.
 
 ```sh
 cd linux-x86_64
@@ -41,7 +55,7 @@ done
 
 The other `.ll` files are the modules emitted by Rust's ThinLTO build, including dependencies and parts of the Rust standard library. Each file is an independent module. Concatenation would introduce conflicting LLVM names and metadata. The assembly and native libraries supplied by the platform linker need not have an LLVM representation.
 
-See the [build records](../evidence/alpha7/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha7/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
+See the [build records](../evidence/alpha8/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha8/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
 
 ## Emit only the local target
 
