@@ -222,6 +222,13 @@ def audited_conditions(views):
         metrics = ("evidence_ns", "answer_ns", "wall_ns", "maxrss_kib")
         yield "read-task", header["cycles"], metrics, stats, records(path)
 
+    if "edit-task" in views:
+        import bench_edit_task
+        path = release / "edit-task.jsonl"
+        header, stats = bench_edit_task.audit(path)
+        metrics = ("result_ns", "edit_ack_ns", "artifact_ns", "wall_ns", "maxrss_kib")
+        yield "edit-task", header["cycles"], metrics, stats, records(path)
+
     if "terminal" in views:
         import bench_first_screen
         path = release / "terminal.jsonl"
@@ -252,6 +259,7 @@ def check_distribution(page, view, metric, stats, samples):
             tool: row.dataset.tool,
             name: row.querySelector(".tool").firstChild.textContent,
             kind: visible(".screen-kind"),
+            artifact: visible(".edit-kind"),
             reason: visible(".unavailable"),
             marks: [...row.querySelectorAll(".observation")].map(line => parseFloat(line.getAttribute("x1"))),
             dots: [".median", ".high"].flatMap(key => row.querySelector(key) ?
@@ -269,6 +277,9 @@ def check_distribution(page, view, metric, stats, samples):
         if key == "terminal":
             kinds = {"editor": "Editor", "sign-in": "Sign-in", "network-blocked": "Offline warning"}
             require(row["kind"] == kinds[trials[0]["kind"]], f"Wrong or hidden screen type for {label}")
+        if key == "edit-task":
+            delivery = "" if not trials else ("Private patch" if tool == "bolt" else "Temporary file")
+            require(row["artifact"] == delivery, f"Mislabelled edit destination for {label}")
         observed = stats.get(tool, {}).get(metric)
         if observed is None:
             require(row["reason"] and not (row["marks"] or row["dots"] or row["values"]),
@@ -297,8 +308,25 @@ def check_comparison(page):
         checked.add(key)
         command = page.locator(f'#commands button[value="{key}"]')
         command.click()
-        require(command.get_attribute("aria-pressed") == "true" and command.inner_text() == view["label"]
+        label = command.get_attribute("aria-label") or command.inner_text()
+        require(command.get_attribute("aria-pressed") == "true" and label == view["label"]
                 and view["rounds"] == rounds, f"Incorrect comparison or sample count for {key}")
+        if key == "edit-task":
+            require("No inference" in page.locator("#profile").inner_text()
+                    and page.locator('[data-method="edit-task"]').is_visible(), "Missing edit scope or profile")
+            command.press("ArrowLeft")
+            page.locator('#commands [aria-pressed="true"]').press("ArrowRight")
+            require(command.get_attribute("aria-pressed") == "true", "Keyboard could not reselect Edit a file")
+        viewport = page.viewport_size
+        # Check both sides of the narrowest phone layout, and the point where
+        # the two rows of controls return to a single row on larger screens.
+        widths = (365, 366, 426, 1111, viewport["width"]) if key == "edit-task" else (viewport["width"],)
+        for width in widths:
+            if width != page.viewport_size["width"]:
+                page.set_viewport_size({**viewport, "width": width})
+            require(page.locator(".comparison-controls .segment").evaluate_all(
+                "groups => groups.every(group => group.scrollWidth <= group.clientWidth + 1)"),
+                f"Clipped comparison controls for {key} at {width}px")
         require(page.locator("#metrics button").evaluate_all("buttons => buttons.map(b => b.value)") == list(metrics),
                 f"Unexpected metrics for {key}")
         samples = {tool: [r for r in rows if r["arm"] == tool and r["cycle"]] for tool in stats}
@@ -355,7 +383,7 @@ def check_interactions(page):
     for platform, prefix in (("windows", ".\\bh.exe"), ("unix", "./bh")):
         page.locator(f'.shells input[value="{platform}"] + span').click()
         for key, args in (("doctor", " doctor"), ("read", " read graph.py --base tests/fixtures/lanes --lines 4-7"),
-                          ("start", "")):
+                          ("start", " chat --base tests/fixtures/lanes --read graph.py")):
             require(copied(page, key) == prefix + args, f"Wrong command for {platform} {key}")
     page.evaluate("testClipboard.denied = true")
     page.locator('[data-copy="doctor"]').click()
