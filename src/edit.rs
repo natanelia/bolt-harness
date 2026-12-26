@@ -1,6 +1,7 @@
 //! Exact, private batch edits. The only authority is the immutable CLI selection.
 //! Every handle belongs to this task, tool instance, revision and byte range.
 mod focus;
+mod line;
 #[cfg(test)]
 mod tests;
 use crate::{
@@ -812,6 +813,11 @@ fn render_file(out: &mut String, from: &str, to: &str, old: &str, new: &str) -> 
     use similar::{DiffOp, group_diff_ops, udiff::UnifiedDiffHunk};
     use std::fmt::Write;
 
+    let mut dst = PatchWriter(out);
+    writeln!(dst, "--- {from}\n+++ {to}")?;
+    if let Some(edit) = line::Replacement::find(old, new) {
+        return edit.write(&mut dst);
+    }
     let change = similar::TextDiff::configure()
         .timeout(Duration::from_millis(120))
         .diff_lines(old, new);
@@ -830,8 +836,6 @@ fn render_file(out: &mut String, from: &str, to: &str, old: &str, new: &str) -> 
         before = op.old_range().end;
         after = op.new_range().end;
     }
-    let mut dst = PatchWriter(out);
-    writeln!(dst, "--- {from}\n+++ {to}")?;
     for group in group_diff_ops(ops, 3) {
         write!(dst, "{}", UnifiedDiffHunk::new(group, &change, true))?;
     }

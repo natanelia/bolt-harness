@@ -57,3 +57,33 @@ fn patch_limit_is_global_and_stops_before_an_oversized_append() {
     assert_eq!(output.len(), PATCH_CAP);
     assert!(output.ends_with('π'));
 }
+
+#[test]
+fn single_replacement_preserves_context_across_block_and_utf8_boundaries() {
+    for size in [0, 1, 62, 63, 64, 65, 127, 128, 192, 4096] {
+        let prefix = "x".repeat(size);
+        let old = format!("{prefix}é\r\n");
+        let new = format!("{prefix}è\r\n");
+        let mut patch = String::new();
+        render_file(&mut patch, "a/f", "b/f", &old, &new).unwrap();
+        assert_eq!(
+            patch,
+            format!("--- a/f\n+++ b/f\n@@ -1 +1 @@\n-{old}+{new}")
+        );
+    }
+
+    let prefix = "discard\n1\n2\n3\n";
+    let a = format!("{prefix}old\nA\nB\nC\noutside");
+    let b = format!("{prefix}new\nA\nB\nC\noutside");
+    let mut patch = String::new();
+    render_file(&mut patch, "a/f", "b/f", &a, &b).unwrap();
+    assert_eq!(
+        patch,
+        "--- a/f\n+++ b/f\n@@ -2,7 +2,7 @@\n 1\n 2\n 3\n-old\n+new\n A\n B\n C\n"
+    );
+
+    for (old, new) in [("", "new\n"), ("t\n", "t\nextra"), ("a\nb\n", "new\nb!\n")] {
+        assert!(line::Replacement::find(old, new).is_none());
+        assert!(line::Replacement::find(new, old).is_none());
+    }
+}
