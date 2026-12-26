@@ -300,6 +300,11 @@ impl Screen {
     #[inline]
     fn blocks<const FINAL: bool>(&mut self, bytes: &[u8]) -> Result<Blocks> {
         #[cfg(target_arch = "x86_64")]
+        if bytes.len() >= 512 && std::arch::is_x86_feature_detected!("avx512bw") {
+            // SAFETY: the AVX-512 byte/word extension was confirmed for this process.
+            return unsafe { self.wide64::<FINAL>(bytes) };
+        }
+        #[cfg(target_arch = "x86_64")]
         if bytes.len() >= 96 && std::arch::is_x86_feature_detected!("avx2") {
             // SAFETY: AVX2 support was confirmed for this process.
             return unsafe { self.wide::<FINAL>(bytes) };
@@ -698,6 +703,42 @@ mod tests {
                         original_allowed(&text),
                         "{text:?}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn several_long_words_and_cross_page_prefixes_match_the_scalar_policy() {
+        for lane in 0..64 {
+            let left = ".".repeat(512 + lane);
+            for (prefix, n) in [
+                ("sK-", 19),
+                ("sK-", 20),
+                ("Akia", 21),
+                ("abSk", 65),
+                ("abcJ123456", 43),
+                ("abcJ123456", 44),
+                ("abcdef123456", 132),
+            ] {
+                let word = format!("{prefix}{}", "a".repeat(n - prefix.len()));
+                // Exercise multiple possible starts in a single block. Include
+                // a page containing only part of this word, and a Unicode tail.
+                let text = format!(
+                    "{left}{word}.{}.{}.{}文",
+                    "L".repeat(20),
+                    "a".repeat(22),
+                    ".".repeat(545)
+                );
+                let expected = original_allowed(&text);
+                assert_eq!(safe_text(&text).is_ok(), expected, "lane {lane}, len {n}");
+                for at in [0, 1, 3, 4, n / 2, n - 1, n] {
+                    let mid = left.len() + at;
+                    let mut screen = Screen::default();
+                    let result = screen
+                        .page(&text, mid)
+                        .and_then(|_| screen.page(&text[mid..], text.len() - mid));
+                    assert_eq!(result.is_ok(), expected, "lane {lane}, len {n}, split {at}");
                 }
             }
         }
