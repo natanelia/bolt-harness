@@ -49,7 +49,7 @@ class ReleaseCli(unittest.TestCase):
                 number = f"{values[index] / scale:.2f}"
                 self.assertIn(f'data-prompt="{key}{suffix}">{number} {unit}'.encode(), self.page)
                 if index == 49:
-                    self.assertIn(f'data-measure="{key}">{number}<span>{unit}'.encode(), self.home)
+                    self.assertIn(f'data-measure="{key}">{number}</span> <small>{unit}</small>'.encode(), self.home)
         records = (site.release.LAB / "files/read-peak.jsonl").read_bytes().splitlines()[1:-1]
         rss = sorted(r["maxrss_kib"] for r in map(json.loads, records) if r["trial"] and r["arm"] == "bolt")
         self.assertEqual(len(rss), 100)

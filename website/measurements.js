@@ -2,7 +2,7 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const options = {
-    terminal: [["bh", "bh"], ["chat", "bh chat"], ["tui", "bh tui"]],
+    terminal: [["bh", "Default"], ["chat", "Chat"], ["tui", "Terminal"]],
     search: [["large", "32 MiB file"], ["medium", "8 MiB file"], ["small", "128 KiB file"], ["flat", "1 file · 4 MiB"], ["folder", "1,024 files · 4 MiB"], ["tree", "8,192 files · 4 MiB"]],
     read: [["excerpts", "32 MiB file"]]
   };
@@ -11,7 +11,7 @@
     search: [["group", "Bolt"], ["codex4", "Codex + rg"], ["rg4", "Direct rg"]],
     read: [["bolt", "Bolt"], ["codex", "Codex + sed"], ["sed", "Direct sed"]]
   };
-  const colors = ["#bdff49", "#a69bff", "#78c8ef"];
+  const colors = ["#ffb18d", "#baafff", "#7fd6fc"];
   const tasks = {terminal: "Time to first prompt", search: "Four literal searches", read: "Eight file excerpts"};
   const buttons = [...document.querySelectorAll("[data-kind]")];
   const switches = [...document.querySelectorAll("[data-stat]")];

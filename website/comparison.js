@@ -86,10 +86,16 @@
     }
   }
 
+  function readableLabel(id, label) {
+    if (id === "version") return "Version";
+    if (id === "help") return "Help";
+    return label;
+  }
+
   function controls(group, options, selected, onChange) {
     group.toggleAttribute("data-five", options.length >= 5);
     group.replaceChildren(...options.map(({id, label}) => {
-      const button = element("button", label);
+      const button = element("button", readableLabel(id, label));
       if (options.length >= 5 && compact[id]) {
         button.setAttribute("aria-label", label);
         button.replaceChildren(element("span", label, "full-label"), element("span", compact[id], "short-label"));
@@ -166,7 +172,7 @@
     if (!position) byId("axis-ticks").replaceChildren();
     const study = picker.selectedOptions[0].textContent;
     byId("quantity").replaceChildren(title, element("span", " " + unit),
-      element("span", " for " + view.label + ", " + study, "sr-only"));
+      element("span", " for " + readableLabel(view.id, view.label) + ", " + study, "sr-only"));
     byId("observations").replaceChildren(...view.tools.map((tool, i) => {
       const row = element("li", "", "compare-row");
       row.dataset.tool = tool.id;
