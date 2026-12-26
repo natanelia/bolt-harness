@@ -214,3 +214,22 @@ The rows overlap, so adding them would overstate the work. This nightly includes
 python3 -EsB scripts/bench_compiler.py --audit evidence/development/build/diagnostics.jsonl
 RUSTUP_TOOLCHAIN=nightly-2026-12-25 python3 -EsB scripts/bench_compiler.py --revision 7742182 --edits 5 --workers 4 --out passes.jsonl
 ```
+
+## Did the journal changes change the edit loop?
+
+On 26 December the same controller edit took about 4.3 seconds to build in both revisions. Cargo compiled 104 dependency artifacts in each initial build and zero on every edit. Median timings differed by just 11 ms. This sample is too small to distinguish that from noise.
+
+| Source | Empty target | Unchanged | Five edits, in order (seconds) | Median | Largest sampled target |
+| --- | ---: | ---: | --- | ---: | ---: |
+| [`7a89d47`](replay-before.jsonl) | 56.623 s | 0.147 s | 4.500, 4.181, 4.327, 3.965, 5.388 | 4.327 s | 370.6 MiB |
+| [`9b47a29`](replay-after.jsonl) | 56.986 s | 0.113 s | 4.467, 4.217, 4.456, 3.926, 4.316 | 4.316 s | 367.5 MiB |
+
+This measures a runnable `quick` binary after changing a message in `src/agent.rs`. The driver confirms the actual new message and checker source identity. The [journal changes](../replay/README.md) affect the same binary. Linux x86-64 on a shared Xeon Platinum 8573C, four Cargo jobs, Rust 1.100.1, cached dependencies, private RAM-backed build directories and no incremental override. The earlier revision ran first. Ten terminals in a separate retention test could briefly read files every five minutes. Machine load and storage can move the absolute times substantially between days.
+
+```sh
+d=evidence/development/build
+python3 -EsB scripts/bench_build.py --audit "$d/replay-before.jsonl"
+python3 -EsB scripts/bench_build.py --audit "$d/replay-after.jsonl"
+python3 -EsB scripts/bench_build.py --revision 9b47a29 --action build --controller-edit \
+  --arms quick --edits 5 --jobs 4 --out new-controller.jsonl
+```
