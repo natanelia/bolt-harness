@@ -66,3 +66,9 @@ The matches sequence includes 13 additional terminal operations. It checks that 
 python3 -EsB scripts/check_chat_pick.py "$BH" --witness --group --out explicit.json
 python3 -EsB scripts/check_chat_pick.py "$BH" --witness --group --matches --out matches.json
 ```
+
+## Opening two files without line numbers
+
+The [Linux x86-64 release run](pick-openings.json) at `69b5fbf` exercised 98 terminal operations on 135 generated files. The offline peer received three requests in total. The new `/pick src/opening.ts,src/label.ts` case previewed 100 lines and three lines in the requested order. Line 101 stayed hidden. An edit there with unchanged file length and a restored modification time blocked the next question before a request reached the peer. Both files remained read-only.
+
+The test also checked that a duplicate path, mixed range syntax and an oversized opening leave the selection unchanged. The first development run exposed an obsolete callback signature in the fixture. The next run cleared focus while trying to inspect it. The corrected test uses `/show`, passes the connection check through to the fixture and verifies the recorded prompt count. Reproduce with the `--witness --group --matches` command above.

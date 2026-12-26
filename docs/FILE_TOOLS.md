@@ -64,7 +64,8 @@ Every term must match, all matches must be visible and the result must fit eight
 
 Use `/pick src/cart.ts:47-64` to include surrounding context or choose a subset yourself. For a question spanning a call and its definition, use `/pick src/cart.ts:47-64,src/tax.ts:9-14,src/cart.ts:80` in place of the single-file pick. This shows the three excerpts in the requested order. Both files stay available for later reads. Selecting them sends nothing to a provider.
 
-- Use one plain path to preview its opening lines or give up to eight comma-separated `PATH:LINE` or `PATH:START-END` selections. Each range must fit exactly within 200 lines. Use nonoverlapping ranges and at most 12 KiB total.
+- Use `/pick src/cart.ts,src/tax.ts` to preview the first 100 lines of each file, stopping at the end of shorter files. Select up to eight distinct paths. The openings together must fit within 12 KiB. A single plain path can show a shorter preview if it hits that limit.
+- To select exact lines, give up to eight comma-separated `PATH:LINE` or `PATH:START-END` selections. Give line numbers for every member. Use nonoverlapping ranges, at most 200 lines each and 12 KiB total.
 - Every path must match the same directory and glob selection. Repeating a path adds another view with the same permission and a single whole-file pin.
 - The preview lists the access each file keeps. A successful pick drops the tree and glob grants. The agent can request other lines within the selected files. Configured checks and any other inputs you explicitly add still apply. Use `/show` and `/checks` to review the selection.
 
@@ -143,7 +144,7 @@ bh ask "Can a voucher cover shipping?" --base examples/checkout \
 
 In chat, use `/focus shop/pricing.py:7,shop/shipping.py:4-7` before submitting your request. See the selection with `/show`. Use `/focus` alone to clear it. The MCP `bolt_start` field `focus` takes the same string. The source grants still control what the model can read and change.
 
-- One path without line numbers opens up to 100 lines from the start of the file. A single `PATH:LINE` supplies exactly one line.
+- Use `--focus shop/pricing.py,shop/shipping.py` to open the first 100 lines of both files. Short files end at the last available line. Up to eight distinct files can share the 12 KiB limit. If the group exceeds it, select fewer files or specify exact ranges. A single plain path may show fewer lines at the byte limit. A single `PATH:LINE` supplies exactly one line.
 - For an exact group, separate up to eight `PATH:LINE` or `PATH:START-END` items with commas. Give line numbers for every member. Include the full project-relative path each time. Use positive decimal line numbers without leading zeros. Both endpoints count. Limit each range to 200 lines and the whole group to 12 KiB.
 - The response has the same current span handles as an ordinary inspection. A group keeps input order. A missing line, overlap or oversized group prevents the entire observation. A fresh task validates the requested line bounds before launching its first guest. After a private restore, Bolt reads the restored revision.
 - A selection narrows the opening observation only. The agent can still inspect the rest of its approved scope in later decisions. Use `--follow` separately to reopen actual citations.

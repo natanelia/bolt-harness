@@ -31,7 +31,7 @@ def fixture(directory):
     spec.loader.exec_module(peer)
     previous = peer.decide_fixture
 
-    def inspect(request):
+    def inspect(request, checkpoint=None):
         prompt = request["prompt"]
         context = json.loads(prompt.strip().splitlines()[-1])
         files = [f["path"] for f in context["files"]]
@@ -63,7 +63,7 @@ def fixture(directory):
             print(json.dumps(dict(mode=context["mode"], files=files, start=focus["start"],
                                   end=focus["end"], selected=context["files"][0]["bytes"],
                                   excerpt=len(focus["text"].encode()), bytes=len(prompt.encode()))), file=log)
-        return previous(request)
+        return previous(request, checkpoint)
 
     peer.decide_fixture = inspect
     sys.argv = [str(PEER), str(directory), "--memory-mib", "128", "--fixture"]
@@ -100,6 +100,9 @@ def test(binary, root, witness=False, group=False, matches=False):
         body = ("// "+HIDDEN_LINE+"\nconst fallback = 'Grey';\nexport const title = fallback;\n// "+HIDDEN_LINE+"\n").encode()
         caller.write_bytes(body)
         (folder/"chunk.ts").write_text(("//"+"a"*6200+"\n") * 2)
+        opening = folder/"opening.ts"
+        opening_body = ("// start\n" + "// middle\n" * 98 + "// lastVisible\n// " + PRIVATE + "\n").encode()
+        opening.write_bytes(opening_body)
         batch = root/"group.json"
         cases = [dict(name=tag+str(i),path=p,literal=token,before=n,after=1-n)
                  for i,p in enumerate([CALLER,FILE])
@@ -184,14 +187,35 @@ def test(binary, root, witness=False, group=False, matches=False):
                         ("overlap", FILE+":1-2", "disjoint"),
                         ("oversized", "src/large.ts:1", "Budget exhausted"),
                         ("aggregate", "src/chunk.ts:1,src/chunk.ts:2", "12 KiB total"),
-                        ("empty", "", "Focus needs"),
-                        ("missing_line", TEST, "Focus needs"),
-                        ("too_many", ",".join([TEST+":1"]*8), "Focus needs")]:
+                        ("empty", "", "comma-separated approved paths"),
+                        ("missing_line", TEST, "comma-separated approved paths"),
+                        ("too_many", ",".join([TEST+":1"]*8), "comma-separated approved paths")]:
                     submit("batch_"+scenario, "/pick "+FILE+":2,"+selector, message, forbidden="Grey")
                 submit("nothing_pinned", "/show", "read tree", "*.ts", forbidden="Require ")
                 submit("multi_read", "/pick "+SPEC, "read only", "Opening lines 3", forbidden="private edits allowed")
                 submit("no_multi_promote", "/file "+CALLER, "different grant")
                 submit("multi_reset", "/clear", "selection cleared")
+                submit("open_context", "/context src", "read tree")
+                submit("open_mixed", "/pick "+FILE+",src/opening.ts:1", "comma-separated approved paths",
+                       forbidden="whole file pinned")
+                submit("open_repeated", "/pick "+FILE+","+FILE, "disjoint", forbidden="Grey")
+                submit("open_overflow", "/pick "+FILE+",src/chunk.ts", "12 KiB total", forbidden="Grey")
+                submit("open_failed", "/show", "read tree", forbidden="Require ")
+                spec = "src/opening.ts,"+FILE
+                result = submit("open_pair", "/pick "+spec, "lastVisible", "Opening lines 1–100",
+                                "first comment", "later comment", "Opening lines 1–3", "read only")
+                require(result.count(b"whole file pinned") == 2 and
+                        result.index(b"lastVisible") < result.index(b"first comment") and
+                        b"private edits allowed" not in result, "Opening changed order, grants or file identities")
+                submit("open_show", "/show", "Require", "Focus", spec, forbidden="read tree")
+                # Line 101 is outside the preview. Both whole-file identities still matter.
+                stamp = opening.stat().st_mtime_ns
+                opening.write_bytes(opening_body.replace(PRIVATE.encode(), b"X" * len(PRIVATE)))
+                os.utime(opening, ns=(stamp, stamp))
+                submit("open_stale", "/ask Where is the label?", "Stale evidence")
+                require(len(requests.read_text().splitlines()) == 1, "Unseen change reached the model")
+                opening.write_bytes(opening_body)
+                submit("open_reset", "/clear", "selection cleared")
                 submit("max_context", "/context src", "read tree")
                 eight = ",".join(f"src/padding{i}.ts:2" for i in range(8))
                 result = submit("max_pick", "/pick "+eight, "read only", "filler")
