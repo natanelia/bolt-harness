@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
-COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
+COVERAGE = {"PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
             "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
             "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
@@ -42,6 +42,18 @@ COVERAGE = {"BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "PatchCursor": {
+        "raw_insert": (r'IF local /\ insert THEN p.read', 'IF FALSE THEN p.read', "Reached"),
+        "raw_delete": (r'IF local /\ delete THEN Len(p.out)', 'IF FALSE THEN Len(p.out)', "Reached"),
+        "repair_import": ('local == p.mode = "local"', 'local == TRUE', "Offsets"),
+        "ignore_old": (r'pos == at = p.read /\ dst = Len(p.out)', 'pos == dst = Len(p.out)', "Offsets"),
+        "ignore_new": (r'pos == at = p.read /\ dst = Len(p.out)', 'pos == at = p.read', "Offsets"),
+        "skip_preimage": ('matches == selected = supplied', 'matches == TRUE', "ExactSource"),
+        "drop_bulk": (r'!.out = p.out \o bytes', r'!.out = IF Len(bytes) > 1 THEN p.out ELSE p.out \o bytes', "Reached"),
+        "advance_one": ('!.read = p.read + Len(r.before)', '!.read = p.read + (IF r.before = <<>> THEN 0 ELSE 1)', "Reached"),
+        "lose_tail": (r'!.accepted = whole /\ agreed', '!.accepted = agreed', "Complete"),
+        "trust_bytes": (r'!.accepted = whole /\ agreed', '!.accepted = whole', "Result"),
+    },
     "LocalReset": {
         "ignore_error": ('!.latched = signal # "open"', r'!.latched = signal \in {"disconnect","extra"}', "Latched"),
         "borrow_first": ('!.owner = "none"', '!.owner = "first"', "Single"),
@@ -565,6 +577,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "PatchCursor": {
+        "Repeat": r'p.accepted /\ p.mode = "local" /\ p.sample = 1',
+        "First": r'p.accepted /\ p.mode = "local" /\ p.sample = 2',
+        "TwoHunks": r'p.accepted /\ p.mode = "external" /\ p.sample = 3',
+        "Create": r'p.accepted /\ p.sample = 4',
+        "Remove": r'p.accepted /\ p.sample = 5',
+        "Shifted": r'p.pc = "done" /\ p.mode = "offset" /\ ~p.accepted',
+        "Wrong": r'p.pc = "done" /\ p.mode = "wrong" /\ ~p.accepted',
+        "Prefix": r'p.pc = "done" /\ p.mode = "truncated" /\ p.sample = 5 /\ ~p.accepted',
+    },
     "LocalReset": {
         "Answer": r'p.pc = "next" /\ p.delivered /\ ~p.reset',
         "Error": r'p.pc = "next" /\ p.event = "open" /\ ~p.delivered',

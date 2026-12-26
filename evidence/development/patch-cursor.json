@@ -1,0 +1,178 @@
+{
+  "tla-ts": {
+    "models": {
+      "PatchCursor": {
+        "config": "c6b729c3cc9d4fbf55ab5724bd34d618f60a2d7af2334e908de614733fbaa3b1",
+        "counterexamples": {
+          "advance_one": {
+            "steps": 3,
+            "violated": "Reached"
+          },
+          "drop_bulk": {
+            "steps": 3,
+            "violated": "Reached"
+          },
+          "ignore_new": {
+            "steps": 3,
+            "violated": "Offsets"
+          },
+          "ignore_old": {
+            "steps": 3,
+            "violated": "Offsets"
+          },
+          "lose_tail": {
+            "steps": 2,
+            "violated": "Complete"
+          },
+          "raw_delete": {
+            "steps": 2,
+            "violated": "Reached"
+          },
+          "raw_insert": {
+            "steps": 2,
+            "violated": "Reached"
+          },
+          "repair_import": {
+            "steps": 3,
+            "violated": "Offsets"
+          },
+          "skip_preimage": {
+            "steps": 3,
+            "violated": "ExactSource"
+          },
+          "trust_bytes": {
+            "steps": 3,
+            "violated": "Result"
+          }
+        },
+        "depth": 9,
+        "generated": 141,
+        "model": "efeed3b87cafdf606325fa962b1afd7b3f29614a7785c424a727d391ca089ea5",
+        "states": 111,
+        "witnesses": {
+          "Create": {
+            "steps": 3,
+            "violated": "UnreachableCreate"
+          },
+          "First": {
+            "steps": 5,
+            "violated": "UnreachableFirst"
+          },
+          "Prefix": {
+            "steps": 2,
+            "violated": "UnreachablePrefix"
+          },
+          "Remove": {
+            "steps": 3,
+            "violated": "UnreachableRemove"
+          },
+          "Repeat": {
+            "steps": 6,
+            "violated": "UnreachableRepeat"
+          },
+          "Shifted": {
+            "steps": 2,
+            "violated": "UnreachableShifted"
+          },
+          "TwoHunks": {
+            "steps": 9,
+            "violated": "UnreachableTwoHunks"
+          },
+          "Wrong": {
+            "steps": 3,
+            "violated": "UnreachableWrong"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "PatchCursor": {
+        "config": "c6b729c3cc9d4fbf55ab5724bd34d618f60a2d7af2334e908de614733fbaa3b1",
+        "counterexamples": {
+          "advance_one": {
+            "steps": 3,
+            "violated": "Reached"
+          },
+          "drop_bulk": {
+            "steps": 3,
+            "violated": "Reached"
+          },
+          "ignore_new": {
+            "steps": 3,
+            "violated": "Offsets"
+          },
+          "ignore_old": {
+            "steps": 3,
+            "violated": "Offsets"
+          },
+          "lose_tail": {
+            "steps": 2,
+            "violated": "Complete"
+          },
+          "raw_delete": {
+            "steps": 2,
+            "violated": "Reached"
+          },
+          "raw_insert": {
+            "steps": 2,
+            "violated": "Reached"
+          },
+          "repair_import": {
+            "steps": 3,
+            "violated": "Offsets"
+          },
+          "skip_preimage": {
+            "steps": 3,
+            "violated": "ExactSource"
+          },
+          "trust_bytes": {
+            "steps": 3,
+            "violated": "Result"
+          }
+        },
+        "depth": 9,
+        "generated": 141,
+        "model": "efeed3b87cafdf606325fa962b1afd7b3f29614a7785c424a727d391ca089ea5",
+        "states": 111,
+        "witnesses": {
+          "Create": {
+            "steps": 3,
+            "violated": "UnreachableCreate"
+          },
+          "First": {
+            "steps": 5,
+            "violated": "UnreachableFirst"
+          },
+          "Prefix": {
+            "steps": 2,
+            "violated": "UnreachablePrefix"
+          },
+          "Remove": {
+            "steps": 3,
+            "violated": "UnreachableRemove"
+          },
+          "Repeat": {
+            "steps": 6,
+            "violated": "UnreachableRepeat"
+          },
+          "Shifted": {
+            "steps": 2,
+            "violated": "UnreachableShifted"
+          },
+          "TwoHunks": {
+            "steps": 9,
+            "violated": "UnreachableTwoHunks"
+          },
+          "Wrong": {
+            "steps": 3,
+            "violated": "UnreachableWrong"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
