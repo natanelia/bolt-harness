@@ -82,8 +82,8 @@ class CrossChecks(unittest.TestCase):
                             revision="abcd123"))
         page = site.TARGET.with_name("index.html").read_text(encoding="utf-8")
         html = site.landing(data, page)
-        self.assertIn('data-measure="time">0.99<span>ms</span>', html)
-        self.assertIn('data-measure="pss">0.75<span>MiB</span>', html)
+        self.assertIn('data-measure="time">0.99</span> <small>ms</small>', html)
+        self.assertIn('data-measure="pss">0.75</span> <small>MiB</small>', html)
         self.assertIn('data-measure="revision">abcd123</code>', html)
         self.assertEqual(site.landing(data, html), html)
         for broken in (html + html, html.replace('data-measure="time"', "")):
