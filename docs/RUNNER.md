@@ -14,13 +14,13 @@ Use a trusted Linux x86-64 host with a **local rootless Docker engine** with sec
 
 The controller reads the engine profile through one fixed `GET /v1.47/info` on that same local Unix socket. The daemon must support API v1.47. The peer UID must match the socket owner. Bolt uses no TCP, credentials, URL parameters, redirects, connection pool or alternate endpoint for this probe. It accepts one complete JSON response of at most 64 KiB including headers and framing. An unsupported, ambiguous or incomplete response blocks launch. The temporary buffer is wiped after extracting the profile. All image and container operations continue to use the trusted CLI. In [100 paired readiness commands](../evidence/development/engine/README.md), live median time fell from 195 to 64 ms on one Linux host. Offline readiness was roughly unchanged.
 
-The guest archive is a private Docker image backup. Verify its SHA-256 against the supplied checksums. Load it with the local rootless engine's own socket. If it uses the system path, substitute `/var/run/docker.sock` below.
+The guest archive is a private Docker image backup. Verify its SHA-256 against the supplied checksums. Load it with the local rootless engine's own socket. If it uses the system path, substitute `/var/run/docker.sock` below. Start in the extracted Linux x86-64 package directory with the verified guest archive alongside `bh`.
 
 ```sh
 socket="/run/user/$(id -u)/docker.sock"
 docker --host="unix://$socket" info --format '{{json .SecurityOptions}}'
 docker --host="unix://$socket" image load -i Bolt-5.0.0-alpha.7-preview-linux-guest.tar.gz
-bh doctor --live
+./bh --bare doctor --live
 ```
 
 Choose the image named by `bh doctor --json`. Image IDs are pinned at build time and checked before every task with project execution.
@@ -30,7 +30,7 @@ Choose the image named by `bh doctor --json`. Image IDs are pinned at build time
 | `linux-amd64/qemu-checkpoint/1` · alpha.4 through alpha.7 previews | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
 | `linux-amd64/qemu-project/1` · default Cargo build and earlier release | `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3` |
 
-The preview requires the separate preview guest archive. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `bh doctor --live` checks the engine, image metadata and the reported Codex login locally. It never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
+The preview requires the separate preview guest archive. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `bh doctor --live` checks the engine, image metadata and Bolt’s own ChatGPT registration locally when the relevant permissions allow it. Use `--bare` to skip the account lookup. This check never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
 
 To build your own guest, see [Build and validation](BUILD.md). The [Dockerfile](../guest/Dockerfile) pins the base image and principal packages. A rebuild may have a different ID. The controller and guest must match. The controller never pulls an image at task time.
 
