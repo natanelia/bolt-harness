@@ -15,7 +15,9 @@ APPROVAL = ("accept", "revise", "reject", "unavailable")
 
 def binding(design, assignment, task):
     """Canonical identity of actual settings, including the cache partition."""
-    return digest(["bolt.settings/1", design["control"], design["arms"][assignment["arm"]],
+    prefix = (["bolt.settings/2", plan.comparator(design), assignment["arm"]] if "comparator" in design
+              else ["bolt.settings/1"])
+    return digest([*prefix, design["control"], design["arms"][assignment["arm"]],
                    task, assignment["cache"], assignment["cache_scope"], assignment["repeat"]])
 
 

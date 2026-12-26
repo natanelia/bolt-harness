@@ -7,9 +7,8 @@ from statistics import NormalDist, pstdev
 from . import metrics, plan
 from .records import digest, integer, need
 
-MEASURES = ("quality", *plan.GUARDED)
-COMPARATORS = ("codex", "bolt_minimal")
-DECISIONS = len(MEASURES) * len(COMPARATORS)
+MEASURES = plan.MEASURES
+DECISIONS = len(MEASURES) * (len(plan.ARMS) - 1)
 ALPHA = 0.05 / DECISIONS
 POWER = 0.80
 DRAWS = 14_000
@@ -24,7 +23,7 @@ class Population:
         self.families = sorted({r["family"] for r in rows})
         self.data = {}
         self.latencies = {}
-        for arm in plan.ARMS:
+        for arm in sorted({r["arm"] for r in rows}):
             buckets = defaultdict(list)
             latency = []
             for row in rows:
@@ -131,8 +130,9 @@ def summarize(spec, point, samples, families):
 
 def intervals(design, rows, seed, draws):
     data = Population(rows, design["goal"] == "tenfold" and design["primary"] == "loss_ms")
+    need(set(data.data) == set(plan.arms(design)), "Observed arms differ from registration")
     observed = data.sample(Counter(data.families))
-    specs = [specify(design, arm, key, observed[arm][key]) for arm in COMPARATORS for key in MEASURES]
+    specs = [specify(design, arm, key, observed[arm][key]) for arm, key in plan.comparisons(design)]
     limits = design["absolute_limits"]
     points = [contrast(observed, spec, limits) for spec in specs]
     distributions = [[] for _ in specs]
@@ -181,6 +181,7 @@ def previous(registration, priors, forecast):
          forecast.get("phase") == "development" and forecast.get("method") == METHOD and
          forecast.get("draws") == DRAWS and forecast.get("protocol") == plan.protocol(design)
          == plan.protocol(dev[0]["plan"]), "Incompatible power forecast")
+    plan.check_comparator(forecast, dev[0]["plan"])
     if forecast.get("required_families") is None or forecast["blocks"] != ["development_only"]:
         return None
     checks = forecast["checks"]
@@ -222,6 +223,7 @@ def assess(registration, runs, grades, reviews, priors=(), forecast=None, *, dra
     else:
         blocks.append(design["phase"] + "_only")
     return dict(schema="bolt.analysis/1", method=METHOD, phase=design["phase"], goal=design["goal"],
+                comparator=report["comparator"], comparison=report["comparison"],
                 primary=design["primary"], registration=registration["identity"], inputs=report["inputs"],
                 protocol=plan.protocol(design), families=len(families), effective_families=effective,
                 draws=draws, seed=seed, one_sided_alpha=ALPHA, familywise_alpha=0.05,

@@ -6,16 +6,33 @@ import secrets
 
 from .records import digest, fingerprint, identifier, integer, need, obj
 
-ARMS = ("codex", "bolt_minimal", "bolt")
+EXTERNAL = {"codex": "Codex", "pi": "Pi", "agy": "Antigravity", "claude": "Claude Code"}
+BOLT_ARMS = ("bolt_minimal", "bolt")
+ARMS = ("codex", *BOLT_ARMS)  # Original order for registrations without a comparator.
 CACHES = ("cold", "warm", "no_reuse")
 MIX = {"bug": 8, "feature": 4, "refactor": 4, "investigation": 4, "weak": 4}
 METRICS = ("cost", "tokens", "loss_ms", "review_ms", "peak_kib")
 GUARDED = METRICS + ("p95_ms",)
+MEASURES = ("quality", *GUARDED)
 CATEGORIES = ("python", "javascript", "typescript")
 CONTROL = "model effort provider account_class prices rights runner judge environment"
 PLAN_KEYS = "schema experiment phase primary goal repetitions change control arms tasks absolute_limits"
 TASK_KEYS = "id family lineage language kind tags consent report base contract deadline_ms spend_microusd peak_kib"
 MAX_RUNS = 12_960
+
+
+def comparator(design):
+    name = design.get("comparator", "codex")
+    need(isinstance(name, str) and name in EXTERNAL, "Unknown external comparator")
+    return name
+
+
+def arms(design):
+    return (comparator(design), *BOLT_ARMS)
+
+
+def comparisons(design):
+    return [(control, key) for control in arms(design)[:-1] for key in MEASURES]
 
 
 def task_set(tasks, phase):
@@ -53,7 +70,8 @@ def task_set(tasks, phase):
 
 
 def validate(plan):
-    obj(plan, PLAN_KEYS, "experiment")
+    extra = " comparator" if isinstance(plan, dict) and "comparator" in plan else ""
+    obj(plan, PLAN_KEYS + extra, "experiment")
     need(plan["schema"] == "bolt.experiment/1", "Unsupported experiment")
     identifier(plan["experiment"], "experiment")
     need(plan["phase"] in ("simulation", "development", "confirmation"), "Unknown phase")
@@ -70,52 +88,56 @@ def validate(plan):
             identifier(value, field)
         else:
             fingerprint(value, field)
-    obj(plan["arms"], " ".join(ARMS), "arm")
+    selected = arms(plan)
+    obj(plan["arms"], " ".join(selected), "arm")
     for entry in plan["arms"].values():
         obj(entry, "build config", "arm identity")
         fingerprint(entry["build"], "arm build")
         fingerprint(entry["config"], "arm settings")
-    need(len({digest(a) for a in plan["arms"].values()}) == len(ARMS), "Duplicate arm identity")
+    need(len({digest(a) for a in plan["arms"].values()}) == len(selected), "Duplicate arm identity")
     obj(plan["absolute_limits"], " ".join(GUARDED), "near-zero thresholds")
     for limit in plan["absolute_limits"].values():
         obj(limit, "floor allowance", "metric limit")
         integer(limit["floor"], "near-zero floor")
         integer(limit["allowance"], "absolute allowance")
     task_set(plan["tasks"], plan["phase"])
-    need(len(plan["tasks"]) * plan["repetitions"] * len(CACHES) * len(ARMS) <= MAX_RUNS,
+    need(len(plan["tasks"]) * plan["repetitions"] * len(CACHES) * len(selected) <= MAX_RUNS,
          "Split this study into smaller prespecified cohorts")
 
 
 def separated(plan, prior):
     """Keep confirmation families and issues separate from earlier cohorts."""
     current = task_set(plan["tasks"], plan["phase"])
-    need(plan["phase"] != "confirmation" or any(p["phase"] == "development" for p in prior),
-         "Confirmation needs the earlier registered development sample")
     for p in prior:
         validate(p)
         older = task_set(p["tasks"], p["phase"])
         need(not current[0].intersection(older[0]), "Repository family was exposed in a prior sample")
         need(not current[1].intersection(older[1]), "Issue lineage was exposed in a prior sample")
         need(plan["experiment"] != p["experiment"], "Reuse of an experiment identity")
+    if plan["phase"] == "confirmation":
+        need(any(p["phase"] == "development" and comparator(p) == comparator(plan) for p in prior),
+             "Confirmation needs an earlier development sample with the same comparator")
 
 
 def allocate(plan, seed):
     """Balance all six arm orders within each cache state and repetition."""
     rng = random.Random(int(seed, 16))
     tasks = [t["id"] for t in plan["tasks"]]
-    orders = list(itertools.permutations(ARMS)) * (len(tasks) // 6)
+    orders = list(itertools.permutations(arms(plan))) * (len(tasks) // 6)
+    prefix = (["bolt.assignment/2", plan["experiment"], comparator(plan)] if "comparator" in plan
+              else ["bolt.assignment/1"])
     blocks = []
     for repeat in range(plan["repetitions"]):
         for state in CACHES:
             rng.shuffle(orders)
-            blocks.extend((task, repeat + 1, state, arms) for task, arms in zip(tasks, orders))
+            blocks.extend((task, repeat + 1, state, order) for task, order in zip(tasks, orders))
     rng.shuffle(blocks)
     samples = []
     for task, repeat, state, order in blocks:
         for arm in order:
             # Only the private manifest has the assignment key. Each task,
             # arm, cache condition and repetition gets an isolated cache scope.
-            token = digest(["bolt.assignment/1", seed, task, repeat, state, arm])
+            token = digest([*prefix, seed, task, repeat, state, arm])
             samples.append(dict(id=token[:32], task=task, arm=arm, repeat=repeat,
                                 cache=state, cache_scope=token[32:]))
     need(len({s["id"] for s in samples}) == len(samples) == len({s["cache_scope"] for s in samples}),
@@ -124,9 +146,23 @@ def allocate(plan, seed):
 
 
 def protocol(plan):
-    """Changes to a controlled treatment require a new pilot."""
+    """The exact arm keys bind the comparator, including legacy Codex studies."""
     return digest({key: plan[key] for key in ("primary", "goal", "repetitions", "change",
                                               "arms", "control", "absolute_limits")})
+
+
+def check_comparator(forecast, pilot):
+    # Only a legacy Codex registration can have produced an unlabelled forecast.
+    legacy = "comparator" not in pilot
+    need(forecast.get("comparator", "codex" if legacy else None) == comparator(pilot), "Pilot comparator differs")
+    checks = forecast.get("checks")
+    need(isinstance(checks, list) and all(isinstance(c, dict) for c in checks), "Invalid pilot comparisons")
+    if not checks:
+        need(forecast.get("required_families") is None, "Missing pilot comparisons")
+        return
+    need(forecast.get("comparison", "paired" if legacy else None) == "paired" and
+         [(c.get("control"), c.get("key")) for c in checks] == comparisons(pilot),
+         "Pilot comparisons differ from the registered arms and measures")
 
 
 def register(plan, prior=(), forecast=None):
@@ -142,6 +178,7 @@ def register(plan, prior=(), forecast=None):
                        and p["identity"] == forecast.get("registration")]
         need(len(development) == 1 and forecast.get("protocol") == protocol(plan) == protocol(development[0]["plan"]),
              "The pilot or its controlled comparison changed")
+        check_comparator(forecast, development[0]["plan"])
     seed = secrets.token_hex(32)
     samples = allocate(plan, seed)
     body = dict(schema="bolt.registration/1", plan=plan, seed=seed,

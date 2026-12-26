@@ -1,4 +1,4 @@
-"""Prepare and audit paired Codex and Bolt trials. No provider or project access."""
+"""Prepare and audit paired coding harness trials. No provider or project access."""
 import argparse
 from pathlib import Path
 from . import example, plan, outcomes, metrics, analysis
@@ -9,6 +9,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     tasks = parser.add_subparsers(dest="command", required=True)
     sample = tasks.add_parser("example", help="Write a synthetic 24-task design with no real data or permissions")
+    sample.add_argument("--comparator", choices=plan.EXTERNAL, default="codex",
+                        help="Select one external control. agy is Antigravity and claude is Claude Code.")
     sample.add_argument("--out", type=Path, required=True)
     start = tasks.add_parser("register", help="Freeze task selection and create a private randomized order")
     start.add_argument("design", type=Path)
@@ -33,7 +35,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "example":
-            save(args.out, example.example())
+            save(args.out, example.example(args.comparator))
             print("Simulation only. These records provide no authorization or benchmark result.")
             return
         if args.command in ("blind", "score", "analyze"):
@@ -47,14 +49,16 @@ def main(argv=None):
                                          load(args.reviews, lines=True), [load(path) for path in args.prior],
                                          load(args.forecast) if args.forecast else None)
                 save(args.out, result)
-                print(f"{result['phase']} · {result['families']} families · {result['result']}")
+                print(f"{result['phase']} · {plan.EXTERNAL[result['comparator']]} · {result['families']} families · "
+                      f"{result['comparison']} · {result['result']}")
                 print("Planning estimate for new families", result["required_families"] or "unavailable")
                 if result["blocks"]:
                     print("Open conditions", ", ".join(result["blocks"]))
             else:
                 result = metrics.report(registration, runs, load(args.grades, lines=True), load(args.reviews, lines=True))
                 save(args.out, result)
-                print(f"{result['phase']} · {len(result['rows'])} assignments · {result['comparison']}")
+                print(f"{result['phase']} · {plan.EXTERNAL[result['comparator']]} · "
+                      f"{len(result['rows'])} assignments · {result['comparison']}")
                 print("Observed results only. Safety and independent confirmation are separate requirements.")
             return
         if args.command == "register":
@@ -64,7 +68,8 @@ def main(argv=None):
         else:
             registration = load(args.registration)
         design = plan.check(registration)
-        print(f"{design['phase']} · {len(design['tasks'])} tasks · {len(registration['samples'])} assignments")
+        print(f"{design['phase']} · {plan.EXTERNAL[plan.comparator(design)]} · "
+              f"{len(design['tasks'])} tasks · {len(registration['samples'])} assignments")
         print(f"Private registration {registration['identity']}")
         print("Keep the assignment key private. No work was executed.")
     except (OSError, ValueError, KeyError, TypeError, OverflowError) as e:

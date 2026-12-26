@@ -1,5 +1,6 @@
 """Observed outcomes and totals, without inference about a new population."""
 from collections import Counter, defaultdict
+from . import plan
 from .outcomes import score, total
 from .records import digest, need
 
@@ -51,6 +52,7 @@ def report(registration, runs, grading, reviews):
                 groups[(row["arm"], intent, cache)].append(row)
     phase = registration["plan"]["phase"]
     return dict(schema="bolt.scored/1", phase=phase, registration=registration["identity"],
+                comparator=plan.comparator(registration["plan"]),
                 comparison="paired" if all(row["matched"] for row in rows) else "whole_product_only",
                 inputs=digest([runs, grading, reviews]), rows=rows,
                 groups=[dict(arm=arm, intent=intent, cache=cache, **aggregate(group))
