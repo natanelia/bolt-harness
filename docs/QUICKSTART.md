@@ -10,7 +10,9 @@ From the root of a [verified single-platform package](../README.md#choose-a-buil
 ./bh addons --base examples/checkout --skill integrations/addons/review-pricing/SKILL.md --extension examples/addons/source.json --code-mode
 ```
 
-The [skill](SKILLS.md) `review-pricing` gives advice. The [extension](EXTENSIONS.md) lists `source.definition`. The preview reads the skill and the pack without opening the checkout source. Use `--read` to select one file.
+The [skill](SKILLS.md) `review-pricing` gives advice. The [extension](EXTENSIONS.md) lists `source.definition`. Add `--json` to see the expected input in `result.tools`. The preview reads the skill and pack without opening checkout source or enabling them for later commands.
+
+Keep `--base examples/checkout` so the skill and pack stay outside the project. On `bh code`, `--read shop/pricing.py` selects one file inside that project.
 
 **Linux and macOS**
 
@@ -28,11 +30,17 @@ Look for `invoice_total` on line **4**. Change the query to `merchandise` to get
 
 ## Read the calculation
 
-[Code Mode](CODE_MODE.md) accepts a small JavaScript subset. This program asks for one exact line.
+Use [Code Mode](CODE_MODE.md) to compare the rule with the calculation in one command. The extension finds the rule. The next call reads line 7 from the file it found. In PowerShell replace `./bh` with `.\bh.exe` and keep the double quotes around the program.
 
 ```sh
-./bh code --base examples/checkout --read shop/pricing.py --program "return await tools.read({path:'shop/pricing.py',start:7,end:7});"
+./bh code --base examples/checkout --read shop/pricing.py --extension examples/addons/source.json --program "
+  const rule = await tools.extension({name:'source.definition',input:{query:'Vouchers are for'}});
+  const total = await tools.read({path:rule.path,start:7,end:7});
+  return {rule:rule,total:total};
+"
 ```
+
+Look for two read-only spans. The rule on line **5** limits vouchers to merchandise. The total on line **7** includes delivery.
 
 ```python
 return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)

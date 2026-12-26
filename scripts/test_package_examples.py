@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import shlex
 from pathlib import Path
 import tarfile
 import tempfile
@@ -39,6 +40,12 @@ class PackageExamples(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return package.make_archive(self.folder, TITLE + "-" + target, files, 1700000000,
                                         examples.suffix(target) == ".zip")
+
+    def test_tour_shows_the_checked_program(self):
+        page = Path(__file__).resolve().parents[1] / "docs/QUICKSTART.md"
+        blocks = page.read_text(encoding="utf-8").split("```sh\n")[1:]
+        commands = [shlex.split(block.partition("```")[0]) for block in blocks]
+        self.assertIn(["./bh", *examples.RULE_AND_TOTAL], commands)
 
     def test_source_archive_never_runs_code(self):
         path = self.archive(source())

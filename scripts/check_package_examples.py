@@ -44,6 +44,12 @@ CHECKOUT = {f"{BASE}/{f}" for f in (SOURCE, "shop/shipping.py", "acceptance.json
 EXAMPLES = CHECKOUT | {PACK, SKILL, SERVER, HANDBOOK, PROFILE, REFERENCE}
 REQUIRED = GUIDES | EXAMPLES | {"BUILD.json", "compare.sh", "docs/RUNNER.md", "docs/CHATGPT.md"}
 MIB = 1 << 20
+# Keep the command fixed here. A packaged guide is never executable input.
+RULE_AND_TOTAL = ("code", "--base", BASE, "--read", SOURCE, "--extension", PACK, "--program", """
+  const rule = await tools.extension({name:'source.definition',input:{query:'Vouchers are for'}});
+  const total = await tools.read({path:rule.path,start:7,end:7});
+  return {rule:rule,total:total};
+""")
 
 
 def suffix(target):
@@ -199,7 +205,8 @@ def smoke(files, version):
         def demo(script, *args):
             return run(sys.executable, "-ISB", root / script, bh, *args)
 
-        preview = terminal(run(bh, "skills", "--json", "--base", BASE, "--skill", SKILL,
+        preview_command = "addons" if has_profiles else "skills"
+        preview = terminal(run(bh, preview_command, "--json", "--base", BASE, "--skill", SKILL,
                                "--extension", PACK, "--code-mode"))
         plan = preview["addons"]
         require([s["name"] for s in plan["skills"]] == ["review-pricing"] and plan["code_mode"] is True
@@ -234,6 +241,17 @@ def smoke(files, version):
                                 "--program", "return await tools.read({path:'shop/pricing.py',start:7,end:7});"))
             require(line["value"]["text"] == files[f"{BASE}/{SOURCE}"].decode().splitlines(True)[6]
                     and line["value"]["editable"] is False, "Wrong shipping line in the quickstart")
+            require(preview["tools"][0]["description"] == json.loads(files[PACK])["tools"][0]["description"],
+                    "Missing extension input description")
+            pair = terminal(run(bh, *RULE_AND_TOTAL, "--json"))
+            rule, total = pair["value"]["rule"], pair["value"]["total"]
+            require(pair["advisory"] is True and pair["revision"] == direct["revision"]
+                    and pair["calls"] == 4 and rule["span"] and total["span"] and rule["span"] != total["span"]
+                    and rule["path"] == total["path"] == SOURCE
+                    and rule["editable"] is False and total["editable"] is False
+                    and rule["start"] == rule["end"] == 5 and total["start"] == total["end"] == 7
+                    and rule["text"] == files[f"{BASE}/{SOURCE}"].decode().splitlines(True)[4]
+                    and total["text"] == line["value"]["text"], "Wrong voucher rule or calculation")
             created = terminal(run(bh, "session", "new", "--json", "--base", BASE, "--state", "demo-state"))
             listed = terminal(run(bh, "sessions", "--json", "--base", BASE, "--state", "demo-state"))
             require(listed["sessions"] == [dict(session=created["session"], turns=0, latest=None, recorded=None)]
