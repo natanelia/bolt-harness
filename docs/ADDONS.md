@@ -24,6 +24,12 @@ In the first run the agent gets two decisions. It gathers evidence in the first 
 
 The [saved result](../evidence/alpha7/offline/agent-addons.json) counts five calls including the extension's internal search and read. Code Mode allows eight per program. Its JavaScript subset has no shell, imports or writes.
 
+To exercise the full terminal interaction on Linux, the following script opens a temporary terminal, submits the same investigation to the local peer and compares `/review` with a separate `bh review`. It checks each of the two citations and confirms that the journal records one settled handbook lookup.
+
+```sh
+python3 -EsB scripts/check_chat_agent_addons.py "$BH"
+```
+
 ## Inspect the same selection yourself
 
 Preview the four choices without contacting a service. Then run just the extension against one approved file. Look for `invoice_total` on line 4 and the span `s1`.
