@@ -37,11 +37,33 @@ COVERAGE = {"LargeFile": (109, 61, 5), "OrderedPages": (47, 32, 12), "EnginePin"
             "RetryOrder": (187, 103, 5),
             "SearchPick": (197, 105, 4),
             "PickGroup": (327, 179, 5),
-            "SelectFile": (247, 133, 5), "WitnessChoice": (124, 68, 6)}
+            "SelectFile": (247, 133, 5), "WitnessChoice": (124, 68, 6),
+            "AddonAuthority": (411, 208, 8)}
 
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "AddonAuthority": {
+        "implicit": ('open == selection = "explicit"', 'open == selection # "invalid"', "Selected"),
+        "write": (r'builtin == op \in {"read","checks"}', 'builtin == op # "delegate"', "LocalOnly"),
+        "delegate": (r'builtin == op \in {"read","checks"}', 'builtin == op # "write"', "LocalOnly"),
+        "outside": (r'builtin /\ gate = "current"', r'builtin /\ gate \in {"current","outside"}', "ReadScope"),
+        "stale_read": (r'builtin /\ gate = "current"', r'builtin /\ gate \in {"current","changed"}', "ReadScope"),
+        "revoked_read": (r'builtin /\ gate = "current"', r'builtin /\ gate \in {"current","revoked"}', "ReadScope"),
+        "overrun": (r'builtin /\ gate = "current"', r'builtin /\ gate \in {"current","exhausted"}', "ReadScope"),
+        "other_grant": ('grant == approval = "exact"', 'grant == approval # "missing"', "Bound"),
+        "restore_grant": (r'!.grant = a.grant /\ ~crash', '!.grant = a.grant', "Recovered"),
+        "unsynced": (r'send == a.intent /\ a.grant', 'send == a.grant', "Durable"),
+        "changed_args": (r'a.grant /\ gate = "current"', r'a.grant /\ gate \in {"current","otherArgs"}', "Reauthorized"),
+        "revoked_send": (r'a.grant /\ gate = "current"', r'a.grant /\ gate \in {"current","revoked"}', "Reauthorized"),
+        "keep_grant": ('!.grant = FALSE', '!.grant = a.grant', "Once"),
+        "forget_loss": ('!.pending = reply # "ack"', '!.pending = reply = "crash"', "Uncertain"),
+        "repeat_unknown": (r'retry == ~a.pending /\ a.grant', 'retry == a.pending', "Once"),
+        "release_unknown": (r'release == review = "current" /\ ~a.pending', 'release == review = "current"', "Held"),
+        "unscreened": ('release == review = "current"', 'release == review # "changed"', "Screened"),
+        "fabricate_result": ('IF allowed THEN "finish"', 'IF TRUE THEN "finish"', "Origin"),
+        "trust_advice": (r'!.verified = release /\ grade', r'!.verified = release /\ (grade \/ claim)', "Independent"),
+    },
     "LargeFile": {
         "release_sensitive": ('accept == result = "safe"', 'accept == result # "unavailable"', "Screened"),
         "release_lost": ('accept == result = "safe"', 'accept == result # "sensitive"', "Screened"),
@@ -648,6 +670,17 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "AddonAuthority": {
+        "Skill": r'a.shown /\ a.kind = "skill" /\ a.claim /\ ~a.verified',
+        "Program": r'a.shown /\ a.kind = "code" /\ a.operation = "read" /\ a.verified /\ ~a.claim',
+        "PriorChecks": r'a.shown /\ a.kind = "extension" /\ a.operation = "checks" /\ ~a.verified',
+        "DeniedDelegate": r'a.operation = "delegate" /\ a.pc = "done" /\ ~a.ran /\ a.sends = 0',
+        "LateChange": r'a.ran /\ a.review = "changed" /\ ~a.shown',
+        "StorageFailure": r'a.pc = "done" /\ a.approval = "exact" /\ ~a.intent /\ a.sends = 0',
+        "Restart": r'a.pc = "done" /\ a.restart /\ a.pending /\ a.sends = 0',
+        "Confirmed": r'a.reply = "ack" /\ a.verified /\ a.sends = 1',
+        "Lost": r'a.reply = "lost" /\ a.pending /\ a.grade /\ ~a.verified /\ a.sends = 1',
+    },
     "LargeFile": {
         "New": r'f.shown /\ f.origin = "cli" /\ f.pin = "new" /\ ~f.legacy',
         "Unpinned": r'f.shown /\ f.pin = "none" /\ f.format = "new"',
