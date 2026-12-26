@@ -61,7 +61,7 @@ Enter each line separately at Bolt’s prompt. All these commands stay local. `/
 /skill integrations/addons/review-pricing/SKILL.md
 /extension examples/addons/source.json
 /code-mode on
-/addons
+/tools
 /view shop/pricing.py:7
 /addons clear
 /show
@@ -69,9 +69,9 @@ Enter each line separately at Bolt’s prompt. All these commands stay local. `/
 /exit
 ```
 
-Look for `review-pricing`, `source` and `Code Mode`, then the voucher calculation. After `/addons clear`, `/show` still lists `shop/pricing.py`. Use `/clear` to remove the file selection too.
+Look for `review-pricing`, `source.definition` and `Code Mode`, then the voucher calculation. After `/addons clear`, `/show` still lists `shop/pricing.py`. Use `/clear` to remove the file selection too.
 
-A plain question starts an agent task. Your provider can receive the selected guidance, source and tool results and may charge for the request. To add an MCP tool to chat on Linux or macOS, start a fresh chat with the [reference launcher](../integrations/addons/library/README.md#use-it-in-your-terminal). `/mcp` shows the selected tool and whether its single call is spent.
+[Try a two-file investigation](FIRST_AGENT.md) when you are ready to check the result against a second file. A plain question starts an agent task. Your provider can receive the selected guidance, source and tool results and may charge for the request. To add an MCP tool to chat on Linux or macOS, start a fresh chat with the [reference launcher](../integrations/addons/library/README.md#use-it-in-your-terminal). `/mcp` shows the selected tool and whether its single call is spent.
 
 ## Find a session again
 

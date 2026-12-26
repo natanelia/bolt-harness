@@ -8,11 +8,12 @@ After signing in, `bh doctor --live --probe-chatgpt ACCOUNT` requests the model 
 
 ## Standalone terminal
 
+In an extracted single-platform package, run `./bh` on Linux or macOS. Use `.\bh.exe` in PowerShell. The following commands sign in, check local status and list visible models. They make no inference request.
+
 ```sh
-bh login
-bh login status
-bh models
-bh ask "Where is delivery calculated?" --base examples/checkout --context shop
+./bh login
+./bh login status
+./bh models
 ```
 
 1. Run `bh login` in your own interactive terminal. If you already have a usable grant, Bolt shows it. Otherwise, continue with ChatGPT in your browser and choose the intended account and workspace. Your ChatGPT password stays in the browser.
@@ -20,11 +21,19 @@ bh ask "Where is delivery calculated?" --base examples/checkout --context shop
 3. Check local state with `bh login status --json`, or query the account's visible model catalog using `bh models`. No inference happens in either command. On an agent task, `--model ID` selects the exact model. The default is `gpt-6.2-sol` from the [direct inference example](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). If the account lacks access, choose a listed model explicitly. Bolt has no automatic upgrade or alternate billing route.
 4. Use `--focus PATH` on a selected source file to supply its first excerpt in the first decision. For investigations and repairs, the model can search for up to four independent literals together. A unique short line can supply an [exact citation or edit handle](FILE_TOOLS.md#edit-from-an-exact-search-result).
 
-For a private repair with the [Linux guest](RUNNER.md), try the included project.
+In `bh tui`, `/show` prints your chosen profile alias, requested model, limits and selections. **Login unchecked** means Bolt has not opened the vault or asked OpenAI to confirm access for this preview. See [your first investigation](FIRST_AGENT.md) for an example with a checkable answer.
+
+**Optional live question.** Only submit this command if you approve sending the question, selected paths and source excerpts to OpenAI and using plan quota or credits. The decision limit bounds attempts and leaves the final charge unknown.
 
 ```sh
-bh fix "Keep shipping separate from vouchers" --base examples/checkout \
-  --scope shop --focus shop/pricing.py --test tests/test_checkout.py --max-decisions 8 --max-edits 3
+./bh ask "Where is delivery calculated? Cite the fee and waiver rules." --base examples/checkout --read shop/shipping.py --focus shop/shipping.py --max-decisions 3
+```
+
+For a private repair with the [Linux guest](RUNNER.md), try the included project. This also uses your selected provider. Only the pricing file can be edited.
+
+```sh
+./bh fix "Keep shipping separate from vouchers" --base examples/checkout \
+  --file shop/pricing.py --read shop/shipping.py --focus shop/pricing.py --test tests/test_checkout.py --max-decisions 8 --max-edits 3
 ```
 
 ### First run on your platform

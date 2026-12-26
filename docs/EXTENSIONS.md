@@ -31,7 +31,7 @@ To compare two locations, try [review.pair](../integrations/addons/review-tools/
 
 ## Use from an agent task
 
-Pass `--extension /path/to/source.json` on `ask`, `fix`, `run` or `chat`. In chat, `/extension PATH` adds a reviewed pack. `/addons` shows the active selection. `/extensions clear` drops packs. `/addons clear` or `/clear` clears all optional selections. Reopening a saved task requires fresh selections.
+Pass `--extension /path/to/source.json` on `ask`, `fix`, `run` or `chat`. In chat, `/extension PATH` adds a reviewed pack. `/addons` shows the active selection. `/tools` lists the selected packs’ callable names. `/extensions clear` drops packs. `/addons clear` or `/clear` clears all optional selections. Reopening a saved task requires fresh selections.
 
 The model receives the tool name and description. It can request the inventory with `{"op":"discover","name":"addons"}` or invoke the selected function with a JSON string as input. This works without enabling freeform Code Mode.
 
