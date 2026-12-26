@@ -1,0 +1,10 @@
+{
+  "schema": "bolt.mcp/1",
+  "name": "handbook",
+  "principal": "demo",
+  "inventory": "bc9cdde7c03fba856c091bb52f761cc634dbad0df1b118a7ceb67aa12e9547e5",
+  "tool": "handbook.lookup",
+  "arguments": {"topic": "shipping"},
+  "description": "Find the checkout example’s voucher policy.",
+  "read_only": true
+}

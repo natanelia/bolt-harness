@@ -40,7 +40,7 @@ A result is advisory data. Code Mode cannot edit files, run a shell, select a pr
 | `await tools.read({path: "file.py", start: 1, end: 3})` | Read a bounded, inclusive line range and obtain `span` and `text`. |
 | `await tools.checks({})` | Inspect check information. This call cannot launch a test. |
 
-The host can also expose `tools.extension` and `tools.mcp` for specifically selected tools. A program cannot grant access to them. Extension programs are restricted to the four local tools in the table. Tool calls run sequentially, and a refusal or failure stops the program.
+The host can also expose [`tools.extension`](EXTENSIONS.md) and [`tools.mcp`](MCP_CLIENT.md) for specifically selected tools. A program cannot grant access to them. Extension programs are restricted to the four local tools in the table. Tool calls run sequentially, and a refusal or failure stops the program.
 
 ## How to write a program
 

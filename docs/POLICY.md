@@ -33,6 +33,7 @@ All fields are required. Unknown fields and rights, relative paths, expired rule
 | `chatgpt` | Direct ChatGPT account and model requests |
 | `local` | Authenticated local peer |
 | `code_mode` | Compose bounded read-only calls with explicitly enabled Code Mode. |
+| `mcp` | Probe or use one [launcher-selected MCP service](MCP_CLIENT.md). No project or provider permissions are added. |
 | `extensions` | Use named functions from reviewed external Code Mode packs. |
 | `skills` | Include explicitly selected external SKILL.md advice in a task. The read and provider rights still apply. |
 | `bedrock` | AWS model route and budget lookups |

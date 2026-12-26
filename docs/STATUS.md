@@ -1,6 +1,6 @@
 # Bolt 5.0 implementation status
 
-25 December 2026 · Development preview · [Master PRD, revision 2](PRD.md)
+26 December 2026 · Development preview · [Master PRD, revision 2](PRD.md)
 
 **Gate B remains open.** Bolt is a terminal coding agent. It can investigate selected code, work through successive edits, retain the first candidate that meets the declared checks and deliver an inert patch for review. The same checker handles diffs from other tools. A successful check establishes the recorded contract on that revision. Broader correctness, live provider performance and developer acceptance require separate evidence.
 
@@ -9,6 +9,7 @@
 | Goal | Entry point | Current boundary |
 | --- | --- | --- |
 | Investigate | `bh chat`, `bh ask`, `bh files`, `bh search`, `bh read` | The local commands use no model. The agent can send approved excerpts to its selected provider. Citations identify inspected source. Their relevance still needs judgment. |
+| Add tools and advice | [Skills](SKILLS.md), [Code Mode](CODE_MODE.md), [extensions](EXTENSIONS.md) and [MCP](MCP_CLIENT.md) | Explicit external selections. A bounded JavaScript subset composes reads. A trusted launcher can supply one pinned, read-only MCP call on Linux or macOS. Tool output remains advisory. |
 | Repair or change behavior | `bh fix` or `bh run --json` | Explicit source grants. Python, JavaScript and TypeScript function checks and registered test files require the [offline Linux x86-64 guest](RUNNER.md). A text contract checks bytes or file presence. |
 | Check a proposed change | `bh check --patch` or `bh check --candidate` | Supply the same base, selection and contract. [Regrading](CONTRACTS.md#repair-under-additional-checks) can add cases without revising old expectations. No model required. |
 | Review | `bh review`, `bh explain`, `bh revisions` | Inspect behavior, omissions, private diffs, obligations, interventions, usage and timing. Use [`/accept`, `/revise` or `/reject`](CONTRACTS.md#receipt-review-and-cost) for one confirmed decision on the displayed candidate. |
@@ -43,6 +44,7 @@
 
 ### Providers, trust and recovery · PRD sections 7–8
 
+- `bh mcp` exposes the harness to clients over stdio. As a client Bolt binds one fixed call to an external profile and a fresh socket pair. The [offline checks](../scripts/check_mcp_client.py) exercise inventory drift, permission loss, replay and missing acknowledgements. Native Windows client transport, general-purpose MCP discovery, arbitrary extension runtimes and remote brokered services remain outside this preview.
 - The model sees a bounded projection of current evidence. Each provider has its own framing, continuation and identity constraints. Linux groups provider code into demand-paged sections. No sign-in or network request is needed for local source tools. Test the selected subscription and Bedrock account on approved tasks before relying on entitlement, latency, retention, billing or usage estimates. No autonomous paid comparison.
 - [Managed restrictions](POLICY.md), dispatch checks, read-only project controls, [effect journals](RUNNER.md#lost-acknowledgement), [sessions](SESSIONS.md), [retention](RETENTION.md) and guarded exports cover the supported routes. A damaged or unresolved result cannot become verified by replay. Unknown effects can still require operator reconciliation. The broader grant protocol, a separate credential broker, complete recovery of arbitrary in-flight state, native durability across filesystems and systematic failure injection across all routes remain open.
 - Only a tested execution profile can run project code. Native Apple Silicon, Intel macOS, Linux ARM64, Windows x64/ARM64 and WSL2 need their own host qualification. Cross-compilation, metadata checks, Wine and emulation are useful compatibility evidence. They do not provide native execution or isolation guarantees. [Bounded TLA+ checks](../formal/README.md) exercise specific safety rules and negative controls. The Rust implementation, OS, providers and kernels still require runtime tests.

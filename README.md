@@ -34,6 +34,16 @@ bh code --base examples/checkout --read shop/pricing.py \
   --program 'return await tools.extension({name:"source.definition", input:{query:"def invoice_total"}});'
 ```
 
+## MCP client and server
+
+[Connect a reviewed local service](docs/MCP_CLIENT.md) with `--mcp-server PROFILE.json` and a trusted launcher on Linux or macOS. The agent can make one approved read-only call directly or from Code Mode. To offer Bolt’s tools to another client over stdio, use [`bh mcp`](docs/CODEX.md#mcp-tools).
+
+Try the included handbook without an account. The script launches a local MCP service, compares its policy with two cited checkout spans and removes its temporary session.
+
+```sh
+python3 -IS examples/addons/handbook.py /absolute/path/to/bh
+```
+
 ## Interactive terminal
 
 Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. It redraws up to six draft rows, updates changed lines in place and writes ordinary typing directly when it fits the current row. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Use `/glob PATTERN` to filter code trees by path. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Browse approved names with [`/files` and `/more`](docs/FILE_TOOLS.md#find-a-file-by-name). Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.
