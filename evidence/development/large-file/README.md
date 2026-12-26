@@ -2,6 +2,8 @@
 
 On Linux x86-64 the median time to return eight excerpts from a 32 MiB file fell from **102.4 to 55.8 ms**. The process used **392 KiB more** median peak RSS for that command. This is a development comparison. An independent tool test below includes Codex. Neither experiment runs inference.
 
+A [separate microbenchmark](feeds.md) isolates how much the overlap between search windows costs during the first pass on one large file.
+
 ## What changed
 
 The [control](1b9e012.jsonl) and [trial](b4b56f4.jsonl) are successive Rust release builds with the same memory layout rules and checkpoint feature. The trial changes the identity of a single live file at 1 MiB or larger. A file that large cannot enter a private edit scope. Directory searches, name queries, small files, contract identities, saved evidence and private revisions keep their original formats. See [client behavior](../../../docs/FILE_TOOLS.md#keep-a-revision-across-reads).
