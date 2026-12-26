@@ -980,6 +980,15 @@ pub enum JournalRecord<R> {
     },
 }
 
+fn decode_record(body: &[u8]) -> Result<Record> {
+    // Serde also accepts positional arrays for internally tagged enums.
+    // All BH3 records must be JSON objects with an explicit event field.
+    if !body.trim_ascii_start().starts_with(b"{") {
+        return Err(damaged());
+    }
+    serde_json::from_slice(body).map_err(|_| damaged())
+}
+
 impl Journal {
     fn withdraw(&self, cut: u64) -> Problem {
         if self
@@ -1189,7 +1198,7 @@ fn validate_frames(
             }
             Err(e) => return Err(e),
         };
-        let record: Record = serde_json::from_slice(body).map_err(|_| damaged())?;
+        let record = decode_record(body)?;
         previous = chain(raw);
         visit(&record);
         if let Some(mut released) = delivered.take() {

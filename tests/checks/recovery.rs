@@ -86,12 +86,15 @@ fn truncation_and_corruption_cannot_promote_a_delivery() {
 }
 
 fn append(frames: &mut Vec<Vec<u8>>, value: Value) {
+    append_body(frames, &serde_json::to_vec(&value).unwrap());
+}
+
+fn append_body(frames: &mut Vec<Vec<u8>>, body: &[u8]) {
     let mut frame = b"BH3\0".to_vec();
-    let body = serde_json::to_vec(&value).unwrap();
     frame.extend_from_slice(&(frames.len() as u32 + 1).to_le_bytes());
     frame.extend_from_slice(&(body.len() as u32).to_le_bytes());
     frame.extend_from_slice(&Sha256::digest(frames.last().unwrap()));
-    frame.extend_from_slice(&body);
+    frame.extend_from_slice(body);
     frame.extend_from_slice(&crc32fast::hash(&frame).to_le_bytes());
     frames.push(frame);
 }
@@ -393,4 +396,72 @@ fn a_repaired_fork_still_depends_on_the_restored_attempts_check_record() {
     }
     r.run(&["review", original.task()], &[])
         .expect("verified", 0);
+}
+
+#[test]
+fn prepared_receipt_needs_a_unique_tag_and_complete_body() {
+    let r = Repo::new();
+    let done = r.fix();
+    let task = done.task();
+    let file = r.state.join(format!("{task}.bolt"));
+    let original = fs::read(&file).unwrap();
+    let frames = split(&original);
+    let body = |i: usize| std::str::from_utf8(&frames[i][44..frames[i].len() - 4]).unwrap();
+    let index = frames.len() - 2;
+    let prepared = body(index);
+    let receipt = prepared
+        .strip_prefix(r#"{"event":"prepared","receipt":"#)
+        .unwrap()
+        .strip_suffix('}')
+        .unwrap();
+    let replay = |body: &str| {
+        let mut parts: Vec<_> = frames[..index].iter().map(|p| p.to_vec()).collect();
+        append_body(&mut parts, body.as_bytes());
+        let delivery = frames.last().unwrap();
+        append_body(&mut parts, &delivery[44..delivery.len() - 4]);
+        fs::write(&file, parts.concat()).unwrap();
+        r.run(&["recover", task], &[])
+    };
+    for valid in [
+        prepared.to_owned(),
+        format!(" \t\n{prepared}\r\n"),
+        format!(r#"{{ "receipt": {receipt}, "event": "prepared" }}"#),
+        format!(r#"{{"event":"\u0070repared","receipt":{receipt}}}"#),
+    ] {
+        let run = replay(&valid);
+        run.expect("answered", 0);
+        assert_eq!(run.last()["result"]["recorded"], "verified");
+    }
+    for (case, invalid) in [
+        (
+            "duplicate event",
+            format!(r#"{{"event":"prepared","receipt":{receipt},"event":"prepared"}}"#),
+        ),
+        (
+            "duplicate receipt",
+            format!(r#"{{"event":"prepared","receipt":{receipt},"receipt":{receipt}}}"#),
+        ),
+        (
+            "extra field",
+            format!(r#"{{"event":"prepared","receipt":{receipt},"extra":false}}"#),
+        ),
+        (
+            "wrong event",
+            format!(r#"{{"event":"retired","receipt":{receipt}}}"#),
+        ),
+        ("missing event", format!(r#"{{"receipt":{receipt}}}"#)),
+        ("array", format!(r#"["prepared",{receipt}]"#)),
+        ("trailing data", format!("{prepared} false")),
+        (
+            "null receipt",
+            r#"{"event":"prepared","receipt":null}"#.to_owned(),
+        ),
+        ("missing receipt", r#"{"event":"prepared"}"#.to_owned()),
+    ] {
+        let failed = replay(&invalid);
+        assert_eq!(failed.code, 6, "{case}");
+        failed.expect("unresolved", 6);
+        assert!(failed.last()["result"].is_null());
+    }
+    assert_eq!(r.source(), SRC);
 }
