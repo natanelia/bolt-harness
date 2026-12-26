@@ -85,6 +85,13 @@ pub enum Inspection {
 }
 
 #[derive(Serialize, Deserialize, Debug)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Invocation {
+    Required { name: String },
+    Selected { name: String, input: String },
+}
+
+#[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     Inspect(Inspection),
@@ -92,9 +99,7 @@ pub enum Action {
         base: String,
         edits: Vec<Edit>,
     },
-    Run {
-        name: String,
-    },
+    Run(Invocation),
     Discover {
         name: String,
     },
@@ -109,7 +114,7 @@ impl Action {
         match self {
             Self::Inspect(_) => "inspect",
             Self::Change { .. } => "change",
-            Self::Run { .. } => "run",
+            Self::Run(_) => "run",
             Self::Discover { .. } => "discover",
             Self::Finish { .. } => "finish",
         }
@@ -178,7 +183,11 @@ impl Action {
                     }
                 }
             }
-            Self::Run { .. } | Self::Discover { .. } => (),
+            Self::Run(Invocation::Selected { name, input }) => {
+                source::safe_text(name)?;
+                source::safe_text(input)?;
+            }
+            Self::Run(Invocation::Required { .. }) | Self::Discover { .. } => (),
         }
         Ok(action)
     }
@@ -197,7 +206,7 @@ pub fn session_schema(tools: ToolSet) -> Value {
 }
 
 fn action_schema(tools: ToolSet, session: bool) -> Value {
-    let read_only = tools == ToolSet::ReadOnly;
+    let read_only = tools.read_only;
     let text = json!({"type":"string"});
     let number = json!({"type":"integer"});
     let op = |name: &str| json!({"type":"string","enum":[name]});
@@ -271,10 +280,29 @@ fn action_schema(tools: ToolSet, session: bool) -> Value {
             "queries":{"type":"array","items":text,"minItems":2,"maxItems":4},
             "include_line":{"type":"boolean"}})));
     }
+    if tools.optional() {
+        let mut names = Vec::new();
+        if tools.code {
+            names.push("code");
+        }
+        if tools.extensions {
+            names.push("extension");
+        }
+        if tools.mcp {
+            names.push("mcp");
+        }
+        actions[1]["properties"]["name"]["enum"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("addons"));
+        actions.push(object(json!({"op":op("run"),"name":{"type":"string","enum":names},
+            "input":{"type":"string","description":"Use the exact format in addons. Only user-selected read-only tools. No shell."}
+        })));
+    }
     if !read_only {
         let mut edit = json!({"anyOf":[object(json!({"span":text,"old":text,"new":text})),
             object(json!({"span":text,"replace":{"type":"string","description":"Replace the whole exact inspected span, including its final newline if present."}}))]});
-        if tools == ToolSet::EditAndDelete {
+        if tools.deletion {
             edit["anyOf"].as_array_mut().unwrap().push(object(json!({"span":text,
                 "delete":{"type":"boolean","enum":[true],"description":"Private removal only. Use a complete span marked deletable. Never combine this with another edit on that path."}})));
         }

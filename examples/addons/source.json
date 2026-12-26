@@ -1,0 +1,11 @@
+{
+  "schema": "bolt.extension/1",
+  "name": "source",
+  "tools": [
+    {
+      "name": "definition",
+      "description": "Pass {\"query\":\"a unique literal\"}. Return the exact line and its span when there is one match, otherwise return the count.",
+      "program": "const r = await tools.search({query: input.query}); if (r.matches !== 1 || r.truncated) { return {matches: r.matches}; } const h = r.hits[0]; return await tools.read({path: h.path, start: h.line, end: h.line});"
+    }
+  ]
+}

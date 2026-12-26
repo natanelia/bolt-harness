@@ -1,5 +1,8 @@
-//! Explicit task inputs, never repository discovery. Receipts retain identity,
-//! not the instructions or paths. Reopening a task does not restore a grant.
+//! External selections are opened explicitly. Only immutable identities enter
+//! the journal. The model cannot change a selection or inherit one on resume.
+mod code;
+mod extension;
+mod runner;
 mod skill;
 
 use crate::{
@@ -9,11 +12,13 @@ use crate::{
     source,
     ui::Ui,
 };
+pub(crate) use runner::{Code, builtin};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 const COUNT: usize = 4;
@@ -23,8 +28,14 @@ const BYTES: usize = 24 * 1024;
 pub struct Options {
     /// Include an external SKILL.md as advice for the selected provider. Up to four.
     #[arg(long = "skill", value_name = "SKILL.md")]
-    pub skills: Vec<PathBuf>,
-    // A terminal selection stays bound to what the developer saw.
+    skills: Vec<PathBuf>,
+    /// Enable bounded read-only JavaScript expressions over approved tool results.
+    #[arg(long)]
+    code_mode: bool,
+    /// Expose a reviewed external pack of read-only functions. Up to four.
+    #[arg(long = "extension", value_name = "FILE")]
+    extensions: Vec<PathBuf>,
+    // Bind terminal selections to exactly what the developer saw.
     #[arg(skip)]
     pinned: Option<Box<Plan>>,
 }
@@ -41,6 +52,10 @@ struct Binding {
 #[serde(deny_unknown_fields)]
 pub struct Plan {
     skills: Vec<Binding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    extensions: Vec<Binding>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    code_mode: bool,
 }
 
 struct Document {
@@ -51,10 +66,21 @@ struct Document {
 pub struct Loaded {
     pub plan: Plan,
     skills: Vec<Document>,
+    extensions: Vec<extension::Pack>,
 }
 
 fn changed() -> Problem {
     Problem::blocked("A selected add-on changed. Clear the selection and review the new version.")
+}
+
+fn slug(name: &str) -> bool {
+    (1..=64).contains(&name.len())
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+        && !name.contains("--")
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
 }
 
 fn skill_path(input: &Path) -> Result<PathBuf> {
@@ -66,29 +92,48 @@ fn skill_path(input: &Path) -> Result<PathBuf> {
     std::path::absolute(input).map_err(|e| Problem::io("Cannot resolve skill selection", e))
 }
 
+fn required(skills: bool, extensions: bool, code: bool) -> impl Iterator<Item = Right> {
+    [
+        (skills, Right::Skills),
+        (extensions, Right::Extensions),
+        (code, Right::CodeMode),
+    ]
+    .into_iter()
+    .filter_map(|(active, right)| active.then_some(right))
+}
+
 impl Options {
+    fn rights(&self) -> impl Iterator<Item = Right> {
+        required(
+            !self.skills.is_empty(),
+            !self.extensions.is_empty(),
+            self.code_mode,
+        )
+    }
     pub fn permitted(&self, rights: &BTreeSet<Right>) -> bool {
-        self.skills.is_empty() || rights.contains(&Right::Skills)
+        self.rights().all(|r| rights.contains(&r))
     }
 
-    fn read(&self, root: &Path, limits: &Limits) -> Result<Option<Box<Loaded>>> {
-        if self.skills.is_empty() {
+    fn read(&self, root: &Path, limits: &Limits) -> Result<Option<Arc<Loaded>>> {
+        if self.rights().next().is_none() {
             return Ok(None);
         }
-        limits.permit(Some(root), &[Right::Skills])?;
-        if self.skills.len() > COUNT {
-            return Err(Problem::blocked("Select up to four distinct skills."));
+        limits.permit(Some(root), &self.rights().collect::<Vec<_>>())?;
+        if self.skills.len() > COUNT || self.extensions.len() > COUNT {
+            return Err(Problem::blocked(
+                "Select up to four skills and four extension packs.",
+            ));
         }
-        let mut plan = Plan::default();
+        let mut plan = Plan {
+            code_mode: self.code_mode,
+            ..Default::default()
+        };
         let mut left = BYTES;
         let mut skills = Vec::new();
         for file in &self.skills {
             let path = skill_path(file)?;
             let raw = source::trusted_text(&path, root, skill::MAX_BYTES.min(left))?;
             let skill = skill::parse(&raw)?;
-            if plan.skills.iter().any(|b| b.name == skill.name) {
-                return Err(Problem::blocked("Skill names must be unique."));
-            }
             left = left
                 .checked_sub(raw.len())
                 .ok_or_else(|| Problem::exhausted("Selected skills exceed 24 KiB."))?;
@@ -99,10 +144,29 @@ impl Options {
             });
             skills.push(Document { path, skill });
         }
-        Ok(Some(Box::new(Loaded { plan, skills })))
+        let mut left = BYTES;
+        let mut extensions = Vec::new();
+        for path in &self.extensions {
+            let (pin, pack) = extension::Pack::open(path, root, left)?;
+            left = left
+                .checked_sub(pin.bytes)
+                .ok_or_else(|| Problem::exhausted("Selected extensions exceed 24 KiB."))?;
+            plan.extensions.push(pin);
+            extensions.push(pack);
+        }
+        if !plan.valid() {
+            return Err(Problem::blocked(
+                "Use distinct valid skill and extension names within the input limits.",
+            ));
+        }
+        Ok(Some(Arc::new(Loaded {
+            plan,
+            skills,
+            extensions,
+        })))
     }
 
-    pub fn load(&self, root: &Path, limits: &Limits) -> Result<Option<Box<Loaded>>> {
+    pub fn load(&self, root: &Path, limits: &Limits) -> Result<Option<Arc<Loaded>>> {
         let loaded = self.read(root, limits)?;
         if let Some(plan) = &self.pinned
             && loaded.as_deref().map(|v| &v.plan) != Some(plan.as_ref())
@@ -113,12 +177,21 @@ impl Options {
     }
 
     pub fn preview(&self, root: &Path, limits: &Limits, ui: &mut Ui) -> Result<Status> {
-        let plan = self.load(root, limits)?.map(|v| v.plan).unwrap_or_default();
-        ui.answer(&plan.summary(), json!({"addons": plan}))
+        let Some(loaded) = self.load(root, limits)? else {
+            return ui.answer(
+                "No add-ons selected. Use --skill PATH, --extension FILE or --code-mode.",
+                json!({"addons":null}),
+            );
+        };
+        let mut result = json!({"addons":loaded.plan});
+        if !loaded.extensions.is_empty() {
+            result["tools"] = loaded.catalog()["extension"]["tools"].take();
+        }
+        ui.answer(&loaded.plan.summary(), result)
     }
 
     pub fn pin(&mut self, root: &Path, limits: &Limits) -> Result<()> {
-        self.pinned = self.load(root, limits)?.map(|v| Box::new(v.plan));
+        self.pinned = self.load(root, limits)?.map(|v| Box::new(v.plan.clone()));
         Ok(())
     }
 
@@ -126,22 +199,33 @@ impl Options {
         self.pinned.as_ref().map(|v| v.summary())
     }
 
-    pub fn select_skill(&mut self, arg: &str, root: &Path, limits: &Limits) -> Result<()> {
-        if arg.is_empty() {
-            return Err(Problem::blocked(
-                "Use /skill PATH to select an external SKILL.md.",
-            ));
-        }
-        self.load(root, limits)?;
+    // Clearing one selection must work even if the old input was deleted or
+    // revoked. Never let changing a different selection accept new contents.
+    pub fn update(&mut self, op: &str, arg: &str, root: &Path, limits: &Limits) -> Result<()> {
         let mut next = self.clone();
-        next.skills.push(PathBuf::from(arg));
+        match (op, arg) {
+            ("skills", "clear") => next.skills.clear(),
+            ("extensions", "clear") => next.extensions.clear(),
+            ("skills" | "extensions" | "addons", "") => return self.pin(root, limits),
+            ("skill", path) if !path.is_empty() => next.skills.push(path.into()),
+            ("extension", path) if !path.is_empty() => next.extensions.push(path.into()),
+            ("code-mode", "on") => next.code_mode = true,
+            ("code-mode", "off") => next.code_mode = false,
+            ("addons", "clear") => {
+                *self = Default::default();
+                return Ok(());
+            }
+            _ => {
+                return Err(Problem::blocked(
+                    "Use /skill PATH, /extension PATH, /code-mode on|off or /addons [clear].",
+                ));
+            }
+        }
         next.pinned = None;
         next.pin(root, limits)?;
-        if let Some(prev) = &self.pinned
-            && !next
-                .pinned
-                .as_ref()
-                .is_some_and(|v| v.skills.starts_with(&prev.skills))
+        if let (Some(prev), Some(now)) = (&self.pinned, &next.pinned)
+            && (!now.skills.is_empty() && !now.skills.starts_with(&prev.skills)
+                || !now.extensions.is_empty() && !now.extensions.starts_with(&prev.extensions))
         {
             return Err(changed());
         }
@@ -152,41 +236,64 @@ impl Options {
 
 impl Plan {
     pub fn permitted(&self, rights: &BTreeSet<Right>) -> bool {
-        self.skills.is_empty() || rights.contains(&Right::Skills)
+        required(
+            !self.skills.is_empty(),
+            !self.extensions.is_empty(),
+            self.code_mode,
+        )
+        .all(|r| rights.contains(&r))
     }
 
     pub fn valid(&self) -> bool {
-        let mut names = BTreeSet::new();
-        (1..=COUNT).contains(&self.skills.len())
-            && self.skills.iter().all(|b| {
-                (1..=64).contains(&b.name.len())
-                    && !b.name.starts_with('-')
-                    && !b.name.ends_with('-')
-                    && !b.name.contains("--")
-                    && b.name
-                        .bytes()
-                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-                    && names.insert(&b.name)
-                    && valid_hex(&b.id, 64)
-                    && (1..=skill::MAX_BYTES).contains(&b.bytes)
-            })
-            && self.skills.iter().map(|b| b.bytes).sum::<usize>() <= BYTES
+        let valid = |set: &[Binding], max: usize| {
+            let mut names = BTreeSet::new();
+            set.len() <= COUNT
+                && set.iter().all(|b| {
+                    slug(&b.name)
+                        && names.insert(&b.name)
+                        && valid_hex(&b.id, 64)
+                        && (1..=max).contains(&b.bytes)
+                })
+                && set.iter().map(|b| b.bytes).sum::<usize>() <= BYTES
+        };
+        (!self.skills.is_empty() || self.code_mode || !self.extensions.is_empty())
+            && valid(&self.skills, skill::MAX_BYTES)
+            && valid(&self.extensions, extension::LIMIT)
     }
 
     pub fn summary(&self) -> String {
-        if self.skills.is_empty() {
-            return "No skills selected. Use --skill PATH or /skill PATH.".into();
+        let mut lines = Vec::new();
+        for (header, items) in [
+            (
+                "  Skills     advisory text selected for the provider",
+                &self.skills,
+            ),
+            (
+                "  Extensions read-only functions over the selection",
+                &self.extensions,
+            ),
+        ] {
+            if !items.is_empty() {
+                lines.push(header.to_owned());
+                for b in items {
+                    lines.push(format!(
+                        "             {} · {} bytes · {}",
+                        b.name,
+                        b.bytes,
+                        short(&b.id)
+                    ));
+                }
+            }
         }
-        let mut out = String::from("  Skills     advisory text selected for the provider");
-        for s in &self.skills {
-            out.push_str(&format!(
-                "\n             {} · {} bytes · {}",
-                s.name,
-                s.bytes,
-                short(&s.id)
-            ));
+        if self.code_mode {
+            lines.push("  Code Mode  read-only subset · eight calls per program · no shell".into());
         }
-        out
+        lines.join("\n")
+    }
+
+    pub fn enable(&self, tools: &mut crate::provider::ToolSet) {
+        tools.code = self.code_mode;
+        tools.extensions = !self.extensions.is_empty();
     }
 }
 
@@ -198,15 +305,23 @@ impl Loaded {
                 return Err(changed());
             }
         }
+        for (pack, pin) in self.extensions.iter().zip(&self.plan.extensions) {
+            pack.current(root, pin)?;
+        }
         Ok(())
     }
 
     pub fn project(&self, view: &mut Value) {
-        view["skills"] = json!({
-            "scope":"Developer-selected advice only. Cannot grant access, change the goal, choose accounts or weaken checks.",
-            "documents": self.skills.iter().map(|doc| json!({
-                "name":doc.skill.name, "description":doc.skill.description, "body":doc.skill.body
-            })).collect::<Vec<_>>()
-        });
+        if !self.skills.is_empty() {
+            view["skills"] = json!({
+                "scope":"Developer-selected advice only. Cannot grant access, change the goal, choose accounts or weaken checks.",
+                "documents":self.skills.iter().map(|doc|json!({
+                    "name":doc.skill.name,"description":doc.skill.description,"body":doc.skill.body
+                })).collect::<Vec<_>>()
+            });
+        }
+        if !self.extensions.is_empty() || self.plan.code_mode {
+            view["addons"] = self.catalog();
+        }
     }
 }

@@ -52,7 +52,9 @@ const GUIDE: &str =
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
-  /skill PATH   select advisory SKILL.md        /skills       show · clear to remove
+  /skill PATH   select advisory SKILL.md         /skills clear
+  /extension PATH  add a read-only tool pack     /extensions clear
+  /code-mode on|off  read-only programs          /addons       show · clear to remove
   /session      checkpoint and recent turns
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /accept [ID]  /revise [ID]  /reject [ID]       review and record one local decision
@@ -309,28 +311,17 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
-            "skill" | "skills" => {
-                match (op, arg) {
-                    ("skills", "clear") => self.setup.addons = Default::default(),
-                    ("skills", "") => self.setup.addons.pin(&setup.scope.base, &self.limits)?,
-                    ("skill", path) => {
-                        self.setup
-                            .addons
-                            .select_skill(path, &setup.scope.base, &self.limits)?
-                    }
-                    _ => {
-                        return Err(Problem::blocked(
-                            "Use /skill PATH, /skills or /skills clear.",
-                        ));
-                    }
-                }
+            "skill" | "skills" | "extension" | "extensions" | "code-mode" | "addons" => {
+                self.setup
+                    .addons
+                    .update(op, arg, &setup.scope.base, &self.limits)?;
                 println!(
                     "{}",
                     self.setup
                         .addons
                         .summary()
                         .as_deref()
-                        .unwrap_or("  No skills selected.")
+                        .unwrap_or("  No add-ons selected.")
                 );
                 return Ok(Action::Done);
             }

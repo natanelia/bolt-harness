@@ -24,6 +24,16 @@ A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use 
 
 Attach a reviewed [SKILL.md](docs/SKILLS.md) as advisory instructions with `--skill PATH` on `ask`, `fix`, `run` or `chat`. Preview the selection offline with `bh skills --base project --skill /path/to/SKILL.md`. Use `/skill PATH`, `/skills` and `/skills clear` in the terminal. Select files outside the project. Bolt checks the content again before each turn. Skills cannot add grants or change the checker.
 
+## Code Mode and extensions
+
+A [Code Mode](docs/CODE_MODE.md) program can follow a search hit to its exact source without a second model request. Run it locally with `bh code` or select `--code-mode` on an agent task. [Extension packs](docs/EXTENSIONS.md) give reviewed read-only programs a name. Select a pack with `--extension FILE` independently of freeform programs.
+
+```sh
+bh code --base examples/checkout --read shop/pricing.py \
+  --extension examples/addons/source.json \
+  --program 'return await tools.extension({name:"source.definition", input:{query:"def invoice_total"}});'
+```
+
 ## Interactive terminal
 
 Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. It redraws up to six draft rows, updates changed lines in place and writes ordinary typing directly when it fits the current row. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Use `/glob PATTERN` to filter code trees by path. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Browse approved names with [`/files` and `/more`](docs/FILE_TOOLS.md#find-a-file-by-name). Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.

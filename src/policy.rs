@@ -27,6 +27,8 @@ pub enum Right {
     Export,
     Session,
     Skills,
+    CodeMode,
+    Extensions,
     Chatgpt,
     Codex,
     Local,

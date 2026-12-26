@@ -64,7 +64,7 @@ enum Driver {
     Local(Box<local::Client>),
 }
 struct Agent<'a> {
-    addons: Option<Box<crate::addons::Loaded>>,
+    addons: Option<std::sync::Arc<crate::addons::Loaded>>,
     workspace: Workspace,
     r: Receipt,
     log: Option<Journal>,
@@ -1432,7 +1432,12 @@ impl Agent<'_> {
     }
 
     fn tools(&self) -> provider::ToolSet {
-        provider::ToolSet::new(self.r.intent == "ask", self.r.scope.allows_deletion())
+        let mut tools =
+            provider::ToolSet::new(self.r.intent == "ask", self.r.scope.allows_deletion());
+        if let Some(plan) = &self.r.addons {
+            plan.enable(&mut tools);
+        }
+        tools
     }
 
     fn direct(&mut self, req: &Request) -> Result<Box<chatgpt::ChatGpt>> {
@@ -1705,6 +1710,9 @@ impl Agent<'_> {
                 json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
                 "baseline":self.r.grade(true).ok(),"candidate":self.r.grade(false).ok()}),
             ),
+            "addons" if self.tools().optional() => {
+                Ok(self.addons.as_ref().expect("selected inventory").catalog())
+            }
             "tools" if self.r.provider == "session" && self.ui.json => {
                 Ok(provider::session_schema(self.tools()))
             }
@@ -1786,6 +1794,9 @@ impl Agent<'_> {
                     msg["allowed"] = json!(["inspect", "discover", "run", "finish"]);
                     msg["edits_left"] = json!(0);
                     msg["pending"] = json!("explain_change");
+                }
+                if self.r.intent == "ask" && self.tools().optional() {
+                    msg["allowed"] = json!(["inspect", "discover", "run", "finish"]);
                 }
                 if turn == 1
                     && let Some(addons) = &self.addons
@@ -2122,6 +2133,38 @@ impl Agent<'_> {
         Ok((value, fresh))
     }
 
+    fn invoke_addon(&mut self, mode: &str, input: &str) -> Result<Value> {
+        let selected = self
+            .addons
+            .clone()
+            .ok_or_else(|| Problem::blocked("No optional tool was selected."))?;
+        let kind = match mode {
+            "code" => "code",
+            "extension" => "extension",
+            _ => return Err(Problem::blocked("Unknown optional tool.")),
+        };
+        self.timed(kind, |s, m| {
+            m.bytes_in = input.len() as u64;
+            let result = selected.invoke(mode, input, &json!({}), |name, args| {
+                s.guard()?;
+                let r = &s.r;
+                let (value, lookup) = crate::addons::builtin(&mut s.workspace, name, args, || {
+                    Ok(
+                        json!({"required":r.frozen.as_ref().map(|f|f.plan.describe()),
+                    "baseline":r.grade(true).ok(),"candidate":r.grade(false).ok()}),
+                    )
+                })?;
+                if let Some(item) = lookup {
+                    s.r.remember(item);
+                }
+                Ok(value)
+            })?;
+            s.guard()?;
+            m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
+            Ok(result)
+        })
+    }
+
     fn act(&mut self, action: Action) -> Result<Option<Observation>> {
         let readonly = self.r.intent == "ask";
         let op = action.name();
@@ -2206,10 +2249,14 @@ impl Agent<'_> {
             Action::Discover { name } => self.timed(op, |s, _| {
                 s.describe(&name).map(Observation::Data).map(Some)
             }),
-            Action::Run { .. } | Action::Change { .. } if readonly => Err(Problem::blocked(
+            Action::Run(provider::Invocation::Selected { name, input }) => self
+                .invoke_addon(&name, &input)
+                .map(Observation::Data)
+                .map(Some),
+            Action::Run(_) | Action::Change { .. } if readonly => Err(Problem::blocked(
                 "A read-only investigation cannot change or execute code.",
             )),
-            Action::Run { name } => {
+            Action::Run(provider::Invocation::Required { name }) => {
                 if name != REQUIRED {
                     return Err(Problem::blocked(
                         "Only the frozen required check is authorized. No arbitrary commands.",

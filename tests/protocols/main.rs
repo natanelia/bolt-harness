@@ -7,5 +7,6 @@ mod codex;
 mod doctor;
 mod mcp;
 mod policy;
+mod programs;
 mod session;
 mod skills;

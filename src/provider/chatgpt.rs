@@ -582,7 +582,7 @@ fn catalog(account: &str, ui: &mut Ui, clock: &Clock, probe: bool) -> Result<Sta
     let c = ChatGpt::open(
         account,
         DEFAULT_MODEL,
-        super::ToolSet::ReadOnly,
+        super::ToolSet::new(true, false),
         None,
         clock,
     )?;

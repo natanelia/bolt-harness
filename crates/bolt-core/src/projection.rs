@@ -241,19 +241,27 @@ impl Write for Length {
 /// The fixed shell never contains a user prompt or project bytes.
 /// The serialized frame is reusable only for the same tool inventory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToolSet {
-    ReadOnly,
-    Edit,
-    EditAndDelete,
+pub struct ToolSet {
+    pub read_only: bool,
+    pub deletion: bool,
+    pub code: bool,
+    pub extensions: bool,
+    pub mcp: bool,
 }
 
 impl ToolSet {
     pub fn new(read_only: bool, deletion: bool) -> Self {
-        match (read_only, deletion) {
-            (true, _) => Self::ReadOnly,
-            (_, false) => Self::Edit,
-            (_, true) => Self::EditAndDelete,
+        Self {
+            read_only,
+            deletion: deletion && !read_only,
+            code: false,
+            extensions: false,
+            mcp: false,
         }
+    }
+
+    pub fn optional(&self) -> bool {
+        self.code || self.extensions || self.mcp
     }
 }
 
@@ -535,7 +543,7 @@ mod tests {
         assert!(codec.render(true, slot, "", || panic!()).is_none());
         assert!(
             codec
-                .render(ToolSet::EditAndDelete, slot, "", || panic!())
+                .render(ToolSet::new(false, true), slot, "", || panic!())
                 .is_none()
         );
         assert!(

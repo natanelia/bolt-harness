@@ -317,7 +317,10 @@ enum Command {
         #[arg(long, value_name = "FILE")]
         contract: PathBuf,
     },
-    /// Preview explicitly selected advisory skills without calling a provider.
+    /// Run a bounded read-only Code Mode program locally. No shell or provider.
+    Code(addons::Code),
+    /// Preview explicitly selected skills and tools without calling a provider.
+    #[command(visible_aliases=["extensions","addons"])]
     Skills {
         #[arg(long, default_value = ".")]
         base: PathBuf,
@@ -525,6 +528,7 @@ fn dispatch(
             );
             ui.answer(&text, value)
         }
+        Command::Code(program) => program.run(clock, ui),
         Command::Skills { base, options } => options.preview(&base, &clock.limits, ui),
         Command::Search(options) => options.execute(ui, clock),
         Command::Files(options) => options.execute(ui, clock),
@@ -901,6 +905,7 @@ fn run_cli(cli: Cli) -> ExitCode {
                 | Command::Search(_)
                 | Command::Witness { .. }
                 | Command::Skills { .. }
+                | Command::Code(_)
         )
     {
         return ExitCode::from(

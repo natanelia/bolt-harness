@@ -1,0 +1,34 @@
+# Bolt extension packs
+
+A pack gives a reusable name to a read-only program. For example, [source.definition](../examples/addons/source.json) finds one unambiguous literal and reads its exact line. When the literal is absent or ambiguous, it returns the count. An agent can cite the span or propose a private edit as a separate decision.
+
+## Try it with no account
+
+Run from the Bolt repository root. Both commands read the pack from outside the selected project. Neither contacts a provider.
+
+```sh
+bh extensions --base examples/checkout --extension examples/addons/source.json --json
+bh code --base examples/checkout --read shop/pricing.py \
+  --extension examples/addons/source.json \
+  --program 'return await tools.extension({name:"source.definition", input:{query:"def invoice_total"}});'
+```
+
+The result includes line 4 of `shop/pricing.py`. Use `--json` to see the content identity, advisory label and three calls. The example uses one extension call, one search and one exact read.
+
+## Use from an agent task
+
+Pass `--extension /path/to/source.json` on `ask`, `fix`, `run` or `chat`. In chat, `/extension PATH` adds a reviewed pack. `/addons` shows the active selection. `/extensions clear` drops packs. `/addons clear` or `/clear` clears all optional selections. Reopening a saved task requires fresh selections.
+
+The model receives the tool name and description. It can request the inventory with `{"op":"discover","name":"addons"}` or invoke the selected function with a JSON string as input. This works without enabling freeform Code Mode.
+
+```json
+{"op":"run","name":"extension","input":"{\"name\":\"source.definition\",\"input\":{\"query\":\"def invoice_total\"}}"}
+```
+
+## Pack format
+
+Use `schema` set to `bolt.extension/1`, a pack `name` and `tools`. Each tool needs a `name`, a short one-line `description` and a `program` in the [Code Mode subset](CODE_MODE.md). The program receives JSON as `input`. Pack and tool names use lowercase ASCII letters, digits and single separating hyphens, up to 64 bytes. A pack has 1–8 tools and weighs up to 16 KiB. Select up to four packs with a combined size of 24 KiB. Every function must parse before the inventory is offered.
+
+Extensions can use `tools.workspace`, `tools.search`, `tools.read` and `tools.checks` over the existing approved scope. Calls inside a pack count against the same allowance as the parent program. A pack cannot invoke a second extension or MCP service, start processes, access arbitrary files, request signing or make network calls. Its output is data. The independent checker owns verification. Native plugins and user-supplied executables are outside this preview.
+
+Bolt reads external packs by explicit path, checks their identities again at dispatch and records only the selected names, sizes and content IDs in the receipt. The active provider can receive the description and selected output. Use the managed `extensions` right separately from `code_mode`.

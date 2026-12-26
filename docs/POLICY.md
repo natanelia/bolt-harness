@@ -32,6 +32,8 @@ All fields are required. Unknown fields and rights, relative paths, expired rule
 | `session` | Exchange decisions with an attached client |
 | `chatgpt` | Direct ChatGPT account and model requests |
 | `local` | Authenticated local peer |
+| `code_mode` | Compose bounded read-only calls with explicitly enabled Code Mode. |
+| `extensions` | Use named functions from reviewed external Code Mode packs. |
 | `skills` | Include explicitly selected external SKILL.md advice in a task. The read and provider rights still apply. |
 | `bedrock` | AWS model route and budget lookups |
 | `codex` | Optional external CLI adapter |
