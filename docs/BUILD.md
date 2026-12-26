@@ -70,7 +70,7 @@ cargo build --release --locked --offline
 python3 scripts/check_host.py ./target/release/bh
 ```
 
-The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.6 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [measurements](../evidence/alpha6/RESULTS.md) cover the preview build. See [LLVM IR](LLVM.md) to emit, index and verify the compiler output.
+The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.7 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [earlier measurements](../evidence/alpha6/RESULTS.md) cover alpha.6. See [LLVM IR](LLVM.md) to emit, index and verify the compiler output.
 
 For a Windows PowerShell session with an installed Rust toolchain and C++ build tools, use the native executable name.
 
@@ -96,7 +96,7 @@ cargo test --locked --offline --features checkpoint
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
 
-To validate the current file benchmark and release records, run `python3 scripts/check_alpha6.py`. Run `python3 -m unittest discover -s scripts` for the corresponding negative controls and earlier regression tests. These commands work without a model or a guest.
+To validate the alpha.6 file benchmark and release records, run `python3 scripts/check_alpha6.py`. Run `python3 -m unittest discover -s scripts` for the corresponding negative controls and earlier regression tests. These commands work without a model or a guest.
 
 The historical [paired trial audit](../scripts/check_performance.py) and its negative controls use only the bundled evidence. Run `python3 scripts/check_performance.py` and `python3 scripts/test_performance.py`. The second command damages copies in memory to check whether the audit rejects lost trials, stale identities, skipped cases and misreported timings.
 

@@ -1,6 +1,6 @@
 # Bolt
 
-**An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.6
+**An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.7
 
 Give Bolt a task, a set of files and a way to check the result. The agent inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
 
@@ -115,7 +115,7 @@ On Linux and macOS, `--provider local --local-profile /private/peer/profile.json
 
 ## Amazon Bedrock preview
 
-Build the current source with `cargo build --locked --release`. The published alpha.6 binaries predate this route. ChatGPT remains the default. Bedrock works independently of ChatGPT sign-in.
+The alpha.7 preview includes Bedrock. To build from source, use `cargo build --locked --release`. ChatGPT remains the default. Bedrock works independently of ChatGPT sign-in.
 
 Provide a short-lived [Amazon Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) through the process environment variable `AWS_BEARER_TOKEN_BEDROCK`. Use a trusted secret manager and restrict the key to the intended model. Keep it out of command arguments, source files and shell history. Bolt does not read AWS profiles, sign requests with IAM credentials or consult endpoint overrides. It cannot identify the AWS account behind a key.
 
