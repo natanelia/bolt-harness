@@ -1,0 +1,39 @@
+# What LLVM revealed about recovery
+
+26 December 2026 · Linux x86-64 · offline development trials
+
+Four separate uses of the same Rust journal reducer reached the release binary through generic instantiation. Passing the reader and callback by reference through common interfaces left **one definition**. The stripped musl binary shrank by **99,680 bytes (1.4%)**. The paired timing results were mixed. Peak process RSS at the median grew by 32 KiB on both recovery inputs. The smaller executable and single validation path are the reasons to keep this change.
+
+| Linux checkpoint build | [Original](7a89d47.jsonl) | [Shared validator](0f7f646.jsonl) |
+| --- | ---: | ---: |
+| Revision | `7a89d47` | `0f7f646` |
+| Stripped executable bytes | 7,144,520 | 7,044,840 |
+| Controller LLVM IR bytes | 137,435,635 | 134,398,286 |
+| `bh::store::validate_frames` definitions | 4 | 1 |
+| Total IR bytes for those definitions | 3,331,811 | 1,153,954 |
+
+The [LLVM indexer](../../../scripts/index_ir.py) counts text bytes in the named IR definitions. The linker, shared pages and execution paths determine how much code reaches disk and memory. Each build used the same Rust 1.100.1 toolchain, ThinLTO, checkpoint profile and 93 LLVM modules. Shared-host build times in these records are single observations.
+
+## Paired trials
+
+The [journal](share-journal.json), [history](share-history.json) and [repair and export](share-patch.jsonl) trials use 100 pairs per condition. Numbers in each cell are p50 and p95 in milliseconds. Journal and history use nearest ranks. Repair and export use the middle-pair median and nearest-rank p95.
+
+| Operation | Original | Shared validator |
+| --- | ---: | ---: |
+| Recover a saved answer | 3.33 / 7.48 | 3.48 / 7.87 |
+| Recover eight private edits | 25.31 / 42.70 | 24.73 / 42.61 |
+| Ten newest of 10,000 tasks | 15.52 / 21.06 | 15.46 / 21.63 |
+| Repair and export, 112,911 bytes | 22.85 / 31.43 | 22.57 / 31.45 |
+| Repair and export, two distant edits | 28.49 / 36.30 | 27.03 / 34.82 |
+
+The two journals contained three and eleven frames respectively. The large one exceeded 2 MiB. Each build read the same bytes in a new process. Recovery had to give the identical historical result without executing an effect or reviving grants. Corrupt sequence numbers, wrong predecessor digests, wrong checksums and two final-frame truncations had to withhold delivery. History ran with the source removed. Fresh insertion, a torn last record, restoration, changed ranking, timestamp ties and file removal were checked separately. The [export trial](../patch/README.md) independently checks the patches, receipts and selected bytes.
+
+All fixtures, compiler captures and histories were local. The Xeon Platinum 8573C host has four CPUs of quota and 16 GiB of memory. The synthetic state was on a private RAM filesystem. Measurements include process startup and exclude fixture preparation. Cold disk reads, inference, guest execution, a user's actual projects and review are outside these trials.
+
+Run from the repository root to check identities, pairing, samples, controls and reported distributions. The audit checks the saved records. It cannot authenticate who generated them or replace a new run.
+
+```sh
+d=evidence/development/replay
+python3 -EsB scripts/check_replay_bench.py "$d/7a89d47.jsonl" "$d/0f7f646.jsonl" \
+  "$d/share-journal.json" "$d/share-history.json" "$d/share-patch.jsonl"
+```
