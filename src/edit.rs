@@ -1,6 +1,8 @@
 //! Exact, private batch edits. The only authority is the immutable CLI selection.
 //! Every handle belongs to this task, tool instance, revision and byte range.
 mod focus;
+#[cfg(test)]
+mod tests;
 use crate::{
     problem::{Problem, Result, digest},
     source::{self, FILE_CAP, Files, Original, PATCH_CAP, Scope},
@@ -787,19 +789,53 @@ fn render(scope: &Scope, base: &Files, files: &Files, inverse: bool) -> Result<S
         } else {
             "/dev/null".to_owned()
         };
-        let patch = similar::TextDiff::configure()
-            .timeout(Duration::from_millis(120))
-            .diff_lines(old.as_ref(), new.as_ref())
-            .unified_diff()
-            .context_radius(3)
-            .header(&from, &to)
-            .to_string();
-        if out.len() + patch.len() > PATCH_CAP {
-            return Err(Problem::exhausted("Unified patch exceeds 160 KiB."));
-        }
-        out.push_str(&patch);
+        render_file(&mut out, &from, &to, old, new)
+            .map_err(|_| Problem::exhausted("Unified patch exceeds 160 KiB."))?;
     }
     Ok(out)
+}
+
+/// Enforce the limit while writing, including all previous files and headers.
+struct PatchWriter<'a>(&'a mut String);
+
+impl std::fmt::Write for PatchWriter<'_> {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        if s.len() > PATCH_CAP.saturating_sub(self.0.len()) {
+            return Err(std::fmt::Error);
+        }
+        self.0.push_str(s);
+        Ok(())
+    }
+}
+
+fn render_file(out: &mut String, from: &str, to: &str, old: &str, new: &str) -> std::fmt::Result {
+    use similar::{DiffOp, group_diff_ops, udiff::UnifiedDiffHunk};
+    use std::fmt::Write;
+
+    let change = similar::TextDiff::configure()
+        .timeout(Duration::from_millis(120))
+        .diff_lines(old, new);
+    let mut ops = change.ops().to_vec();
+    // When compacting repeated lines, similar 2.7 can leave the *empty*
+    // side of a delete/insert at its pre-compaction position. That side
+    // supplies no bytes but still determines a hunk's first or last offset.
+    // Derive it from the preceding operation. Never adjust an imported diff.
+    let (mut before, mut after) = (0, 0);
+    for op in &mut ops {
+        match op {
+            DiffOp::Delete { new_index, .. } => *new_index = after,
+            DiffOp::Insert { old_index, .. } => *old_index = before,
+            _ => {}
+        }
+        before = op.old_range().end;
+        after = op.new_range().end;
+    }
+    let mut dst = PatchWriter(out);
+    writeln!(dst, "--- {from}\n+++ {to}")?;
+    for group in group_diff_ops(ops, 3) {
+        write!(dst, "{}", UnifiedDiffHunk::new(group, &change, true))?;
+    }
+    Ok(())
 }
 
 fn offset(token: &str, sign: char) -> Option<(usize, usize)> {

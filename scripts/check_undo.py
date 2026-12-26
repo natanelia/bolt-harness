@@ -47,6 +47,11 @@ def run_case(binary, git, root, name, newline, ending):
     # Preserve a staged version that differs from the authorized working bytes.
     original = newline.join(["// working π".encode(), b"export const saved = 42;",
                              b"export const caption = 'Grey';"]) + ending
+    repeated = name.startswith("repeated-")
+    if repeated:
+        caption = b"// caption = 'Grey'"
+        original = newline.join([caption, caption, "/* π */ export const saved = 42;".encode()]) + ending
+    expected = original.replace(b"Grey", b"Gray", 1)
     inserted = b"export const addition = 12;" + ending
     removed = newline.join(["// obsolete π".encode(), b"export const retired = true;"]) + ending
     path.write_bytes(original)
@@ -55,7 +60,7 @@ def run_case(binary, git, root, name, newline, ending):
     untouched = tree(project/".git")
     contract = root/"acceptance.json"
     contract.write_text(json.dumps(dict(kind="text", cases=[
-        dict(name="remove old", path="src/colors.ts", literal="Grey", before=1, after=0),
+        dict(name="remove old", path="src/colors.ts", literal="Grey", before=1+int(repeated), after=int(repeated)),
         dict(name="new caption", path="src/colors.ts", literal="Gray", before=0, after=1),
         dict(name="preserved", path="src/colors.ts", literal="saved = 42", before=1, after=1),
         dict(name="retired file", path="src/retired.ts", measure="presence", before=1, after=0),
@@ -69,6 +74,10 @@ def run_case(binary, git, root, name, newline, ending):
             dict(span="s3", delete=True),
             dict(span="s1", old="Grey", new="Gray"), dict(span="s2", old="", new=inserted.decode())])
     ]
+    if repeated:
+        # The exact handle selects both occurrences. Replace its complete
+        # content, changing only the first one, with no ambiguous search.
+        actions[-1]["edits"][1] = dict(span="s1", replace=expected.decode())
     events = b"".join(json.dumps(row).encode()+b"\n" for row in actions)
     selected = cli("fix", "Correct the caption, add one module and remove the retired copy", "--provider", "session",
                    "--scope", "src", "--read", "src/existing.ts", "--create", "src/addition.ts",
@@ -85,7 +94,7 @@ def run_case(binary, git, root, name, newline, ending):
     require(cli("verify-export",task,"--dir",pair)["status"]=="answered","Unverified forward pair")
     for check in (["--check"], []):
         vcs("apply", "--whitespace=nowarn", *check, pair/"change.patch")
-    require(path.read_bytes()==original.replace(b"Grey",b"Gray") and target.read_bytes()==inserted and not retired.exists(),
+    require(path.read_bytes()==expected and target.read_bytes()==inserted and not retired.exists(),
             "Git installed different postimages")
     require(os.path.samestat(folder.stat(),original_dir), "Git replaced a bound parent")
     current = tree(folder)
@@ -111,6 +120,7 @@ def main():
     binary=args.binary.resolve(strict=True)
     git=Path(shutil.which("git")).resolve(strict=True)
     cases=[("lf",b"\n",b"\n"),("crlf",b"\r\n",b"\r\n"),("missing_final",b"\n",b"")]
+    cases += [("repeated-" + name, eol, end) for name, eol, end in cases]
     # Git creates test files with mode 0644. The parent is owner-only.
     old_mask=os.umask(0o022)
     try:

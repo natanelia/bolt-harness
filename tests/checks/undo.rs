@@ -246,3 +246,47 @@ fn symlinks_hardlinks_and_equal_bytes_in_replaced_neighbors_are_refused() {
         assert!(!dest.exists());
     }
 }
+
+#[test]
+fn repeated_first_line_round_trips_in_both_directions() {
+    for (initial, replacement) in [("Grey", "Gray"), ("Gray", "Grey")] {
+        let repo = Repo::new();
+        let source = format!("{initial}\nGrey\nsaved = 42\n");
+        let target = format!("{replacement}\nGrey\nsaved = 42\n");
+        repo.write("src/view.ts", &source);
+        let contract = |old, new| {
+            repo.write("cases.json",json!({"kind":"text","cases":[
+                {"name":"label","path":"src/view.ts","literal":"Gray","before":old,"after":new},
+                {"name":"preserved","path":"src/view.ts","literal":"saved = 42","before":1,"after":1}
+            ]}).to_string());
+        };
+        let was = u8::from(initial == "Gray");
+        contract(was, 1 - was);
+        let input = repo.outside("input.patch");
+        let patch = format!(
+            "--- a/src/view.ts\n+++ b/src/view.ts\n@@ -1,3 +1,3 @@\n-{initial}\n+{replacement}\n Grey\n saved = 42\n"
+        );
+        // An impossible offset in an external patch must still be rejected.
+        fs::write(&input, patch.replace("+1,3", "+2,3")).unwrap();
+        repo.check(&input, None).expect("stale", 5);
+        fs::write(&input, patch).unwrap();
+        let run = repo.check(&input, None);
+        run.expect("verified", 0);
+        let pair = repo.outside("pair");
+        bundle(&repo, &run, &pair);
+        assert_eq!(repo.source(), source);
+        repo.check(&pair.join("change.patch"), Some(run.revision()))
+            .expect("verified", 0);
+        repo.write("src/view.ts", &target);
+        let restored = repo.outside("after");
+        undo(&repo, run.task(), &restored).expect("answered", 0);
+        assert_eq!(
+            fs::read(pair.join("undo.patch")).unwrap(),
+            fs::read(restored.join("undo.patch")).unwrap()
+        );
+        contract(1 - was, was);
+        repo.check(&pair.join("undo.patch"), None)
+            .expect("verified", 0);
+        assert_eq!(repo.source(), target);
+    }
+}

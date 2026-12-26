@@ -292,7 +292,7 @@ Run `bh verify-export TASK_ID --dir DIRECTORY` with the original private state a
 
 A successful comparison reports `matches_receipt` and the original `contract_status`. It runs no checks and never upgrades a partial proposal. A regenerated inverse can differ if diff generation reached its time bound. A mismatch blocks the result even if the two patches look equivalent. This is a local integrity check with fresh inputs. It cannot authenticate a receipt from a different machine or promise future currency.
 
-To exercise both directions with Git in disposable dirty worktrees, run `python3 scripts/check_undo.py /path/to/bh`. The script tests LF, CRLF, UTF-8 and a missing final newline with separately staged bytes.
+To exercise both directions with Git in disposable dirty worktrees, run `python3 scripts/check_undo.py /path/to/bh`. The [six cases](../evidence/development/git-undo-repeated.json) cover LF, CRLF, UTF-8 and a missing final newline with separately staged bytes. Half change just the first of two identical lines. Git independently checks and applies each patch and inverse. The test confirms exact restoration of the working bytes and preservation of the index and refs. Bolt derives the zero-length side of a generated insertion or deletion from its running line offset. Incoming patches must already match all preimages and offsets.
 
 ## Independently check a retained private revision
 

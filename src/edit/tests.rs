@@ -1,0 +1,59 @@
+use super::*;
+
+fn fragments() -> Vec<Files> {
+    // All sequences of zero through five lines from a two-line alphabet.
+    // Include a separate family with CRLF, non-ASCII and no final newline.
+    let mut cases = Vec::new();
+    for (a, b, tail) in [("\n", "same\n", ""), ("\r\n", "π\r\n", "tail")] {
+        for size in 0..=5 {
+            for bits in 0..(1 << size) {
+                let mut text = String::new();
+                for i in 0..size {
+                    text.push_str(if bits & (1 << i) == 0 { a } else { b });
+                }
+                text.push_str(tail);
+                cases.push(Files::from([("view.ts".to_owned(), text.into())]));
+            }
+        }
+    }
+    cases
+}
+
+#[test]
+fn ordered_repeated_line_pairs_round_trip_exactly() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("view.ts"), "same\n").unwrap();
+    let mut grant = source::Approval::default();
+    grant.add("file", "view.ts").unwrap();
+    // Exercise just the codec. One stable regular-file grant supplies both
+    // path headers. Version and live source checks run in the CLI suite.
+    let scope = Scope::seal(root.path(), &grant).unwrap().0;
+    let cases = fragments();
+    let mut count = 0;
+    for a in &cases {
+        for b in &cases {
+            if a == b {
+                continue;
+            }
+            let patch = diff(&scope, a, b).unwrap();
+            let actual = apply(&scope, a, &patch)
+                .unwrap_or_else(|e| panic!("{a:?} -> {b:?}\n{patch}\n{e:?}"));
+            assert_eq!(actual, *b, "{patch}");
+            let restored = parse(&scope, b, &patch, Direction::RecoverBase).unwrap();
+            assert_eq!(restored, *a, "{patch}");
+            count += 1;
+        }
+    }
+    assert_eq!(count, 15_750);
+}
+
+#[test]
+fn patch_limit_is_global_and_stops_before_an_oversized_append() {
+    use std::fmt::Write;
+    let mut output = "x".repeat(PATCH_CAP - 2);
+    let mut dst = PatchWriter(&mut output);
+    dst.write_str("π").unwrap();
+    assert!(dst.write_str("!").is_err());
+    assert_eq!(output.len(), PATCH_CAP);
+    assert!(output.ends_with('π'));
+}

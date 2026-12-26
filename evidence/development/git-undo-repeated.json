@@ -1,0 +1,65 @@
+{
+  "schema": "bolt.git-undo/1",
+  "binary": "945db789a73dc26c081d6c4a217a82506814e3bb7022305291670cad51abe1f7",
+  "script": "8e93727c3e666c9607b11957d8aaa63d226ef0ce5ab9e14fbacbd03702f6b193",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "git": "git version 2.56.1",
+  "inference": false,
+  "disposable_only": true,
+  "cases": [
+    {
+      "case": "lf",
+      "change": "9cbdda67824bd145ce482316a530b17cd9b0a4909450929f041c7f3b6d7590aa",
+      "undo": "764a91e4ffe4f2bed381520e0ad1006031a8cdc8f54f09f2a4b16f30fa5ac11e",
+      "created_removed_and_edited": true,
+      "working_bytes_restored": true,
+      "index_and_refs_preserved": true,
+      "host_write_by_bolt": false
+    },
+    {
+      "case": "crlf",
+      "change": "b75ea5524cfd1bcb3c5131811448519b3785990ad4708a16b9d1a6d9bd25da16",
+      "undo": "2cd8d84f1ab2e509c775abbaf0368b43dce059c39f7bc46b77d94ad251dcb1f4",
+      "created_removed_and_edited": true,
+      "working_bytes_restored": true,
+      "index_and_refs_preserved": true,
+      "host_write_by_bolt": false
+    },
+    {
+      "case": "missing_final",
+      "change": "e88b357d8057e5dec6466085f97f73e1993cd79701a81666cf3824138fb816e1",
+      "undo": "0ee7f7619fcbf0257fb35f3502f773425ec928fa18ea0c29835dbf7121b92d26",
+      "created_removed_and_edited": true,
+      "working_bytes_restored": true,
+      "index_and_refs_preserved": true,
+      "host_write_by_bolt": false
+    },
+    {
+      "case": "repeated-lf",
+      "change": "824a40ff0dfb530442a92ed7603251409bd8967f6584d5cf2498cd6082c09ffe",
+      "undo": "f3d3659e8b1430ed16a744941846fe874e346972eb9c3ee34898da3fcd7519f6",
+      "created_removed_and_edited": true,
+      "working_bytes_restored": true,
+      "index_and_refs_preserved": true,
+      "host_write_by_bolt": false
+    },
+    {
+      "case": "repeated-crlf",
+      "change": "59aff58e9f04f9635811dcd09e77d37ae3a9d8e2e6785800b49f119be5e197a8",
+      "undo": "1cb5e9283b47b2bfad04888cb0b6b07d88a94dedc94d225bb725d134259ad946",
+      "created_removed_and_edited": true,
+      "working_bytes_restored": true,
+      "index_and_refs_preserved": true,
+      "host_write_by_bolt": false
+    },
+    {
+      "case": "repeated-missing_final",
+      "change": "c1723cc80d594c6f933733f8096d207ff36e7af2f331bf71e80aff8abad2049c",
+      "undo": "0b0d8f35f9f70ce8bec23713aceacfbf1c0a564af3964dc1c534931d7f650e74",
+      "created_removed_and_edited": true,
+      "working_bytes_restored": true,
+      "index_and_refs_preserved": true,
+      "host_write_by_bolt": false
+    }
+  ]
+}
