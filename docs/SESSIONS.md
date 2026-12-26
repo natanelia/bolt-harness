@@ -86,6 +86,23 @@ Run `bh session SESSION_ID --audit` to replay every referenced journal in order.
 
 Both modes are read-only. Neither re-executes code, refreshes an old result or reports an old patch as current. Measure complete replay separately with `--audit-samples 100` in the benchmark below.
 
+## Keep a patch across a checker upgrade
+
+**Export a reviewed patch before changing versions.** Use `bh export TASK_ID --out ../reviewed` while it still passes the old checker. Pick a fresh destination outside the project. Save the full candidate ID, base ID, patch digest and frozen contract alongside the export.
+
+After upgrading, `bh session SESSION_ID --audit` can still report that the old checker accepted the patch. If the checker identity changed, `bh review TASK_ID` may now return **stale** with exit 5. Bolt keeps the old result in history. A stale task cannot authorize another export.
+
+Check the exported diff as a new task. For a one-file text contract like the [upgrade example](../scripts/check_cross_journal.py), run the following from the original project with your actual filename, contract and full candidate ID.
+
+```sh
+bh check --file names.ts --contract ../cases.json \
+  --patch ../reviewed/change.patch --expected-revision FULL_CANDIDATE_ID --json
+```
+
+Compare the new receipt's base, candidate and patch digest with the saved values. `--expected-revision` pins the candidate. If the base has moved or the patch differs, review the change again. Project-code checks require a supported guest and fresh permission.
+
+In the [alpha.8 to alpha.9 exercise](../evidence/alpha9/offline/upgrade.json), the same patch passed three assertions on the base and three on the candidate with each checker. All six old claims became stale under the new checker. The original journals survived an additional turn. A damaged copy of the first journal caused a full audit to stop with exit 6. The [TLA+ example](../experiments/sessions/upgrade/model/README.md) separates historical recovery from a current grade.
+
 ## Recovery guarantees
 
 - Bolt binds the session to the project root's path and filesystem identity and the active policy. A matching spelling of a replaced directory is insufficient. A managed launcher must allow reading and retention for new turns. The checkpoint cannot be used with `--no-history`.
