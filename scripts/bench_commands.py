@@ -7,6 +7,7 @@ import os
 import platform
 import random
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -107,7 +108,19 @@ def benchmark(args, root, log):
     if args.cpu is not None:
         os.sched_setaffinity(0, {args.cpu})
     hashes = {k: sha(p) for k, p in executables.items()}
-    record(log, dict(schema="bolt.command-cost/1", binaries=hashes, help=help_hashes,
+    # The same bytes on two inodes can have different resident file pages.
+    # Keep both arms on the same filesystem, without concurrent mappings.
+    programs = {}
+    for i in range(args.copies):
+        for arm, exe in executables.items():
+            clone = root / f"{arm}-{i}" / "bh"
+            clone.parent.mkdir(mode=0o700)
+            shutil.copyfile(exe, clone)
+            clone.chmod(0o500)
+            require(sha(clone) == hashes[arm], "Executable copy differs")
+            programs[arm, i] = clone
+    record(log, dict(schema="bolt.command-cost/2" if args.copies else "bolt.command-cost/1",
+                     **({"copies": args.copies} if args.copies else {}), binaries=hashes, help=help_hashes,
                      launcher=sha(SOURCE), measure=sha(Path(__file__)), kernel=platform.release(),
                      cpu=next(x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text()
                               .splitlines() if x.startswith("model name")),
@@ -125,16 +138,19 @@ def benchmark(args, root, log):
             if cycle and orders[case][cycle - 1]:
                 order.reverse()
             for arm in order:
-                stats, key = measure(launcher, executables[arm], project, env, case)
+                copy = cycle % args.copies if args.copies else None
+                binary = programs[arm, copy] if args.copies else executables[arm]
+                stats, key = measure(launcher, binary, project, env, case)
                 require(descriptors.setdefault(case, key) == key, f"Different {case} evidence")
-                record(log, dict(cycle=cycle, case=case, arm=arm, **stats))
+                record(log, dict(cycle=cycle, case=case, arm=arm, **({"copy": copy} if args.copies else {}), **stats))
                 if cycle:
                     samples[case][arm].append(stats)
         if cycle % 20 == 0:
             print(f"Completed {cycle}/{args.cycles} pairs per command", flush=True)
     require(not (root/"state").exists() and (project/PATH).read_text() == BODY
             and len(list(project.iterdir())) == 1 and not list(home.iterdir()), "Unexpected write")
-    require({k: sha(p) for k, p in executables.items()} == hashes, "Executable changed")
+    require({k: sha(p) for k, p in executables.items()} == hashes and
+            all(sha(p) == hashes[k] for (k, _), p in programs.items()), "Executable changed")
     summary = {}
     for case, groups in samples.items():
         summary[case] = {}
@@ -154,7 +170,10 @@ if __name__ == "__main__":
     parser.add_argument("--cycles", type=int, default=3)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cpu", type=int)
+    parser.add_argument("--copies", type=int, default=0,
+                        help="Rotate independent executable copies per arm. The default uses each original in place.")
     options = parser.parse_args()
     require(1 <= options.cycles <= 1000, "Choose 1–1000 pairs per condition")
+    require(0 <= options.copies <= min(10, options.cycles), "Choose up to 10 copies and at most one per cycle")
     with tempfile.TemporaryDirectory(prefix="bolt-commands-") as temporary, options.out.open("x") as out:
         benchmark(options, Path(temporary), out)

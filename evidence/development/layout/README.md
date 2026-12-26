@@ -65,3 +65,41 @@ The selected [Linux script](../../../src/provider/pages.ld) uses the decode, too
 ```sh
 (cd scripts && python3 -EsB -m unittest test_layout_screen test_bench_layout)
 ```
+
+## Two fresh builds
+
+Both [control](69b5fbf.jsonl) and [trial](1b9e012.jsonl) were built from Git with the checkpoint feature on Linux x86-64. The trial changes the release linker script. It grows the binary by 224 bytes. Both captures verified 94 LLVM IR modules with LLVM 23.1.5. The control was identical to the original executable in the screen. The host used Rust 1.100.1, Linux 6.18.64, a Xeon Platinum 8573C, a four-CPU quota and 16 GiB of RAM. The two compilations overlapped. Command trials started after both finished.
+
+**Memory fell on source and repair work.** The largest relative change in [100 local pairs](placement.jsonl) was a 15.8% reduction after the preview. The same two builds completed [three paired Python repairs](guest-placement.jsonl) in private guests. Numbers below are median controller PSS in KiB. The guest measure selects the highest observed sample per repair. Local measures select a single waiting point. Six of 808 local samples, including warm-ups, changed PSS during collection. All passed the bracket check.
+
+| Observation | Earlier | Later | Anonymous, earlier → later |
+| --- | ---: | ---: | ---: |
+| First plain prompt | 2,836 | 2,772 | 128 → 128 |
+| After preview | 3,624 | 3,052 | 152 → 152 |
+| Awaiting first agent action | 4,756 | 4,244 | 640 → 640 |
+| After cited search | 4,884 | 4,564 | 640 → 640 |
+| While awaiting guest checks | 5,816 | 5,560 | 228 → 228 |
+
+**How the executable was installed mattered.** The in-place control in the guest trial reported 5,816 KiB. Its byte-identical counterpart during the screen reported 4,732 KiB. The mapped pages differed. These observations do not establish the kernel mechanism. To check sensitivity to this, we repeated the command comparison with eight independent files per arm. The command driver verifies their bytes before and after the experiment.
+
+Each cell below gives median wall time / p95 in ms from 200 paired launches per command on that CPU. Each arm used a fresh process, warm filesystem caches and a single warm-up per command. The table retains the initial tests in place and the repetition using copies. Each sample includes CPU, minor faults, context switches and the peak RSS from `wait4`. The help pages matched across the builds. Every series checked exact reads, matches, the referenced answer and unchanged source. A live revision includes file identity, so it is compared within each series. All four series shared the same fixture content and private answer identity.
+
+| Install and CPU | Version | Read | Search | Focused answer |
+| --- | ---: | ---: | ---: | ---: |
+| [In place, 2](placement-2.jsonl) | 1.19 / 3.19 → 1.19 / 3.24 | 2.14 / 4.58 → 2.18 / 4.43 | 2.44 / 4.63 → 2.31 / 4.47 | 3.31 / 6.18 → 3.33 / 6.57 |
+| [In place, 3](placement-3.jsonl) | 1.61 / 3.27 → 1.48 / 3.27 | 2.84 / 4.90 → 2.68 / 5.12 | 2.72 / 5.21 → 2.78 / 5.04 | 3.88 / 7.08 → 3.89 / 6.38 |
+| [Copies, 2](copies-2.jsonl) | 1.30 / 3.71 → 1.47 / 4.16 | 2.86 / 5.87 → 2.56 / 5.24 | 2.78 / 5.79 → 2.84 / 5.35 | 4.05 / 7.68 → 3.88 / 7.28 |
+| [Copies, 3](copies-3.jsonl) | 1.68 / 3.72 → 1.58 / 3.46 | 2.77 / 4.55 → 2.85 / 4.51 | 2.78 / 4.86 → 2.72 / 4.78 | 4.02 / 6.35 → 4.24 / 6.50 |
+
+On both CPUs with independent copies, median peak RSS changed by +64 KiB for version, −704 KiB for read, −704 KiB for search and −448 KiB for the focused answer. In-place peaks had a different baseline. Elapsed time was mixed across cores. The shared host also handled unrelated development commands during parts of these trials.
+
+In [600 paired private fixes and inverse exports](patch.jsonl) on RAM-backed scratch, the six median peak RSS measurements fell by 256–260 KiB. Median combined time fell on five cases, but increased on the smallest patch from 15.52 to 15.84 ms. The CRLF p95 increased from 33.34 to 39.44 ms. These workloads check scripted text edits and verified inverse patches. They omit inference and human review.
+
+Keep this as a Linux preview memory change. The data do not support a general speed claim or qualification under the PRD. Release evaluation needs independent projects, other machines and comparable storage conditions.
+
+```sh
+python3 -EsB scripts/bench_commands.py "$NEW" --control "$OLD" --cpu 2 --cycles 200 --copies 8 --out commands.jsonl
+python3 -EsB scripts/audit_commands.py commands.jsonl
+python3 -EsB scripts/bench_patch.py --audit evidence/development/layout/patch.jsonl
+(cd scripts && python3 -EsB -m unittest test_layout_screen test_bench_layout)
+```

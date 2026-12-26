@@ -39,7 +39,9 @@ def audit(path):
     with path.open("rb") as stream:
         head = take(stream)
         cycles = head["cycles"]
-        require(head["schema"] == "bolt.command-cost/1" and head["seed"] == SEED
+        copies = head.get("copies", 0)
+        require(head["schema"] == ("bolt.command-cost/2" if copies else "bolt.command-cost/1")
+                and type(copies) is int and 0 <= copies <= min(cycles, 10) and head["seed"] == SEED
                 and head["cases"] == CASES and type(cycles) is int and 1 <= cycles <= 1000
                 and head["source"] == hashlib.sha256(BODY.encode()).hexdigest()
                 and set(head["binaries"]) == set(ARMS)
@@ -51,6 +53,8 @@ def audit(path):
             row = take(stream)
             require((row.pop("cycle"), row.pop("case"), row.pop("arm")) == (cycle, case, arm),
                     "Missing or reordered command")
+            if copies:
+                require(row.pop("copy", None) == cycle % copies, "Missing or reordered executable copy")
             fields = COUNTERS if case == "version" else COUNTERS | {"controller_us"}
             require(row.keys() == fields and all(type(x) is int and x >= 0 for x in row.values())
                     and row["maxrss_kib"] and row["wall_ns"] and row.get("controller_us", 0)*1000 <= row["wall_ns"],
