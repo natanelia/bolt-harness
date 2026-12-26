@@ -1,8 +1,61 @@
 """Release records must match the exact version, platform, binary and protocol."""
 import json
+import struct
 import unittest
 
-from package import ROOT, check_smoke, platform_dir, sha
+from package import ROOT, check_smoke, inspect_native, platform_dir, sha
+
+
+class LinuxLayout(unittest.TestCase):
+    @staticmethod
+    def image(arm):
+        page = 65536 if arm else 4096
+        data = bytearray(1024)
+        data[:7] = b"\x7fELF\x02\x01\x01"
+        struct.pack_into("<HHIQQ", data, 16, 2, 183 if arm else 62, 1, page + 513, 64)
+        struct.pack_into("<HHH", data, 52, 64, 56, 4)
+        for i, (tag, flags, pos, addr, length, memory, alignment) in enumerate([
+            (1, 4, 0, 0, 512, 512, page),
+            (1, 5, 512, page + 512, 256, 256, page),
+            (1, 6, 768, 2*page + 768, 256, 512, page),
+            (0x6474e551, 6, 0, 0, 0, 0x1000000, 0),
+        ]):
+            struct.pack_into("<IIQQQQQQ", data, 64+i*56, tag, flags, pos, addr, addr, length, memory, alignment)
+        return data
+
+    def test_both_static_targets(self):
+        for arm, label in ((False, "linux-x86_64"), (True, "linux-arm64")):
+            self.assertEqual(inspect_native(label, self.image(arm)), dict(elf_interpreter=None))
+            with self.assertRaisesRegex(ValueError, "architecture"):
+                inspect_native(label, self.image(not arm))
+
+    def test_reject_incomplete_and_inconsistent_headers(self):
+        code = 64 + 56
+        data = code + 56
+        stack = data + 56
+        for fmt, offset, value, why in [
+            ("H", 54, 55, "program headers"),
+            ("H", 56, 22, "program headers"),
+            ("I", code + 4, 7, "permissions"),
+            ("I", stack + 4, 7, "stack"),
+            ("I", stack, 0, "stack"),
+            ("I", stack, 3, "dynamic loader"),
+            ("Q", 24, 1, "entry point"),
+            ("Q", 24, 4096+768, "entry point"),
+            ("Q", code + 32, 1, "entry point"),
+            ("Q", data + 16, 4096+768, "Overlapping"),
+            ("Q", code + 8, 513, "alignment"),
+            ("Q", code + 48, 8192, "alignment"),
+            ("Q", data + 32, 257, "Incomplete"),
+            ("Q", data + 40, 255, "Incomplete"),
+        ]:
+            with self.subTest(field=offset, value=value), self.assertRaisesRegex(ValueError, why):
+                binary = self.image(False)
+                struct.pack_into("<" + fmt, binary, offset, value)
+                inspect_native("linux-x86_64", binary)
+        for n in (0, 36, 63, 64, 64 + 4*56 - 1, 1023):
+            with self.subTest(truncated=n), self.assertRaises(ValueError):
+                inspect_native("linux-x86_64", self.image(False)[:n])
 
 
 class ReleaseRecords(unittest.TestCase):

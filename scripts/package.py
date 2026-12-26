@@ -155,17 +155,45 @@ def macho_profile(data, arm):
     return dict(minimum_macos=minimum, libraries=sorted(imports), ad_hoc_pages_verified=page_count)
 
 
+def linux_profile(data, arm):
+    """Check the static ELF64 program headers emitted by our Linux release toolchain."""
+    require(len(data) >= 64 and data[:7] == b"\x7fELF\x02\x01\x01", "Expected a little-endian ELF64 file")
+    kind, machine, version, entry, offset = struct.unpack_from("<HHIQQ", data, 16)
+    require(machine == (183 if arm else 62), "Wrong ELF architecture")
+    size, width, count = struct.unpack_from("<HHH", data, 52)
+    require(kind in (2, 3) and version == 1 and size == 64 and width == 56 and 0 < count < 0xffff
+            and offset >= size and offset + width * count <= len(data), "Invalid Linux program headers")
+    # Check virtual pages at the largest supported page size for this target.
+    # File offsets can legitimately share a page in two different mappings.
+    page = 65536 if arm else 4096
+    end = 0
+    entry_loaded = False
+    stacks = []
+    for i in range(count):
+        tag, flags, pos, address, _, filesz, memsz, align = struct.unpack_from("<IIQQQQQQ", data, offset+i*width)
+        require(tag != 3, "Linux build unexpectedly needs a dynamic loader")
+        if tag == 0x6474e551:  # PT_GNU_STACK
+            stacks.append(flags)
+        if tag != 1:  # PT_LOAD
+            continue
+        require(0 < memsz and filesz <= memsz and pos + filesz <= len(data) and address + memsz <= 2**64,
+                "Incomplete Linux load segment")
+        require(align >= page and not (align & (align-1)) and address % align == pos % align,
+                "Inconsistent Linux load alignment")
+        require(flags in (4, 5, 6), "Unexpected Linux segment permissions")
+        require(address // page >= end, "Overlapping Linux load pages")
+        end = (address + memsz + page-1) // page
+        if flags == 5 and address <= entry < address + filesz:
+            entry_loaded = True
+    require(entry_loaded, "Missing file-backed Linux entry point")
+    require(stacks == [6], "Expected one non-executable Linux stack")
+    return dict(elf_interpreter=None)
+
+
 def inspect_native(label, data):
     arm = label.endswith("arm64")
     if label.startswith("linux"):
-        require(data[:6] == b"\x7fELF\x02\x01", "Expect a 64-bit little-endian ELF")
-        machine = struct.unpack_from("<H", data, 18)[0]
-        require(machine == (183 if arm else 62), "Wrong ELF architecture")
-        offset = struct.unpack_from("<Q", data, 32)[0]
-        width, count = struct.unpack_from("<HH", data, 54)
-        require(all(struct.unpack_from("<I", data, offset+i*width)[0] != 3 for i in range(count)),
-                "Linux build unexpectedly needs a dynamic loader")
-        return dict(elf_interpreter=None)
+        return linux_profile(data, arm)
     elif label.startswith("windows"):
         require(data[:2] == b"MZ", "Expect a PE file")
         offset = struct.unpack_from("<I", data, 60)[0]
