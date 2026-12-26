@@ -27,6 +27,10 @@ python3 test_driver.py
 python3 check.py --jobs 3 --tier1 --tlc-jar /path/to/tla2tools.jar --out bounded.json
 ```
 
+The [alpha.7 report](../evidence/alpha7/formal.json) covers 45 finite models. Both engines agreed on 14,337 distinct states, detected the expected invariant violation in each of 523 deliberately weakened variants and reached 306 named witnesses. The separate replay covered 20 recorded traces and 234 states. Both engines rejected a duplicate baseline and a forged verdict. This is bounded model evidence. It does not prove that a Rust executable or operating system implements every transition.
+
+Run `python3 -EsB formal/audit.py` from the repository root for a fast offline check of the saved results, model inputs, coverage, expected rules and recorded trace projection. This check needs neither Node nor Java and makes no inference or network requests. To generate fresh evidence, use both checkers as shown above.
+
 The [earlier development report](../evidence/development/formal-bounded.json) was collected with the three-job command above. Across the 20 finite models both checkers agreed exactly on 10,946 distinct states, 183 rejected changes and 100 reachable witnesses. They also agreed on the separate 234-state replay of 20 traces and its two rejection controls. The run took 913 seconds on the shared Linux host while a release build was active. This establishes agreement for these inputs. It cannot determine a speedup or establish that the Rust implementation refines the models.
 
 The earlier [alpha.6 report](../evidence/alpha6/formal.json) includes engine versions, model and configuration digests, finite graph sizes, expected invariant violations and replay results. Neither checker invokes Codex, a project test, Docker or a guest. Each model runs in an isolated temporary directory. The quick run skips deliberately broken models and reachability probes. For a short development run, `python3 check.py --model SignIn --model Direct` checks the ordinary login and direct grant decisions with their negative controls. Repeat `--model` to select more than one. Omit this filter for release evidence.
