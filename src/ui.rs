@@ -483,6 +483,10 @@ impl Ui {
                 pool.participants_before
             ));
         }
+        if let Some(plan) = &r.addons {
+            text.push('\n');
+            text.push_str(&plan.summary());
+        }
         for pin in &r.pins {
             text.push_str(&format!(
                 "\n  Matched   {} · {}",
@@ -780,6 +784,10 @@ impl Ui {
                 "\n  Session   {} · turn {}",
                 session.id, session.turn
             ));
+        }
+        if let Some(plan) = &r.addons {
+            msg.push('\n');
+            msg.push_str(&plan.summary());
         }
         if let Some(rule) = &r.recipe {
             msg.push_str(&format!(

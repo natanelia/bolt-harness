@@ -52,6 +52,7 @@ const GUIDE: &str =
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
   /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
+  /skill PATH   select advisory SKILL.md        /skills       show · clear to remove
   /session      checkpoint and recent turns
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /accept [ID]  /revise [ID]  /reject [ID]       review and record one local decision
@@ -140,6 +141,9 @@ impl Session {
             println!("  Shared     {mib} MiB requested across participating tasks");
         }
         println!("  Help       {}", self.limits.help_level.label());
+        if let Some(summary) = setup.addons.summary() {
+            println!("{summary}");
+        }
         for (mode, p) in grants.iter().take(12) {
             println!("  {mode:<10} {}", printable(p));
         }
@@ -305,6 +309,31 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
+            "skill" | "skills" => {
+                match (op, arg) {
+                    ("skills", "clear") => self.setup.addons = Default::default(),
+                    ("skills", "") => self.setup.addons.pin(&setup.scope.base, &self.limits)?,
+                    ("skill", path) => {
+                        self.setup
+                            .addons
+                            .select_skill(path, &setup.scope.base, &self.limits)?
+                    }
+                    _ => {
+                        return Err(Problem::blocked(
+                            "Use /skill PATH, /skills or /skills clear.",
+                        ));
+                    }
+                }
+                println!(
+                    "{}",
+                    self.setup
+                        .addons
+                        .summary()
+                        .as_deref()
+                        .unwrap_or("  No skills selected.")
+                );
+                return Ok(Action::Done);
+            }
             "show" => {
                 self.show();
                 return Ok(Action::Done);
@@ -394,6 +423,7 @@ impl Session {
             "clear" if arg.is_empty() => {
                 self.setup.scope.clear_checks();
                 self.setup.scope.grant = Default::default();
+                self.setup.addons = Default::default();
                 self.required.clear();
                 self.setup.focus = None;
                 self.setup.focus_queries.clear();
@@ -793,7 +823,7 @@ impl Session {
 }
 
 pub fn run(
-    setup: Setup,
+    mut setup: Setup,
     state: Option<PathBuf>,
     limits: Limits,
     cancel: Arc<AtomicBool>,
@@ -814,6 +844,7 @@ pub fn run(
             "The attached session owns stdin. Use bh ask, fix or run --provider session.",
         ));
     }
+    setup.addons.pin(&setup.scope.base, &limits)?;
     let plain = plain || std::env::var("TERM").is_ok_and(|t| t == "dumb");
     let mut writer = None;
     let mut watcher = None;

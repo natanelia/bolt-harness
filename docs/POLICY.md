@@ -32,6 +32,7 @@ All fields are required. Unknown fields and rights, relative paths, expired rule
 | `session` | Exchange decisions with an attached client |
 | `chatgpt` | Direct ChatGPT account and model requests |
 | `local` | Authenticated local peer |
+| `skills` | Include explicitly selected external SKILL.md advice in a task. The read and provider rights still apply. |
 | `bedrock` | AWS model route and budget lookups |
 | `codex` | Optional external CLI adapter |
 | `export` | Write an inert patch bundle |

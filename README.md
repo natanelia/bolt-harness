@@ -20,6 +20,10 @@ A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use 
 | `bh doctor --live --probe-local /path/to/profile.json` | Authentication of the configured local model socket without loading a model or requesting inference. |
 | `bh doctor --live --probe-guest tests/fixtures/lanes` | The [exact bundled repair](docs/RUNNER.md#probe-the-installed-guest) passed a baseline and a candidate check in the selected guest. Only a verified receipt establishes that outcome. |
 
+## Agent skills
+
+Attach a reviewed [SKILL.md](docs/SKILLS.md) as advisory instructions with `--skill PATH` on `ask`, `fix`, `run` or `chat`. Preview the selection offline with `bh skills --base project --skill /path/to/SKILL.md`. Use `/skill PATH`, `/skills` and `/skills clear` in the terminal. Select files outside the project. Bolt checks the content again before each turn. Skills cannot add grants or change the checker.
+
 ## Interactive terminal
 
 Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. It redraws up to six draft rows, updates changed lines in place and writes ordinary typing directly when it fits the current row. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Use `/glob PATTERN` to filter code trees by path. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Browse approved names with [`/files` and `/more`](docs/FILE_TOOLS.md#find-a-file-by-name). Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.

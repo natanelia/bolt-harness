@@ -26,6 +26,7 @@ pub enum Right {
     TaskLauncher,
     Export,
     Session,
+    Skills,
     Chatgpt,
     Codex,
     Local,
@@ -167,6 +168,7 @@ impl Limits {
         if !m.allow.contains(&Right::Read)
             || self.group_launcher && !m.allow.contains(&Right::GroupLauncher)
             || self.task_launcher && !m.allow.contains(&Right::TaskLauncher)
+            || !req.addons.permitted(&m.allow)
             || req.session.is_some() && !m.allow.contains(&Right::Retain)
             || edit && !m.allow.contains(&Right::Edit)
             || edit && req.grant.allows_deletion() && !m.allow.contains(&Right::Delete)
@@ -199,6 +201,7 @@ impl Receipt {
         if !m.allow.contains(&Right::Read)
             || self.limits.group_launcher && !m.allow.contains(&Right::GroupLauncher)
             || self.limits.task_launcher && !m.allow.contains(&Right::TaskLauncher)
+            || self.addons.as_ref().is_some_and(|v| !v.permitted(&m.allow))
             || self.session.is_some() && !m.allow.contains(&Right::Retain)
             || self.intent != "ask" && !m.allow.contains(&Right::Edit)
             || self.scope.allows_deletion() && !m.allow.contains(&Right::Delete)

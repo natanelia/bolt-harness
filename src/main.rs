@@ -1,4 +1,5 @@
 //! Bolt. The selected model proposes actions. The harness owns state, effects and acceptance.
+mod addons;
 mod agent;
 mod chat;
 mod console;
@@ -147,6 +148,8 @@ struct Task {
 #[derive(Args, Clone)]
 #[cfg_attr(test, derive(PartialEq))]
 struct Setup {
+    #[command(flatten)]
+    addons: addons::Options,
     /// Append under an existing private session ID. In chat, "new" creates one.
     #[arg(long, value_name = "ID")]
     session: Option<String>,
@@ -254,6 +257,7 @@ impl Setup {
             allow_metered: false,
             bedrock_budget: None,
             local_profile: None,
+            addons: Default::default(),
             model: None,
         }
     }
@@ -266,6 +270,7 @@ impl Setup {
             explain_change: self.explain_change,
             budget: self.bedrock_budget,
             local_profile: self.local_profile,
+            addons: self.addons,
             focus: self.focus,
             focus_queries: self.focus_queries,
             follow: self.follow,
@@ -311,6 +316,13 @@ enum Command {
         base: PathBuf,
         #[arg(long, value_name = "FILE")]
         contract: PathBuf,
+    },
+    /// Preview explicitly selected advisory skills without calling a provider.
+    Skills {
+        #[arg(long, default_value = ".")]
+        base: PathBuf,
+        #[command(flatten)]
+        options: addons::Options,
     },
     /// Interactive terminal with native scrollback. Starts read-only.
     #[command(visible_alias = "tui")]
@@ -465,6 +477,7 @@ impl Selection {
             explain_change: false,
             budget: None,
             local_profile: None,
+            addons: Default::default(),
             base: self.base,
             grant: self.grant,
             pins: self.pins,
@@ -512,6 +525,7 @@ fn dispatch(
             );
             ui.answer(&text, value)
         }
+        Command::Skills { base, options } => options.preview(&base, &clock.limits, ui),
         Command::Search(options) => options.execute(ui, clock),
         Command::Files(options) => options.execute(ui, clock),
         Command::Read(options) => options.execute(ui, clock),
@@ -886,6 +900,7 @@ fn run_cli(cli: Cli) -> ExitCode {
                 | Command::Files(_)
                 | Command::Search(_)
                 | Command::Witness { .. }
+                | Command::Skills { .. }
         )
     {
         return ExitCode::from(

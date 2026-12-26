@@ -467,6 +467,8 @@ pub struct ChatGptPlan {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Receipt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub addons: Option<Box<crate::addons::Plan>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pins: Vec<crate::source::scan::Pin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -557,6 +559,10 @@ impl Receipt {
                 self.started_ms,
             ),
         );
+        let base = match &self.addons {
+            Some(selection) => hash_json("bolt.addons/1", &(&base, selection)),
+            None => base,
+        };
         let base = match &self.recipe {
             Some(rule) => hash_json("bolt.recipe/1", &(&base, rule)),
             None => base,
@@ -856,6 +862,9 @@ impl Receipt {
         }
         if !self.pins.is_empty() {
             result["matched_scans"] = json!(self.pins);
+        }
+        if let Some(plan) = &self.addons {
+            result["addons"] = json!(plan);
         }
         if let Some(selection) = &self.follow {
             result["follow"] = json!(selection);
@@ -1399,6 +1408,11 @@ fn validate_frames(
             Record::Prepared { receipt: r }
                 if prepared.is_none()
                     && ((r.intent == "recipe") == r.recipe.is_some())
+                    && r.addons.as_ref().is_none_or(|a| {
+                        a.valid()
+                            && r.provider != "none"
+                            && matches!(r.intent.as_str(), "ask" | "fix" | "run")
+                    })
                     && !r.limits.no_history
                     && r.session.as_ref().is_none_or(|s| {
                         s.valid() && matches!(r.intent.as_str(), "ask" | "fix" | "run")

@@ -8,3 +8,4 @@ mod doctor;
 mod mcp;
 mod policy;
 mod session;
+mod skills;

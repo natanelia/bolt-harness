@@ -21,6 +21,7 @@ use std::{
 };
 
 pub struct Request {
+    pub addons: crate::addons::Options,
     pub session: Option<String>,
     pub intent: &'static str,
     pub goal: String,
@@ -63,6 +64,7 @@ enum Driver {
     Local(Box<local::Client>),
 }
 struct Agent<'a> {
+    addons: Option<Box<crate::addons::Loaded>>,
     workspace: Workspace,
     r: Receipt,
     log: Option<Journal>,
@@ -153,6 +155,9 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         preview["launcher"] = json!(
             "experimental · stopped read-only container retained across this task · fresh isolated guest per check"
         );
+    }
+    if let Some(plan) = &r.addons {
+        preview["addons"] = json!(plan);
     }
     if let Some(plan) = &r.local {
         preview["local"] = json!(plan);
@@ -416,6 +421,7 @@ pub fn run(
         rates.fits(0)?;
         plan.rates = Some(rates);
     }
+    let addons = req.addons.load(&scope.root, &clock.limits)?;
     let bytes = base.values().map(|s| s.len() as u64).sum();
     trace.finish(
         clock,
@@ -513,6 +519,7 @@ pub fn run(
         None
     };
     let mut r = Receipt {
+        addons: addons.as_ref().map(|v| Box::new(v.plan.clone())),
         bedrock_pin,
         registration,
         pins,
@@ -707,6 +714,7 @@ pub fn run(
         None
     };
     let mut agent = Agent {
+        addons,
         workspace: Workspace::new(scope, base),
         r,
         log,
@@ -792,8 +800,15 @@ impl Agent<'_> {
         }
         self.recheck()
     }
+    fn recheck_addons(&self) -> Result<()> {
+        if let Some(addons) = &self.addons {
+            addons.current(&self.r.scope.root)?;
+        }
+        Ok(())
+    }
     fn recheck(&self) -> Result<()> {
         self.r.authority()?;
+        self.recheck_addons()?;
         self.r.scope.guard(&self.workspace.original)?;
         if let Some(f) = &self.r.frozen {
             f.current(&self.workspace.original)?;
@@ -819,6 +834,7 @@ impl Agent<'_> {
             self.clock
                 .guard()
                 .and_then(|_| self.r.authority())
+                .and_then(|_| self.recheck_addons())
                 .and_then(|_| work(self, &mut metrics))
         } else {
             work(self, &mut metrics)
@@ -1461,6 +1477,7 @@ impl Agent<'_> {
         {
             self.clock.guard()?;
             self.r.authority()?;
+            self.recheck_addons()?;
         } else {
             self.guard()?;
         }
@@ -1714,6 +1731,9 @@ impl Agent<'_> {
             "remaining_edits":self.r.limits.max_changes-self.r.usage.edits,
             "checks":self.describe("checks")?,
         });
+        if let Some(addons) = &self.addons {
+            addons.project(&mut context);
+        }
         if self.r.scope.allows_deletion() {
             context["removal"] = json!(
                 "Only a whole span marked deletable may be removed. Use span and delete=true. A fresh deleted=true handle cites the private absence."
@@ -1751,6 +1771,7 @@ impl Agent<'_> {
             // allowance and operation names. It grants no authority.
             self.clock.guard()?;
             self.r.authority()?;
+            self.recheck_addons()?;
         } else {
             self.guard()?;
         }
@@ -1765,6 +1786,12 @@ impl Agent<'_> {
                     msg["allowed"] = json!(["inspect", "discover", "run", "finish"]);
                     msg["edits_left"] = json!(0);
                     msg["pending"] = json!("explain_change");
+                }
+                if turn == 1
+                    && let Some(addons) = &self.addons
+                {
+                    addons.project(&mut msg);
+                    source::safe_text(&msg.to_string())?;
                 }
                 guidance::attach(&mut self.r, &mut msg, 512);
                 self.ui.event(
@@ -2017,6 +2044,7 @@ impl Agent<'_> {
     // progress digests here, without retaining another copy of source.
     fn deliver(&mut self, driver: &Driver, op: &str, payload: Value, progress: bool) -> Result<()> {
         self.r.authority()?;
+        self.recheck_addons()?;
         let session = matches!(driver, Driver::Session(_));
         let text = if self.ui.json {
             String::new()

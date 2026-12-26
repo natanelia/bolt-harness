@@ -18,6 +18,8 @@ const INPUTS: &[&str] = &[
     "crates/bolt-core/src/terminal.rs",
     "guest/suite.mjs",
     "guest/suite.py",
+    "src/addons.rs",
+    "src/addons/skill.rs",
     "src/agent.rs",
     "src/chat.rs",
     "src/chat/checks.rs",
