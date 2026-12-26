@@ -51,3 +51,17 @@ python3 -EsB scripts/bench_layout_guest.py /path/to/old/bh /path/to/new/bh --pai
 While screening alternate layouts, one startup sample totaled 4,180 KiB in the mappings after a 4,108 KiB rollup. Measuring the rollup last produced another disagreement, in the other direction. In that case it moved from 4,172 to 4,244 KiB and the mapping sum was 4,172 KiB. A prototype also called the sampler recursively during the first warm-up. It produced no complete pair.
 
 Version 2 of both drivers reads a rollup on each side of the mapping scan. It records the initial PSS, uses the closing rollup for totals and backing, and tests whether the sum of mappings fits within the two readings with the existing rounding allowance. It takes both readings on every sample. Missing counters or an unexplained mismatch still fail the run. The two version 1 files above retain the original single-rollup check. The [audit tests](../../../scripts/test_bench_layout.py) include both orderings and inconsistent totals.
+
+## Screening Linux function placement
+
+Keeping related code together can reduce unrelated pages faulted in by an ordinary search. To isolate that decision, an offline release of `69b5fbf` retained its Rust objects. A second link using the same objects, the retained native archive and the original script reproduced the executable byte for byte. The 29 alternate scripts changed only section order and grouping, with no added runtime code. These links share a source identifier and were used only for development. They are ineligible for packaging.
+
+The [compressed JSON Lines record](screen.jsonl.gz) starts with the source revision, scripts and executable digests. Each of the next 42 records identifies a series, completion status and the original ordered records. There are 32 complete short memory series, six command series and one guest series. Three incomplete or inconsistent memory series remain explicitly excluded. The warm-up within a complete run stays in its raw data. The [audit](../../../scripts/test_layout_screen.py) exercises all the records and each failure.
+
+The first five layouts grouped modules. Later layouts also grouped generated decode functions. Three configurations went through additional CPU and wall-time trials on cores 2 and 3. The group named `xcl` kept local reads and searches away from most task-specific code. It reduced median peak RSS on both cores by 704 KiB on one small read and on a two-literal search. The focused question saved 416 and 412 KiB respectively. Version display cost 64 KiB more. The 95th percentile for the question rose on both cores. Guest repairs used 4,732 → 4,532 KiB median sampled controller PSS across three pairs. The unmodified link already used less than the earlier engine trial. The two series cannot be combined into a cumulative saving.
+
+The selected [Linux script](../../../src/provider/pages.ld) uses the decode, tool and task groups from that trial with an unused matcher removed. The other two short-listed candidates, `compact` and `stack`, had inconsistent effects on read and search time. The screen informed selection. Use fresh builds for validation.
+
+```sh
+(cd scripts && python3 -EsB -m unittest test_layout_screen test_bench_layout)
+```

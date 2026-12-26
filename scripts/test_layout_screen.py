@@ -1,0 +1,86 @@
+"""Recompute measurements from the fixed-object ELF layout experiment."""
+import contextlib
+import gzip
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import audit_commands
+import bench_layout
+import bench_layout_guest
+
+ROOT = Path(__file__).resolve().parents[1] / "evidence" / "development" / "layout"
+
+
+def write(path, rows):
+    path.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
+
+
+class Screening(unittest.TestCase):
+    def test_relinks(self):
+        with gzip.open(ROOT / "screen.jsonl.gz", "rb") as stream, tempfile.TemporaryDirectory() as work:
+            info = json.loads(next(stream))
+            variants = info["variants"]
+            self.assertEqual(info["schema"], "bolt.layout.screen/1")
+            self.assertTrue(info["revision"].startswith("69b5fbf"))
+            self.assertEqual(len(variants), 30)
+            self.assertEqual(len({v["sha256"] for v in variants.values()}), 30)
+            data = Path(work) / "pair.jsonl"
+            readers = {"bolt.command-cost/1": audit_commands.audit, bench_layout_guest.SCHEMA: bench_layout_guest.audit,
+                       bench_layout.LEGACY: bench_layout.audit, bench_layout.SCHEMA: bench_layout.audit}
+            seen, failures, matched = set(), {}, set()
+            for line in stream:
+                result = json.loads(line)
+                name = result["id"]
+                self.assertNotIn(name, seen)
+                seen.add(name)
+                variant = name.split("-")[1]
+                records = result["records"]
+                header = records[0]
+                self.assertEqual(header["binaries"],
+                                 {"control": variants["original"]["sha256"], "trial": variants[variant]["sha256"]})
+                write(data, records)
+                with self.subTest(id=name), contextlib.redirect_stdout(io.StringIO()):
+                    if result["status"] == "complete":
+                        readers[header["schema"]](data)
+                        matched.add(variant)
+                    else:
+                        failures[name] = result["status"]
+                        if result["status"] == "observer error":
+                            self.assertEqual(len(records), 1)
+                        else:
+                            with self.assertRaisesRegex(ValueError, "inconsistent memory"):
+                                bench_layout.audit(data)
+            self.assertEqual(matched, set(variants) - {"original"})
+            self.assertEqual(len(seen), 42)
+            self.assertEqual(failures, {"s2-dialog": "inconsistent samples", "v2-task": "inconsistent samples",
+                                        "v2r-serde": "observer error"})
+
+    def test_invalid_command_records(self):
+        with gzip.open(ROOT / "screen.jsonl.gz", "rb") as stream:
+            raw = next(line for line in stream if b'"id":"cmd-xcl-2"' in line)
+        for change in ("missing", "arm", "counter", "time", "summary", "extra"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as tmp:
+                rows = json.loads(raw)["records"]
+                if change == "missing":
+                    del rows[12]
+                elif change == "arm":
+                    rows[11]["arm"] = rows[12]["arm"]
+                elif change == "counter":
+                    del rows[6]["minor_faults"]
+                elif change == "time":
+                    rows[4]["wall_ns"] = -1
+                elif change == "summary":
+                    rows[-1]["summary"]["read"]["control"]["cpu_us"]["p50"] += 1
+                elif change == "extra":
+                    rows.append({})
+                out = Path(tmp) / "invalid.jsonl"
+                write(out, rows)
+                with self.assertRaises(ValueError):
+                    audit_commands.audit(out)
+
+
+if __name__ == "__main__":
+    unittest.main()
