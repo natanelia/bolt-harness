@@ -1,8 +1,10 @@
 """Cross-check the large-file evidence against the actual release captures."""
 import contextlib
+import gzip
 import io
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
 import audit_commands
@@ -28,6 +30,33 @@ class LargeFile(unittest.TestCase):
                              ("x86_64-unknown-linux-musl", 0, modules))
             self.builds[arm] = row["sha256"]
         self.assertNotEqual(*self.builds.values())
+
+    def test_twelve_relinks_record_both_binaries_and_all_pairs(self):
+        with gzip.open(ROOT / "screen.jsonl.gz", "rb") as capture, tempfile.TemporaryDirectory() as folder:
+            h = json.loads(next(capture))
+            self.assertEqual(h["schema"], "bolt.layout.screen/1")
+            self.assertEqual(h["revision"], first(ROOT / "b4b56f4.jsonl")["revision"])
+            variants = h["variants"]
+            self.assertEqual(len(variants), 13)
+            self.assertEqual(len({v["sha256"] for v in variants.values()}), 13)
+            self.assertEqual(variants["original"]["sha256"], self.builds["trial"])
+            remaining = set(variants) - {"original"}
+            path = Path(folder) / "trial.jsonl"
+            for raw in capture:
+                row = json.loads(raw)
+                name = row["id"].removeprefix("body1-")
+                self.assertIn(name, remaining)
+                remaining.remove(name)
+                self.assertEqual(row["status"], "complete")
+                self.assertTrue(variants[name]["script"].endswith("INSERT BEFORE .text;\n"))
+                records = row["records"]
+                self.assertEqual(records[0]["binaries"], {"control": self.builds["trial"],
+                                                           "trial": variants[name]["sha256"]})
+                self.assertEqual((records[0]["cycles"], records[0]["copies"]), (12, 4))
+                path.write_text("".join(json.dumps(r) + "\n" for r in records))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    bench_layout.audit(path)
+            self.assertFalse(remaining)
 
     def test_both_formats_across_threshold(self):
         for kib in (128, 1023, 1024, 4096, 8192, 32768):

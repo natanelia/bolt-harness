@@ -50,6 +50,12 @@ The executable grew from 7,041,840 to 7,121,744 bytes. Median peak RSS in the si
 
 The preview's file-backed PSS rose from 2,900 to 2,976 KiB. Time to first prompt increased from 1.860 / 4.223 to 2.214 / 5.490 ms. Two more sets of 100 command pairs on [CPU 2](commands-2.jsonl) and [CPU 3](commands-3.jsonl) had the same median peak RSS increases on both cores for version (+16 KiB), read (+204 KiB) and search (+204 KiB). The local question cost 200–204 KiB more. Latency varied across cores. Peak RSS and proportional memory have different meanings. The absolute differences depend on page placement, code paths and file sharing. Neither measure equals heap growth.
 
+### Twelve layout trials
+
+We retained the object files privately and repeated the original link. The resulting binary was byte-identical to the measured trial. We then changed only the linker rules. [All twelve scripts and paired terminal samples](screen.jsonl.gz) include twelve pairs after a warm-up per variant and four executable copies per arm. The four numbers below give the changes in median PSS in KiB in the order prompt, preview, first decision, and citation.
+
+Grouping only BLAKE3 functions increased PSS by 66, 66, 126 and 124 KiB. Also grouping diagnostic and error paths (`dbg`) changed it by −62, −62, −64 and −64 KiB. All other variants had at least one increase. The best small saving came from a screen across many layouts and did not recover the full cost above. We kept the original linker rules. The screen is unsuitable for a latency claim.
+
 ## Reproduction
 
 26 December 2026. Shared Linux 6.18.64 x86-64, Intel Xeon Platinum 8573C, four CPUs of quota, 16 GiB limit. The host also handled periodic terminal retention tests. Each header records binary identities, driver conditions and host counters. End counters are in each trailer. No machine was reserved. These are synthetic development fixtures on one host.
