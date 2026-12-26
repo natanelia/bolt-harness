@@ -2,6 +2,7 @@
 """Drive the real Bolt terminal with synthetic files and no model credentials."""
 import argparse
 import contextlib
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,15 @@ import time
 
 PROMPT = b"\x1b[?2004hask "
 PLAIN = b"ask> "
+IDLE = "pseudo-terminal idle, fresh process, warm cache"
+
+
+def identity(exe):
+    def digest(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    return dict(schema="bolt.terminal-idle/1", binary=digest(exe), script=digest(Path(__file__)))
 
 
 def receive(fd, marker, timeout=5):
@@ -290,7 +300,11 @@ def main():
     p.add_argument("--samples",type=int,default=0)
     p.add_argument("--out",type=Path)
     args = p.parse_args()
+    if not __debug__ or args.samples < 0 or (args.out and not args.samples):
+        p.error("Enable assertions and supply positive --samples when recording a report")
     exe = args.binary.resolve(strict=True)
+    if args.out:
+        header = identity(exe)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         project = root/"project"
@@ -320,8 +334,11 @@ def main():
                 values=sorted(s[metric] for s in samples)
                 print(metric,"p50",values[(len(values)-1)//2],"p95",values[(95*len(values)-1)//100])
             if args.out:
+                if header != identity(exe):
+                    raise ValueError("Changed terminal executable or driver during capture")
                 with args.out.open("x") as f:
-                    json.dump(dict(condition="pseudo-terminal idle, fresh process, warm cache",samples=samples),f)
+                    json.dump(dict(**header, condition=IDLE, samples=samples), f)
+                    f.write("\n")
 
 if __name__=="__main__":
     main()
