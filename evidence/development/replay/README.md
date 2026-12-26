@@ -77,3 +77,23 @@ d=evidence/development/replay
 python3 -EsB scripts/check_replay_bench.py "$d/e3dbd66.jsonl" "$d/0396812.jsonl" \
   "$d/bounded-journal.json" "$d/bounded-history.json" "$d/bounded-patch.jsonl"
 ```
+
+## Reuse the serializer and last read window
+
+[`9b47a29`](9b47a29.jsonl) uses one bounded encoder for writing and computing the digest. After consuming the entire journal, the reader can transfer the allocation that held the final frame to the digest encoder. Any unread byte, even a torn tail, prevents this transfer. The [frame tests](../../../src/store/frames.rs) check pointer reuse, digest equality with the old serializer and preservation of both complete and torn tails. The writer still withdraws a delivery if the subsequent digest cannot be produced.
+
+The executable fell from 7,052,232 to 7,006,632 bytes. In the eight-edit recovery test, the median peak fell 300 KiB and minor faults fell from 1,418 to 1,305. Timings improved for the large recovery and history, while the small read and some exports took longer.
+
+| Operation | `0396812`, ms | `9b47a29`, ms | Median peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| [Saved answer](reuse-journal.json) | 3.74 / 6.99 | 4.05 / 7.05 | 5,820 → 5,772 |
+| [Eight private edits](reuse-journal.json) | 26.08 / 38.26 | 24.05 / 33.75 | 6,628 → 6,328 |
+| [Ten newest of 10,000](reuse-history.json) | 19.36 / 29.80 | 17.75 / 24.58 | Unmeasured |
+| [Repair and export, small](reuse-patch.jsonl) | 16.64 / 28.12 | 15.06 / 23.27 | 5,820 → 5,772 |
+| [Repair and export, 112,911 bytes](reuse-patch.jsonl) | 23.85 / 36.12 | 24.58 / 36.30 | 6,204 → 6,156 |
+
+```sh
+d=evidence/development/replay
+python3 -EsB scripts/check_replay_bench.py "$d/0396812.jsonl" "$d/9b47a29.jsonl" \
+  "$d/reuse-journal.json" "$d/reuse-history.json" "$d/reuse-patch.jsonl"
+```

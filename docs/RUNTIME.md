@@ -186,6 +186,8 @@ Review, recovery, revision selection, journal delivery, retention and Bedrock bu
 
 The writer admits at most 192 records and 4 MiB per journal. It reserves the 44-byte header and four-byte checksum, then restricts the serializer to the smaller of 768 KiB and the remaining body allowance. Escaped bytes count at their final JSON size. If a record cannot fit, serialization stops before the file, sequence number or previous digest changes. A later filesystem write failure can still leave a torn frame. Recovery withholds any unconfirmed delivery.
 
+After reading the final complete record, the reader may reuse its input window to compute the delivery digest. If any bytes remain, including a truncated tail, it keeps the window and checks those bytes separately.
+
 The reader starts with at most 16 KiB and grows to fit the largest encoded frame, capped at 768 KiB plus 48 bytes. A 4 MiB journal can pass through the same allocation. This bound covers the input window only. Decoded receipts, the reducer, display, temporary JSON allocations, executable pages and other runtime state have separate costs. A torn last frame cannot establish delivery. An unexpected short read before the recorded EOF is an integrity failure.
 
 ### Linux measurements
