@@ -31,7 +31,7 @@ def digest(path):
 FILTER = "focus_*"
 
 
-def build(project, count, width, filtered=False):
+def build(project, count, width, filtered=False, flat=False):
     # Seven unique locations. In the narrowed workload the eighth literal
     # occurs only outside the selection. Counting it invalidates the run.
     selected = [i for i in range(count) if not filtered or i % 64 < 2]
@@ -41,9 +41,12 @@ def build(project, count, width, filtered=False):
     for n in range(count):
         python = n % 2 == 0
         stem = "focus" if filtered and n % 64 < 2 else "source"
-        name = f"pkg{n // 64:03}/{stem}_{n:06}." + ("py" if python else "ts")
+        name = f"{stem}_{n:06}." + ("py" if python else "ts")
+        if not flat:
+            name = f"pkg{n // 64:03}/{name}"
         path = project / name
-        path.parent.mkdir(mode=0o700, exist_ok=True)
+        if not flat:
+            path.parent.mkdir(mode=0o700, exist_ok=True)
         marker = QUERIES[-1] if filtered and n == 2 else targets.get(n, f"price_row_{n:06}")
         start = "" if python else "export const "
         prefix = f"{start}model_id = {n}\n{start}"
@@ -143,7 +146,7 @@ def describe(exe, env, root):
 def benchmark(args, root, out):
     project = root/"code"
     project.mkdir()
-    expected = build(project, args.files, args.width, args.filtered)
+    expected = build(project, args.files, args.width, args.filtered, args.flat)
     before = fingerprint(project)
     home = root/"home"
     home.mkdir()
@@ -183,7 +186,9 @@ def benchmark(args, root, out):
             startup = clock() - start
             require(live.rg == tools["rg"], "Different ripgrep binaries")
             signal.alarm(0)
-        record(out, dict(schema="bolt.tree-search/2", seed=SEED, arms=arms, files=args.files,
+        record(out, dict(schema="bolt.tree-search/3" if args.flat else "bolt.tree-search/2",
+                         **({"layout": "flat"} if args.flat else {}),
+                         seed=SEED, arms=arms, files=args.files,
                          width=args.width, queries=QUERIES, expected=expected, binaries=labels,
                          globs=[FILTER] if args.filtered else [],
                          selected=args.files // 32 if args.filtered else args.files,
@@ -255,6 +260,7 @@ def main():
                    help="Only run Bolt arms with a small wait4 launcher. No Codex or raw rg.")
     p.add_argument("--codex", type=Path, help="Optional official CLI for a disposable app-server. No model calls.")
     p.add_argument("--files", type=int, default=1024)
+    p.add_argument("--flat", action="store_true", help="Exercise a single wide directory of up to 8192 siblings.")
     p.add_argument("--filtered", action="store_true",
                    help="Select one Python and one TypeScript file in every directory with an explicit basename glob.")
     p.add_argument("--width", type=int, default=512)
@@ -262,6 +268,8 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
     require(not (args.counters and args.codex), "Measure child counters separately from Codex")
+    if args.flat:
+        require(args.files <= 8192, "Use at most 8192 siblings to fit the same bounded listing")
     if args.filtered:
         require(args.files >= 256 and args.files % 64 == 0, "Choose a multiple of 64 files, at least 256")
     require(8 <= args.files <= 25000 and 96 <= args.width <= 65536

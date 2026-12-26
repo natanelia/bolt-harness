@@ -26,6 +26,31 @@ class SourceTrialAudit(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.classifier(data)
 
+    def test_one_wide_directory_changes_the_expected_locations(self):
+        import bench_tree
+        for flat in (True, False):
+            for filtered in (True, False):
+                with self.subTest(flat=flat, filtered=filtered), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    entries = bench_tree.build(root, 256, 512, filtered, flat)
+                    self.assertEqual([list(r) for r in entries], audit.tree_matches(256, filtered, flat))
+                    self.assertTrue(all((root / path).is_file() and ("/" not in path) == flat
+                                        for _, path, _, _ in entries))
+                    self.assertNotEqual([list(r) for r in entries], audit.tree_matches(256, filtered, not flat))
+
+    def test_flat_layout_requires_an_explicit_schema_and_matching_coordinates(self):
+        from io import BytesIO
+
+        head = dict(schema="bolt.tree-search/3", layout="flat", files=256, width=512,
+                    cycles=100, seed=62457, queries=[f"answer_cost_{i:02}" for i in range(8)],
+                    source="0"*64, script="1"*64, globs=[], selected=256,
+                    expected=audit.tree_matches(256, False, False))
+        for wrong in (dict(layout=None), dict(schema="bolt.tree-search/2"), dict(files=8193)):
+            with self.assertRaisesRegex(ValueError, "layout"):
+                audit.tree(head | wrong, BytesIO())
+        with self.assertRaisesRegex(ValueError, "source"):
+            audit.tree(head, BytesIO())
+
     def test_summary_is_derived_from_intervals(self):
         item = json.loads((DATA / "avx7-language-native.json").read_text())
         self.assertEqual(len(audit.classifier(item)), 5)

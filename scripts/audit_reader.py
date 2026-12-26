@@ -118,7 +118,7 @@ def commands(head, stream):
 
 
 
-def tree_matches(count, filtered):
+def tree_matches(count, filtered, flat=False):
     """Reconstruct the seven sparse locations from the fixture layout."""
     positions = ([n for n in range(count) if n % 64 < 2] if filtered else range(count))
     require(len(positions) >= 7, "Unusable source population")
@@ -127,7 +127,8 @@ def tree_matches(count, filtered):
         n = positions[(len(positions)-1)*i//6]
         root = "focus" if filtered else "source"
         suffix = "ts" if n % 2 else "py"
-        path = f"pkg{n//64:03}/{root}_{n:06}.{suffix}"
+        prefix = "" if flat else f"pkg{n//64:03}/"
+        path = f"{prefix}{root}_{n:06}.{suffix}"
         offset = len(f"model_id = {n}\n") + (2*len("export const ") if n % 2 else 0)
         hits.append([f"answer_cost_{i:02}",path,2,offset])
     return hits
@@ -141,7 +142,10 @@ def tree(head, stream):
             and head["globs"] in ([],["focus_*"]) and digest(head["source"])
             and digest(head["script"]), "Unexpected tree experiment")
     filtered = bool(head["globs"])
-    hits = tree_matches(count,filtered)
+    flat = head["schema"] == "bolt.tree-search/3"
+    require((flat and count <= 8192 and head.get("layout") == "flat")
+            or (not flat and "layout" not in head), "Unknown tree layout")
+    hits = tree_matches(count, filtered, flat)
     require(head["expected"] == hits and head["selected"] == (count//32 if filtered else count)
             and (not filtered or (count >= 256 and count%64==0)), "Wrong synthetic source")
     binaries = head["binaries"]
@@ -196,7 +200,7 @@ def audit(path):
             require(data["schema"] == "bolt.word-classifier/1", "Unexpected classifier schema")
             return classifier(data)
         header = record(stream)
-        if header["schema"]=="bolt.tree-search/2":
+        if header["schema"] in ("bolt.tree-search/2", "bolt.tree-search/3"):
             return tree(header,stream)
         require(header["schema"] == "bolt.bulk/1", "Unexpected command schema")
         return commands(header, stream)
