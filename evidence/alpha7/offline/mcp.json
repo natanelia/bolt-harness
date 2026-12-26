@@ -1,0 +1,125 @@
+{
+  "schema": "bolt.mcp-client-fixture/1",
+  "binary": "d12e78683e241dd3fddfec77b4e6a18f39e59f68c93c24e01d0997180823bcbf",
+  "driver": "d1e6f0c627753904834d8e7984c90ca197569228f5d0bd72bb6a53e0826dfc04",
+  "scope": "Scripted session and offline Unix socketpair. No model or network service.",
+  "inventory": "9df2d7a2ff59aec25caa51009eadf63b93af79b11ec77fad00f832d1b680d88b",
+  "cases": {
+    "missing": {
+      "exit": 2,
+      "status": "blocked",
+      "methods": []
+    },
+    "probe": {
+      "exit": 0,
+      "status": "answered",
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ]
+    },
+    "no-history": {
+      "exit": 2,
+      "status": "blocked",
+      "methods": []
+    },
+    "deny-probe": {
+      "exit": 2,
+      "status": "blocked",
+      "methods": []
+    },
+    "deny-ask": {
+      "exit": 2,
+      "status": "blocked",
+      "methods": []
+    },
+    "granted": {
+      "exit": 0,
+      "status": "answered",
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ]
+    },
+    "revoked": {
+      "exit": 2,
+      "status": "blocked",
+      "methods": [
+        "initialize"
+      ]
+    },
+    "override": {
+      "exit": 2,
+      "status": "blocked",
+      "methods": []
+    },
+    "direct": {
+      "exit": 0,
+      "status": "answered",
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call"
+      ],
+      "pending": 0
+    },
+    "review-direct": {
+      "exit": 0,
+      "status": "answered",
+      "methods": [],
+      "pending": 0
+    },
+    "code": {
+      "exit": 0,
+      "status": "answered",
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call"
+      ],
+      "pending": 0
+    },
+    "mismatch": {
+      "exit": 2,
+      "status": "blocked",
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ],
+      "pending": 0
+    },
+    "twice": {
+      "exit": 2,
+      "status": "blocked",
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call"
+      ],
+      "pending": 0
+    },
+    "lost": {
+      "exit": 6,
+      "status": "unresolved",
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call"
+      ],
+      "pending": 1
+    },
+    "review-lost": {
+      "exit": 6,
+      "status": "unresolved",
+      "methods": [],
+      "pending": 1
+    }
+  }
+}

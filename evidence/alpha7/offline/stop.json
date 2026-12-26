@@ -1,0 +1,113 @@
+{
+  "schema": "bolt.mcp-stop/1",
+  "binary": "d12e78683e241dd3fddfec77b4e6a18f39e59f68c93c24e01d0997180823bcbf",
+  "cases": {
+    "interrupt-before-call": {
+      "exit": 130,
+      "status": "cancelled",
+      "tool_calls": 0,
+      "pending": false,
+      "settlement": "Cancelled",
+      "restart_exits": {
+        "review": 130,
+        "recover": 0,
+        "export": 2
+      },
+      "restart_messages": 0
+    },
+    "interrupt-after-call": {
+      "exit": 6,
+      "status": "unresolved",
+      "tool_calls": 1,
+      "pending": true,
+      "settlement": null,
+      "restart_exits": {
+        "review": 6,
+        "recover": 6,
+        "export": 6
+      },
+      "restart_messages": 0
+    },
+    "code-interrupt-after-call": {
+      "exit": 6,
+      "status": "unresolved",
+      "tool_calls": 1,
+      "pending": true,
+      "settlement": null,
+      "restart_exits": {
+        "review": 6,
+        "recover": 6,
+        "export": 6
+      },
+      "restart_messages": 0
+    },
+    "kill-before-call": {
+      "exit": -9,
+      "status": null,
+      "tool_calls": 0,
+      "pending": true,
+      "settlement": null,
+      "restart_exits": {
+        "review": 6,
+        "recover": 6,
+        "export": 6
+      },
+      "restart_messages": 0
+    },
+    "kill-after-call": {
+      "exit": -9,
+      "status": null,
+      "tool_calls": 1,
+      "pending": true,
+      "settlement": null,
+      "restart_exits": {
+        "review": 6,
+        "recover": 6,
+        "export": 6
+      },
+      "restart_messages": 0
+    },
+    "revoke-before-call": {
+      "exit": 2,
+      "status": "blocked",
+      "tool_calls": 0,
+      "pending": false,
+      "settlement": "Blocked",
+      "restart_exits": {
+        "review": 2,
+        "recover": 2,
+        "export": 2
+      },
+      "restart_messages": 0
+    },
+    "revoke-after-call": {
+      "exit": 2,
+      "status": "blocked",
+      "tool_calls": 1,
+      "pending": false,
+      "settlement": "observed",
+      "restart_exits": {
+        "review": 2,
+        "recover": 2,
+        "export": 2
+      },
+      "restart_messages": 0
+    },
+    "revoke-lost-after-call": {
+      "exit": 6,
+      "status": "unresolved",
+      "tool_calls": 1,
+      "pending": true,
+      "settlement": null,
+      "restart_exits": {
+        "review": 2,
+        "recover": 2,
+        "export": 2
+      },
+      "restart_messages": 0
+    }
+  },
+  "driver": "2180bbfa7919d8e637f176e5786881a9ffe38ab7294a866cf6ed56149a6ef992",
+  "fixture": "d1e6f0c627753904834d8e7984c90ca197569228f5d0bd72bb6a53e0826dfc04",
+  "scope": "Scripted session and local Unix socketpairs. No model or network service."
+}

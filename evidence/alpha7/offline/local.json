@@ -1,0 +1,1 @@
+{"binary": "d12e78683e241dd3fddfec77b4e6a18f39e59f68c93c24e01d0997180823bcbf", "mode": "fixture", "checks": ["non-inference probe", "bad secret", "missing secret", "memory denial", "missing local profile", "project profile denied", "model mismatch", "peer memory mismatch", "investigation", "private fix", "replay", "unauthenticated", "invalid-tag", "oversized", "torn", "cancel"]}
