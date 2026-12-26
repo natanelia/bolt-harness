@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
-COVERAGE = {"PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
+COVERAGE = {"FrameBudget": (304, 212, 5), "PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
             "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
             "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
@@ -42,6 +42,19 @@ COVERAGE = {"PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "Privat
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "FrameBudget": {
+        "ignore_slots": (r'allowed == f.slot /\ f.room > 3', 'allowed == f.room > 3', "Admission"),
+        "empty_body": ('f.room > 3', 'f.room >= 3', "Admission"),
+        "unbounded_frame": ('n <= 4', 'TRUE', "Capacity"),
+        "lose_checksum": ('2 + n + 1 <= f.room', '2 + n <= f.room', "Capacity"),
+        "compare_before_escape": ('n == f.body + Item.chunks[i]', 'n == f.body + 1', "ExactBody"),
+        "truncate_input": ('more == i < Len(Item.chunks)', 'more == FALSE', "ExactBody"),
+        "copy_prefix": ('ELSE [f EXCEPT !.pc = "done"]', 'ELSE [f EXCEPT !.pc = "done", !.disk = 1]', "RejectClean"),
+        "exact_fit_lost": ('2 + n + 1 <= f.room', '2 + n + 1 < f.room', "Progress"),
+        "unsynced_send": ('!.sent = durable', '!.sent = outcome # "short"', "Durable"),
+        "short_advance": ('!.advanced = durable', '!.advanced = outcome # "unsynced"', "NoAdvance"),
+        "skip_dispatch": ('!.sent = durable', '!.sent = FALSE', "Progress"),
+    },
     "PatchCursor": {
         "raw_insert": (r'IF local /\ insert THEN p.read', 'IF FALSE THEN p.read', "Reached"),
         "raw_delete": (r'IF local /\ delete THEN Len(p.out)', 'IF FALSE THEN Len(p.out)', "Reached"),
@@ -577,6 +590,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "FrameBudget": {
+        "ExactFit": r'f.sent /\ f.k = 2 /\ f.room = 7',
+        "Smallest": r'f.sent /\ f.k = 1 /\ f.room = 4',
+        "EscapedOverflow": r'f.pc = "done" /\ f.room = 9 /\ f.k = 4 /\ f.count = 1',
+        "ByteLimit": r'f.pc = "done" /\ f.room = 6 /\ f.k = 3 /\ f.body = 1',
+        "SequenceLimit": r'f.pc = "done" /\ ~f.slot /\ f.room = 9',
+        "ChecksumOnly": r'f.pc = "done" /\ f.slot /\ f.room = 3',
+        "TornWrite": r'f.fault = "short" /\ f.disk = 6 /\ ~f.advanced',
+        "UncertainSync": r'f.fault = "unsynced" /\ f.disk = 7 /\ ~f.sent',
+    },
     "PatchCursor": {
         "Repeat": r'p.accepted /\ p.mode = "local" /\ p.sample = 1',
         "First": r'p.accepted /\ p.mode = "local" /\ p.sample = 2',

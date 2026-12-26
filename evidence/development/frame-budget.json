@@ -1,0 +1,186 @@
+{
+  "tla-ts": {
+    "models": {
+      "FrameBudget": {
+        "config": "6f87be86925e30041b729ee641194ca40c04f222f09cb7127e12bee5c0440f2d",
+        "counterexamples": {
+          "compare_before_escape": {
+            "steps": 3,
+            "violated": "ExactBody"
+          },
+          "copy_prefix": {
+            "steps": 3,
+            "violated": "RejectClean"
+          },
+          "empty_body": {
+            "steps": 2,
+            "violated": "Admission"
+          },
+          "exact_fit_lost": {
+            "steps": 3,
+            "violated": "Progress"
+          },
+          "ignore_slots": {
+            "steps": 2,
+            "violated": "Admission"
+          },
+          "lose_checksum": {
+            "steps": 3,
+            "violated": "Capacity"
+          },
+          "short_advance": {
+            "steps": 4,
+            "violated": "NoAdvance"
+          },
+          "skip_dispatch": {
+            "steps": 4,
+            "violated": "Progress"
+          },
+          "truncate_input": {
+            "steps": 3,
+            "violated": "ExactBody"
+          },
+          "unbounded_frame": {
+            "steps": 3,
+            "violated": "Capacity"
+          },
+          "unsynced_send": {
+            "steps": 4,
+            "violated": "Durable"
+          }
+        },
+        "depth": 5,
+        "generated": 304,
+        "model": "ec00d15cf50d9da33d7feb402a74d7e110667fa93d2b5d6f7260fe6d99feb800",
+        "states": 212,
+        "witnesses": {
+          "ByteLimit": {
+            "steps": 4,
+            "violated": "UnreachableByteLimit"
+          },
+          "ChecksumOnly": {
+            "steps": 2,
+            "violated": "UnreachableChecksumOnly"
+          },
+          "EscapedOverflow": {
+            "steps": 4,
+            "violated": "UnreachableEscapedOverflow"
+          },
+          "ExactFit": {
+            "steps": 5,
+            "violated": "UnreachableExactFit"
+          },
+          "SequenceLimit": {
+            "steps": 2,
+            "violated": "UnreachableSequenceLimit"
+          },
+          "Smallest": {
+            "steps": 4,
+            "violated": "UnreachableSmallest"
+          },
+          "TornWrite": {
+            "steps": 5,
+            "violated": "UnreachableTornWrite"
+          },
+          "UncertainSync": {
+            "steps": 5,
+            "violated": "UnreachableUncertainSync"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "FrameBudget": {
+        "config": "6f87be86925e30041b729ee641194ca40c04f222f09cb7127e12bee5c0440f2d",
+        "counterexamples": {
+          "compare_before_escape": {
+            "steps": 3,
+            "violated": "ExactBody"
+          },
+          "copy_prefix": {
+            "steps": 3,
+            "violated": "RejectClean"
+          },
+          "empty_body": {
+            "steps": 2,
+            "violated": "Admission"
+          },
+          "exact_fit_lost": {
+            "steps": 3,
+            "violated": "Progress"
+          },
+          "ignore_slots": {
+            "steps": 2,
+            "violated": "Admission"
+          },
+          "lose_checksum": {
+            "steps": 3,
+            "violated": "Capacity"
+          },
+          "short_advance": {
+            "steps": 4,
+            "violated": "NoAdvance"
+          },
+          "skip_dispatch": {
+            "steps": 4,
+            "violated": "Progress"
+          },
+          "truncate_input": {
+            "steps": 3,
+            "violated": "ExactBody"
+          },
+          "unbounded_frame": {
+            "steps": 3,
+            "violated": "Capacity"
+          },
+          "unsynced_send": {
+            "steps": 4,
+            "violated": "Durable"
+          }
+        },
+        "depth": 5,
+        "generated": 304,
+        "model": "ec00d15cf50d9da33d7feb402a74d7e110667fa93d2b5d6f7260fe6d99feb800",
+        "states": 212,
+        "witnesses": {
+          "ByteLimit": {
+            "steps": 4,
+            "violated": "UnreachableByteLimit"
+          },
+          "ChecksumOnly": {
+            "steps": 2,
+            "violated": "UnreachableChecksumOnly"
+          },
+          "EscapedOverflow": {
+            "steps": 4,
+            "violated": "UnreachableEscapedOverflow"
+          },
+          "ExactFit": {
+            "steps": 5,
+            "violated": "UnreachableExactFit"
+          },
+          "SequenceLimit": {
+            "steps": 2,
+            "violated": "UnreachableSequenceLimit"
+          },
+          "Smallest": {
+            "steps": 4,
+            "violated": "UnreachableSmallest"
+          },
+          "TornWrite": {
+            "steps": 5,
+            "violated": "UnreachableTornWrite"
+          },
+          "UncertainSync": {
+            "steps": 5,
+            "violated": "UnreachableUncertainSync"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
