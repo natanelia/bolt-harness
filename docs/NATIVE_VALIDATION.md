@@ -69,3 +69,24 @@ To explore the example files yourself, follow the [offline checkout walkthrough]
 3. The separate [MCP server test](../integrations/mcp/checkout.py) should cite `shop/pricing.py:7` and report four read-only tools. Bolt’s **MCP client** requires a trusted launcher and a Unix socket pair on Linux or macOS. Try the [four-tool walkthrough](ADDONS.md) there.
 
 `--build BUILD.json` checks the executable’s size and SHA-256 before launch. It checks the version, target, guest profile and checker against the manifest and hashes the executable again at the end. Both Mac targets share one universal executable. The manifest comes from the same archive, so the initial archive check still matters. Keep the report with the archive digest, actual hardware and OS, and the separate MCP outcome. Provider access, guest isolation and performance need independent tests.
+
+## Interrupt a session after a tool call
+
+In a verified single-platform package, try this [offline cancellation check](../scripts/check_host_cancel.py) from a native terminal with Python 3.11 or later. Pick a fresh report name for each run. The script uses temporary state. It needs no account, model, guest or compiler. It declines managed sessions.
+
+**Linux or macOS**
+
+```sh
+python3 -ISB scripts/check_host_cancel.py ./bh --build BUILD.json --out ../bolt-cancel.json
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -ISB .\scripts\check_host_cancel.py .\bh.exe --build .\BUILD.json --out ..\bolt-cancel.json
+if ($LASTEXITCODE -ne 0) { throw 'Bolt cancellation check failed' }
+```
+
+The client selects a skill. A Code Mode program calls a named extension to search three terms. The extension and the three terms count as four calls. One term appears only in an unselected file and must return zero matches. The script interrupts Bolt at the next decision with the input pipe open. **The child exits 130. The test exits zero.** Review must match the cancellation and one completed decision. Recovery must restore no grants and replay no effects.
+
+The script sends SIGINT on Unix and targets a separate child process group with Ctrl+Break on Windows. Keep the console open. Mark any translation layer, including Rosetta or Windows x64 emulation, in your report. This exercises a responsive JSON client. Keyboard Ctrl+C, terminal redraw and a stalled reader need separate tests.
