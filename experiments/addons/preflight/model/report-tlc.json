@@ -1,0 +1,165 @@
+{
+  "config": "1b3204f7da07bef61cb4f91170d09369f76cd49d134c112a4af4b65852e2508b",
+  "depth": 14,
+  "distinct": 220,
+  "engine": "tlc",
+  "generated": 409,
+  "model": "8381b55bd108c8a83a38579d0b73ec874ff3cae7d82e2fe391eb10c0d2b4e3b1",
+  "mutations": {
+    "accepted_drift": {
+      "steps": 6,
+      "violated": "ValidMatch"
+    },
+    "accepted_mutating": {
+      "steps": 6,
+      "violated": "ValidMatch"
+    },
+    "arguments_in_discovery": {
+      "steps": 3,
+      "violated": "DiscoveryOnly"
+    },
+    "call_during_probe": {
+      "steps": 3,
+      "violated": "DiscoveryOnly"
+    },
+    "changed_profile": {
+      "steps": 8,
+      "violated": "FreshCall"
+    },
+    "changed_project": {
+      "steps": 8,
+      "violated": "FreshCall"
+    },
+    "dropped_settlement": {
+      "steps": 9,
+      "violated": "Uncertain"
+    },
+    "extra_input": {
+      "steps": 3,
+      "violated": "OwnAuthority"
+    },
+    "failed_intent": {
+      "steps": 5,
+      "violated": "Durable"
+    },
+    "invalid_profile": {
+      "steps": 3,
+      "violated": "ProbeScope"
+    },
+    "lost_intent_on_restart": {
+      "steps": 4,
+      "violated": "RestartHeld"
+    },
+    "match_as_grant": {
+      "steps": 7,
+      "violated": "OwnAuthority"
+    },
+    "model_payload": {
+      "steps": 8,
+      "violated": "Arguments"
+    },
+    "no_history": {
+      "steps": 3,
+      "violated": "ProbeScope"
+    },
+    "partial_ack": {
+      "steps": 9,
+      "violated": "Uncertain"
+    },
+    "policy_during_discovery": {
+      "steps": 3,
+      "violated": "DiscoveryOnly"
+    },
+    "raw_arguments_in_preview": {
+      "steps": 6,
+      "violated": "MetadataOnly"
+    },
+    "release_without_recheck": {
+      "steps": 6,
+      "violated": "ValidMatch"
+    },
+    "repeat_on_ack": {
+      "steps": 10,
+      "violated": "Once"
+    },
+    "retry_on_unknown": {
+      "steps": 10,
+      "violated": "Once"
+    },
+    "reuse_probe_socket": {
+      "steps": 3,
+      "violated": "OwnAuthority"
+    },
+    "reused_handshake": {
+      "steps": 9,
+      "violated": "FreshCall"
+    },
+    "reused_inventory": {
+      "steps": 12,
+      "violated": "FreshCall"
+    },
+    "revoked_at_call": {
+      "steps": 8,
+      "violated": "FreshCall"
+    },
+    "show_after_revocation": {
+      "steps": 10,
+      "violated": "Advisory"
+    },
+    "show_on_loss": {
+      "steps": 10,
+      "violated": "Advisory"
+    },
+    "unlisted_tool": {
+      "steps": 8,
+      "violated": "FreshCall"
+    }
+  },
+  "version": "1.8.0",
+  "witnesses": {
+    "CheckedAndCalled": {
+      "steps": 14,
+      "violated": "UnreachableCheckedAndCalled"
+    },
+    "ConfirmedButWithheld": {
+      "steps": 10,
+      "violated": "UnreachableConfirmedButWithheld"
+    },
+    "DifferentInventory": {
+      "steps": 12,
+      "violated": "UnreachableDifferentInventory"
+    },
+    "IntentBeforeCrash": {
+      "steps": 4,
+      "violated": "UnreachableIntentBeforeCrash"
+    },
+    "LostAck": {
+      "steps": 10,
+      "violated": "UnreachableLostAck"
+    },
+    "ProbeDeniedLate": {
+      "steps": 6,
+      "violated": "UnreachableProbeDeniedLate"
+    },
+    "ProbeOnly": {
+      "steps": 7,
+      "violated": "UnreachableProbeOnly"
+    },
+    "ProbeRevoked": {
+      "steps": 4,
+      "violated": "UnreachableProbeRevoked"
+    },
+    "RevokedTask": {
+      "steps": 12,
+      "violated": "UnreachableRevokedTask"
+    },
+    "SkippedProbe": {
+      "steps": 10,
+      "violated": "UnreachableSkippedProbe"
+    },
+    "UnapprovedTask": {
+      "steps": 7,
+      "violated": "UnreachableUnapprovedTask"
+    }
+  }
+}
