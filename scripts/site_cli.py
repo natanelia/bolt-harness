@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the current CLI, prompt and file figures independently of the archived study."""
+"""Rebuild alpha.8 results independently of both the alpha.7 archive and the current release."""
 import argparse
 import hashlib
 import json
@@ -12,6 +12,7 @@ import site_evidence as archive
 from compare import distribution, require
 
 TARGET = archive.TARGET.with_name("cli-study.js")
+REVISION = "0fe0e4b"
 
 
 def inputs():
@@ -32,7 +33,7 @@ def inputs():
     bolt = reference["binaries"]["bolt"]
     require(bolt["version"] == "bh " + current.VERSION and all(bolt[k] == linux[k] for k in ("sha256", "bytes")),
             "The CLI study used a different Bolt version or Linux executable")
-    # The page describes the same machine for both studies. Results stay in separate arrays.
+    # The page describes the same machine for all studies. Results stay in separate arrays.
     with (archive.CLI / "commands.jsonl").open("rb") as source:
         require(reference["host"] == json.loads(next(source))["host"], "Review the CLI study host description")
     commands = archive.command_views(path, revision, linux["sha256"], records)
@@ -45,12 +46,17 @@ def inputs():
 
 
 def prompt_inputs(platforms=None):
-    """Read every paired prompt. The homepage uses only the bh trial without arguments."""
+    """Replay the earlier alpha.8 and alpha.7 pair under its original identities."""
     meta, builds = platforms or current.audit()
     revision = meta["revision"][:7]
-    require(revision == archive.PROMPT_REVISION, "Wrong first-prompt revision")
+    require(revision == REVISION, "Wrong first-prompt revision")
     expected = {"control": archive.study.LINUX_SHA, "trial": builds["linux-x86_64"]["sha256"]}
-    path = current.LAB / "terminal/start.jsonl"
+    versions = {"trial": current.VERSION, "control": archive.study.VERSION}
+    return paired_prompts(current.LAB, expected, versions, revision, archive.REVISION)
+
+
+def paired_prompts(lab, expected, versions, revision, control):
+    path = lab / "terminal/start.jsonl"
     with path.open("rb") as source:
         header = bench_welcome.take(source)
     with (archive.START / "start.jsonl").open("rb") as source:
@@ -61,34 +67,36 @@ def prompt_inputs(platforms=None):
             "Different prompt binaries, measurement plan or host")
     samples = bench_welcome.audit(path)
     for (_, arm), rows in samples.items():
-        version = current.VERSION if arm == "trial" else archive.study.VERSION
-        require(len(rows) == 100 and all(row["release"] == version for row in rows), "Wrong prompt release")
-    return path, archive.startup_views(samples, revision, archive.REVISION)
+        require(len(rows) == 100 and all(row["release"] == versions[arm] for row in rows), "Wrong prompt release")
+    return path, archive.startup_views(samples, revision, control)
 
 
-def prompt_pages(site, prompt):
-    home = archive.landing({"bh": prompt}, site["index.html"].decode())
-    page = site["measurements.html"].decode()
-    require(home.count('href="measurements.html#prompt"') == 1 and page.count('id="prompt"') == 1
-            and home.count(f'<span data-study>Bolt {current.VERSION} · ') == 1
-            and page.count(f'Bolt {current.VERSION} · <code data-measure="revision">{prompt["revision"]}</code>') == 1
-            and "evidence/alpha8/terminal/start.jsonl" in page,
-            "Missing first-prompt link, build or raw evidence")
+def prompt_table(page, prompt, attribute):
     for kind, key, unit, divisor in (("time", "trial", "ms", 1e6), ("pss", "memory", "MiB", 1024)):
         stats = distribution(prompt[key])
         for suffix, rank in (("", "p50"), ("95", "p95")):
             value = f"{stats[rank] / divisor:.2f} {unit}"
-            pattern = f'(<td data-prompt="{kind}{suffix}">)[^<]+'
+            pattern = f'(<td {attribute}="{kind}{suffix}">)[^<]+'
             page, count = re.subn(pattern, lambda m: m[1] + value, page)
             require(count == 1, "Expected one first-prompt value per statistic")
-    return {"index.html": home.encode(), "measurements.html": page.encode()}
+    return page.encode()
+
+
+def prompt_pages(site, prompt):
+    # The release owns the landing page. Its predecessor stays visible without JavaScript.
+    page = site["measurements.html"].decode()
+    label = f'Bolt {current.VERSION} · <code>{prompt["revision"]}</code>'
+    require(page.count('id="previous-prompt"') == 1 and page.count(label) == 1
+            and "evidence/alpha8/terminal/start.jsonl" in page,
+            "Missing earlier first-prompt study, build or raw evidence")
+    return {"measurements.html": prompt_table(page, prompt, "data-previous")}
 
 
 def verify_prompt(site=None, *, charts=None, write=False):
     if charts is None:
         _, charts = prompt_inputs()
     if site is None:
-        site = {name: TARGET.with_name(name).read_bytes() for name in ("index.html", "measurements.html")}
+        site = {"measurements.html": TARGET.with_name("measurements.html").read_bytes()}
     for name, body in prompt_pages(site, charts["bh"]).items():
         if write:
             TARGET.with_name(name).write_bytes(body)
@@ -104,13 +112,13 @@ def chart_bytes(views):
 def check_page(page):
     require(page.count(b'<script src="cli-study.js" defer></script>') == 1
             and f'href="downloads/Bolt-{archive.DOWNLOAD_VERSION}-preview-source.zip" download'.encode() in page,
-            "Missing current CLI chart or raw data link")
+            "Missing alpha.8 CLI chart or raw data link")
 
 
 def verify(site):
     """Bind the committed chart and its download link to the reports used for packaging."""
     views, files = inputs()
-    require(site[TARGET.name] == chart_bytes(views), "Stale current CLI study")
+    require(site[TARGET.name] == chart_bytes(views), "Stale alpha.8 CLI study")
     check_page(site["measurements.html"])
     verify_prompt(site, charts=views)
     return files
@@ -118,7 +126,7 @@ def verify(site):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true", help="Replace the current series only after a complete audit")
+    parser.add_argument("--write", action="store_true", help="Replace the alpha.8 series only after a complete audit")
     args = parser.parse_args()
     views, files = inputs()
     data = chart_bytes(views)

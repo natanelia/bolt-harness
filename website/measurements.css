@@ -15,6 +15,8 @@ h1 span,.evidence-link,.scope span { color: var(--accent); }
 #prompt td:first-of-type { color: var(--accent); }
 #prompt .evidence-link { margin: 0; }
 #prompt p:last-child { margin: 0; }
+#previous-prompt summary { width: fit-content; color: var(--muted); font-size: 14px; line-height: 1.6; cursor: pointer; padding: 8px 0; }
+#previous-prompt summary:hover { color: var(--accent); }
 .method code,noscript code { overflow-wrap: anywhere; }
 .download { display: inline-flex; align-items: center; font-size: 14px; font-weight: 520; white-space: nowrap; gap: 10px; margin-bottom: 6px; background: #ffffff08; border: 1px solid #ffffff28; padding: 11px 18px; border-radius: 99px; }
 .download svg,.download:hover,footer a:hover { color: var(--accent); }

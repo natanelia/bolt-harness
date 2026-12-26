@@ -12,14 +12,17 @@ import package_site as web
 
 VERSION = "5.0.0-alpha.9"
 LABEL = '<span data-study>Bolt 5.0.0-alpha.7 · <code data-measure="revision">53bdf00</code></span>'.encode()
-HOME = LABEL.replace(b"alpha.7", b"alpha.8").replace(b"53bdf00", b"0fe0e4b")
+HOME = LABEL.replace(b"alpha.7", b"alpha.9").replace(b"53bdf00", b"f0a380a")
 DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.9</p>'
 PREFIX = f"Bolt-{VERSION}-preview-"
 SAMPLES = "evidence/alpha7/cli/pss.jsonl"
 GUIDE = "docs/BENCH_READ_TASK.md"
 CURRENT = "evidence/alpha8/cli/pss.jsonl"
+RELEASE = "evidence/alpha9/cli/mcp.jsonl"
 PROMPT = "evidence/alpha8/terminal/start.jsonl"
 FILE = "evidence/alpha8/files/excerpts.jsonl"
+LATEST = ("evidence/alpha9/terminal/start.jsonl", "evidence/alpha9/files/excerpts.jsonl",
+          "evidence/alpha9/files/read-peak.jsonl")
 
 
 class SitePackage(unittest.TestCase):
@@ -57,6 +60,15 @@ class SitePackage(unittest.TestCase):
         self.file.write_bytes(b"file")
         self.verify_current = self.enterContext(patch.object(web.site_cli, "verify",
                                                 return_value=[self.current, self.prompt, self.file]))
+        self.release = self.root / RELEASE
+        self.release.parent.mkdir(parents=True)
+        self.release.write_bytes(b"release")
+        self.latest = [self.root / name for name in LATEST]
+        for path in self.latest:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(path.name.encode())
+        self.verify_release = self.enterContext(patch.object(web.site_release9, "verify",
+                                               return_value=[self.release, *self.latest]))
         self.audit = self.enterContext(patch.object(web, "site_evidence", wraps=web.site_evidence))
         self.audit.inputs.return_value = ({"audit": True}, self.inputs)
         self.audit.verify_site.return_value = web.sha(self.site["measurement-data.js"])
@@ -68,6 +80,9 @@ class SitePackage(unittest.TestCase):
             src.writestr(self.source.stem + "/" + SAMPLES, b"ok")
             src.writestr(self.source.stem + "/" + GUIDE, b"guide")
             src.writestr(self.source.stem + "/" + CURRENT, b"current")
+            src.writestr(self.source.stem + "/" + RELEASE, b"release")
+            for path in self.latest:
+                src.writestr(self.source.stem + "/" + path.relative_to(self.root).as_posix(), path.name.encode())
             src.writestr(self.source.stem + "/" + PROMPT, b"prompt")
             src.writestr(self.source.stem + "/" + FILE, b"file")
             src.writestr(self.source.stem + "/docs/EXTRA.md", b"extra")
@@ -107,6 +122,7 @@ class SitePackage(unittest.TestCase):
         self.assertEqual(prefix, f"Bolt-{VERSION}-website/")
         self.audit.verify_site.assert_called_once_with({"audit": True})
         self.verify_current.assert_called_once_with(self.site)
+        self.verify_release.assert_called_once_with(self.site)
         self.assertIn("HEAD", self.snapshot.call_args.args[0])
         downloads = {n: (self.dist / n).read_bytes() for n in self.names}
         downloads[web.MEASUREMENTS] = self.data.read_bytes()
@@ -152,7 +168,7 @@ class SitePackage(unittest.TestCase):
             body = self.site[name]
             label, other = (HOME, LABEL) if name != "checkout.html" else (LABEL, HOME)
             for changed in (body.replace(label, b""), body + label, body.replace(label, other),
-                            body.replace(label, HOME.replace(b"alpha.8", b"alpha.9")),
+                            body.replace(label, HOME.replace(b"alpha.9", b"alpha.8")),
                             body.replace(label, label.replace(b"revision", b"outdated"))):
                 with self.subTest(page=name), self.assertRaisesRegex(ValueError, "study label"):
                     web.site_evidence.study_scope(VERSION, {**self.site, name:changed})
@@ -195,6 +211,12 @@ class SitePackage(unittest.TestCase):
             self.build()
         self.assertFalse(self.out.exists())
 
+    def test_release_mcp_must_match_source(self):
+        self.release.write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, "Current study report"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
     def test_current_offline_records_must_match_source(self):
         self.current.write_bytes(b"different")
         with self.assertRaisesRegex(ValueError, "Current study report"):
@@ -213,8 +235,16 @@ class SitePackage(unittest.TestCase):
             self.build()
         self.assertFalse(self.out.exists())
 
+    def test_release_tool_data_must_match_source(self):
+        for path in self.latest:
+            path.write_bytes(b"changed")
+            with self.subTest(name=path.name), self.assertRaisesRegex(ValueError, "Current study report"):
+                self.build()
+            path.write_bytes(path.name.encode())
+            self.assertFalse(self.out.exists())
+
     def test_reject_stale_committed_landing(self):
-        self.verify_current.side_effect = ValueError("Stale first-prompt metrics")
+        self.verify_release.side_effect = ValueError("Stale first-prompt metrics")
         with self.assertRaisesRegex(ValueError, "first-prompt"):
             self.build()
         self.assertFalse(self.out.exists())

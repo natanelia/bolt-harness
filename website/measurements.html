@@ -15,6 +15,7 @@
   <script defer src="glass.js"></script>
   <script src="measurement-data.js" defer></script>
   <script src="cli-study.js" defer></script>
+  <script src="cli-release.js" defer></script>
   <script src="comparison.js" defer></script>
   <script src="measurements.js" defer></script>
 </head>
@@ -43,15 +44,15 @@
       <div>
         <div class="kicker"><span></span>Recorded studies &nbsp;·&nbsp; Linux x86-64</div>
         <h1>CLI benchmarks<span>.</span></h1>
-        <p>Compare five CLIs across 100 runs per condition. We measured Bolt alpha.8 and alpha.7. The download is alpha.9.</p>
-        <label class="study" hidden>Study <select id="study" aria-controls="observations lab"></select></label>
+        <p>Compare five CLIs across 100 runs per condition. Start with Bolt alpha.9 or choose an earlier study.</p>
+        <label class="study" hidden>Study <select id="study" aria-controls="compare"></select></label>
       </div>
       <a class="download" href="downloads/Bolt-5.0.0-alpha.9-preview-source.zip" download>
         <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M2 13v4h16v-4"/></svg>
         Raw runs &amp; source <span>ZIP</span>
       </a>
     </div>
-    <noscript><p>Download the source above to explore both studies offline. The raw runs are in <code>cli</code>, <code>terminal</code> and <code>files</code> under both <code>evidence/alpha8</code> and <code>evidence/alpha7</code>.</p></noscript>
+    <noscript><p>The source ZIP includes all three studies. Find the latest results under <code>evidence/alpha9</code> and earlier results under <code>evidence/alpha8</code> and <code>evidence/alpha7</code>.</p></noscript>
     <section id="compare" class="comparison" aria-label="CLI comparison" hidden>
       <div class="comparison-controls">
         <div class="segment" role="group" aria-label="Compare by workload" id="commands"></div>
@@ -75,13 +76,14 @@
           <summary>Build details<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></summary>
           <ul id="versions" role="list"></ul>
           <p id="output-note"></p>
+          <p id="mcp-note" hidden></p>
         </details>
       </div>
     </section>
     <section class="method" id="prompt" aria-labelledby="prompt-title" tabindex="-1">
       <div>
         <h2 id="prompt-title">First prompt</h2>
-        <small class="study"><span data-study>Bolt 5.0.0-alpha.8 · <code data-measure="revision">0fe0e4b</code></span></small>
+        <small class="study"><span data-study>Bolt 5.0.0-alpha.9 · <code data-measure="revision">f0a380a</code></span></small>
       </div>
       <div>
         <p>We launched <code>bh</code> 100 times on Linux x86-64 with a warm file cache. Each fresh process printed its first complete prompt before we sampled its proportional share of resident memory (PSS). No model ran. The five-CLI screen test uses a separate sandbox and startup profile, so its timing and memory figures differ.</p>
@@ -89,18 +91,30 @@
           <caption>First prompt across 100 launches of bh on Linux x86-64</caption>
           <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Time</th><td data-prompt="time">0.55 ms</td><td data-prompt="time95">2.38 ms</td></tr>
-            <tr><th scope="row">Memory (PSS)</th><td data-prompt="pss">0.98 MiB</td><td data-prompt="pss95">0.98 MiB</td></tr>
+            <tr><th scope="row">Time</th><td data-prompt="time">0.59 ms</td><td data-prompt="time95">2.49 ms</td></tr>
+            <tr><th scope="row">Memory (PSS)</th><td data-prompt="pss">1.05 MiB</td><td data-prompt="pss95">1.05 MiB</td></tr>
           </tbody>
         </table>
-        <p>In the <a class="evidence-link" href="downloads/Bolt-5.0.0-alpha.9-preview-source.zip" download>source ZIP</a>, see <code>evidence/alpha8/terminal/start.jsonl</code>. These figures use the <code>bh</code> trial rows after warm-up.</p>
+        <p>In the <a class="evidence-link" href="downloads/Bolt-5.0.0-alpha.9-preview-source.zip" download>source ZIP</a>, see <code>evidence/alpha9/terminal/start.jsonl</code>. These figures use the <code>bh</code> trial rows after warm-up.</p>
+        <details id="previous-prompt">
+          <summary>Earlier study · Bolt 5.0.0-alpha.8 · <code>0fe0e4b</code></summary>
+          <table>
+            <caption>Earlier first-prompt study across 100 launches of bh alpha.8 on Linux x86-64</caption>
+            <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Time</th><td data-previous="time">0.55 ms</td><td data-previous="time95">2.38 ms</td></tr>
+              <tr><th scope="row">Memory (PSS)</th><td data-previous="pss">0.98 MiB</td><td data-previous="pss95">0.98 MiB</td></tr>
+            </tbody>
+          </table>
+          <p>These launches paired alpha.8 with alpha.7. See <code>evidence/alpha8/terminal/start.jsonl</code>. Choose the latest tool study below for the new alpha.9 and alpha.8 pairs.</p>
+        </details>
       </div>
     </section>
     <section id="lab" aria-labelledby="tools-title" hidden>
       <div class="tools-heading">
         <h2 id="tools-title">Inside Bolt<span>.</span></h2>
-        <p>Inspect all 100 runs for the terminal, search and file reader. Changing the study also updates the CLI comparison.
-          <label class="study" hidden>Tool study <select id="tool-study" aria-controls="lab observations"></select></label></p>
+        <p>Explore startup, search and reads. Pick a build here without changing the CLI comparison.
+          <label class="study" hidden>Tool study <select id="tool-study" aria-controls="lab"></select></label></p>
       </div>
       <div class="lab">
         <div class="toolbar">
@@ -155,7 +169,8 @@
         <p><strong>Version and help.</strong> We check each tool’s exit status, output stream and exact output against its own warm-up. The tools print different amounts of text. These command timings cannot predict interactive readiness or coding quality.</p>
         <p>All trials ran on a shared Linux x86-64 machine with an Intel Xeon Platinum 8573C, a four-CPU quota and a 16 GiB memory limit. Host activity can affect results. Other operating systems, processors and real projects can behave differently.</p>
         <p>The separate search and read comparisons use generated code, a warm Codex CLI 0.172.0-alpha.2 app server and a read-only local command with networking disabled. The direct tools run the same command outside Codex. Each path checks its output against the fixture. These timings cannot predict which agent will fix a bug sooner.</p>
-        <p>Each study used a separate set of launches. The source ZIP includes the raw tool timings in the <code>files</code> and <code>terminal</code> folders under <code>evidence/alpha8</code> and <code>evidence/alpha7</code>. To inspect the CLI comparison offline, extract the source ZIP and run <code>./compare.sh --recorded</code> for alpha.8 or <code>./compare.sh --recorded-alpha7</code> for alpha.7. Both commands read saved reports.</p>
+        <p>The source ZIP contains the CLI timings and separate MCP check in <code>evidence/alpha9/cli</code>. Find the search and read trials in <code>evidence/alpha9/files</code> and the earlier studies in <code>evidence/alpha8</code> and <code>evidence/alpha7</code>.</p>
+        <p>To replay the saved CLI results offline, extract the source ZIP and run <code>./compare.sh --recorded</code> for alpha.9, <code>./compare.sh --recorded-alpha8</code> for alpha.8 or <code>./compare.sh --recorded-alpha7</code> for alpha.7.</p>
         <a href="downloads/bolt-measurements.zip" class="evidence-link" download>Download the alpha.7 archive <span aria-hidden="true">↓</span></a>
       </div>
     </section>

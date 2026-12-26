@@ -345,7 +345,9 @@ def check_comparison(page):
     page.locator('.comparison-note summary').click()
     picker = page.get_by_role("combobox", name="Study", exact=True)
     require(picker.is_visible() and picker.input_value() == "0", "Current study must be selected initially")
-    for index, (release, dataset) in enumerate((("alpha8", "currentTimings.commands"), ("alpha7", "timings.commands"))):
+    studies = (("alpha9", "releaseCli.commands"), ("alpha8", "currentTimings.commands"), ("alpha7", "timings.commands"))
+    require(picker.locator("option").count() == len(studies), "Wrong CLI study count")
+    for index, (release, dataset) in enumerate(studies):
         if index:
             picker.press("ArrowDown")
         folder = ROOT / "evidence" / release
@@ -356,12 +358,17 @@ def check_comparison(page):
         label = f"Bolt {version} · {revision}"
         require(picker.locator("option:checked").text_content() == label
                 and label in page.locator("#quantity").text_content(), "Wrong or unannounced CLI study")
-        require(page.locator("#tool-study option:checked").text_content() == label,
-                "CLI and file charts selected different releases")
+        require(page.locator("#tool-study").input_value() == "0", "CLI selection changed the tool study")
+        mcp = page.locator("#mcp-note")
+        require(mcp.is_visible() == (index == 0)
+                and (not index or not mcp.text_content()), "MCP result crossed studies")
+        if not index:
+            require("shop/pricing.py:7" in mcp.inner_text() and "registration only" in mcp.inner_text(),
+                    "Missing citation or Antigravity limitation")
         check_study(page, {v["id"]: v for v in page.evaluate(dataset)}, folder / "cli")
     page.locator('#commands button[value="edit-task"]').click()
     page.locator('#metrics button[value="artifact_ns"]').click()
-    picker.press("ArrowUp")
+    picker.press("Home")
     require(picker.input_value() == "0" and page.locator("#compare").get_attribute("data-workload") == "edit-task"
             and page.locator('#metrics button[aria-pressed="true"]').get_attribute("value") == "artifact_ns",
             "Changing study lost the selected workload or metric")
@@ -445,14 +452,17 @@ def lab_rows(folder, kind, size, file):
 def check_lab(page):
     check_measurement_link(page, "lab", "#tools-title", ".tools-heading .study")
     picker = page.get_by_role("combobox", name="Tool study", exact=True)
-    require(picker.input_value() == "0", "Opening Bolt tools changed the selected study")
+    releases = ("alpha9", "alpha8", "alpha7")
+    require(picker.input_value() == "0" and picker.locator("option").count() == len(releases),
+            "Expected the release and both historical tool studies")
+    selected = page.locator("#study option:checked").text_content()
     reader = page.locator("#inspect")
     searches = (("large", "32768-1"), ("medium", "8192-1"), ("small", "128-1"),
                 ("flat", "4096-1"), ("folder", "4096-1024"), ("tree", "4096-8192"))
     tasks = [("terminal", name, None) for name in ("bh", "chat", "tui")]
     tasks.extend(("search", size, "find-" + file) for size, file in searches)
     tasks.append(("read", None, "excerpts"))
-    for index, release in enumerate(("alpha8", "alpha7")):
+    for index, release in enumerate(releases):
         if index:
             picker.press("ArrowDown")
         folder = ROOT / "evidence" / release
@@ -460,13 +470,23 @@ def check_lab(page):
             revision = json.loads(next(src))["revision"][:7]
         label = picker.locator("option:checked").text_content()
         require(picker.input_value() == str(index) and revision in label
-                and label in page.locator("#quantity").text_content(), "Tool study changed the wrong comparison")
+                and label == page.locator("#study option").nth(index).text_content()
+                and selected == page.locator("#study option:checked").text_content()
+                and selected in page.locator("#quantity").text_content(), "Tool selector changed the CLI comparison")
         for kind, size, file in tasks:
             page.locator(f'button[data-kind="{kind}"]').click()
             if size:
                 page.locator("#condition").select_option(size)
+            detail = page.locator("#detail").text_content()
             require(page.locator("#rows td").all_text_contents() == lab_rows(folder, kind, size, file)
-                    and revision in page.locator("#detail").text_content(), f"Inconsistent {release} {size} study")
+                    and revision in detail, f"Inconsistent {release} {size} study")
+            if index == 0 and kind == "read":
+                records = (folder / "files/read-peak.jsonl").read_bytes().splitlines()[1:-1]
+                rss = sorted(r["maxrss_kib"] for r in map(json.loads, records) if r["trial"] and r["arm"] == "bolt")
+                require(len(rss) == 100 and f"{rss[49]:,} KiB at the median and {rss[94]:,} KiB at p95" in detail,
+                        "Wrong peak RSS or switched memory observations")
+            else:
+                require("peak RSS" not in detail, "Read memory crossed study or task")
             if size in ("tui", "tree", None):
                 for percentile in (95, 50):
                     page.locator(f'button[data-stat="{percentile}"]').click()
@@ -482,8 +502,9 @@ def check_lab(page):
     page.locator("#condition").select_option("tree")
     page.locator('button[data-stat="95"]').click()
     reader.press("End")
-    picker.press("ArrowUp")
-    require(page.locator("#study").input_value() == "0" and page.locator("#condition").input_value() == "tree"
+    picker.press("Home")
+    require(picker.input_value() == page.locator("#study").input_value() == "0"
+            and page.locator("#condition").input_value() == "tree"
             and page.locator('[data-stat="95"]').get_attribute("aria-pressed") == "true"
             and reader.input_value() == "100", "Lost the selected launch, metric or run on a study change")
 
@@ -540,9 +561,15 @@ def check_interactions(page):
         return box.top >= document.querySelector(".site-header").getBoundingClientRect().bottom
             && box.bottom <= innerHeight;
     }"""), "First-prompt link missed the heading")
-    medians = page.locator("#prompt tbody td:first-of-type").all_text_contents()
+    medians = page.locator("#prompt td[data-prompt]:first-of-type").all_text_contents()
     require(len(medians) == 2 and [s.replace(" ", "") for s in medians] == home_stats,
             "First-prompt medians differ across pages")
+    disclosure = page.locator("#previous-prompt summary")
+    disclosure.press("Enter")
+    require(page.locator("#previous-prompt table").is_visible()
+            and "alpha.8" in disclosure.inner_text(), "Missing alpha.8 prompt table")
+    fits(page, "expanded prompt history")
+    disclosure.press("Enter")
     page.go_back()
     page.set_viewport_size({"width": 390, "height": 850})
     page.locator(".menu-toggle").press("Enter")

@@ -28,8 +28,8 @@ TARGET = ROOT / "website" / "measurement-data.js"
 CONTROL = "fdf7b23"
 REVISION = study.CODE[:7]
 DOWNLOAD_VERSION = "5.0.0-alpha.9"
-PROMPT_VERSION = "5.0.0-alpha.8"
-PROMPT_REVISION = "0fe0e4b"
+PROMPT_VERSION = DOWNLOAD_VERSION
+PROMPT_REVISION = "f0a380a"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
 
 
@@ -297,7 +297,7 @@ def landing(results, html):
 
 def verify_pages(results, write=False):
     counts = checkout_story.verify(write)
-    # Current first-prompt values belong to site_cli.py, separate from the archived series.
+    # Current first-prompt values belong to site_release9.py, separate from the archived series.
     data = chart_bytes(results)
     if write:
         TARGET.write_bytes(data)
