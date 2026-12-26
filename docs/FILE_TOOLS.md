@@ -280,7 +280,7 @@ The larger schema and instructions also added 562 bytes per request to the estab
 
 On Linux with Python 3.11+, use `./compare.sh --local` from the package or source root. The default three cycles check a single citation, four grouped citations, nine files and one 128 KiB file. Each local run replays the saved receipt and checks the requested bytes. Process time includes source selection, checks and shutdown. Tool time starts after the selected files are ready. The separate review subprocess is outside both intervals. This is a quick diagnostic. Use `--cycles 100` for a timing series.
 
-The script chooses the local diagnostic automatically when Codex or ripgrep is missing. Use `--codex` to insist on the paired comparison.
+The launcher checks `./bh`, `bin/<platform>/bh` and `target/release/bh` in order, relative to the script. It prints the selected executable and ignores old releases in `dist/`. For a source checkout, run `cargo build --locked --release` first. The script chooses the local diagnostic automatically when Codex or ripgrep is missing. Use `--codex` to insist on the paired comparison.
 
 ## Compare with the Codex CLI
 
