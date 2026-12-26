@@ -1,7 +1,7 @@
 """Recheck the incomplete shared-guest pilot and reject misleading success summaries."""
 import json
-from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from bench_guest_capacity import audit, audit_run
 from compare import ROOT, terminal
@@ -17,6 +17,26 @@ class Capacity(unittest.TestCase):
     def setUp(self):
         self.header, self.serial = map(json.loads, (HERE / "initial-python.jsonl").read_text().splitlines())
         self.task = self.serial["tasks"][1]
+
+    def test_complete_pairs_match_the_build_and_vm_measurements(self):
+        _, build = map(json.loads, (HERE.parent / "admission" / "8e4f1aa.jsonl").read_text().splitlines())
+        for lang, serial, concurrent in [
+            ("js", (37338907562, 31728, 223900), (31117154650, 50584, 224476)),
+            ("ts", (73444375097, 64493, 234524), (44902931390, 78397, 234016)),
+        ]:
+            path = HERE / f"8e4f1aa-{lang}.jsonl"
+            head, *runs = map(json.loads, path.read_text().splitlines())
+            self.assertEqual(head["binary"], build["sha256"])
+            with patch("builtins.print"):
+                times = audit(path)
+            effects = set()
+            for run in runs:
+                metrics = [s["metrics"] for t in run["tasks"] for s in t["spans"]]
+                effects.update(m["effect_id"] for m in metrics)
+                observed = (times[run["parallel"]], round(sum(m["qemu_cpu_us"] for m in metrics)/1000),
+                            max(m["qemu_rss_kib"] for m in metrics))
+                self.assertEqual(observed, concurrent if run["parallel"] else serial)
+            self.assertEqual(len(effects), 8)
 
     def test_complete_serial_measurement_is_not_a_pair(self):
         self.assertEqual(audit_run(self.serial), 24832326930)

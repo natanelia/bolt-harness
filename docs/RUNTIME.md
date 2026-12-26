@@ -70,6 +70,8 @@ The plan and receipt's `memory.pool` preserve peer count, effective ceiling, exi
 
 In a [paired Linux trial with 3,100 requests per build](../evidence/development/admission/README.md), the bounded wait let 551 additional requests finish within the same configured limits. With four simultaneous requests and room for four, every batch filled all four slots. Median time to admit or refuse the entire group rose from 8.65 ms to 9.81 ms. This measures simultaneous starts and local answers. It excludes model and guest execution.
 
+In [two paired guest trials](../evidence/development/guest-capacity/README.md#completed-pairs-on-26-december-2026), starting independent jobs together shortened the time to both results by 6.2 s for JavaScript and 28.5 s for TypeScript. Each individual answer took longer and the two jobs reserved twice the capacity. This diagnostic has one pair per language. Checks within a task still run in sequence.
+
 The private `memory-pool-v1` directory contains an empty coordination file and at most 64 empty lease files with random IDs and numeric limits. An exclusive gate serializes admission. The OS releases the per-task lock when the controller exits, including after a crash. A later admission reclaims abandoned empty files after independent identity checks. Use a local filesystem with reliable locks and a private state directory. Separate locks cannot establish that a guest stopped, that a remote call settled or that a disconnected model unloaded. Reconcile unresolved effects independently. The admission calculation cannot enforce memory consumption, preempt other programs or account for an external session client's model. `aggregate_enforced` remains false.
 
 ## Guest timing
