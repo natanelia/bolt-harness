@@ -6,7 +6,6 @@ mod matches;
 use matches::Input;
 mod paths;
 mod pins;
-mod pipeline;
 use super::glob::Globs;
 use super::*;
 use crate::{
@@ -463,90 +462,66 @@ impl Scan<'_> {
         self.files += 1;
         self.tree.update(meta.len().to_le_bytes());
         checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
-            if !self.verify
-                && self.input.live()
-                && pipeline::fits(self.clock, len)
-                && let Some(tree) = pipeline::run(self.tree.clone(), |pipe| {
-                    self.scan_pages(file, path, len, Some(pipe))
-                })?
-            {
-                self.tree = tree;
-                return Ok(());
-            }
-            self.scan_pages(file, path, len, None)
-        })
-    }
-
-    fn scan_pages(
-        &mut self,
-        file: &mut cap_std::fs::File,
-        path: &str,
-        len: usize,
-        mut pipe: Option<&mut pipeline::Pipeline>,
-    ) -> Result<()> {
-        let mut offset = 0;
-        let mut retained = 0;
-        let mut line = 1;
-        let mut screen = Screen::default();
-        for pattern in &mut self.patterns {
-            pattern.next = 0;
-        }
-        if len == 0
-            && !self.verify
-            && let Some(window) = &mut self.output
-        {
-            window.collect(0, 1, 1, "", true)?;
-        }
-        while offset < len {
-            self.clock.guard()?;
-            let filled = PAGE.min(len - offset);
-            let buf = &mut self.buffer[..filled];
-            file.read_exact(&mut buf[retained..])
-                .map_err(|e| Problem::io("Cannot read source page", e))?;
-            if pipe.is_none() {
-                self.tree.update(&buf[retained..]);
-            }
-            if self.verify {
-                offset += filled;
-                continue;
-            }
-            let last = offset + filled == len;
-            let text = source_text(buf, last)?;
-            let take = if last {
-                filled
-            } else {
-                boundary(text, text.len() - LOOKAHEAD)
-            };
-            screen.page(text, take)?;
+            let mut offset = 0;
+            let mut retained = 0;
+            let mut line = 1;
+            let mut screen = Screen::default();
             for pattern in &mut self.patterns {
-                pattern.scan(path, offset, line, text, take);
+                pattern.next = 0;
             }
-            // Once all requested line locations are known, only
-            // screening, hashing and any remaining match counts matter.
-            let locate = if last {
-                matches!(&self.output, Some(Window::Exact(r)) if r.pending())
-            } else {
-                self.output.as_ref().is_some_and(Window::needs_lines)
-                    || self.patterns.iter().any(|p| p.hits.len() < HITS)
-            };
-            let through = if locate {
-                line + newlines(&text[..take])
-            } else {
-                line
-            };
-            if let Some(window) = &mut self.output {
-                window.collect(offset, line, through, &text[..take], last)?;
+            if len == 0
+                && !self.verify
+                && let Some(window) = &mut self.output
+            {
+                window.collect(0, 1, 1, "", true)?;
             }
-            line = through;
-            offset += take;
-            if let Some(out) = pipe.as_deref_mut() {
-                out.advance(&mut self.buffer, retained..filled, take)?;
-            } else if take < filled {
-                buf.copy_within(take.., 0);
+            while offset < len {
+                self.clock.guard()?;
+                let filled = PAGE.min(len - offset);
+                let buf = &mut self.buffer[..filled];
+                file.read_exact(&mut buf[retained..])
+                    .map_err(|e| Problem::io("Cannot read source page", e))?;
+                self.tree.update(&buf[retained..]);
+                if self.verify {
+                    offset += filled;
+                    continue;
+                }
+                let last = offset + filled == len;
+                let text = source_text(buf, last)?;
+                let take = if last {
+                    filled
+                } else {
+                    boundary(text, text.len() - LOOKAHEAD)
+                };
+                screen.page(text, take)?;
+                for pattern in &mut self.patterns {
+                    pattern.scan(path, offset, line, text, take);
+                }
+                // Once all requested line locations are known, only
+                // screening, hashing and any remaining match counts matter.
+                let locate = if last {
+                    matches!(&self.output, Some(Window::Exact(r)) if r.pending())
+                } else {
+                    self.output.as_ref().is_some_and(Window::needs_lines)
+                        || self.patterns.iter().any(|p| p.hits.len() < HITS)
+                };
+                let through = if locate {
+                    line + newlines(&text[..take])
+                } else {
+                    line
+                };
+                if let Some(window) = &mut self.output {
+                    window.collect(offset, line, through, &text[..take], last)?;
+                }
+                line = through;
+                offset += take;
+                retained = filled - take;
+                if retained > 0 {
+                    buf.copy_within(take.., 0);
+                }
             }
-            retained = filled - take;
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
     /// Only the sorted sibling names of active ancestors are resident.
