@@ -171,6 +171,8 @@ Use `python3 scripts/check_churn.py soak.jsonl --binary ./bh` to verify the exec
 
 ### Linux history ranking
 
+The [session discovery study](../evidence/development/terminal/session-window/README.md) compares one project-scoped page with task review and reopening. Two alternative Linux directory readers stayed experimental after [3,000 matched command pairs](../evidence/development/terminal/session-window/reader.md).
+
 The Linux reader examines fixed-size lowercase task IDs with a bounded directory buffer. It requests file type and mtime relative to the open state directory with no symlink following. Worker queues hold at most 64 names and a top page each. Incomplete or unsupported statx data returns to the portable path with a fresh directory cursor. Ranking never decides whether a receipt is valid. Bolt still replays each displayed journal, including a damaged or pending one. In-place changes to any journal can affect rank even when the directory timestamp stays the same.
 
 Two paired Linux x86-64 runs with a fresh set of 10,000 short journals each compared the release build at `6689c64` with the bounded Linux reader. Each arm used one warmup and 100 new processes per set. The timer covers the first ten historical results through process exit. Every page agreed with independent timestamps. Insertion, truncation, restoration, in-place reranking, equal timestamps and deletion were checked separately.

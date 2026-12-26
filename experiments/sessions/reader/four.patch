@@ -1,0 +1,241 @@
+--- a/src/store/recent/linux.rs
++++ b/src/store/recent/linux.rs
+@@ -1,12 +1,11 @@
+-//! Read fixed-size history IDs into bounded batches.
+-use super::{
+-    BATCH, Clock, Dir, ID, Layout, Mutex, Problem, Result, SERIAL, SESSIONS, TASKS, failed, thread,
+-};
++//! Share one directory cursor. Only getdents refills require serialization.
++//! Keep the original filename alive through statx in its worker's RawDir.
++use super::{BATCH, Clock, Dir, ID, Layout, Mutex, Problem, Result, SERIAL, failed, thread};
+ use rustix::{
+     fs::{AtFlags, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx},
+     io::Errno,
+ };
+-use std::{cmp::Reverse, collections::BinaryHeap, ffi::CStr, mem::MaybeUninit, os::fd::OwnedFd};
++use std::{cmp::Reverse, collections::BinaryHeap, mem::MaybeUninit, os::fd::OwnedFd};
+ 
+ type Name = [u8; ID];
+ type Item = ((i64, u32), Name);
+@@ -23,87 +22,82 @@
+     }
+ }
+ 
+-fn take(source: &mut Entries<'_>, names: &mut Vec<Name>, layout: Layout) -> Result<bool> {
+-    names.clear();
+-    for _ in 0..BATCH {
+-        let Some(entry) = source.next() else {
+-            return Ok(false);
+-        };
+-        let e = entry.map_err(|e| failed(e.into()))?;
+-        if let Some(id) = layout.id(e.file_name().to_bytes()) {
+-            names.push(*id);
+-        }
+-    }
+-    Ok(true)
++enum Step {
++    More,
++    Done,
++    Portable,
+ }
+ 
+-fn rank(dir: &Dir, names: &[Name], limit: usize, page: &mut Page, layout: Layout) -> Result<bool> {
+-    let mask = StatxFlags::TYPE | StatxFlags::MTIME;
+-    // Only the validated IDs vary in a batch. Reuse one filename for statx.
+-    const MAX: usize = SESSIONS.prefix.len() + ID + SESSIONS.suffix.len();
+-    const _: () = assert!(TASKS.prefix.len() + ID + TASKS.suffix.len() <= MAX);
+-    let mut bytes = [0; MAX + 1];
+-    let from = layout.prefix.len();
+-    let to = from + ID;
+-    let end = to + layout.suffix.len();
+-    bytes[..from].copy_from_slice(layout.prefix);
+-    bytes[to..end].copy_from_slice(layout.suffix);
+-    for name in names {
+-        // Only a validated single filename can reach this descriptor-relative
+-        // query. Never trust dirent.d_type, follow a link, or request stale data.
+-        bytes[from..to].copy_from_slice(name);
+-        let path = CStr::from_bytes_with_nul(&bytes[..=end])
+-            .map_err(|_| Problem::recovery("Invalid history name."))?;
+-        let meta = match statx(
+-            dir,
+-            path,
+-            AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT,
+-            mask,
+-        ) {
+-            Ok(m)
+-                if m.stx_mask & mask.bits() == mask.bits()
+-                    && m.stx_mtime.tv_nsec < 1_000_000_000 =>
+-            {
+-                m
+-            }
+-            Ok(_) | Err(Errno::NOSYS | Errno::PERM | Errno::INVAL | Errno::OPNOTSUPP) => {
+-                return Ok(false);
++struct Scan<'a> {
++    dir: &'a Dir,
++    clock: &'a Clock,
++    limit: usize,
++    layout: Layout,
++    refill: Mutex<()>,
++}
++
++impl Scan<'_> {
++    fn batch(&self, input: &mut Entries<'_>, page: &mut Page) -> Result<Step> {
++        self.clock.guard()?;
++        let mask = StatxFlags::TYPE | StatxFlags::MTIME;
++        for _ in 0..BATCH {
++            // RawDir::next advances the shared fd only on an empty buffer.
++            // Serialize that call, then parse and query outside the lock.
++            let entry = if input.is_buffer_empty() {
++                let _guard = self
++                    .refill
++                    .lock()
++                    .map_err(|_| Problem::recovery("History listing interrupted."))?;
++                input.next()
++            } else {
++                input.next()
++            };
++            let Some(entry) = entry else {
++                return Ok(Step::Done);
++            };
++            let entry = entry.map_err(|e| failed(e.into()))?;
++            let path = entry.file_name();
++            let Some(id) = self.layout.id(path.to_bytes()) else {
++                continue;
++            };
++            // Query only a validated single component. Never trust dirent.d_type,
++            // follow a link, or request stale data.
++            let meta = match statx(
++                self.dir,
++                path,
++                AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT,
++                mask,
++            ) {
++                Ok(m)
++                    if m.stx_mask & mask.bits() == mask.bits()
++                        && m.stx_mtime.tv_nsec < 1_000_000_000 =>
++                {
++                    m
++                }
++                Ok(_) | Err(Errno::NOSYS | Errno::PERM | Errno::INVAL | Errno::OPNOTSUPP) => {
++                    return Ok(Step::Portable);
++                }
++                Err(e) => return Err(failed(e.into())),
++            };
++            if FileType::from_raw_mode(meta.stx_mode.into()) == FileType::RegularFile {
++                offer(
++                    page,
++                    self.limit,
++                    ((meta.stx_mtime.tv_sec, meta.stx_mtime.tv_nsec), *id),
++                );
+             }
+-            Err(e) => return Err(failed(e.into())),
+-        };
+-        if FileType::from_raw_mode(meta.stx_mode.into()) == FileType::RegularFile {
+-            offer(
+-                page,
+-                limit,
+-                ((meta.stx_mtime.tv_sec, meta.stx_mtime.tv_nsec), *name),
+-            );
+         }
++
++        Ok(Step::More)
+     }
+-    Ok(true)
+-}
+ 
+-fn collect(
+-    entries: &Mutex<Entries<'_>>,
+-    dir: &Dir,
+-    limit: usize,
+-    clock: &Clock,
+-    mut page: Page,
+-    layout: Layout,
+-) -> Result<Option<Page>> {
+-    let mut names = Vec::with_capacity(BATCH);
+-    loop {
+-        clock.guard()?;
+-        let more = {
+-            let mut input = entries
+-                .lock()
+-                .map_err(|_| Problem::recovery("History listing interrupted."))?;
+-            take(&mut input, &mut names, layout)?
+-        };
+-        if !rank(dir, &names, limit, &mut page, layout)? {
+-            return Ok(None);
+-        }
+-        if !more {
+-            return Ok(Some(page));
++    fn collect(&self, input: &mut Entries<'_>, mut page: Page) -> Result<Option<Page>> {
++        loop {
++            match self.batch(input, &mut page)? {
++                Step::More => {}
++                Step::Done => return Ok(Some(page)),
++                Step::Portable => return Ok(None),
++            }
+         }
+     }
+ }
+@@ -125,22 +119,27 @@
+     // A fallback must never inherit a half-consumed directory stream.
+     let flags = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
+     let fd = openat(dir, c".", flags, Mode::empty()).map_err(|e| failed(e.into()))?;
+-    let mut storage = [MaybeUninit::uninit(); 32 * 1024];
++
++    let scan = Scan {
++        dir,
++        clock,
++        limit,
++        layout,
++        refill: Mutex::new(()),
++    };
++    // 8 KiB on the caller plus at most three 8 KiB helpers. Each keeps
++    // its own unread records until exhausted, including across startup.
++    let mut storage = [MaybeUninit::uninit(); 16 * 1024];
+     let mut input = RawDir::new(&fd, &mut storage);
+     let mut page = Page::with_capacity(limit);
+-    let mut names = Vec::with_capacity(BATCH);
+     for _ in 0..SERIAL.div_ceil(BATCH) {
+-        clock.guard()?;
+-        let more = take(&mut input, &mut names, layout)?;
+-        if !rank(dir, &names, limit, &mut page, layout)? {
+-            return Ok(None);
+-        }
+-        if !more {
+-            return Ok(Some(ordered(page)));
++        match scan.batch(&mut input, &mut page)? {
++            Step::More => {}
++            Step::Done => return Ok(Some(ordered(page))),
++            Step::Portable => return Ok(None),
+         }
+     }
+-    let helpers = thread::available_parallelism().map_or(0, |n| n.get().saturating_sub(1).min(2));
+-    let entries = Mutex::new(input);
++    let helpers = thread::available_parallelism().map_or(0, |n| n.get().saturating_sub(1).min(3));
+     thread::scope(|scope| {
+         let mut joins = Vec::with_capacity(helpers);
+         for _ in 0..helpers {
+@@ -148,20 +147,15 @@
+                 thread::Builder::new()
+                     .stack_size(256 * 1024)
+                     .spawn_scoped(scope, || {
+-                        collect(
+-                            &entries,
+-                            dir,
+-                            limit,
+-                            clock,
+-                            Page::with_capacity(limit),
+-                            layout,
+-                        )
++                        let mut storage = [MaybeUninit::uninit(); 8 * 1024];
++                        let mut input = RawDir::new(&fd, &mut storage);
++                        scan.collect(&mut input, Page::with_capacity(limit))
+                     })
+             {
+                 joins.push(worker);
+             }
+         }
+-        let Some(mut page) = collect(&entries, dir, limit, clock, page, layout)? else {
++        let Some(mut page) = scan.collect(&mut input, page)? else {
+             return Ok(None);
+         };
+         for handle in joins {
