@@ -2,6 +2,21 @@
 
 Bolt's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
 
+## Alpha.8 model coverage
+
+Run `python3 -EsB scripts/audit_formal8.py` from the repository root to check the saved results offline. The audit compares the paired reports from tla-ts 0.0.24 and TLC 1.8.0, checks the source and configuration digests, and verifies the reviewed drivers and records. Neither engine runs during this audit.
+
+| Scope | Distinct states | Rejected mutations | Reachable examples |
+| --- | ---: | ---: | ---: |
+| [45 models carried forward from alpha.7](../evidence/alpha7/formal.json) | 14,337 | 523 | 306 |
+| [MCP profile checks and task authorization](../experiments/addons/preflight/model/README.md) | 220 | 27 | 11 |
+| [Session page identity and disclosure](../experiments/sessions/model/README.md) | 557 | 25 | 7 |
+| Combined across 47 bounded models | 15,114 | 575 | 324 |
+
+Each model contributes its distinct states once. The totals count separate state spaces. The recorded trace replay covers 20 files and 234 states separately. The [frozen search experiment](../experiments/search/frozen/model/README.md) contributes a separate 241 states, 19 rejected mutations and five examples.
+
+Use the instructions for each linked model and the baseline below for a fresh exploration. Both supplemental models test termination under weak fairness. They take authority, durable storage and identity checks as observations. Runtime tests must establish how the Rust process obtains those observations.
+
 ## Run locally
 
 Use Node.js, npm and Python 3.11 or later. Run these commands in the `formal` folder.
