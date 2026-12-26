@@ -1,6 +1,6 @@
 //! Only the visible rows of the draft are retained. No alternate screen,
 //! scrollback rewrite or project lookup is needed for editor updates.
-use super::{CAP, Editor};
+use super::{CAP, Editor, composer::Panel};
 use std::fmt::Write as _;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
@@ -16,6 +16,8 @@ pub(super) struct Frame {
     indent: usize,
     size: (usize, usize),
     overflow: bool,
+    rails: bool,
+    panel: Panel,
 }
 
 impl Frame {
@@ -23,8 +25,9 @@ impl Frame {
         let mut s = String::new();
         if self.rows != 0 {
             s.push('\r');
-            if self.caret > 0 {
-                let _ = write!(s, "\x1b[{}A", self.caret);
+            let up = self.caret + usize::from(self.rails);
+            if up > 0 {
+                let _ = write!(s, "\x1b[{up}A");
             }
             s.push_str("\x1b[J");
         }
@@ -52,11 +55,28 @@ impl Frame {
         prefix: &str,
         lines: &[&str],
         caret: (usize, usize),
-        overflow: bool,
+        editor: &Editor,
     ) -> String {
+        let composer = editor.composer;
+        let rails = composer.enabled() && size.0 >= 22 && size.1 >= 6;
+        let overflow = editor.overflow;
+        let panel = if rails {
+            composer.panel(&editor.draft)
+        } else {
+            Panel::Idle
+        };
         let indent = prefix.width();
-        let full = self.size != size || self.rows != lines.len() || self.overflow || overflow;
+        let full = self.size != size
+            || self.rails != rails
+            || self.rows != lines.len()
+            || self.overflow
+            || overflow;
         let mut out = if full { self.erase() } else { String::new() };
+        let mut repaint_panel = full || self.panel != panel;
+        if full && rails {
+            composer.rule(&mut out, size.0);
+            out.push_str("\r\n");
+        }
         for (row, &line) in lines.iter().enumerate() {
             if !full && self.lines[row] == line {
                 continue;
@@ -70,35 +90,77 @@ impl Frame {
                 // grapheme. Repaint this row from its own prefix.
                 self.position(row, 0, &mut out);
             }
+            repaint_panel |= panel != Panel::Idle;
             if row == 0 {
-                out.push_str(prefix);
-            } else {
+                composer.prefix(&mut out, prefix, true);
+            } else if indent >= 2 {
                 for _ in 2..indent {
                     out.push(' ');
                 }
-                out.push_str("│ ");
+                composer.prefix(&mut out, "│ ", false);
             }
-            out.push_str(line);
+            let ghost = rails && editor.draft.is_empty() && composer.color && !overflow;
+            if ghost {
+                composer.prefix(
+                    &mut out,
+                    if size.0 >= 37 {
+                        "Describe a task or ask a question"
+                    } else {
+                        "Describe a task"
+                    },
+                    false,
+                );
+            } else {
+                out.push_str(line);
+            }
             if !full {
                 out.push_str("\x1b[K");
             }
             self.lines[row].clear();
             self.lines[row].push_str(line);
             self.caret = row;
-            self.column = if line.is_ascii() {
+            self.column = if !ghost && line.is_ascii() {
                 indent + line.len()
             } else {
                 usize::MAX
             };
         }
         if overflow {
-            out.push_str("\r\n4 KiB limit · Ctrl+U to clear");
+            out.push_str(if size.0 >= 30 {
+                "\r\n4 KiB limit · Ctrl+U to clear"
+            } else if size.0 >= 15 {
+                "\r\n4 KiB · Ctrl+U"
+            } else {
+                "\r\n4 KiB"
+            });
             self.caret += 1;
         }
+        let rows = lines.len() + usize::from(overflow);
+        if rails && repaint_panel {
+            if !full {
+                self.position(rows - 1, 0, &mut out);
+            }
+            out.push_str("\r\n");
+            if !full {
+                out.push_str("\x1b[J");
+            }
+            composer.rule(&mut out, size.0);
+            out.push_str("\r\n");
+            let extra = composer.footer(
+                &mut out,
+                &editor.draft,
+                size.0,
+                size.1.saturating_sub(rows + 3),
+            );
+            self.caret = rows + extra;
+            self.column = usize::MAX;
+        }
+        self.panel = panel;
+        self.rails = rails;
         self.size = size;
         self.indent = indent;
         self.overflow = overflow;
-        self.rows = lines.len() + usize::from(overflow);
+        self.rows = rows;
         // After a complete redraw explicitly anchor the cursor. An SSH
         // terminal may calculate cell width differently for emoji.
         if full {
@@ -121,6 +183,13 @@ impl Editor {
     ) -> Option<&'a [u8]> {
         if frame.rows == 0
             || frame.size != size
+            || (self.composer.enabled()
+                && (self.draft.is_empty()
+                    || self.composer.dismissed
+                    || (matches!(input, b"\x08" | b"\x7f")
+                        && self.draft.len() <= 42
+                        && self.draft.starts_with(['/', '?']))
+                    || frame.panel != Panel::Idle))
             || frame.overflow
             || self.overflow
             || self.paste.is_some()
@@ -176,9 +245,25 @@ impl Editor {
     }
 
     pub(super) fn render(&self, label: &str, size: (usize, usize), old: &mut Frame) -> String {
-        let prefix = format!("{label} › ");
+        let enabled = self.composer.enabled();
+        let label_prefix;
+        let prefix = if size.0 < 4 {
+            ""
+        } else if enabled {
+            "❯ "
+        } else {
+            label_prefix = format!("{label} › ");
+            &label_prefix
+        };
         let columns = size.0.saturating_sub(prefix.width() + 1).clamp(1, CAP);
-        let visible = size.1.saturating_sub(3).clamp(1, ROWS);
+        let visible = size
+            .1
+            .saturating_sub(if enabled && size.0 >= 22 && size.1 >= 6 {
+                5
+            } else {
+                3
+            })
+            .clamp(1, ROWS);
         let mut lines = Vec::with_capacity(visible);
         let mut start = 0;
         let mut width = 0;
@@ -219,13 +304,7 @@ impl Editor {
             }
             lines.push(&self.draft[start..]);
         }
-        old.draw(
-            size,
-            &prefix,
-            &lines,
-            caret.unwrap_or_default(),
-            self.overflow,
-        )
+        old.draw(size, prefix, &lines, caret.unwrap_or_default(), self)
     }
 }
 

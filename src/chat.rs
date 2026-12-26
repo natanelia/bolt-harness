@@ -4,10 +4,12 @@ mod checks;
 mod confirm;
 mod export;
 mod login;
+mod palette;
 mod pick;
 mod proposal;
 mod review;
 mod start;
+mod welcome;
 use crate::{
     Command, Setup, dispatch,
     edit::Workspace,
@@ -346,6 +348,10 @@ impl Session {
             self.setup.scope.expect = None;
         }
         let command = match op {
+            "help" if !self.plain && arg.is_empty() => {
+                self.quick_help();
+                return Ok(Action::Done);
+            }
             "help" => {
                 println!("{GUIDE}");
                 if !self.plain {
@@ -953,7 +959,6 @@ pub fn run(
             );
         }
     }
-    let mut editor = Editor::default();
     #[cfg(unix)]
     let terminating = {
         let signal = Arc::new(AtomicBool::new(false));
@@ -962,26 +967,24 @@ pub fn run(
         signal
     };
     let color = !plain && std::env::var_os("NO_COLOR").is_none();
-    let name = if color {
-        "\x1b[1;36mBolt\x1b[0m"
+    let mut editor = if plain {
+        println!(
+            "\n  Bolt   {}   ·   private patches   ·   checkout untouched",
+            env!("CARGO_PKG_VERSION")
+        );
+        if let Some(profile) = profile {
+            println!("{profile}");
+        }
+        session.show();
+        if matches!(session.setup.provider, Route::ChatGpt) {
+            println!("  /login  sign in with ChatGPT    /login status  check this profile");
+        }
+        println!("  /help  commands    /find  local search    /fix  private edit    /exit  quit");
+        Editor::default()
     } else {
-        "Bolt"
+        session.welcome(color, profile.as_deref());
+        Editor::interactive(palette::COMMANDS, color)
     };
-    println!(
-        "\n  {name}   {}   ·   private patches   ·   checkout untouched",
-        env!("CARGO_PKG_VERSION")
-    );
-    if let Some(profile) = profile {
-        println!("{profile}");
-    }
-    session.show();
-    if matches!(session.setup.provider, Route::ChatGpt) {
-        println!("  /login  sign in with ChatGPT    /login status  check this profile");
-    }
-    println!("  /help  commands    /find  local search    /fix  private edit    /exit  quit");
-    if !plain {
-        println!("  Enter  submit      Ctrl+J  newline        Ctrl+U  clear         Ctrl+C  stop");
-    }
     loop {
         cancel.store(false, Ordering::Release);
         #[cfg(unix)]

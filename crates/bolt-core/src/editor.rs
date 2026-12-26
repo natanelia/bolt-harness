@@ -1,7 +1,9 @@
 //! Bounded UTF-8 prompt editor. Only the visible draft is redrawn.
 //! Normal command output stays in the terminal's native scrollback.
+mod composer;
 mod frame;
 use super::terminal;
+use composer::Composer;
 use frame::Frame;
 use std::{
     io::{self, Write},
@@ -14,6 +16,7 @@ const PASTE_END: &[u8] = b"\x1b[201~";
 
 #[derive(Default)]
 pub struct Editor {
+    composer: Composer,
     draft: String,
     cursor: usize,
     previous: String,
@@ -43,9 +46,14 @@ impl Editor {
         self.cursor = self.draft.len();
     }
     pub fn forget(&mut self) {
-        *self = Self::default();
+        *self = Self::interactive(self.composer.entries, self.composer.color);
+    }
+    fn refilter(&mut self) {
+        self.composer.selected = 0;
+        self.composer.dismissed = false;
     }
     fn reset(&mut self) {
+        self.refilter();
         self.draft.clear();
         self.cursor = 0;
         self.overflow = false;
@@ -58,6 +66,7 @@ impl Editor {
             self.overflow = true;
             return;
         }
+        self.refilter();
         self.draft.insert(self.cursor, c);
         self.cursor += c.len_utf8();
     }
@@ -74,6 +83,27 @@ impl Editor {
                 .next()
                 .map_or(0, str::len)
     }
+    // Match Ctrl+W. Skip whitespace, then cross a single non-space run.
+    // Paths and identifiers stay together. Count bytes of whole graphemes.
+    fn word_bytes<'a>(cells: impl Iterator<Item = &'a str>) -> usize {
+        let mut bytes = 0;
+        let mut word = false;
+        for cell in cells {
+            let space = cell.trim().is_empty();
+            if word && space {
+                break;
+            }
+            word |= !space;
+            bytes += cell.len();
+        }
+        bytes
+    }
+    fn word_left(&self) -> usize {
+        self.cursor - Self::word_bytes(self.draft[..self.cursor].graphemes(true).rev())
+    }
+    fn word_right(&self) -> usize {
+        self.cursor + Self::word_bytes(self.draft[self.cursor..].graphemes(true))
+    }
     fn home(&mut self) {
         self.cursor = self.draft[..self.cursor].rfind('\n').map_or(0, |i| i + 1);
     }
@@ -81,6 +111,7 @@ impl Editor {
         self.cursor += self.draft[self.cursor..].split('\n').next().unwrap().len();
     }
     fn delete(&mut self) {
+        self.refilter();
         let next = self.right();
         self.draft.drain(self.cursor..next);
     }
@@ -131,12 +162,21 @@ impl Editor {
             if self.escape.len() > 2 && !(0x40..=0x7e).contains(&b) {
                 return None;
             }
+            let up = matches!(&self.escape[1..], b"[A" | b"OA");
+            let down = matches!(&self.escape[1..], b"[B" | b"OB");
+            if (up || down) && self.navigate(down) {
+                self.escape.clear();
+                return None;
+            }
             match &self.escape[1..] {
                 b"[A" | b"OA" if self.draft.is_empty() => self.restore(),
                 b"[A" | b"OA" => self.cursor = 0,
                 b"[B" | b"OB" => self.cursor = self.draft.len(),
                 b"[C" | b"OC" => self.cursor = self.right(),
                 b"[D" | b"OD" => self.cursor = self.left(),
+                // Alt/Ctrl+arrow, plus the Meta+b/f sequences sent by some terminals.
+                b"[1;3D" | b"[1;5D" | b"b" => self.cursor = self.word_left(),
+                b"[1;3C" | b"[1;5C" | b"f" => self.cursor = self.word_right(),
                 b"[H" | b"OH" | b"[1~" => self.home(),
                 b"[F" | b"OF" | b"[4~" => self.end(),
                 b"[3~" => self.delete(),
@@ -156,27 +196,27 @@ impl Editor {
             4 if self.draft.is_empty() => return Some(Input::Exit),
             4 => self.delete(),
             8 | 127 => {
+                self.refilter();
                 let prior = self.left();
                 self.draft.drain(prior..self.cursor);
                 self.cursor = prior;
             }
             21 => self.reset(),
-            11 => self.draft.truncate(self.cursor),
+            11 => {
+                self.refilter();
+                self.draft.truncate(self.cursor);
+            }
             23 => {
+                self.refilter();
                 let end = self.cursor;
-                let mut word = false;
-                while self.cursor > 0 {
-                    let start = self.left();
-                    let space = self.draft[start..self.cursor].trim().is_empty();
-                    if word && space {
-                        break;
-                    }
-                    word |= !space;
-                    self.cursor = start;
-                }
+                self.cursor = self.word_left();
                 self.draft.drain(self.cursor..end);
             }
             b'\n' => self.insert('\n'),
+            b'\t' => {
+                self.complete(true);
+            }
+            b'\r' if self.complete(false) => {}
             b'\r' if !self.overflow && self.utf8.is_empty() => {
                 let line = std::mem::take(&mut self.draft);
                 self.reset();
@@ -195,8 +235,11 @@ impl Editor {
         } else {
             terminal::Mode::enter().ok()
         };
+        self.composer.compact = raw.is_none() || label != "ask";
+        self.refilter();
         let mut frame = Frame::default();
         let mut size = terminal::size();
+        self.composer.resize(size);
         let mut buf = [0u8; 1024];
         if raw.is_none() {
             write!(stdout, "{label}> {}", self.draft)?;
@@ -214,15 +257,18 @@ impl Editor {
                 self.reset();
                 break Input::Clear;
             }
-            if !terminal::ready(80)? {
+            let single_esc = self.escape.as_slice() == [27];
+            if !terminal::ready(if single_esc { 32 } else { 80 })? {
                 let changed = terminal::size();
-                if raw.is_some() && changed != size {
+                let dismissed = single_esc && {
+                    self.escape.clear();
+                    self.dismiss_panel()
+                };
+                if raw.is_some() && (changed != size || dismissed) {
                     size = changed;
+                    self.composer.resize(size);
                     write!(stdout, "{}", self.render(label, size, &mut frame))?;
                     stdout.flush()?;
-                }
-                if self.escape.as_slice() == [27] {
-                    self.escape.clear();
                 }
                 continue;
             }
@@ -232,6 +278,7 @@ impl Editor {
             }
             if raw.is_some() {
                 size = terminal::size();
+                self.composer.resize(size);
                 if !dirty && let Some(delta) = self.incremental(&buf[..n], size, &mut frame) {
                     stdout.write_all(delta)?;
                     stdout.flush()?;
@@ -270,7 +317,11 @@ impl Editor {
                 && line.starts_with('/')
                 && crate::safe_text(line).is_ok()
             {
-                writeln!(stdout, "{label} › {line}")?;
+                if self.composer.enabled() {
+                    writeln!(stdout, "❯ {line}")?;
+                } else {
+                    writeln!(stdout, "{label} › {line}")?;
+                }
             }
             stdout.flush()?;
         }
@@ -289,6 +340,61 @@ mod tests {
         send(&mut e, "A界e\u{301}".as_bytes());
         send(&mut e, b"\x7f\x1b[D!\x1b[C\x1b\rX");
         assert_eq!(send(&mut e, b"\r"), Some(Input::Submit("A!界\nX".into())));
+    }
+    #[test]
+    fn word_keys_cross_paths_unicode_and_whitespace_without_editing() {
+        let keys: &[(&[u8], &[u8])] = &[
+            (b"\x1b[1;3D", b"\x1b[1;3C"),
+            (b"\x1b[1;5D", b"\x1b[1;5C"),
+            (b"\x1bb", b"\x1bf"),
+        ];
+        let text = "src/a-b.rs  e\u{301}👍🏽\u{3000}界\n  ";
+        let middle = text.find('e').unwrap();
+        let last = text.find('界').unwrap();
+        for &(left, right) in keys {
+            let mut e = Editor::default();
+            assert_eq!(send(&mut e, text.as_bytes()), None);
+            for position in [last, middle, 0, 0] {
+                assert_eq!(send(&mut e, left), None);
+                assert_eq!(e.cursor, position);
+            }
+            for position in [
+                "src/a-b.rs".len(),
+                text.find('\u{3000}').unwrap(),
+                text.find('\n').unwrap(),
+                text.len(),
+                text.len(),
+            ] {
+                assert_eq!(send(&mut e, right), None);
+                assert_eq!(e.cursor, position);
+            }
+            assert_eq!(e.draft, text);
+        }
+    }
+    #[test]
+    fn split_word_sequence_and_ctrl_w_share_a_boundary() {
+        let mut e = Editor::default();
+        send(&mut e, "open   e\u{301}文  tail".as_bytes());
+        let end = e.cursor;
+        assert_eq!(send(&mut e, b"\x1b[1;"), None);
+        assert_eq!(e.cursor, end);
+        assert_eq!(send(&mut e, b"5D"), None);
+        assert_eq!(&e.draft[e.cursor..], "tail");
+        assert_eq!(send(&mut e, b"\x17"), None);
+        assert_eq!(e.draft, "open   tail");
+        assert_eq!(e.cursor, "open   ".len());
+        assert_eq!(send(&mut e, b"\x1b[1;2D"), None);
+        assert_eq!(e.cursor, "open   ".len());
+    }
+    #[test]
+    fn pasted_word_keys_cannot_move_the_insertion_point() {
+        let mut e = Editor::default();
+        let bytes = b"one two\x1b[200~\x1b[1;5D\x1bb!\x1b[201~";
+        assert_eq!(send(&mut e, bytes), None);
+        assert!(e.draft.starts_with("one two"));
+        assert!(e.draft.ends_with('!'));
+        assert_eq!(e.cursor, e.draft.len());
+        assert!(e.paste.is_none());
     }
     #[test]
     fn bracketed_paste_cannot_submit_or_grow_without_bound() {
