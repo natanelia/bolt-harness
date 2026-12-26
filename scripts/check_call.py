@@ -65,6 +65,29 @@ def check(bh, root):
             if expected == 2:
                 assert event["status"] == "blocked"
 
+        def preview(*args, expected=0):
+            nonlocal cases
+            proc = subprocess.run([bh, "--bare", "--print", "--no-history", "--state", state, *args],
+                                  input=b"", cwd=home, capture_output=True, timeout=5)
+            assert proc.returncode == expected and not state.exists() and before == snapshot()
+            cases += 1
+            return proc.stdout + proc.stderr
+
+        help_text = preview("code", "--help")
+        assert b"named extension" in help_text and b"--call" in help_text
+        assert all(flag not in help_text for flag in (b"--scope ", b"--file ", b"--delete ", b"--create "))
+        absent = preview("code", "--base", project, *base, expected=2)
+        assert b"--program" in absent and b"--call" in absent
+        tools = preview("extensions", "--base", project, "--extension", pack)
+        assert b"source.definition" in tools and b"--json" in tools and b"--call" in tools
+        assert b"await tools." not in tools and b"unique literal" not in tools
+        for selection in ([], ["--context", "shop", "--glob", "nothing*.py"]):
+            err = preview("code", "--base", project, *selection, "--extension", pack, *call, expected=2)
+            assert b"--read PATH" in err and b"--context DIR" in err
+            assert b"--scope" not in err and b"--file" not in err
+        err = preview("code", "--base", project, "--glob", "*.py", "--extension", pack, *call, expected=2)
+        assert b"--context DIR" in err and b"--scope" not in err
+
         direct = run([*invoke, "--input", query])
         assert direct["tool"] == "extension" and direct["name"] == "source.definition"
         assert direct["calls"] == 2 and "code_mode" not in direct["addons"]

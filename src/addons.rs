@@ -214,10 +214,23 @@ impl Options {
             );
         };
         let mut result = json!({"addons":loaded.plan});
+        let mut text = loaded.plan.summary();
         if !loaded.extensions.is_empty() {
-            result["tools"] = loaded.catalog()["extension"]["tools"].take();
+            let tools: Vec<_> = loaded
+                .extensions
+                .iter()
+                .flat_map(|pack| pack.catalog())
+                .collect();
+            // Expose validated names only. Descriptions stay in the requested JSON view.
+            for name in tools.iter().filter_map(|tool| tool["name"].as_str()) {
+                text.push_str(&format!("\n  Tool       {name}"));
+            }
+            text.push_str(
+                "\n  Use --json for input descriptions. Run a tool with bh code --call PACK.TOOL.",
+            );
+            result["tools"] = Value::Array(tools);
         }
-        ui.answer(&loaded.plan.summary(), result)
+        ui.answer(&text, result)
     }
 
     pub fn pin(&mut self, root: &Path, limits: &Limits) -> Result<()> {

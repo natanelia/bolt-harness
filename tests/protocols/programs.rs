@@ -108,6 +108,23 @@ fn local_named_call_matches_the_pack_and_keeps_the_program_right_off() {
 }
 
 #[test]
+fn empty_selection_lists_only_applicable_read_grants() {
+    let r = Repo::new();
+    for flags in [&[][..], &["--context", "src", "--glob", "absent*.ts"]] {
+        let mut args = vec!["code", "--program", SEARCH];
+        args.extend_from_slice(flags);
+        let run = r.run(&args, &[]);
+        run.expect("blocked", 2);
+        let reason = run.last()["reason"].as_str().unwrap();
+        assert!(reason.contains("--context DIR") && reason.contains("--read PATH"));
+        assert!(!reason.contains("--file") && !reason.contains("--scope"));
+    }
+    let run = r.run(&["code", "--glob", "*.ts", "--program", SEARCH], &[]);
+    run.expect("blocked", 2);
+    assert!(run.text.contains("--context DIR") && !run.text.contains("--scope"));
+}
+
+#[test]
 fn local_calls_require_an_exact_selected_name_and_read_only_input() {
     let r = Repo::new();
     let path = r.outside("source.json");

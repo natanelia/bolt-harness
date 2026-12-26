@@ -8,7 +8,7 @@ use crate::{
     policy::Right,
     problem::{Problem, Result, Status},
     runtime::Clock,
-    source::{self, Approval, Scope},
+    source::{self, ReadSelection, Scope},
     ui::{Ui, printable},
     wire,
 };
@@ -213,19 +213,15 @@ impl Loaded {
 }
 
 #[derive(clap::Args)]
+#[command(group(clap::ArgGroup::new("invocation").args(["program", "call"]).required(true)))]
 pub struct Code {
     /// Selection root for this local read-only program.
     #[arg(long, default_value = ".")]
     base: PathBuf,
     #[command(flatten)]
-    grant: Approval,
+    selection: ReadSelection,
     /// A bounded program in the Code Mode JavaScript subset, never run by a shell.
-    #[arg(
-        long,
-        value_name = "TEXT",
-        required_unless_present = "call",
-        conflicts_with = "call"
-    )]
+    #[arg(long, value_name = "TEXT")]
     program: Option<String>,
     /// Call one reviewed extension directly, without enabling freeform Code Mode.
     #[arg(long, value_name = "PACK.TOOL", requires = "extensions")]
@@ -252,11 +248,7 @@ impl Code {
             clock.limits.permit(Some(&self.base), rights)
         };
         authorize()?;
-        if !self.grant.readonly() {
-            return Err(Problem::blocked(
-                "Use --read or --context for a read-only program.",
-            ));
-        }
+        let grant = self.selection.into_approval()?;
         if let Some(program) = &self.program {
             code::validate(program)?;
         }
@@ -281,7 +273,7 @@ impl Code {
             }
             None => self.program.as_deref().ok_or_else(denied)?,
         };
-        let (scope, original) = Scope::seal(&self.base, &self.grant)?;
+        let (scope, original) = Scope::seal(&self.base, &grant)?;
         let mut ws = Workspace::new(Arc::new(scope), original);
         let mut invoke = |name: &str, args| {
             authorize()?;

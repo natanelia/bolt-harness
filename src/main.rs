@@ -66,7 +66,7 @@ struct Options {
     /// Keep managed restrictions. Exclude implicit model accounts and external CLI discovery.
     #[arg(long, global = true)]
     bare: bool,
-    /// Read-only session ask, search or read without a task journal.
+    /// Skip the journal for files, read, search, witness, code, skills or a stateless ask --provider session.
     #[arg(long, global = true)]
     no_history: bool,
     /// Experimental. Restart one stopped read-only launcher within each same-runtime test group.

@@ -12,8 +12,8 @@ use cap_std::{
     ambient_authority,
     fs::{Dir, Metadata, OpenOptions},
 };
-pub(crate) use selection::protected_role;
 pub use selection::{Approval, Inventory};
+pub(crate) use selection::{ReadSelection, protected_role};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,

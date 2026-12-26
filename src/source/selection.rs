@@ -29,6 +29,39 @@ pub struct Approval {
     #[arg(long = "glob", value_name = "PATTERN")]
     pub(crate) globs: Vec<String>,
 }
+// An offline add-on is read-only. Its options must not offer editing grants.
+#[derive(clap::Args)]
+pub(crate) struct ReadSelection {
+    /// Select a read-only input file. Repeat as needed.
+    #[arg(long = "read", value_name = "PATH")]
+    read: Vec<String>,
+    /// Read code beneath a directory. Use . for the selected root.
+    #[arg(long = "context", value_name = "DIR")]
+    contexts: Vec<String>,
+    /// Limit --context by basename or project-relative path. Repeat for a union.
+    #[arg(long = "glob", value_name = "PATTERN")]
+    globs: Vec<String>,
+}
+
+impl ReadSelection {
+    pub(crate) fn into_approval(self) -> Result<Approval> {
+        if !self.globs.is_empty() && self.contexts.is_empty() {
+            return Err(Problem::blocked("Use --context DIR with --glob PATTERN."));
+        }
+        if self.read.is_empty() && self.contexts.is_empty() {
+            return Err(Problem::blocked(
+                "Select a file with --read PATH or a code directory with --context DIR.",
+            ));
+        }
+        Ok(Approval {
+            read: self.read,
+            contexts: self.contexts,
+            globs: self.globs,
+            ..Approval::default()
+        })
+    }
+}
+
 impl Approval {
     pub fn summary(&self) -> Vec<(&'static str, &str)> {
         [
@@ -590,7 +623,11 @@ impl Approval {
         }
         if paths.is_empty() {
             return Err(Problem::blocked(
-                "No source files selected. Use --scope, --file, --context or --read.",
+                if self.readonly() && !self.contexts.is_empty() {
+                    "No source files selected. Check --context DIR and its filters or use --read PATH."
+                } else {
+                    "No source files selected. Use --scope, --file, --context or --read."
+                },
             ));
         }
         if paths.len() > PATH_CAP {
