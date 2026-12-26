@@ -6,13 +6,15 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 usage() {
     cat <<'USAGE'
 Usage: ./compare.sh [--local | --codex] [--cycles N]
-       ./compare.sh --recorded
+       ./compare.sh --recorded | --recorded-alpha7
 
   --local      Time Bolt alone on four generated file tasks (default).
   --codex      Also run an installed Codex CLI with ripgrep on shared tasks.
   --cycles N   Measured cycles after warm-up, 1 to 1000 (default 3).
                Use 100 for a longer run on a quiet machine.
-  --recorded   Replay the five-CLI alpha.7 reports without starting any CLI.
+  --recorded   Replay five CLI reports for this Cargo release offline.
+  --recorded-alpha7
+               Replay the historical alpha.7 reports offline.
 USAGE
 }
 cycles=3
@@ -21,9 +23,10 @@ case "${1-}" in
     -h|--help) usage; exit 0 ;;
     --local) shift ;;
     --codex) mode=codex; shift ;;
-    --recorded)
+    --recorded|--recorded-alpha7)
         if [ "$#" -ne 1 ]; then usage >&2; exit 2; fi
-        exec python3 -EsB "$here/scripts/compare_recorded.py" ;;
+        if [ "$1" = --recorded ]; then shift; fi
+        exec python3 -EsB "$here/scripts/compare_recorded.py" "$@" ;;
 esac
 if [ "$#" -eq 2 ] && [ "$1" = "--cycles" ]; then
     cycles=$2

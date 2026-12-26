@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Show the recorded alpha.7 CLI comparisons. No CLI is launched."""
+"""Replay one release's CLI comparisons offline. No CLI is launched."""
 from pathlib import Path
 import sys
 
-import audit_offline
+import audit_platforms
 import bench_cli
 import bench_edit_task
 import bench_first_screen
 import bench_read_task
 from compare import require
 
-CLI = Path(__file__).resolve().parents[1] / "evidence/alpha7/cli"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "agy": "Antigravity", "claude": "Claude Code", "pi": "Pi"}
 
 
@@ -73,11 +72,26 @@ def same_runtime(terminal, memory, read, edit):
             "Mismatched terminal dependencies or Codex package")
 
 
-def report(directory):
+def select_release(historical):
+    """Select by the two Cargo manifests, never by which measurements exist."""
+    version = audit_platforms.version_at(audit_platforms.ROOT)
+    if historical or version == audit_platforms.VERSION:
+        return audit_platforms
+    import audit_platforms8
+    require(version == audit_platforms8.VERSION, "Unsupported Bolt release")
+    return audit_platforms8
+
+
+def report(release):
     """Finish all audits before displaying the first comparison."""
+    directory = release.LAB / "cli"
+    _, builds = release.audit()
+    linux = builds["linux-x86_64"]
     head, commands = bench_cli.audit(directory / "commands.jsonl")
     check_commands(head)
-    require(head["binaries"]["bolt"]["sha256"] == audit_offline.binary_id(directory, None),
+    bolt = head["binaries"]["bolt"]
+    require(bolt["version"] == "bh " + release.VERSION
+            and all(bolt[k] == linux[k] for k in ("sha256", "bytes")),
             "A different Bolt build ran the commands")
     terminal, screens = bench_first_screen.audit(directory / "terminal.jsonl")
     memory, usage = bench_first_screen.audit_pss(directory / "pss.jsonl")
@@ -92,7 +106,7 @@ def report(directory):
             return "—"
         return "/".join(f"{stat[key] / 1e6:.2f}" for key in ("p50", "p95"))
 
-    lines = ["Recorded on Linux x86-64 · 100 trials each · p50/p95 in milliseconds",
+    lines = [f"Recorded Bolt {release.VERSION} · Linux x86-64 · 100 trials each · p50/p95 (ms)",
              f"{'CLI':12}{'--help':>17}{'Screen':>17}{'Read':>17}{'Edit':>17}"]
     for arm, name in NAMES.items():
         values = (commands["--help"][arm]["wall_ns"], screens[arm]["screen_ns"],
@@ -123,15 +137,23 @@ def report(directory):
         "Median peak RSS for --help in MiB · largest process high-water mark via wait4",
         "  ".join(f"{name} {commands['--help'][arm]['maxrss_kib']['p50'] / 1024:.2f}"
                   for arm, name in NAMES.items()),
-        "See evidence/alpha7/cli for versions, raw records and measurement limits.",
+        f"See evidence/{release.LAB.name}/cli for versions, raw records and measurement limits.",
     ])
     return "\n".join(lines)
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 1:
-        sys.exit("Use ./compare.sh --recorded alone.")
+def main(args):
+    if args not in ([], ["--recorded-alpha7"]):
+        sys.exit("Use ./compare.sh --recorded or ./compare.sh --recorded-alpha7 alone.")
     try:
-        print(report(CLI))
+        release = select_release(bool(args))
+    except (OSError, ImportError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        sys.exit("Cannot select a supported Bolt release. Check Cargo.toml, Cargo.lock and the audit scripts.")
+    try:
+        print(report(release))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
-        sys.exit("Incomplete or inconsistent CLI evidence. Use the full alpha.7 package.")
+        sys.exit(f"Incomplete or inconsistent evidence for Bolt {release.VERSION}. Use the full matching package.")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

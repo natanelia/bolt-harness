@@ -1,0 +1,23 @@
+{
+  "method": "samefile on recorded launch paths during second sweep",
+  "observed_ns": 1798281720817331490,
+  "paced_start_ns": 1798275428399436230,
+  "same_file": false,
+  "schema": "bolt.screen-files/1",
+  "separate": {
+    "file": {
+      "bytes": 7524384,
+      "mtime_ns": 1798277481945752549,
+      "sha256": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8"
+    },
+    "start_ns": 1798281363114259264
+  },
+  "shared": {
+    "file": {
+      "bytes": 7524384,
+      "mtime_ns": 1798275412696946821,
+      "sha256": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8"
+    },
+    "start_ns": 1798279073180711879
+  }
+}

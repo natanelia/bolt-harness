@@ -4,6 +4,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
+import audit_platforms as archived
+import audit_platforms8 as current
 import compare_recorded as recorded
 
 
@@ -17,6 +19,7 @@ class Comparison(unittest.TestCase):
             return recorded.bench_cli.digest(Path(__file__).with_name(name))
 
         tools = {arm: dict(artifact, version="1.0.0") for arm in recorded.NAMES}
+        tools["bolt"]["version"] = "bh " + current.VERSION
         tools["pi"].update(node=dict(artifact, version="v20.0.0"), modules=dict(artifact, entries=1))
         drivers = dict(shared, script=source("bench_cli.py"), wait4=source("measure_child.cpp"), launcher="3" * 64)
         self.commands = dict(schema=recorded.bench_cli.SCHEMA, host=host, drivers=drivers,
@@ -50,7 +53,8 @@ class Comparison(unittest.TestCase):
         timing = dict(p50=1_000_000, p95=2_000_000)
         flags = {a: dict(wall_ns=timing, maxrss_kib=dict(p50=2560)) for a in recorded.NAMES}
         screen = {a: dict(screen_ns=None if a == "claude" else timing) for a in recorded.NAMES}
-        mock(recorded.audit_offline, artifact["sha256"], "binary_id")
+        self.linux = artifact.copy()
+        self.platform = mock(current, ({}, {"linux-x86_64": self.linux}))
         mock(recorded.bench_cli, (self.commands, {"--help": flags}))
         mock(recorded.bench_first_screen, (self.screen, screen))
         self.usage = {arm: dict(complete=True, sampled=100, pss_kib=dict(p50=1024, p95=2048))
@@ -63,18 +67,65 @@ class Comparison(unittest.TestCase):
         self.last = mock(recorded.bench_edit_task, (self.edit, {a: dict(result_ns=timing, artifact_ns=timing) for a in tools}))
 
     def test_tabulate_only_measured_conditions(self):
-        lines = recorded.report(Path("reports")).splitlines()
+        lines = recorded.report(current).splitlines()
+        self.platform.assert_called_once_with()
+        self.assertIn("Bolt 5.0.0-alpha.8", lines[0])
+        self.assertIn("evidence/alpha8/cli", lines[-1])
         self.assertIn("1.00/2.00", lines[2])
         self.assertIn("Antigravity", lines[4])
         self.assertEqual(lines[4].count("—"), 2)
         self.assertIn("Claude Code", lines[5])
         self.assertEqual(lines[5].count("—"), 1)
         self.assertIn("Bolt 2.50", "\n".join(lines))
-        self.last.assert_called_once_with(Path("reports/edit-task.jsonl"))
+        self.last.assert_called_once_with(current.LAB / "cli/edit-task.jsonl")
+
+    def test_archive_requires_explicit_request_on_a_newer_release(self):
+        self.commands["binaries"]["bolt"]["version"] = "bh " + archived.VERSION
+        for header in (self.screen, self.memory, self.read, self.edit):
+            header["versions"]["bolt"] = "bh " + archived.VERSION
+        with patch.object(archived, "version_at", return_value=current.VERSION), \
+                patch.object(archived, "audit", return_value=self.platform.return_value) as audit, \
+                patch("builtins.print") as output:
+            with self.assertRaisesRegex(SystemExit, current.VERSION):
+                recorded.main([])
+            output.assert_not_called()
+            audit.assert_not_called()
+            recorded.main(["--recorded-alpha7"])
+            audit.assert_called_once_with()
+            self.last.assert_called_once_with(archived.LAB / "cli/edit-task.jsonl")
+            table, = output.call_args.args
+            self.assertIn("Bolt 5.0.0-alpha.7", table)
+            self.assertIn("evidence/alpha7/cli", table)
+            self.assertNotIn("alpha.8", table)
+
+    def test_missing_current_evidence_cannot_fall_back(self):
+        with patch.object(archived, "version_at", return_value=current.VERSION), \
+                patch.object(archived, "audit") as archive, patch("builtins.print") as output:
+            for unavailable in (self.platform, self.last):
+                with self.subTest(unavailable=unavailable), patch.object(unavailable, "side_effect", FileNotFoundError):
+                    with self.assertRaisesRegex(SystemExit, current.VERSION):
+                        recorded.main([])
+                    output.assert_not_called()
+                    archive.assert_not_called()
+
+    def test_release_comes_from_matching_manifests(self):
+        with patch.object(archived, "version_at", return_value=archived.VERSION):
+            self.assertIs(recorded.select_release(False), archived)
+        for problem in (FileNotFoundError, ValueError, "5.0.0-alpha.9"):
+            with self.subTest(problem=problem), patch.object(archived, "version_at", side_effect=[problem]), \
+                    self.assertRaisesRegex(SystemExit, "Cargo.lock"):
+                recorded.main([])
+        self.platform.assert_not_called()
+
+    def test_consistent_scenarios_still_have_to_match_the_audited_build(self):
+        for key in ("sha256", "bytes"):
+            with self.subTest(key=key), patch.dict(self.linux, {key: 7}), self.assertRaisesRegex(ValueError, "build"):
+                recorded.report(current)
+        self.last.assert_not_called()
 
     def test_missing_memory_stays_unavailable(self):
         self.usage["pi"].update(complete=False, sampled=98)
-        rows = recorded.report(Path("reports")).splitlines()
+        rows = recorded.report(current).splitlines()
         self.assertTrue(any("Pi" in row and "98/100" in row and "—" in row for row in rows))
         self.assertTrue(any("Bolt" in row and "1.00/2.00" in row and "100/100" in row for row in rows))
 
@@ -87,12 +138,12 @@ class Comparison(unittest.TestCase):
                          (self.read["binaries"]["claude"], "sha256"),
                          (self.memory["binaries"]["bolt"], "sha256"), (self.edit, "cycles")):
             with self.subTest(key=key), patch.dict(row, {key: 7}), self.assertRaises(ValueError):
-                recorded.report(Path("reports"))
+                recorded.report(current)
 
     def test_missing_last_file_cannot_give_a_partial_table(self):
         self.last.side_effect = FileNotFoundError
         with self.assertRaises(FileNotFoundError):
-            recorded.report(Path("reports"))
+            recorded.report(current)
 
     def test_changed_collector_or_scenario_source(self):
         for head, keys in ((self.commands, ("script", "wait4")),
@@ -102,7 +153,7 @@ class Comparison(unittest.TestCase):
                            (self.edit, ("edit_script", "edit_worker", "edit_audit", "revision_codec"))):
             for key in keys:
                 with self.subTest(key=key), patch.dict(head["drivers"], {key: "9" * 64}), self.assertRaises(ValueError):
-                    recorded.report(Path("reports"))
+                    recorded.report(current)
         with patch.dict(self.screen["drivers"], pss_header="1" * 64), self.assertRaises(ValueError):
             recorded.same_tools(self.screen, self.commands)
 
@@ -113,13 +164,13 @@ class Comparison(unittest.TestCase):
                          (self.memory["drivers"]["runtime"], "sh"), (self.edit["drivers"]["runtime"], "python"),
                          (self.read["drivers"], "launcher"), (self.edit["drivers"], "python")):
             with self.subTest(key=key), patch.dict(row, {key: "different"}), self.assertRaises(ValueError):
-                recorded.report(Path("reports"))
+                recorded.report(current)
         # An internally consistent edit/read pair can still use a different
         # shell from the first-screen and memory captures.
         for header in (self.read, self.edit):
             header["drivers"]["runtime"]["sh"] = dict(sha256="9" * 64, bytes=123)
         with self.assertRaisesRegex(ValueError, "terminal dependencies"):
-            recorded.report(Path("reports"))
+            recorded.report(current)
 
 
 if __name__ == "__main__":
