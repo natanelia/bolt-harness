@@ -3,8 +3,9 @@
 
 Supply one or more trusted executables. Each runs with a disposable home in a
 fresh network namespace. Pi requires the staged npm entrypoint and --node.
-Checks actual registration and removal, plus read-only calls directly and
-through Codex's app-server.
+Checks actual registration and removal, then read-only calls directly,
+through Codex's app-server, and via offline Messages fixtures in Pi and
+Claude Code. Antigravity checks only its saved registration.
 """
 import argparse
 import json
@@ -79,12 +80,13 @@ def codex_session(cli, demo):
             text, = result["content"]
             return json.loads(text["text"])["events"]
 
-        demo["exercise"](call)
+        receipt = demo["exercise"](call)
         ack = send("thread/unsubscribe", dict(threadId=thread), 7)
         require(ack["result"]["status"] == "unsubscribed", "Thread was not released")
         proc.stdin.close()
         # The app-server may spend several seconds releasing its helpers.
         require(proc.wait(timeout=10) == 0, "RPC server did not exit cleanly")
+    return receipt
 
 
 def quickstart(arm, cli):
@@ -101,7 +103,7 @@ def quickstart(arm, cli):
     demo = runpy.run_path(DEMO)
     server = demo["definition"](BINARY)
     require(str(demo["CHECKOUT"]) == EXAMPLE, "Unexpected checkout path")
-    answered = dict(outcome="answered", citation="shop/pricing.py:7")
+    answered = dict(outcome="answered", citation="shop/pricing.py:7", receipt_match=True)
     if arm == "bolt":
         demo["run"](server)
         return [dict(operation="stdio", **answered)]
@@ -116,7 +118,8 @@ def quickstart(arm, cli):
         require(item["name"] == NAME and item["enabled"] and item["transport"]["type"] == "stdio"
                 and all(item["transport"][k] == v for k, v in server.items()), "Missing Bolt config")
         rows.append(dict(operation="mcp get --json", outcome="enabled"))
-        codex_session(cli, demo)
+        receipt = codex_session(cli, demo)
+        demo["review"](BINARY, receipt)
         rows.append(dict(operation="app-server", tools=sorted(demo["TOOLS"]), **answered))
     elif arm == "pi":
         result = json.loads(text)
@@ -135,6 +138,10 @@ def quickstart(arm, cli):
         rows.append(dict(operation="mcp list", outcome="enabled"))
     else:
         raise ValueError("Unsupported client")
+    if arm in {"claude", "pi"}:
+        result, receipt = runpy.run_path("/mcp-messages.py")["invoke"](arm, demo, run)
+        demo["review"](BINARY, receipt)
+        rows.append(dict(**result, **answered))
     run(*remove)
     require(NAME not in run("mcp", "list"), "Registration still present")
     return [*rows, dict(operation="mcp remove", outcome="removed")]
@@ -157,7 +164,8 @@ def main():
         status, out, err = bench.isolated([*argv, "--version"])
         require(status == 0, f"{arm} version failed")
         _, version = bench.response(arm, "--version", out, err)
-        row = dict(arm=arm, version=version, sha256=bench.digest(path))
+        row = dict(schema="bolt.mcp-quickstart/1", arm=arm, version=version, sha256=bench.digest(path),
+                   driver_sha256=bench.digest(Path(__file__)))
         sep = argv.index("--")
         if arm == "pi":
             status, out, err = bench.isolated([*argv[:sep+1], "/app/node", "--version"])
@@ -176,6 +184,16 @@ def main():
                       "--ro-bind", str(demo), DEMO, "--ro-bind", str(selected), EXAMPLE + "/shop/pricing.py"])
         row.update(server_sha256=bench.digest(args.bolt), demo_sha256=bench.digest(demo),
                    pricing_sha256=bench.digest(selected))
+        if arm in {"claude", "pi"}:
+            import bench_read_task
+            messages = root / "scripts/mcp_messages.py"
+            peer = root / "scripts/read_task_peer.py"
+            guest.extend(["--ro-bind", str(messages), "/mcp-messages.py",
+                          "--ro-bind", str(peer), "/read-task-peer.py"])
+            for lib in bench_read_task.LIBS:
+                path = "/lib/x86_64-linux-gnu/" + lib
+                guest.extend(["--ro-bind", path, path])
+            row.update(messages_sha256=bench.digest(messages), peer_sha256=bench.digest(peer))
         status, out, err = bench.isolated([*guest, "--", PYTHON, "-ISB", SCRIPT, arm, *argv[sep+1:]])
         if status != 0 or err:
             lines = [n.decode() for n in re.findall(rb'File "/mcp-quickstart.py", line (\d+)', err)]

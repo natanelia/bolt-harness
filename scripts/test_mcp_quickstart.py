@@ -10,11 +10,14 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "integrations/mcp/checkout.py"
 DEMO = runpy.run_path(str(EXAMPLE))
 DRIVER = runpy.run_path(str(ROOT / "scripts/check_mcp_quickstart.py"))
+PEER = runpy.run_path(str(ROOT / "scripts/read_task_peer.py"))
+MESSAGES = runpy.run_path(str(ROOT / "scripts/mcp_messages.py"))
 
 
 def replies():
@@ -26,8 +29,10 @@ def replies():
     seen = dict(event="observation", op="inspect", result=result)
     ref = dict(path=DEMO["FILE"], revision="base", line=7, content=DEMO["span_digest"]())
     ref.update({"from": 239, "to": 314})
+    usage = dict(edits=0, decisions=2, checks=0, guest_attempts=0, api_key_calls=0, chatgpt_requests=0,
+                 codex_invocations=0)
     receipt = dict(status="answered", task="task", references=[ref], base="base", answer=DEMO["ANSWER"],
-                   host_changes=[], unresolved_effects=[], usage=dict(edits=0))
+                   host_changes=False, unresolved_effects=[], provider="session", usage=usage)
     terminal = dict(event="terminal", status="answered", exit=0, receipt=receipt)
     events = [plan, dict(event="decision_required"), seen, dict(event="decision_required"), terminal]
     for seq, event in enumerate(events, 1):
@@ -47,6 +52,28 @@ def replay(items):
     process = SimpleNamespace(stdin=io.BytesIO(), stdout=stream)
     DEMO["connect"](process)
     return list(map(json.loads, process.stdin.getvalue().splitlines()))
+
+
+def scripted(arm, turns=3):
+    """Play the exact generated SSE events back as linked Messages tool results."""
+    exchange = MESSAGES["Exchange"](arm, DEMO, PEER)
+    content = [dict(type="text", text=MESSAGES["PROMPT"])]
+    history = [dict(role="user", content=content)]
+    tools = [dict(name=exchange.prefix + name) for name in DEMO["TOOLS"]]
+    if arm == "claude":
+        tools.append(dict(name="DeferredToolPlaceholder"))
+        history.append(dict(role="system", content="Deferred tools"))
+    body = dict(messages=history, model=PEER["MODEL"], stream=True, tools=tools)
+    for events in replies()[2:2+turns]:
+        stream = exchange.reply(body, len(PEER["encode"](body)))
+        frames = [json.loads(line[6:]) for line in stream.splitlines() if line.startswith(b"data: ")]
+        use = frames[1]["content_block"]
+        use["input"] = json.loads(frames[2]["delta"]["partial_json"])
+        text = json.dumps(dict(events=events))
+        reply = [dict(type="text", text=text)] if arm == "claude" else text
+        seen = dict(type="tool_result", tool_use_id=use["id"], content=reply)
+        history.extend([dict(role="assistant", content=[use]), dict(role="user", content=[seen])])
+    return exchange, body
 
 
 class Quickstart(unittest.TestCase):
@@ -84,12 +111,28 @@ class Quickstart(unittest.TestCase):
                          ["bolt_start", "bolt_inspect", "bolt_finish"])
         self.assertEqual(sent[-1]["params"]["arguments"]["refs"], ["fresh"])
 
+    def test_fresh_review_must_match_and_use_the_task_id(self):
+        saved = replies()[-1][0]
+        receipt = saved["receipt"]
+        receipt["task"] = "c" * 32
+        response = SimpleNamespace(returncode=0, stdout=json.dumps(saved).encode() + b"\n")
+        with patch("subprocess.run", return_value=response) as run:
+            DEMO["review"]("bh", receipt)
+            self.assertEqual(run.call_args.args[0], ["bh", "--bare", "--json", "review", "c" * 32])
+            with self.assertRaises(ValueError):
+                DEMO["review"]("bh", dict(receipt, answer="Different answer"))
+            run.reset_mock()
+            with self.assertRaises(ValueError):
+                DEMO["review"]("bh", dict(receipt, task="--help"))
+            run.assert_not_called()
+
     def test_rejects_different_inventory_source_receipt_and_authority(self):
         for change in (
             lambda rows: rows[1]["tools"].append(dict(name="bolt_change")),
             lambda rows: rows[2][0]["selection"][0].update(editable=True),
             lambda rows: rows[3][0]["result"].update(text="another line"),
             lambda rows: rows[3][0].update(seq=8),
+            lambda rows: rows[4][0]["receipt"]["usage"].update(guest_attempts=1),
             lambda rows: rows[4][0]["receipt"].update(unresolved_effects=["pending"]),
             lambda rows: rows[4][0]["receipt"]["references"][0].update(content="0" * 64),
             lambda rows: rows[4][0]["receipt"]["references"][0].update(revision="stale"),
@@ -99,6 +142,34 @@ class Quickstart(unittest.TestCase):
             change(rows)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 replay(rows)
+
+    def test_both_native_tool_result_shapes(self):
+        for arm in ("claude", "pi"):
+            with self.subTest(arm=arm):
+                exchange, body = scripted(arm)
+                self.assertFalse(exchange.done)
+                self.assertEqual(exchange.calls[2]["input"]["refs"], ["fresh"])
+                response = exchange.reply(body, len(PEER["encode"](body)))
+                self.assertIn(DEMO["ANSWER"].encode(), response)
+                self.assertTrue(exchange.done)
+                with self.assertRaises(ValueError):
+                    exchange.reply(body, len(PEER["encode"](body)))
+
+    def test_rejects_broken_links_and_changed_messages(self):
+        for change in (
+            lambda body: body["tools"].append(dict(name="unexpected")),
+            lambda body: body["messages"][0]["content"][0].update(text="Another task"),
+            lambda body: body["messages"][-1]["content"][0].update(is_error=True),
+            lambda body: body["messages"][-1]["content"][0].update(tool_use_id="toolu_previous"),
+            lambda body: body["messages"][-2]["content"][0].update(name="another_tool"),
+            lambda body: body["messages"][-2]["content"][0]["input"].update(refs=["s1"]),
+            lambda body: body["messages"][2]["content"][0].update(content='{"events":[]}'),
+            lambda body: body["messages"].pop(),
+        ):
+            exchange, body = scripted("pi")
+            change(body)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                exchange.reply(body, len(PEER["encode"](body)))
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 from threading import Timer
@@ -67,8 +68,11 @@ def exercise(call):
             and receipt["answer"] == ANSWER and ref["path"] == FILE and ref["line"] == 7
             and ref["content"] == span_digest() and ref["from"] == OFFSET
             and ref["to"] == OFFSET + len(LINE.encode())
-            and not receipt["host_changes"] and not receipt["unresolved_effects"]
-            and receipt["usage"]["edits"] == 0, "Expected one cited, read-only answer")
+            and receipt["host_changes"] is False and receipt["unresolved_effects"] == []
+            and receipt["provider"] == "session" and receipt["usage"]["decisions"] == 2
+            and all(receipt["usage"][k] == 0 for k in
+                    ("edits", "checks", "guest_attempts", "api_key_calls", "chatgpt_requests", "codex_invocations")),
+            "Expected one cited, read-only answer")
     return receipt
 
 
@@ -108,6 +112,17 @@ def connect(process):
     return exercise(call)
 
 
+def review(binary, receipt, **options):
+    """Read the same receipt from Bolt after the MCP process has closed."""
+    require(re.fullmatch("[0-9a-f]{32}", receipt["task"]), "Invalid task ID")
+    saved = subprocess.run([binary, "--bare", "--json", "review", receipt["task"]],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=5, **options)
+    require(saved.returncode == 0 and saved.stdout.endswith(b"\n"), "Missing stored result")
+    terminal = json.loads(saved.stdout.splitlines()[-1])
+    require(terminal["event"] == "terminal" and terminal["status"] == "answered"
+            and terminal["receipt"] == receipt, "Stored receipt changed")
+
+
 def run(server):
     with tempfile.TemporaryDirectory(prefix="bolt-mcp-") as folder:
         home = Path(folder).resolve()
@@ -121,11 +136,12 @@ def run(server):
                 receipt = connect(process)
                 process.stdin.close()
                 require(process.wait(timeout=3) == 0, "Bolt did not exit cleanly")
-                return receipt
             finally:
                 timer.cancel()
                 if process.poll() is None:
                     process.kill()
+        review(server["command"], receipt, cwd=home, env=env)
+        return receipt
 
 
 def main():

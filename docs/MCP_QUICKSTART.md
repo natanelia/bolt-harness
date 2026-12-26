@@ -24,7 +24,7 @@ $CHECKOUT = (Resolve-Path -LiteralPath .\examples\checkout).Path
 py -3 -IS .\integrations\mcp\checkout.py "$BH"
 ```
 
-The [example client](../integrations/mcp/checkout.py) initializes the server, lists the tools, calls `bolt_start` and `bolt_inspect`, then passes the returned span to `bolt_finish`. It checks the cited receipt and removes the temporary state. Expect this output from the unmodified example.
+The [example client](../integrations/mcp/checkout.py) initializes the server, lists the tools, calls `bolt_start` and `bolt_inspect`, then passes the returned span to `bolt_finish`. It checks the exact byte range and content, reopens the receipt with `bh review` and removes the temporary state. Expect this output from the unmodified example.
 
 ```text
 The voucher is deducted from merchandise plus delivery.
@@ -56,7 +56,7 @@ claude mcp add bolt-demo -- "$BH" mcp --bare --base "$CHECKOUT" --read shop/pric
 claude mcp get bolt-demo
 ```
 
-The default scope is local to your user and current project. Check for `Connected` in that directory.
+The default scope is local to your user and current project. Check for `Connected` in that directory. Start Claude Code normally to use the saved entry. The `--bare` above belongs to Bolt. Claude Code's own `--bare` skipped saved MCP entries in our test. In that mode, supply the server explicitly with `--mcp-config`.
 
 ### Pi
 
@@ -65,7 +65,9 @@ pi mcp add bolt-demo --exposure direct -- "$BH" mcp --bare --base "$CHECKOUT" --
 pi mcp list --json
 ```
 
-Pi 1.12.0 has built-in MCP support. This global entry uses `direct` to expose individual tools. Pi's default `codemode` setting is separate from [Bolt Code Mode](CODE_MODE.md). Look for `connected` and four tools. If your Pi build lacks `pi mcp`, use an MCP-capable version or supply the `--config` output to a trusted stdio adapter. No adapter was tested here.
+Pi 1.12.0 has built-in MCP support. This global entry uses `direct` to expose individual tools. Pi's default `codemode` setting is separate from [Bolt Code Mode](CODE_MODE.md). Look for `connected` and four tools. Pi shows the tool names to the model with an underscore in `bolt_demo`, for example `mcp__bolt_demo__bolt_start`.
+
+If your Pi build lacks `pi mcp`, use an MCP-capable version or supply the `--config` output to a trusted stdio adapter. No adapter was tested here.
 
 ### Google Antigravity CLI
 
@@ -102,11 +104,13 @@ The [offline checker](../scripts/check_mcp_quickstart.py) used Bolt 5.0.0-alpha.
 | Client | Signed-out result |
 | --- | --- |
 | Codex 0.172.0-alpha.2 | The experimental app-server listed four tools and returned the cited answer through three tool calls on an ephemeral thread. |
-| Claude Code 2.1.358 | `mcp get` reported a live connection. |
-| Pi 1.12.0 on Node v24.22.3 | `mcp list --json` connected and listed all four tools. |
+| Claude Code 2.1.358 | `mcp get` reported a connection. The CLI used the saved entry and returned the cited answer through three tool calls. |
+| Pi 1.12.0 on Node v24.22.3 | `mcp list --json` listed all four tools. The CLI used the saved entry and returned the cited answer through three tool calls. |
 | Antigravity 1.6.4 | `mcp list` displayed the saved command as enabled. |
 
-For maintainers, use the [Linux staging requirements](../evidence/development/cli/MCP.md#replay). Omit any unavailable client flags. Supply `--pi` and `--node` together.
+Pi and Claude Code each sent four requests to a [scripted Messages fixture](../scripts/mcp_messages.py) on private loopback. We disabled built-in tools, checked each tool name, argument set, request ID and response, then compared the final answer with the expected text. Codex used its app-server directly. In all three cases a fresh `bh review` returned the identical receipt. This tests tool interoperability. No live inference, account access, billing, repair quality or speed comparison was involved.
+
+For maintainers, use the [Linux staging requirements](../evidence/development/cli/MCP.md#replay) and the system libraries in [the offline read task](../scripts/bench_read_task.py). Omit any unavailable client flags. Supply `--pi` and `--node` together.
 
 ```sh
 python3 -EsB scripts/check_mcp_quickstart.py --bolt "$BH" \
