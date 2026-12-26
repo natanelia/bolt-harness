@@ -49,7 +49,7 @@ def profile(binary, inputs):
                 inputs={Path(k).name: inputs[k] for k in PROBE}, handbook=binding)
 
 
-def pair(binary, driver):
+def pair(binary, driver, *, inventory=INVENTORY, version=platforms.VERSION):
     def selection(pin):
         args = dict(goal="Where is the delivery fee?", mode="ask", focus="fees.py:1")
         data = dict(schema="bolt.mcp/1", name="fees", principal="developer", inventory=pin,
@@ -62,25 +62,25 @@ def pair(binary, driver):
 
     # Both client paths attempted an MCP exchange. Only the selected path
     # obtained a preview. Its service was cancelled and cannot supply a citation.
-    wrong = "0" + INVENTORY[1:]
+    wrong = ("0" if inventory[0] != "0" else "1") + inventory[1:]
     mismatch = dict(exit=2, client=receipt("blocked", 1), service=None,
                     selection=selection(wrong), preview_calls=0)
     local = digest("bolt.span/1", b"subtotal_cents = 2400\n")
     selected = dict(exit=0, client=receipt("answered", 1, local), service=receipt("cancelled", 0),
-                    selection=selection(INVENTORY), preview_calls=1)
+                    selection=selection(inventory), preview_calls=1)
     return dict(schema="bolt.mcp-pair-fixture/1", platform="linux", binary=binary, driver=driver,
-                inventory=INVENTORY, protocol="2025-11-25", version=platforms.VERSION,
+                inventory=inventory, protocol="2025-11-25", version=version,
                 tools=["bolt_start", "bolt_inspect", "bolt_discover", "bolt_finish"],
                 projects_unchanged=True, cases=dict(mismatch=mismatch, selected=selected))
 
 
-def expected(binary):
+def expected(binary, *, inventory=INVENTORY, version=platforms.VERSION):
     # The agent fixture is unchanged. Reuse its independent source and receipt oracle.
     agent = offline.expected(binary, None)["agent-addons.json"]
     inputs = {**agent["inputs"], **{k: offline.sha(ROOT / k) for k in (*PROBE, PAIR)}}
     require(digest("bolt.addon-fixture/1", compact(inputs)) == FIXTURES, "Changed alpha.8 fixtures")
     return {"agent-addons.json": agent, "profile.json": profile(binary, inputs),
-            "pair.json": pair(binary, inputs[PAIR])}
+            "pair.json": pair(binary, inputs[PAIR], inventory=inventory, version=version)}
 
 
 def audit(directory=LAB, binary=None):

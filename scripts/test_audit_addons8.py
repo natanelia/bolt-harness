@@ -50,6 +50,16 @@ class AddonReports(unittest.TestCase):
         self.assertEqual(a.audit(self.root, self.binary), dict(binary=self.identity, cases={
             "profile.json": 14, "pair.json": 2, "agent-addons.json": 2}))
 
+    def test_release_specific_pair_never_changes_the_archived_default(self):
+        pin = "0" + a.INVENTORY[1:]
+        data = a.expected(self.identity, inventory=pin, version="5.0.0-alpha.9")
+        pair = data["pair.json"]
+        self.assertEqual((pair["inventory"], pair["version"]), (pin, "5.0.0-alpha.9"))
+        self.assertNotEqual(pair["cases"]["mismatch"]["selection"], pair["cases"]["selected"]["selection"])
+        self.assertEqual(a.expected(self.identity), self.reports)
+        self.assertEqual(self.reports["pair.json"]["inventory"], a.INVENTORY)
+        self.assertEqual(self.reports["pair.json"]["version"], a.platforms.VERSION)
+
     def test_fixture_and_release_identity(self):
         self.binary.write_bytes(b"changed")
         with self.assertRaises(ValueError):
