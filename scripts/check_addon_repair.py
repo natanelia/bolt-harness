@@ -26,6 +26,7 @@ import threading
 import time
 
 import audit_platforms as platforms
+import audit_platforms8 as alpha8
 import bench_engine_probe as engine
 import check_agent_addons as addons
 from audit_lanes import INVENTORY, matches, same
@@ -273,6 +274,8 @@ def audit_report(path: Path, sha256: str):
     if path.resolve() == LAB / "repair.json":
         platforms.check_package(ROOT, sha256, historical=True)
         source = platforms.source_inputs()
+    elif path.resolve() == alpha8.LAB / "offline/repair.json":
+        source = alpha8.receipt_inputs(sha256)
     else:
         source = platforms.current_inputs(ROOT)
     _, checker = check_fingerprint(source, engine.IMAGE, True)

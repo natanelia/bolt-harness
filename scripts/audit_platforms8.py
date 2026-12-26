@@ -140,6 +140,13 @@ def audit(root=LAB, *, capture=None):
         raise ValueError("Missing or malformed alpha.8 platform evidence") from exc
 
 
+def receipt_inputs(binary):
+    """Return the exact Linux checker inputs for a report in the alpha.8 archive."""
+    header, builds = audit()
+    require(binary == builds["linux-x86_64"]["sha256"], "Unexpected alpha.8 Linux executable")
+    return source_inputs(LAB, header["revision"])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=LAB)

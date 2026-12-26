@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 import audit_platforms as platforms
+import audit_platforms8 as alpha8
 import check_lanes as lanes
 from check_evidence import digest, require
 from check_examples import expected, json_digest
@@ -51,8 +52,13 @@ def context(root, binary):
     raw = read(root / "report.json")
     report = json.loads(raw)
     require(raw == (json.dumps(report, indent=2, sort_keys=True) + "\n").encode(), "Changed collector report encoding")
-    historical = root.resolve() == LAB
-    sources = platforms.source_inputs() if historical else platforms.current_inputs(ROOT)
+    location = root.resolve()
+    historical = location == LAB
+    archived8 = location == alpha8.LAB / "lanes"
+    if archived8:
+        sources = alpha8.receipt_inputs(report["binary"])
+    else:
+        sources = platforms.source_inputs() if historical else platforms.current_inputs(ROOT)
     image, = re.findall(rb'const CHECKPOINT_IMAGE: &str =\s*"(sha256:[a-f0-9]{64})";', sources["src/guest.rs"])
     identity, checker = check_fingerprint(sources, image.decode(), True)
     if binary is not None:
@@ -65,7 +71,8 @@ def context(root, binary):
         require(matches(header, schema="bolt.build/1", checkpoint=True) and
                 matches(host, target="x86_64-unknown-linux-musl", exit=0), "Wrong platform capture")
         executable = host["sha256"]
-    platforms.check_package(ROOT, executable, historical=historical, identity=identity, checker=checker)
+    if not archived8:  # The alpha.8 archive already validates its own package and build.
+        platforms.check_package(ROOT, executable, historical=historical, identity=identity, checker=checker)
     tasks = report["tasks"]
     require(set(tasks) == set(CASES) and len(set(tasks.values())) == len(CASES)
             and all(re.fullmatch("[0-9a-f]{32}", task) for task in tasks.values())
