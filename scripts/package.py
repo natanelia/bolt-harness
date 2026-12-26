@@ -307,6 +307,16 @@ def check_fingerprint(source, image_id, checkpoint):
     return identity, _bound(b"bolt.checker/2", [policy,profile,image_id.encode("ascii"),identity.encode("ascii")])
 
 
+def package_version(source):
+    """Read the controller version independently of a bundle's title or BUILD.json."""
+    package = tomllib.loads(source["Cargo.toml"].decode())["package"]
+    locked = tomllib.loads(source["Cargo.lock"].decode())["package"]
+    versions = [row["version"] for row in locked if row["name"] == "bolt-harness"]
+    require(package["name"] == "bolt-harness" and versions == [package["version"]],
+            "Controller manifest and lockfile must identify the same Bolt version")
+    return package["version"]
+
+
 def platform_dir(version, checkpoint):
     """Use only the committed release's own records for preview packaging."""
     require(re.fullmatch(r"[0-9a-z.-]+", version), "Invalid package version")
@@ -436,7 +446,7 @@ def main():
     require(not command("git", "status", "--porcelain", "--untracked-files=no"),
             "Commit the intended source, tests and release evidence before packaging")
     source = frozen_source()
-    version = tomllib.loads(source["Cargo.toml"].decode())["package"]["version"]
+    version = package_version(source)
     evidence = platform_dir(version, args.checkpoint)
     revision, builds = checked_builds(args.capture, source, version, args.checkpoint)
     profile = b"CHECKPOINT_IMAGE" if args.checkpoint else b"COLD_IMAGE"

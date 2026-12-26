@@ -19,7 +19,7 @@ from check_lanes import FIXTURE
 from check_performance import ROOT, audit_support, read
 from check_search import reference
 from compare import distribution, sha
-from package import TARGETS, check_fingerprint
+from package import TARGETS, check_fingerprint, package_version
 from package_ir import check_manifest
 from search_fixtures import N, NAMES, identity
 
@@ -41,6 +41,18 @@ def historical_inputs():
             {k: hashlib.sha256(v.encode()).hexdigest() for k,v in saved["scripts"].items()})
 
 
+def check_package(root, host, build, current):
+    meta = json.loads((root/"BUILD.json").read_bytes())
+    version = package_version({k: (root/k).read_bytes() for k in ("Cargo.toml", "Cargo.lock")})
+    require(meta["version"] == version, "Version mismatch between package and source")
+    # Later bundles carry this historical lab too. Only an alpha.6
+    # distribution must ship the binary that produced these measurements.
+    if version == host["bh_version"]:
+        require(meta["checker"] == current and meta["checker_source"] == build
+                and meta["checkpoint"] and host["binary_sha256"] == meta["executables"]["linux-x86_64"]["sha256"],
+                "Unexpected packaged checker or executable")
+
+
 def context():
     previous = prior.context()
     source, archived = historical_inputs()
@@ -55,10 +67,7 @@ def context():
             "Unexpected native validation")
     exe = dict(version="bh 5.0.0-alpha.6",sha256=host["binary_sha256"])
     if (ROOT/"BUILD.json").exists():
-        meta = json.loads((ROOT/"BUILD.json").read_bytes())
-        require(meta["version"]==host["bh_version"] and meta["checker"]==current and meta["checker_source"]==build
-                and meta["checkpoint"] and exe["sha256"]==meta["executables"]["linux-x86_64"]["sha256"],
-                "Unexpected packaged checker or executable")
+        check_package(ROOT, host, build, current)
     work = previous["fixtures"]
     exes = {k:previous["exes"][k] for k in ("codex","rg")}
     exes["bolt"] = exe
