@@ -40,7 +40,7 @@ class CompareLauncher(unittest.TestCase):
     def test_help_and_replay_need_no_binaries_or_output_directory(self):
         help_text = self.invoke("--help")
         self.assertEqual(help_text.returncode, 0)
-        for mode in ("--recorded", "--recorded-alpha7"):
+        for mode in ("--recorded", "--recorded-alpha8", "--recorded-alpha7"):
             with self.subTest(mode=mode):
                 self.assertIn(mode, help_text.stdout)
                 result = self.invoke(mode)
@@ -49,6 +49,7 @@ class CompareLauncher(unittest.TestCase):
                 self.assertEqual(json.loads(result.stdout), [str(self.root / "scripts/compare_recorded.py"), *args])
                 self.assertEqual(self.invoke(mode, "--cycles", "1").returncode, 2)
         self.assertEqual(self.invoke("--recorded", "--recorded-alpha7").returncode, 2)
+        self.assertEqual(self.invoke("--recorded-alpha8", "--recorded-alpha7").returncode, 2)
         self.assertEqual(self.invoke("--recorded-alpha9").returncode, 2)
         self.assertFalse(list(self.home.glob("bolt-files.*")))
 

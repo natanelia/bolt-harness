@@ -72,22 +72,32 @@ def same_runtime(terminal, memory, read, edit):
             "Mismatched terminal dependencies or Codex package")
 
 
-def select_release(historical):
-    """Select by the two Cargo manifests, never by which measurements exist."""
+def select_release(historical, *, latest=False):
+    """The one-argument API still addresses the archived alpha.7 and alpha.8 pair."""
     version = audit_platforms.version_at(audit_platforms.ROOT)
     if historical or version == audit_platforms.VERSION:
         return audit_platforms
     import audit_platforms8
-    # The maintenance preview includes the two archived studies. Never
-    # relabel their observations with the version on the download.
     require(version in (audit_platforms8.VERSION, "5.0.0-alpha.9"), "Unsupported Bolt release")
+    if latest and version != audit_platforms8.VERSION:
+        import compare_release9
+        require(version == compare_release9.VERSION, "CLI capture belongs to a different release")
+        return compare_release9
     return audit_platforms8
+
+
+def cli_release(study=None):
+    """Select by both Cargo manifests or an explicit archive name. Never probe for usable data."""
+    require(study in (None, "alpha7", "alpha8"), "Unsupported study")
+    selected = select_release(study == "alpha7", latest=study is None)
+    require(study is None or selected.LAB.name == study, "Requested study unavailable")
+    return selected
 
 
 def report(release):
     """Finish all audits before displaying the first comparison."""
     directory = release.LAB / "cli"
-    _, builds = release.audit()
+    platform, builds = release.audit()
     linux = builds["linux-x86_64"]
     head, commands = bench_cli.audit(directory / "commands.jsonl")
     check_commands(head)
@@ -139,21 +149,23 @@ def report(release):
         "Median peak RSS for --help in MiB · largest process high-water mark via wait4",
         "  ".join(f"{name} {commands['--help'][arm]['maxrss_kib']['p50'] / 1024:.2f}"
                   for arm, name in NAMES.items()),
-        f"See evidence/{release.LAB.name}/cli for versions, raw records and measurement limits.",
     ])
+    if platform.get("mcp_verified") is True:
+        lines.append("MCP citations matched for Bolt, Codex, Claude Code and Pi. Antigravity registration only.")
+    lines.append(f"See evidence/{release.LAB.name}/cli for versions, raw records and measurement limits.")
     return "\n".join(lines)
 
 
 def main(args):
-    if args not in ([], ["--recorded-alpha7"]):
-        sys.exit("Use ./compare.sh --recorded or ./compare.sh --recorded-alpha7 alone.")
+    if args not in ([], ["--recorded-alpha7"], ["--recorded-alpha8"]):
+        sys.exit("Use ./compare.sh with one of --recorded, --recorded-alpha8 or --recorded-alpha7.")
     try:
-        release = select_release(bool(args))
+        release = cli_release(args[0].removeprefix("--recorded-") if args else None)
     except (OSError, ImportError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         sys.exit("Cannot select a supported Bolt release. Check Cargo.toml, Cargo.lock and the audit scripts.")
     try:
         print(report(release))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError, RecursionError):
         sys.exit(f"Incomplete or inconsistent evidence for Bolt {release.VERSION}. Use the full matching package.")
 
 

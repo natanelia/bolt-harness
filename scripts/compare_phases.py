@@ -73,10 +73,13 @@ def compare(release):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--alpha7", action="store_true", help="Use the previous release")
+    study = parser.add_mutually_exclusive_group()
+    for name in ("alpha7", "alpha8"):
+        study.add_argument("--" + name, action="store_const", const=name, dest="study",
+                           help=f"Use the {name} archive")
     options = parser.parse_args()
     try:
-        report = compare(compare_recorded.select_release(options.alpha7))
+        report = compare(compare_recorded.cli_release(options.study))
     except (ValueError, OSError, TypeError, KeyError, IndexError, OverflowError, StopIteration) as exc:
         parser.error(f"Incomplete CLI samples. {exc}")
     print(json.dumps(report, sort_keys=True, indent=2, allow_nan=False))
