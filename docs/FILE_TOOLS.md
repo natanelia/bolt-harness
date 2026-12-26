@@ -35,7 +35,15 @@ With the same project open in chat, grant `/read shop/pricing.py` and use `/view
 - The JSON terminal event contains `result.ranges` in request order. Each member has `path`, `start`, `end`, zero-based `offset`, exclusive `next_offset` and exact `text`. The offsets refer to UTF-8 source bytes. There is one `result.revision` for the complete file. Pin it on another read with `--expected-revision`.
 - The live reader screens the complete file and reopens it for an independent comparison before returning any excerpts. It retains just the bounded selections between passes. A changed tail invalidates the read, even if every excerpt matches.
 
-The [paired Linux timings](../evidence/development/range-reads.md) compare eight excerpts against separate Bolt invocations, a warm Codex command and direct sed. The largest condition did not show a reliable advantage over Codex.
+The [earlier Linux timings](../evidence/development/range-reads.md) compare eight excerpts against separate Bolt invocations, a warm Codex command and direct sed. The [large-file follow-up](../evidence/development/large-file/README.md) measures the new reader, CPU time, memory and command latency.
+
+## Keep a revision across reads
+
+Use the entire lowercase 64-character `revision` returned in JSON as an opaque value. Pass it unchanged to `--expected-revision` when repeating a read or search. A shortened terminal label is for display only. A fresh command rechecks the selected file even when the revision matches.
+
+For one live file of at least 1 MiB, a new read or search returns `revision_scheme` set to `bolt.live-file/2`. If your client supplies a matching older revision for that same file, Bolt returns the original ID and `bolt.live-scan/1`. Comparing an old ID can take longer because the second pass checks both formats. A changed file fails the comparison. To adopt the new format, start a fresh observation and review it before relying on the new revision.
+
+This change leaves smaller inputs, directory searches, name listings, private changes and saved receipts on their existing formats. A live read can show a large file that exceeds the private edit limit. Reading it grants no editing authority.
 
 ## Continue through a large file
 
