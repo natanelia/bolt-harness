@@ -32,9 +32,8 @@ def matches(actual, **fields):
 
 
 def read(path):
-    with path.open("rb") as f:
-        data = f.read(128 * 1024 + 1)
-    require(data.endswith(b"\n") and len(data) <= 128 * 1024, "Incomplete or oversized record")
+    data = platforms.read(path, 128 * 1024)
+    require(data.endswith(b"\n"), "Incomplete record")
     return data
 
 
@@ -55,23 +54,33 @@ def context(root, binary):
     location = root.resolve()
     historical = location == LAB
     archived8 = location == alpha8.LAB / "lanes"
-    if archived8:
+    archived9 = location == ROOT / "evidence/alpha9/lanes"
+    if archived9:
+        from check_alpha9 import receipt_inputs
+        sources = receipt_inputs(report["binary"])
+        # The finite oracle below uses the shared public fixtures. Reject
+        # drift even when replaying on a later controller.
+        require(all(platforms.read(lanes.FIXTURE / name) == sources["tests/fixtures/lanes/" + name]
+                    for name in ("acceptance.json", "graph.py", "clear.patch", "mutate.patch", "correct.patch")),
+                "Changed alpha.9 lane fixture")
+    elif archived8:
         sources = alpha8.receipt_inputs(report["binary"])
     else:
         sources = platforms.source_inputs() if historical else platforms.current_inputs(ROOT)
     image, = re.findall(rb'const CHECKPOINT_IMAGE: &str =\s*"(sha256:[a-f0-9]{64})";', sources["src/guest.rs"])
     identity, checker = check_fingerprint(sources, image.decode(), True)
     if binary is not None:
-        data = binary.read_bytes()
+        data = platforms.read(binary, min(binary.lstat().st_size, 64 * 1024 * 1024))
         check_binary_source(data, identity)
         executable = binary_digest(data)
     else:
-        header, *builds = map(json.loads, read(root.parent / "platforms/builds.jsonl").splitlines())
+        records = read(root.parent / "platforms/builds.jsonl").splitlines()
+        header, *builds = [json.loads(row, object_pairs_hook=platforms.unique) for row in records]
         host, = [b for b in builds if b.get("label") == "linux-x86_64"]
         require(matches(header, schema="bolt.build/1", checkpoint=True) and
                 matches(host, target="x86_64-unknown-linux-musl", exit=0), "Wrong platform capture")
         executable = host["sha256"]
-    if not archived8:  # The alpha.8 archive already validates its own package and build.
+    if not (archived8 or archived9):  # Each archive already validated its own package and build.
         platforms.check_package(ROOT, executable, historical=historical, identity=identity, checker=checker)
     tasks = report["tasks"]
     require(set(tasks) == set(CASES) and len(set(tasks.values())) == len(CASES)
@@ -152,7 +161,8 @@ def outcome(rows, label, checker, image, cases, proof):
                     checks=attempts, guest_attempts=attempts, edits=len(ends), decisions=3 if scripted else 0,
                     invalid_actions=0, reported_turns=0,
                     billed_microusd=None if scripted else 0, input_tokens=None if scripted else 0,
-                    output_tokens=None if scripted else 0) and not r["usage"].get("mcp_requests"),
+                    output_tokens=None if scripted else 0)
+            and all(same(r["usage"].get(k, 0), 0) for k in ("mcp_requests", "local_requests")),
             "Unrecorded provider activity or invented billing")
     path = r["critical_path"]
     post = r["elapsed_us"] - r["first_eligible_us"] if r["status"] == "verified" else None
@@ -342,7 +352,7 @@ if __name__ == "__main__":
     args = cli.parse_args()
     try:
         audited = audit(args.folder, args.binary)
-    except (ValueError, OSError, KeyError, IndexError, TypeError, AttributeError) as err:
+    except (ValueError, OSError, KeyError, IndexError, TypeError, AttributeError, RecursionError) as err:
         cli.exit(1, f"Lane evidence rejected. {err}\n")
     print("Both wrong edits failed 4 of 6. Stale review stopped before launch.")
     print("Identical private delivery passed 6 of 6. Human review pending.")
