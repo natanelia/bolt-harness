@@ -141,6 +141,16 @@ No sampled prompt showed additional descriptors, threads or proportional swap. T
 
 Audit the stored sample with `python3 -EsB scripts/check_churn.py evidence/development/retention-15h.jsonl`. Add `--binary PATH` to require the original executable digest.
 
+A [separate 18-hour continuation run](../evidence/development/retention-pages-18h.jsonl) completed on 25 December 2026. Ten controllers used the Rust release build from `c015f2c` and the driver from `714de20`. Every five minutes each terminal read the opening 12 KiB and requested the next two pages of a 4 MiB file. The driver checked the exact page contents, offsets, freshness markers and stable replies. All 216 rounds finished, covering 6,480 pages after warm-up.
+
+| Combined warm PSS | Largest sampled PSS total at a prompt | Final total | Largest increase in one controller | Time to the last of 30 replies, p50 / p95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 5,037 KiB | 5,528 KiB | 4,218 KiB | 50 KiB | 300.79 / 941.56 ms |
+
+No additional threads, descriptors or proportional swap appeared at a sampled prompt. The largest individual approximate RSS high-water mark was 4,084 KiB. This measures controllers on a shared Linux x86-64 host with no inference or guest. The duration leaves the 48-hour retention target untested. Different workloads prevent a direct latency comparison with the 15-hour run.
+
+Audit the raw log with `python3 -EsB scripts/check_churn.py evidence/development/retention-pages-18h.jsonl`.
+
 In [100 fresh interactive starts](../evidence/development/editor-framed.json), prompt readiness was 2.252 ms at p50 and 4.740 ms at p95. A single editor key took 0.129 ms and 1.539 ms respectively. The separate [500 MiB exercise](../evidence/development/streams-framed.json) measured a p95 of 0.410 ms for 100 cooked terminal echoes during a live task. Controller PSS at those echoes ranged from 3,836 to 3,856 KiB. Concurrent oversized stdout and stderr left the required result unresolved.
 
 Repeat on a quiet Linux host with a static release build. Reserve a fresh output name for each run.
