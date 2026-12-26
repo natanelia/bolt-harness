@@ -159,6 +159,43 @@ def check_demo(page):
     require(page.locator("#guest").evaluate("el => el.open"), "Guest instructions did not open")
 
 
+def check_tool_examples(page):
+    """Check the bundled inputs directly. Do not run commands copied from a web page."""
+    page.locator('#nav a[href="#tools"]').click()
+    page.locator(".tool-run summary").click()
+    support = ROOT / "integrations/addons"
+    checkout = ROOT / "examples/checkout/shop"
+    pricing = (checkout/"pricing.py").read_text().splitlines()
+    fee = (checkout/"shipping.py").read_text().splitlines()
+    rule = page.locator(".ticket p").text_content().strip("“”")
+    require(rule in (support/"handbook.py").read_text(), "The MCP handbook rule has changed")
+    require(page.locator(".source-pair code").all_text_contents() == [pricing[6].strip(), fee[6].strip()],
+            "Code Mode snippets differ from the checkout")
+    require(page.locator(".definition > code").text_content() == pricing[3], "Wrong extension result")
+    skill = (support/"review-pricing/SKILL.md").read_bytes()
+    digest = hashlib.sha256()
+    for item in (b"bolt.skill/1", skill):
+        digest.update(len(item).to_bytes(8, "little"))
+        digest.update(item)
+    require(all(line.encode() in skill for line in page.locator(".skill-note p").all_text_contents())
+            and page.locator(".skill-note small").text_content() == f"{len(skill)} bytes · {digest.hexdigest()[:12]}",
+            "Skill preview differs from review-pricing")
+    for index, (name, expected) in enumerate((
+            ("mcp", "python3 -IS integrations/addons/handbook.py ./bh"),
+            ("code", './bh code --base examples/checkout'),
+            ("extensions", "--extension examples/addons/source.json"),
+            ("skills", "--skill integrations/addons/review-pricing/SKILL.md"))):
+        if index:
+            page.locator(".tool-picker input:checked").press("ArrowRight")
+        require(page.locator(".tool-story:visible").get_attribute("data-example") == name,
+                f"Keyboard failed to select {name}")
+        target = f"example-{name}"
+        command = copied(page, target)
+        require(expected in command and page.locator(f"#{target}").text_content() == command,
+                f"Wrong copied command for {name}")
+    page.locator(".tool-run summary").click()
+
+
 def check_comparison(page):
     """Check all chart marks against the offline raw trials, excluding warm-ups."""
     import bench_cli
@@ -253,6 +290,7 @@ def check_interactions(page):
     page.keyboard.press("Escape")
     require(trigger.evaluate("el => document.activeElement === el"), "Lost download trigger focus")
     check_demo(page)
+    check_tool_examples(page)
     for platform, prefix in (("windows", ".\\bh.exe"), ("unix", "./bh")):
         page.locator(f'.shells input[value="{platform}"] + span').click()
         for key, args in (("doctor", " doctor"), ("read", " read graph.py --base tests/fixtures/lanes --lines 4-7"),
@@ -336,6 +374,9 @@ def browser_checks(executable):
         page.goto(ORIGIN + "index.html#download", timeout=15000)
         require(page.locator("#download").is_visible() and page.locator("#download [download]").count() >= 8,
                 "Missing no-script downloads")
+        page.locator('.tool-picker input[value="skills"] + span').click()
+        require(page.locator("#story-skills").is_visible() and not page.locator("#story-mcp").is_visible(),
+                "Tools unavailable with JavaScript off")
         page.goto(ORIGIN + "measurements.html", timeout=15000)
         require(page.locator("a.download[download]").is_visible() and not page.locator("#compare").is_visible(),
                 "Missing raw measurements or empty chart visible without scripts")
