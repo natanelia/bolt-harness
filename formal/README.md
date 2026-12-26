@@ -2,6 +2,19 @@
 
 Bolt's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
 
+## Alpha.9 model coverage
+
+Run `python3 -EsB scripts/audit_formal9.py` from the repository root to replay the saved checks. Each engine checked the same specifications. The audit requires agreement on every mutation, reachable example and trace length, then counts each model once.
+
+| Scope | Distinct states | Rejected mutations | Reachable examples |
+| --- | ---: | ---: | ---: |
+| [Alpha.8 suite](#alpha8-model-coverage) | 15,114 | 575 | 324 |
+| [Client interruption, task outcome and delivery](../experiments/terminal/delivery/model/README.md) | 220 | 14 | 13 |
+| [Whole-pack preview](../experiments/addons/pack-preview/README.md) | 1,053 | 12 | 6 |
+| Combined across 49 bounded models | 16,387 | 601 | 343 |
+
+These finite examples describe policies. They cannot prove the executable correct. The [private search history](../experiments/search/frozen/model/README.md) and [speculative read window](../experiments/search/leaf-window/model/README.md) experiments have separate results outside the release counts.
+
 ## Alpha.8 model coverage
 
 Run `python3 -EsB scripts/audit_formal8.py` from the repository root to check the saved results offline. The audit compares the paired reports from tla-ts 0.0.24 and TLC 1.8.0, checks the source and configuration digests, and verifies the reviewed drivers and records. Neither engine runs during this audit.

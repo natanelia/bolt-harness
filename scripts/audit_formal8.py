@@ -32,6 +32,10 @@ def snapshot():
     for model, (directory, *_) in CASES.items():
         paths.extend(f"experiments/{directory}/model/{name}" for name in
                      ("verify.py", model + ".tla", model + ".cfg", *ENGINES))
+    return read_files(paths)
+
+
+def read_files(paths):
     data = {}
     for name in paths:
         path = ROOT / name
@@ -48,7 +52,10 @@ def binding(files):
 
 def pair(model, files):
     directory, *expected = CASES[model]
-    folder = f"experiments/{directory}/model/"
+    return compare_pair(model, files, f"experiments/{directory}/model/", expected)
+
+
+def compare_pair(model, files, folder, expected):
     reports = []
     for name, engine in ENGINES.items():
         row = json.loads(files[folder + name])

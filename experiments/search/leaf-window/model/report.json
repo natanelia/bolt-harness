@@ -1,0 +1,65 @@
+{
+  "config": "e190c897f1b46ff05700364f96762a9e5ef1cbb474ce7cfb62c3dfb83c94bfe1",
+  "depth": 8,
+  "distinct": 1241,
+  "engine": "tla-ts",
+  "generated": 1569,
+  "model": "8a6fff6bb9483c6f501bc058209e4cb2c3e55f8661d8c58f2d9b633ebcc28889",
+  "mutations": {
+    "discard_error": {
+      "steps": 8,
+      "violated": "Ordered"
+    },
+    "duplicate_read": {
+      "steps": 8,
+      "violated": "Complete"
+    },
+    "early_error": {
+      "steps": 7,
+      "violated": "Ordered"
+    },
+    "overread": {
+      "steps": 4,
+      "violated": "WithinCap"
+    },
+    "short_unknown_bound": {
+      "steps": 3,
+      "violated": "Covered"
+    },
+    "stolen_charge": {
+      "steps": 8,
+      "violated": "Ordered"
+    },
+    "unbilled_failure": {
+      "steps": 4,
+      "violated": "Charged"
+    }
+  },
+  "version": "0.0.24",
+  "witnesses": {
+    "ChargedScreeningFailure": {
+      "steps": 8,
+      "violated": "UnreachableChargedScreeningFailure"
+    },
+    "DelayedStealsByte": {
+      "steps": 8,
+      "violated": "UnreachableDelayedStealsByte"
+    },
+    "EagerSkipsPrefix": {
+      "steps": 7,
+      "violated": "UnreachableEagerSkipsPrefix"
+    },
+    "GuardedFallsBack": {
+      "steps": 6,
+      "violated": "UnreachableGuardedFallsBack"
+    },
+    "GuardedPreservesOrder": {
+      "steps": 8,
+      "violated": "UnreachableGuardedPreservesOrder"
+    },
+    "ParallelSpill": {
+      "steps": 8,
+      "violated": "UnreachableParallelSpill"
+    }
+  }
+}
