@@ -21,3 +21,19 @@ The release input audit stopped an earlier build before compilation because the 
 python3 -EsB scripts/bench_engine_probe.py --audit evidence/development/engine/readiness.jsonl
 python3 -EsB scripts/bench_engine_probe.py --live --control /path/to/old/bh --trial /path/to/new/bh --cycles 100 --out samples.jsonl
 ```
+
+## Checking the same patches after the probe change
+
+Each of the three launcher modes ran two Python and two JavaScript tasks with the [same executable](00b09f3.jsonl). The targeted patch removed AB and kept AC. The other patch removed both. The checker verified all six targeted patches and rejected all six clear-all patches on the preservation test. Each of the 48 test processes created the same temporary name exclusively, one observation of fresh scratch on both revisions. Each review matched the original check and reported stale evidence after an edit to the protected test. No checkout changes, unresolved effects or model charges appeared in the receipts. Human review remains pending.
+
+| Raw records | Guest starts | Restarts of the outer launcher | Distinct member effect IDs |
+| --- | ---: | ---: | ---: |
+| [Default](groups-default.json) | 16 | 0 | 16 |
+| [Per group](groups-group.json) | 16 | 8 | 8 |
+| [Per task](groups-task.json) | 16 | 12 | 16 |
+
+The task launcher holds one physical lease per task in addition to its member IDs. Each guest starts from the clean checkpoint, including on restart of the outer launcher. The [driver](../../../scripts/check_groups.py) inspected recovery, teardown and project bytes during the run. The [offline audit](../../../scripts/test_launcher_matrix.py) compares the saved identities, outcomes and interval accounting. The tests use in-process reports inside the guest. A concurrent release build affected timings, so these records support correctness checks only.
+
+```sh
+(cd scripts && python3 -EsB -m unittest test_launcher_matrix)
+```
