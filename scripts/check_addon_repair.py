@@ -25,16 +25,17 @@ import tempfile
 import threading
 import time
 
+import audit_platforms as platforms
 import bench_engine_probe as engine
 import check_agent_addons as addons
 from audit_lanes import INVENTORY, matches, same
-from audit_offline import binary_id, load, sha
+from audit_offline import LAB, binary_id, load, sha
 from check_agent_addons import EXAMPLE, PRICING, compact, peer
 from check_evidence import ROOT, bundle, digest, require
 from check_package_examples import snapshot
 from compare import terminal
 from measure_cli import change
-from package import check_fingerprint, checker_input
+from package import check_fingerprint
 
 GOAL = "Apply vouchers only to merchandise. Preserve delivery fees and the free shipping threshold."
 TEST = "tests/test_checkout.py"
@@ -269,12 +270,11 @@ def audit_report(path: Path, sha256: str):
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError("Malformed repair report") from error
     # Rebuild the checker identity only after the inexpensive receipt checks.
-    source = {name: (ROOT / name).read_bytes() for name in ("Cargo.toml", "Cargo.lock", "build.rs")}
-    for folder in ("src", "crates", "guest", "tests/fixtures/lanes"):
-        for file in (ROOT / folder).rglob("*"):
-            name = file.relative_to(ROOT).as_posix()
-            if checker_input(name) and file.is_file():
-                source[name] = file.read_bytes()
+    if path.resolve() == LAB / "repair.json":
+        platforms.check_package(ROOT, sha256, historical=True)
+        source = platforms.source_inputs()
+    else:
+        source = platforms.current_inputs(ROOT)
     _, checker = check_fingerprint(source, engine.IMAGE, True)
     require(fixed["checker"] == checker, "Checker differs from source and guest profile")
     return report

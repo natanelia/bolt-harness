@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import check_addon_repair as demo
 from check_evidence import EVIDENCE
@@ -101,7 +102,10 @@ class RepairReport(unittest.TestCase):
             ("check.scope.2.editable", True), ("check.unresolved_effects", ["pending"]),
         ]
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "report.json"
+            path = Path(tmp) / "repair.json"
+            self.enterContext(patch.object(demo, "LAB", path.parent.resolve()))
+            path.write_bytes(raw)
+            demo.audit_report(path, self.executable)
             for name, value in changes:
                 obj = json.loads(raw)
                 target = obj
@@ -111,6 +115,17 @@ class RepairReport(unittest.TestCase):
                 target[key] = value
                 path.write_text(json.dumps(obj))
                 with self.subTest(name=name), self.assertRaises(ValueError):
+                    demo.audit_report(path, self.executable)
+
+    def test_external_report_is_checked_against_current_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "repair.json"
+            path.write_bytes(self.capture.read_bytes())
+            current = demo.platforms.source_inputs()
+            with patch.object(demo.platforms, "current_inputs", return_value=current):
+                demo.audit_report(path, self.executable)
+                current["src/main.rs"] += b"\n"
+                with self.assertRaisesRegex(ValueError, "Checker differs from source"):
                     demo.audit_report(path, self.executable)
 
     def test_independent_binary_identity_and_unambiguous_framing(self):

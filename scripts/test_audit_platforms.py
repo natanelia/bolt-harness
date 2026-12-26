@@ -90,6 +90,42 @@ class PlatformAudit(unittest.TestCase):
         self.assertEqual(list(builds), list(TARGETS))
         self.assertEqual(list(builds.values()), self.rows)
 
+    def test_historical_inputs_must_be_pinned_before_decompression(self):
+        (self.root / "inputs.json.gz").write_bytes((lab.LAB / "inputs.json.gz").read_bytes() + b" ")
+        with patch.object(lab, "LAB", self.root), patch("gzip.decompress", side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError, "Changed alpha.7 input archive"):
+                lab.source_inputs()
+
+    def test_new_release_preserves_archive_without_copying_its_checker(self):
+        path = lab.ROOT / "BUILD.json"
+        meta = dict(version=lab.VERSION, checkpoint=True, checker_source=lab.SOURCE, checker=lab.CHECKER,
+                    executables={"linux-x86_64": {"sha256": lab.LINUX_SHA}})
+        path.write_text(json.dumps(meta))
+        lab.check_package(lab.ROOT, lab.LINUX_SHA, historical=True)
+        for change in (dict(checkpoint=1), dict(checker="old"), dict(checker_source="old"),
+                       dict(executables={"linux-x86_64": {"sha256": "old"}})):
+            path.write_text(json.dumps(dict(meta, **change)))
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Mismatched checker"):
+                lab.check_package(lab.ROOT, lab.LINUX_SHA, historical=True)
+        later = "5.0.0-alpha.8"
+        path.write_text(json.dumps(dict(meta, version=later, checker="new")))
+        with self.assertRaisesRegex(ValueError, "Version mismatch"):
+            lab.check_package(lab.ROOT, lab.LINUX_SHA, historical=True)
+        for name in ("Cargo.toml", "Cargo.lock"):
+            manifest = lab.ROOT / name
+            manifest.write_bytes(manifest.read_bytes().replace(lab.VERSION.encode(), later.encode()))
+            if name == "Cargo.toml":
+                with self.assertRaisesRegex(ValueError, "lockfile"):
+                    lab.source_inputs()
+        (lab.ROOT / "src/main.rs").write_bytes(b"new controller")
+        (lab.ROOT / "scripts/smoke.sh").write_bytes(b"new checks")
+        lab.audit(self.root)
+        lab.check_package(lab.ROOT, lab.LINUX_SHA, historical=True)
+        with self.assertRaisesRegex(ValueError, "Unexpected alpha.7 Linux executable"):
+            lab.check_package(lab.ROOT, "0" * 64, historical=True)
+        with self.assertRaisesRegex(ValueError, "Mismatched checker"):
+            lab.check_package(lab.ROOT, lab.LINUX_SHA, historical=False)
+
     def test_missing_and_ambiguous_records(self):
         original = self.trace.read_bytes()
         self.trace.write_bytes(original.replace(b'"exit": 0', b'"exit": 1, "exit": 0', 1))

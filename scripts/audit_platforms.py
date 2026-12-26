@@ -7,6 +7,7 @@ Only Linux x86-64 has a native smoke record. Linux arm64 and both Windows
 records use compatibility fixtures. Neither macOS target has a smoke record.
 """
 import argparse
+import gzip
 import json
 from pathlib import Path
 import re
@@ -19,6 +20,8 @@ from package_ir import check_records
 LAB = ROOT / "evidence/alpha7"
 VERSION = "5.0.0-alpha.7"
 CODE = "53bdf0057afe1e4dee4fb6612ca5285e624343dc"
+INPUTS_SHA = "2bea465f5de2f1da1637a23497d2f015ac5fde15f3fc1b72ed7d0ad2f74c362b"
+LINUX_SHA = "d12e78683e241dd3fddfec77b4e6a18f39e59f68c93c24e01d0997180823bcbf"
 SOURCE = "9e259c87d12965bda394e211fbf3ad7eacef831d7724042ff92c71a2a9b0caec"
 CHECKER = "d66e48dfc3950b51a1664388a74e5961d302ddb1c0b4ec8c52631c65392e375c"
 SMOKE = "58f84c5b146b80ed85f1e0264777f1e6534cb45d220781dfa45785ca26c6c4dd"
@@ -27,27 +30,62 @@ TOOLS = dict(compiler="rustc 1.100.1 (20ddd0171 2026-11-25)", cargo="cargo 1.100
 LLVM = "23.1.5"
 
 
-def read(path):
+def read(path, limit=256 * 1024):
     require(stat.S_ISREG(path.lstat().st_mode), "Expected a regular platform audit input")
     with path.open("rb") as stream:
-        data = stream.read(256 * 1024 + 1)
-    require(0 < len(data) <= 256 * 1024, "Empty or oversized platform audit input")
+        data = stream.read(limit + 1)
+    require(0 < len(data) <= limit, "Empty or oversized platform audit input")
     return data
 
 
-def source_inputs():
+def current_inputs(root):
     # Enumerate independently of build.rs so a dropped input cannot silently disappear.
-    source = {name: read(ROOT / name) for name in ("Cargo.toml", "Cargo.lock", "build.rs", "scripts/smoke.sh")}
+    source = {name: read(root / name) for name in ("Cargo.toml", "Cargo.lock", "build.rs")}
     for folder in ("src", "crates", "guest", "tests/fixtures/lanes"):
-        for path in (ROOT / folder).rglob("*"):
-            name = path.relative_to(ROOT).as_posix()
+        for path in (root / folder).rglob("*"):
+            name = path.relative_to(root).as_posix()
             if checker_input(name) and not path.is_dir():
                 source[name] = read(path)
+    return source
+
+
+def version_at(root):
+    return package_version({name: read(root / name) for name in ("Cargo.toml", "Cargo.lock")})
+
+
+def source_inputs():
+    # From git archive CODE, keep checker_input paths and scripts/smoke.sh as UTF-8.
+    # Compact sorted JSON {controller, source}, gzip level 9 with mtime=0. Data only.
+    raw = read(LAB / "inputs.json.gz", 512 * 1024)
+    require(sha(raw) == INPUTS_SHA, "Changed alpha.7 input archive")
+    saved = json.loads(gzip.decompress(raw), object_pairs_hook=unique)
+    require(saved["controller"] == CODE, "Unexpected archived controller")
+    source = {name: body.encode() for name, body in saved["source"].items()}
     image, = re.findall(rb'const CHECKPOINT_IMAGE: &str =\s*"(sha256:[a-f0-9]{64})";', source["src/guest.rs"])
     require(package_version(source) == VERSION and sha(source["scripts/smoke.sh"]) == SMOKE
             and check_fingerprint(source, image.decode(), True) == (SOURCE, CHECKER),
             "Unexpected alpha.7 source, checkpoint or smoke driver")
+    if version_at(ROOT) == VERSION:
+        live = current_inputs(ROOT)
+        live["scripts/smoke.sh"] = read(ROOT / "scripts/smoke.sh")
+        require(live == source, "Unexpected alpha.7 source, checkpoint or smoke driver")
     return source
+
+
+def check_package(root, binary, *, historical, identity=SOURCE, checker=CHECKER):
+    if historical:
+        require(binary == LINUX_SHA, "Unexpected alpha.7 Linux executable")
+    manifest = root / "BUILD.json"
+    if not manifest.exists() and not manifest.is_symlink():
+        return
+    meta = json.loads(read(manifest), object_pairs_hook=unique)
+    require(meta["version"] == version_at(root), "Version mismatch between package and source")
+    # New distributions carry the historical records alongside their own executable.
+    if historical and meta["version"] != VERSION:
+        return
+    require(meta["checkpoint"] is True and meta["checker_source"] == identity
+            and meta["checker"] == checker and meta["executables"]["linux-x86_64"]["sha256"] == binary,
+            "Mismatched checker or executable in release bundle")
 
 
 def unique(pairs):
@@ -98,6 +136,9 @@ def _audit(root):
             "Wrong alpha.7 build revision, compiler or profile")
     require([r["label"] for r in rows] == list(TARGETS), "Expected the six release targets in package order")
     source = source_inputs()
+    builds = {row["label"]: row for row in rows}
+    if root.resolve() == LAB:
+        check_package(ROOT, builds["linux-x86_64"]["sha256"], historical=True)
     for row in rows:
         check_row(row)
         name = row["label"] + ".json"
@@ -128,7 +169,7 @@ def _audit(root):
                                                             "  No inference "))] == doctor
                 and [line for line in lines if line.endswith(" passed")] == checks,
                 "Unexpected smoke host, checkpoint profile or check sequence for " + label)
-    return header, {row["label"]: row for row in rows}
+    return header, builds
 
 
 if __name__ == "__main__":

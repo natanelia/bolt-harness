@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import audit_lanes as audit
 
@@ -45,6 +46,17 @@ class LaneAudit(unittest.TestCase):
                                   exit=0, sha256=report["binary"])) + "\n")
             folder = root / "lanes"
             folder.mkdir()
+            if CAPTURE.resolve() == audit.LAB:
+                # A copy in an arbitrary folder belongs to the current controller.
+                (folder / "report.json").write_bytes((CAPTURE / "report.json").read_bytes())
+                current = audit.platforms.source_inputs()
+                with patch.object(audit, "ROOT", root), patch.object(audit.platforms, "current_inputs", return_value=current):
+                    self.assertEqual(audit.context(folder, None)[1], self.checker)
+                    current["src/main.rs"] += b"\n"
+                    with self.assertRaisesRegex(ValueError, "Changed verifier"):
+                        audit.context(folder, None)
+                # Exercise the following mutations against the archived bytes.
+                self.enterContext(patch.object(audit, "LAB", folder.resolve()))
             for key in (None, "checker", "binary", "contract", "source", "script"):
                 changed = {**report, **({key: "f"*64} if key else {})}
                 (folder / "report.json").write_text(json.dumps(changed, indent=2, sort_keys=True) + "\n")

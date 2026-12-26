@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import re
 
+from audit_platforms import check_package
 from check_evidence import ROOT, digest, require
 from check_mcp_client import probe_result
 
@@ -57,10 +58,8 @@ def binary_id(directory, binary):
                 and host.get("target") == "x86_64-unknown-linux-musl"
                 and type(host.get("exit")) is int and host["exit"] == 0, "Wrong host build")
         identity = host.get("sha256")
-    if directory == LAB and (ROOT / "BUILD.json").is_file():
-        bundle = load(ROOT / "BUILD.json")
-        require(bundle["checkpoint"] is True and bundle["executables"]["linux-x86_64"]["sha256"] == identity,
-                "Unexpected release bundle")
+    if directory.resolve() == LAB:
+        check_package(ROOT, identity, historical=True)
     require(isinstance(identity, str) and re.fullmatch("[0-9a-f]{64}", identity), "Missing binary digest")
     return identity
 
