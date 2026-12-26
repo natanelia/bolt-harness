@@ -1,6 +1,6 @@
 # Platform evidence
 
-The controller sources are pinned at `0fe0e4bb0a255ea404045e65f1c5cfbbcdad477c`. Each executable and LLVM capture came from the same Cargo invocation with the checkpoint feature. The source distribution can contain later documentation, audits and observations. Run `python3 -EsB scripts/audit_platforms8.py` to check the release inputs and records offline.
+The controller sources are pinned at `0fe0e4bb0a255ea404045e65f1c5cfbbcdad477c`. Each executable and LLVM capture came from the same Cargo invocation with the checkpoint feature. The source distribution can contain later documentation, audits and observations. Run `python3 -EsB scripts/audit_platforms8.py` to check the release inputs and records offline. The [source archive](../INPUTS.md) preserves all 139 staged files and the smoke test at the original revision.
 
 | Target | Binary bytes | LLVM modules | Execution evidence |
 | --- | ---: | ---: | --- |

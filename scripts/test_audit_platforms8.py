@@ -1,5 +1,6 @@
 """Offline alpha.8 release controls. The synthetic fixture never executes native code."""
 from copy import deepcopy
+import gzip
 import json
 from pathlib import Path
 import tempfile
@@ -42,6 +43,17 @@ class PreviewAudit(unittest.TestCase):
         identity, checker = audit.check_fingerprint(audit.current_inputs(self.root), image, True)
         self.head = dict(schema="bolt.build/1", revision="a" * 40, checkpoint=True,
                          host_tools="private-per-capture", tools=audit.TOOLS)
+        extra = "examples/checkout/shop/pricing.py"
+        for dest in (self.root, self.capture / "src"):
+            (dest / extra).parent.mkdir(parents=True)
+            (dest / extra).write_bytes(b"example")
+        source[extra] = "example"
+        source["scripts/smoke.sh"] = driver.decode()
+        self.archive = self.lab / "inputs.json.gz"
+        payload = dict(controller=self.head["revision"], source=source)
+        raw = gzip.compress(json.dumps(payload).encode(), mtime=0)
+        self.archive.write_bytes(raw)
+        self.enterContext(patch.object(audit, "INPUTS_SHA", audit.sha(raw)))
         self.rows = []
         (self.capture / "revision").write_text(self.head["revision"] + "\n")
         # Only native format inspection is stubbed. Real byte, source, distribution,
@@ -99,10 +111,40 @@ class PreviewAudit(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 audit.audit(self.lab)
 
+    def test_check_archive_before_decoding(self):
+        with patch("gzip.decompress", side_effect=AssertionError):
+            self.archive.write_bytes(self.archive.read_bytes() + b"x")
+            with self.assertRaisesRegex(ValueError, "input archive"):
+                audit.audit(self.lab)
+
+    def test_different_controller_blocks_a_new_binding(self):
+        self.head["revision"] = "0" * 40
+        self.save()
+        with self.assertRaisesRegex(ValueError, "archived controller"):
+            audit.records(self.lab)
+
+    def test_later_sources_use_the_reviewed_controller_and_staged_files(self):
+        for name in ("Cargo.toml", "Cargo.lock"):
+            p = self.root / name
+            p.write_bytes(p.read_bytes().replace(b"alpha.8", b"alpha.9"))
+        for name in ("src/contract.rs", "examples/checkout/shop/pricing.py", "scripts/smoke.sh"):
+            (self.root / name).write_bytes(b"new release")
+        with patch("subprocess.Popen", side_effect=AssertionError):
+            self.assertEqual(audit.audit(self.lab, capture=self.capture)[0], self.head)
+            self.profile.write_text(json.dumps(self.bundle))
+            with self.assertRaisesRegex(ValueError, "Version mismatch"):
+                audit.audit(self.lab)
+            self.profile.write_text(json.dumps(dict(self.bundle, version="5.0.0-alpha.9", checker="new")))
+            self.assertEqual(audit.audit(self.lab)[0], self.head)
+            (self.capture / "src/examples/checkout/shop/pricing.py").write_bytes(b"new release")
+            with self.assertRaisesRegex(ValueError, "Build sources differ"):
+                audit.audit(self.lab, capture=self.capture)
+
     def test_reviewed_binding_cannot_follow_drift(self):
         with patch.object(audit, "PIN", None), self.assertRaises(ValueError):
             audit.audit(self.lab)
-        for path in ("scripts/smoke.sh", "src/contract.rs", "evidence/alpha8/platforms/linux-x86_64.txt"):
+        for path in ("scripts/smoke.sh", "src/contract.rs", "examples/checkout/shop/pricing.py",
+                     "evidence/alpha8/platforms/linux-x86_64.txt"):
             target = self.root / path
             original = target.read_bytes()
             target.write_bytes(b" " + original)

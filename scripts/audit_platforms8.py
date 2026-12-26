@@ -5,19 +5,21 @@ A record match does not attest to its author or verify the LLVM module bytes.
 Use --capture for the six raw executable files and verify_release.py for paired archives.
 """
 import argparse
+import gzip
 import json
 from pathlib import Path
 import re
 
-from audit_platforms import TOOLS, check_row, current_inputs, read, unique
+from audit_platforms import TOOLS, check_row, current_inputs, read, unique, version_at
 from check_evidence import digest
-from package import (ROOT, TARGETS, check_fingerprint, check_smoke, checked_builds, controller_identity,
+from package import (ROOT, TARGETS, checker_input, check_fingerprint, check_smoke, checked_builds, controller_identity,
                      package_version, platform_dir, require, sha, universal)
 from package_ir import check_records
 
 VERSION = "5.0.0-alpha.8"
 EVIDENCE = platform_dir(VERSION, True)
 LAB = ROOT / Path(EVIDENCE).parent
+INPUTS_SHA = "beddb8b4ef3bc08da5f5477f5306e9148a639eae791032ca4cd0af43d95ae787"
 # Release maintainer: review binding(canonical_capture) before setting this tuple.
 # The first digest covers the actual source inputs, smoke driver and all records.
 # The final two fields bind the assembled macOS executable to both slices.
@@ -41,14 +43,38 @@ def smoke(source, builds):
                 "Unexpected host, checkpoint profile or check sequence for " + label)
 
 
+def source_inputs(root, revision):
+    """Check the fixed archive before decoding. Never run these bytes."""
+    raw = read(root / "inputs.json.gz", 512 * 1024)
+    require(sha(raw) == INPUTS_SHA, "Changed alpha.8 input archive")
+    saved = json.loads(gzip.decompress(raw), object_pairs_hook=unique)
+    source = {name: body.encode() for name, body in saved["source"].items()}
+    require(saved["controller"] == revision and package_version(source) == VERSION,
+            "Unexpected archived controller or version")
+    version = version_at(ROOT)
+    require(re.fullmatch(r"5\.0\.0-alpha\.[1-9][0-9]*", version) and int(version.rsplit(".", 1)[1]) >= 8,
+            "Expected alpha.8 or a later preview")
+    if version == VERSION:
+        live = current_inputs(ROOT)
+        live["scripts/smoke.sh"] = read(ROOT / "scripts/smoke.sh")
+        for folder in ("guest", "examples", "tests/fixtures/lanes"):
+            for path in (ROOT / folder).rglob("*"):
+                if path.is_file() and "__pycache__" not in path.parts:
+                    live[path.relative_to(ROOT).as_posix()] = read(path)
+        require(live == source, "Changed alpha.8 source, capture fixture or smoke script")
+    return source
+
+
 def records(root):
-    source = current_inputs(ROOT)
-    require(package_version(source) == VERSION, "Expected alpha.8 in both Cargo manifests")
-    source["scripts/smoke.sh"] = read(ROOT / "scripts/smoke.sh")
+    trace = read(root / "platforms/builds.jsonl")
+    header, *rows = [json.loads(line, object_pairs_hook=unique) for line in trace.splitlines()]
+    inputs = source_inputs(root, header["revision"])
+    # Keep the original platform binding over the checker, smoke and records.
+    # The full archive digest also covers extra fixtures needed by checked_builds.
+    source = {k: v for k, v in inputs.items() if checker_input(k) or k == "scripts/smoke.sh"}
     image, = re.findall(rb'const CHECKPOINT_IMAGE: &str =\s*"(sha256:[a-f0-9]{64})";', source["src/guest.rs"])
     identity, checker = check_fingerprint(source, image.decode(), True)
-    trace = source[EVIDENCE + "builds.jsonl"] = read(root / "platforms/builds.jsonl")
-    header, *rows = [json.loads(line, object_pairs_hook=unique) for line in trace.splitlines()]
+    source[EVIDENCE + "builds.jsonl"] = trace
     require(header["schema"] == "bolt.build/1" and re.fullmatch("[a-f0-9]{40}", header["revision"])
             and header["checkpoint"] is True and header["tools"] == TOOLS
             and header["host_tools"] == "private-per-capture", "Wrong release build or profile")
@@ -70,17 +96,12 @@ def records(root):
     profile = dict(schema="bolt.distribution/1", version=VERSION, build_revision=header["revision"],
                    platform_evidence=EVIDENCE, checker_source=identity, checker=checker)
     stamp = digest("bolt.platform-evidence/1", *(part for k in sorted(source) for part in (k.encode(), source[k])))
-    return header, builds, profile, image.decode(), source, stamp
+    return header, builds, profile, image.decode(), inputs | source, stamp
 
 
 def inspect_capture(capture, source, profile, image):
     # The packager checks every staged file as well as the native file metadata.
-    files = source.copy()
-    for folder in ("guest", "examples", "tests/fixtures/lanes"):
-        for path in (ROOT / folder).rglob("*"):
-            if path.is_file() and "__pycache__" not in path.parts:
-                files[path.relative_to(ROOT).as_posix()] = read(path)
-    revision, binaries = checked_builds(Path(capture), files, VERSION, True)
+    revision, binaries = checked_builds(Path(capture), source, VERSION, True)
     require(revision == profile["build_revision"] and controller_identity(source, binaries, True)
             == (image, profile["checker_source"], profile["checker"]), "Wrong native controller or guest profile")
     mac = universal(binaries)
@@ -103,6 +124,10 @@ def audit(root=LAB, *, capture=None):
         manifest = ROOT / "BUILD.json"
         if manifest.exists() or manifest.is_symlink():
             meta = json.loads(read(manifest), object_pairs_hook=unique)
+            require(meta["version"] == version_at(ROOT), "Version mismatch between package and source")
+            if meta["version"] != VERSION:
+                # This newer package carries the historical records, not these executables.
+                return header, builds
             executables = {k: dict(bytes=row["bytes"], sha256=row["sha256"])
                            for k, row in builds.items() if not k.startswith("macos")}
             executables["macos-universal"] = dict(bytes=PIN[1], sha256=PIN[2])
