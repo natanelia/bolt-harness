@@ -66,6 +66,7 @@ struct Agent<'a> {
     workspace: Workspace,
     r: Receipt,
     log: Option<Journal>,
+    engine: Option<guest::Engine>,
     launcher: Option<guest::Launcher>,
     launch_error: Option<Problem>,
     meter: Option<store::meter::Meter>,
@@ -709,6 +710,7 @@ pub fn run(
         workspace: Workspace::new(scope, base),
         r,
         log,
+        engine: None,
         launcher: None,
         launch_error: None,
         meter,
@@ -916,13 +918,19 @@ impl Agent<'_> {
         self.r.pending = None;
         Ok(())
     }
+    fn engine(&self) -> Result<&guest::Engine> {
+        self.engine
+            .as_ref()
+            .ok_or_else(|| Problem::blocked("Missing verified guest engine."))
+    }
+
     fn open_launcher(&mut self) -> Result<()> {
         self.timed("launcher_open", |s, metrics| {
             s.guard()?;
-            let engine = guest::engine_binding(s.clock)?;
-            let lease = store::LauncherLease::new(&s.r, engine)?;
+            let engine = s.engine()?;
+            let lease = store::LauncherLease::new(&s.r, engine.binding().to_owned())?;
             let holder =
-                guest::Launcher::for_task(&lease.effect, &lease.engine, s.r.limits.max_guest_runs)?;
+                guest::Launcher::for_task(engine, &lease.effect, s.r.limits.max_guest_runs)?;
             s.guard()?;
             s.log
                 .as_mut()
@@ -1054,7 +1062,15 @@ impl Agent<'_> {
                 }
                 outcome?
             } else {
-                let outcome = guest::run(&effect, &task, &files, self.clock, m, || self.recheck());
+                let outcome = guest::run(
+                    self.engine()?,
+                    &effect,
+                    &task,
+                    &files,
+                    self.clock,
+                    m,
+                    || self.recheck(),
+                );
                 self.settle(effect, &outcome)?;
                 outcome?
             }
@@ -1224,7 +1240,7 @@ impl Agent<'_> {
                     Problem::blocked("Frozen group does not support a common launcher.")
                 })?;
             let effect = self.intent("guest_group", request)?;
-            let mut launcher = guest::Launcher::new(&effect, true)?;
+            let mut launcher = guest::Launcher::new(self.engine()?, &effect, true)?;
             let result = self.collect_group(base, members, structure, Some(&mut launcher));
             // A guard can fail between members. Always close the outer
             // launcher before settling the durable group effect.
@@ -1489,7 +1505,8 @@ impl Agent<'_> {
                     }
                     agent.timed("isolation", |s, _| {
                         s.clock.admit()?;
-                        guest::ready(s.clock)
+                        s.engine = Some(guest::ready(s.clock)?);
+                        Ok(())
                     })?;
                 }
                 Ok(())

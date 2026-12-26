@@ -32,6 +32,8 @@ The preview requires the separate preview guest archive. The original image rema
 
 To build your own guest, see [Build and validation](BUILD.md). The [Dockerfile](../guest/Dockerfile) pins the base image and principal packages. A rebuild may have a different ID. The controller and guest must match. The controller never pulls an image at task time.
 
+A live task pins the engine identity it observed with the rootless, Linux x86-64 and seccomp requirements during setup. The accepted seccomp options are the built-in profile, the default profile and the daemon's unqualified seccomp flag. Each check repeats that identity and profile observation before creation or restart and after that blocking operation, before sending source. It also checks that the original socket is still present. Cleanup requires the original engine and confirms absence by both label and full ID. If the engine changes while a launcher is outstanding, Bolt keeps the task unresolved. These checks assume a trusted local engine and operating system. They cannot authenticate a malicious administrator.
+
 ## Verify the installation
 
 From the extracted package directory, run the included JavaScript patch against the supplied function examples. The named test file is included read-only so the selection matches the original task.

@@ -10,14 +10,14 @@ pub struct Launcher {
     python: Option<bool>,
     starts: u8,
     limit: u8,
-    engine: Option<String>,
+    engine: Engine,
     stopped: Option<String>,
     // Cleanup is a one-way transition. An unacknowledged create or remove
     // can never become success just because a caller runs close again.
     retired: Option<Result<()>>,
 }
 impl Launcher {
-    pub fn new(effect: &str, group: bool) -> Result<Self> {
+    pub fn new(engine: &Engine, effect: &str, group: bool) -> Result<Self> {
         if !valid_hex(effect, 32) {
             return Err(Problem::blocked("Invalid effect binding."));
         }
@@ -28,18 +28,17 @@ impl Launcher {
             python: None,
             starts: 0,
             limit: if group { 4 } else { 1 },
-            engine: None,
+            engine: engine.clone(),
             stopped: None,
             retired: None,
         })
     }
-    pub fn for_task(effect: &str, engine: &str, limit: u8) -> Result<Self> {
-        if !(1..=36).contains(&limit) || !valid_hex(engine, 64) {
-            return Err(Problem::blocked("Invalid task launcher limit or engine."));
+    pub fn for_task(engine: &Engine, effect: &str, limit: u8) -> Result<Self> {
+        if !(1..=36).contains(&limit) {
+            return Err(Problem::blocked("Invalid task launcher limit."));
         }
-        let mut holder = Self::new(effect, true)?;
+        let mut holder = Self::new(engine, effect, true)?;
         holder.limit = limit;
-        holder.engine = Some(engine.into());
         Ok(holder)
     }
 
@@ -70,32 +69,28 @@ impl Launcher {
     }
 
     pub fn close(&mut self, clock: &Clock) -> Result<()> {
-        let engine = self.engine.clone();
-        self.close_with(|effect, id| {
-            let Some(engine) = engine else {
-                return settle(effect, id, clock);
-            };
-            // This hold can span a long decision or an interrupted stream.
-            // Never accept an empty listing on another engine as proof.
-            if read_engine(clock, true).as_ref() != Ok(&engine) {
+        self.close_with(|engine, effect, id| {
+            // An empty listing on a different daemon cannot establish
+            // teardown. Preserve the original hold on any uncertainty.
+            if Engine::read(clock, true).as_ref() != Ok(engine) {
                 return Err(Problem::recovery(
-                    "Task launcher engine changed. No removal.",
+                    "Guest engine unavailable or changed. No removal.",
                 ));
             }
             settle(effect, id, clock)?;
-            check_absent(effect, id, &engine, clock, true)
-                .map_err(|_| Problem::recovery("Task launcher removal remains unconfirmed."))
+            confirm_id_absent(id, engine.binding(), clock, true)
+                .map_err(|_| Problem::recovery("Guest removal remains unconfirmed."))
         })
     }
 
-    fn close_with(&mut self, remove: impl FnOnce(&str, &str) -> Result<()>) -> Result<()> {
+    fn close_with(&mut self, remove: impl FnOnce(&Engine, &str, &str) -> Result<()>) -> Result<()> {
         if let Some(outcome) = &self.retired {
             return outcome.clone();
         }
         let outcome = self
             .id
             .as_ref()
-            .map_or(Ok(()), |id| remove(&self.effect, id));
+            .map_or(Ok(()), |id| remove(&self.engine, &self.effect, id));
         self.retired = Some(outcome.clone());
         outcome
     }
@@ -114,12 +109,24 @@ impl Launcher {
         Ok(description)
     }
 
+    fn check_engine(&self, clock: &Clock, m: &mut Metrics) -> Result<()> {
+        let start = clock.elapsed();
+        let result = self.engine.recheck(clock);
+        let time = &mut m.guest.as_mut().unwrap().engine_check_us;
+        *time = Some(
+            time.unwrap_or_default()
+                .saturating_add(clock.elapsed().saturating_sub(start)),
+        );
+        result
+    }
+
     fn prepare(&mut self, task: &Request, clock: &Clock, m: &mut Metrics) -> Result<()> {
         clock.admit()?;
         let python = task.entry.ends_with(".py");
         if self.starts >= self.limit {
             return Err(Problem::exhausted("Launcher start allowance exhausted."));
         }
+        self.check_engine(clock, m)?;
         if self.starts == 0 {
             self.created(create(&self.effect, task, clock, m, self.group))?;
             self.python = Some(python);
@@ -128,13 +135,6 @@ impl Launcher {
                 return Err(Problem::blocked("Incompatible launcher restart."));
             }
             let start = clock.elapsed();
-            if let Some(engine) = &self.engine
-                && engine_binding(clock)? != *engine
-            {
-                return Err(Problem::blocked(
-                    "Task launcher engine changed. No restart.",
-                ));
-            }
             let checked = self.check_stopped(clock)?;
             m.guest.as_mut().unwrap().restart_check_us =
                 Some(clock.elapsed().saturating_sub(start));
@@ -165,6 +165,9 @@ impl Launcher {
             ..Default::default()
         });
         let launched = self.prepare(task, clock, m).and_then(|_| {
+            // Creation or inspection can block. Recheck the daemon and
+            // current grants before sending any approved source bytes.
+            self.check_engine(clock, m)?;
             authorize()?;
             clock.admit()?;
             let id = self
@@ -255,18 +258,20 @@ mod tests {
         let effect = "e".repeat(32);
         let id = "d".repeat(64);
         let unknown = Problem::recovery("Missing acknowledgement.");
-        let mut lost = Launcher::new(&effect, true).unwrap();
+        let engine = Engine("a".repeat(64));
+        let mut lost = Launcher::new(&engine, &effect, true).unwrap();
         assert_eq!(lost.created(Err(unknown.clone())), Err(unknown.clone()));
         assert_eq!(
-            lost.close_with(|_, _| panic!("Unidentified target")),
+            lost.close_with(|_, _, _| panic!("Unidentified target")),
             Err(unknown.clone())
         );
         assert!(lost.created(Ok(id.clone())).is_err());
         for outcome in [Ok(()), Err(unknown.clone())] {
-            let mut holder = Launcher::new(&effect, true).unwrap();
+            let mut holder = Launcher::new(&engine, &effect, true).unwrap();
             holder.created(Ok(id.clone())).unwrap();
             assert_eq!(
-                holder.close_with(|label, observed| {
+                holder.close_with(|pin, label, observed| {
+                    assert_eq!(pin.binding(), engine.binding());
                     assert_eq!(label, effect);
                     assert_eq!(observed, id);
                     outcome.clone()
@@ -274,7 +279,7 @@ mod tests {
                 outcome
             );
             assert_eq!(
-                holder.close_with(|_, _| panic!("Unconfirmed remove retried")),
+                holder.close_with(|_, _, _| panic!("Unconfirmed remove retried")),
                 outcome
             );
             assert!(holder.active().is_err());

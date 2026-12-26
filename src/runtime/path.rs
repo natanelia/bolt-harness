@@ -61,6 +61,7 @@ impl Trace {
         let mut guest = 0;
         let mut packs = 0;
         let mut creates = 0;
+        let mut engine_checks = None;
         let mut restart_checks = 0;
         let mut restarts = 0;
         let mut attached_guests = 0;
@@ -108,6 +109,9 @@ impl Trace {
                     if let Some(g) = &s.metrics.guest {
                         samples += 1;
                         packs += g.pack_us;
+                        if let Some(probes) = g.engine_check_us {
+                            *engine_checks.get_or_insert(0u64) += probes;
+                        }
                         creates += g.create_us.unwrap_or_default();
                         restart_checks += g.restart_check_us.unwrap_or_default();
                         restarts += usize::from(g.restarted && g.attach_us.is_some());
@@ -135,7 +139,7 @@ impl Trace {
             "included_in_model":{"observed_first_byte_us":(observed_bytes>0).then_some(first_byte),"samples":observed_bytes,
                 "response_headers_us":(header_samples>0).then_some(headers),"header_samples":header_samples,
                 "first_decoded_text_us":(text_samples>0).then_some(text),"text_samples":text_samples},
-            "guest_host_intervals":(samples>0).then(||json!({"samples":samples,"pack_us":packs,"create_us":creates,"restarts":restarts,"restart_check_us":restart_checks,
+            "guest_host_intervals":(samples>0).then(||json!({"samples":samples,"pack_us":packs,"engine_check_us":engine_checks,"create_us":creates,"restarts":restarts,"restart_check_us":restart_checks,
                 "attach_us":attached_guests,"cleanup_us":cleanup})),
             "included_in_guest":{"qemu_us":(qemu>0).then_some(qemu),"driver_us":(driver>0).then_some(driver)},
             "post_eligible_us":self.first_valid_candidate_us.map(|at|elapsed.saturating_sub(at))})
@@ -161,6 +165,7 @@ mod tests {
         let m = Metrics {
             guest: Some(GuestIntervals {
                 pack_us: 2,
+                engine_check_us: Some(8),
                 restarted: false,
                 restart_check_us: None,
                 create_us: Some(30),
@@ -176,10 +181,11 @@ mod tests {
         let path = trace.path(115);
         assert_eq!(path["guest_stages_us"], 100);
         assert_eq!(path["included_in_guest"]["qemu_us"], 34);
+        assert_eq!(path["guest_host_intervals"]["engine_check_us"], 8);
         assert_eq!(path["guest_host_intervals"]["create_us"], 30);
         assert_eq!(path["guest_host_intervals"]["samples"], 1);
         assert_eq!(path["outside_path_us"], 15);
-        for create in [Some(100), Some(u64::MAX), None] {
+        for create in [Some(40), Some(100), Some(u64::MAX), None] {
             trace.spans[0].metrics.guest.as_mut().unwrap().create_us = create;
             assert!(trace.validate("id", 115).is_err());
         }

@@ -730,7 +730,11 @@ impl Ui {
             }
             if !path["guest_host_intervals"].is_null() {
                 let times = &path["guest_host_intervals"];
-                self.progress("guest_timing",times.clone(),&format!("Guest host · {} μs input · {} μs creation · {} μs restart checks · {} μs attached (includes VM) · {} μs cleanup",
+                let checks = times["engine_check_us"]
+                    .as_u64()
+                    .map(|us| format!(" · {us} μs engine checks"))
+                    .unwrap_or_default();
+                self.progress("guest_timing",times.clone(),&format!("Guest host · {} μs input{checks} · {} μs creation · {} μs restart checks · {} μs attached (includes VM) · {} μs cleanup",
                     times["pack_us"],times["create_us"],times["restart_check_us"],times["attach_us"],times["cleanup_us"]))?;
             }
             for span in &r.trace.spans {

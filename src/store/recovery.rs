@@ -233,8 +233,7 @@ impl Store {
         if let Some(a) = proof {
             return report(ui, &a);
         }
-        guest::ready(clock)?;
-        let engine = guest::engine_binding(clock)?;
+        let engine = guest::ready(clock)?.binding().to_owned();
         if r.launcher.as_ref().is_some_and(|l| l.engine != engine)
             || intent
                 .as_ref()

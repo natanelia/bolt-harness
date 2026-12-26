@@ -399,7 +399,80 @@ fn command(args: &[&str], clock: &Clock, cleanup: bool) -> Result<String> {
     Ok(text.trim().to_owned())
 }
 
-pub fn ready(clock: &Clock) -> Result<()> {
+/// Issued only for a supported local daemon. The raw daemon ID is never
+/// written to a journal, printed, or sent to the guest.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Engine(String);
+
+impl Engine {
+    pub fn binding(&self) -> &str {
+        &self.0
+    }
+
+    fn parse(info: &str) -> Result<Self> {
+        let unsupported = || {
+            Problem::blocked(
+                "The guest host requires an identifiable rootless Linux x86-64 daemon with seccomp.",
+            )
+        };
+        let (name, options) = info
+            .strip_prefix("linux x86_64 ")
+            .and_then(|s| s.split_once(' '))
+            .ok_or_else(unsupported)?;
+        if !(32..=128).contains(&name.len())
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-'))
+        {
+            return Err(unsupported());
+        }
+        // Require complete, independent options. A substring in a profile
+        // name cannot attest that the daemon is rootless or uses seccomp.
+        if options.len() > 2048 {
+            return Err(unsupported());
+        }
+        let flags: Vec<&str> = serde_json::from_str(options).map_err(|_| unsupported())?;
+        let mut seccomp = flags
+            .iter()
+            .filter(|f| f.split(',').next() == Some("name=seccomp"));
+        if !flags.contains(&"name=rootless")
+            || !matches!(
+                seccomp.next().copied(),
+                Some(
+                    "name=seccomp"
+                        | "name=seccomp,profile=builtin"
+                        | "name=seccomp,profile=default"
+                )
+            )
+            || seccomp.next().is_some()
+        {
+            return Err(unsupported());
+        }
+        Ok(Self(crate::problem::hash_json("bolt.engine/1", &name)))
+    }
+
+    fn read(clock: &Clock, cleanup: bool) -> Result<Self> {
+        let info = command(
+            &[
+                "info",
+                "--format",
+                "{{.OSType}} {{.Architecture}} {{.ID}} {{json .SecurityOptions}}",
+            ],
+            clock,
+            cleanup,
+        )?;
+        Self::parse(&info)
+    }
+
+    fn recheck(&self, clock: &Clock) -> Result<()> {
+        if Self::read(clock, false)? != *self {
+            return Err(Problem::blocked("Guest engine changed. No launch."));
+        }
+        Ok(())
+    }
+}
+
+pub fn ready(clock: &Clock) -> Result<Engine> {
     if !supported_host() {
         return Err(Problem::blocked(
             "This build enables execution only on the validated Linux x86-64 host profile. Read-only inspection remains available.",
@@ -418,23 +491,7 @@ pub fn ready(clock: &Clock) -> Result<()> {
             "Invalid compile-time guest image identity.",
         ));
     }
-    let info = command(
-        &[
-            "info",
-            "--format",
-            "{{.OSType}} {{.Architecture}} {{range .SecurityOptions}}{{println .}}{{end}}",
-        ],
-        clock,
-        false,
-    )?;
-    if !info.starts_with("linux x86_64 ")
-        || !info.contains("name=rootless")
-        || !info.contains("name=seccomp")
-    {
-        return Err(Problem::blocked(
-            "The guest host requires a rootless Linux x86-64 daemon with seccomp.",
-        ));
-    }
+    let engine = Engine::read(clock, false)?;
     let actual = command(
         &[
             "image",
@@ -451,7 +508,7 @@ pub fn ready(clock: &Clock) -> Result<()> {
             "The guest image does not match the compiled profile.",
         ));
     }
-    Ok(())
+    Ok(engine)
 }
 
 pub(crate) fn list(label: &str, clock: &Clock) -> Result<String> {
@@ -475,26 +532,6 @@ pub(crate) fn list(label: &str, clock: &Clock) -> Result<String> {
         )
     })
 }
-/// Cleanup after a crash is deliberately narrower than the teardown
-/// performed by a controller that owns a running launcher.
-pub(crate) fn engine_binding(clock: &Clock) -> Result<String> {
-    read_engine(clock, false)
-}
-
-fn read_engine(clock: &Clock, cleanup: bool) -> Result<String> {
-    let name = command(&["info", "--format", "{{.ID}}"], clock, cleanup)?;
-    if !(32..=128).contains(&name.len())
-        || !name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-'))
-    {
-        return Err(Problem::recovery(
-            "The local guest engine identity is unavailable.",
-        ));
-    }
-    Ok(crate::problem::hash_json("bolt.engine/1", &name))
-}
-
 pub(crate) fn inspect_cleanup(
     effect: &str,
     id: &str,
@@ -543,13 +580,16 @@ fn matches_created(actual: &str, effect: &str, id: &str) -> bool {
 }
 
 pub(crate) fn confirm_absent(effect: &str, id: &str, engine: &str, clock: &Clock) -> Result<()> {
-    check_absent(effect, id, engine, clock, false)
+    if !valid_hex(effect, 32) || !list(effect, clock)?.is_empty() {
+        return Err(Problem::recovery("Guest label is not confirmed absent."));
+    }
+    confirm_id_absent(id, engine, clock, false)
 }
 
-fn check_absent(effect: &str, id: &str, engine: &str, clock: &Clock, cleanup: bool) -> Result<()> {
+// Called only after a fresh empty listing by the operation's unique label.
+// A live launcher already obtained this listing during settlement.
+fn confirm_id_absent(id: &str, engine: &str, clock: &Clock, cleanup: bool) -> Result<()> {
     if !valid_hex(id, 64)
-        || !valid_hex(effect, 32)
-        || !list(effect, clock)?.is_empty()
         || !command(
             &[
                 "container",
@@ -565,7 +605,7 @@ fn check_absent(effect: &str, id: &str, engine: &str, clock: &Clock, cleanup: bo
             cleanup,
         )?
         .is_empty()
-        || read_engine(clock, cleanup)? != engine
+        || Engine::read(clock, cleanup)?.binding() != engine
     {
         return Err(Problem::recovery(
             "Local guest removal was not confirmed on the same engine. Inspect again.",
@@ -583,7 +623,7 @@ pub(crate) fn remove_observed(
     clock: &Clock,
     authorize: impl FnOnce() -> Result<()>,
 ) -> Result<()> {
-    if engine_binding(clock)? != engine
+    if Engine::read(clock, false)?.binding() != engine
         || inspect_cleanup(effect, id, group_python, clock)?.as_deref() != observation
     {
         return Err(Problem::recovery(
@@ -837,6 +877,7 @@ fn create(
 }
 
 pub fn run(
+    engine: &Engine,
     effect: &str,
     task: &Request,
     files: &Files,
@@ -844,13 +885,52 @@ pub fn run(
     m: &mut Metrics,
     authorize: impl FnOnce() -> Result<()>,
 ) -> Result<ResponseBody> {
-    let mut launcher = Launcher::new(effect, false)?;
+    let mut launcher = Launcher::new(engine, effect, false)?;
     launcher.invoke(task, files, clock, m, true, authorize)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engine_binding_requires_complete_supported_security_options() {
+        let id = "ac".repeat(18);
+        let row = format!(
+            r#"linux x86_64 {id} ["name=seccomp,profile=builtin","name=rootless","name=cgroupns"]"#
+        );
+        let binding = crate::problem::hash_json("bolt.engine/1", &id);
+        for profile in [
+            "name=seccomp,profile=builtin",
+            "name=seccomp,profile=default",
+            "name=seccomp",
+        ] {
+            let valid = row.replace("name=seccomp,profile=builtin", profile);
+            assert_eq!(Engine::parse(&valid).unwrap().binding(), binding);
+        }
+        assert_ne!(
+            Engine::parse(&row.replace(&id, &"b".repeat(36)))
+                .unwrap()
+                .binding(),
+            binding
+        );
+        for (a, b) in [
+            ("linux", "other"),
+            ("x86_64", "aarch64"),
+            (&id, "short"),
+            (&id, &" ".repeat(36)),
+            ("name=rootless", "name=rootless_backup"),
+            ("name=rootless", "note=name=rootless"),
+            ("name=seccomp", "name=seccomp-old"),
+            ("name=seccomp", "note=name=seccomp"),
+            ("builtin", "unconfined"),
+            ("name=cgroupns", "name=seccomp,profile=unconfined"),
+            ("]", ""),
+        ] {
+            let error = Engine::parse(&row.replace(a, b)).err().unwrap();
+            assert!(!error.reason.contains(&id));
+        }
+    }
 
     #[test]
     fn cleanup_requires_the_exact_unstarted_and_isolated_guest() {
@@ -1099,8 +1179,8 @@ mod profile {
     #[ignore = "requires the pinned offline QEMU guest"]
     fn stopped_launcher_cleanup_rechecks_each_invocation_and_engine() {
         let clock = Clock::new(Limits::new(240, 1024), Default::default());
-        ready(&clock).unwrap();
-        let engine = engine_binding(&clock).unwrap();
+        let pinned = ready(&clock).unwrap();
+        let engine = pinned.binding().to_owned();
         let task = Request {
             entry: "main.py".into(),
             function: "score".into(),
@@ -1108,13 +1188,30 @@ mod profile {
         };
         let files = Files::from([(task.entry.clone(), "def score(n): return n + 7\n".into())]);
         let effect = crate::store::id().unwrap();
-        let mut launcher = Launcher::new(&effect, true).unwrap();
+        let mut m = Metrics::default();
+        let other = Engine("f".repeat(64));
+        let refused = run(&other, &effect, &task, &files, &clock, &mut m, || {
+            panic!("a changed engine cannot receive source")
+        });
+        assert!(matches!(
+            refused,
+            Err(Problem {
+                status: crate::problem::Status::Blocked,
+                ..
+            })
+        ));
+        let stopped = m.guest.unwrap();
+        assert!(stopped.engine_check_us.is_some());
+        assert!(stopped.create_us.is_none() && stopped.attach_us.is_none());
+        assert!(list(&effect, &clock).unwrap().is_empty());
+        let mut launcher = Launcher::new(&pinned, &effect, true).unwrap();
         let check = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let run = |launcher: &mut Launcher| {
                 let mut m = Metrics::default();
                 let response = launcher
                     .invoke(&task, &files, &clock, &mut m, false, || Ok(()))
                     .unwrap();
+                assert!(m.guest.unwrap().engine_check_us.is_some_and(|us| us > 0));
                 assert_eq!(response.error, None);
                 assert_eq!(response.rows.len(), 1);
                 assert_eq!(response.rows[0].value, json!(9));
@@ -1179,7 +1276,7 @@ mod profile {
     #[ignore = "requires the pinned offline QEMU guest"]
     fn multi_file_profiles() {
         let clock = Clock::new(Limits::new(250, 1024), Default::default());
-        ready(&clock).unwrap();
+        let engine = ready(&clock).unwrap();
         for (suffix, main, helper) in [
             (
                 "py",
@@ -1211,7 +1308,7 @@ mod profile {
             let id = hex::encode(raw);
             let mut m = Metrics::default();
             eprintln!("Starting {suffix} • {id}");
-            let body = run(&id, &task, &files, &clock, &mut m, || Ok(())).unwrap();
+            let body = run(&engine, &id, &task, &files, &clock, &mut m, || Ok(())).unwrap();
             assert_eq!(body.error, None);
             assert_eq!(
                 body.rows,

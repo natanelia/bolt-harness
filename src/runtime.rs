@@ -298,6 +298,8 @@ impl Memory {
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GuestIntervals {
     pub pack_us: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_check_us: Option<u64>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub restarted: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -310,6 +312,7 @@ impl GuestIntervals {
     fn valid(&self, span: u64) -> bool {
         let duration = [
             Some(self.pack_us),
+            self.engine_check_us,
             self.restart_check_us,
             self.create_us,
             self.attach_us,

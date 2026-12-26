@@ -76,7 +76,7 @@ The private `memory-pool-v1` directory contains an empty coordination file and a
 
 ## Guest timing
 
-On Linux each guest span includes host times for bounded input packing, Docker container creation, attached execution and verified cleanup when reached. The critical path shows their totals under `guest_host_intervals`. Attached execution includes emulator startup and runtime, guest work and some daemon overhead. QEMU and the driver report their own durations inside this interval. Adding them to host time would double-count the work. The observed CLI wall time also includes process startup and final output.
+On Linux each guest span includes host times for bounded input packing, the engine checks before dispatch, Docker container creation or restart inspection, attached execution and verified cleanup when reached. The engine and container probes during teardown are charged to cleanup. `engine_check_us` can be absent on older records. The critical path shows their totals under `guest_host_intervals`. Attached execution includes emulator startup and runtime, guest work and some daemon overhead. QEMU and the driver report their own durations inside this interval. Adding them to host time would double-count the work. The observed CLI wall time also includes process startup and final output.
 
 Use `python3 scripts/check_groups.py PATH_TO_BH --language python --variant correct --out FILE` for a focused offline measurement on a configured guest host. With no filters the test exercises both correct and wrong fixes in both runtimes. The result includes the raw guest spans, external wall time, a review-command interval and drift checks. Human review and inference are absent.
 
