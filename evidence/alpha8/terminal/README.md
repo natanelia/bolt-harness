@@ -41,3 +41,13 @@ PSS shares the cost of mapped files across running processes. Other long-lived t
 python3 -EsB scripts/audit_tty8.py
 python3 -EsB scripts/audit_sessions8.py
 ```
+
+## When the client stops reading
+
+The [output probe](../../../scripts/check_client_output.py) opened a fresh JSON session for each of [six Linux cases](client-output.jsonl). It checked the source and reopened the recorded result through both `bh review` and `bh recover`. Each case ran once.
+
+Five exits matched the contract. Normal output returned 0. Disconnecting just before delivery left the answer available in history and returned 5. Closing or pausing the reader during an observation prevented another decision and returned 5. An interrupt during the wait for input returned 130.
+
+**One failed.** When the 4 KiB pipe filled during an observation, SIGINT stopped the task, but the process took 1.276 s to exit and returned 5 instead of 130. The receipt preserved both the partial delivery and the cancellation. It recorded one decision and no accepted citation. The checkout remained unchanged.
+
+A missing terminal event means the outcome is unknown to the client. Check the saved task before trying again. From an extracted Linux package, `python3 -ISB scripts/check_client_output.py ./bh` reports each case and returns a failing status if any exit differs. The alpha.8 evidence audit preserves this discrepancy.
