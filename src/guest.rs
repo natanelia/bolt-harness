@@ -44,13 +44,24 @@ pub fn docker_path() -> Option<&'static str> {
         .find(|s| Path::new(s).is_file())
 }
 #[cfg(target_os = "linux")]
-fn socket() -> Option<&'static str> {
+mod info;
+
+#[cfg(target_os = "linux")]
+struct EngineSocket {
+    path: String,
+    device: u64,
+    inode: u64,
+    owner: u32,
+}
+
+#[cfg(target_os = "linux")]
+fn socket() -> Option<&'static EngineSocket> {
     use std::{
         os::unix::fs::{FileTypeExt, MetadataExt},
         sync::OnceLock,
     };
-    static SELECTED: OnceLock<Option<(String, u64, u64)>> = OnceLock::new();
-    let (path, dev, ino) = SELECTED
+    static SELECTED: OnceLock<Option<EngineSocket>> = OnceLock::new();
+    let selected = SELECTED
         .get_or_init(|| {
             // SAFETY: geteuid has no preconditions. Neither an environment
             // variable nor a repository configuration can supply a destination.
@@ -65,21 +76,27 @@ fn socket() -> Option<&'static str> {
                     && m.mode() & 0o002 == 0
                     && (i == 0 || m.uid() == user)
                 {
-                    return Some((path, m.dev(), m.ino()));
+                    return Some(EngineSocket {
+                        path,
+                        device: m.dev(),
+                        inode: m.ino(),
+                        owner: m.uid(),
+                    });
                 }
             }
             None
         })
         .as_ref()?;
-    let current = std::fs::metadata(path).ok()?;
+    let current = std::fs::metadata(&selected.path).ok()?;
     if !current.file_type().is_socket()
         || current.mode() & 0o002 != 0
-        || current.dev() != *dev
-        || current.ino() != *ino
+        || current.dev() != selected.device
+        || current.ino() != selected.inode
+        || current.uid() != selected.owner
     {
         return None;
     }
-    Some(path)
+    Some(selected)
 }
 
 pub fn socket_present() -> bool {
@@ -271,7 +288,7 @@ fn client(
         .env("PATH", "/usr/local/bin:/usr/bin:/bin")
         .env("LANG", "C")
         .current_dir("/")
-        .arg(format!("--host=unix://{endpoint}"))
+        .arg(format!("--host=unix://{}", endpoint.path))
         .arg("--config=/var/empty/bolt-no-credentials")
         .args(args)
         .stdin(Stdio::piped())
@@ -409,59 +426,14 @@ impl Engine {
         &self.0
     }
 
-    fn parse(info: &str) -> Result<Self> {
-        let unsupported = || {
-            Problem::blocked(
-                "The guest host requires an identifiable rootless Linux x86-64 daemon with seccomp.",
-            )
-        };
-        let (name, options) = info
-            .strip_prefix("linux x86_64 ")
-            .and_then(|s| s.split_once(' '))
-            .ok_or_else(unsupported)?;
-        if !(32..=128).contains(&name.len())
-            || !name
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-'))
-        {
-            return Err(unsupported());
-        }
-        // Require complete, independent options. A substring in a profile
-        // name cannot attest that the daemon is rootless or uses seccomp.
-        if options.len() > 2048 {
-            return Err(unsupported());
-        }
-        let flags: Vec<&str> = serde_json::from_str(options).map_err(|_| unsupported())?;
-        let mut seccomp = flags
-            .iter()
-            .filter(|f| f.split(',').next() == Some("name=seccomp"));
-        if !flags.contains(&"name=rootless")
-            || !matches!(
-                seccomp.next().copied(),
-                Some(
-                    "name=seccomp"
-                        | "name=seccomp,profile=builtin"
-                        | "name=seccomp,profile=default"
-                )
-            )
-            || seccomp.next().is_some()
-        {
-            return Err(unsupported());
-        }
-        Ok(Self(crate::problem::hash_json("bolt.engine/1", &name)))
+    #[cfg(target_os = "linux")]
+    fn read(clock: &Clock, cleanup: bool) -> Result<Self> {
+        info::read(clock, cleanup)
     }
 
-    fn read(clock: &Clock, cleanup: bool) -> Result<Self> {
-        let info = command(
-            &[
-                "info",
-                "--format",
-                "{{.OSType}} {{.Architecture}} {{.ID}} {{json .SecurityOptions}}",
-            ],
-            clock,
-            cleanup,
-        )?;
-        Self::parse(&info)
+    #[cfg(not(target_os = "linux"))]
+    fn read(_: &Clock, _: bool) -> Result<Self> {
+        Err(Problem::blocked("No validated guest runtime on this host."))
     }
 
     fn recheck(&self, clock: &Clock) -> Result<()> {
@@ -892,45 +864,6 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn engine_binding_requires_complete_supported_security_options() {
-        let id = "ac".repeat(18);
-        let row = format!(
-            r#"linux x86_64 {id} ["name=seccomp,profile=builtin","name=rootless","name=cgroupns"]"#
-        );
-        let binding = crate::problem::hash_json("bolt.engine/1", &id);
-        for profile in [
-            "name=seccomp,profile=builtin",
-            "name=seccomp,profile=default",
-            "name=seccomp",
-        ] {
-            let valid = row.replace("name=seccomp,profile=builtin", profile);
-            assert_eq!(Engine::parse(&valid).unwrap().binding(), binding);
-        }
-        assert_ne!(
-            Engine::parse(&row.replace(&id, &"b".repeat(36)))
-                .unwrap()
-                .binding(),
-            binding
-        );
-        for (a, b) in [
-            ("linux", "other"),
-            ("x86_64", "aarch64"),
-            (&id, "short"),
-            (&id, &" ".repeat(36)),
-            ("name=rootless", "name=rootless_backup"),
-            ("name=rootless", "note=name=rootless"),
-            ("name=seccomp", "name=seccomp-old"),
-            ("name=seccomp", "note=name=seccomp"),
-            ("builtin", "unconfined"),
-            ("name=cgroupns", "name=seccomp,profile=unconfined"),
-            ("]", ""),
-        ] {
-            let error = Engine::parse(&row.replace(a, b)).err().unwrap();
-            assert!(!error.reason.contains(&id));
-        }
-    }
 
     #[test]
     fn cleanup_requires_the_exact_unstarted_and_isolated_guest() {
