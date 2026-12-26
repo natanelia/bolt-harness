@@ -1,0 +1,264 @@
+{
+  "affinity": [
+    2,
+    3
+  ],
+  "arms": {
+    "grouped": {
+      "calls": 5,
+      "client_wait_us": {
+        "n": 100,
+        "p50": 202,
+        "p95": 3732
+      },
+      "controller_us": {
+        "n": 100,
+        "p50": 859,
+        "p95": 3536
+      },
+      "decisions": 2,
+      "exit_ns": {
+        "n": 100,
+        "p50": 408746,
+        "p95": 2875178
+      },
+      "finish_ns": {
+        "n": 100,
+        "p50": 3844559,
+        "p95": 9767078
+      },
+      "open_bytes": 2238,
+      "open_ns": {
+        "n": 100,
+        "p50": 6193678,
+        "p95": 13645476
+      },
+      "outcome": {
+        "coverage": "client unobserved",
+        "effects": false,
+        "exit": 0,
+        "obligations": 5,
+        "reference_count": 1,
+        "stale": 0,
+        "status": "answered"
+      },
+      "process_ns": {
+        "n": 100,
+        "p50": 12680218,
+        "p95": 31610895
+      },
+      "pss_kib": {
+        "n": 100,
+        "p50": 4644,
+        "p95": 4708
+      },
+      "reply_bytes": 1328,
+      "request_bytes": 546,
+      "session_bytes": {
+        "n": 100,
+        "p50": 9352,
+        "p95": 9376
+      },
+      "terminal_bytes": {
+        "n": 100,
+        "p50": 5098,
+        "p95": 5122
+      },
+      "tools_ns": {
+        "n": 100,
+        "p50": 1721559,
+        "p95": 5417409
+      },
+      "wire_bytes": 1874
+    },
+    "scalar": {
+      "calls": 5,
+      "client_wait_us": {
+        "n": 100,
+        "p50": 169,
+        "p95": 3543
+      },
+      "controller_us": {
+        "n": 100,
+        "p50": 1056,
+        "p95": 3598
+      },
+      "decisions": 2,
+      "exit_ns": {
+        "n": 100,
+        "p50": 520575,
+        "p95": 3442812
+      },
+      "finish_ns": {
+        "n": 100,
+        "p50": 3611858,
+        "p95": 10751454
+      },
+      "open_bytes": 2238,
+      "open_ns": {
+        "n": 100,
+        "p50": 6664952,
+        "p95": 17536677
+      },
+      "outcome": {
+        "coverage": "client unobserved",
+        "effects": false,
+        "exit": 0,
+        "obligations": 5,
+        "reference_count": 1,
+        "stale": 0,
+        "status": "answered"
+      },
+      "process_ns": {
+        "n": 100,
+        "p50": 13300280,
+        "p95": 35940503
+      },
+      "pss_kib": {
+        "n": 100,
+        "p50": 4652,
+        "p95": 4716
+      },
+      "reply_bytes": 1328,
+      "request_bytes": 618,
+      "session_bytes": {
+        "n": 100,
+        "p50": 9424,
+        "p95": 9448
+      },
+      "terminal_bytes": {
+        "n": 100,
+        "p50": 5098,
+        "p95": 5122
+      },
+      "tools_ns": {
+        "n": 100,
+        "p50": 1942804,
+        "p95": 5492423
+      },
+      "wire_bytes": 1946
+    }
+  },
+  "binary": {
+    "sha256": "60ea941444337ec4d6673e13767af9ef274a511d2eb847145ad096fafe6e9c09",
+    "version": "bh 5.0.0-alpha.9"
+  },
+  "excluded_warmup_pairs": 1,
+  "files": 1,
+  "host": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "platform": [
+      "Linux",
+      "6.18.64",
+      "x86_64"
+    ],
+    "quota": "400000 100000"
+  },
+  "paired": {
+    "process_ns": {
+      "by_first": {
+        "grouped": {
+          "n": 50,
+          "p50": 0.9387040699961772,
+          "p95": 2.0436435135961095
+        },
+        "scalar": {
+          "n": 50,
+          "p50": 0.9515416363325438,
+          "p95": 2.030528303583373
+        }
+      },
+      "grouped_lower": 55,
+      "grouped_over_scalar": {
+        "n": 100,
+        "p50": 0.9515416363325438,
+        "p95": 2.030528303583373
+      },
+      "scalar_minus_grouped": {
+        "n": 100,
+        "p50": 540949,
+        "p95": 14461288
+      }
+    },
+    "pss_kib": {
+      "by_first": {
+        "grouped": {
+          "n": 50,
+          "p50": 0.9991394148020654,
+          "p95": 1.0234986945169713
+        },
+        "scalar": {
+          "n": 50,
+          "p50": 0.998280309544282,
+          "p95": 1.012908777969019
+        }
+      },
+      "grouped_lower": 66,
+      "grouped_over_scalar": {
+        "n": 100,
+        "p50": 0.998280309544282,
+        "p95": 1.013077593722755
+      },
+      "scalar_minus_grouped": {
+        "n": 100,
+        "p50": 4,
+        "p95": 72
+      }
+    },
+    "session_bytes": {
+      "by_first": {
+        "grouped": {
+          "n": 50,
+          "p50": 0.9921726253437698,
+          "p95": 0.9947983014861995
+        },
+        "scalar": {
+          "n": 50,
+          "p50": 0.9922546419098143,
+          "p95": 0.998718633208756
+        }
+      },
+      "grouped_lower": 98,
+      "grouped_over_scalar": {
+        "n": 100,
+        "p50": 0.9922538200339559,
+        "p95": 0.9949049994692708
+      },
+      "scalar_minus_grouped": {
+        "n": 100,
+        "p50": 73,
+        "p95": 131
+      }
+    },
+    "tools_ns": {
+      "by_first": {
+        "grouped": {
+          "n": 50,
+          "p50": 1.104265592214179,
+          "p95": 1.9877059599896536
+        },
+        "scalar": {
+          "n": 50,
+          "p50": 0.7651914823094599,
+          "p95": 3.676032780571476
+        }
+      },
+      "grouped_lower": 51,
+      "grouped_over_scalar": {
+        "n": 100,
+        "p50": 0.9770203296239404,
+        "p95": 3.240982709548781
+      },
+      "scalar_minus_grouped": {
+        "n": 100,
+        "p50": 18236,
+        "p95": 2672926
+      }
+    }
+  },
+  "pairs": 100,
+  "raw_sha256": "cef1afce6e964300b9681271f5279d50a8cf9359aff9acbc48a501e1d44cdc4a",
+  "schema": "bolt.grouped-code/1",
+  "shape": "narrow",
+  "source_bytes": 521
+}

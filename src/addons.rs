@@ -16,7 +16,7 @@ use crate::{
     source,
     ui::Ui,
 };
-pub(crate) use runner::{Code, builtin};
+pub(crate) use runner::{Call, Code, builtin, searches};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{

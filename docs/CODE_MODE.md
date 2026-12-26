@@ -22,6 +22,24 @@ The fixture has one definition on line 4. The final read should include `def inv
 
 `--input` supplies one JSON value to the program as `input`. It defaults to `{}`. Shell arguments may be visible to other processes. Keep secrets out of programs and inputs. Use the shell quoting appropriate to your operating system.
 
+## Group independent searches
+
+If the program knows both names before the first call, search for them together. This also works inside a selected extension pack.
+
+```sh
+./bh code --base examples/checkout --read shop/pricing.py --read shop/shipping.py --program "
+  const pair = await tools.search({queries:['def invoice_total', 'def delivery_fee']});
+  const a = pair.results[0];
+  const b = pair.results[1];
+  if (a.matches !== 1 || b.matches !== 1) { return [a.matches, b.matches]; }
+  return [a.hits[0], b.hits[0]];
+"
+```
+
+The two definitions are on line 4 of their respective files. A hit is a preview. Use `tools.read` for a span, or the agent’s [grouped inspection](FILE_TOOLS.md#search-for-several-independent-names) for optional direct citations.
+
+Supply only `queries` with 2–4 distinct single-line literals of up to 160 UTF-8 bytes each. Each item in `results` has its own `query`, `matches`, `truncated` and first 24 `hits` in request order. Every literal costs one of the eight calls, including inside a pack. The full group must fit the value budget. If the next query depends on a previous answer, make separate calls.
+
 ## Let the agent use Code Mode
 
 Add `--code-mode` to `bh chat`, `bh ask`, `bh fix` or `bh run`. In chat, `/code-mode on` and `/code-mode off` change the selection. Normal model usage and permissions still apply. A model can request the workspace summary with this action.
@@ -38,6 +56,7 @@ A result is advisory data. Code Mode cannot edit files, run a shell, select a pr
 | --- | --- |
 | `await tools.workspace({})` | Inspect the current approved workspace selection. |
 | `await tools.search({query: "text"})` | Find a literal in the selection. Supply `path` to focus on one approved file. Check `matches` and `truncated` before relying on `hits`. Each hit includes `path`, `line`, `byte` and `excerpt`. |
+| `await tools.search({queries: ["tax", "fee"]})` | Search the full selection for several independent literals in one request. |
 | `await tools.read({path: "file.py", start: 1, end: 3})` | Read a bounded, inclusive line range and obtain `span` and `text`. |
 | `await tools.checks({})` | Inspect check information. This call cannot launch a test. |
 

@@ -1,0 +1,20 @@
+{
+  "binary_sha256": "60ea941444337ec4d6673e13767af9ef274a511d2eb847145ad096fafe6e9c09",
+  "bytes": 7535520,
+  "cargo_flags": [
+    "--offline",
+    "--locked",
+    "--release",
+    "--target",
+    "x86_64-unknown-linux-musl",
+    "--features",
+    "checkpoint"
+  ],
+  "fmt_elapsed_ns": 1788087755,
+  "label": "groups",
+  "old_sha256": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+  "patch_sha256": "f598ef6c3c4ea2d115606d2db1b1fdd8646a736101c1026462adb6574cf3541d",
+  "release": "43f07f53f659b3e873cd8d0768f7712170118651",
+  "release_elapsed_ns": 288840262044,
+  "test_elapsed_ns": 93380213186
+}

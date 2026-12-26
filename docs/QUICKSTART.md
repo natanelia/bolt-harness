@@ -48,6 +48,8 @@ return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)
 
 The [calculation](../examples/checkout/shop/pricing.py#L7) subtracts the voucher **after** adding shipping. With 500 cents of goods, 550 cents of delivery and a 750-cent voucher, the code charges 300 cents. The [function’s documented policy](../examples/checkout/shop/pricing.py#L5) leaves all 550 cents of delivery payable.
 
+To find both functions without knowing their line numbers, [group the searches for `invoice_total` and `delivery_fee`](CODE_MODE.md#group-independent-searches). Each term keeps its own results and costs one of the eight calls.
+
 ## Try the terminal UI
 
 Start `./bh tui --base examples/checkout` in a terminal, or `.\bh.exe tui --base examples/checkout` in PowerShell. `tui` is an alias for `chat`.

@@ -1,0 +1,287 @@
+--- a/src/addons/runner.rs
++++ b/src/addons/runner.rs
+@@ -36,6 +36,11 @@
+ }
+ #[derive(Deserialize)]
+ #[serde(deny_unknown_fields)]
++struct Searches {
++    queries: Vec<String>,
++}
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields)]
+ struct Named {
+     name: String,
+     input: Value,
+@@ -83,8 +88,8 @@
+     }
+ }
+ 
+-fn charge(left: &mut usize) -> Result<()> {
+-    *left = left.checked_sub(1).ok_or_else(|| {
++fn charge(left: &mut usize, calls: usize) -> Result<()> {
++    *left = left.checked_sub(calls).ok_or_else(|| {
+         Problem::exhausted(
+             "A program can dispatch at most eight tool calls including nested calls.",
+         )
+@@ -92,6 +97,53 @@
+     Ok(())
+ }
+ 
++/// The selector is explicit. Never inspect later program statements to infer a batch.
++pub(crate) enum Call<'a> {
++    Single(&'a str, Value),
++    Searches(Vec<String>),
++}
++
++fn dispatch(
++    name: &str,
++    args: Value,
++    left: &mut usize,
++    invoke: &mut impl FnMut(Call<'_>) -> Result<Value>,
++) -> Result<Value> {
++    if name == "search" && args.get("queries").is_some() {
++        let Searches { queries } = serde_json::from_value(args).map_err(|_| malformed())?;
++        if !(2..=4).contains(&queries.len()) {
++            return Err(Problem::blocked("Group 2–4 independent literal searches."));
++        }
++        crate::edit::validate_literals(&queries)?;
++        charge(left, queries.len())?;
++        invoke(Call::Searches(queries))
++    } else {
++        charge(left, 1)?;
++        invoke(Call::Single(name, args))
++    }
++}
++
++/// One authorized workspace, one bounded dispatch. Each literal retains its
++/// own 24-hit limit, full match count and dependence on the whole selection.
++pub(crate) fn searches(
++    workspace: &mut Workspace,
++    clock: &Clock,
++    queries: Vec<String>,
++    mut remember: impl FnMut(Lookup),
++) -> Result<Value> {
++    let mut results = Vec::with_capacity(queries.len());
++    for query in queries {
++        clock.guard()?;
++        let mut found = workspace.search("", &query, false)?;
++        remember(Lookup::literal(workspace, "", &query, &found));
++        found["query"] = Value::String(query);
++        results.push(found);
++    }
++    let mut value = json!({});
++    value["results"] = Value::Array(results);
++    Ok(value)
++}
++
+ fn parse(text: &str) -> Result<Value> {
+     if text.len() > code::MAX_PROGRAM {
+         return Err(Problem::exhausted("Tool input exceeds 8 KiB."));
+@@ -107,14 +159,13 @@
+     program: &str,
+     input: &Value,
+     left: &mut usize,
+-    invoke: &mut impl FnMut(&str, Value) -> Result<Value>,
++    invoke: &mut impl FnMut(Call<'_>) -> Result<Value>,
+ ) -> Result<Value> {
+     code::execute(program, input, |name, args| {
+         if !code::pack_primitive(name) {
+             return Err(denied());
+         }
+-        charge(left)?;
+-        invoke(name, args)
++        dispatch(name, args, left, invoke)
+     })
+ }
+ 
+@@ -174,7 +225,7 @@
+         &self,
+         args: Value,
+         left: &mut usize,
+-        invoke: &mut impl FnMut(&str, Value) -> Result<Value>,
++        invoke: &mut impl FnMut(Call<'_>) -> Result<Value>,
+     ) -> Result<Value> {
+         let Named { name, input } = serde_json::from_value(args)
+             .map_err(|_| Problem::partial("Supply an extension tool name and input value."))?;
+@@ -187,21 +238,21 @@
+         kind: &str,
+         text: &str,
+         input: &Value,
+-        mut invoke: impl FnMut(&str, Value) -> Result<Value>,
++        mut invoke: impl FnMut(Call<'_>) -> Result<Value>,
+     ) -> Result<Value> {
+         let mut left = CALLS;
+         let result = match kind {
+             "code" if self.plan.code_mode => code::execute(text, input, |name, args| {
+-                charge(&mut left)?;
+                 if name == "extension" {
++                    charge(&mut left, 1)?;
+                     self.extension(args, &mut left, &mut invoke)
+                 } else {
+-                    invoke(name, args)
++                    dispatch(name, args, &mut left, &mut invoke)
+                 }
+             })?,
+             "mcp" if self.mcp.is_some() => {
+-                charge(&mut left)?;
+-                invoke("mcp", parse(text)?)?
++                charge(&mut left, 1)?;
++                invoke(Call::Single("mcp", parse(text)?))?
+             }
+             "extension" if !self.extensions.is_empty() => {
+                 self.extension(parse(text)?, &mut left, &mut invoke)?
+@@ -275,9 +326,13 @@
+         };
+         let (scope, original) = Scope::seal(&self.base, &grant)?;
+         let mut ws = Workspace::new(Arc::new(scope), original);
+-        let mut invoke = |name: &str, args| {
++        let mut invoke = |call: Call<'_>| {
+             authorize()?;
+             loaded.current(&ws.scope.root)?;
++            let (name, args) = match call {
++                Call::Searches(queries) => return searches(&mut ws, clock, queries, |_| {}),
++                Call::Single(name, args) => (name, args),
++            };
+             let (value, _) = builtin(&mut ws, name, args, || {
+                 Ok(json!({"required":null,"baseline":null,"candidate":null}))
+             })?;
+@@ -311,8 +366,10 @@
+     fn extension_dispatch_enforces_remaining_calls_and_never_delegates() {
+         let mut left = 1;
+         let mut dispatched = 0;
+-        let mut invoke = |name: &str, args| {
+-            assert_eq!(name, "checks");
++        let mut invoke = |call: Call<'_>| {
++            let Call::Single("checks", args) = call else {
++                panic!("unexpected call")
++            };
+             assert_eq!(args, json!({}));
+             dispatched += 1;
+             Ok(json!({"required":null}))
+@@ -329,6 +386,90 @@
+     }
+ 
+     #[test]
++    fn invalid_search_groups_cannot_spend_calls_or_reach_the_host() {
++        let mut left = CALLS;
++        for args in [
++            json!({"queries":[]}),
++            json!({"queries":["one"]}),
++            json!({"queries":["a","b","c","d","e"]}),
++            json!({"queries":["first","first"]}),
++            json!({"queries":["first",""]}),
++            json!({"queries":["first","line\nbreak"]}),
++            json!({"queries":["first","π".repeat(81)]}),
++            json!({"queries":["first",false]}),
++            json!({"queries":null}),
++            json!({"queries":["first","second"],"query":"first"}),
++            json!({"queries":["first","second"],"path":""}),
++            json!({"queries":["first","second"],"include_line":true}),
++        ] {
++            assert!(
++                dispatch("search", args, &mut left, &mut |_| panic!(
++                    "unexpected dispatch"
++                ))
++                .is_err()
++            );
++            assert_eq!(left, CALLS);
++        }
++    }
++
++    #[test]
++    fn one_explicit_group_reserves_each_literal_before_dispatch() {
++        let mut left = 6;
++        let mut groups = 0;
++        let mut invoke = |call: Call<'_>| {
++            let Call::Searches(queries) = call else {
++                panic!("expected group")
++            };
++            groups += 1;
++            Ok(json!(queries))
++        };
++        let program = "return await tools.search({queries:input});";
++        let four = json!(["a", "b", "c", "d"]);
++        assert_eq!(
++            run_extension(program, &four, &mut left, &mut invoke).unwrap(),
++            four
++        );
++        assert_eq!(left, 2);
++        let err = run_extension(program, &four, &mut left, &mut invoke).unwrap_err();
++        assert_eq!(err.status, Status::Exhausted);
++        assert_eq!(left, 2);
++        let pair = json!(["e", "f"]);
++        run_extension(program, &pair, &mut left, &mut invoke).unwrap();
++        assert_eq!(left, 0);
++        assert_eq!(groups, 2);
++    }
++
++    #[test]
++    fn grouped_search_keeps_independent_limits_counts_and_evidence() {
++        use crate::runtime::Limits;
++        let root = tempfile::tempdir().unwrap();
++        std::fs::write(root.path().join("view.ts"), "ababa\n".repeat(25)).unwrap();
++        std::fs::write(root.path().join("other.ts"), "missing\n").unwrap();
++        let mut grant = source::Approval::default();
++        grant.add("read", "view.ts").unwrap();
++        let (scope, original) = Scope::seal(root.path(), &grant).unwrap();
++        let mut ws = Workspace::new(Arc::new(scope), original);
++        let clock = Clock::new(Limits::new(30, 1024), Default::default());
++        let queries = vec!["aba".to_owned(), "missing".to_owned(), "ba".to_owned()];
++        let mut evidence = Vec::new();
++        let response =
++            searches(&mut ws, &clock, queries.clone(), |item| evidence.push(item)).unwrap();
++        assert_eq!(evidence.len(), 3);
++        for (i, query) in queries.iter().enumerate() {
++            let mut expected = ws.search("", query, false).unwrap();
++            assert_eq!(evidence[i], Lookup::literal(&ws, "", query, &expected));
++            expected["query"] = json!(query);
++            assert_eq!(response["results"][i], expected);
++        }
++        let found = &response["results"];
++        assert_eq!(found[0]["matches"], 25);
++        assert_eq!(found[0]["hits"].as_array().unwrap().len(), 24);
++        assert_eq!(found[1]["matches"], 0);
++        assert_eq!(found[2]["matches"], 50);
++        assert_eq!(found[2]["hits"].as_array().unwrap().len(), 24);
++    }
++
++    #[test]
+     fn code_examples_parse_and_only_follow_an_unambiguous_search() {
+         let mut loaded = Loaded {
+             plan: Plan::default(),
+--- a/src/addons.rs
++++ b/src/addons.rs
+@@ -16,7 +16,7 @@
+     source,
+     ui::Ui,
+ };
+-pub(crate) use runner::{Code, builtin};
++pub(crate) use runner::{Call, Code, builtin, searches};
+ use serde::{Deserialize, Serialize};
+ use serde_json::{Value, json};
+ use std::{
+--- a/src/agent.rs
++++ b/src/agent.rs
+@@ -2144,8 +2144,21 @@
+         };
+         self.timed(kind, |s, m| {
+             m.bytes_in = input.len() as u64;
+-            let result = selected.invoke(mode, input, &json!({}), |name, args| {
++            let result = selected.invoke(mode, input, &json!({}), |call| {
+                 s.guard()?;
++                let (name, args) = match call {
++                    crate::addons::Call::Searches(queries) => {
++                        return crate::addons::searches(
++                            &mut s.workspace,
++                            s.clock,
++                            queries,
++                            |item| {
++                                s.r.remember(item);
++                            },
++                        );
++                    }
++                    crate::addons::Call::Single(name, args) => (name, args),
++                };
+                 if name == "mcp" {
+                     let call = selected.mcp_call(&args)?;
+                     let request = selected

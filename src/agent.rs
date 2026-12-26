@@ -2144,8 +2144,21 @@ impl Agent<'_> {
         };
         self.timed(kind, |s, m| {
             m.bytes_in = input.len() as u64;
-            let result = selected.invoke(mode, input, &json!({}), |name, args| {
+            let result = selected.invoke(mode, input, &json!({}), |call| {
                 s.guard()?;
+                let (name, args) = match call {
+                    crate::addons::Call::Searches(queries) => {
+                        return crate::addons::searches(
+                            &mut s.workspace,
+                            s.clock,
+                            queries,
+                            |item| {
+                                s.r.remember(item);
+                            },
+                        );
+                    }
+                    crate::addons::Call::Single(name, args) => (name, args),
+                };
                 if name == "mcp" {
                     let call = selected.mcp_call(&args)?;
                     let request = selected

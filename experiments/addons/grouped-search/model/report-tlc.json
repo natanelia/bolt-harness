@@ -1,0 +1,133 @@
+{
+  "config": "d0252c8d4b9db7ee4deaf4136b10327598c1f2a987de0eb4b5c473b058277733",
+  "depth": 10,
+  "distinct": 1050,
+  "engine": "tlc",
+  "generated": 1457,
+  "model": "8499fa8909b3081bbe17af014c2c4c1b87123dd9d4a3bcedc7c8a232178f95bf",
+  "mutations": {
+    "accept_undecoded": {
+      "steps": 3,
+      "violated": "Atomic"
+    },
+    "allow_mixed_fields": {
+      "steps": 3,
+      "violated": "Atomic"
+    },
+    "check_first_only": {
+      "steps": 3,
+      "violated": "Atomic"
+    },
+    "drop_valid_reply": {
+      "steps": 8,
+      "violated": "Complete"
+    },
+    "early_disclosure": {
+      "steps": 6,
+      "violated": "Guarded"
+    },
+    "five_terms": {
+      "steps": 3,
+      "violated": "Atomic"
+    },
+    "free_wrapper": {
+      "steps": 2,
+      "violated": "Budget"
+    },
+    "ignore_duplicate": {
+      "steps": 3,
+      "violated": "Atomic"
+    },
+    "include_unselected": {
+      "steps": 5,
+      "violated": "Results"
+    },
+    "lose_absence": {
+      "steps": 5,
+      "violated": "Evidence"
+    },
+    "one_charge": {
+      "steps": 3,
+      "violated": "Budget"
+    },
+    "publish_changed_pack": {
+      "steps": 8,
+      "violated": "Guarded"
+    },
+    "publish_revoked": {
+      "steps": 8,
+      "violated": "Guarded"
+    },
+    "publish_stale": {
+      "steps": 8,
+      "violated": "Guarded"
+    },
+    "reject_exact_fit": {
+      "steps": 3,
+      "violated": "Atomic"
+    },
+    "shared_cap": {
+      "steps": 6,
+      "violated": "Results"
+    },
+    "singleton": {
+      "steps": 3,
+      "violated": "Atomic"
+    },
+    "skip_authority": {
+      "steps": 4,
+      "violated": "Authorized"
+    },
+    "wrong_order": {
+      "steps": 6,
+      "violated": "Results"
+    },
+    "wrong_revision": {
+      "steps": 5,
+      "violated": "Evidence"
+    }
+  },
+  "version": "1.8.0",
+  "witnesses": {
+    "BadTail": {
+      "steps": 3,
+      "violated": "UnreachableBadTail"
+    },
+    "Denied": {
+      "steps": 4,
+      "violated": "UnreachableDenied"
+    },
+    "Dense": {
+      "steps": 9,
+      "violated": "UnreachableDense"
+    },
+    "ExactPair": {
+      "steps": 8,
+      "violated": "UnreachableExactPair"
+    },
+    "Interrupted": {
+      "steps": 7,
+      "violated": "UnreachableInterrupted"
+    },
+    "NestedFour": {
+      "steps": 10,
+      "violated": "UnreachableNestedFour"
+    },
+    "OneShort": {
+      "steps": 3,
+      "violated": "UnreachableOneShort"
+    },
+    "PackChanged": {
+      "steps": 8,
+      "violated": "UnreachablePackChanged"
+    },
+    "Revoked": {
+      "steps": 9,
+      "violated": "UnreachableRevoked"
+    },
+    "Stale": {
+      "steps": 10,
+      "violated": "UnreachableStale"
+    }
+  }
+}
