@@ -185,6 +185,30 @@ def exercise(binary, home, key, profile):
             cases.append(name)
 
         require(b"No files selected" in read(), "Expected an empty starting selection")
+        # /ask and /fix narrow the local choice. Neither is a grant, and
+        # a key for the other intent must never silently switch mode.
+        for op, text, selected, other, role in (
+                (b"ask", ASK, b"1", b"2", b"read"),
+                (b"fix", CHANGE, b"2", b"1", b"edit copy")):
+            for digit in (other, selected):
+                send(b"/" + op + b" " + text + b"\r")
+                data = read(QUESTION)
+                require(b"Type " + selected + b" and press Enter" in data and CHOICE not in data
+                        and SOURCE.encode() not in data and b"One request" not in data,
+                        "Slash command opened files or offered a different intent")
+                unchanged()
+                type_code(proc, fd, digit)
+                if digit == selected:
+                    preview_text = read(QUESTION)
+                    require(any(line.strip().split() == role.split() + [SOURCE.encode()]
+                                for line in preview_text.splitlines()),
+                            "The preview had the wrong file permissions")
+                    unchanged()
+                    rejected("cancel_slash_" + op.decode(), b"\x03")
+                else:
+                    require(b"cancel" in read().lower(), "An explicit choice was changed")
+                    empty()
+                    cases.append("mismatched_slash_" + op.decode())
         choose(buffered=b"2\r")
         rejected("buffered_choice", b"\x03", True)
         send(b"/edit\r")

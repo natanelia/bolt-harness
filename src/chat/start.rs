@@ -7,8 +7,8 @@ use serde_json::json;
 use std::fmt::Write as _;
 
 impl Session {
-    /// Keep all explicit commands and previously selected scopes on the
-    /// existing path. Never expand a narrow grant to a whole project.
+    /// A fresh goal can preview the project. Never expand an existing
+    /// selection, check, continuation, or explicit scope to the entire tree.
     pub(super) fn offer_preview(&self, line: &str) -> bool {
         let setup = &self.setup;
         let selection = &setup.scope;
@@ -28,7 +28,13 @@ impl Session {
             && setup.focus_queries.is_empty()
     }
 
-    pub(super) fn start(&mut self, goal: String, mut clock: Clock, ui: &mut Ui) -> Result<Status> {
+    pub(super) fn start(
+        &mut self,
+        goal: String,
+        mode: confirm::Mode,
+        mut clock: Clock,
+        ui: &mut Ui,
+    ) -> Result<Status> {
         if goal.len() > 4096 || goal.trim().is_empty() || !self.offer_preview(&goal) {
             return Err(Problem::blocked("Start with one request up to 4096 bytes."));
         }
@@ -56,12 +62,19 @@ impl Session {
             )?;
         }
         let description = format!(
-            "  Local preview · {}\n  Read up to 64 supported source files (384 KiB) here, including untracked code.\n  No model or tests yet. Review the exact files before anything is sent.\n\n  1  Ask a question · read only\n  2  Make a change  · private copy only",
+            "  Local preview · {}\n  Read up to 64 supported source files (384 KiB) here, including untracked code.\n  No model or tests yet. Review the exact files before anything is sent.\n\n{}",
             printable(root),
+            mode.options(),
         );
         ui.event("preview", json!({}), &description)?;
         ui.confirm_notice(&clock)?;
-        let edit = confirm::choose(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
+        let edit = confirm::choose(
+            ui,
+            &clock,
+            self.plain,
+            &mut self.unfinished_confirmation,
+            mode,
+        )?;
         if edit {
             clock
                 .limits

@@ -2,6 +2,12 @@
 
 Open Bolt in a project folder. At a fresh prompt, describe what you want. Bolt can find the code, edit a private copy and run an approved test. You review the result. Your working files stay where you left them.
 
+## In the terminal
+
+Type `/` for commands. Use ↑ and ↓ to choose, Tab to fill in the command, and Esc to close the list. Enter on a partial name fills it in. Press Enter on a complete command to run it. Type `?` in an empty prompt for keyboard shortcuts. Use Ctrl+J for another line, Ctrl+U to clear the draft and ↑ in an empty prompt to recall a request. Ctrl or Alt plus an arrow moves by word in terminals that send these key sequences.
+
+Use `/help` for the essentials or `/help all` for the full reference. `/show` lists the project, model, permissions and limits. The model shown at startup is the requested route. Bolt checks sign-in when you need it.
+
 ## Connect ChatGPT
 
 In a ChatGPT session, type `/login status` to check the saved sign-in locally. If you’re signed out, type `/login`, check the profile name and type the confirmation code shown by Bolt. Finish sign-in in your desktop browser. Enter your ChatGPT password only there. Bolt may ask for a separate local passphrase.
@@ -23,6 +29,8 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). When you see 
 Bolt should find the calculation in `shop/pricing.py`. After the fix, the customer still owes **$5.50** for shipping. For a checked repair, look for `tests/test_checkout.py` in the preview.
 
 Project tests require the [Linux x86-64 test guest](RUNNER.md#install-the-separate-guest). If a required test can’t run, Bolt stops. If the preview says **unverified proposal only**, you can inspect an edit without a passing test result.
+
+If you already know which kind of help you want, start with `/ask` or `/fix` followed by your request. With no files selected, the first confirmation offers only the mode you requested. Both commands still require a separate review before the one-time request can start.
 
 ## Review the result
 

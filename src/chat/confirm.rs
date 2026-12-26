@@ -4,6 +4,32 @@ use super::*;
 use crate::store;
 use serde_json::json;
 
+/// A slash command constrains the local choice. It is not permission to
+/// open files. The second review binds every approved byte and operation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mode {
+    Choose,
+    Ask,
+    Fix,
+}
+
+impl Mode {
+    pub(super) fn options(self) -> &'static str {
+        match self {
+            Self::Choose => {
+                "  1  Ask a question · read only\n  2  Make a change  · private copy only"
+            }
+            Self::Ask => "  1  Ask a question · read only",
+            Self::Fix => "  2  Make a change  · private copy only",
+        }
+    }
+}
+
+enum Gate {
+    Preview(Mode),
+    Request(&'static str),
+}
+
 pub(super) fn prompt(
     ui: &mut Ui,
     clock: &Clock,
@@ -11,13 +37,19 @@ pub(super) fn prompt(
     pending: &mut bool,
     purpose: &'static str,
 ) -> Result<u64> {
-    collect(ui, clock, plain, pending, Some(purpose)).map(|(_, ms)| ms)
+    collect(ui, clock, plain, pending, Gate::Request(purpose)).map(|(_, ms)| ms)
 }
 
 /// Choose the kind of local preview. This alone permits no provider call,
 /// project execution, stored task or edit.
-pub(super) fn choose(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool) -> Result<bool> {
-    collect(ui, clock, plain, pending, None).map(|(edit, _)| edit)
+pub(super) fn choose(
+    ui: &mut Ui,
+    clock: &Clock,
+    plain: bool,
+    pending: &mut bool,
+    mode: Mode,
+) -> Result<bool> {
+    collect(ui, clock, plain, pending, Gate::Preview(mode)).map(|(edit, _)| edit)
 }
 
 fn collect(
@@ -25,10 +57,12 @@ fn collect(
     clock: &Clock,
     plain: bool,
     pending: &mut bool,
-    purpose: Option<&'static str>,
+    gate: Gate,
 ) -> Result<(bool, u64)> {
-    let preview = purpose.is_none();
-    let purpose = purpose.unwrap_or("Local preview");
+    let purpose = match gate {
+        Gate::Preview(_) => "Local preview",
+        Gate::Request(purpose) => purpose,
+    };
     let cancelled = || {
         Problem::new(
             Status::Cancelled,
@@ -41,11 +75,19 @@ fn collect(
         terminal::Mode::enter().map_err(|e| Problem::io("Cannot start a fresh confirmation", e))?;
     // Mode entry flushes pending input. Issue a new challenge only after
     // the entire review has been delivered and the normal editor is gone.
-    let id = store::id()?;
-    let challenge = if preview { "1" } else { &id[..8] };
+    let id;
+    let challenge = match gate {
+        Gate::Preview(Mode::Fix) => "2",
+        Gate::Preview(_) => "1",
+        Gate::Request(_) => {
+            id = store::id()?;
+            &id[..8]
+        }
+    };
+    let choice = matches!(gate, Gate::Preview(Mode::Choose));
     let prefix = if plain { "" } else { "\x1b[?2004h" };
     let answer = (|| {
-        let instruction = if preview {
+        let instruction = if choice {
             "Choose 1 or 2 and press Enter.".to_owned()
         } else {
             format!("Type {challenge} and press Enter.")
@@ -60,7 +102,7 @@ fn collect(
         let mut line = Confirmation::new(challenge);
         // Only the first, local choice has a second valid answer. Both
         // alternatives consume the same raw keystrokes and paste delimiters.
-        let mut second = preview.then(|| Confirmation::new("2"));
+        let mut second = choice.then(|| Confirmation::new("2"));
         loop {
             clock.guard()?;
             if !terminal::ready(50).map_err(|_| cancelled())? {
@@ -78,7 +120,10 @@ fn collect(
                 *pending = false;
                 return if confirmed || edit {
                     clock.guard()?;
-                    Ok((edit, clock.elapsed().saturating_sub(delivered) / 1_000))
+                    Ok((
+                        edit || matches!(gate, Gate::Preview(Mode::Fix)),
+                        clock.elapsed().saturating_sub(delivered) / 1_000,
+                    ))
                 } else {
                     Err(cancelled())
                 };

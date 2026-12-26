@@ -114,6 +114,7 @@ impl Session {
         }
         // Explicit access, execution and spending choices stay visible.
         if !fresh
+            || self.limits.policy_id.is_some()
             || setup.allow_metered
             || setup.local_profile.is_some()
             || setup.bedrock_budget.is_some()

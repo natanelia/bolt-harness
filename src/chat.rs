@@ -91,7 +91,7 @@ struct Session {
 }
 enum Action {
     Done,
-    Start(String),
+    Start(String, confirm::Mode),
     Command(Box<Command>),
     Lookup(Lookup),
     Login(login::Request),
@@ -861,7 +861,7 @@ impl Session {
         }
         let clock = Clock::new(limits, cancel.clone());
         let result = match action {
-            Action::Start(goal) => self.start(goal, clock, ui),
+            Action::Start(goal, mode) => self.start(goal, mode, clock, ui),
             Action::Login(request) => self.login(request, ui, &clock),
             Action::Lookup(request) => {
                 self.cursor = None;
@@ -1044,10 +1044,17 @@ pub fn run(
             _ => {}
         }
         let goal = matches!(op, "ask" | "fix");
-        let parsed = if goal && session.offer_preview(&line) {
+        let parsed = if goal && !arg.is_empty() && session.offer_preview(arg) {
             session.cursor = None;
             session.last_scan = None;
-            Ok(Action::Start(arg.to_owned()))
+            let mode = if !line.trim_start().starts_with('/') {
+                confirm::Mode::Choose
+            } else if op == "fix" {
+                confirm::Mode::Fix
+            } else {
+                confirm::Mode::Ask
+            };
+            Ok(Action::Start(arg.to_owned(), mode))
         } else {
             session.parse(op, arg)
         };
