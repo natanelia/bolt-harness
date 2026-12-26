@@ -1,0 +1,37 @@
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -461,9 +461,15 @@
+             return Ok(());
+         }
+         let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
+         if self.buffer.is_empty() {
+-            self.buffer = vec![0; PAGE].into_boxed_slice();
++            let buffer_len = PAGE
++                + if single && meta.len() >= LARGE_FILE {
++                    LOOKAHEAD + 6
++                } else {
++                    0
++                };
++            self.buffer = vec![0; buffer_len].into_boxed_slice();
+         }
+         self.mark(b'f', path, &meta);
+         self.bytes += meta.len();
+         if self.bytes > MAX_TOTAL {
+@@ -497,9 +503,16 @@
+                 window.collect(0, 1, 1, "", true)?;
+             }
+             while offset < len {
+                 self.clock.guard()?;
+-                let filled = PAGE.min(len - offset);
++                // Keep fresh single-file body updates aligned across the UTF-8
++                // and search overlap. Confirmation reads retain no suffix.
++                let extent = if retained != 0 && body.is_some() {
++                    (retained + PAGE).min(self.buffer.len())
++                } else {
++                    PAGE
++                };
++                let filled = extent.min(len - offset);
+                 let buf = &mut self.buffer[..filled];
+                 file.read_exact(&mut buf[retained..])
+                     .map_err(|e| Problem::io("Cannot read source page", e))?;
+                 let fresh = &buf[retained..];

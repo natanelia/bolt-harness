@@ -15,6 +15,8 @@ Time in milliseconds, nearest-rank p50 / p95. One warm-up and 102 measured tripl
 
 **At 32 MiB the paired median reduction was 3.684 ms on CPU 2 and 3.389 ms on CPU 3** for aligned input. Allocating and copying the buffer cost part of the difference. The second identification pass already uses whole pages. No file I/O, disclosure screening, source lookup, terminal delivery or provider request is included. A different read size can change syscall counts and the bytes visible at a Unicode boundary. These results alone cannot determine what to ship.
 
+[The full-command follow-up](alignment/README.md) tests this effect in 1,200 paired source reads with the checker and disclosure rules intact.
+
 ## Reproduce
 
 The [pilot](../../../experiments/search/live-identity/src/bin/feed-pilot.rs) is a separate Rust program with the locked dependency. We used Rust 1.100.1, a native Linux x86-64 release build, an Intel Xeon Platinum 8573C shared host with four CPUs of quota and 16 GiB of cgroup memory. Two terminal retention experiments were running. Use any two available logical CPUs and run them sequentially.
