@@ -112,13 +112,21 @@ class ReadBenchmark(unittest.TestCase):
                           dict(live_upgrade=dict(control=pins["control"])),
                           dict(live_upgrade=dict(pins, bolt=pins["control"])),
                           dict(live_upgrade=dict(pins, control="?"*64)),
-                          dict(live_upgrade=dict(pins, bolt="1"*64)), dict(cycles=0),
+                          dict(live_upgrade=dict(pins, bolt="1"*64)), dict(cycles=0), dict(cycles=1),
                           dict(output="a"*64), dict(kib=1023)]:
                 with self.subTest(patch=patch), self.assertRaises(ValueError):
                     check(dict(head, **patch), rows)
+            for samples in (rows[:-1], [*rows, rows[0]], [{}, *rows[1:]]):
+                with self.assertRaises(ValueError):
+                    check(head, samples)
+            for broken in (b"", b"{", b" "*65536+b"{}\n"):
+                path.write_bytes(broken)
+                with self.assertRaises(ValueError):
+                    bench.audit(path, verbose=False)
             for index, row in enumerate(rows):
                 other = next(p for p in pins.values() if p != row["revision"])
-                for defect in [dict(revision=other), dict(revision="e"*64), dict(maxrss_kib=0)]:
+                for defect in [dict(revision=other), dict(revision="e"*64), dict(maxrss_kib=0),
+                               dict(recheck_us=False), dict(ns=True)]:
                     changed = rows.copy()
                     changed[index] = dict(row, **defect)
                     with self.subTest(index=index, defect=defect), self.assertRaises(ValueError):

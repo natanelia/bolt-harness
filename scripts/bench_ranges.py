@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import platform
 import random
+import re
 import shutil
 import signal
 import subprocess
@@ -221,10 +222,20 @@ def measure(args, root, out):
 
 
 def audit(path, verbose=True):
-    with path.open() as data:
-        h = json.loads(next(data))
+    def take(data):
+        raw = data.readline(65536)
+        require(raw.endswith(b"\n"), "Missing, oversized or torn range measurement")
+        row = json.loads(raw)
+        require(isinstance(row, dict), "Range measurement must be an object")
+        return row
+
+    def identity(value):
+        return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{64}", value))
+
+    with path.open("rb") as data:
+        h = take(data)
         arms = h["arms"]
-        require(isinstance(h["kib"],int) and 2 <= h["kib"] <= 32768, "File outside the supported range")
+        require(type(h["kib"]) is int and 2 <= h["kib"] <= 32768, "File outside the supported range")
         ranges = selections(h["kib"])
         expected = reference(ranges).encode()
         original = hashlib.sha256()
@@ -233,8 +244,8 @@ def audit(path, verbose=True):
         command = ["-n", *[s for a,b in ranges for s in ["-e", f"{a},{b}p"]], "--", FILE]
         if "control" in arms:
             require(arms == ["bolt", "control"] and set(arms) == set(h["binaries"]) and h["command"] is None
-                    and h["driver"]["wait4"] is True and len(h["driver"]["source"]) == 64
-                    and len(h["driver"]["executable"]) == 64, "Missing process measurement identity")
+                    and h["driver"]["wait4"] is True and identity(h["driver"]["source"])
+                    and identity(h["driver"]["executable"]), "Missing process measurement identity")
         else:
             require(h["command"][1:] == command and Path(h["command"][0]).name == "sed"
                     and arms == ["bolt","sed"] + (["codex"] if "codex" in h["binaries"] else [])
@@ -242,17 +253,17 @@ def audit(path, verbose=True):
                     and not h.get("driver"), "Different comparison command")
         require(h["source"] == original.hexdigest()
                 and ("codex" in arms) == (h["codex_ready_ns"] is not None)
-                and all(len(d["sha256"]) == 64 for d in h["binaries"].values()),
+                and all(identity(d.get("sha256")) for d in h["binaries"].values()),
                 "Nonmatching source or tool command")
         live = h.get("live_upgrade")
-        if live is not None:
+        if "live_upgrade" in h:
             require(arms == ["bolt", "control"] and h["kib"] >= 1024 and h["schema"] == "bolt.ranges/2"
-                    and set(live) == set(arms) and len(set(live.values())) == 2
-                    and all(len(v) == 64 and not set(v) - set("0123456789abcdef") for v in live.values()),
+                    and isinstance(live, dict) and set(live) == set(arms)
+                    and all(map(identity, live.values())) and len(set(live.values())) == 2,
                     "Invalid live version bridge")
         else:
             require(h["schema"] == "bolt.ranges/1", "Unknown range measurement")
-        require(h["seed"]==SEED and 1 <= h["cycles"] <= 500
+        require(h["seed"]==SEED and type(h["cycles"]) is int and 1 <= h["cycles"] <= 500
                 and [tuple(row) for row in h["lines"]] == ranges and h["path"] == FILE
                 and h["output_bytes"] == len(expected) and h["output"] == hashlib.sha256(expected).hexdigest(),
                 "Unexpected measurement parameters")
@@ -261,24 +272,24 @@ def audit(path, verbose=True):
         revision = None
         for i in range(h["cycles"]+1):
             for arm in randomizer.sample(arms,len(arms)):
-                r = json.loads(next(data))
-                require((r["trial"],r["arm"]) == (i,arm) and isinstance(r["ns"],int) and r["ns"]>0
-                        and r["calls"] == (COUNT if arm=="serial" else 1), "Missing or reordered observation")
+                r = take(data)
+                require(type(r.get("trial")) is int and (r["trial"], r.get("arm")) == (i, arm)
+                        and type(r.get("ns")) is int and r["ns"] > 0
+                        and type(r.get("calls")) is int and r["calls"] == (COUNT if arm=="serial" else 1), "Missing or reordered observation")
                 if "control" in arms:
-                    require(all(type(r[k]) is int and r[k] > 0 for k in ("maxrss_kib", "cpu_us"))
-                            and all(type(r[k]) is int and r[k] >= 0 for k in
+                    require(all(type(r.get(k)) is int and r[k] > 0 for k in ("maxrss_kib", "cpu_us"))
+                            and all(type(r.get(k)) is int and r[k] >= 0 for k in
                                     ("minor_faults", "voluntary_switches", "forced_switches")),
                             "Missing process counters")
                 if arm in ("serial","bolt","control"):
-                    revision = revision or r["revision"]
-                    require(r["revision"] == (live[arm] if live else revision)
-                            and len(revision) == 64 and r["observed_us"] >= 0
-                            and r["recheck_us"] >= 0, "Stale or missing revision evidence")
+                    revision = revision or r.get("revision")
+                    require(identity(r.get("revision")) and r["revision"] == (live[arm] if live else revision)
+                            and all(type(r.get(k)) is int and r[k] >= 0 for k in ("observed_us", "recheck_us")), "Stale or missing revision evidence")
                 if i:
                     samples[arm].append(r["ns"])
         stats = {k:distribution(v) for k,v in samples.items()}
-        last = json.loads(next(data))
-        require(last["summary"] == stats and "final" in last and not data.read(), "Incomplete or incorrect summary")
+        last = take(data)
+        require(last.get("summary") == stats and "final" in last and not data.read(1), "Incomplete or incorrect summary")
     if verbose:
         for arm,v in stats.items():
             print(f"{arm:8}  p50 {v['p50']/1e6:8.3f} ms  p95 {v['p95']/1e6:8.3f} ms  {v['n']} trials")
