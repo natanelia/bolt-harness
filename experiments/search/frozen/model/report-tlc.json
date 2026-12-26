@@ -1,0 +1,109 @@
+{
+  "config": "1cebd4eb4cd50d56717c98d2534bdb9c9703db419986a146197fd5acbe3d5e5a",
+  "depth": 7,
+  "distinct": 241,
+  "engine": "tlc",
+  "generated": 459,
+  "model": "f0d28e12a924f29c1c6db60e31f62ef9b53cae47a67b7710fd9b491e04f236bb",
+  "mutations": {
+    "bad_bytes": {
+      "steps": 7,
+      "violated": "CurrentRight"
+    },
+    "changed_omissions": {
+      "steps": 3,
+      "violated": "TwoWalks"
+    },
+    "changed_policy": {
+      "steps": 5,
+      "violated": "NewRequest"
+    },
+    "ignored_cancel": {
+      "steps": 7,
+      "violated": "CurrentRight"
+    },
+    "implicit": {
+      "steps": 3,
+      "violated": "TwoWalks"
+    },
+    "incomplete": {
+      "steps": 3,
+      "violated": "TwoWalks"
+    },
+    "initial_revocation": {
+      "steps": 4,
+      "violated": "InitialRight"
+    },
+    "late_revocation": {
+      "steps": 7,
+      "violated": "CurrentRight"
+    },
+    "mislabeled": {
+      "steps": 7,
+      "violated": "Historical"
+    },
+    "no_fresh_walk": {
+      "steps": 7,
+      "violated": "Currency"
+    },
+    "reopened_after_restart": {
+      "steps": 7,
+      "violated": "Disposed"
+    },
+    "short_capture": {
+      "steps": 3,
+      "violated": "TwoWalks"
+    },
+    "stale_caller": {
+      "steps": 7,
+      "violated": "Currency"
+    },
+    "unscreened": {
+      "steps": 3,
+      "violated": "TwoWalks"
+    },
+    "unseen_caller": {
+      "steps": 3,
+      "violated": "TwoWalks"
+    },
+    "use_as_pin": {
+      "steps": 5,
+      "violated": "NoGrant"
+    },
+    "write_before_display": {
+      "steps": 7,
+      "violated": "Currency"
+    },
+    "wrong_revision": {
+      "steps": 5,
+      "violated": "NewRequest"
+    },
+    "wrong_scope": {
+      "steps": 5,
+      "violated": "NewRequest"
+    }
+  },
+  "version": "1.8.0",
+  "witnesses": {
+    "Cancelled": {
+      "steps": 7,
+      "violated": "UnreachableCancelled"
+    },
+    "FreshCheck": {
+      "steps": 7,
+      "violated": "UnreachableFreshCheck"
+    },
+    "HistoricalChange": {
+      "steps": 7,
+      "violated": "UnreachableHistoricalChange"
+    },
+    "NewCallerBlocks": {
+      "steps": 6,
+      "violated": "UnreachableNewCallerBlocks"
+    },
+    "Restarted": {
+      "steps": 5,
+      "violated": "UnreachableRestarted"
+    }
+  }
+}
