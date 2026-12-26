@@ -180,6 +180,8 @@ Both arms met the 50 ms p95 target under these conditions. Older samples on this
 
 ## Journal replay memory
 
+The [paired recovery trials](../evidence/development/replay/README.md) cover two changes to the Rust reader. One validator handles history, recovery, retention and delivery. It decodes the prepared receipt directly into its typed fields. The record must be an object with a single event tag. Historical replay never authorizes new work.
+
 Review, recovery, revision selection, journal delivery, retention and Bedrock budget recovery share a bounded frame reader. A read pins and locks its file. A writer validates through its existing locked handle. Both paths check the directory entry, file identity, size, metadata and final EOF again. Retention computes the same full removal digest while replaying and checks every byte again under the maintenance lease before removing the task.
 
 The reader starts with at most 16 KiB and grows to fit the largest encoded frame, capped at 768 KiB plus 48 bytes. A 4 MiB journal can pass through the same allocation. This bound covers the input window only. Decoded receipts, the reducer, display, temporary JSON allocations, executable pages and other runtime state have separate costs. A torn last frame cannot establish delivery. An unexpected short read before the recorded EOF is an integrity failure.

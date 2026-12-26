@@ -37,3 +37,23 @@ d=evidence/development/replay
 python3 -EsB scripts/check_replay_bench.py "$d/7a89d47.jsonl" "$d/0f7f646.jsonl" \
   "$d/share-journal.json" "$d/share-history.json" "$d/share-patch.jsonl"
 ```
+
+## Decode receipts once
+
+The second change decodes a prepared receipt from its JSON object directly. Internally tagged deserialization used to build a second tree of field values before assembling the typed receipt. The event prefix is a routing hint. The reader checks the full object and tag, including duplicate fields and trailing bytes. Valid older objects with whitespace, reordered fields and escaped tags still work. A positional array now fails. The latter case had been accepted by the generic decoder even when the journal format called for an object. The [recovery regression](../../../tests/checks/recovery.rs) rebuilds sequence numbers, checksums and predecessor digests to test the record itself.
+
+The [new capture](e3dbd66.jsonl) at `e3dbd66` is 6,969,416 bytes, down 75,424 bytes from `0f7f646`. The controller IR totaled 131,336,441 bytes. New trials used the shared validator as their control. Compare each row within its pair. The small read and repair had slower p95s. The eight-edit result improved on this host. The data are insufficient for a general latency claim.
+
+| Operation | Shared validator, ms | Direct decoder, ms | Median peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| [Saved answer](direct-journal.json) | 3.48 / 6.03 | 3.38 / 7.06 | 5,812 → 5,736 |
+| [Eight private edits](direct-journal.json) | 25.40 / 38.44 | 24.04 / 36.57 | 6,592 → 6,548 |
+| [Ten newest of 10,000](direct-history.json) | 17.92 / 28.37 | 17.90 / 26.57 | Unmeasured |
+| [Repair and export, small](direct-patch.jsonl) | 16.87 / 24.78 | 16.07 / 30.17 | 5,812 → 5,736 |
+| [Repair and export, 112,911 bytes](direct-patch.jsonl) | 26.81 / 39.88 | 26.57 / 40.05 | 6,196 → 6,120 |
+
+```sh
+d=evidence/development/replay
+python3 -EsB scripts/check_replay_bench.py "$d/0f7f646.jsonl" "$d/e3dbd66.jsonl" \
+  "$d/direct-journal.json" "$d/direct-history.json" "$d/direct-patch.jsonl"
+```
