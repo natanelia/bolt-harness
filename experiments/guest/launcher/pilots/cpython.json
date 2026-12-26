@@ -1,0 +1,309 @@
+{
+  "arm_stats": {
+    "per_check": {
+      "fix_attach_us": {
+        "p50": 10141288.0,
+        "p95": 10355730
+      },
+      "fix_cleanup_us": {
+        "p50": 398186.0,
+        "p95": 402042
+      },
+      "fix_controller_pss_kib": {
+        "p50": 1946.0,
+        "p95": 1950
+      },
+      "fix_create_us": {
+        "p50": 3727559.0,
+        "p95": 4265234
+      },
+      "fix_eligible_us": {
+        "p50": 14549779.5,
+        "p95": 14914923
+      },
+      "fix_engine_check_us": {
+        "p50": 149221.0,
+        "p95": 182029
+      },
+      "fix_first_check_us": {
+        "p50": 4427721.5,
+        "p95": 4489685
+      },
+      "fix_guest_other_us": {
+        "p50": 109597.0,
+        "p95": 113613
+      },
+      "fix_guest_starts": {
+        "p50": 3.0,
+        "p95": 3
+      },
+      "fix_guest_us": {
+        "p50": 14526207.5,
+        "p95": 14890285
+      },
+      "fix_initial_create_us": {
+        "p50": 1196762.0,
+        "p95": 1380591
+      },
+      "fix_last_check_us": {
+        "p50": 5111266.0,
+        "p95": 5143448
+      },
+      "fix_non_guest_us": {
+        "p50": 29887.5,
+        "p95": 31029
+      },
+      "fix_outside_receipt_us": {
+        "p50": 9544.0,
+        "p95": 11231
+      },
+      "fix_pack_us": {
+        "p50": 356.5,
+        "p95": 521
+      },
+      "fix_qemu_cpu_us": {
+        "p50": 8775073.0,
+        "p95": 9159265
+      },
+      "fix_qemu_peak_rss_kib": {
+        "p50": 176392.0,
+        "p95": 176548
+      },
+      "fix_qemu_wall_us": {
+        "p50": 8506031.5,
+        "p95": 8860648
+      },
+      "fix_receipt_us": {
+        "p50": 14556095.0,
+        "p95": 14921314
+      },
+      "fix_rejected_us": {
+        "p50": 4891224.0,
+        "p95": 5223538
+      },
+      "fix_repeated_create_us": {
+        "p50": 2530797.0,
+        "p95": 3252301
+      },
+      "fix_reproduce_through_grade_us": {
+        "p50": 4532924.0,
+        "p95": 4595511
+      },
+      "fix_restart_check_us": {
+        "p50": 0.0,
+        "p95": 0
+      },
+      "fix_wall_us": {
+        "p50": 14565639.0,
+        "p95": 14932545
+      },
+      "fix_worker_peak_rss_kib": {
+        "p50": 9794.0,
+        "p95": 9796
+      },
+      "primary_us": {
+        "p50": 14565639.0,
+        "p95": 14932545
+      }
+    },
+    "per_task": {
+      "fix_attach_us": {
+        "p50": 11011614.0,
+        "p95": 12062963
+      },
+      "fix_cleanup_us": {
+        "p50": 613279.0,
+        "p95": 630274
+      },
+      "fix_controller_pss_kib": {
+        "p50": 1952.0,
+        "p95": 1954
+      },
+      "fix_create_us": {
+        "p50": 1609248.5,
+        "p95": 2134447
+      },
+      "fix_eligible_us": {
+        "p50": 13587048.5,
+        "p95": 15187396
+      },
+      "fix_engine_check_us": {
+        "p50": 119833.5,
+        "p95": 138804
+      },
+      "fix_first_check_us": {
+        "p50": 5853792.0,
+        "p95": 6781474
+      },
+      "fix_guest_other_us": {
+        "p50": 81230.0,
+        "p95": 82571
+      },
+      "fix_guest_starts": {
+        "p50": 3.0,
+        "p95": 3
+      },
+      "fix_guest_us": {
+        "p50": 13567765.5,
+        "p95": 15166274
+      },
+      "fix_initial_create_us": {
+        "p50": 1609248.5,
+        "p95": 2134447
+      },
+      "fix_last_check_us": {
+        "p50": 3499460.0,
+        "p95": 3499865
+      },
+      "fix_non_guest_us": {
+        "p50": 25825.5,
+        "p95": 27352
+      },
+      "fix_outside_receipt_us": {
+        "p50": 8748.0,
+        "p95": 11986
+      },
+      "fix_pack_us": {
+        "p50": 203.0,
+        "p95": 207
+      },
+      "fix_qemu_cpu_us": {
+        "p50": 9830878.0,
+        "p95": 10647278
+      },
+      "fix_qemu_peak_rss_kib": {
+        "p50": 176432.0,
+        "p95": 176644
+      },
+      "fix_qemu_wall_us": {
+        "p50": 9553433.0,
+        "p95": 10382024
+      },
+      "fix_receipt_us": {
+        "p50": 13593591.0,
+        "p95": 15193626
+      },
+      "fix_rejected_us": {
+        "p50": 3718009.0,
+        "p95": 4396422
+      },
+      "fix_repeated_create_us": {
+        "p50": 0.0,
+        "p95": 0
+      },
+      "fix_reproduce_through_grade_us": {
+        "p50": 5924143.5,
+        "p95": 6853473
+      },
+      "fix_restart_check_us": {
+        "p50": 132357.5,
+        "p95": 150998
+      },
+      "fix_wall_us": {
+        "p50": 13602339.0,
+        "p95": 15199136
+      },
+      "fix_worker_peak_rss_kib": {
+        "p50": 9860.0,
+        "p95": 9860
+      },
+      "primary_us": {
+        "p50": 13602339.0,
+        "p95": 15199136
+      }
+    }
+  },
+  "binary": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+  "case": "cpython",
+  "comparable": true,
+  "counts": {
+    "per_check": {
+      "failed": 0,
+      "invalid": 0,
+      "missing": 0,
+      "verified": 2
+    },
+    "per_task": {
+      "failed": 0,
+      "invalid": 0,
+      "missing": 0,
+      "verified": 2
+    }
+  },
+  "human_review_ms": null,
+  "largest_median_bucket": {
+    "per_check": "fix_attach_us",
+    "per_task": "fix_attach_us"
+  },
+  "paired": {
+    "fix_eligible_us": {
+      "p50": 0.9316583367102641,
+      "p95": 1.018268481841978,
+      "task_over_check": [
+        0.8450481915785502,
+        1.018268481841978
+      ]
+    },
+    "fix_wall_us": {
+      "p50": 0.9316945829213599,
+      "p95": 1.0178530183568841,
+      "task_over_check": [
+        0.8455361474858355,
+        1.0178530183568841
+      ]
+    },
+    "primary_us": {
+      "p50": 0.9316945829213599,
+      "p95": 1.0178530183568841,
+      "task_over_check": [
+        0.8455361474858355,
+        1.0178530183568841
+      ]
+    }
+  },
+  "per_check_minus_per_task": {
+    "fix_attach_us": {
+      "p50": -870326.0,
+      "p95": 395465
+    },
+    "fix_cleanup_us": {
+      "p50": -215093.0,
+      "p95": -194242
+    },
+    "fix_create_us": {
+      "p50": 2118310.5,
+      "p95": 2130787
+    },
+    "fix_engine_check_us": {
+      "p50": 29387.5,
+      "p95": 43225
+    },
+    "fix_guest_other_us": {
+      "p50": 28367.0,
+      "p95": 31042
+    },
+    "fix_non_guest_us": {
+      "p50": 4062.0,
+      "p95": 4447
+    },
+    "fix_outside_receipt_us": {
+      "p50": 796.0,
+      "p95": 5721
+    },
+    "fix_pack_us": {
+      "p50": 153.5,
+      "p95": 314
+    },
+    "fix_restart_check_us": {
+      "p50": -132357.5,
+      "p95": -113717
+    },
+    "primary_us": {
+      "p50": 963300.0,
+      "p95": 2193191
+    }
+  },
+  "rejected": [],
+  "scheduled_pairs": 2,
+  "schema": "bolt.launcher-attribution/1"
+}
