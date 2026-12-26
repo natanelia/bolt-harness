@@ -148,6 +148,7 @@ h1 em { font-style: normal; color: var(--accent); }
 }
 .text-link:hover { color: #d5ff8b; text-decoration: underline; text-underline-offset: 4px; }
 .text-link .icon { width: 1em; height: 1em; }
+.evidence-links { display: flex; align-items: center; flex-wrap: wrap; column-gap: 18px; }
 .provenance a { margin-top: 8px; font-size: 14px; }
 @media (min-width: 821px) and (max-width: 1100px) {
   :root { --gutter: 4.5vw; }
@@ -197,6 +198,7 @@ h1 em { font-style: normal; color: var(--accent); }
   .stats { grid-template-columns: 1fr 1fr; padding-block: 28px; }
   .metric, .metric + .metric { align-items: center; padding-left: 0; flex-direction: column; gap: 10px; text-align: center; }
   .metric p { line-height: 1.4; }
+  .evidence-links { justify-content: center; }
   .provenance { grid-column: 1 / -1; border-left: 0; padding: 24px 0 0; margin-top: 24px; border-top: 1px solid var(--line); text-align: center; }
 }
 @media (max-width: 490px) {

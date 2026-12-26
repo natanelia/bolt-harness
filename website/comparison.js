@@ -1,0 +1,153 @@
+(() => {
+  "use strict";
+  const byId = id => document.getElementById(id);
+  // Each view declares available metrics. Keep unlike measurements separate.
+  // A null series denotes an unavailable result, never a zero-length bar.
+  const measures = {
+    wall_ns: {
+      label: "Wall time", title: "Launch to exit", divisor: 1e6, unit: "ms",
+      note: "Timing includes process startup, argument handling, output and exit. Sandbox setup and terminal rendering are outside the interval."
+    },
+    maxrss_kib: {
+      label: "Peak RSS", title: "Peak resident memory", divisor: 1024, unit: "MiB",
+      note: "Linux reports the child’s peak resident memory at exit. This estimate can include shared pages and does not measure total memory across the process tree."
+    }
+  };
+  const views = timings.commands;
+  const number = new Intl.NumberFormat("en-US", {minimumFractionDigits: 3, maximumFractionDigits: 3});
+  const integer = new Intl.NumberFormat("en-US");
+  let view = views[0];
+  let metric = view.metrics[0];
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function shape(tag, attributes) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    return node;
+  }
+
+  function select(group, key) {
+    for (const button of group.children) {
+      button.setAttribute("aria-pressed", String(button.value === key));
+    }
+  }
+
+  function controls(group, options, selected, onChange) {
+    group.replaceChildren(...options.map(({id, label}) => {
+      const button = element("button", label);
+      button.type = "button";
+      button.value = id;
+      button.setAttribute("aria-controls", "observations");
+      button.addEventListener("click", () => {
+        if (button.getAttribute("aria-pressed") === "true") return;
+        select(group, id);
+        onChange(id);
+      });
+      return button;
+    }));
+    select(group, selected);
+    group.onkeydown = event => {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      const buttons = [...group.children];
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      const next = buttons[(buttons.indexOf(event.target) + step + buttons.length) % buttons.length];
+      next.focus();
+      next.click();
+    };
+  }
+
+  // A common log axis keeps individual runs visible across three orders of
+  // magnitude. Recompute from *all* observations, including the slowest runs.
+  function axis(values) {
+    const low = Math.floor(Math.log10(Math.min(...values)));
+    const high = Math.max(low + 1, Math.ceil(Math.log10(Math.max(...values)) * 2) / 2);
+    const position = n => (100 * (Math.log10(n) - low) / (high - low)).toFixed(4) + "%";
+    const ticks = [];
+    for (let power = low; power <= high; power++) {
+      const value = 10 ** power;
+      const tick = element("span", value.toLocaleString("en-US"));
+      tick.style.left = position(value);
+      ticks.push(tick);
+    }
+    byId("axis-ticks").replaceChildren(...ticks);
+    return position;
+  }
+
+  function plot(values, median, p95, position) {
+    const svg = shape("svg", {"aria-hidden": "true", class: "distribution"});
+    for (const value of values) {
+      const x = position(value);
+      svg.append(shape("line", {x1: x, x2: x, y1: "20%", y2: "80%", class: "observation"}));
+    }
+    const start = position(median);
+    const end = position(p95);
+    svg.append(
+      shape("line", {x1: start, x2: end, y1: "50%", y2: "50%", class: "interval"}),
+      shape("circle", {cx: end, cy: "50%", r: 7, class: "high"}),
+      shape("circle", {cx: start, cy: "50%", r: 4, class: "median"})
+    );
+    return svg;
+  }
+
+  function value(label, n, unit) {
+    const node = element("span", "", "percentile");
+    node.append(element("span", label + " ", "sr-only"), number.format(n), element("span", " " + unit, "sr-only"));
+    return node;
+  }
+
+  function render() {
+    const {title, divisor, unit, note} = measures[metric];
+    const series = view.tools.map(tool => tool.series[metric]?.map(v => v / divisor));
+    const points = series.filter(Boolean).flat();
+    const position = points.length ? axis(points) : null;
+    if (!position) byId("axis-ticks").replaceChildren();
+    byId("quantity").replaceChildren(title, element("span", " " + unit), element("span", " for " + view.label, "sr-only"));
+    byId("observations").replaceChildren(...view.tools.map((tool, i) => {
+      const row = element("li", "", "compare-row");
+      row.dataset.tool = tool.id;
+      const name = element("span", tool.name, "tool");
+      name.append(element("small", tool.version));
+      row.append(name);
+      const values = series[i];
+      if (!values) {
+        row.append(element("span", tool.reason || "Unavailable", "unavailable"));
+        return row;
+      }
+      const sorted = [...values].sort((a,b) => a - b);
+      const p50 = sorted[Math.ceil(values.length * .5) - 1];
+      const p95 = sorted[Math.ceil(values.length * .95) - 1];
+      row.append(plot(values, p50, p95, position), value("Median", p50, unit), value("p95", p95, unit));
+      return row;
+    }));
+    byId("metric-note").textContent = "Each tick shows one of " + view.rounds + " runs. A dot marks the median and a ring marks the 95th percentile. " + note;
+  }
+
+  function changeView(id) {
+    view = views.find(item => item.id === id);
+    if (!view.metrics.includes(metric)) metric = view.metrics[0];
+    controls(byId("metrics"), view.metrics.map(key => ({id: key, label: measures[key].label})), metric, key => {
+      metric = key;
+      render();
+    });
+    byId("versions").replaceChildren(...view.tools.map(tool => {
+      const row = element("li", "");
+      const output = tool.detail || integer.format(tool.bytes) + " bytes · " + tool.stream;
+      row.append(element("span", tool.name), element("span", tool.version), element("span", output));
+      return row;
+    }));
+    byId("output-note").textContent = "Bolt build " + view.revision + ". " +
+      (view.note || "Output length varies by tool. We matched each run against that tool’s warm-up output. Preview binaries may share a version number across builds.");
+    render();
+  }
+
+  controls(byId("commands"), views, view.id, changeView);
+  changeView(view.id);
+  byId("compare").hidden = false;
+})();
