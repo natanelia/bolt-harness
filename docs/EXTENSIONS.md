@@ -10,10 +10,22 @@ Run from the root of an extracted Linux or macOS package. In a source checkout, 
 ./bh extensions --base examples/checkout --extension examples/addons/source.json --json
 ./bh code --base examples/checkout --read shop/pricing.py \
   --extension examples/addons/source.json \
-  --program 'return await tools.extension({name:"source.definition", input:{query:"def invoice_total"}});'
+  --call source.definition --input '{"query":"def invoice_total"}'
 ```
 
-The result includes line 4 of `shop/pricing.py`. Use `--json` to see the content identity, advisory label and three calls. The example uses one extension call, one search and one exact read.
+The result includes line 4 of `shop/pricing.py`. Add `--json` to inspect the returned source identity, tool name, advisory label and two calls, one search and one exact read. A direct invocation needs the `read` and `extensions` rights. The selected function is resolved before reading project contents. Only reviewed programs in the supplied packs can run.
+
+### Compose a program instead
+
+Use `--program` when composing calls yourself. This form also works with alpha.7 and requires `code_mode`. The wrapper calls the extension, so its total is three calls. The `--call` and `--program` choices are mutually exclusive.
+
+```sh
+./bh code --base examples/checkout --read shop/pricing.py \
+  --extension examples/addons/source.json --input '{"query":"def invoice_total"}' \
+  --program 'return await tools.extension({name:"source.definition",input:input});'
+```
+
+Both paths accept at most 8 KiB of JSON input and eight tool calls. Neither calls a model. Supply literal application data only. Shell arguments can appear in history or process lists. Run `python3 -ISB scripts/check_call.py ./bh` in the source tree to exercise managed policy, call bounds and unchanged source on a local fixture.
 
 To compare two locations, try [review.pair](../integrations/addons/review-tools/README.md). It can return a calculation and its test in the same observation. Identical literals share a search. A shared line needs just one read.
 

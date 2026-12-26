@@ -46,7 +46,7 @@ Preview the four choices without contacting a service. Then run just the extensi
   --extension examples/addons/source.json --mcp-server integrations/addons/handbook.json
 "$BH" code --base examples/checkout --read shop/pricing.py \
   --extension examples/addons/source.json \
-  --program 'return await tools.extension({name:"source.definition",input:{query:"def invoice_total"}});'
+  --call source.definition --input '{"query":"def invoice_total"}'
 ```
 
 Open native chat with the three local choices. Try `/addons`, `/view shop/pricing.py`, `/addons clear` and `/exit`. These commands stay local. Submitting a question can send selected instructions, source and tool results to your provider and consume quota.

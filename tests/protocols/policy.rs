@@ -28,6 +28,52 @@ fn run(r: &Repo, rule: &Value, args: &[&str], actions: &[Value]) -> Run {
 }
 
 #[test]
+fn local_named_calls_need_read_and_extensions_but_no_freeform_grant() {
+    let r = Repo::new();
+    let path = r.outside("source.json");
+    fs::write(&path, include_str!("../../examples/addons/source.json")).unwrap();
+    let base = [
+        "code",
+        "--extension",
+        path.to_str().unwrap(),
+        "--read",
+        "src/view.ts",
+    ];
+    let mut named = base.to_vec();
+    named.extend([
+        "--call",
+        "source.definition",
+        "--input",
+        r#"{"query":"Grey"}"#,
+    ]);
+    let mut wrapped = base.to_vec();
+    wrapped.extend([
+        "--program",
+        r#"return await tools.extension({name:"source.definition",input:{query:"Grey"}});"#,
+    ]);
+    let mut rule = rules(&r);
+    for allow in [
+        json!(["extensions", "code_mode"]),
+        json!(["read", "code_mode"]),
+        json!(["read"]),
+    ] {
+        rule["allow"] = allow;
+        for args in [&named, &wrapped] {
+            let denied = run(&r, &rule, args, &[]);
+            denied.expect("blocked", 2);
+            assert!(!denied.text.contains("export const"));
+        }
+    }
+    rule["allow"] = json!(["read", "extensions"]);
+    run(&r, &rule, &named, &[]).expect("answered", 0);
+    run(&r, &rule, &wrapped, &[]).expect("blocked", 2);
+    rule["allow"] = json!(["read", "extensions", "code_mode"]);
+    run(&r, &rule, &wrapped, &[]).expect("answered", 0);
+    assert!(!r.state.exists());
+    assert_eq!(r.source(), SRC);
+}
+
+#[test]
 fn clamps_limits_pins_digest_and_rechecks_for_disclosure() {
     let r = Repo::new();
     let mut rule = rules(&r);

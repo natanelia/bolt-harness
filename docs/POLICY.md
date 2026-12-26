@@ -34,7 +34,7 @@ All fields are required. Unknown fields and rights, relative paths, expired rule
 | `local` | Authenticated local peer |
 | `code_mode` | Compose bounded read-only calls with explicitly enabled Code Mode. |
 | `mcp` | Probe or use one [launcher-selected MCP service](MCP_CLIENT.md). No project or provider permissions are added. |
-| `extensions` | Use named functions from reviewed external Code Mode packs. |
+| `extensions` | Invoke named functions from reviewed external packs. `bh code --call` also requires `read`. Composing a wrapper with `--program` additionally requires `code_mode`. |
 | `skills` | Include explicitly selected external SKILL.md advice in a task. The read and provider rights still apply. |
 | `bedrock` | AWS model route and budget lookups |
 | `codex` | Optional external CLI adapter |

@@ -43,7 +43,7 @@ A [Code Mode](docs/CODE_MODE.md) program can follow a search hit to its exact so
 ```sh
 ./bh code --base examples/checkout --read shop/pricing.py \
   --extension examples/addons/source.json \
-  --program 'return await tools.extension({name:"source.definition", input:{query:"def invoice_total"}});'
+  --call source.definition --input '{"query":"def invoice_total"}'
 ```
 
 Use the optional [review kit](integrations/addons/review-tools/README.md) to compare a calculation with its test in one named tool call. It includes a selectable skill and a short offline check for Linux. The kit works with the alpha.7 binary as a separate download.

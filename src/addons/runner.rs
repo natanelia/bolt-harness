@@ -101,6 +101,29 @@ fn parse(text: &str) -> Result<Value> {
         .map_err(|_| Problem::partial("Supply one complete JSON value as tool input."))
 }
 
+// The CLI, the agent and nested tools all run a pack with this restricted
+// dispatch table. A direct invocation does not need a JavaScript wrapper.
+fn run_extension(
+    program: &str,
+    input: &Value,
+    left: &mut usize,
+    invoke: &mut impl FnMut(&str, Value) -> Result<Value>,
+) -> Result<Value> {
+    code::execute(program, input, |name, args| {
+        if !matches!(name, "read" | "search" | "workspace" | "checks") {
+            return Err(denied());
+        }
+        charge(left)?;
+        invoke(name, args)
+    })
+}
+
+fn observation(kind: &str, left: usize, result: Value) -> Result<Value> {
+    let body = json!({"advisory":true,"tool":kind,"calls":CALLS-left,"value":result});
+    source::safe_text(&body.to_string())?;
+    Ok(body)
+}
+
 impl Loaded {
     pub(crate) fn catalog(&self) -> Value {
         let mut view = json!({
@@ -142,6 +165,11 @@ impl Loaded {
         view
     }
 
+    fn extension_program(&self, name: &str) -> Option<&str> {
+        let (namespace, tool) = name.split_once('.')?;
+        self.extensions.iter().find_map(|p| p.find(namespace, tool))
+    }
+
     fn extension(
         &self,
         args: Value,
@@ -150,19 +178,8 @@ impl Loaded {
     ) -> Result<Value> {
         let Named { name, input } = serde_json::from_value(args)
             .map_err(|_| Problem::partial("Supply an extension tool name and input value."))?;
-        let (namespace, tool) = name.split_once('.').ok_or_else(denied)?;
-        let program = self
-            .extensions
-            .iter()
-            .find_map(|p| p.find(namespace, tool))
-            .ok_or_else(denied)?;
-        code::execute(program, &input, |name, args| {
-            if !matches!(name, "read" | "search" | "workspace" | "checks") {
-                return Err(denied());
-            }
-            charge(left)?;
-            invoke(name, args)
-        })
+        let program = self.extension_program(&name).ok_or_else(denied)?;
+        run_extension(program, &input, left, invoke)
     }
 
     pub(crate) fn invoke(
@@ -191,9 +208,7 @@ impl Loaded {
             }
             _ => return Err(denied()),
         };
-        let body = json!({"advisory":true,"tool":kind,"calls":CALLS-left,"value":result});
-        source::safe_text(&body.to_string())?;
-        Ok(body)
+        observation(kind, left, result)
     }
 }
 
@@ -205,12 +220,20 @@ pub struct Code {
     #[command(flatten)]
     grant: Approval,
     /// A bounded program in the Code Mode JavaScript subset, never run by a shell.
-    #[arg(long, value_name = "TEXT")]
-    program: String,
-    /// JSON input, available as input within the program.
+    #[arg(
+        long,
+        value_name = "TEXT",
+        required_unless_present = "call",
+        conflicts_with = "call"
+    )]
+    program: Option<String>,
+    /// Call one reviewed extension directly, without enabling freeform Code Mode.
+    #[arg(long, value_name = "PACK.TOOL", requires = "extensions")]
+    call: Option<String>,
+    /// JSON input for the selected program or extension.
     #[arg(long, default_value = "{}", value_name = "JSON")]
     input: String,
-    /// Expose a reviewed extension pack to the program. Repeat for up to four.
+    /// Select a reviewed extension pack. Repeat for up to four.
     #[arg(long = "extension", value_name = "FILE")]
     extensions: Vec<PathBuf>,
 }
@@ -218,11 +241,15 @@ pub struct Code {
 impl Code {
     pub fn run(self, clock: &Clock, ui: &mut Ui) -> Result<Status> {
         clock.admit_controller(false)?;
+        let rights: &[Right] = match (&self.program, &self.call) {
+            (Some(_), None) if self.extensions.is_empty() => &[Right::Read, Right::CodeMode],
+            (Some(_), None) => &[Right::Read, Right::CodeMode, Right::Extensions],
+            (None, Some(_)) => &[Right::Read, Right::Extensions],
+            _ => return Err(Problem::blocked("Choose either --call or --program.")),
+        };
         let authorize = || {
             clock.guard()?;
-            clock
-                .limits
-                .permit(Some(&self.base), &[Right::Read, Right::CodeMode])
+            clock.limits.permit(Some(&self.base), rights)
         };
         authorize()?;
         if !self.grant.readonly() {
@@ -230,24 +257,49 @@ impl Code {
                 "Use --read or --context for a read-only program.",
             ));
         }
-        code::validate(&self.program)?;
+        if let Some(program) = &self.program {
+            code::validate(program)?;
+        }
         let input = parse(&self.input)?;
         let opts = Options {
-            code_mode: true,
+            code_mode: self.program.is_some(),
             extensions: self.extensions,
             ..Default::default()
         };
         let loaded = opts.load(&self.base, &clock.limits)?.ok_or_else(denied)?;
+        // Resolve the exact tool before reading project contents. Only programs
+        // from the selected packs can enter the named-call path.
+        let program = match self.call.as_deref() {
+            Some(name) => {
+                let selected = loaded.extension_program(name).ok_or_else(|| {
+                    Problem::blocked(
+                        "Use --call PACK.TOOL with a name from the selected --extension files.",
+                    )
+                })?;
+                source::safe_text(name)?;
+                selected
+            }
+            None => self.program.as_deref().ok_or_else(denied)?,
+        };
         let (scope, original) = Scope::seal(&self.base, &self.grant)?;
         let mut ws = Workspace::new(Arc::new(scope), original);
-        let mut result = loaded.invoke("code", &self.program, &input, |name, args| {
+        let mut invoke = |name: &str, args| {
             authorize()?;
             loaded.current(&ws.scope.root)?;
             let (value, _) = builtin(&mut ws, name, args, || {
                 Ok(json!({"required":null,"baseline":null,"candidate":null}))
             })?;
             Ok(value)
-        })?;
+        };
+        let mut result = if let Some(name) = self.call {
+            let mut left = CALLS;
+            let value = run_extension(program, &input, &mut left, &mut invoke)?;
+            let mut result = observation("extension", left, value)?;
+            result["name"] = json!(name);
+            result
+        } else {
+            loaded.invoke("code", program, &input, invoke)?
+        };
         ws.scope.guard(&ws.original)?;
         loaded.current(&ws.scope.root)?;
         authorize()?;
@@ -262,6 +314,27 @@ impl Code {
 mod tests {
     use super::*;
     use crate::addons::Plan;
+
+    #[test]
+    fn extension_dispatch_enforces_remaining_calls_and_never_delegates() {
+        let mut left = 1;
+        let mut dispatched = 0;
+        let mut invoke = |name: &str, args| {
+            assert_eq!(name, "checks");
+            assert_eq!(args, json!({}));
+            dispatched += 1;
+            Ok(json!({"required":null}))
+        };
+        for target in ["mcp", "extension"] {
+            let program = format!("return await tools.{target}({{}});");
+            assert!(run_extension(&program, &Value::Null, &mut left, &mut invoke).is_err());
+            assert_eq!(left, 1);
+        }
+        let pair = "const a = await tools.checks({}); return await tools.checks({});";
+        assert!(run_extension(pair, &Value::Null, &mut left, &mut invoke).is_err());
+        assert_eq!(left, 0);
+        assert_eq!(dispatched, 1);
+    }
 
     #[test]
     fn code_examples_parse_and_only_follow_an_unambiguous_search() {

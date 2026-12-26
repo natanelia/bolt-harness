@@ -63,6 +63,117 @@ fn local_program_is_model_free_and_honors_source_selection() {
 }
 
 #[test]
+fn local_named_call_matches_the_pack_and_keeps_the_program_right_off() {
+    let r = Repo::new();
+    let path = r.outside("selected pack.json");
+    fs::write(&path, PACK).unwrap();
+    let args = [
+        "--no-history",
+        "code",
+        "--extension",
+        path.to_str().unwrap(),
+        "--read",
+        "src/view.ts",
+        "--input",
+        r#"{"query":"Grey"}"#,
+    ];
+    let mut named = args.to_vec();
+    named.extend(["--call", "source.definition"]);
+    let direct = r.run(&named, &[]);
+    direct.expect("answered", 0);
+    let result = &direct.last()["result"];
+    assert_eq!(result["advisory"], true);
+    assert_eq!(result["tool"], "extension");
+    assert_eq!(result["name"], "source.definition");
+    assert_eq!(result["calls"], 2);
+    assert!(result["addons"].get("code_mode").is_none());
+    assert_eq!(result["value"]["text"], "export const label = \"Grey\";\n");
+    assert_eq!(result["value"]["editable"], false);
+    let mut nested = args.to_vec();
+    nested.extend([
+        "--program",
+        r#"return await tools.extension({name:"source.definition",input:input});"#,
+    ]);
+    let wrapped = r.run(&nested, &[]);
+    wrapped.expect("answered", 0);
+    let old = &wrapped.last()["result"];
+    assert_eq!(old["addons"]["code_mode"], true);
+    assert_eq!(old["calls"], 3);
+    for key in ["value", "revision"] {
+        assert_eq!(result[key], old[key]);
+    }
+    assert_eq!(result["addons"]["extensions"], old["addons"]["extensions"]);
+    assert!(!r.state.exists());
+    assert_eq!(r.source(), SRC);
+}
+
+#[test]
+fn local_calls_require_an_exact_selected_name_and_read_only_input() {
+    let r = Repo::new();
+    let path = r.outside("source.json");
+    fs::write(&path, PACK).unwrap();
+    let file = path.to_str().unwrap();
+    let deny = |args: &[&str]| {
+        let run = r.run(args, &[]);
+        run.expect("blocked", 2);
+        assert!(!run.text.contains("export const"));
+        assert_eq!(run.events.len(), 1);
+    };
+    let base = ["code", "--extension", file, "--read", "src/view.ts"];
+    deny(&base);
+    deny(&[
+        "code",
+        "--read",
+        "src/view.ts",
+        "--call",
+        "source.definition",
+    ]);
+    deny(&[
+        "code",
+        "--file",
+        "src/view.ts",
+        "--extension",
+        file,
+        "--call",
+        "source.definition",
+    ]);
+    for name in [
+        "",
+        "definition",
+        "source.",
+        "source.unknown",
+        "source.definition.extra",
+        "Source.definition",
+        "elsewhere.definition",
+        "source.definition()",
+    ] {
+        let mut args = base.to_vec();
+        args.extend(["--call", name]);
+        deny(&args);
+    }
+    let mut named = base.to_vec();
+    named.extend(["--call", "source.definition"]);
+    let mut both = named.clone();
+    both.extend(["--program", "return true;"]);
+    deny(&both);
+    let mut invalid = named.clone();
+    invalid.extend(["--input", r#"{"query":"X","query":"Grey"}"#]);
+    assert_ne!(r.run(&invalid, &[]).code, 0);
+    let mut pack: Value = serde_json::from_str(PACK).unwrap();
+    for program in [
+        r#"return await tools.read({path:"cases.json"});"#,
+        "return await tools.mcp({});",
+        "return await tools.extension({});",
+    ] {
+        pack["tools"][0]["program"] = json!(program);
+        fs::write(&path, pack.to_string()).unwrap();
+        deny(&named);
+    }
+    assert!(!r.state.exists());
+    assert_eq!(r.source(), SRC);
+}
+
+#[test]
 fn agent_can_compose_search_and_read_in_one_turn_and_cite_or_edit_the_real_span() {
     let r = Repo::new();
     let mut ask = ASK.to_vec();
