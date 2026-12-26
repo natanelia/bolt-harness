@@ -27,16 +27,18 @@ CLI = RELEASE / "cli"
 TARGET = ROOT / "website" / "measurement-data.js"
 CONTROL = "fdf7b23"
 REVISION = study.CODE[:7]
+DOWNLOAD_VERSION = "5.0.0-alpha.9"
+PROMPT_VERSION = "5.0.0-alpha.8"
 PROMPT_REVISION = "0fe0e4b"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
 
 
 def study_scope(version, site):
     """One reviewed download/study pairing, including visible labels on the committed pages."""
-    require((version, study.VERSION) == ("5.0.0-alpha.8", "5.0.0-alpha.7"),
+    require((version, study.VERSION) == (DOWNLOAD_VERSION, "5.0.0-alpha.7"),
             "Review the website download and measured versions before packaging")
     for name in ("index.html", "measurements.html", "checkout.html"):
-        release, revision = (version, PROMPT_REVISION) if name != "checkout.html" else (study.VERSION, REVISION)
+        release, revision = (PROMPT_VERSION, PROMPT_REVISION) if name != "checkout.html" else (study.VERSION, REVISION)
         label = (f'<span data-study>Bolt {release} · '
                  f'<code data-measure="revision">{revision}</code></span>').encode()
         require(site[name].count(label) == site[name].count(b" data-study") == 1,

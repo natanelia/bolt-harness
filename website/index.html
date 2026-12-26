@@ -104,7 +104,7 @@
           <p>Median memory at<br>first prompt (PSS)</p>
         </div>
         <div class="provenance">
-          <p>Measured with <span data-study>Bolt 5.0.0-alpha.8 · <code data-measure="revision">0fe0e4b</code></span><br>Linux x86-64 · 100 warm-cache starts · No model</p>
+          <p>Earlier build <span data-study>Bolt 5.0.0-alpha.8 · <code data-measure="revision">0fe0e4b</code></span><br>Linux x86-64 · 100 warm-cache starts · No model</p>
           <div class="evidence-links">
             <a class="text-link" href="measurements.html#prompt">Prompt results <svg class="icon" aria-hidden="true"><use href="#north"/></svg></a>
             <a class="text-link" href="measurements.html#compare">Compare 5 CLIs <svg class="icon" aria-hidden="true"><use href="#north"/></svg></a>
@@ -361,7 +361,7 @@
         </details>
         <details>
           <summary>What if my client disconnects?</summary>
-          <p class="answer">Check the saved result with <code>bh review TASK_ID</code> before trying again. A missing final event leaves the outcome unknown. In alpha.8, an interrupted JSON session with a full output pipe can exit 5 even when the receipt correctly says cancelled.</p>
+          <p class="answer">Check the saved result with <code>bh review TASK_ID</code> before trying again. A missing final event leaves the outcome unknown. In alpha.9, Ctrl-C exits 130 even if a JSON reader stalls. Alpha.8 could exit 5 while the receipt said cancelled.</p>
         </details>
         <details id="sessions">
           <summary>How do I find a previous session?</summary>
@@ -377,7 +377,7 @@
         </details>
         <details id="guest">
           <summary>When do I need the Linux guest?</summary>
-          <p class="answer">The guest runs your project’s Python, JavaScript or TypeScript checks. In this preview, that requires Linux x86-64 with rootless Docker and seccomp. Get the <a href="downloads/Bolt-5.0.0-alpha.8-preview-linux-guest.tar.gz" download>offline guest image</a> and follow <code>docs/RUNNER.md</code> in the package. You can inspect files, propose edits, check exact text and export patches without it.</p>
+          <p class="answer">The guest runs your project’s Python, JavaScript or TypeScript checks. In this preview, that requires Linux x86-64 with rootless Docker and seccomp. Get the <a href="downloads/Bolt-5.0.0-alpha.9-preview-linux-guest.tar.gz" download>offline guest image</a> and follow <code>docs/RUNNER.md</code> in the package. You can inspect files, propose edits, check exact text and export patches without it.</p>
         </details>
         <details>
           <summary>Can I limit time, memory and model calls?</summary>
@@ -385,7 +385,7 @@
         </details>
         <details>
           <summary>How do I build Bolt from source?</summary>
-          <div class="answer">Extract the <a href="downloads/Bolt-5.0.0-alpha.8-preview-source.zip" download>source archive</a> and open a terminal in the project root. Install Rust and run <code>cargo fetch --locked</code> once to fetch dependencies. Build the release profile for the preview guest. See <code>docs/BUILD.md</code> for platform requirements.
+          <div class="answer">Extract the <a href="downloads/Bolt-5.0.0-alpha.9-preview-source.zip" download>source archive</a> and open a terminal in the project root. Install Rust and run <code>cargo fetch --locked</code> once to fetch dependencies. Build the release profile for the preview guest. See <code>docs/BUILD.md</code> for platform requirements.
             <div class="cmd">
               <pre><code id="build">cargo build --release --locked --offline --features checkpoint</code></pre>
               <button class="copy-btn" type="button" data-copy="build" aria-label="Copy source build command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
@@ -413,39 +413,39 @@
         <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>
       </button>
     </form>
-    <p class="overline" data-download>5.0.0-alpha.8</p>
+    <p class="overline" data-download>5.0.0-alpha.9</p>
     <h2 id="download-heading">Get Bolt.</h2>
-    <p>Call extensions by name and find recent sessions.<br>Compare five CLIs in the alpha.8 and alpha.7 studies.</p>
+    <p>This download is alpha.9.<br>Benchmarks cover alpha.8 and alpha.7.</p>
     <div class="packages">
-      <a href="downloads/Bolt-5.0.0-alpha.8-preview-linux-x86_64.tar.gz" download>
+      <a href="downloads/Bolt-5.0.0-alpha.9-preview-linux-x86_64.tar.gz" download>
         <svg class="os" aria-hidden="true"><use href="#linux"/></svg>
         <span>Linux x86-64<small>CLI and guest checks tested natively</small></span>
         <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
       </a>
-      <a href="downloads/Bolt-5.0.0-alpha.8-preview-linux-arm64.tar.gz" download>
+      <a href="downloads/Bolt-5.0.0-alpha.9-preview-linux-arm64.tar.gz" download>
         <svg class="os" aria-hidden="true"><use href="#linux"/></svg>
         <span>Linux ARM64<small>CLI tested in emulated ARM Linux</small></span>
         <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
       </a>
-      <a href="downloads/Bolt-5.0.0-alpha.8-preview-macos-universal.tar.gz" download>
+      <a href="downloads/Bolt-5.0.0-alpha.9-preview-macos-universal.tar.gz" download>
         <svg class="os" aria-hidden="true"><use href="#macos"/></svg>
         <span>macOS 13+<small>Apple Silicon and Intel · No native Mac run</small></span>
         <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
       </a>
-      <a href="downloads/Bolt-5.0.0-alpha.8-preview-windows-x86_64.zip" download>
+      <a href="downloads/Bolt-5.0.0-alpha.9-preview-windows-x86_64.zip" download>
         <svg class="os" aria-hidden="true"><use href="#windows"/></svg>
         <span>Windows x64<small>CLI tested under Wine</small></span>
         <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
       </a>
-      <a href="downloads/Bolt-5.0.0-alpha.8-preview-windows-arm64.zip" download>
+      <a href="downloads/Bolt-5.0.0-alpha.9-preview-windows-arm64.zip" download>
         <svg class="os" aria-hidden="true"><use href="#windows"/></svg>
         <span>Windows ARM64<small>CLI tested with Wine on emulated ARM</small></span>
         <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
       </a>
     </div>
     <div class="extras">
-      <a href="downloads/Bolt-5.0.0-alpha.8-preview-source.zip" download><svg class="icon" aria-hidden="true"><use href="#code"/></svg>Source</a>
-      <a href="downloads/Bolt-5.0.0-alpha.8-preview-linux-guest.tar.gz" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Linux guest</a>
+      <a href="downloads/Bolt-5.0.0-alpha.9-preview-source.zip" download><svg class="icon" aria-hidden="true"><use href="#code"/></svg>Source</a>
+      <a href="downloads/Bolt-5.0.0-alpha.9-preview-linux-guest.tar.gz" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Linux guest</a>
       <a href="downloads/SHA256SUMS" download><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>Checksums</a>
     </div>
     <p class="trust">These builds are unsigned. Verify SHA-256 and follow your OS trust settings. Project execution requires the separate Linux x86-64 guest.</p>

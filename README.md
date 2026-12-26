@@ -1,6 +1,6 @@
 # Bolt
 
-**An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.8
+**An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.9
 
 Give Bolt a task, a set of files and a way to check the result. The agent inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
 
@@ -14,7 +14,7 @@ Use `bh doctor` to identify your build and [install the matching guest](docs/RUN
 
 A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use `--bare` to exclude implicit account selection and external CLI discovery.
 
-**Alpha.8 preview.** If a JSON client stops reading during Ctrl-C, the [saved receipt can say cancelled](evidence/alpha8/terminal/README.md#when-the-client-stops-reading) while the process exits 5. With no terminal event, check `bh review TASK` or `bh recover TASK` before continuing.
+**Alpha.9 preview.** Bolt checks every function before listing an extension pack. Ctrl-C now takes precedence when a JSON reader stalls, fixing [an exit status mismatch in alpha.8](evidence/alpha8/terminal/README.md#when-the-client-stops-reading). If a client misses the final event, check `bh review TASK` or `bh recover TASK` before continuing.
 
 ## Readiness
 
@@ -50,7 +50,7 @@ A [Code Mode](docs/CODE_MODE.md) program can follow a search hit to its exact so
   --call source.definition --input '{"query":"def invoice_total"}'
 ```
 
-Use the optional [review kit](integrations/addons/review-tools/README.md) to compare a calculation with its test in one named tool call. It includes a selectable skill and a short offline check for Linux. The alpha.8 package includes it under `integrations/addons/review-tools/`.
+Use the optional [review kit](integrations/addons/review-tools/README.md) to compare a calculation with its test in one named tool call. It includes a selectable skill and a short offline check for Linux. The alpha.9 package includes it under `integrations/addons/review-tools/`.
 
 ## MCP client and server
 
@@ -159,7 +159,7 @@ On Linux and macOS, `--provider local --local-profile /private/peer/profile.json
 
 ## Amazon Bedrock preview
 
-The alpha.8 preview includes Bedrock. To build from source, use `cargo build --locked --release`. ChatGPT remains the default. Bedrock works independently of ChatGPT sign-in.
+The alpha.9 preview includes Bedrock. To build from source, use `cargo build --locked --release`. ChatGPT remains the default. Bedrock works independently of ChatGPT sign-in.
 
 Provide a short-lived [Amazon Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) through the process environment variable `AWS_BEARER_TOKEN_BEDROCK`. Use a trusted secret manager and restrict the key to the intended model. Keep it out of command arguments, source files and shell history. Bolt does not read AWS profiles, sign requests with IAM credentials or consult endpoint overrides. It cannot identify the AWS account behind a key.
 

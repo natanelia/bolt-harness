@@ -111,7 +111,10 @@ class Comparison(unittest.TestCase):
     def test_release_comes_from_matching_manifests(self):
         with patch.object(archived, "version_at", return_value=archived.VERSION):
             self.assertIs(recorded.select_release(False), archived)
-        for problem in (FileNotFoundError, ValueError, "5.0.0-alpha.9"):
+        with patch.object(archived, "version_at", return_value="5.0.0-alpha.9"):
+            self.assertIs(recorded.select_release(False), current)
+            self.assertIs(recorded.select_release(True), archived)
+        for problem in (FileNotFoundError, ValueError, "5.0.0-alpha.10"):
             with self.subTest(problem=problem), patch.object(archived, "version_at", side_effect=[problem]), \
                     self.assertRaisesRegex(SystemExit, "Cargo.lock"):
                 recorded.main([])

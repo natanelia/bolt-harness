@@ -103,7 +103,7 @@ def chart_bytes(views):
 
 def check_page(page):
     require(page.count(b'<script src="cli-study.js" defer></script>') == 1
-            and f'href="downloads/Bolt-{current.VERSION}-preview-source.zip" download'.encode() in page,
+            and f'href="downloads/Bolt-{archive.DOWNLOAD_VERSION}-preview-source.zip" download'.encode() in page,
             "Missing current CLI chart or raw data link")
 
 

@@ -121,7 +121,7 @@ class CliStudy(unittest.TestCase):
 
     def test_require_current_chart_and_matching_download(self):
         script = b'<script src="cli-study.js" defer></script>'
-        link = f'href="downloads/Bolt-{self.archive.VERSION}-preview-source.zip" download'.encode()
+        link = f'href="downloads/Bolt-{web.archive.DOWNLOAD_VERSION}-preview-source.zip" download'.encode()
         with (patch.object(web, "current", self.archive),
               patch.object(web, "inputs", return_value=(self.views, self.files)),
               patch.object(web, "verify_prompt") as prompt):
@@ -130,7 +130,9 @@ class CliStudy(unittest.TestCase):
 
             self.assertEqual(web.verify(site(script + link)), self.files)
             prompt.assert_called_once_with(site(script + link), charts=self.views)
-            for wrong in (site(link), site(script), site(script + link + script), site(script + link, b"stale")):
+            stale = link.replace(web.archive.DOWNLOAD_VERSION.encode(), b"5.0.0-alpha.8")
+            for wrong in (site(link), site(script), site(script + stale), site(script + link + script),
+                          site(script + link, b"stale")):
                 with self.assertRaises(ValueError):
                     web.verify(wrong)
 

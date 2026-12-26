@@ -1,6 +1,6 @@
 # Bolt 5.0 implementation status
 
-26 December 2026 · 5.0.0-alpha.8 · Development preview · [Master PRD, revision 2](PRD.md)
+26 December 2026 · 5.0.0-alpha.9 · Development preview · [Master PRD, revision 2](PRD.md)
 
 **Gate B remains open.** Bolt is a terminal coding agent. It can investigate selected code, work through successive edits, retain the first candidate that meets the declared checks and deliver an inert patch for review. The same checker handles diffs from other tools. A successful check establishes the recorded contract on that revision. Broader correctness, live provider performance and developer acceptance require separate evidence.
 
@@ -38,7 +38,7 @@ The [alpha.8 measurements](../evidence/alpha8/RESULTS.md) use the same Linux x86
 - [Exact spans and grouped reads](FILE_TOOLS.md), atomic private edit batches, explicit creation or removal grants, deterministic recipes and frozen regression groups are implemented. A stale span cannot authorize a write. A required source contradiction can stop a check early. Only complete passing evidence qualifies. Broader tool presentations, richer language-aware inspection, hidden external grading, legitimate test migrations and flake exceptions need independent development.
 - A developer can [answer one missing expectation](CONTRACTS.md#answer-one-missing-expectation) in chat or on the CLI. The answer binds to the reviewed file and is tracked separately in the receipt. Multiple open expectations require an updated contract. Performance and visual acceptance, broader compatibility rules and dialogue for underspecified requests remain incomplete.
 - The native editor supports incremental rendering, normal scrollback, bounded multiline paste, grapheme movement, cancellation, editable failed submissions, `/why`, `/help-level` and `/forget`. `/resume`, `/fork` and `/rewind` operate on private work. A verified patch can be held while a requested explanation is produced. Arbitrary later explorations need an explicit child task. Test real SSH connections, screen readers and native console behavior under load.
-- The bounded CLI has versioned JSON events, outcome precedence, `-p`, `--print` and [bare mode](POLICY.md). In alpha.8, [Ctrl-C with a stalled JSON reader](../evidence/alpha8/terminal/README.md#when-the-client-stops-reading) saved a cancelled receipt but exited 5. History pages carry watermarks. General multi-client delivery, lag recovery and backpressure across every display path remain open.
+- The bounded CLI has versioned JSON events, outcome precedence, `-p`, `--print` and [bare mode](POLICY.md). In alpha.8, [Ctrl-C with a stalled JSON reader](../evidence/alpha8/terminal/README.md#when-the-client-stops-reading) saved a cancelled receipt but exited 5. The [alpha.9 correction](../experiments/terminal/delivery/README.md) gives explicit cancellation priority over a stalled reader. History pages carry watermarks. General multi-client delivery, lag recovery and backpressure across every display path remain open.
 
 ### Scheduling, memory and source · PRD sections 4–6
 

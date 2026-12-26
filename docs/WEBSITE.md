@@ -12,7 +12,7 @@ Open [the local page](http://127.0.0.1:8000/). The header uses a native CSS back
 
 ## Download and study versions
 
-The five-CLI comparison and [Inside Bolt](../website/measurements.html#lab) open on **5.0.0-alpha.8**, the version in the download dialog. Choose **Study** or **Tool study** to switch both charts to **5.0.0-alpha.7** at `53bdf00`. The workload, metric and inspected run stay selected. Each study uses separate launches. The [first prompt summary](../website/measurements.html#prompt) and homepage always use the same 100 alpha.8 launches of `bh` without arguments. The checkout rechecks use alpha.7.
+The five-CLI comparison and [Inside Bolt](../website/measurements.html#lab) open on **5.0.0-alpha.8**. The download is **5.0.0-alpha.9**. Both charts cover earlier builds. Choose **Study** or **Tool study** to switch both charts to **5.0.0-alpha.7** at `53bdf00`. The workload, metric and inspected run stay selected. Each study uses separate launches. The [first prompt summary](../website/measurements.html#prompt) and homepage always use the same 100 alpha.8 launches of `bh` without arguments. The checkout rechecks use alpha.7.
 
 Inside Bolt shows the paired prompt launches, six file search workloads and a read of eight excerpts from one 32 MiB file. Select **Search** to explore both large files and directories. In **Terminal**, each study has its own reference build. Alpha.8 compares with the alpha.7 release. Alpha.7 compares with the earlier build at `fdf7b23`. Memory is proportional set size at the prompt, measured in the same launches as the timings.
 
@@ -60,9 +60,9 @@ After reviewing new results, add `--write` to the corresponding command to updat
 
 ```sh
 python3 -EsB scripts/site_evidence.py --archive dist/bolt-measurements.zip
-python3 -EsB scripts/package_site.py --distribution dist/alpha8 \
+python3 -EsB scripts/package_site.py --distribution dist/alpha9 \
   --measurements dist/bolt-measurements.zip \
-  --out dist/Bolt-5.0.0-alpha.8-website.zip
+  --out dist/Bolt-5.0.0-alpha.9-website.zip
 ```
 
 The [packager](../scripts/package_site.py) compares each committed asset with the source bundle. It matches the current CLI, prompt and file reports and the archived measurements to the source, then verifies all archived bytes. The resulting static site includes five platform builds, the offline Linux guest, source, measurement data and a checksum list. Serve the extracted website directory alone. The command creates a local ZIP and makes no publication request.

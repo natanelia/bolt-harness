@@ -286,7 +286,7 @@ The launcher checks `./bh`, `bin/<platform>/bh` and `target/release/bh` in order
 
 ## Replay the packaged five-CLI comparison
 
-Run `./compare.sh --recorded` with Python 3.11+ from the full alpha.8 package. It checks the saved Linux x86-64 trials for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No local CLI or account is required. Use `./compare.sh --recorded-alpha7` to replay the [archived study](../evidence/alpha7/cli/). The current command stops if a required report is missing or belongs to another release.
+Run `./compare.sh --recorded` with Python 3.11+ from the full alpha.9 package. It checks the saved alpha.8 Linux x86-64 trials for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No local CLI or account is required. Use `./compare.sh --recorded-alpha7` to replay the [archived study](../evidence/alpha7/cli/). The current command stops if a required report is missing or belongs to another release.
 
 Each time column reports p50 and p95. A sign-in screen and an editor allow different actions. Claude Code reached an offline warning. The read and edit tasks used scripted providers. Antigravity had no matching tested offline route for those tasks. Artifact time includes collection of the result after exit, including Bolt’s private patch export. First-screen PSS comes from a separate session. It accounts for shared memory across the CLI and observed helpers. Missing samples appear as a count without percentiles. The `--help` figure is the median process peak, which can include the largest reaped child. Neither measure establishes peak memory during a coding session.
 

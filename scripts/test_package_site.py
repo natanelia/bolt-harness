@@ -10,10 +10,10 @@ import zipfile
 import package_site as web
 
 
-VERSION = "5.0.0-alpha.8"
+VERSION = "5.0.0-alpha.9"
 LABEL = '<span data-study>Bolt 5.0.0-alpha.7 · <code data-measure="revision">53bdf00</code></span>'.encode()
 HOME = LABEL.replace(b"alpha.7", b"alpha.8").replace(b"53bdf00", b"0fe0e4b")
-DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.8</p>'
+DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.9</p>'
 PREFIX = f"Bolt-{VERSION}-preview-"
 SAMPLES = "evidence/alpha7/cli/pss.jsonl"
 GUIDE = "docs/BENCH_READ_TASK.md"
@@ -145,13 +145,14 @@ class SitePackage(unittest.TestCase):
 
     def test_specific_download_and_historical_study_pair(self):
         self.assertEqual(web.site_evidence.study_scope(VERSION, self.site), "evidence/alpha7/")
-        for other in ("5.0.0-alpha.9", "5.0.0-alpha.7", "5.0.0"):
+        for other in ("5.0.0-alpha.10", "5.0.0-alpha.8", "5.0.0-alpha.7", "5.0.0"):
             with self.assertRaisesRegex(ValueError, "measured versions"):
                 web.site_evidence.study_scope(other, self.site)
         for name in ("index.html", "checkout.html", "measurements.html"):
             body = self.site[name]
             label, other = (HOME, LABEL) if name != "checkout.html" else (LABEL, HOME)
             for changed in (body.replace(label, b""), body + label, body.replace(label, other),
+                            body.replace(label, HOME.replace(b"alpha.8", b"alpha.9")),
                             body.replace(label, label.replace(b"revision", b"outdated"))):
                 with self.subTest(page=name), self.assertRaisesRegex(ValueError, "study label"):
                     web.site_evidence.study_scope(VERSION, {**self.site, name:changed})

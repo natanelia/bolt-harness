@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "bolt-harness"
-version = "5.0.0-alpha.8"
+version = "5.0.0-alpha.9"
 dependencies = [
  "base64 0.22.1",
  "blake3",

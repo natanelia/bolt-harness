@@ -78,7 +78,9 @@ def select_release(historical):
     if historical or version == audit_platforms.VERSION:
         return audit_platforms
     import audit_platforms8
-    require(version == audit_platforms8.VERSION, "Unsupported Bolt release")
+    # The maintenance preview includes the two archived studies. Never
+    # relabel their observations with the version on the download.
+    require(version in (audit_platforms8.VERSION, "5.0.0-alpha.9"), "Unsupported Bolt release")
     return audit_platforms8
 
 

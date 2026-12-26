@@ -70,7 +70,7 @@ cargo build --release --locked --offline
 python3 scripts/check_host.py ./target/release/bh
 ```
 
-The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.8 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [earlier measurements](../evidence/alpha6/RESULTS.md) cover alpha.6. See [LLVM IR](LLVM.md) to emit, index and verify the compiler output.
+The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.9 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [earlier measurements](../evidence/alpha6/RESULTS.md) cover alpha.6. See [LLVM IR](LLVM.md) to emit, index and verify the compiler output.
 
 For a Windows PowerShell session with an installed Rust toolchain and C++ build tools, use the native executable name.
 
@@ -96,7 +96,7 @@ cargo test --locked --offline --features checkpoint
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
 
-To verify the [current release observations](../evidence/alpha8/RESULTS.md) on Linux with Python 3.11 or later, run `python3 -EsB scripts/check_alpha8.py`. The command uses the recorded observations and makes no requests. Add `--binary ./bh` to check the packaged Linux x86-64 executable. Add `--capture DIRECTORY` when you have the full original build capture. The audit compares evidence identities, reads all timed trials and recomputes the chart data, including rejected results. The separate 14-hour retention exercise is optional. Request it with `--require-soak` only with the supplemental evidence installed.
+To verify the [alpha.8 observations](../evidence/alpha8/RESULTS.md) on Linux with Python 3.11 or later, run `python3 -EsB scripts/check_alpha8.py`. The command uses the recorded observations and makes no requests. Add `--binary PATH` with the original alpha.8 Linux x86-64 executable to verify its identity. Add `--capture DIRECTORY` when you have the full original build capture. The audit compares evidence identities, reads all timed trials and recomputes the chart data, including rejected results. The separate 14-hour retention exercise is optional. Request it with `--require-soak` only with the supplemental evidence installed.
 
 To check the [alpha.7 records](../evidence/alpha7/RESULTS.md), use Python 3.11+ on Linux. Run `python3 -EsB scripts/check_alpha7.py` from the root of a complete source or CLI package. Add `--binary /path/to/alpha7/bh` only when checking the archived alpha.7 Linux x86-64 executable. This verifies its size and SHA-256 without running it. The audit compares the captured builds, platform and guest evidence, terminal receipts, formal results, CLI trials and chart data. A matching aggregate includes deliberately rejected edits and a failed TypeScript run under load. Inspect the fields for the actual outcomes.
 
