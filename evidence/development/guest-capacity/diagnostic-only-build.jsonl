@@ -1,0 +1,1 @@
+{"schema": "bolt.guest-capacity/1", "binary": "b0f4f6b96d4334938262010c32c7bbeb1be1680e3f99aea438b54da9e612c583", "driver": "2769cbdb1f23f37c8ef495be713ccda3ebfe61d774c7bd43f835196abd5e9e7d", "host": "Linux", "arch": "x86_64", "kernel": "6.18.64", "name": "javascript", "parallel_first": true}
