@@ -3,9 +3,88 @@
 //! A short file according to the pinned length is a read error. A short
 //! final frame at that length is handed intact to the recovery classifier.
 use super::{FRAME_LIMIT, HEADER, MAGIC, Problem, Result, damaged};
-use std::io::Read;
+use std::io::{self, Read, Write};
 
 const WINDOW: usize = 16 * 1024;
+
+// Charge the encoded bytes, including JSON escapes. Reserve the checksum
+// before growing so appending it cannot double a full allocation.
+const CRC: usize = 4;
+struct Encoder {
+    bytes: Vec<u8>,
+    end: usize,
+}
+
+impl Encoder {
+    #[cold]
+    fn grow(&mut self, need: usize) -> io::Result<()> {
+        let capacity = self.bytes.capacity();
+        let next = (capacity + capacity / 2).max(need).min(self.end + CRC);
+        self.bytes
+            .try_reserve_exact(next - self.bytes.len())
+            .map_err(|_| io::ErrorKind::OutOfMemory.into())
+    }
+}
+
+impl Write for Encoder {
+    #[inline]
+    fn write_all(&mut self, buf: &[u8]) -> io::Result<()> {
+        if buf.len() > self.end - self.bytes.len() {
+            return Err(io::ErrorKind::FileTooLarge.into());
+        }
+        let need = self.bytes.len() + buf.len() + CRC;
+        if need > self.bytes.capacity() {
+            self.grow(need)?;
+        }
+        self.bytes.extend_from_slice(buf);
+        Ok(())
+    }
+
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.write_all(buf)?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+pub(super) fn encode(
+    record: &impl serde::Serialize,
+    seq: u32,
+    previous: &[u8; 32],
+    remaining: usize,
+) -> Result<Vec<u8>> {
+    let full = || Problem::exhausted("The task journal reached its quota.");
+    let memory = || Problem::exhausted("Not enough memory for a journal frame.");
+    let space = remaining
+        .checked_sub(HEADER + CRC)
+        .filter(|n| *n > 0)
+        .ok_or_else(full)?;
+    let mut writer = Encoder {
+        bytes: Vec::new(),
+        end: HEADER + FRAME_LIMIT.min(space),
+    };
+    writer
+        .grow((writer.end + CRC).min(512))
+        .map_err(|_| memory())?;
+    writer.bytes.extend_from_slice(MAGIC);
+    writer.bytes.extend_from_slice(&seq.to_le_bytes());
+    writer.bytes.extend_from_slice(&[0; 4]);
+    writer.bytes.extend_from_slice(previous);
+    serde_json::to_writer(&mut writer, record).map_err(|error| match error.io_error_kind() {
+        Some(io::ErrorKind::FileTooLarge) if space < FRAME_LIMIT => full(),
+        Some(io::ErrorKind::FileTooLarge) => Problem::exhausted("Journal frame exceeds its quota."),
+        Some(io::ErrorKind::OutOfMemory) => memory(),
+        _ => damaged(),
+    })?;
+    let mut bytes = writer.bytes;
+    let length = bytes.len() - HEADER;
+    bytes[8..12].copy_from_slice(&(length as u32).to_le_bytes());
+    bytes.extend_from_slice(&crc32fast::hash(&bytes).to_le_bytes());
+    Ok(bytes)
+}
 
 pub(super) struct Frames<R> {
     reader: R,
@@ -172,6 +251,80 @@ mod tests {
             corrupt[pos] ^= 128;
             assert!(decode(&corrupt, 2, &prev).is_err());
         }
+    }
+
+    #[test]
+    fn frame_and_journal_limits_stop_the_serializer_before_a_write() {
+        use crate::{
+            problem::Status,
+            store::{Journal, LIMIT},
+        };
+        use serde::ser::{Serialize, SerializeSeq, Serializer};
+        use std::{cell::Cell, fs};
+
+        // Record how far a streaming producer gets before the sink refuses
+        // its next chunk. JSON escaping expands each byte sixfold.
+        struct Counting(Cell<usize>);
+        impl Serialize for Counting {
+            fn serialize<S: Serializer>(
+                &self,
+                serializer: S,
+            ) -> std::result::Result<S::Ok, S::Error> {
+                let mut seq = serializer.serialize_seq(None)?;
+                let part = "\0".repeat(1024);
+                for _ in 0..256 {
+                    self.0.set(self.0.get() + 1);
+                    seq.serialize_element(&part)?;
+                }
+                seq.end()
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("small.bolt");
+        let mut journal = Journal {
+            file: cap_std::fs::File::from_std(fs::File::create_new(&path).unwrap()),
+            pending_directory: None,
+            seq: 0,
+            previous: [0; 32],
+            written: 0,
+        };
+        let record = Counting(Cell::new(0));
+        for (seq, size, calls) in [
+            (0, 0, 128),
+            (1, LIMIT - HEADER - 8, 1),
+            (192, 0, 0),
+            (1, LIMIT, 0),
+        ] {
+            record.0.set(0);
+            journal.seq = seq;
+            journal.written = size;
+            let err = journal.append_value(&record, false).unwrap_err();
+            assert_eq!(err.status, Status::Exhausted);
+            assert_eq!(journal.seq, seq);
+            assert_eq!(journal.written, size);
+            assert_eq!(journal.previous, [0; 32]);
+            assert_eq!(fs::metadata(&path).unwrap().len(), 0);
+            assert_eq!(record.0.get(), calls, "seq={seq}, bytes={size}");
+        }
+        journal.written = LIMIT - (HEADER + 4 + 5);
+        journal.append_value(&"end", false).unwrap();
+        assert_eq!(journal.written, LIMIT);
+        let bytes = fs::read(path).unwrap();
+        assert_eq!(decode(&bytes, 2, &[0; 32]).unwrap(), br#""end""#);
+    }
+
+    #[test]
+    fn framing_respects_the_last_byte_and_preserves_the_exact_json() {
+        let s = "\n".repeat((FRAME_LIMIT - 2) / 2);
+        let f = encode_frame(&s, 1, &[0; 32]).unwrap();
+        assert_eq!(f.len(), HEADER + FRAME_LIMIT + 4);
+        assert_eq!(
+            decode(&f, 1, &[0; 32]).unwrap(),
+            serde_json::to_vec(&s).unwrap()
+        );
+        let e = encode_frame(&(s + "x"), 1, &[0; 32]).unwrap_err();
+        assert_eq!(e.status, crate::problem::Status::Exhausted);
     }
 
     #[test]

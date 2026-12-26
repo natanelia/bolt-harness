@@ -184,6 +184,8 @@ The [paired recovery trials](../evidence/development/replay/README.md) cover two
 
 Review, recovery, revision selection, journal delivery, retention and Bedrock budget recovery share a bounded frame reader. A read pins and locks its file. A writer validates through its existing locked handle. Both paths check the directory entry, file identity, size, metadata and final EOF again. Retention computes the same full removal digest while replaying and checks every byte again under the maintenance lease before removing the task.
 
+The writer admits at most 192 records and 4 MiB per journal. It reserves the 44-byte header and four-byte checksum, then restricts the serializer to the smaller of 768 KiB and the remaining body allowance. Escaped bytes count at their final JSON size. If a record cannot fit, serialization stops before the file, sequence number or previous digest changes. A later filesystem write failure can still leave a torn frame. Recovery withholds any unconfirmed delivery.
+
 The reader starts with at most 16 KiB and grows to fit the largest encoded frame, capped at 768 KiB plus 48 bytes. A 4 MiB journal can pass through the same allocation. This bound covers the input window only. Decoded receipts, the reducer, display, temporary JSON allocations, executable pages and other runtime state have separate costs. A torn last frame cannot establish delivery. An unexpected short read before the recorded EOF is an integrity failure.
 
 ### Linux measurements

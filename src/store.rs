@@ -171,23 +171,11 @@ fn chain(data: &[u8]) -> [u8; 32] {
     Sha256::digest(data).into()
 }
 
+#[cfg(test)]
 fn encode_frame(record: &impl Serialize, seq: u32, previous: &[u8; 32]) -> Result<Vec<u8>> {
-    // Serialize directly behind the header. Patch the length before the
-    // integrity checks, and never write a partial or oversized frame.
-    let mut frame = Vec::with_capacity(512);
-    frame.extend_from_slice(MAGIC);
-    frame.extend_from_slice(&seq.to_le_bytes());
-    frame.extend_from_slice(&[0; 4]);
-    frame.extend_from_slice(previous);
-    serde_json::to_writer(&mut frame, record).map_err(|_| damaged())?;
-    let length = frame.len() - HEADER;
-    if length > FRAME_LIMIT {
-        return Err(Problem::exhausted("Journal frame exceeds its quota."));
-    }
-    frame[8..12].copy_from_slice(&(length as u32).to_le_bytes());
-    frame.extend_from_slice(&crc32fast::hash(&frame).to_le_bytes());
-    Ok(frame)
+    frames::encode(record, seq, previous, LIMIT)
 }
+
 impl Journal {
     pub fn append(&mut self, record: &Record) -> Result<()> {
         self.write_record(record, true)
@@ -239,10 +227,15 @@ impl Journal {
         self.append_value(record, sync)
     }
     fn append_value(&mut self, record: &impl Serialize, sync: bool) -> Result<()> {
-        let frame = encode_frame(record, self.seq + 1, &self.previous)?;
-        if self.written + frame.len() > LIMIT || self.seq >= 192 {
+        if self.seq >= 192 {
             return Err(Problem::exhausted("The task journal reached its quota."));
         }
+        let frame = frames::encode(
+            record,
+            self.seq + 1,
+            &self.previous,
+            LIMIT.saturating_sub(self.written),
+        )?;
         self.file
             .write_all(&frame)
             .and_then(|_| if sync { self.file.sync_all() } else { Ok(()) })
