@@ -1,0 +1,233 @@
+{
+  "config": "bd6e26c11d099e4dfb30d56c2bf8e0682e0004d5237374d0cfcc71031c4a0e10",
+  "depth": 12,
+  "distinct": 40,
+  "engine": "tla-ts",
+  "generated": 63,
+  "model": "c519053bbcec2c288e6e182e98ac2f11e5157f8f8795d75e7cf3388495d1069d",
+  "mutations": {
+    "always_stale": {
+      "steps": 3,
+      "violated": "Freshness"
+    },
+    "attach_regrade": {
+      "steps": 8,
+      "violated": "Mixed"
+    },
+    "base_failure": {
+      "steps": 5,
+      "violated": "FreshBase"
+    },
+    "base_missing": {
+      "steps": 5,
+      "violated": "FreshBase"
+    },
+    "base_oldContract": {
+      "steps": 5,
+      "violated": "FreshBase"
+    },
+    "base_otherRevision": {
+      "steps": 5,
+      "violated": "FreshBase"
+    },
+    "candidate_failure": {
+      "steps": 6,
+      "violated": "FreshPatch"
+    },
+    "candidate_missing": {
+      "steps": 6,
+      "violated": "FreshPatch"
+    },
+    "candidate_oldContract": {
+      "steps": 6,
+      "violated": "FreshPatch"
+    },
+    "candidate_otherRevision": {
+      "steps": 6,
+      "violated": "FreshPatch"
+    },
+    "different_diff": {
+      "steps": 7,
+      "violated": "Issued"
+    },
+    "duplicate_base": {
+      "steps": 6,
+      "violated": "FreshPatch"
+    },
+    "export_stale": {
+      "steps": 4,
+      "violated": "NoReuse"
+    },
+    "latest_only": {
+      "steps": 10,
+      "violated": "CompleteAudit"
+    },
+    "one_old_claim": {
+      "steps": 3,
+      "violated": "Freshness"
+    },
+    "overwrite_recorded": {
+      "steps": 2,
+      "violated": "HistoricalOnly"
+    },
+    "overwrite_task": {
+      "steps": 7,
+      "violated": "Issued"
+    },
+    "pending_middle": {
+      "steps": 12,
+      "violated": "CompleteAudit"
+    },
+    "publish_changed": {
+      "steps": 7,
+      "violated": "Issued"
+    },
+    "publish_revoked": {
+      "steps": 7,
+      "violated": "Issued"
+    },
+    "publish_unsynced": {
+      "steps": 7,
+      "violated": "Issued"
+    },
+    "refresh_on_recover": {
+      "steps": 2,
+      "violated": "HistoricalOnly"
+    },
+    "regrade_stored": {
+      "steps": 4,
+      "violated": "NoReuse"
+    },
+    "repeat_effect": {
+      "steps": 2,
+      "violated": "HistoricalOnly"
+    },
+    "restore_context": {
+      "steps": 2,
+      "violated": "HistoricalOnly"
+    },
+    "restore_read": {
+      "steps": 8,
+      "violated": "Mixed"
+    },
+    "restore_rights": {
+      "steps": 2,
+      "violated": "HistoricalOnly"
+    },
+    "resume_old_contract": {
+      "steps": 4,
+      "violated": "NoReuse"
+    },
+    "reuse_base": {
+      "steps": 5,
+      "violated": "FreshBase"
+    },
+    "reuse_candidate": {
+      "steps": 6,
+      "violated": "FreshPatch"
+    },
+    "rewrite_old": {
+      "steps": 2,
+      "violated": "HistoricalOnly"
+    },
+    "short_audit": {
+      "steps": 11,
+      "violated": "CompleteAudit"
+    },
+    "skip_base": {
+      "steps": 4,
+      "violated": "FreshBase"
+    },
+    "skip_candidate": {
+      "steps": 5,
+      "violated": "FreshPatch"
+    },
+    "stale_contract": {
+      "steps": 7,
+      "violated": "Issued"
+    },
+    "torn_first": {
+      "steps": 12,
+      "violated": "CompleteAudit"
+    },
+    "torn_last": {
+      "steps": 12,
+      "violated": "CompleteAudit"
+    },
+    "trust_old_checker": {
+      "steps": 3,
+      "violated": "Freshness"
+    },
+    "unselected_patch": {
+      "steps": 4,
+      "violated": "Pinned"
+    },
+    "wrong_postimage": {
+      "steps": 4,
+      "violated": "Pinned"
+    }
+  },
+  "version": "0.0.24",
+  "witnesses": {
+    "EarlierTorn": {
+      "steps": 10,
+      "violated": "UnreachableEarlierTorn"
+    },
+    "FailedBase": {
+      "steps": 5,
+      "violated": "UnreachableFailedBase"
+    },
+    "FreshPatch": {
+      "steps": 8,
+      "violated": "UnreachableFreshPatch"
+    },
+    "Mixed": {
+      "steps": 12,
+      "violated": "UnreachableMixed"
+    },
+    "NoRights": {
+      "steps": 4,
+      "violated": "UnreachableNoRights"
+    },
+    "OldCandidate": {
+      "steps": 4,
+      "violated": "UnreachableOldCandidate"
+    },
+    "OldExport": {
+      "steps": 4,
+      "violated": "UnreachableOldExport"
+    },
+    "OldFailure": {
+      "steps": 4,
+      "violated": "UnreachableOldFailure"
+    },
+    "OldPatch": {
+      "steps": 6,
+      "violated": "UnreachableOldPatch"
+    },
+    "Original": {
+      "steps": 3,
+      "violated": "UnreachableOriginal"
+    },
+    "Revoked": {
+      "steps": 7,
+      "violated": "UnreachableRevoked"
+    },
+    "ShortPatch": {
+      "steps": 6,
+      "violated": "UnreachableShortPatch"
+    },
+    "Unconfirmed": {
+      "steps": 7,
+      "violated": "UnreachableUnconfirmed"
+    },
+    "Unsettled": {
+      "steps": 11,
+      "violated": "UnreachableUnsettled"
+    },
+    "WrongPin": {
+      "steps": 4,
+      "violated": "UnreachableWrongPin"
+    }
+  }
+}

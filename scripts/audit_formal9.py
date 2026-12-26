@@ -13,9 +13,10 @@ CASES = {
     "TerminalDelivery": ("terminal/delivery/model", 320, 220, 5, 14, 13),
     "PackPreview": ("addons/pack-preview", 1377, 1053, 6, 12, 6),
     "SearchGroup": ("addons/grouped-search/model", 1457, 1050, 10, 20, 10),
+    "ReceiptUpgrade": ("sessions/upgrade/model", 63, 40, 12, 40, 15),
     "LeafWindow": ("search/leaf-window/model", 1569, 1241, 8, 7, 6),
 }
-PIN = "0adfa41dcbd59a306a502ab5e8518c94226f777d45c6f7fb3b07e2af84a9eb1c"
+PIN = "d93b76817a5819881f69c8310f0b137793157d03475ee05a4bf913ddd70d817d"
 
 
 def snapshot():

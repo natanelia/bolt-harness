@@ -8,9 +8,9 @@ import audit_formal9 as suite
 class FormalCoverage(unittest.TestCase):
     def test_search_experiments_stay_separate(self):
         result = suite.audit()
-        self.assertEqual(result["combined"], dict(models=50, states=17437, mutations=621, witnesses=353))
+        self.assertEqual(result["combined"], dict(models=51, states=17477, mutations=661, witnesses=368))
         self.assertEqual(set(result["research"]), {"LeafWindow", "FrozenSelection"})
-        self.assertEqual(set(result["additional"]), {"PackPreview", "TerminalDelivery", "SearchGroup"})
+        self.assertEqual(set(result["additional"]), {"PackPreview", "TerminalDelivery", "SearchGroup", "ReceiptUpgrade"})
 
     def test_pair_disagreement_detected_before_counting(self):
         for model, (folder, *_) in suite.CASES.items():
@@ -24,7 +24,7 @@ class FormalCoverage(unittest.TestCase):
 
     def test_fixture_or_driver_change_invalidates_results(self):
         for key in ("addons/pack-preview/preview.py", "terminal/delivery/model/verify.py",
-                    "search/leaf-window/model/LeafWindow.cfg"):
+                    "search/leaf-window/model/LeafWindow.cfg", "sessions/upgrade/model/ReceiptUpgrade.tla"):
             files = suite.snapshot()
             files["experiments/" + key] += b" "
             with self.subTest(key=key), patch.object(suite, "snapshot", return_value=files), \
