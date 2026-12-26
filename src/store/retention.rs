@@ -277,7 +277,7 @@ impl Store {
         let full = exists(&self.dir, &file)?;
         let summary = if full {
             let ((r, _), journal_digest) = observe(&self.dir, &file, |file, length| {
-                validate_frames(task, Frames::new(file, length), |_| {})?.complete()
+                validate_frames(task, Frames::new(file, length), &mut |_| {})?.complete()
             })?;
             r.authority()?;
             if r.outstanding() || r.status == Status::Unresolved {

@@ -410,12 +410,12 @@ impl Store {
     fn load(&self, task: &str) -> Result<(Receipt, Option<Dispatch>)> {
         self.read_records(task, |_| {})?.complete()
     }
-    fn read_records(&self, task: &str, visit: impl FnMut(&Record)) -> Result<Replay> {
+    fn read_records(&self, task: &str, mut visit: impl FnMut(&Record)) -> Result<Replay> {
         if !valid_hex(task, 32) {
             return Err(Problem::blocked("Use the full task ID."));
         }
         crate::source::with_journal(&self.dir, &format!("{task}.bolt"), LIMIT, |file, length| {
-            validate_frames(task, Frames::new(file, length), visit)
+            validate_frames(task, Frames::new(file, length), &mut visit)
         })
     }
 }
@@ -1007,7 +1007,7 @@ impl Journal {
             &name,
             &mut self.file,
             self.written,
-            |file, length| validate_frames(&receipt.task, Frames::new(file, length), |_| {}),
+            |file, length| validate_frames(&receipt.task, Frames::new(file, length), &mut |_| {}),
         )?;
         if replay.complete()?.0 != *receipt {
             return Err(damaged());
@@ -1141,10 +1141,13 @@ enum Replay {
     },
 }
 
+// Keep one copy of the replay state machine for delivery, history,
+// retention and recovery. Both adapters borrow the caller's state. The
+// reader is invoked on buffer refill and the visitor once per record.
 fn validate_frames(
     task: &str,
-    mut data: Frames<impl std::io::Read>,
-    mut visit: impl FnMut(&Record),
+    mut data: Frames<&mut dyn std::io::Read>,
+    visit: &mut dyn FnMut(&Record),
 ) -> Result<Replay> {
     let mut managed_root = None;
     let mut dispatch = None;
