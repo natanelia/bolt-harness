@@ -85,6 +85,13 @@ def audit(binary=None, *, folder=LAB):
     if binary is None:
         _, builds = platforms.audit()
         binary = builds["linux-x86_64"]["sha256"]
+    result, header = observations(folder, binary, platforms.VERSION)
+    result["welcome"] = welcome(folder, binary, result["host"], result["cpu"], header["initial"]["memory_limit"])
+    return result
+
+
+def observations(folder, binary, version):
+    """Five single-release trials. Return the host record for binding to a separate comparison."""
     require(re.fullmatch("[0-9a-f]{64}", binary), "Expected a Linux release digest")
     idle, flow, stream, churn, repeated = (folder / name for name in
         ("chat.json", "flow.jsonl", "streams.json", "churn.jsonl", "flood.jsonl"))
@@ -95,7 +102,7 @@ def audit(binary=None, *, folder=LAB):
                                       machine="x86_64", cycles=100, mib=500, warmup=1)
     kernel, cpu = repeated_header["kernel"], repeated_header["cpu"]
     host = ["Linux", kernel, "x86_64"]
-    terminal.header(flow, binary=binary, version="bh " + platforms.VERSION, samples=100,
+    terminal.header(flow, binary=binary, version="bh " + version, samples=100,
                     host=[*host, repeated_header["python"]])
     churn_header = terminal.header(churn, binary=binary, cpu=cpu, kernel=kernel)
     require(churn_header["initial"]["memory_limit"] == repeated_header["initial"]["memory_limit"],
@@ -109,13 +116,12 @@ def audit(binary=None, *, folder=LAB):
     stats = terminal.check_chat_flow.audit(flow)
     terminal.check_chat_flow.check_limits(stats)
     return dict(binary=binary, host=host, cpu=cpu,
-                welcome=welcome(folder, binary, host, cpu, churn_header["initial"]["memory_limit"]),
                 idle_editor_us=terminal.idle(idle, binary), paused_pty_ns=stats,
                 single_stream=streams(stream, binary, host),
                 independent_floods=dict(mib_each=500, samples=100, warmup_excluded=1, metrics=independent),
                 burst_churn=terminal.churn(churn, binary, kernel, cpu),
                 scope="Synthetic Linux PTYs. Cooked echo is kernel feedback during a command. "
-                      "Independent editor echo follows prompt recovery. No display-paint or workload-wide memory measurement.")
+                      "Independent editor echo follows prompt recovery. No display-paint or workload-wide memory measurement."), repeated_header
 
 
 if __name__ == "__main__":
