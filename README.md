@@ -41,10 +41,12 @@ Attach a reviewed [SKILL.md](docs/SKILLS.md) as advisory instructions with `--sk
 A [Code Mode](docs/CODE_MODE.md) program can follow a search hit to its exact source without a second model request. Run it locally with `bh code` or select `--code-mode` on an agent task. [Extension packs](docs/EXTENSIONS.md) give reviewed read-only programs a name. Select a pack with `--extension FILE` independently of freeform programs.
 
 ```sh
-bh code --base examples/checkout --read shop/pricing.py \
+./bh code --base examples/checkout --read shop/pricing.py \
   --extension examples/addons/source.json \
   --program 'return await tools.extension({name:"source.definition", input:{query:"def invoice_total"}});'
 ```
+
+Use the optional [review kit](integrations/addons/review-tools/README.md) to compare a calculation with its test in one named tool call. It includes a selectable skill and a short offline check for Linux. The kit works with the alpha.7 binary as a separate download.
 
 ## MCP client and server
 

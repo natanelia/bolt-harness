@@ -1,0 +1,11 @@
+{
+  "schema": "bolt.extension/1",
+  "name": "review",
+  "tools": [
+    {
+      "name": "pair",
+      "description": "Pass {first, second} literal strings to compare a definition with a use or a test. Returns non-overlapping match counts and truncation for selected files. If both have one hit, spans holds their exact lines in input order, once for a shared line. Otherwise spans is empty.",
+      "program": "const a = input.first;\nconst b = input.second;\nconst left = await tools.search({query:a});\nconst right = a === b ? left : await tools.search({query:b});\nconst first = {matches:left.matches,truncated:left.truncated};\nconst second = {matches:right.matches,truncated:right.truncated};\nif (first.matches !== 1 || first.truncated || second.matches !== 1 || second.truncated) {\n  return {first:first,second:second,spans:[]};\n}\nconst x = left.hits[0];\nconst y = right.hits[0];\nconst one = await tools.read({path:x.path,start:x.line,end:x.line});\nif (x.path === y.path && x.line === y.line) {\n  return {first:first,second:second,spans:[one]};\n}\nconst two = await tools.read({path:y.path,start:y.line,end:y.line});\nreturn {first:first,second:second,spans:[one,two]};"
+    }
+  ]
+}

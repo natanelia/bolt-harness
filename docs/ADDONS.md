@@ -6,6 +6,8 @@ Can a voucher pay for shipping? In the [checkout example](../examples/checkout/s
 
 Run from the root of a trusted single-platform package on Linux or macOS with Python 3.11+. In a [source checkout](BUILD.md), replace the first line with the path to your executable, such as `BH="$(pwd -P)/target/quick/bh"`. This demo uses local Unix sockets, scripted model decisions and temporary copies of the example files. You need no account, model download or guest.
 
+The three demo scripts below set a temporary managed policy for the bundled fixture. Use the manual commands to check which selections your own policy permits.
+
 ```sh
 BH="$(pwd -P)/bh"
 python3 -EsB scripts/check_agent_addons.py "$BH"
@@ -55,6 +57,10 @@ Open native chat with the three local choices. Try `/addons`, `/view shop/pricin
 ```
 
 Keep reviewed [skills](SKILLS.md) and [extension packs](EXTENSIONS.md) outside the selected project. They grant no file access.
+
+## Compare a line with its test
+
+The optional [review kit](../integrations/addons/review-tools/README.md) works with alpha.7. Supply two literals, such as one expression from the implementation and one from the regression test. The extension returns both exact spans only when each literal has one visible match. Its offline check also tries an ambiguous term, a missing file grant and the skill without the extension.
 
 ## Connect MCP in either direction
 

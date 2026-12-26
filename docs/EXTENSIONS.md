@@ -4,16 +4,18 @@ A pack gives a reusable name to a read-only program. For example, [source.defini
 
 ## Try it with no account
 
-Run from the Bolt repository root. Both commands read the pack from outside the selected project. Neither contacts a provider.
+Run from the root of an extracted Linux or macOS package. In a source checkout, substitute the path to your binary for `./bh`. Both commands read the pack from outside the selected project and stay offline.
 
 ```sh
-bh extensions --base examples/checkout --extension examples/addons/source.json --json
-bh code --base examples/checkout --read shop/pricing.py \
+./bh extensions --base examples/checkout --extension examples/addons/source.json --json
+./bh code --base examples/checkout --read shop/pricing.py \
   --extension examples/addons/source.json \
   --program 'return await tools.extension({name:"source.definition", input:{query:"def invoice_total"}});'
 ```
 
 The result includes line 4 of `shop/pricing.py`. Use `--json` to see the content identity, advisory label and three calls. The example uses one extension call, one search and one exact read.
+
+To compare two locations, try [review.pair](../integrations/addons/review-tools/README.md). It can return a calculation and its test in the same observation. Identical literals share a search. A shared line needs just one read.
 
 ## Use from an agent task
 
