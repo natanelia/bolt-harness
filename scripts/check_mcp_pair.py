@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test a read-only Bolt MCP client against a second copy of the same trusted binary.
 
-Linux or macOS, Python 3.11+. Run python3 -ISB scripts/check_mcp_pair.py /absolute/path/to/bh.
+Linux or macOS, Python 3.11+. Run python3 -ISB scripts/check_mcp_pair.py /absolute/path/to/bh [--out pair.json].
 The attached client receives fixed decisions over stdin. Neither side runs a
 model, calls a network service, executes project files or has an edit grant.
 A one-call client can request a focused preview. It cannot finish the
@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import sys
 import tempfile
 
 LOCAL = ("invoice.py", "subtotal_cents = 2400\n")
@@ -127,6 +128,14 @@ def check_line(entry, fixture):
                                     path=path, span="s1", start=1, text=text), "Unexpected source line")
 
 
+def summary(receipt):
+    # Exclude task IDs, paths, source, arguments and service output.
+    return dict(status=receipt["status"], host_changes=receipt["host_changes"],
+                unresolved=len(receipt["unresolved_effects"]),
+                mcp_requests=receipt["usage"].get("mcp_requests", 0),
+                citations=[r["content"] for r in receipt["references"]])
+
+
 def exercise(bh, root):
     env = dict(HOME=str(root), PATH="", LANG="C.UTF-8", TERM="dumb", TMPDIR=str(root))
     if "BOLT_MANAGED_POLICY" in os.environ:
@@ -149,6 +158,7 @@ def exercise(bh, root):
     # Only this synthetic test derives a selection from the same trusted
     # binary. A real external service needs an independently reviewed pin.
     changed = ("0" if pin[0] != "0" else "1") + pin[1:]
+    cases = {}
     for label, selected, code in [("mismatch", changed, 2), ("selected", pin, 0)]:
         profile = root / (label + ".json")
         profile.write_bytes(compact(dict(schema="bolt.mcp/1", name="fees", principal="developer",
@@ -170,6 +180,8 @@ def exercise(bh, root):
         require(all(marker not in saved and marker not in compact(rec)
                     for marker in (b"delivery_cents", b"fees.py", b"Where is the delivery fee?")),
                 "Client retained advisory bytes or raw peer arguments")
+        cases[label] = dict(client=summary(rec), exit=child.returncode, selection=binding["id"],
+                            service=None, preview_calls=0)
         if code:
             require(not ss.exists() and not rec["references"] and not rec["answer"]
                     and any("inventory changed" in item["reason"] for item in rec["reasons"]),
@@ -187,6 +199,7 @@ def exercise(bh, root):
                 and nested[0]["intent"] == "ask" and nested[-1]["allowed"] == ["inspect", "discover", "finish"],
                 "Unexpected service task or grants")
         remote = review(bh, root, env, ss, 130, nested[0]["task"], 0)
+        cases[label].update(service=summary(remote), preview_calls=advisory["calls"])
         require(remote["base"] == nested[0]["base"] and not remote["answer"] and not remote["references"],
                 "The advisory preview became a completed service answer")
         # Both tasks issued s1. The client must cite its own approved bytes.
@@ -197,10 +210,30 @@ def exercise(bh, root):
     print(f"bolt {inventory['version']} | MCP {inventory['protocol']} | {', '.join(TOOLS)}")
     print("Mismatched inventory blocked before a server task. Selected preview returned fees.py:1.")
     print("Client answered from invoice.py:1. Service task cancelled on close. Both projects unchanged.")
+    return dict(schema="bolt.mcp-pair-fixture/1", platform=sys.platform, cases=cases,
+                inventory=pin, protocol=inventory["protocol"], version=inventory["version"],
+                tools=list(TOOLS), projects_unchanged=True)
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("bh", type=Path, help="Path to the single trusted Bolt executable")
+    cli.add_argument("--out", type=Path, help="Write a new sanitized local report")
+    args = cli.parse_args()
+    binary, driver = args.bh.resolve(strict=True), Path(__file__).resolve()
+    if args.out:
+        os.umask(0o077)
+        before = sha(binary), sha(driver)
     with tempfile.TemporaryDirectory(prefix="bolt-pair-") as tmp:
-        exercise(cli.parse_args().bh.resolve(strict=True), Path(tmp).resolve())
+        record = exercise(binary, Path(tmp).resolve())
+    if args.out:
+        require(before == (sha(binary), sha(driver)), "Executable or driver changed during capture")
+        record.update(binary=before[0], driver=before[1])
+        with args.out.open("x") as stream:
+            json.dump(record, stream, sort_keys=True, indent=2)
+            stream.write("\n")
