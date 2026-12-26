@@ -118,8 +118,8 @@ def churn(path, binary, kernel, cpu):
     return summary
 
 
-def paired(folder, binaries):
-    common = dict(binaries=binaries, cycles=SAMPLES, copies=8)
+def prompt_pairs(folder, binaries, cycles):
+    common = dict(binaries=binaries, cycles=cycles, copies=8)
     start, preview, layout = (folder / name for name in ("start.jsonl", "preview.jsonl", "layout.jsonl"))
     script = sha(Path(bench_welcome.__file__))
     first = header(start, **common, script=script, schema=bench_welcome.SCHEMA)
@@ -135,6 +135,11 @@ def paired(folder, binaries):
         memory = bench_layout.audit(layout)
     require(memory["control"][0]["checker"] == CONTROL_CHECKER and memory["trial"][0]["checker"] == CHECKER,
             "Wrong checker in the citation trial")
+    return platform, cpu
+
+
+def paired(folder, binaries):
+    platform, cpu = prompt_pairs(folder, binaries, SAMPLES)
     fixed = None
     for core in (2, 3):
         path = folder / f"commands-{core}.jsonl"
@@ -154,13 +159,17 @@ def audit(root: Path, sha256: str, control: str):
     require(sha256 != control and all(re.fullmatch("[0-9a-f]{64}", h) for h in (sha256, control)),
             "Expected two different executable hashes")
     folder = root / "terminal"
-    platform, cpu = paired(folder, dict(trial=sha256, control=control))
+    binaries = dict(trial=sha256, control=control)
+    platform, cpu = paired(folder, binaries)
+    require(prompt_pairs(folder / "confirmation", binaries, 500) == (platform, cpu),
+            "Unexpected host for the 500-pair confirmation")
     flow = folder / "flow.jsonl"
     h = header(flow, binary=sha256, version="bh " + VERSION, samples=SAMPLES)
     require(h["host"][:3] == platform, "Different flow host")
     stats = check_chat_flow.audit(flow)
     check_chat_flow.check_limits(stats)
-    return dict(binary=sha256, control=control, terminal_pairs_per_form=SAMPLES, command_pairs_per_cpu_case=240,
+    return dict(binary=sha256, control=control, terminal_pairs_per_form=SAMPLES, confirmation_per_form=500,
+                command_pairs_per_cpu_case=240,
                 flow_p95_ns={k: v["p95"] for k, v in stats.items()}, idle=idle(folder / "chat.json", sha256),
                 stream=streams(folder / "streams.json", sha256, platform),
                 churn=churn(folder / "churn.jsonl", sha256, platform[1], cpu))

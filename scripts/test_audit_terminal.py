@@ -132,11 +132,17 @@ class TerminalAudit(unittest.TestCase):
         flow = self.save("flow.jsonl", dict(binary=self.binary, version="bh " + lab.VERSION, samples=100,
                                             host=[*self.platform, "3.11"]))
         totals = {k: dict(p95=20) for k in lab.check_chat_flow.P95_NS}
-        with patch.object(lab, "paired", return_value=(self.platform, self.cpu)), \
+        with patch.object(lab, "prompt_pairs", return_value=(self.platform, self.cpu)) as confirm, \
+                patch.object(lab, "paired", return_value=(self.platform, self.cpu)), \
                 patch.object(lab.check_chat_flow, "audit", return_value=totals), \
                 patch.object(lab, "streams"), patch.object(lab, "idle"), patch.object(lab, "churn"):
             check = lambda: lab.audit(self.root, self.binary, self.control)
             self.assertEqual(check()["flow_p95_ns"]["raw_edit"], 20)
+            confirm.assert_called_once_with(self.folder / "confirmation", self.pair, 500)
+            confirm.return_value = (self.platform, "other CPU")
+            with self.assertRaisesRegex(ValueError, "500-pair"):
+                check()
+            confirm.return_value = (self.platform, self.cpu)
             self.reject(flow, check, ("binary", self.control), ("samples", 10), ("host", 0, "Darwin"))
             totals["raw_edit"]["p95"] = lab.check_chat_flow.P95_NS["raw_edit"]
             with self.assertRaisesRegex(ValueError, "raw_edit"):
