@@ -56,7 +56,7 @@ The goal is to change `LABEL` from `Grey` to `Gray` and leave `FALLBACK` and eve
 | Claude Code | Offline warning | 166.772 / 445.884 | — | 188.655 / 471.188 | 112.891 / 113.793 |
 | Pi | Editor | 860.214 / 1,319.158 | 928.812 / 1,396.773 | — | 105.875 / 108.211 |
 
-The screen clock ends at a recognized editor or sign-in prompt on a pseudo-terminal. Claude Code displayed an offline warning, so we give the time to that diagnostic separately. Sign-in and an editor let the user do different things. The first byte may be a terminal control sequence. No prompt was submitted.
+The screen clock ends at a recognized editor or sign-in prompt on a pseudo-terminal. Claude Code displayed an offline warning, so we give the time to that diagnostic separately. Sign-in and an editor let the user do different things. The first byte may be a terminal control sequence. The 120 × 40 terminal responds to a fixed set of startup queries. It leaves palette queries unanswered, so each program’s fallback wait counts. The clock stops on receipt of the matching bytes, before display painting. No prompt was submitted.
 
 | CLI | Observed | Samples | Processes in sample | PSS · MiB |
 | --- | ---: | ---: | ---: | ---: |
