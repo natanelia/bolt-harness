@@ -281,12 +281,17 @@ def _bound(domain, parts):
     return digest.hexdigest()
 
 
+def checker_input(name):
+    return name.startswith(("src/", "crates/")) or name in (
+        "Cargo.toml", "Cargo.lock", "build.rs", "guest/suite.py", "guest/suite.mjs",
+        "tests/fixtures/lanes/acceptance.json", "tests/fixtures/lanes/graph.py",
+        "tests/fixtures/lanes/correct.patch",
+    )
+
+
 def source_fingerprint(source):
     """Independently enumerate checker inputs in the order required by build.rs."""
-    names = sorted(k for k in source if k.startswith(("src/", "crates/")) or
-                   k in ("Cargo.toml","Cargo.lock","build.rs","guest/suite.py","guest/suite.mjs",
-                         "tests/fixtures/lanes/acceptance.json","tests/fixtures/lanes/graph.py",
-                         "tests/fixtures/lanes/correct.patch"))
+    names = sorted(k for k in source if checker_input(k))
     require(re.findall(r'^\s*"([a-zA-Z0-9_./-]+)",$',source["build.rs"].decode(),re.M) == names,
             "Checker fingerprint omits or reorders a tracked input")
     return _bound(b"bolt.checker.sources/1", [part for k in names for part in (k.encode(), source[k])])
@@ -305,6 +310,17 @@ def check_fingerprint(source, image_id, checkpoint):
     profile = b"linux-amd64/qemu-checkpoint/1" if checkpoint else b"linux-amd64/qemu-project/1"
     policy, = re.findall(rb'const POLICY: &str = "([^"]+)";', source["src/contract.rs"])
     return identity, _bound(b"bolt.checker/2", [policy,profile,image_id.encode("ascii"),identity.encode("ascii")])
+
+
+def controller_identity(source, builds, checkpoint):
+    """Check the guest pin and each native binary against the selected source bytes."""
+    profile = b"CHECKPOINT_IMAGE" if checkpoint else b"COLD_IMAGE"
+    image, = re.findall(rb'const '+profile+rb': &str =\s*"(sha256:[a-f0-9]{64})";', source["src/guest.rs"])
+    require(image in builds["linux-x86_64"], "Controller missing the selected guest pin")
+    identity, checker = check_fingerprint(source, image.decode("ascii"), checkpoint)
+    for data in builds.values():
+        check_binary_source(data, identity)
+    return image.decode("ascii"), identity, checker
 
 
 def package_version(source):
@@ -449,13 +465,7 @@ def main():
     version = package_version(source)
     evidence = platform_dir(version, args.checkpoint)
     revision, builds = checked_builds(args.capture, source, version, args.checkpoint)
-    profile = b"CHECKPOINT_IMAGE" if args.checkpoint else b"COLD_IMAGE"
-    image_id, = re.findall(rb'const '+profile+rb': &str =\s*"(sha256:[a-f0-9]{64})";',source["src/guest.rs"])
-    require(image_id in builds["linux-x86_64"], "Controller missing the selected guest pin")
-    image_id = image_id.decode("ascii")
-    identity, checker = check_fingerprint(source, image_id, args.checkpoint)
-    for data in builds.values():
-        check_binary_source(data, identity)
+    image_id, identity, checker = controller_identity(source, builds, args.checkpoint)
     title = f"Bolt-{version}" + ("-preview" if args.checkpoint else "")
     epoch = int(command("git", "log", "-1", "--format=%ct"))
     items = {k: v for k, v in builds.items() if not k.startswith("macos")}

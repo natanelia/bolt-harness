@@ -10,7 +10,8 @@ import tempfile
 import zipfile
 
 from index_ir import index
-from package import TARGETS, check_smoke, inspect_native, platform_dir, require, sha, stream_digest
+from package import (TARGETS, check_smoke, checker_input, controller_identity, inspect_native,
+                     package_version, platform_dir, require, sha, stream_digest)
 from package_ir import CORE_MANIFEST, check_manifest, local_indexes
 from verify_ir import verify
 
@@ -63,6 +64,26 @@ def executables(cli, prefix, build):
             previous = offset+length
     require(set(bodies)==set(TARGETS),"Missing platform binary")
     return bodies
+
+
+def check_source(cli, prefix, build, binaries):
+    """Recompute the receipt identity from archived source, independently of BUILD.json."""
+    require(build["schema"] == "bolt.distribution/1" and type(build["checkpoint"]) is bool
+            and all(re.fullmatch("[0-9a-f]{40}", build[k]) for k in ("source_revision", "build_revision")),
+            "Invalid distribution metadata")
+    source = {}
+    for path in cli.namelist():
+        if path.startswith(prefix) and checker_input(name := path[len(prefix):]):
+            source[name] = cli.read(path)
+    version = package_version(source)
+    require(version == build["version"], "Package version differs from the archived controller")
+    # These two archived previews shipped the lane fixtures as examples,
+    # before the checker itself started compiling them into its identity.
+    if version in ("5.0.0-alpha.5", "5.0.0-alpha.6") and CORE_MANIFEST not in source:
+        source = {k: v for k, v in source.items() if not k.startswith("tests/fixtures/lanes/")}
+    image, identity, checker = controller_identity(source, binaries, build["checkpoint"])
+    require(build["checker_source"] == identity and build["checker"] == checker
+            and build.get("guest_image", image) == image, "Packaged checker or guest identity mismatch")
 
 
 def check_index(path,table,count):
@@ -131,9 +152,12 @@ def readback(archive,modules):
         trace = ir.read("builds.jsonl")
         require(cli.read(evidence+"platforms/builds.jsonl")==trace,"Different CLI and IR builds")
         header,*rows = map(json.loads,trace.splitlines())
-        require(header["revision"]==build["build_revision"] and header["checkpoint"] is build["checkpoint"]
-                and [r["label"] for r in rows]==list(TARGETS),"Different revision, profile or platform set")
+        require(header["schema"] == "bolt.build/1" and header["revision"] == build["build_revision"]
+                and header["checkpoint"] is build["checkpoint"] and [r["label"] for r in rows] == list(TARGETS)
+                and all(r["exit"] == 0 and r["image_override"] is None for r in rows),
+                "Different revision, profile or platform set")
         binaries = executables(cli,prefix,build)
+        check_source(cli, prefix, build, binaries)
         with_core = prefix+CORE_MANIFEST in cli.namelist()
         scripts = {"scripts/smoke.sh": cli.read(prefix+"scripts/smoke.sh")}
         for row in rows:
@@ -147,6 +171,7 @@ def readback(archive,modules):
             r = outputs[label] = target(label,Path(tmp)/"module.ll",ir,header,row,raw,binaries[label],with_core)
             print(label,r["modules"],"modules and",r["indexed"],"definitions verified",flush=True)
     return dict(schema="bolt.llvm.readback/1",build=build["build_revision"],source=build["source_revision"],
+                version=build["version"],checker=build["checker"],checker_source=build["checker_source"],
                 ir_zip_sha256=sums[modules],cli_zip_sha256=sums[archive],verifier="LLVMVerifyModule",
                 compiler=header["tools"]["compiler"],llvm=rows[0]["llvm_ir"]["llvm"],targets=outputs,
                 total_modules=sum(r["modules"] for r in outputs.values()),
