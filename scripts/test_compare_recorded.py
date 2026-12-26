@@ -33,8 +33,12 @@ class Comparison(unittest.TestCase):
         mock(recorded.audit_offline, artifact["sha256"], "binary_id")
         mock(recorded.bench_cli, (self.commands, {"--help": flags}))
         mock(recorded.bench_first_screen, (self.screen, screen))
+        self.usage = {arm: dict(complete=True, sampled=100, pss_kib=dict(p50=1024, p95=2048))
+                      for arm in recorded.NAMES}
+        self.memory = deepcopy(self.screen)
+        mock(recorded.bench_first_screen, (self.memory, self.usage), "audit_pss")
         mock(recorded.bench_read_task, (self.read, {a: dict(evidence_ns=timing) for a in tools}))
-        self.last = mock(recorded.bench_edit_task, (self.edit, {a: dict(result_ns=timing) for a in tools}))
+        self.last = mock(recorded.bench_edit_task, (self.edit, {a: dict(result_ns=timing, artifact_ns=timing) for a in tools}))
 
     def test_tabulate_only_measured_conditions(self):
         lines = recorded.report(Path("reports")).splitlines()
@@ -46,6 +50,12 @@ class Comparison(unittest.TestCase):
         self.assertIn("Bolt 2.50", "\n".join(lines))
         self.last.assert_called_once_with(Path("reports/edit-task.jsonl"))
 
+    def test_missing_memory_stays_unavailable(self):
+        self.usage["pi"].update(complete=False, sampled=98)
+        rows = recorded.report(Path("reports")).splitlines()
+        self.assertTrue(any("Pi" in row and "98/100" in row and "—" in row for row in rows))
+        self.assertTrue(any("Bolt" in row and "1.00/2.00" in row and "100/100" in row for row in rows))
+
     def test_mixed_identities_are_rejected(self):
         for row, key in ((self.commands["binaries"]["bolt"], "sha256"),
                          (self.screen["binaries"]["pi"]["node"], "bytes"),
@@ -53,7 +63,7 @@ class Comparison(unittest.TestCase):
                          (self.read["versions"], "node"),
                          (self.read["binaries"]["codex"]["package"], "rg"),
                          (self.read["binaries"]["claude"], "sha256"),
-                         (self.edit, "cycles")):
+                         (self.memory["binaries"]["bolt"], "sha256"), (self.edit, "cycles")):
             with self.subTest(key=key), patch.dict(row, {key: 7}), self.assertRaises(ValueError):
                 recorded.report(Path("reports"))
 

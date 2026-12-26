@@ -288,7 +288,7 @@ The launcher checks `./bh`, `bin/<platform>/bh` and `target/release/bh` in order
 
 Run `./compare.sh --recorded` with Python 3.11+ from the full alpha.7 package. It checks the saved Linux x86-64 trials for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No local CLI or account is required. See [the recorded inputs](../evidence/alpha7/cli/) for versions and details.
 
-Each time column reports p50 and p95. A sign-in screen and an editor allow different actions. Claude Code reached an offline warning. The read and edit tasks used scripted providers. Antigravity had no matching tested offline route for those tasks. The memory row reports the median of the `--help` process peaks and can include the largest reaped child. It cannot establish total memory for a coding session.
+Each time column reports p50 and p95. A sign-in screen and an editor allow different actions. Claude Code reached an offline warning. The read and edit tasks used scripted providers. Antigravity had no matching tested offline route for those tasks. Artifact time includes collection of the result after exit, including Bolt’s private patch export. First-screen PSS comes from a separate session. It accounts for shared memory across the CLI and observed helpers. Missing samples appear as a count without percentiles. The `--help` figure is the median process peak, which can include the largest reaped child. Neither measure establishes peak memory during a coding session.
 
 ## Compare with the Codex CLI
 

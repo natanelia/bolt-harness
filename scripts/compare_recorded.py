@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Show the four recorded alpha.7 CLI comparisons. No CLI is launched."""
+"""Show the recorded alpha.7 CLI comparisons. No CLI is launched."""
 from pathlib import Path
 import sys
 
@@ -34,9 +34,11 @@ def report(directory):
     require(head["binaries"]["bolt"]["sha256"] == audit_offline.binary_id(directory, None),
             "A different Bolt build ran the commands")
     terminal, screens = bench_first_screen.audit(directory / "terminal.jsonl")
+    memory, usage = bench_first_screen.audit_pss(directory / "pss.jsonl")
+    require(memory["binaries"] == terminal["binaries"], "Mismatched memory trial")
     read, reads = bench_read_task.audit(directory / "read-task.jsonl")
     edit, edits = bench_edit_task.audit(directory / "edit-task.jsonl")
-    for scenario in (terminal, read, edit):
+    for scenario in (terminal, memory, read, edit):
         same_tools(scenario, head)
         require(scenario["binaries"]["codex"]["package"] == terminal["binaries"]["codex"]["package"],
                 "Mismatched Codex package")
@@ -62,7 +64,19 @@ def report(directory):
         "Bolt produced a checked private patch. Peers edited disposable files.",
         "Providers were scripted. Codex could use fallback model metadata.",
         "",
-        "Median peak RSS for --help in MiB · includes reaped children via wait4",
+        f"{'CLI':12}{'Edit artifact ms':>18}{'First PSS MiB':>21}{'PSS samples':>15}",
+    ])
+    for arm, name in NAMES.items():
+        sample = usage[arm]
+        artifact = ms(edits[arm]["artifact_ns"]) if arm != "agy" else "—"
+        pss = "/".join(f"{sample['pss_kib'][k]/1024:.2f}" for k in ("p50", "p95")) if sample["complete"] else "—"
+        lines.append(f"{name:12}{artifact:>18}{pss:>21}{sample['sampled']:>11}/100")
+    lines.extend([
+        "Artifact time includes exit and collection, including Bolt’s patch export.",
+        "PSS samples the CLI and visible helpers just after the screen or warning",
+        "in a separate trial. Missing samples withhold the PSS percentiles.",
+        "",
+        "Median peak RSS for --help in MiB · largest process high-water mark via wait4",
         "  ".join(f"{name} {commands['--help'][arm]['maxrss_kib']['p50'] / 1024:.2f}"
                   for arm, name in NAMES.items()),
         "See evidence/alpha7/cli for versions, raw records and measurement limits.",
