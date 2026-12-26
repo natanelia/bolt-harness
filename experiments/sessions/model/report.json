@@ -1,0 +1,141 @@
+{
+  "config": "5da949cc62366b533b1a7edc1985e6cd7e34427a1b38e33613edd0c18dd71ac7",
+  "depth": 5,
+  "distinct": 557,
+  "engine": "tla-ts",
+  "generated": 1047,
+  "model": "035db8856c8ef8b4678e2b0d57ca7dd385f6ed60bd00b01f818a03a91dfbfa16",
+  "mutations": {
+    "charge_hidden_row": {
+      "steps": 3,
+      "violated": "Window"
+    },
+    "claim_current": {
+      "steps": 4,
+      "violated": "Historical"
+    },
+    "corrupt_checkpoint": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "expose_denied_hint": {
+      "steps": 5,
+      "violated": "Sealed"
+    },
+    "expose_denied_row": {
+      "steps": 4,
+      "violated": "Sealed"
+    },
+    "forget_skip": {
+      "steps": 5,
+      "violated": "Disclosure"
+    },
+    "ignore_final_identity": {
+      "steps": 4,
+      "violated": "Guarded"
+    },
+    "ignore_old_policy": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "outside_window": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "over_read": {
+      "steps": 4,
+      "violated": "Window"
+    },
+    "read_without_admission": {
+      "steps": 2,
+      "violated": "Held"
+    },
+    "release_cancelled": {
+      "steps": 4,
+      "violated": "Guarded"
+    },
+    "release_policyChange": {
+      "steps": 4,
+      "violated": "Guarded"
+    },
+    "release_revoked": {
+      "steps": 4,
+      "violated": "Guarded"
+    },
+    "reopen_per_row": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "replay_effect": {
+      "steps": 4,
+      "violated": "Inert"
+    },
+    "restore_grant": {
+      "steps": 4,
+      "violated": "Inert"
+    },
+    "resume_session": {
+      "steps": 4,
+      "violated": "Inert"
+    },
+    "suppress_empty": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "trust_badAnchor": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "trust_denied": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "trust_missing": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "trust_pending": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "trust_unresolved": {
+      "steps": 5,
+      "violated": "Selection"
+    },
+    "wrong_order": {
+      "steps": 5,
+      "violated": "Selection"
+    }
+  },
+  "version": "0.0.24",
+  "witnesses": {
+    "FullEarly": {
+      "steps": 4,
+      "violated": "UnreachableFullEarly"
+    },
+    "HeldPair": {
+      "steps": 5,
+      "violated": "UnreachableHeldPair"
+    },
+    "HiddenBeforeEmpty": {
+      "steps": 5,
+      "violated": "UnreachableHiddenBeforeEmpty"
+    },
+    "HiddenWindow": {
+      "steps": 5,
+      "violated": "UnreachableHiddenWindow"
+    },
+    "Replaced": {
+      "steps": 5,
+      "violated": "UnreachableReplaced"
+    },
+    "Revoked": {
+      "steps": 5,
+      "violated": "UnreachableRevoked"
+    },
+    "SwapRestored": {
+      "steps": 5,
+      "violated": "UnreachableSwapRestored"
+    }
+  }
+}
