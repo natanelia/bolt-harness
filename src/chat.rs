@@ -120,16 +120,20 @@ impl Session {
     // contact the provider while setting up or reviewing a selection.
     fn profile(&self) -> Result<Option<String>> {
         if matches!(self.setup.provider, Route::ChatGpt) {
-            let profile = self.setup.account.as_deref().unwrap_or("default");
+            let profile = self.limits.account(self.setup.account.as_deref()).ok();
             let model = self
                 .setup
                 .model
                 .as_deref()
                 .unwrap_or(chatgpt::DEFAULT_MODEL);
-            chatgpt::validate(profile, model)?;
-            Ok(Some(format!(
-                "  Profile    {profile} · requested model {model} · login unchecked"
-            )))
+            // Validate the requested model even when bare mode has no account.
+            chatgpt::validate(profile.unwrap_or("default"), model)?;
+            Ok(Some(match profile {
+                Some(alias) => {
+                    format!("  Profile    {alias} · requested model {model} · login unchecked")
+                }
+                None => String::from("  Profile    none · --bare requires --account for ChatGPT"),
+            }))
         } else if self.setup.account.is_some() {
             Err(Problem::blocked("--account is only for ChatGPT."))
         } else {
@@ -145,7 +149,12 @@ impl Session {
             "  Root       {base}\n  Provider   {}  ·  {}  ·  {}\n  Per task   {} s  ·  {} MiB  ·  {} decisions  ·  {} edits",
             setup.provider.name(),
             printable(setup.model.as_deref().unwrap_or("default")),
-            if setup.local_profile.is_some() {
+            if self.limits.bare
+                && setup.account.is_none()
+                && matches!(setup.provider, Route::ChatGpt)
+            {
+                "no account selected"
+            } else if setup.local_profile.is_some() {
                 "selected local model peer · no metered dispatch"
             } else if setup.bedrock_budget.is_some() {
                 "shared local AWS estimate · invoice unknown"
@@ -360,6 +369,12 @@ impl Session {
                 return Ok(Action::Done);
             }
             "show" => {
+                // A requested preview must not present stale add-ons as still available.
+                drop(
+                    self.setup
+                        .addons
+                        .load(&self.setup.scope.base, &self.limits)?,
+                );
                 if let Some(profile) = self.profile()? {
                     println!("{profile}");
                 }

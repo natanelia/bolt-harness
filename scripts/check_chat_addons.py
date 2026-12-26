@@ -162,8 +162,14 @@ def exercise(binary, home):
         require("Profile    default · requested model gpt-6.2-sol · login unchecked" in summary,
                 "The default profile or requested model is missing")
 
+    absent = "Profile    none · --bare requires --account for ChatGPT"
+    with chat(binary, home, RIGHTS + ["read"], "--bare", "--read", "fee.py", selected="no account selected") as issue:
+        reply = issue("/show", absent, exact=False)
+        require("Profile    default" not in reply, "Bare mode inherited an account")
+        issue("/view fee.py", SOURCE, exact=False)
+
     explicit = "Profile    review-2 · requested model sample-model · login unchecked"
-    with chat(binary, home, RIGHTS, "--account", "review-2", "--model", "sample-model",
+    with chat(binary, home, RIGHTS, "--bare", "--account", "review-2", "--model", "sample-model",
               selected=explicit) as issue:
         issue("/show", explicit, exact=False)
         issue("/addons", NONE)
@@ -182,6 +188,7 @@ def exercise(binary, home):
         require(changed != pack, "Update the extension fixture mutation")
         copy.write_bytes(changed)
         issue("/tools", STALE, exact=False)
+        issue("/show", STALE, exact=False)
         issue(f"/skill {skill}", STALE, exact=False)
         issue("/code-mode on", STALE, exact=False)
         copy.write_bytes(pack)
@@ -202,6 +209,7 @@ def exercise(binary, home):
         revoked = dict(json.loads(policy.read_bytes()), version=2, allow=[])
         policy.write_text(json.dumps(revoked))
         issue("/tools", DENIED, exact=False)
+        issue("/show", DENIED, exact=False)
         issue("/addons", DENIED, exact=False)
         issue("/addons clear", NONE)
 
