@@ -1,0 +1,61 @@
+# Try Bolt offline
+
+**Can a voucher pay for shipping?** Trace the bundled checkout without an account, a model or a guest. Bolt reads the example as text.
+
+From the root of a [verified single-platform package](../README.md#choose-a-build), use `./bh` on Linux or macOS and `.\bh.exe` in Windows PowerShell.
+
+## Find the function
+
+```sh
+./bh addons --base examples/checkout --skill integrations/addons/review-pricing/SKILL.md --extension examples/addons/source.json --code-mode
+```
+
+The [skill](SKILLS.md) `review-pricing` gives advice. The [extension](EXTENSIONS.md) lists `source.definition`. The preview grants no file access. Use `--read` to select one file.
+
+**Linux and macOS**
+
+```sh
+./bh code --base examples/checkout --read shop/pricing.py --extension examples/addons/source.json --call source.definition --input '{"query":"def invoice_total"}'
+```
+
+**Windows PowerShell** · Keep this on one line. `--%` lets the executable receive the quoted JSON.
+
+```powershell
+.\bh.exe --% code --base examples/checkout --read shop/pricing.py --extension examples/addons/source.json --call source.definition --input "{\"query\":\"def invoice_total\"}"
+```
+
+Look for `invoice_total` on line **4**. Change the query to `voucher_cents` and the tool reports **2 matches**. It only returns a line for a unique hit.
+
+## Read the calculation
+
+[Code Mode](CODE_MODE.md) accepts a small JavaScript subset. This program asks for one exact line.
+
+```sh
+./bh code --base examples/checkout --read shop/pricing.py --program "return await tools.read({path:'shop/pricing.py',start:7,end:7});"
+```
+
+```python
+return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)
+```
+
+The [calculation](../examples/checkout/shop/pricing.py#L7) subtracts the voucher **after** adding shipping. With 500 cents of goods, 550 cents of delivery and a 750-cent voucher, the code charges 300 cents. The [function’s documented policy](../examples/checkout/shop/pricing.py#L5) leaves all 550 cents of delivery payable.
+
+## Find a session again
+
+```sh
+./bh session new --base examples/checkout --state demo-state
+./bh sessions --base examples/checkout --state demo-state
+```
+
+Look for the new ID and **0 turns**. These commands create a checkpoint in `demo-state` without starting an agent task. [History](SESSIONS.md) filters the store’s newest 50 checkpoints by project. Reopen with the same `--base` and `--state`. Reopening restores no permissions.
+
+## Try MCP in both directions
+
+These optional demos use Python 3.11+ and temporary state.
+
+| Direction | Linux and macOS | Windows PowerShell |
+| --- | --- | --- |
+| [Bolt serves four read-only tools](MCP_QUICKSTART.md) over standard input and output | `python3 -IS integrations/mcp/checkout.py ./bh` | `py -3 -IS .\integrations\mcp\checkout.py .\bh.exe` |
+| [Bolt queries a local handbook](MCP_CLIENT.md) over a private Unix socket pair | `python3 -IS integrations/addons/handbook.py ./bh` | Client unavailable |
+
+The first demo cites line 7. The second makes one approved call and compares the calculation with the handbook. To see a private repair and independent check, follow the [checkout review](ADDONS.md#check-a-private-fix) on Linux x86-64.

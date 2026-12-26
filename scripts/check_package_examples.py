@@ -215,6 +215,9 @@ def smoke(files, version):
                 and span["text"] == "def invoice_total(items, voucher_cents):\n",
                 "Wrong Code Mode definition or scope")
         if has_profiles:
+            choices = run(bh, "extensions", "--print", "--base", BASE, "--extension", PACK)
+            require(b"source.definition" in choices and b"--call" in choices and b"await tools." not in choices,
+                    "Plain preview omitted callable names or exposed an implementation")
             direct = terminal(run(bh, "code", "--json", "--base", BASE, "--read", SOURCE,
                                   "--extension", PACK, "--call", "source.definition",
                                   "--input", '{"query":"def invoice_total"}'))
@@ -222,6 +225,20 @@ def smoke(files, version):
                     and direct["value"] == span and direct["revision"] == result["revision"]
                     and direct["calls"] == 2 and direct["advisory"] is True
                     and "code_mode" not in direct["addons"], "Wrong named extension result or grants")
+            count = terminal(run(bh, "code", "--json", "--base", BASE, "--read", SOURCE,
+                                 "--extension", PACK, "--call", "source.definition",
+                                 "--input", '{"query":"voucher_cents"}'))
+            require(count["calls"] == 1 and count["value"] == dict(matches=2),
+                    "Ambiguous terms must not return a line")
+            line = terminal(run(bh, "code", "--json", "--base", BASE, "--read", SOURCE,
+                                "--program", "return await tools.read({path:'shop/pricing.py',start:7,end:7});"))
+            require(line["value"]["text"] == files[f"{BASE}/{SOURCE}"].decode().splitlines(True)[6]
+                    and line["value"]["editable"] is False, "Wrong shipping line in the quickstart")
+            created = terminal(run(bh, "session", "new", "--json", "--base", BASE, "--state", "demo-state"))
+            listed = terminal(run(bh, "sessions", "--json", "--base", BASE, "--state", "demo-state"))
+            require(listed["sessions"] == [dict(session=created["session"], turns=0, latest=None, recorded=None)]
+                    and not listed["current"] and not listed["context_restored"],
+                    "Quickstart session was missing or unexpectedly populated")
         require(json.loads(demo(SERVER, "--config")) == dict(command=str(bh), args=[
             "mcp", "--bare", "--base", str(root / BASE), "--read", SOURCE]), "Wrong server command")
         require(b"shop/pricing.py:7" in demo(SERVER), "Missing MCP server citation")
