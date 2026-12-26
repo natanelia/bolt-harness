@@ -10,7 +10,7 @@ use crate::{
     edit::Workspace,
     guidance::Level,
     problem::{Problem, Result, Status, short},
-    provider::Route,
+    provider::{Route, chatgpt},
     runtime::{Clock, Limits},
     source::{
         self, Scope,
@@ -40,7 +40,7 @@ const GUIDE: &str =
   /focus-query TEXT    preselect a search for the next task (up to four, no text clears)
   /delete PATH  allow private removal only       checkout stays untouched
   /follow [ID]  re-read citations on next turn   /follow clear  drop this selection
-  /clear        clear the selection              /show         preview permissions
+  /clear        clear the selection              /show         permissions and model
   /contract PATH  choose JSON examples           /test PATH    choose failing test
   /witness      inspect a missing expectation    /expect JSON  supply its after value
   /regression PATH  add a required test          /checks       show acceptance inputs
@@ -116,6 +116,27 @@ fn local_queries(op: &str, arg: &str) -> Result<Vec<String>> {
 }
 
 impl Session {
+    // This describes only the requested route. Do not open the vault or
+    // contact the provider while setting up or reviewing a selection.
+    fn profile(&self) -> Result<Option<String>> {
+        if matches!(self.setup.provider, Route::ChatGpt) {
+            let profile = self.setup.account.as_deref().unwrap_or("default");
+            let model = self
+                .setup
+                .model
+                .as_deref()
+                .unwrap_or(chatgpt::DEFAULT_MODEL);
+            chatgpt::validate(profile, model)?;
+            Ok(Some(format!(
+                "  Profile    {profile} · requested model {model} · login unchecked"
+            )))
+        } else if self.setup.account.is_some() {
+            Err(Problem::blocked("--account is only for ChatGPT."))
+        } else {
+            Ok(None)
+        }
+    }
+
     fn show(&self) {
         let setup = &self.setup;
         let grants = setup.scope.grant.summary();
@@ -339,6 +360,9 @@ impl Session {
                 return Ok(Action::Done);
             }
             "show" => {
+                if let Some(profile) = self.profile()? {
+                    println!("{profile}");
+                }
                 self.show();
                 return Ok(Action::Done);
             }
@@ -868,6 +892,12 @@ pub fn run(
         question: None,
         unfinished_confirmation: false,
     };
+    // Reject invalid explicit choices before creating a session checkpoint.
+    let profile = if session.setup.account.is_some() || session.setup.model.is_some() {
+        session.profile()?
+    } else {
+        None
+    };
     if let Some(id) = &session.setup.session {
         let clock = Clock::new(session.limits.clone(), cancel.clone());
         let (id, latest, count) = crate::store::session::start_chat(
@@ -902,6 +932,9 @@ pub fn run(
         "\n  {name}   {}   ·   private patches   ·   checkout untouched",
         env!("CARGO_PKG_VERSION")
     );
+    if let Some(profile) = profile {
+        println!("{profile}");
+    }
     session.show();
     println!("  /help  commands    /find  local search    /fix  private edit    /exit  quit");
     if !plain {

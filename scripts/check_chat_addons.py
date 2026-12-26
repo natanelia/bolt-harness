@@ -5,6 +5,8 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import pty
+import subprocess
 import tempfile
 import time
 
@@ -81,11 +83,36 @@ def chat(binary, home, rights, *args, selected=""):
     require(snapshot(home) == before, "Session exit changed files")
 
 
+def invalid_profiles(binary, home):
+    # A rejected alias must not create the requested new session or appear as trusted UI.
+    for flags, reason in [
+        (["--account", "PrivateFixture@"], b"Choose a Bolt account name"),
+        (["--model", "PrivateFixture@"], b"Invalid ChatGPT model ID"),
+        (["--provider", "codex", "--account", "private-alias"], b"--account is only for ChatGPT"),
+    ]:
+        before = snapshot(home)
+        master, slave = pty.openpty()
+        try:
+            result = subprocess.run(
+                [binary, "tui", "--state", home / "state", "--session", "new", *flags],
+                cwd=home / "project", stdin=slave, stdout=slave, stderr=slave,
+                env=dict(HOME=str(home), TERM="dumb", PATH=""), timeout=5)
+            os.set_blocking(master, False)
+            message = os.read(master, 8192)
+            require(result.returncode == 2 and reason in message and flags[-1].encode() not in message,
+                    "Invalid profile was accepted or echoed")
+            require(snapshot(home) == before, "A rejected profile left session state")
+        finally:
+            os.close(master)
+            os.close(slave)
+
+
 def exercise(binary, home):
     project = home / "project"
     project.mkdir()
     (project / "fee.py").write_text(SOURCE + "\n")
     (project / "SKILL.md").write_bytes(SKILL)
+    invalid_profiles(binary, home)
     skill = home / "external skills/review-pricing/SKILL.md"
     skill.parent.mkdir(parents=True)
     skill.write_bytes(SKILL)
@@ -131,7 +158,15 @@ def exercise(binary, home):
         issue("/code-mode on", all_three)
         issue("/clear", "Source selection cleared", exact=False)
         issue("/addons", NONE)
-        issue("/show", "No files selected", exact=False)
+        summary = issue("/show", "No files selected", exact=False)
+        require("Profile    default · requested model gpt-6.2-sol · login unchecked" in summary,
+                "The default profile or requested model is missing")
+
+    explicit = "Profile    review-2 · requested model sample-model · login unchecked"
+    with chat(binary, home, RIGHTS, "--account", "review-2", "--model", "sample-model",
+              selected=explicit) as issue:
+        issue("/show", explicit, exact=False)
+        issue("/addons", NONE)
 
     # Same names and lengths, different contents. Rejected updates must leave
     # the original pin and every unrelated selection intact.
@@ -183,7 +218,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="bolt-chat-addons-") as folder:
         exercise(args.binary.resolve(strict=True), Path(folder).resolve())
-    print("Terminal add-on selection, pins, clearing and managed permissions passed")
+    print("Terminal profiles, add-on selection, pins, clearing and managed permissions passed")
 
 
 if __name__ == "__main__":
