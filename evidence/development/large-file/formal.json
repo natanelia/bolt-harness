@@ -1,0 +1,178 @@
+{
+  "tla-ts": {
+    "models": {
+      "LargeFile": {
+        "config": "1912554dca0e154059faa9e4c2ac168e182760e95100efb92a13b3dade14bb62",
+        "counterexamples": {
+          "ignore_revocation": {
+            "steps": 4,
+            "violated": "Authorized"
+          },
+          "legacy_page": {
+            "steps": 3,
+            "violated": "Separate"
+          },
+          "missing_second": {
+            "steps": 4,
+            "violated": "Current"
+          },
+          "release_lost": {
+            "steps": 3,
+            "violated": "Screened"
+          },
+          "release_sensitive": {
+            "steps": 3,
+            "violated": "Screened"
+          },
+          "restored": {
+            "steps": 4,
+            "violated": "Current"
+          },
+          "return_new_for_old": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "stale_page": {
+            "steps": 3,
+            "violated": "Exact"
+          },
+          "suppress_all": {
+            "steps": 4,
+            "violated": "Delivered"
+          },
+          "wrong_id": {
+            "steps": 4,
+            "violated": "Exact"
+          }
+        },
+        "depth": 5,
+        "generated": 109,
+        "model": "05e214f4e3ec8135ef4a87f9fbf651a3fae0e8c7f7dcdb0a9828cd5333ce710a",
+        "states": 61,
+        "witnesses": {
+          "Historical": {
+            "steps": 5,
+            "violated": "UnreachableHistorical"
+          },
+          "LateDeny": {
+            "steps": 5,
+            "violated": "UnreachableLateDeny"
+          },
+          "New": {
+            "steps": 5,
+            "violated": "UnreachableNew"
+          },
+          "Page": {
+            "steps": 4,
+            "violated": "UnreachablePage"
+          },
+          "Restored": {
+            "steps": 4,
+            "violated": "UnreachableRestored"
+          },
+          "Unavailable": {
+            "steps": 4,
+            "violated": "UnreachableUnavailable"
+          },
+          "Unpinned": {
+            "steps": 5,
+            "violated": "UnreachableUnpinned"
+          },
+          "Unrelated": {
+            "steps": 4,
+            "violated": "UnreachableUnrelated"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "LargeFile": {
+        "config": "1912554dca0e154059faa9e4c2ac168e182760e95100efb92a13b3dade14bb62",
+        "counterexamples": {
+          "ignore_revocation": {
+            "steps": 4,
+            "violated": "Authorized"
+          },
+          "legacy_page": {
+            "steps": 3,
+            "violated": "Separate"
+          },
+          "missing_second": {
+            "steps": 4,
+            "violated": "Current"
+          },
+          "release_lost": {
+            "steps": 3,
+            "violated": "Screened"
+          },
+          "release_sensitive": {
+            "steps": 3,
+            "violated": "Screened"
+          },
+          "restored": {
+            "steps": 4,
+            "violated": "Current"
+          },
+          "return_new_for_old": {
+            "steps": 4,
+            "violated": "Exact"
+          },
+          "stale_page": {
+            "steps": 3,
+            "violated": "Exact"
+          },
+          "suppress_all": {
+            "steps": 4,
+            "violated": "Delivered"
+          },
+          "wrong_id": {
+            "steps": 4,
+            "violated": "Exact"
+          }
+        },
+        "depth": 5,
+        "generated": 109,
+        "model": "05e214f4e3ec8135ef4a87f9fbf651a3fae0e8c7f7dcdb0a9828cd5333ce710a",
+        "states": 61,
+        "witnesses": {
+          "Historical": {
+            "steps": 5,
+            "violated": "UnreachableHistorical"
+          },
+          "LateDeny": {
+            "steps": 5,
+            "violated": "UnreachableLateDeny"
+          },
+          "New": {
+            "steps": 5,
+            "violated": "UnreachableNew"
+          },
+          "Page": {
+            "steps": 4,
+            "violated": "UnreachablePage"
+          },
+          "Restored": {
+            "steps": 4,
+            "violated": "UnreachableRestored"
+          },
+          "Unavailable": {
+            "steps": 4,
+            "violated": "UnreachableUnavailable"
+          },
+          "Unpinned": {
+            "steps": 5,
+            "violated": "UnreachableUnpinned"
+          },
+          "Unrelated": {
+            "steps": 4,
+            "violated": "UnreachableUnrelated"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
