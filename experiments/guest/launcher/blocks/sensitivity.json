@@ -1,0 +1,43 @@
+{
+  "balanced_quartets": {
+    "count": 50,
+    "faster": 50,
+    "task_over_check": {
+      "p50": 0.8114004134200563,
+      "p95": 0.9486020211894869
+    }
+  },
+  "interpretation": "One scripted fixture. Descriptive only. No confidence or promotion claim.",
+  "omit_one_block_wall_p50": [
+    0.7837334699596743,
+    0.7852697274627709,
+    0.7815677777104308,
+    0.7848097684724156,
+    0.7852697274627709
+  ],
+  "paired_receipt": {
+    "p50": 0.784496307344444,
+    "p95": 0.9338536125672416
+  },
+  "paired_wall": {
+    "p50": 0.7843156122774726,
+    "p95": 0.9316644567567994
+  },
+  "schema": "bolt.lanes.sensitivity/1",
+  "series_digest": "7b81796287657c22cb28777676baaff5bd5f70d29f1faaa3fcef2ff20b4ab81e",
+  "task_first_create_no_faster": {
+    "count": 49,
+    "faster_through_exit": 46
+  },
+  "totals": {
+    "check_minus_task_us": 289709245,
+    "components": {
+      "attach_us": 48870500,
+      "initial_create_us": 6214499,
+      "management_us": -21185091,
+      "remainder_us": -1061898,
+      "repeated_create_us": 256871235
+    },
+    "task_over_check": 0.8001441487969384
+  }
+}

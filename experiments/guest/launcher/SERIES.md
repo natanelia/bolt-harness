@@ -12,13 +12,27 @@ The captured architecture, CPU, kernel, affinity, quota, memory limit, fixture, 
 
 ## What to archive
 
-In each block retain the original `results.jsonl` and all 40 arm directories, from `0-per_check` through `19-per_task`. Within each arm retain `run.jsonl`, `explain.jsonl`, `recover.jsonl` and their corresponding empty `run.stderr`, `explain.stderr` and `recover.stderr` files. Git tracks zero-byte files. The JSONL files keep the directories present automatically. **No empty directory needs recreating.** Leave the private task state in its original storage. The public replay never retrieves a journal or requires a `state/` directory.
+In each block retain the original `results.jsonl` and all 40 arm directories, from `0-per_check` through `19-per_task`. Within each arm retain `run.jsonl`, `explain.jsonl`, `recover.jsonl` and their corresponding empty `run.stderr`, `explain.stderr` and `recover.stderr` files. The compressed distribution retains even the empty stderr streams. Leave the private task state in its original storage. The public replay never retrieves a journal or requires a `state/` directory.
 
 Verify the public-only shape using the original two-pair pilot. The tests use fresh temporary copies in the test folder. They leave the supplied pilot untouched.
 
 ```sh
 python3 -ISB "$D/test_series.py" "$PILOT"
 ```
+
+## Replay the public files
+
+From the trusted repository root, use Python 3.11 or later. Each block stores the exact UTF-8 contents of 241 named streams in one compressed JSON object. The [reader](archive.py) checks the names and size, reconstructs only the expected files in temporary storage and invokes the same series audit as the uncompressed data. It never expands arbitrary archive paths.
+
+```sh
+D=experiments/guest/launcher
+python3 -ISB "$D/test_archive.py"
+python3 -ISB "$D/test_sensitivity.py"
+python3 -ISB "$D/archive.py" | cmp - "$D/blocks/series.json"
+python3 -ISB "$D/archive.py" --sensitivity | cmp - "$D/blocks/sensitivity.json"
+```
+
+For an independently collected block, use `python3 -ISB "$D/archive.py" --pack "$B1" NEW.json.gz`. The printed checksum covers the uncompressed JSON, so compression metadata cannot affect it. Review the release files for sensitive content before sharing. Keep [order and timing sensitivity](SENSITIVITY.md) separate from the original comparison.
 
 ## Read the summary
 

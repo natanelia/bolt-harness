@@ -1,0 +1,987 @@
+{
+  "aggregate": {
+    "metrics": {
+      "ambient_throttled_us": {
+        "per_check": {
+          "p50": 0.0,
+          "p95": 0
+        },
+        "per_check_minus_per_task": {
+          "p50": 0.0,
+          "p95": 0
+        },
+        "per_task": {
+          "p50": 0.0,
+          "p95": 0
+        }
+      },
+      "attach_us": {
+        "per_check": {
+          "p50": 9550710.0,
+          "p95": 12154552
+        },
+        "per_check_minus_per_task": {
+          "p50": 509813.0,
+          "p95": 2123577
+        },
+        "per_task": {
+          "p50": 8974670.5,
+          "p95": 11214927
+        }
+      },
+      "cleanup_us": {
+        "per_check": {
+          "p50": 487550.5,
+          "p95": 703175
+        },
+        "per_check_minus_per_task": {
+          "p50": -100415.0,
+          "p95": 130790
+        },
+        "per_task": {
+          "p50": 576982.5,
+          "p95": 877810
+        }
+      },
+      "controller_pss_kib": {
+        "per_check": {
+          "p50": 1862.0,
+          "p95": 1866
+        },
+        "per_check_minus_per_task": {
+          "p50": -12.0,
+          "p95": -8
+        },
+        "per_task": {
+          "p50": 1874.0,
+          "p95": 1878
+        }
+      },
+      "controller_span_cpu_us": {
+        "per_check": {
+          "p50": 56297.0,
+          "p95": 84154
+        },
+        "per_check_minus_per_task": {
+          "p50": 8435.5,
+          "p95": 28550
+        },
+        "per_task": {
+          "p50": 48285.5,
+          "p95": 67094
+        }
+      },
+      "create_us": {
+        "per_check": {
+          "p50": 3953983.0,
+          "p95": 5280650
+        },
+        "per_check_minus_per_task": {
+          "p50": 2510438.0,
+          "p95": 3886083
+        },
+        "per_task": {
+          "p50": 1302488.5,
+          "p95": 2154073
+        }
+      },
+      "eligible_us": {
+        "per_check": {
+          "p50": 14318556.5,
+          "p95": 17889776
+        },
+        "per_check_minus_per_task": {
+          "p50": 2995240.0,
+          "p95": 4944463
+        },
+        "per_task": {
+          "p50": 11356898.5,
+          "p95": 14203667
+        },
+        "task_over_check": {
+          "p50": 0.784263255741173,
+          "p95": 0.933790608873199
+        }
+      },
+      "engine_check_us": {
+        "per_check": {
+          "p50": 126984.0,
+          "p95": 199059
+        },
+        "per_check_minus_per_task": {
+          "p50": 3811.5,
+          "p95": 65392
+        },
+        "per_task": {
+          "p50": 120093.0,
+          "p95": 197639
+        }
+      },
+      "first_check_us": {
+        "per_check": {
+          "p50": 4883299.5,
+          "p95": 6222939
+        },
+        "per_check_minus_per_task": {
+          "p50": 208580.5,
+          "p95": 1773242
+        },
+        "per_task": {
+          "p50": 4662304.5,
+          "p95": 5838719
+        }
+      },
+      "guest_other_us": {
+        "per_check": {
+          "p50": 87459.5,
+          "p95": 169215
+        },
+        "per_check_minus_per_task": {
+          "p50": -5274.5,
+          "p95": 86280
+        },
+        "per_task": {
+          "p50": 91824.0,
+          "p95": 198203
+        }
+      },
+      "guest_starts": {
+        "per_check": {
+          "p50": 3.0,
+          "p95": 3
+        },
+        "per_check_minus_per_task": {
+          "p50": 0.0,
+          "p95": 0
+        },
+        "per_task": {
+          "p50": 3.0,
+          "p95": 3
+        }
+      },
+      "guest_us": {
+        "per_check": {
+          "p50": 14297457.5,
+          "p95": 17866440
+        },
+        "per_check_minus_per_task": {
+          "p50": 2990540.0,
+          "p95": 4944452
+        },
+        "per_task": {
+          "p50": 11328080.5,
+          "p95": 14181580
+        }
+      },
+      "initial_create_us": {
+        "per_check": {
+          "p50": 1424627.0,
+          "p95": 2273569
+        },
+        "per_check_minus_per_task": {
+          "p50": 7158.0,
+          "p95": 750245
+        },
+        "per_task": {
+          "p50": 1302488.5,
+          "p95": 2154073
+        },
+        "task_over_check": {
+          "p50": 0.9948886325770382,
+          "p95": 1.7386747181688547
+        }
+      },
+      "last_check_us": {
+        "per_check": {
+          "p50": 4667689.0,
+          "p95": 5838796
+        },
+        "per_check_minus_per_task": {
+          "p50": 1487068.0,
+          "p95": 2296319
+        },
+        "per_task": {
+          "p50": 3144749.5,
+          "p95": 4308180
+        }
+      },
+      "launcher_open_us": {
+        "per_check": {
+          "p50": 0.0,
+          "p95": 0
+        },
+        "per_check_minus_per_task": {
+          "p50": -2049.0,
+          "p95": -1038
+        },
+        "per_task": {
+          "p50": 2049.0,
+          "p95": 6326
+        }
+      },
+      "management_us": {
+        "per_check": {
+          "p50": 623372.5,
+          "p95": 863964
+        },
+        "per_check_minus_per_task": {
+          "p50": -206429.5,
+          "p95": 12524
+        },
+        "per_task": {
+          "p50": 854979.0,
+          "p95": 1126554
+        }
+      },
+      "non_guest_us": {
+        "per_check": {
+          "p50": 25169.5,
+          "p95": 46403
+        },
+        "per_check_minus_per_task": {
+          "p50": -767.5,
+          "p95": 20249
+        },
+        "per_task": {
+          "p50": 26961.0,
+          "p95": 42812
+        }
+      },
+      "outside_receipt_us": {
+        "per_check": {
+          "p50": 37061.5,
+          "p95": 56234
+        },
+        "per_check_minus_per_task": {
+          "p50": -3078.0,
+          "p95": 35646
+        },
+        "per_task": {
+          "p50": 35348.5,
+          "p95": 61205
+        }
+      },
+      "pack_us": {
+        "per_check": {
+          "p50": 53.0,
+          "p95": 157
+        },
+        "per_check_minus_per_task": {
+          "p50": -3.0,
+          "p95": 100
+        },
+        "per_task": {
+          "p50": 56.0,
+          "p95": 209
+        }
+      },
+      "qemu_cpu_us": {
+        "per_check": {
+          "p50": 7934050.5,
+          "p95": 9530851
+        },
+        "per_check_minus_per_task": {
+          "p50": 14692.5,
+          "p95": 1704458
+        },
+        "per_task": {
+          "p50": 7853983.5,
+          "p95": 9960068
+        },
+        "task_over_check": {
+          "p50": 0.9979641989218383,
+          "p95": 1.223667002509789
+        }
+      },
+      "qemu_peak_rss_kib": {
+        "per_check": {
+          "p50": 176396.0,
+          "p95": 176688
+        },
+        "per_check_minus_per_task": {
+          "p50": 40.0,
+          "p95": 428
+        },
+        "per_task": {
+          "p50": 176350.0,
+          "p95": 176720
+        }
+      },
+      "qemu_wall_us": {
+        "per_check": {
+          "p50": 7695085.5,
+          "p95": 9252141
+        },
+        "per_check_minus_per_task": {
+          "p50": 48770.5,
+          "p95": 1597948
+        },
+        "per_task": {
+          "p50": 7630125.5,
+          "p95": 9614936
+        }
+      },
+      "receipt_us": {
+        "per_check": {
+          "p50": 14321468.5,
+          "p95": 17892876
+        },
+        "per_check_minus_per_task": {
+          "p50": 2995453.0,
+          "p95": 4939709
+        },
+        "per_task": {
+          "p50": 11360030.0,
+          "p95": 14212195
+        }
+      },
+      "rejected_us": {
+        "per_check": {
+          "p50": 4620622.5,
+          "p95": 6078949
+        },
+        "per_check_minus_per_task": {
+          "p50": 1563590.0,
+          "p95": 2873743
+        },
+        "per_task": {
+          "p50": 3078884.0,
+          "p95": 4273375
+        }
+      },
+      "repeated_create_and_management_us": {
+        "per_check": {
+          "p50": 3199085.0,
+          "p95": 4389084
+        },
+        "per_check_minus_per_task": {
+          "p50": 2326796.0,
+          "p95": 3405945
+        },
+        "per_task": {
+          "p50": 854979.0,
+          "p95": 1126554
+        }
+      },
+      "repeated_create_us": {
+        "per_check": {
+          "p50": 2541297.5,
+          "p95": 3623695
+        },
+        "per_check_minus_per_task": {
+          "p50": 2541297.5,
+          "p95": 3623695
+        },
+        "per_task": {
+          "p50": 0.0,
+          "p95": 0
+        }
+      },
+      "reproduce_through_grade_us": {
+        "per_check": {
+          "p50": 4950421.5,
+          "p95": 6399896
+        },
+        "per_check_minus_per_task": {
+          "p50": 221577.0,
+          "p95": 1604344
+        },
+        "per_task": {
+          "p50": 4739237.5,
+          "p95": 5944480
+        }
+      },
+      "restart_check_us": {
+        "per_check": {
+          "p50": 0.0,
+          "p95": 0
+        },
+        "per_check_minus_per_task": {
+          "p50": -112053.0,
+          "p95": -89401
+        },
+        "per_task": {
+          "p50": 112053.0,
+          "p95": 203508
+        }
+      },
+      "wall_us": {
+        "faster": 97,
+        "per_check": {
+          "p50": 14354512.5,
+          "p95": 17943180
+        },
+        "per_check_minus_per_task": {
+          "p50": 3007876.0,
+          "p95": 4912456
+        },
+        "per_task": {
+          "p50": 11401127.0,
+          "p95": 14240626
+        },
+        "slower": 3,
+        "task_over_check": {
+          "p50": 0.7843156122774726,
+          "p95": 0.9316644567567994
+        },
+        "tied": 0
+      },
+      "worker_peak_rss_kib": {
+        "per_check": {
+          "p50": 8916.0,
+          "p95": 9048
+        },
+        "per_check_minus_per_task": {
+          "p50": 16.0,
+          "p95": 148
+        },
+        "per_task": {
+          "p50": 8912.0,
+          "p95": 9048
+        }
+      }
+    },
+    "pairs": 100
+  },
+  "binary": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+  "blocks": [
+    {
+      "finish_ns": 1798286034446910354,
+      "manifest": "aabd783cc591f0d228d073feba2dc1f1c0578ed21c65e25fea8b69b6ea3ee353",
+      "metrics": {
+        "initial_create_us": {
+          "per_check": {
+            "p50": 1382646.0,
+            "p95": 1730078
+          },
+          "per_check_minus_per_task": {
+            "p50": -66610.0,
+            "p95": 750245
+          },
+          "per_task": {
+            "p50": 1334723.5,
+            "p95": 2154073
+          },
+          "task_over_check": {
+            "p50": 1.0721808274294342,
+            "p95": 1.8267890490116627
+          }
+        },
+        "wall_us": {
+          "faster": 20,
+          "per_check": {
+            "p50": 14122599.5,
+            "p95": 18000559
+          },
+          "per_check_minus_per_task": {
+            "p50": 3000936.0,
+            "p95": 6631084
+          },
+          "per_task": {
+            "p50": 11079626.0,
+            "p95": 13436808
+          },
+          "slower": 0,
+          "task_over_check": {
+            "p50": 0.7899484725409369,
+            "p95": 0.9144185971757982
+          },
+          "tied": 0
+        }
+      },
+      "pairs": 20,
+      "start_ns": 1798285509717946287
+    },
+    {
+      "finish_ns": 1798286612656698237,
+      "manifest": "40510aaff16ff68bf15d660676a4d4d835648cb96f56424ec54b023b9b89ffc4",
+      "metrics": {
+        "initial_create_us": {
+          "per_check": {
+            "p50": 1570524.0,
+            "p95": 2324420
+          },
+          "per_check_minus_per_task": {
+            "p50": 179205.0,
+            "p95": 757394
+          },
+          "per_task": {
+            "p50": 1442665.5,
+            "p95": 2212027
+          },
+          "task_over_check": {
+            "p50": 0.8955325609870828,
+            "p95": 1.6242749778794365
+          }
+        },
+        "wall_us": {
+          "faster": 20,
+          "per_check": {
+            "p50": 16034982.0,
+            "p95": 18764107
+          },
+          "per_check_minus_per_task": {
+            "p50": 3140602.0,
+            "p95": 4968993
+          },
+          "per_task": {
+            "p50": 11882688.0,
+            "p95": 15236323
+          },
+          "slower": 0,
+          "task_over_check": {
+            "p50": 0.7772028835344595,
+            "p95": 0.8924749253016198
+          },
+          "tied": 0
+        }
+      },
+      "pairs": 20,
+      "start_ns": 1798286042984897446
+    },
+    {
+      "finish_ns": 1798287162501213152,
+      "manifest": "2bf30e4395d8bfd6cf0ba4831aad26789acf41c4c8de3f5bf1388d51de8b5054",
+      "metrics": {
+        "initial_create_us": {
+          "per_check": {
+            "p50": 1495962.5,
+            "p95": 2274884
+          },
+          "per_check_minus_per_task": {
+            "p50": 3230.5,
+            "p95": 735294
+          },
+          "per_task": {
+            "p50": 1444191.0,
+            "p95": 2137100
+          },
+          "task_over_check": {
+            "p50": 0.9974908426724298,
+            "p95": 1.2044587420138577
+          }
+        },
+        "wall_us": {
+          "faster": 19,
+          "per_check": {
+            "p50": 14765417.5,
+            "p95": 16410763
+          },
+          "per_check_minus_per_task": {
+            "p50": 2636614.0,
+            "p95": 4254066
+          },
+          "per_task": {
+            "p50": 12027150.5,
+            "p95": 14435206
+          },
+          "slower": 1,
+          "task_over_check": {
+            "p50": 0.8201914235907191,
+            "p95": 0.9437071517467943
+          },
+          "tied": 0
+        }
+      },
+      "pairs": 20,
+      "start_ns": 1798286617433148000
+    },
+    {
+      "finish_ns": 1798287656258135490,
+      "manifest": "d28fa10ae8744d0c4dbc1c944108a733a463099da937b6cd4186c2cbf804cf51",
+      "metrics": {
+        "initial_create_us": {
+          "per_check": {
+            "p50": 1305636.5,
+            "p95": 1818294
+          },
+          "per_check_minus_per_task": {
+            "p50": 41848.5,
+            "p95": 744893
+          },
+          "per_task": {
+            "p50": 1132851.5,
+            "p95": 1921595
+          },
+          "task_over_check": {
+            "p50": 0.9362279567873977,
+            "p95": 1.6925725295991751
+          }
+        },
+        "wall_us": {
+          "faster": 19,
+          "per_check": {
+            "p50": 13159654.0,
+            "p95": 15585567
+          },
+          "per_check_minus_per_task": {
+            "p50": 2776613.0,
+            "p95": 4377835
+          },
+          "per_task": {
+            "p50": 10868486.0,
+            "p95": 13709026
+          },
+          "slower": 1,
+          "task_over_check": {
+            "p50": 0.7837334699596743,
+            "p95": 0.9478653161605293
+          },
+          "tied": 0
+        }
+      },
+      "pairs": 20,
+      "start_ns": 1798287167439805159
+    },
+    {
+      "finish_ns": 1798288160080703845,
+      "manifest": "2eb8d2548fad974589f5d6992bb55c4ed293a7c1dd88ee3f334f8cda92d98e93",
+      "metrics": {
+        "initial_create_us": {
+          "per_check": {
+            "p50": 1413775.5,
+            "p95": 1755513
+          },
+          "per_check_minus_per_task": {
+            "p50": -59931.5,
+            "p95": 596562
+          },
+          "per_task": {
+            "p50": 1292488.5,
+            "p95": 1863893
+          },
+          "task_over_check": {
+            "p50": 1.058547686947669,
+            "p95": 1.5563082891889874
+          }
+        },
+        "wall_us": {
+          "faster": 19,
+          "per_check": {
+            "p50": 13831157.0,
+            "p95": 15478579
+          },
+          "per_check_minus_per_task": {
+            "p50": 3245052.0,
+            "p95": 4525482
+          },
+          "per_task": {
+            "p50": 11102327.5,
+            "p95": 12080167
+          },
+          "slower": 1,
+          "task_over_check": {
+            "p50": 0.7801415017190905,
+            "p95": 0.9199671338570338
+          },
+          "tied": 0
+        }
+      },
+      "pairs": 20,
+      "start_ns": 1798287660541042488
+    }
+  ],
+  "default_change": false,
+  "external_inference_calls": 0,
+  "failed_arms": 0,
+  "first_arm": {
+    "per_check": {
+      "metrics": {
+        "attach_us": {
+          "per_check": {
+            "p50": 9550710.0,
+            "p95": 12254051
+          },
+          "per_check_minus_per_task": {
+            "p50": 588291.5,
+            "p95": 2579117
+          },
+          "per_task": {
+            "p50": 8976385.5,
+            "p95": 11504312
+          }
+        },
+        "eligible_us": {
+          "per_check": {
+            "p50": 14318556.5,
+            "p95": 17946921
+          },
+          "per_check_minus_per_task": {
+            "p50": 3274458.5,
+            "p95": 5118431
+          },
+          "per_task": {
+            "p50": 11353413.0,
+            "p95": 13789059
+          },
+          "task_over_check": {
+            "p50": 0.777655747640892,
+            "p95": 0.933790608873199
+          }
+        },
+        "initial_create_us": {
+          "per_check": {
+            "p50": 1412217.0,
+            "p95": 2053208
+          },
+          "per_check_minus_per_task": {
+            "p50": -47984.0,
+            "p95": 774614
+          },
+          "per_task": {
+            "p50": 1283062.0,
+            "p95": 2031857
+          },
+          "task_over_check": {
+            "p50": 1.0396899444283987,
+            "p95": 1.8621493330694994
+          }
+        },
+        "management_us": {
+          "per_check": {
+            "p50": 649900.0,
+            "p95": 864170
+          },
+          "per_check_minus_per_task": {
+            "p50": -179935.0,
+            "p95": -16296
+          },
+          "per_task": {
+            "p50": 836960.0,
+            "p95": 1082204
+          }
+        },
+        "qemu_cpu_us": {
+          "per_check": {
+            "p50": 8004944.5,
+            "p95": 10339825
+          },
+          "per_check_minus_per_task": {
+            "p50": 229309.0,
+            "p95": 1758150
+          },
+          "per_task": {
+            "p50": 7749245.5,
+            "p95": 10043010
+          },
+          "task_over_check": {
+            "p50": 0.969795582922753,
+            "p95": 1.1793147317276633
+          }
+        },
+        "repeated_create_us": {
+          "per_check": {
+            "p50": 2517117.5,
+            "p95": 3720874
+          },
+          "per_check_minus_per_task": {
+            "p50": 2517117.5,
+            "p95": 3720874
+          },
+          "per_task": {
+            "p50": 0.0,
+            "p95": 0
+          }
+        },
+        "wall_us": {
+          "faster": 49,
+          "per_check": {
+            "p50": 14354512.5,
+            "p95": 18000559
+          },
+          "per_check_minus_per_task": {
+            "p50": 3318762.5,
+            "p95": 5118522
+          },
+          "per_task": {
+            "p50": 11410980.0,
+            "p95": 13835576
+          },
+          "slower": 1,
+          "task_over_check": {
+            "p50": 0.7773777358321985,
+            "p95": 0.9316644567567994
+          },
+          "tied": 0
+        }
+      },
+      "pairs": 50
+    },
+    "per_task": {
+      "metrics": {
+        "attach_us": {
+          "per_check": {
+            "p50": 9523072.0,
+            "p95": 11317368
+          },
+          "per_check_minus_per_task": {
+            "p50": 443841.0,
+            "p95": 2087314
+          },
+          "per_task": {
+            "p50": 8938466.0,
+            "p95": 11175661
+          }
+        },
+        "eligible_us": {
+          "per_check": {
+            "p50": 14367847.5,
+            "p95": 17464101
+          },
+          "per_check_minus_per_task": {
+            "p50": 2677313.5,
+            "p95": 4842941
+          },
+          "per_task": {
+            "p50": 11356898.5,
+            "p95": 14372254
+          },
+          "task_over_check": {
+            "p50": 0.8062122009955659,
+            "p95": 0.942395054834594
+          }
+        },
+        "initial_create_us": {
+          "per_check": {
+            "p50": 1432117.5,
+            "p95": 2279242
+          },
+          "per_check_minus_per_task": {
+            "p50": 12231.5,
+            "p95": 735294
+          },
+          "per_task": {
+            "p50": 1393179.5,
+            "p95": 2170381
+          },
+          "task_over_check": {
+            "p50": 0.993558444958829,
+            "p95": 1.575921596885325
+          }
+        },
+        "management_us": {
+          "per_check": {
+            "p50": 598834.5,
+            "p95": 863964
+          },
+          "per_check_minus_per_task": {
+            "p50": -233958.0,
+            "p95": 93269
+          },
+          "per_task": {
+            "p50": 878620.0,
+            "p95": 1233599
+          }
+        },
+        "qemu_cpu_us": {
+          "per_check": {
+            "p50": 7737357.0,
+            "p95": 9329726
+          },
+          "per_check_minus_per_task": {
+            "p50": -57601.0,
+            "p95": 1017802
+          },
+          "per_task": {
+            "p50": 7873562.5,
+            "p95": 9960068
+          },
+          "task_over_check": {
+            "p50": 1.007416286536971,
+            "p95": 1.2435950751521807
+          }
+        },
+        "repeated_create_us": {
+          "per_check": {
+            "p50": 2599669.0,
+            "p95": 3416813
+          },
+          "per_check_minus_per_task": {
+            "p50": 2599669.0,
+            "p95": 3416813
+          },
+          "per_task": {
+            "p50": 0.0,
+            "p95": 0
+          }
+        },
+        "wall_us": {
+          "faster": 48,
+          "per_check": {
+            "p50": 14402090.0,
+            "p95": 17487190
+          },
+          "per_check_minus_per_task": {
+            "p50": 2677381.5,
+            "p95": 4850126
+          },
+          "per_task": {
+            "p50": 11401127.0,
+            "p95": 14435206
+          },
+          "slower": 2,
+          "task_over_check": {
+            "p50": 0.8079800241434176,
+            "p95": 0.9437071517467943
+          },
+          "tied": 0
+        }
+      },
+      "pairs": 50
+    }
+  },
+  "guest_starts": 600,
+  "host": {
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "ambient_oom_events": 0,
+    "ambient_oom_kills": 0,
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "kernel": "6.18.64",
+    "machine": "x86_64",
+    "memory_limit_bytes": 17179869184,
+    "physical_identity_attested": false,
+    "quota": "400000 100000"
+  },
+  "human_review_ms": null,
+  "leases": 100,
+  "operation_cost_usd": null,
+  "rejected_candidates": 200,
+  "schema": "bolt.lanes.series/1",
+  "tasks": 200,
+  "totals": {
+    "per_check": {
+      "attach_us": 969327184,
+      "cleanup_us": 51055406,
+      "controller_span_cpu_us": 5859665,
+      "create_us": 399643369,
+      "guest_starts": 300,
+      "initial_create_us": 142772134,
+      "management_us": 64702834,
+      "qemu_cpu_us": 800238535,
+      "rejected_us": 474460712,
+      "repeated_create_us": 256871235,
+      "restart_check_us": 0,
+      "wall_us": 1449591009
+    },
+    "per_task": {
+      "attach_us": 920456684,
+      "cleanup_us": 60189125,
+      "controller_span_cpu_us": 4962660,
+      "create_us": 136557635,
+      "guest_starts": 300,
+      "initial_create_us": 136557635,
+      "management_us": 85887925,
+      "qemu_cpu_us": 803848598,
+      "rejected_us": 314041765,
+      "repeated_create_us": 0,
+      "restart_check_us": 12460809,
+      "wall_us": 1159881764
+    }
+  }
+}

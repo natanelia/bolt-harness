@@ -119,6 +119,8 @@ An abrupt host failure can leave a stopped container because the experiment need
 
 ## Experimental per-task launcher
 
+On one scripted [stale-link repair](../experiments/guest/launcher/blocks/README.md) with a rejected candidate and a correct retry, reusing the outer launcher reduced median time through exit from 14.35 to 11.40 seconds. The alpha.8 study measured one Linux host and a repeated three-check workload.
+
 `--task-launcher` can retain the stopped outer container between baseline, model decisions and candidate checks. Use a single language runtime and either a function contract or a selected test suite. Never combine it with `--group-launcher`. Under managed policy both `guest` and `task_launcher` must be allowed. Ordinary tasks still use a new container per check.
 
 ```sh

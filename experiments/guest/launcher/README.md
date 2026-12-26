@@ -1,5 +1,7 @@
 # Which part of a repair changed?
 
+[The 100-pair stale-link series](blocks/README.md) measures the time saved by reusing a stopped launcher between checks. Each check still starts a fresh guest.
+
 [Three two-pair pilots](pilots/PILOTS.md) cover a scripted stale-link bug, a Python checkout with all four add-ons and a CPython repair. Every check ran in a fresh VM. The first mandatory container creation differed sharply between arms of the first stale-link pair, so the pilot alone cannot support an efficiency claim.
 
 From the repository root, replay all 12 arms without launching Bolt.
@@ -16,7 +18,7 @@ python3 -ISB "$D/test_series.py" "$D/pilots/lanes"
 
 ## Collection plan
 
-For the [full series](SERIES.md), use the stale-link fixture. It includes a rejected candidate plus two checks on the right patch and has two repeated container creations that can be avoided. Run five independent blocks of 20 pairs in order. The pilot stays separate. Retain every arm, including failures, and allow no replacements. A missing or incomplete block makes the pooled comparison unavailable. The primary measure is repair through parent-observed exit. Report the even and odd order strata, the first mandatory creation and all avoided creation time separately. Check the pinned outputs and effects before interpreting speed. No result here permits changing the default in other projects.
+For the [full series](SERIES.md), use the stale-link fixture. It includes a rejected candidate plus two checks on the right patch and has two repeated container creations that can be avoided. Run five consecutive blocks of 20 pairs in order on the same host. The pilot stays separate. Retain every arm, including failures, and allow no replacements. A missing or incomplete block makes the pooled comparison unavailable. The primary measure is repair through parent-observed exit. Report the even and odd order strata, the first mandatory creation and all avoided creation time separately. Check the pinned outputs and effects before interpreting speed. No result here permits changing the default in other projects.
 
 Each pilot has a separate summary with exact check, effect and duration accounting. The reader accepts the lanes, checkout or CPython repair study. It imports only the standard library, opens local records and writes JSON to stdout. Save the report outside the capture. Keep pilot and confirmation directories separate.
 
