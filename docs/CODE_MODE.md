@@ -1,0 +1,68 @@
+# Code Mode
+
+Code Mode lets one request use the answer from one tool to decide what to ask the next tool. A small Rust interpreter evaluates a limited JavaScript syntax over JSON values. Bolt controls the available tools, the project selection and permission for every call.
+
+## Read the definition of a function
+
+From the Bolt repository root, try the checkout fixture. This local command uses no model. It grants read access to one file.
+
+```sh
+bh code --base examples/checkout --read shop/pricing.py --program '
+  const found = await tools.search({query: "def invoice_total"});
+  if (found.truncated || found.hits.length !== 1) {
+    return {matches: found.matches, truncated: found.truncated};
+  }
+  const hit = found.hits[0];
+  return await tools.read({path: hit.path, start: hit.line, end: hit.line});
+'
+```
+
+The fixture has one definition on line 4. The final read should include `def invoice_total(items, voucher_cents):` and a span reference. If the search returns no hit, several hits or a truncated page, the program reports the match count and truncation. The read is skipped.
+
+Shell arguments may be visible to other processes. Keep secrets out of programs. Use the shell quoting appropriate to your operating system.
+
+## Let the agent use Code Mode
+
+Add `--code-mode` to `bh chat`, `bh ask`, `bh fix` or `bh run`. In chat, `/code-mode on` and `/code-mode off` change the selection. Normal model usage and permissions still apply. A model can request the workspace summary with this action.
+
+```json
+{"op":"run","name":"code","input":"return await tools.workspace({});"}
+```
+
+A result is advisory data. Code Mode cannot edit files, run a shell, select a provider or certify a patch. Private changes and required checks still use their own operations.
+
+## Available local tools
+
+| Call | Purpose |
+| --- | --- |
+| `await tools.workspace({})` | Inspect the current approved workspace selection. |
+| `await tools.search({query: "text"})` | Find a literal in the selection. Supply `path` to focus on one approved file. Check `matches` and `truncated` before relying on `hits`. Each hit includes `path`, `line`, `byte` and `excerpt`. |
+| `await tools.read({path: "file.py", start: 1, end: 3})` | Read a bounded, inclusive line range and obtain `span` and `text`. |
+| `await tools.checks({})` | Inspect check information. This call cannot launch a test. |
+
+The host can also expose `tools.extension` and `tools.mcp` for specifically selected tools. A program cannot grant access to them. Extension programs are restricted to the four local tools in the table. Tool calls run sequentially, and a refusal or failure stops the program.
+
+## How to write a program
+
+- Use `const` for immutable block-local values. A binding must be declared before use. Reusing a visible name is an error. `input` is the JSON value supplied by the caller. `tools` is reserved for a literal tool name, followed by one object argument.
+- Use `if`, `else`, `?:`, `!`, `&&` and `||` for decisions. Only the selected branch runs. Conditions treat `false`, `null`, zero and the empty string as false. Empty arrays and objects are true.
+- Use `===` and `!==` on scalars. Numeric comparisons support `<`, `<=`, `>` and `>=`. No implicit conversions or comparisons of two object references are available.
+- Values include `null`, booleans, safe integer literals, strings, arrays and objects. Double-quoted strings support JSON escapes. Single-quoted strings support escaped apostrophes and backslashes. Use simple property names, quoted keys or literal nonnegative array indices. Missing properties and out-of-range indices stop execution. Array `.length` counts entries. String `.length` counts UTF-16 code units.
+- Write `await tools.search({...})`, then use the result through a binding or parentheses. Every path needs an explicit `return` with its expression starting on the same line. Separate statements with semicolons. Line and block comments are supported.
+- Loops, assignment, imports, function definitions, arbitrary calls, dynamic tool names, template strings and general JavaScript runtimes are unavailable. The keys `__proto__`, `prototype` and `constructor` are blocked. Objects cannot contain duplicate keys.
+
+## Limits and failure behavior
+
+The interpreter parses the complete program before any call, including unused branches. It resolves names and computes only forward jumps. Unsupported syntax, unknown bindings, an unreachable statement or too many written calls prevent dispatch. Permissions, tool-specific argument schemas and returned data are checked while the program runs. A later failure cannot undo earlier calls. No partial result is returned as a successful answer.
+
+| Resource | Bound |
+| --- | ---: |
+| UTF-8 program | 8 KiB |
+| Written tool calls, including skipped paths | 8 |
+| Compiled instructions | 512 |
+| Syntax nesting and JSON depth | 24 |
+| Input, tool response or intermediate value | 64 KiB and 2,048 JSON values each |
+| Cumulative values admitted, constructed or copied | 512 KiB and 8,192 JSON values |
+| Final compact JSON result | 12 KiB |
+
+Byte accounting includes JSON string quoting and escapes. The cumulative allowance measures admitted JSON data and copies. Process memory also includes containers, the parser and tool implementations. Selecting a small field from a binding copies just that field. A program that exceeds a budget stops without silently truncating a value. Existing source limits, policy and task budgets can be stricter.
