@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Offline website checks. Playwright is optional. Never run project code or download packages."""
+import argparse
+import hashlib
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import re
+import shutil
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "website"
+LANES = ROOT / "tests/fixtures/lanes"
+PAGES = ("index.html", "measurements.html")
+VARIANTS = ("clear", "mutate", "correct")
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+class Markup(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.path = path
+        self.ids = set()
+        self.links = []
+        self.feed(path.read_text(encoding="utf-8"))
+        self.close()
+
+    def handle_starttag(self, tag, attributes):
+        attrs = dict(attributes)
+        if "id" in attrs:
+            require(attrs["id"] not in self.ids, f"Duplicate id in {self.path}: {attrs['id']}")
+            self.ids.add(attrs["id"])
+        for key in ("src", "href"):
+            if key in attrs:
+                self.links.append((tag, attrs[key]))
+        for key in ("aria-controls", "aria-labelledby", "aria-describedby"):
+            for target in attrs.get(key, "").split():
+                self.links.append((tag, "#" + target))
+
+
+def downloads(names, required):
+    version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT/"Cargo.toml").read_text(), re.M)[1]
+    artifacts = ("linux-x86_64.tar.gz", "linux-arm64.tar.gz", "macos-universal.tar.gz",
+                 "windows-x86_64.zip", "windows-arm64.zip", "source.zip", "linux-guest.tar.gz")
+    expected = {f"Bolt-{version}-preview-{name}" for name in artifacts}
+    expected.update(("bolt-measurements.zip", "SHA256SUMS"))
+    require(expected <= names, f"Missing download links: {sorted(expected - names)}")
+    folder = SITE / "downloads"
+    missing = {name for name in names if not (folder/name).is_file()}
+    require(not required or not missing, f"Unstaged downloads: {sorted(missing)}")
+    for name in names - missing:
+        require((folder/name).stat().st_size, f"Empty download: {name}")
+    if not required:
+        print(f"Checked {len(names)} download links ({len(missing)} unstaged).")
+        return
+
+    sums = {}
+    for line in (folder/"SHA256SUMS").read_text(encoding="utf-8").splitlines():
+        entry = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](?:\./)?(.+)", line)
+        require(entry and entry[2] not in sums, "Malformed or duplicate SHA256SUMS entry")
+        sums[entry[2]] = entry[1].lower()
+    for name in sorted(names - {"SHA256SUMS"}):
+        digest = hashlib.sha256()
+        with (folder/name).open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        require(sums.get(name) == digest.hexdigest(), f"Missing or wrong SHA-256 for {name}")
+    print(f"Matched {len(names)-1} staged downloads to SHA256SUMS.")
+
+
+def static_checks(require_downloads):
+    pages = {name: Markup(SITE/name) for name in PAGES}
+    files = set()
+    for name, page in pages.items():
+        for tag, link in page.links:
+            url = urlsplit(link)
+            if tag == "a" and url.scheme == "https":
+                continue  # External citations are not page resources. Never fetch them.
+            require(not url.scheme and not url.netloc, f"External resource in {name}: {link}")
+            path = unquote(url.path) or name
+            require(not path.startswith("/") and ".." not in path.split("/"), f"Invalid link: {link}")
+            if path.startswith("downloads/"):
+                files.add(path.removeprefix("downloads/"))
+            else:
+                require((SITE/path).is_file(), f"Missing file linked from {name}: {link}")
+            if url.fragment:
+                require(path in pages and unquote(url.fragment) in pages[path].ids,
+                        f"Missing anchor linked from {name}: {link}")
+    demo = (SITE/"bolt.js").read_text(encoding="utf-8")
+    for variant in VARIANTS:
+        patch = (LANES/(variant + ".patch")).read_text(encoding="utf-8")
+        require(patch in demo, f"Demo patch diverged from {variant}.patch")
+    print("Checked both pages, local assets, anchors and bundled diffs.")
+    downloads(files, require_downloads)
+
+
+# All routes are intercepted. No web server, signed-in session or OS clipboard.
+ORIGIN = "https://bolt.invalid/"
+CLIPBOARD = """
+window.testClipboard = {text: null, denied: false};
+Object.defineProperty(navigator, 'clipboard', {value: {
+  writeText: async text => {
+    if (testClipboard.denied) throw new Error('clipboard unavailable');
+    testClipboard.text = text;
+  }
+}});
+"""
+
+
+def fits(page, label):
+    size = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    require(size <= 0, f"Horizontal overflow of {size}px at {label}")
+
+
+def copied(page, target):
+    page.evaluate("testClipboard.text = null")
+    page.locator(f'[data-copy="{target}"]').click()
+    return page.evaluate("testClipboard.text")
+
+
+def check_demo(page):
+    page.locator('.hero a[href="#demo"]').click()
+    page.locator(".checks summary").click()
+    cases = json.loads((LANES/"acceptance.json").read_text())["cases"]
+    require(len(cases) == 6, "The example requires six checks")
+    fixtures = [[*case["args"], case["after"]] for case in cases]
+    require(page.evaluate("examples.map(e => [e.links, e.removed, e.expected])") == fixtures,
+            "Browser examples diverged from acceptance.json")
+    # Clear returns no links. The in-place version also changes its input
+    # whenever the contract asks for a different result.
+    passes = {
+        "clear": [not case["after"] for case in cases],
+        "mutate": [case["args"][0] == case["after"] for case in cases],
+        "correct": [True] * len(cases),
+    }
+    for choice in VARIANTS:
+        page.locator(".variants input:checked").press("ArrowRight")
+        require(page.locator("#workspace").get_attribute("data-variant") == choice, "Patch selection failed")
+        rows = page.locator("#cases tr td:first-of-type").all_text_contents()
+        require(rows == ["Pass" if ok else "Fail" for ok in passes[choice]], f"Wrong checks for {choice}")
+        count = sum(passes[choice])
+        status = "Verified" if count == len(cases) else "Rejected"
+        require(page.locator("#verdict span").inner_text() == f"{status} · {count} of 6 passed",
+                f"Wrong verdict for {choice}")
+        patch = (LANES/(choice + ".patch")).read_text(encoding="utf-8")
+        additions = [line for line in patch.splitlines() if line.startswith("+ ")]
+        require(page.locator("#added").text_content().splitlines() == additions, f"Wrong diff for {choice}")
+        require(copied(page, "patch") == patch, f"Wrong patch copied for {choice}")
+        command = copied(page, "replay")
+        require(command == page.locator("#replay").text_content() and
+                f"--patch tests/fixtures/lanes/{choice}.patch " in command, f"Wrong replay for {choice}")
+    page.locator('.checks a[href="#guest"]').click()
+    require(page.locator("#guest").evaluate("el => el.open"), "Guest instructions did not open")
+
+
+def check_interactions(page):
+    trigger = page.locator('.header-actions a[href="#download"]')
+    trigger.press("Enter")
+    require(page.locator("dialog.picker").is_visible(), "Keyboard could not open downloads")
+    page.keyboard.press("Escape")
+    require(trigger.evaluate("el => document.activeElement === el"), "Lost download trigger focus")
+    check_demo(page)
+    for platform, prefix in (("windows", ".\\bh.exe"), ("unix", "./bh")):
+        page.locator(f'.shells input[value="{platform}"] + span').click()
+        for key, args in (("doctor", " doctor"), ("read", " read graph.py --base tests/fixtures/lanes --lines 4-7"),
+                          ("start", "")):
+            require(copied(page, key) == prefix + args, f"Wrong command for {platform} {key}")
+    page.evaluate("testClipboard.denied = true")
+    page.locator('[data-copy="doctor"]').click()
+    field = page.locator("#copy-manually textarea")
+    require(field.is_visible() and field.input_value() == "./bh doctor", "Missing manual copy fallback")
+    page.keyboard.press("Escape")
+
+    for width in (320, 390, 768, 1280, 1440):
+        page.set_viewport_size({"width": width, "height": 850})
+        fits(page, f"homepage {width}")
+        require(page.locator("h1").evaluate("el => el.scrollWidth <= el.clientWidth + 1"),
+                f"Clipped headline at {width}")
+        trigger.click()
+        dialog = page.locator("dialog.picker")
+        require(dialog.is_visible() and dialog.evaluate("el => el.scrollWidth <= el.clientWidth"),
+                f"Unusable downloads at {width}")
+        page.keyboard.press("Escape")
+
+    page.set_viewport_size({"width": 390, "height": 850})
+    page.locator(".menu-toggle").press("Enter")
+    first = page.locator("#nav a").first
+    require(first.evaluate("el => document.activeElement === el"), "Menu did not receive keyboard focus")
+    first.press("Escape")
+    require(not first.is_visible(), "Menu did not close")
+    page.locator(".menu-toggle").click()
+    page.locator('#nav a[href="measurements.html"]').click()
+    page.wait_for_url(ORIGIN + "measurements.html")
+    page.evaluate("document.fonts.ready")
+    for width in (320, 390, 768, 1440):
+        page.set_viewport_size({"width": width, "height": 810})
+        fits(page, f"measurements {width}")
+    page.locator('.header-inner a[href="index.html#download"]').click()
+    page.locator("dialog.picker").wait_for(state="visible")
+    page.locator('#download a[href="#quickstart"]').click()
+    page.wait_for_url(ORIGIN + "index.html#quickstart")
+    require(not page.locator("dialog.picker").is_visible(), "Quickstart left the modal open")
+
+
+def browser_checks(executable):
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        raise SystemExit("--browser needs Python Playwright and Chromium") from None
+    issues = []
+
+    def serve(route):
+        url = route.request.url
+        path = (SITE/unquote(urlsplit(url).path).lstrip("/")).resolve()
+        if url.startswith(ORIGIN) and path.is_relative_to(SITE) and path.is_file():
+            route.fulfill(path=path)
+        else:
+            issues.append(f"Blocked unexpected request: {url}")
+            route.abort()
+
+    with sync_playwright() as browser:
+        instance = browser.chromium.launch(executable_path=executable, headless=True,
+                                           args=["--disable-webgl", "--disable-background-networking"])
+        context = instance.new_context(service_workers="block", reduced_motion="reduce")
+        context.add_init_script(CLIPBOARD)
+        context.route("**/*", serve)
+        page = context.new_page()
+        page.set_default_timeout(8000)
+        page.set_default_navigation_timeout(15000)
+        page.on("pageerror", lambda error: issues.append(str(error)))
+        page.on("console", lambda msg: issues.append(msg.text) if msg.type == "error" else None)
+        page.goto(ORIGIN + "index.html")
+        page.evaluate("document.fonts.ready")
+        check_interactions(page)
+        context.close()
+
+        plain = instance.new_context(java_script_enabled=False, service_workers="block")
+        plain.route("**/*", serve)
+        page = plain.new_page()
+        page.goto(ORIGIN + "index.html#download", timeout=15000)
+        require(page.locator("#download").is_visible() and page.locator("#download [download]").count() >= 8,
+                "Missing no-script downloads")
+        plain.close()
+        instance.close()
+    require(not issues, "\n".join(issues))
+    print("Passed isolated Chromium checks for the demo, clipboard, keyboard, navigation and mobile layout.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-downloads", action="store_true", help="Require all archives and verify SHA-256")
+    parser.add_argument("--browser", action="store_true", help="Run isolated, offline Chromium checks in Playwright")
+    parser.add_argument("--chromium", default=shutil.which("chromium"), help="Path to an installed Chromium")
+    args = parser.parse_args()
+    static_checks(args.require_downloads)
+    if args.browser:
+        browser_checks(args.chromium)
+
+
+if __name__ == "__main__":
+    main()

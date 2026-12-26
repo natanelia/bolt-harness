@@ -22,6 +22,13 @@ The browser models the six cases in [acceptance.json](../tests/fixtures/lanes/ac
 
 Use **Copy patch** to compare the exact unified diff with the fixture. Expand **Inspect the six checks** to see each outcome and the matching `bh check` command. Running that command requires the [offline Linux x86-64 guest](RUNNER.md). The Python examples come from the [CLI acceptance exercise](../scripts/check_lanes.py).
 
+## Validate the site
+
+Run `python3 scripts/check_website.py` from the repository root for a standard-library check of local links, anchors, release filenames and patch text. The script reports missing downloads during development.
+
+- Add `--browser` for keyboard, clipboard, demo, navigation, narrow layout and no-script download tests. Install the optional Python Playwright package and Chromium first. Use `--chromium PATH` to choose the browser. The checks intercept requests and serve local files in an isolated browser profile. They use a test clipboard and disable WebGL.
+- Add `--require-downloads` once the release files are staged. Each linked archive must match its entry in `downloads/SHA256SUMS`. This checks file integrity against the local list. It cannot authenticate the publisher.
+
 ## Runtime assets
 
 - The Bolt mark, circuit traces and exploded processor illustration are original artwork for this site. The 1512 × 1512 transparent WebP was rendered in Blender Cycles. The browser draws a single image and SVG traces.
