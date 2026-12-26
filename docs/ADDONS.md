@@ -59,7 +59,14 @@ py -3 -IS .\integrations\mcp\checkout.py .\bh.exe
 
 ## Check a private fix
 
-On Linux x86-64 with the checkpoint build, rootless Docker and the [matching offline guest](RUNNER.md#install-the-separate-guest), run the repair with the same four selections.
+This step requires Linux x86-64, rootless Docker and the [matching checkpoint guest](RUNNER.md#install-the-separate-guest). The Linux x86-64 preview archive already includes the matching controller. If you built from source, enable the checkpoint profile before running the repair.
+
+```sh
+cargo build --locked --offline --profile quick --features checkpoint --bin bh
+BH="$(pwd -P)/target/quick/bh"
+```
+
+With `BH` set to the preview or checkpoint build, run the repair with the same four selections.
 
 ```sh
 python3 -EsB scripts/check_addon_repair.py "$BH"
