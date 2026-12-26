@@ -190,7 +190,7 @@ impl Loaded {
             view["code"] = json!({
                 "op":"run","name":"code",
                 "input":r#"const r = await tools.search({query:"price"}); if (r.truncated || r.matches !== 1) { return r; } const h = r.hits[0]; return await tools.read({path:h.path,start:h.line,end:h.line});"#,
-                "syntax":"Use selected paths. Bounded JavaScript with const, if, return, JSON, property access and await tools.name({...}). Up to 8 calls including nested tools. Read returns text and a span. Checks reads existing evidence. No loops, commands or writes."
+                "syntax":"Use const, if, return, JSON, await tools.name({}). tools.search({queries:['a','b']}) gives .results for 2-4 distinct terms. Up to 8 calls. Count terms and nested calls. Read gives text and span. Checks show evidence. No loops, shell or writes."
             });
         }
         if !self.extensions.is_empty() {
@@ -272,6 +272,11 @@ pub struct Code {
     #[command(flatten)]
     selection: ReadSelection,
     /// A bounded program in the Code Mode JavaScript subset, never run by a shell.
+    ///
+    /// Search for 2–4 distinct literals together across selected files.
+    /// Each counts toward the eight-call limit.
+    ///
+    /// return await tools.search({queries:['tax','fee']});
     #[arg(long, value_name = "TEXT")]
     program: Option<String>,
     /// Call one reviewed extension directly, without enabling freeform Code Mode.
@@ -482,6 +487,22 @@ mod tests {
 
         loaded.plan.code_mode = true;
         let view = loaded.catalog();
+        let syntax = view["code"]["syntax"].as_str().unwrap();
+        // Bound this recurring hint by its alpha.8 JSON size, including quotes.
+        assert!(serde_json::to_vec(syntax).unwrap().len() <= 245);
+        let group = "tools.search({queries:['a','b']})";
+        assert!(syntax.contains(group));
+        let program = format!("const r = await {group}; return r.results;");
+        let response = loaded
+            .invoke("code", &program, &Value::Null, |call| {
+                let Call::Searches(queries) = call else {
+                    panic!("expected one grouped search")
+                };
+                Ok(json!({"results":queries}))
+            })
+            .unwrap();
+        assert_eq!(response["calls"], 2);
+        assert_eq!(response["value"], json!(["a", "b"]));
         let builtins = view["builtins"].as_object().unwrap();
         assert_eq!(builtins.len(), 4);
         for (name, example) in builtins {
