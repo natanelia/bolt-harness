@@ -38,6 +38,8 @@ class PTYAroundRelease(unittest.TestCase):
         continuous = report["welcome"]["continuous"]
         self.assertEqual(set(start), {"bh", "chat", "tui"})
         self.assertEqual(start["bh"]["trial"]["prompt_pss_kib"], dict(n=100, p50=956, p95=960))
+        self.assertEqual(start["bh"]["trial"]["prompt_anon_pss_kib"]["p50"], 60)
+        self.assertEqual(start["bh"]["trial"]["prompt_file_pss_kib"]["p50"], 896)
         self.assertEqual(continuous["bh"]["trial"]["elapsed_ns"]["p95"], 5859703)
         self.assertNotIn("elapsed_ns", start["bh"]["control"])
         self.assertNotIn("prompt_pss_kib", continuous["tui"]["trial"])

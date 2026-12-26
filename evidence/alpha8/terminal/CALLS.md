@@ -1,6 +1,6 @@
 # When a tool can finish the lookup
 
-The following are two separate Linux x86-64 experiments on the [alpha.8 release](../platforms/builds.jsonl). Both alternate order with 100 measured pairs after a warm-up. They use local inputs and a warm filesystem cache. The timings include no paid inference or network round trip.
+The following are two separate Linux x86-64 experiments on the [alpha.8 release](../platforms/builds.jsonl). Both balance which route runs first across 100 measured pairs after a warm-up. They use local inputs and a warm filesystem cache. The timings include no paid inference or network round trip.
 
 ## A named extension with no model
 

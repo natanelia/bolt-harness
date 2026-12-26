@@ -54,6 +54,8 @@ def welcome(folder, binary, host, cpu, memory_limit):
                     metrics["elapsed_ns"] = distribution(r["elapsed_ns"] for r in rows)
                 else:
                     metrics["prompt_pss_kib"] = distribution(r["prompt"]["Pss"] for r in rows)
+                    metrics["prompt_anon_pss_kib"] = distribution(r["prompt"]["Pss_Anon"] for r in rows)
+                    metrics["prompt_file_pss_kib"] = distribution(r["prompt"]["Pss_File"] for r in rows)
                 result[label][form][arm] = metrics
     return result
 

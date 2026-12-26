@@ -17,7 +17,7 @@ The companion `Bolt-5.0.0-alpha.8-all-llvm-ir.zip` contains 589 modules and both
 
 ## Recheck the delivered bytes
 
-Run from a source package on Linux with Python 3.11 or later. Pass the actual download paths.
+Run from a source package on Linux x86-64 with Python 3.11 or later. Put Rust 1.100.1 on `PATH` with its matching LLVM 23.1.5 shared library in the Rust sysroot. Keep the two original ZIP names and save the combined `Bolt-5.0.0-alpha.8-SHA256SUMS` beside them as `SHA256SUMS`. Separate directories also work if each has its own `SHA256SUMS` file. Pass the actual download paths.
 
 ```sh
 python3 -EsB scripts/verify_release.py \

@@ -101,7 +101,7 @@ The original per-target ZIP digests refer to the separate capture archives. The 
 
 ## Verify the packaged pair
 
-With the matching Linux Rust toolchain, run the following on trusted local builds. Keep each archive with its adjacent `SHA256SUMS` file. The script checks the six executable slices, matches the two sets of manifests and runs `LLVMVerifyModule` on each emitted module. It also rebuilds every controller index and checks the referenced function boundaries.
+Use the matching Linux x86-64 Rust 1.100.1 toolchain with its LLVM 23.1.5 shared library. Run the following on trusted local builds. Keep the original archive names and each adjacent `SHA256SUMS` file. The [download instructions](../evidence/alpha8/platforms/README.md) also cover using one combined checksum list. The script checks the six executable slices, matches the two sets of manifests and runs `LLVMVerifyModule` on each emitted module. It also rebuilds every controller index and checks the referenced function boundaries.
 
 ```sh
 python3 -EsB scripts/verify_release.py \
