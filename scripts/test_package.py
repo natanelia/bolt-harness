@@ -3,6 +3,7 @@ import json
 import struct
 import unittest
 
+from compat import IMAGES
 from package import ROOT, check_smoke, inspect_native, platform_dir, sha
 
 
@@ -85,7 +86,6 @@ class ReleaseRecords(unittest.TestCase):
     def test_driver_profile_and_behavior_must_match(self):
         version = "5.0.0-alpha.7"
         label = "linux-x86_64"
-        path = platform_dir(version, True) + label + ".txt"
         binary = "a" * 64
         script = (ROOT/"scripts/smoke.sh").read_bytes()
         rows = [
@@ -106,9 +106,10 @@ class ReleaseRecords(unittest.TestCase):
             "BOLT-PORTABLE-PASS",
         ]
 
-        def check(lines, actual_script=script):
+        def check(lines, actual_script=script, profile=label):
+            path = platform_dir(version, True) + profile + ".txt"
             source = {"scripts/smoke.sh": actual_script, path: "\n".join(lines).encode()}
-            check_smoke(source, version, True, label, binary)
+            check_smoke(source, version, True, profile, binary)
 
         check(rows)
         for i in range(len(rows)):
@@ -120,6 +121,21 @@ class ReleaseRecords(unittest.TestCase):
             check(rows + [rows[-1]])
         with self.assertRaises(ValueError):
             check([rows[0].replace("native", "compatibility only")] + rows[1:])
+        with self.assertRaises(ValueError):
+            check([*rows, "bh 5.0.0-alpha.6"])
+        with self.assertRaises(ValueError):
+            check([*rows, rows[1]])
+        with self.assertRaises(ValueError):
+            check([*rows, "Carrier  " + IMAGES["windows-arm64"]])
+
+        for other, image in IMAGES.items():
+            header = [f"Profile  {other}  compatibility only", *rows[1:3]]
+            check([*header, "Carrier  " + image, *rows[3:]], profile=other)
+            with self.subTest(label=other), self.assertRaises(ValueError):
+                check([*header, *rows[3:]], profile=other)
+            for wrong in set(IMAGES.values()) - {image}:
+                with self.subTest(label=other, wrong=wrong), self.assertRaises(ValueError):
+                    check([*header, "Carrier  " + wrong, *rows[3:]], profile=other)
 
 
 if __name__ == "__main__":

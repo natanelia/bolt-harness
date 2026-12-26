@@ -361,7 +361,13 @@ def check_smoke(source, version, checkpoint, label, binary_sha):
         kind = "native" if label == "linux-x86_64" else "compatibility only"
         expected = [f"Profile  {label}  {kind}", f"Executable SHA-256  {binary_sha}",
                     "Smoke SHA-256  " + sha(source["scripts/smoke.sh"])]
-        require(lines[:3] == expected, "Smoke profile, executable or driver mismatch for " + label)
+        if kind == "compatibility only":
+            from compat import IMAGES
+            require(label in IMAGES, "No compatibility fixture for " + label)
+            expected.append("Carrier  " + IMAGES[label])
+        fields = ("Profile  ", "Executable SHA-256  ", "Smoke SHA-256  ", "Carrier  ")
+        require(lines[:len(expected)] == expected and not any(line.startswith(fields) for line in lines[len(expected):]),
+                "Smoke profile, executable, driver or carrier mismatch for " + label)
         mandatory.extend(["Grouped search and exact private repair passed",
                           "Independent recheck of retained revision passed",
                           "Guarded export and inverse readback passed",
@@ -372,7 +378,7 @@ def check_smoke(source, version, checkpoint, label, binary_sha):
     else:
         require(binary_sha in lines or "Executable SHA-256  " + binary_sha in lines,
                 "Wrong portable smoke test executable for " + label)
-    require(lines.count("bh " + version) == 1 and
+    require([line for line in lines if line.startswith("bh ")] == ["bh " + version] and
             all(lines.count(marker) == 1 for marker in mandatory),
             "Incomplete or mixed portable smoke test for " + label)
 
