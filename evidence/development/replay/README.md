@@ -57,3 +57,23 @@ d=evidence/development/replay
 python3 -EsB scripts/check_replay_bench.py "$d/0f7f646.jsonl" "$d/e3dbd66.jsonl" \
   "$d/direct-journal.json" "$d/direct-history.json" "$d/direct-patch.jsonl"
 ```
+
+## Stop encoding when the journal fills
+
+In a [regression test](../../../src/store/frames.rs) the old writer serialized 256 chunks of escaped text despite exhausting its frame quota during chunk 128. At [`0396812`](0396812.jsonl) the writer stops on that chunk. The test also exercises a full journal, a sequence cutoff, the exact final byte and the complete wire representation. Every refusal during serialization leaves the file and chain unchanged. The [FrameBudget model](../../../formal/FrameBudget.tla) checks dispatch after a physical write or synchronization failure.
+
+The first implementation grew the executable by 82,816 bytes to 7,052,232 bytes. The encoder used to compute a delivery digest and the encoder used to write frames now had different Rust types. LLVM emitted separate code. The extra checks were necessary for the bound. The code duplication warranted a separate trial.
+
+| Operation | `e3dbd66`, ms | `0396812`, ms | Median peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| [Saved answer](bounded-journal.json) | 3.57 / 5.87 | 3.61 / 7.12 | 5,736 → 5,820 |
+| [Eight private edits](bounded-journal.json) | 26.17 / 42.56 | 27.20 / 41.42 | 6,548 → 6,628 |
+| [Ten newest of 10,000](bounded-history.json) | 19.22 / 29.32 | 18.29 / 26.14 | Unmeasured |
+| [Repair and export, small](bounded-patch.jsonl) | 16.70 / 23.14 | 16.25 / 22.09 | 5,736 → 5,820 |
+| [Repair and export, 112,911 bytes](bounded-patch.jsonl) | 25.18 / 39.76 | 25.34 / 32.10 | 6,120 → 6,204 |
+
+```sh
+d=evidence/development/replay
+python3 -EsB scripts/check_replay_bench.py "$d/e3dbd66.jsonl" "$d/0396812.jsonl" \
+  "$d/bounded-journal.json" "$d/bounded-history.json" "$d/bounded-patch.jsonl"
+```
