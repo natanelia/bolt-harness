@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
+  <title>Bolt · A coding agent harness that leaves your checkout alone</title>
+  <meta name="description" content="Bolt edits a private copy, runs your checks, and gives you a patch to review. Try an interactive Python repair and get the Rust CLI for Linux, macOS or Windows.">
+  <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="glass.css">
+  <noscript>
+    <style>
+      .menu-toggle, .copy-btn, .variants, .shells, .checks {display: none}
+    </style>
+  </noscript>
+  <script defer src="bolt.js"></script>
+  <script src="glass.js" defer></script>
+</head>
+<body id="top">
+  <a href="#main" class="skip-link">Skip to content</a>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="icons" aria-hidden="true">
+    <symbol id="linux" viewBox="0 0 24 24"><path d="M11.9 2c-2.4 0-4 1.8-4 4.7 0 3.5-3.5 6-3.5 10.1 0 2.3 3.5 3.4 7.5 3.4s7.5-1.1 7.5-3.4c0-4.1-3.5-6.6-3.5-10.1C15.9 3.8 14.3 2 11.9 2Z"/><ellipse cx="11.9" cy="14" rx="4.6" ry="6.1" fill="var(--bg)"/><ellipse cx="10.4" cy="6.8" rx="1" ry="1.4" fill="var(--bg)"/><ellipse cx="13.4" cy="6.8" rx="1" ry="1.4" fill="var(--bg)"/><path d="m9.2 8.5 2.7-1.3 2.7 1.3-2.7 1.8ZM2 19.6c1.5-2.2 2.7-4.2 4.3-3.7 1.2.4 4.1 4.8 3.4 5.6-1.3 1.2-8.9-.4-7.7-1.9Zm20 0c-1.5-2.2-2.7-4.2-4.3-3.7-1.2.4-4.1 4.8-3.4 5.6 1.3 1.2 8.9-.4 7.7-1.9Z"/></symbol>
+    <symbol id="macos" viewBox="0 0 24 24"><path d="M15.7 1c.3 2.8-1.8 5.1-4.4 5.2-.3-2.5 2-5 4.4-5.2ZM20 8.4c-3.1-4-6.9-1.6-8.3-1.6C10 6.8 9.3 5.9 7.5 6 1 6.8 1.3 15 5.7 20.6c1.8 2.3 2.9 2.1 4.6 1.4a4.1 4.1 0 0 1 3.6 0c1.9.8 3 .7 4.7-1.6a16 16 0 0 0 2.3-4.1c-3.5-1.7-4.2-5.6-.9-7.9Z"/></symbol>
+    <symbol id="windows" viewBox="0 0 24 24"><path d="M2 2h9.2v9.2H2zM12.8 2H22v9.2h-9.2zM2 12.8h9.2V22H2zM12.8 12.8H22V22h-9.2z"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="north" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5.5 5.5L20 6"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="patch" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9m-7-7 7 7h-7ZM8 11h4M10 9v4M8 17h6"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M4 5 12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11Zm4 7 3 3 5-6"/></symbol>
+    <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 3v12m0 0c0-6 12-1 12-6"/></symbol>
+  </svg>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a href="#top" class="brand" aria-label="Bolt home"><img src="assets/bolt.svg" alt="" width="29" height="32">Bolt</a>
+      <nav class="site-nav" id="nav" aria-label="Main">
+        <a href="#demo">How it works</a>
+        <a href="measurements.html">Performance</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <a href="#download" class="btn btn-small btn-outline">Get Bolt <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+        <button class="menu-toggle" aria-controls="nav" aria-expanded="false" aria-label="Open navigation">
+          <svg class="icon" aria-hidden="true"><use href="#menu"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="overline release"><span class="light"></span> Bolt 5.0 <span class="slash">·</span> Developer preview</p>
+          <h1 id="headline">Let agents code.<br><em>Keep control.</em></h1>
+          <p class="intro">Bolt is a coding agent harness for your terminal. It edits a private copy, runs your checks, and hands you a patch to review. Your checkout stays untouched.</p>
+          <div class="actions">
+            <a href="#download" class="btn"><svg class="icon" aria-hidden="true"><use href="#down"/></svg> Get Bolt</a>
+            <a href="#demo" class="btn btn-outline"><svg class="icon" aria-hidden="true"><use href="#terminal"/></svg> Try the demo</a>
+          </div>
+          <div class="systems" aria-label="Available platforms">
+            <span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#linux"/></svg> Linux
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#macos"/></svg> macOS
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#windows"/></svg> Windows
+            </span>
+          </div>
+        </div>
+        <div class="machine" aria-hidden="true">
+          <img class="traces" src="assets/traces.svg" alt="" width="1000" height="830">
+          <img class="stack" src="assets/bolt-stack.webp" alt="" width="1512" height="1512" fetchpriority="high">
+        </div>
+      </div>
+    </section>
+
+    <section class="performance" id="performance" aria-label="Local startup performance">
+      <div class="wrap stats">
+        <div class="metric">
+          <span class="value">0.87<span>ms</span></span>
+          <p>Median time to<br>first prompt</p>
+        </div>
+        <div class="metric">
+          <span class="value">1.84<span>MiB</span></span>
+          <p>Median memory at<br>first prompt (PSS)</p>
+        </div>
+        <div class="provenance">
+          <p>100 fresh starts with a warm file cache<br>Linux x86-64 · Build <code>77b59e8</code> · No model</p>
+          <a class="text-link" href="measurements.html">Explore the benchmarks <svg class="icon" aria-hidden="true"><use href="#north"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <section id="demo" class="wrap section demo" aria-labelledby="demo-heading">
+      <p class="overline">Interactive demo</p>
+      <div class="section-head">
+        <h2 id="demo-heading">One bug. Three patches.</h2>
+        <p>Deleting B leaves a stale A → B link. Try three fixes against the same six checks from Bolt’s Python example.</p>
+      </div>
+      <div class="brief">
+        <span class="prompt-tag">/fix</span>
+        <p>Remove every link to or from lane <b>B</b>. Keep <b>A → C</b> and leave the original map intact.</p>
+      </div>
+      <noscript><p class="small-note">Enable JavaScript to compare patches. The verified change is shown below.</p></noscript>
+      <div class="workspace" id="workspace" data-variant="correct">
+        <fieldset class="variants">
+          <legend class="sr-only">Select a proposed fix</legend>
+          <label><input type="radio" name="patch-choice" value="clear"><span><small>01</small> Clear all links</span></label>
+          <label><input type="radio" name="patch-choice" value="mutate"><span><small>02</small> Edit in place</span></label>
+          <label><input type="radio" name="patch-choice" value="correct" checked><span><small>03</small> Filter both ends</span></label>
+        </fieldset>
+        <div class="workspace-body">
+          <div class="diff">
+            <div class="file-header">
+              <span><svg class="icon" aria-hidden="true"><use href="#patch"/></svg> graph.py <span class="dim">/ private diff</span></span>
+              <button class="copy-btn" type="button" data-copy="patch" aria-label="Copy the selected patch">
+                <svg class="icon" aria-hidden="true"><use href="#copy"/></svg> <span>Copy patch</span>
+              </button>
+            </div>
+            <pre aria-label="Proposed code change"><code><span class="context"><span class="syntax">def</span> remove_lanes(links, removed):</span>
+<span class="comment">    """Keep the remaining connections in order. Preserve the previous snapshot."""</span>
+<span class="context">    gone = <span class="syntax">set</span>(removed)</span>
+<span class="removed">-    return [edge for edge in links if edge[0] not in gone]</span>
+<span id="added" class="added">+    return [edge for edge in links if edge[0] not in gone and edge[1] not in gone]</span></code></pre>
+            <div class="diff-footer"><svg class="icon" aria-hidden="true"><use href="#branch"/></svg> Working tree unchanged</div>
+          </div>
+          <div class="result">
+            <div class="map" aria-hidden="true">
+              <svg viewBox="0 0 340 128" fill="none">
+                <path class="old-links" d="M74 69 142 40m-8-2 8 2-5 7M149 55 80 84l4-7-4 7 8 2"/>
+                <path class="ac" d="M78 96h183m-8-7 8 7-8 7"/>
+                <g class="lane"><circle cx="52" cy="87" r="26"/><text x="52" y="87">A</text></g>
+                <g class="lane deleted"><circle cx="170" cy="32" r="25"/><text x="170" y="32">B</text><path d="m152 50 36-36"/></g>
+                <g class="lane"><circle cx="288" cy="87" r="26"/><text x="288" y="87">C</text></g>
+                <g class="loss"><circle cx="170" cy="96" r="14"/><path d="m165 91 10 10m0-10-10 10"/></g>
+              </svg>
+            </div>
+            <div class="caption" aria-live="polite" aria-atomic="true">
+              <p id="verdict"><svg class="icon" aria-hidden="true"><use href="#check"/></svg><span>Verified · 6 of 6 passed</span></p>
+              <p id="reason">Checking both ends removes A → B and B → A. A → C survives. The original map stays intact.</p>
+            </div>
+          </div>
+        </div>
+        <details class="checks">
+          <summary>Inspect the six checks <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
+          <div class="check-body">
+            <table>
+              <thead><tr><th scope="col">Example</th><th scope="col">Result</th><th scope="col">What happened</th></tr></thead>
+              <tbody id="cases"></tbody>
+            </table>
+            <p>Replay the selected patch from the extracted Linux x86-64 package with the <a href="#guest">offline guest</a> installed. This command calls no model.</p>
+            <div class="cmd">
+              <pre><code id="replay">./bh check --base tests/fixtures/lanes --file graph.py --contract tests/fixtures/lanes/acceptance.json --patch tests/fixtures/lanes/correct.patch --timeout 180</code></pre>
+              <button class="copy-btn" type="button" data-copy="replay" aria-label="Copy replay command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+            </div>
+          </div>
+        </details>
+      </div>
+      <p class="small-note">This demo replays the bundled examples in your browser. A verified patch passed the selected checks. You still decide if it solves the problem.</p>
+    </section>
+<section id="quickstart" class="quickstart" aria-labelledby="start-heading">
+      <div class="wrap section split">
+        <div class="section-title">
+          <p class="overline">Quickstart</p>
+          <h2 id="start-heading">Try Bolt locally.</h2>
+          <p class="section-lede">Verify and extract the download, then open a terminal in the folder containing Bolt. These steps work without an account.</p>
+          <a class="btn" href="#download"><svg class="icon" aria-hidden="true"><use href="#down"/></svg> Get Bolt</a>
+        </div>
+        <div class="instructions">
+          <noscript><p class="section-lede">On Windows, replace <code>./bh</code> with <code>.\bh.exe</code>.</p></noscript>
+          <fieldset class="shells">
+            <legend class="sr-only">Choose your terminal</legend>
+            <label><input type="radio" name="shell" value="unix" checked><span>Linux / macOS</span></label>
+            <label><input type="radio" name="shell" value="windows"><span>Windows</span></label>
+          </fieldset>
+          <ol class="steps">
+            <li>
+              <h3>Check your setup</h3>
+              <p>See what this build can run on your machine.</p>
+              <div class="cmd">
+                <pre><code id="doctor">./bh doctor</code></pre>
+                <button class="copy-btn" type="button" data-copy="doctor" aria-label="Copy setup command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+              </div>
+            </li>
+            <li>
+              <h3>Find the bug in the demo</h3>
+              <p>The last line checks only where a link starts.</p>
+              <div class="cmd">
+                <pre><code id="read">./bh read graph.py --base tests/fixtures/lanes --lines 4-7</code></pre>
+                <button class="copy-btn" type="button" data-copy="read" aria-label="Copy read command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+              </div>
+            </li>
+            <li>
+              <h3>Open the terminal interface</h3>
+              <p>Type <code>/help</code> to explore. To use ChatGPT, run <code id="login">./bh login</code> before starting Bolt.</p>
+              <div class="cmd">
+                <pre><code id="start">./bh</code></pre>
+                <button class="copy-btn" type="button" data-copy="start" aria-label="Copy start command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="wrap section split faq" aria-labelledby="faq-heading">
+      <div class="section-title">
+        <p class="overline">FAQ</p>
+        <h2 id="faq-heading">Before you start.</h2>
+      </div>
+      <div class="questions">
+        <details>
+          <summary>What happens to my uncommitted changes?</summary>
+          <p class="answer">Bolt uses a private copy of the working files you select, including edits you’ve saved but haven’t committed. Your files, staging area and Git history stay as they were. Inspect the result with <code>bh review TASK_ID</code> and export it to a new folder outside your project with <code>bh export TASK_ID --out PATH</code>. You decide what to apply.</p>
+        </details>
+        <details>
+          <summary>How does Bolt decide a fix worked?</summary>
+          <p class="answer">You supply a test or examples with expected results. Bolt checks the original and the proposed change against the same expectations. You can inspect the before and after evidence, including failures, in the task receipt. A fix with no checks stays unverified. Use <code>bh check</code> to evaluate a diff from another editor with the same checker.</p>
+        </details>
+        <details>
+          <summary>Do I need the Codex CLI?</summary>
+          <p class="answer">No. Sign in directly with <code>bh login</code> to use an eligible ChatGPT account. Requests can consume your plan allowance or credits. The preview also supports explicitly approved Amazon Bedrock requests and a local model connection on Linux and macOS.</p>
+        </details>
+        <details>
+          <summary>What leaves my computer?</summary>
+          <p class="answer">Local commands like <code>bh read</code>, <code>bh search</code> and <code>bh doctor</code> work offline. When you use a remote model, your request and approved context, including source excerpts, can go to that provider. Check the selected files and permissions with <code>/show</code> before submitting a task.</p>
+        </details>
+        <details id="guest">
+          <summary>When do I need the Linux guest?</summary>
+          <p class="answer">The guest runs your project’s Python, JavaScript or TypeScript checks. In this preview, that requires Linux x86-64 with rootless Docker and seccomp. Get the <a href="downloads/Bolt-5.0.0-alpha.7-preview-linux-guest.tar.gz" download>offline guest image</a> and follow <code>docs/RUNNER.md</code> in the package. You can inspect files, propose edits, check exact text and export patches without it.</p>
+        </details>
+        <details>
+          <summary>Can I limit time, memory and model calls?</summary>
+          <p class="answer">Set a deadline with <code>--timeout</code> and cap model decisions and edits with <code>--max-decisions</code> and <code>--max-edits</code>. Bolt checks <code>--memory-mib</code> before admitting work. Actual resident memory and provider charges can vary. Use <code>bh explain TASK_ID</code> to see the timing and reported usage.</p>
+        </details>
+        <details>
+          <summary>How do I build Bolt from source?</summary>
+          <div class="answer">Extract the <a href="downloads/Bolt-5.0.0-alpha.7-preview-source.zip" download>source archive</a> and open a terminal in the project root. Install Rust and run <code>cargo fetch --locked</code> once to fetch dependencies. Build the release profile for the preview guest. See <code>docs/BUILD.md</code> for platform requirements.
+            <div class="cmd">
+              <pre><code id="build">cargo build --release --locked --offline --features checkpoint</code></pre>
+              <button class="copy-btn" type="button" data-copy="build" aria-label="Copy source build command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <div class="wrap">
+      <a href="#top" class="brand" aria-label="Bolt home"><img src="assets/bolt.svg" alt="" width="29" height="32">Bolt</a>
+      <nav aria-label="Footer">
+        <a href="#demo">Demo</a>
+        <a href="measurements.html">Performance</a>
+        <a href="#quickstart">Quickstart</a>
+      </nav>
+      <a href="#download" class="btn btn-small btn-outline">Get Bolt <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+    </div>
+  </footer>
+<section id="download" aria-labelledby="download-heading">
+    <form method="dialog">
+      <button type="submit" aria-label="Close downloads" class="close-btn">
+        <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>
+      </button>
+    </form>
+    <p class="overline">5.0.0-alpha.7</p>
+    <h2 id="download-heading">Get Bolt.</h2>
+    <p>Choose a developer preview for your machine.</p>
+    <div class="packages">
+      <a href="downloads/Bolt-5.0.0-alpha.7-preview-linux-x86_64.tar.gz" download>
+        <svg class="os" aria-hidden="true"><use href="#linux"/></svg>
+        <span>Linux x86-64<small>Native CLI and project checks with the guest</small></span>
+        <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+      </a>
+      <a href="downloads/Bolt-5.0.0-alpha.7-preview-linux-arm64.tar.gz" download>
+        <svg class="os" aria-hidden="true"><use href="#linux"/></svg>
+        <span>Linux ARM64<small>CLI tested in emulated ARM Linux</small></span>
+        <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+      </a>
+      <a href="downloads/Bolt-5.0.0-alpha.7-preview-macos-universal.tar.gz" download>
+        <svg class="os" aria-hidden="true"><use href="#macos"/></svg>
+        <span>macOS 13+<small>Apple Silicon and Intel · No native Mac run</small></span>
+        <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+      </a>
+      <a href="downloads/Bolt-5.0.0-alpha.7-preview-windows-x86_64.zip" download>
+        <svg class="os" aria-hidden="true"><use href="#windows"/></svg>
+        <span>Windows x64<small>CLI tested under Wine</small></span>
+        <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+      </a>
+      <a href="downloads/Bolt-5.0.0-alpha.7-preview-windows-arm64.zip" download>
+        <svg class="os" aria-hidden="true"><use href="#windows"/></svg>
+        <span>Windows ARM64<small>CLI tested under Wine in emulated ARM Linux</small></span>
+        <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+      </a>
+    </div>
+    <div class="extras">
+      <a href="downloads/Bolt-5.0.0-alpha.7-preview-source.zip" download><svg class="icon" aria-hidden="true"><use href="#code"/></svg>Source</a>
+      <a href="downloads/Bolt-5.0.0-alpha.7-preview-linux-guest.tar.gz" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Linux guest</a>
+      <a href="downloads/SHA256SUMS" download><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>Checksums</a>
+    </div>
+    <p class="trust">These builds are unsigned. Verify SHA-256 and follow your OS trust settings. Project execution requires the separate Linux x86-64 guest.</p>
+    <a href="#quickstart" class="text-link">Open quickstart <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+  </section>
+
+  <dialog id="copy-manually" aria-labelledby="manual-heading">
+    <form method="dialog">
+      <button type="submit" aria-label="Close manual copy" class="close-btn">
+        <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>
+      </button>
+    </form>
+    <h3 id="manual-heading">Copy manually</h3>
+    <p>Your browser blocked clipboard access. Copy the selected text below.</p>
+    <textarea aria-label="Text to copy" rows="8" readonly></textarea>
+  </dialog>
+  <div class="sr-only" id="notification" role="status"></div>
+</body>
+</html>
