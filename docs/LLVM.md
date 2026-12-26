@@ -2,25 +2,25 @@
 
 The IR belongs to the `bh` harness. These builds compile Rust and its dependencies. They do not download a model, send a prompt or execute code from a selected project.
 
-## Alpha.6 module inventory
+## Alpha.7 module inventory
 
-Each architecture has its own `bh.ll` and dependency modules. The byte counts below refer to uncompressed files and individual executable slices. Cross-compilation and native execution are [tracked separately](../README.md#choose-a-build).
+Each architecture has its own `bh.ll` and dependency modules. The byte counts below refer to uncompressed files and individual executable slices. The controller column counts definitions in `bh.ll` alone. In this release the Linux x86-64 core module contributes another 156 indexed functions. Cross-compilation and native execution are [tracked separately](../README.md#choose-a-build).
 
 | Target | Modules | Controller functions | Controller IR bytes | Total IR bytes | Executable bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| linux-x86_64 | 90 | 1,403 | 64,494,823 | 130,583,808 | 4,742,872 |
-| linux-arm64 | 89 | 1,375 | 62,281,417 | 127,693,791 | 4,068,840 |
-| macos-arm64 | 87 | 1,363 | 62,097,194 | 126,426,283 | 4,084,624 |
-| macos-x86_64 | 88 | 1,363 | 63,248,143 | 128,484,784 | 4,539,152 |
-| windows-x86_64 | 93 | 1,398 | 62,693,916 | 128,774,915 | 4,580,352 |
-| windows-arm64 | 94 | 1,400 | 61,832,053 | 126,642,080 | 3,830,272 |
-| All targets | 541 | 8,302 | 376,647,546 | 768,605,661 | 25,846,112 |
+| linux-x86_64 | 98 | 2,828 | 143,036,391 | 213,434,295 | 7,479,872 |
+| linux-arm64 | 97 | 2,822 | 141,582,503 | 211,060,002 | 6,358,592 |
+| macos-arm64 | 95 | 2,771 | 140,656,677 | 208,230,721 | 6,306,208 |
+| macos-x86_64 | 96 | 2,774 | 141,410,567 | 210,012,963 | 7,160,440 |
+| windows-x86_64 | 101 | 2,733 | 135,918,724 | 205,223,115 | 7,114,240 |
+| windows-arm64 | 102 | 2,734 | 134,929,947 | 202,911,938 | 5,883,904 |
+| All targets | 589 | 16,662 | 837,534,809 | 1,250,873,034 | 40,303,256 |
 
 ## Inspect the emitted code
 
 Open `linux-x86_64/bh.ll` in the IR bundle, or decompress the separate `.ll.gz` download. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
 
-Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The older alpha.6 package has one index per platform.
+Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The older alpha.7 package has one index per platform.
 
 ```sh
 cd linux-x86_64
@@ -29,11 +29,11 @@ grep -F 'bolt_core::' functions.tsv core-functions.tsv
 
 The release reader derives the expected set of indexes from the packaged source, checks the module inventory, reruns LLVM verification and rebuilds each index from its module. It checks the actual bytes at the recorded ranges too. An empty or missing core module blocks packaging when the manifest includes `bolt-core`.
 
-Use the controller index to extract `Workspace::search` from the Linux build. Line numbers change with the compiler and source revision.
+Use the controller index to extract `Workspace::search_limited` from the Linux build. Line numbers change with the compiler and source revision.
 
 ```sh
 cd linux-x86_64
-awk -F '\t' '$5=="<bh::edit::Workspace>::search"{print $1, $2}' functions.tsv |
+awk -F '\t' '$5=="<bh::edit::Workspace>::search_limited"{print $1, $2}' functions.tsv |
 while read -r first last; do
     sed -n "$first,$last p" bh.ll
 done
@@ -41,7 +41,7 @@ done
 
 The other `.ll` files are the modules emitted by Rust's ThinLTO build, including dependencies and parts of the Rust standard library. Each file is an independent module. Concatenation would introduce conflicting LLVM names and metadata. The assembly and native libraries supplied by the platform linker need not have an LLVM representation.
 
-See the [build records](../evidence/alpha6/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha6/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
+See the [build records](../evidence/alpha7/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha7/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
 
 ## Emit only the local target
 
@@ -91,8 +91,8 @@ With the matching Linux Rust toolchain, run the following on trusted local build
 
 ```sh
 python3 -EsB scripts/verify_release.py \
-  dist/alpha6/Bolt-5.0.0-alpha.6-preview-all.zip \
-  dist/alpha6/ir/Bolt-5.0.0-alpha.6-all-llvm-ir.zip \
+  dist/alpha7/Bolt-5.0.0-alpha.7-preview-all.zip \
+  dist/alpha7/ir/Bolt-5.0.0-alpha.7-all-llvm-ir.zip \
   --out readback.json
 ```
 

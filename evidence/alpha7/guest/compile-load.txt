@@ -1,0 +1,19 @@
+running 2 tests
+test guest::profile::multi_file_profiles ... Starting py • b9512079dc3b9f075e47a93d575c54f1
+py • two exact observations • Some(10648411) μs
+Starting js • 0463eb816bb10997e20b73c45dd3f367
+js • two exact observations • Some(12233553) μs
+Starting ts • b70515ea0852bf46954a6d5acab38ac8
+
+thread 'guest::profile::multi_file_profiles' (747547) panicked at src/guest.rs:1244:84:
+called `Result::unwrap()` on an `Err` value: Problem { status: Exhausted, reason: "The guest exceeded an execution or output limit." }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test guest::profile::stopped_launcher_cleanup_rechecks_each_invocation_and_engine ... ok
+
+failures:
+
+failures:
+    guest::profile::multi_file_profiles
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 163 filtered out; finished in 110.19s

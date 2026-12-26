@@ -1,0 +1,11 @@
+running 2 tests
+test guest::profile::multi_file_profiles ... Starting py • 744e27b386720e7b401b73ca4d22418a
+py • two exact observations • Some(2341016) μs
+Starting js • bf604c0acdbb15fe1a4ea67d13e9d70f
+js • two exact observations • Some(6483983) μs
+Starting ts • e8888bd124376042c6fa1426408dbf78
+ts • two exact observations • Some(9136873) μs
+ok
+test guest::profile::stopped_launcher_cleanup_rechecks_each_invocation_and_engine ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 163 filtered out; finished in 38.12s
