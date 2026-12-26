@@ -44,10 +44,10 @@ def functional(root, binary):
                 lanes=audit_lanes.audit(root / "lanes"))
 
 
-def code_mode(path, binary):
+def code_mode(path, binary, *, version=platforms.VERSION):
     capture = header(path)
     require(capture["pairs"] == 100 and capture["script"] == sha(ROOT / "scripts/bench_code_mode.py")
-            and capture["binary"] == dict(version="bh " + platforms.VERSION, sha256=binary),
+            and capture["binary"] == dict(version="bh " + version, sha256=binary),
             "Unexpected Code Mode benchmark, executable or trial count")
     samples = bench_code_mode.audit(path)
     return {arm: dict(decisions=rows[0]["decisions"], wire_bytes=rows[0]["wire_bytes"],
@@ -80,14 +80,14 @@ def controls(root, binary):
     return audit_terminal.audit(root, binary, row["sha256"])
 
 
-def soak(path, binary):
+def soak(path, binary, *, cycles=204):
     h = header(path)
     require(h["binary"] == binary and h["script"] == sha(ROOT / "scripts/bench_churn.py")
             and [h[k] for k in ("interval_ms", "cycles", "pages", "page_bytes", "size_mib")]
-            == [300000, 204, 3, 12288, 4], "Wrong paced workload or executable")
+            == [300000, cycles, 3, 12288, 4], "Wrong paced workload or executable")
     result = check_churn.audit(path)
     sample, = result["samples"]
-    require(result["complete"] and sample["sessions"] == 10 and sample["total_pages"] == 6120,
+    require(result["complete"] and sample["sessions"] == 10 and sample["total_pages"] == 30 * cycles,
             "Incomplete ten-terminal retention exercise")
     require(max(sample["pss_growth_kib"]) < 2048 and max(sample["fds_growth"]) <= 0
             and max(sample["threads_growth"]) <= 0, "Paced terminal retention guard failed")

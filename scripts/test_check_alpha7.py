@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 import check_alpha7 as check
 import site_evidence as site
@@ -52,6 +53,11 @@ class CrossChecks(unittest.TestCase):
                 dest.mkdir()
                 file = "mcp.jsonl" if name == "cli" else "builds.jsonl"
                 (dest / file).write_bytes((check.LAB / name / file).read_bytes())
+        # This relocated archive must use its original checker. An arbitrary copy
+        # is otherwise checked against the current development build.
+        for driver, name in ((check.audit_offline, "offline"), (check.check_addon_repair, "offline"),
+                             (check.audit_lanes, "lanes")):
+            self.enterContext(mock.patch.object(driver, "LAB", (self.folder / name).resolve()))
         binary = check.audit_offline.binary_id(self.folder / "offline", None)
         self.assertEqual(check.functional(self.folder, binary)["checkout"]["human_review"], "pending")
         patch = self.folder / "offline/checkout.patch"
