@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check alpha.7 host and MCP summaries offline. No executable or peer is started.
+"""Check host and MCP summaries offline. The standalone CLI targets alpha.7. No executable or peer is started.
 
 The host report records a checklist only. Antigravity records registration
 and removal only. These summaries cannot establish live model support.
@@ -41,7 +41,7 @@ def stops():
     }
 
 
-def quickstart(binary):
+def quickstart(binary, *, version=VERSION):
     # Pin the reviewed client builds, including the Pi runtime and installed tree.
     common = dict(schema="bolt.mcp-quickstart/1", server_sha256=binary,
                   driver_sha256=sha(ROOT / "scripts/check_mcp_quickstart.py"),
@@ -62,7 +62,7 @@ def quickstart(binary):
         return dict(arm=arm, version=version, sha256=identity, checks=checks, **common, **extras)
 
     return [
-        dict(arm="bolt", version="bh " + VERSION, sha256=binary,
+        dict(arm="bolt", version="bh " + version, sha256=binary,
              checks=[dict(operation="stdio", **answer)], **common),
         client("codex", "codex-cli 0.172.0-alpha.2",
                "b8c20a7af7f4608bd02dea61981fa42de10e49101ae19bfa9bff1ed6bc400ec0",
@@ -81,22 +81,22 @@ def quickstart(binary):
     ]
 
 
-def expected(binary):
+def expected(binary, *, version=VERSION):
     return {
-        "offline/host.json": dict(schema="bolt.host-check/1", binary_sha256=binary, bh_version=VERSION,
+        "offline/host.json": dict(schema="bolt.host-check/1", binary_sha256=binary, bh_version=version,
                                   bh_target="linux-x86_64", host="Linux", machine="x86_64", os_release="6.18.64",
                                   passed=HOST, scope="local CLI and text contracts only", inference=False, guest=False),
         "offline/stop.json": dict(schema="bolt.mcp-stop/1", binary=binary, cases=stops(),
                                   driver=sha(ROOT / "scripts/check_mcp_stop.py"),
                                   fixture=sha(ROOT / "scripts/check_mcp_client.py"),
                                   scope="Scripted session and local Unix socketpairs. No model or network service."),
-        "cli/mcp.jsonl": quickstart(binary),
+        "cli/mcp.jsonl": quickstart(binary, version=version),
     }
 
 
-def audit(root, sha256):
+def audit(root, sha256, *, version=VERSION):
     require(isinstance(sha256, str) and re.fullmatch("[0-9a-f]{64}", sha256), "Missing release digest")
-    reports = expected(sha256)
+    reports = expected(sha256, version=version)
     for name, wanted in reports.items():
         path = root / name
         require(path.is_file() and not path.is_symlink(), "Missing or linked " + name)
