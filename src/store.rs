@@ -965,6 +965,8 @@ pub enum JournalRecord<R> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         retry_test: Option<u8>,
     },
+    // decode_record reads the receipt directly from its typed envelope.
+    #[serde(skip_deserializing)]
     Prepared {
         receipt: R,
     },
@@ -986,7 +988,26 @@ fn decode_record(body: &[u8]) -> Result<Record> {
     if !body.trim_ascii_start().starts_with(b"{") {
         return Err(damaged());
     }
-    serde_json::from_slice(body).map_err(|_| damaged())
+    // Internally tagged enums otherwise buffer the entire receipt, including
+    // all embedded source and patches, before decoding it a second time.
+    // The prefix is only a fast dispatch hint. Noncanonical field order and
+    // escaped event names take the slower path through the same strict type.
+    if !body.starts_with(br#"{"event":"prepared""#)
+        && let Ok(record) = serde_json::from_slice(body)
+    {
+        return Ok(record);
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Prepared {
+        event: String,
+        receipt: Box<Receipt>,
+    }
+    let Prepared { event, receipt } = serde_json::from_slice(body).map_err(|_| damaged())?;
+    if event != "prepared" {
+        return Err(damaged());
+    }
+    Ok(Record::Prepared { receipt })
 }
 
 impl Journal {
