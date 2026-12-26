@@ -14,9 +14,41 @@ CLI = Path(__file__).resolve().parents[1] / "evidence/alpha7/cli"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "agy": "Antigravity", "claude": "Claude Code", "pi": "Pi"}
 
 
+def check_commands(header):
+    """Bind the command capture to the bundled collector and wait4 source."""
+    drivers = header["drivers"]
+    require(header["schema"] == bench_cli.SCHEMA
+            and drivers["script"] == bench_cli.digest(Path(bench_cli.__file__))
+            and drivers["wait4"] == bench_cli.digest(bench_cli.SOURCE),
+            "Mismatched CLI measurement sources")
+
+
 def same_tools(header, commands):
-    """Match measured executables and the installed Pi distribution across scenarios."""
+    """Match the host, shared libraries, bundled measurement sources and CLI identities."""
     require(header["cycles"] == commands["cycles"] == 100, "Expected 100 measured rounds per CLI")
+    require(bench_cli.encode(header["host"]) == bench_cli.encode(commands["host"]), "Different benchmark host")
+    schema, drivers, common = header["schema"], header["drivers"], commands["drivers"]
+    require(all(drivers[k] == common[k] for k in ("bwrap", "libraries")), "Different sandbox runtime")
+    if schema in (bench_first_screen.SCHEMA, bench_first_screen.PSS_SCHEMA):
+        expected = dict(script=bench_cli.digest(Path(bench_first_screen.__file__)), helper=common["script"],
+                        reader=bench_cli.digest(bench_first_screen.SOURCE))
+        if schema == bench_first_screen.PSS_SCHEMA:
+            expected["pss_header"] = bench_cli.digest(bench_first_screen.PSS_HEADER)
+        else:
+            require("pss_header" not in drivers, "Unexpected memory sampling in timing trial")
+    else:
+        require(schema in (bench_read_task.SCHEMA, bench_edit_task.SCHEMA), "Unknown comparison scenario")
+        expected = dict(script=common["script"], wait4=common["wait4"],
+                        bench=bench_cli.digest(Path(bench_read_task.__file__)),
+                        tty=bench_cli.digest(Path(bench_first_screen.__file__)),
+                        simulated=bench_cli.digest(bench_read_task.PEER), local=bench_cli.digest(bench_read_task.LOCAL),
+                        audit=bench_cli.digest(Path(bench_read_task.oracle.__file__)))
+        if schema == bench_edit_task.SCHEMA:
+            expected.update(edit_script=bench_cli.digest(bench_edit_task.DRIVER),
+                            edit_worker=bench_cli.digest(bench_edit_task.WORKER),
+                            edit_audit=bench_cli.digest(Path(bench_edit_task.oracle.__file__)),
+                            revision_codec=bench_cli.digest(Path(bench_edit_task.revisions.__file__)))
+    require(expected.items() <= drivers.items(), "Mismatched scenario measurement sources")
     for arm, exe in header["binaries"].items():
         control = commands["binaries"][arm]
         require(header["versions"][arm] == control["version"]
@@ -28,20 +60,32 @@ def same_tools(header, commands):
                     "Mismatched Pi runtime")
 
 
+def same_runtime(terminal, memory, read, edit):
+    """Join the extra runtime components that the command-only sandbox never used."""
+    require(all(memory[k] == terminal[k] for k in ("binaries", "versions", "markers", "environment"))
+            and memory["drivers"]["runtime"] == terminal["drivers"]["runtime"], "Mismatched memory trial")
+    # The edit workload extends the read workload with its own worker and checks.
+    # Only this pair uses an identical compiled launcher.
+    require(read["binaries"] == edit["binaries"] and read["drivers"].items() <= edit["drivers"].items(),
+            "Mismatched read and edit runtimes")
+    require(terminal["drivers"]["runtime"].items() <= read["drivers"]["runtime"].items()
+            and terminal["binaries"]["codex"]["package"] == read["binaries"]["codex"]["package"],
+            "Mismatched terminal dependencies or Codex package")
+
+
 def report(directory):
     """Finish all audits before displaying the first comparison."""
     head, commands = bench_cli.audit(directory / "commands.jsonl")
+    check_commands(head)
     require(head["binaries"]["bolt"]["sha256"] == audit_offline.binary_id(directory, None),
             "A different Bolt build ran the commands")
     terminal, screens = bench_first_screen.audit(directory / "terminal.jsonl")
     memory, usage = bench_first_screen.audit_pss(directory / "pss.jsonl")
-    require(memory["binaries"] == terminal["binaries"], "Mismatched memory trial")
     read, reads = bench_read_task.audit(directory / "read-task.jsonl")
     edit, edits = bench_edit_task.audit(directory / "edit-task.jsonl")
     for scenario in (terminal, memory, read, edit):
         same_tools(scenario, head)
-        require(scenario["binaries"]["codex"]["package"] == terminal["binaries"]["codex"]["package"],
-                "Mismatched Codex package")
+    same_runtime(terminal, memory, read, edit)
 
     def ms(stat):
         if stat is None:

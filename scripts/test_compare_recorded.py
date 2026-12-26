@@ -10,17 +10,37 @@ import compare_recorded as recorded
 class Comparison(unittest.TestCase):
     def setUp(self):
         artifact = dict(sha256="0" * 64, bytes=123)
+        host = dict(cpu="test", affinity=[0, 1], quota="200000 100000")
+        shared = dict(bwrap="1" * 64, libraries={"libc": "2" * 64})
+
+        def source(name):
+            return recorded.bench_cli.digest(Path(__file__).with_name(name))
+
         tools = {arm: dict(artifact, version="1.0.0") for arm in recorded.NAMES}
         tools["pi"].update(node=dict(artifact, version="v20.0.0"), modules=dict(artifact, entries=1))
-        self.commands = dict(cycles=100, binaries=deepcopy(tools))
+        drivers = dict(shared, script=source("bench_cli.py"), wait4=source("measure_child.cpp"), launcher="3" * 64)
+        self.commands = dict(schema=recorded.bench_cli.SCHEMA, host=host, drivers=drivers,
+                             cycles=100, binaries=deepcopy(tools))
         tools["codex"]["package"] = {"rg": artifact}
         versions = {arm: data.pop("version") for arm, data in tools.items()}
         versions["node"] = tools["pi"]["node"].pop("version")
-        self.screen = dict(cycles=100, binaries=deepcopy(tools), versions=versions.copy())
+        screen = recorded.bench_first_screen.pss_sources()
+        pss_header = screen.pop("pss_header")
+        screen.update(deepcopy(shared), runtime={"sh": artifact}, launcher="4" * 64)
+        self.screen = dict(schema=recorded.bench_first_screen.SCHEMA, host=deepcopy(host), drivers=screen,
+                           environment={}, markers={}, cycles=100, binaries=deepcopy(tools), versions=versions.copy())
         del self.screen["versions"]["node"]
         del tools["agy"], versions["agy"]
-        self.read = dict(cycles=100, binaries=tools, versions=versions)
+        read = dict(deepcopy(drivers), runtime={"sh": artifact, "python": artifact}, launcher="5" * 64,
+                    python="Python 3.13.1", bench=source("bench_read_task.py"), tty=source("bench_first_screen.py"),
+                    simulated=source("read_task_peer.py"), audit=source("read_task_audit.py"),
+                    local=recorded.bench_cli.digest(recorded.bench_read_task.LOCAL))
+        self.read = dict(schema=recorded.bench_read_task.SCHEMA, host=deepcopy(host), drivers=read,
+                         cycles=100, binaries=tools, versions=versions)
         self.edit = deepcopy(self.read)
+        self.edit["schema"] = recorded.bench_edit_task.SCHEMA
+        self.edit["drivers"].update(edit_script=source("bench_edit_task.py"), edit_worker=source("edit_task_peer.py"),
+                                    edit_audit=source("edit_task_audit.py"), revision_codec=source("bench_port_session.py"))
 
         def mock(module, result, function="audit"):
             p = patch.object(module, function, return_value=result)
@@ -36,6 +56,8 @@ class Comparison(unittest.TestCase):
         self.usage = {arm: dict(complete=True, sampled=100, pss_kib=dict(p50=1024, p95=2048))
                       for arm in recorded.NAMES}
         self.memory = deepcopy(self.screen)
+        self.memory["schema"] = recorded.bench_first_screen.PSS_SCHEMA
+        self.memory["drivers"].update(pss_header=pss_header, launcher="6" * 64)
         mock(recorded.bench_first_screen, (self.memory, self.usage), "audit_pss")
         mock(recorded.bench_read_task, (self.read, {a: dict(evidence_ns=timing) for a in tools}))
         self.last = mock(recorded.bench_edit_task, (self.edit, {a: dict(result_ns=timing, artifact_ns=timing) for a in tools}))
@@ -70,6 +92,33 @@ class Comparison(unittest.TestCase):
     def test_missing_last_file_cannot_give_a_partial_table(self):
         self.last.side_effect = FileNotFoundError
         with self.assertRaises(FileNotFoundError):
+            recorded.report(Path("reports"))
+
+    def test_changed_collector_or_scenario_source(self):
+        for head, keys in ((self.commands, ("script", "wait4")),
+                           (self.screen, ("helper", "script", "reader")),
+                           (self.memory, ("pss_header",)),
+                           (self.read, ("script", "wait4", "bench", "tty", "simulated", "local", "audit")),
+                           (self.edit, ("edit_script", "edit_worker", "edit_audit", "revision_codec"))):
+            for key in keys:
+                with self.subTest(key=key), patch.dict(head["drivers"], {key: "9" * 64}), self.assertRaises(ValueError):
+                    recorded.report(Path("reports"))
+        with patch.dict(self.screen["drivers"], pss_header="1" * 64), self.assertRaises(ValueError):
+            recorded.same_tools(self.screen, self.commands)
+
+    def test_mixed_machines_or_runtime_dependencies(self):
+        for row, key in ((self.screen["host"], "affinity"), (self.memory["host"], "quota"),
+                         (self.read["host"], "cpu"), (self.edit["drivers"], "bwrap"),
+                         (self.read["drivers"]["libraries"], "libc"),
+                         (self.memory["drivers"]["runtime"], "sh"), (self.edit["drivers"]["runtime"], "python"),
+                         (self.read["drivers"], "launcher"), (self.edit["drivers"], "python")):
+            with self.subTest(key=key), patch.dict(row, {key: "different"}), self.assertRaises(ValueError):
+                recorded.report(Path("reports"))
+        # An internally consistent edit/read pair can still use a different
+        # shell from the first-screen and memory captures.
+        for header in (self.read, self.edit):
+            header["drivers"]["runtime"]["sh"] = dict(sha256="9" * 64, bytes=123)
+        with self.assertRaisesRegex(ValueError, "terminal dependencies"):
             recorded.report(Path("reports"))
 
 
