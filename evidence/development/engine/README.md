@@ -37,3 +37,25 @@ The task launcher holds one physical lease per task in addition to its member ID
 ```sh
 (cd scripts && python3 -EsB -m unittest test_launcher_matrix)
 ```
+
+## Time from launch to a checked patch
+
+The local probe got faster in every measured pair. The complete job sometimes got slower. For TypeScript, the new build spent about 31 seconds in the two virtual machines and won only one of three pairs. The largest remaining interval was guest work. Controller memory increased on each of these jobs.
+
+The [paired driver](../../../scripts/compare.py) launched the same two Rust builds in fresh processes with fresh state and warm filesystem caches. The Python case uses three scripted agent decisions. JavaScript and TypeScript check supplied diffs. Each result includes both a failing baseline and the same passing candidate in separate guests. The timer ends at process exit and includes the receipt. No model inference, account, spend or human review was involved.
+
+| Case | Pairs | Process s | Two engine checks s | Two QEMU runs s | Controller PSS KiB | New build faster overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Python agent](agent.jsonl) | 5 | 14.172 → 10.698 | 0.832 → 0.074 | 8.293 → 7.269 | 4,948 → 5,664 | 3 of 5 |
+| [JavaScript](javascript.jsonl) | 3 | 21.988 → 22.335 | 0.695 → 0.076 | 16.102 → 18.443 | 4,784 → 5,564 | 1 of 3 |
+| [TypeScript](typescript.jsonl) | 3 | 34.562 → 34.241 | 0.731 → 0.071 | 29.990 → 30.925 | 4,784 → 5,560 | 1 of 3 |
+| [JavaScript, overlapping build](javascript-overlap.jsonl) | 3 | 27.804 → 21.866 | 0.842 → 0.102 | 21.213 → 17.199 | 4,912 → 5,564 | 2 of 3 |
+
+Entries are medians after one warm-up pair per row. Engine and VM times sum both sequential spans within each task before taking medians. PSS is the peak controller sample, excluding guests. Arm order was randomized with seed 5164. A separate Zig compilation ran during the second JavaScript pair, so we retained the complete series and repeated it without that build. Small samples and variable guest runtime limit conclusions. The data cannot isolate the probe’s effect on total wall time.
+
+The driver required exact agreement on delivered bytes and observed behavior, a clean checkout comparison, current evidence and a verified result. The saved records include warm-ups. The offline audit recomputes their summaries, checks the references against the original fixtures, and rejects duplicate task and guest effect identities. Each build has its own checker and contract fingerprints.
+
+```sh
+python3 -EsB scripts/compare.py /path/to/old/bh /path/to/new/bh --case agent --pairs 5 --out agent.jsonl
+(cd scripts && python3 -EsB -m unittest test_launcher_matrix)
+```

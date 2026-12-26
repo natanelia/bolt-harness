@@ -81,6 +81,72 @@ class LauncherMatrix(unittest.TestCase):
             self.assertEqual(good[:3], bad[:3])
             self.assertNotEqual(good[3], bad[3])
 
+    def test_complete_task_comparisons(self):
+        # Keep the overlapped JavaScript series separate from the clean repeat.
+        # All attempts must still be available for checking results.
+        import random
+        from compare import ARMS, CASES, summary
+
+        builds = {}
+        for arm, revision in zip(ARMS, ("17821ce", "00b09f3"), strict=True):
+            header, row = map(json.loads, (ROOT / (revision + ".jsonl")).read_bytes().splitlines())
+            self.assertTrue(header["checkpoint"] and header["revision"].startswith(revision))
+            builds[arm] = row["sha256"]
+        tasks, effects, identities, definitions = set(), set(), {}, {}
+        for label, n in (("agent", 5), ("javascript", 3), ("javascript-overlap", 3), ("typescript", 3)):
+            case = label.split("-")[0]
+            with self.subTest(series=label):
+                raw = (ROOT / (label + ".jsonl")).read_bytes().splitlines()
+                head, *samples, last = map(json.loads, raw)
+                self.assertEqual(head["schema"], "bolt.paired/1")
+                self.assertEqual(head["binaries"], builds)
+                signature = tuple(head[k] for k in ("benchmark_sha256", "fixture_sha256", "patch_sha256", "project"))
+                self.assertEqual(signature, definitions.setdefault(case, signature))
+                self.assertEqual((head["case"], head["pairs"], head["seed"]), (case, n, 5164))
+                proof = ROOT.parents[1] / "release" / (CASES[case][-1] + ".jsonl")
+                receipt = json.loads(proof.read_bytes().splitlines()[-1])["receipt"]
+                checks = [receipt[k] for k in ("before", "after")]
+                self.assertEqual(len(samples), 2 * (n + 1))
+                self.assertEqual(last["summary"], summary(samples[2:]))
+                order = [i % 2 for i in range(n)]
+                random.Random(head["seed"]).shuffle(order)
+                for i, first in enumerate([0] + order):
+                    pair = samples[2*i:2*i+2]
+                    for field in ("base", "revision", "patch", "observable", "inventory", "runner"):
+                        self.assertEqual(pair[0][field], pair[1][field])
+                    for position, arm in enumerate(ARMS[::-1] if first else ARMS):
+                        row = pair[position]
+                        self.assertEqual((row["pair"], row["position"], row["arm"]), (i, position, arm))
+                        self.assertIs(row["warmup"], i == 0)
+                        self.assertNotIn(row["task"], tasks)
+                        tasks.add(row["task"])
+                        self.assertEqual((row["status"], row["status_code"], row["reasons"]), ("verified", 0, []))
+                        self.assertEqual(row["guest_profile"], "linux-amd64/qemu-checkpoint/1")
+                        self.assertEqual((row["checks"], row["guest_attempts"], row["decisions"]),
+                                         (2, 2, 3 if case == "agent" else 0))
+                        self.assertEqual((row["base"], row["revision"], row["patch"]),
+                                         (receipt["base"], receipt["candidate"], receipt["patch_digest"]))
+                        key = (case, arm)
+                        ids = tuple(row[k] for k in ("contract", "checker", "runner"))
+                        self.assertEqual(ids, identities.setdefault(key, ids))
+                        self.assertEqual(row["qemu_peak_kib"], max(s["metrics"]["qemu_rss_kib"] for s in row["spans"]))
+                        self.assertEqual(row["observable"], [c["observed_digest"] for c in checks])
+                        self.assertEqual(row["inventory"], [c["example"]["inventory"] for c in checks])
+                        self.assertEqual(row["check_count"], [c["total"] for c in checks])
+                        self.assertEqual((row["skips"], row["failures"]), ([0, 0], [[], []]))
+                        self.assertTrue(0 < row["to_eligible_us"] <= row["controller_us"] <= row["process_us"])
+                        self.assertGreater(row["pss_sample_kib"], 0)
+                        self.assertEqual([s["operation"] for s in row["spans"]], ["baseline", "candidate"])
+                        self.assertLessEqual(sum(s["duration_us"] for s in row["spans"]), row["controller_us"])
+                        for s in row["spans"]:
+                            m = s["metrics"]
+                            self.assertNotIn(m["effect_id"], effects)
+                            effects.add(m["effect_id"])
+                            self.assertEqual((m["truncated"], m["command_exit"], m["driver_exit"]), (False, 0, 0))
+                            self.assertTrue(0 < m["qemu_elapsed_us"] <= m["guest"]["attach_us"])
+                            self.assertGreater(m["guest"]["engine_check_us"], 0)
+                            self.assertLessEqual(sum(m["guest"].values()), s["duration_us"])
+
 
 if __name__ == "__main__":
     unittest.main()
