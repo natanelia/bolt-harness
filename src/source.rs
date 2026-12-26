@@ -403,9 +403,16 @@ use crate::problem::hash_json;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn valid_path(path: &str) -> Result<()> {
+    valid_path_tail(path, 0)
+}
+
+// An already validated directory prefix can be shared across a listing.
+// A tail shorter than the full path must be exactly one directory entry.
+fn valid_path_tail(path: &str, from: usize) -> Result<()> {
+    let tail = &path[from..];
+    debug_assert!(from == 0 || (path[..from].ends_with('/') && !tail.contains('/')));
     if path.len() > 384
-        || path.split('/').count() > 16
-        || path.split('/').any(|name| {
+        || tail.split('/').enumerate().any(|(index, name)| {
             let lower;
             let s = if name.bytes().any(|c| c.is_ascii_uppercase()) {
                 lower = name.to_ascii_lowercase();
@@ -413,7 +420,8 @@ pub fn valid_path(path: &str) -> Result<()> {
             } else {
                 name
             };
-            name.starts_with('.')
+            index >= 16
+                || name.starts_with('.')
                 || !component_ok(name)
                 || [
                     "node_modules",

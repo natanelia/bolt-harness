@@ -839,3 +839,114 @@ fn large_file_rechecks_the_hidden_tail_before_disclosure() {
         assert!(!blocked.text.contains("MUST_STAY_PRIVATE"));
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn packed_siblings_keep_the_exact_directory_stream_across_multiple_listing_pages() {
+    use sha2::{Digest, Sha256};
+    use std::os::unix::fs::MetadataExt;
+    let repo = Repo::new();
+    let body = format!("keep\nmarker\n{}", " ".repeat(500));
+    let mut files = Vec::new();
+    for i in (0..513).rev() {
+        let stem = if i % 3 == 0 { "Upper" } else { "lower" };
+        let path = format!("many/{stem}_{i:04}{}.py", "a".repeat(i % 180));
+        repo.write(&path, &body);
+        files.push(path);
+    }
+    repo.write("many/skip.txt", "marker");
+    files.sort_unstable();
+    let mut stream = Sha256::new();
+    stream.update(b"bolt.live-scan/1");
+    for (tag, name) in [(b'r', "."), (b'd', "many")]
+        .into_iter()
+        .chain(files.iter().map(|name| (b'f', name.as_str())))
+    {
+        let meta = repo.work.join(name).symlink_metadata().unwrap();
+        stream.update([tag]);
+        stream.update((name.len() as u64).to_le_bytes());
+        stream.update(name.as_bytes());
+        stream.update(meta.dev().to_le_bytes());
+        stream.update(meta.ino().to_le_bytes());
+        stream.update((meta.mode() & 0o7777).to_le_bytes());
+        if tag == b'f' {
+            stream.update(512u64.to_le_bytes());
+            stream.update(body.as_bytes());
+        }
+    }
+    stream.update(1u64.to_le_bytes());
+    let pin = hex::encode(stream.finalize());
+    let run = repo.run(
+        &[
+            "search",
+            "--context",
+            "many",
+            "--expected-revision",
+            &pin,
+            "marker",
+            "miss",
+        ],
+        &[],
+    );
+    let answer = page(&run);
+    assert_eq!(answer["revision"], pin);
+    assert_eq!(answer["files"], files.len());
+    assert_eq!(answer["omitted"], 1);
+    assert_eq!(answer["results"][0]["matches"], files.len());
+    assert_eq!(answer["results"][0]["hits"].as_array().unwrap().len(), 8);
+    for (n, hit) in answer["results"][0]["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(hit["path"], files[n]);
+        assert_eq!(hit["line"], 2);
+        assert_eq!(hit["byte"], 5);
+    }
+    assert_eq!(answer["results"][1]["matches"], 0);
+    repo.write(files.last().unwrap(), "miss");
+    repo.run(
+        &[
+            "search",
+            "--context",
+            "many",
+            "--expected-revision",
+            &pin,
+            "marker",
+        ],
+        &[],
+    )
+    .expect("stale", 5);
+}
+
+#[cfg(unix)]
+#[test]
+fn checked_ancestors_cannot_exempt_a_sibling_from_path_rules() {
+    let repo = Repo::new();
+    for path in [
+        format!("{}/{}.py", "a".repeat(200), "b".repeat(180)),
+        format!("{}item.py", "dir/".repeat(15)),
+    ] {
+        repo.write(&path, "boundary");
+    }
+    let run = repo.run(&["search", "--context", ".", "boundary"], &[]);
+    assert_eq!(page(&run)["results"][0]["matches"], 2);
+    for path in [
+        format!("{}/{}.py", "a".repeat(200), "b".repeat(181)),
+        format!("{}item.py", "dir/".repeat(16)),
+        "ok/a/COM1.py".to_owned(),
+        "ok/credentials.ts".to_owned(),
+        "ok/dir.pem/clean.ts".to_owned(),
+        "ok/ghp_test.py".to_owned(),
+        // The individual components are short. Their joined spelling is
+        // a credential-like word and must still be screened as one path.
+        "sk-example/another_long_word.py".to_owned(),
+    ] {
+        let repo = Repo::new();
+        repo.write(&path, "never reveal");
+        let run = repo.run(&["search", "--context", ".", "reveal"], &[]);
+        run.expect("blocked", 2);
+        assert!(!run.text.contains("never reveal"));
+    }
+}

@@ -568,6 +568,12 @@ impl Scan<'_> {
             .dir_metadata()
             .map_err(|e| Problem::io("Cannot identify directory", e))?;
         self.mark(b'd', prefix, &meta);
+        // Keep sibling labels in one allocation. The name allowance bounds
+        // every offset, including labels not yet validated for opening.
+        type Span = std::ops::Range<u32>;
+        const _: () = assert!(NAMES_BUDGET <= u32::MAX as usize);
+        const SPARE: usize = 96 - 4 * size_of::<(Span, bool)>();
+        let mut names = String::new();
         let mut children = Vec::new();
         let filter = self.globs.directory(prefix);
         self.listing.read(dir, |name, kind| {
@@ -586,39 +592,48 @@ impl Scan<'_> {
                 self.omitted += 1;
                 return Ok(());
             }
-            // Allow for each String descriptor, allocation and Vec growth.
+            // Preserve the original admission limit. Budget four descriptors
+            // per name for initial capacity and Vec growth. Share the rest
+            // between short and long names for amortized string growth.
             remaining = remaining.checked_sub(96 + name.len()).ok_or_else(|| {
                 Problem::exhausted(
                     "Directory listing exceeds the 1 MiB name allowance. Select a smaller subtree.",
                 )
             })?;
-            children.push((name.to_owned(), kind == Kind::Directory));
+            let start = names.len();
+            if names.capacity() - start < name.len() {
+                let spare = (start + name.len()).min((children.len() + 1) * SPARE);
+                names.reserve_exact(name.len() + spare);
+            }
+            names.push_str(name);
+            children.push((start as u32..names.len() as u32, kind == Kind::Directory));
             Ok(())
         })?;
         // With no ASCII capitals, the byte order used for the revision
         // already puts every possible alias together.
-        let fold = children
-            .iter()
-            .any(|(name, _)| name.bytes().any(|b| b.is_ascii_uppercase()));
+        let fold = names.bytes().any(|b| b.is_ascii_uppercase());
+        let range = |span: &Span| span.start as usize..span.end as usize;
+        let label = |span: &Span| &names.as_bytes()[range(span)];
         if fold {
             children.sort_unstable_by(|(a, _), (b, _)| {
-                a.bytes()
-                    .map(|c| c.to_ascii_lowercase())
-                    .cmp(b.bytes().map(|c| c.to_ascii_lowercase()))
+                label(a)
+                    .iter()
+                    .map(u8::to_ascii_lowercase)
+                    .cmp(label(b).iter().map(u8::to_ascii_lowercase))
             });
         } else {
-            children.sort_unstable();
+            children.sort_unstable_by_key(|(span, _)| label(span));
         }
         if children
             .windows(2)
-            .any(|w| w[0].0.eq_ignore_ascii_case(&w[1].0))
+            .any(|w| label(&w[0].0).eq_ignore_ascii_case(label(&w[1].0)))
         {
             return Err(Problem::blocked(
                 "Case-aliased source names are unsupported.",
             ));
         }
         if fold {
-            children.sort_unstable();
+            children.sort_unstable_by_key(|(span, _)| label(span));
         }
         // Only the recursion stack retains a path. Matching pages copy
         // the names they actually return before this buffer is reused.
@@ -628,18 +643,22 @@ impl Scan<'_> {
             path.push('/');
         }
         let from = path.len();
-        for (name, is_dir) in children {
+        for (span, is_dir) in children {
+            let name = &names[range(&span)];
             path.truncate(from);
-            path.push_str(&name);
+            path.push_str(name);
             if is_dir {
                 valid_path(&format!("{path}/file.py"))?;
-                self.directory(&below(dir, &name)?, &path, remaining)?;
+                self.directory(&below(dir, name)?, &path, remaining)?;
             } else {
-                valid_path(&path)?;
+                // Both select_dir and descent validate the entire prefix
+                // with room for a final component. Check the new component
+                // plus the full joined length. Screen the complete path.
+                valid_path_tail(&path, from)?;
                 if !self.verify {
                     safe_text(&path)?;
                 }
-                self.file(dir, &name, &path, false)?;
+                self.file(dir, name, &path, false)?;
             }
         }
         Ok(())
