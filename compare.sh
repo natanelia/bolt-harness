@@ -3,19 +3,35 @@
 set -eu
 umask 077
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+usage() {
+    cat <<'USAGE'
+Usage: ./compare.sh [--local | --codex] [--cycles N]
+       ./compare.sh --recorded
+
+  --local      Time Bolt alone on four generated file tasks (default).
+  --codex      Also run an installed Codex CLI with ripgrep on shared tasks.
+  --cycles N   Measured cycles after warm-up, 1 to 1000 (default 3).
+               Use 100 for a longer run on a quiet machine.
+  --recorded   Replay the five-CLI alpha.7 reports without starting any CLI.
+USAGE
+}
 cycles=3
-mode=auto
+mode=local
 case "${1-}" in
-    --local) mode=local; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --local) shift ;;
     --codex) mode=codex; shift ;;
+    --recorded)
+        if [ "$#" -ne 1 ]; then usage >&2; exit 2; fi
+        exec python3 -EsB "$here/scripts/compare_recorded.py" ;;
 esac
 if [ "$#" -eq 2 ] && [ "$1" = "--cycles" ]; then
     cycles=$2
 elif [ "$#" -ne 0 ]; then
-    printf '%s\n' 'Usage: ./compare.sh [--local | --codex] [--cycles 100]' >&2
+    usage >&2
     exit 2
 fi
-case "$cycles" in ""|*[!0-9]*) printf '%s\n' 'Choose 1 to 1000 cycles.' >&2; exit 2;; esac
+case "$cycles" in ""|*[!0-9]*|?????*) printf '%s\n' 'Choose 1 to 1000 cycles.' >&2; exit 2;; esac
 if [ "$cycles" -lt 1 ] || [ "$cycles" -gt 1000 ]; then
     printf '%s\n' 'Choose 1 to 1000 cycles.' >&2
     exit 2
@@ -39,12 +55,10 @@ if [ -z "$binary" ]; then
     exit 2
 fi
 command -v python3 >/dev/null 2>&1 || { printf '%s\n' 'Python 3 is required for this benchmark.' >&2; exit 2; }
-if [ "$mode" != local ] && { ! command -v codex >/dev/null 2>&1 || ! command -v rg >/dev/null 2>&1; }; then
-    if [ "$mode" = codex ]; then
-        printf '%s\n' 'The comparison needs Codex and ripgrep. Use --local to time Bolt alone.' >&2
-        exit 2
-    fi
-    mode=local
+if [ "$mode" = codex ] && { ! command -v codex >/dev/null 2>&1 ||
+                           ! PATH=/usr/local/bin:/usr/bin:/bin command -v rg >/dev/null 2>&1; }; then
+    printf '%s\n' 'The comparison needs Codex and system ripgrep. Use --local to time Bolt alone.' >&2
+    exit 2
 fi
 if [ ! -r /sys/fs/cgroup/cpu.max ] || ! grep -q '^model name' /proc/cpuinfo; then
     printf '%s\n' 'This measurement needs cgroup v2 and a model name in /proc/cpuinfo.' >&2
@@ -54,7 +68,23 @@ lab=$(mktemp -d "$HOME/bolt-files.XXXXXXXX")
 printf 'Using %s\nSaving results to %s/files.jsonl\n' "$binary" "$lab"
 export TMPDIR="$lab"
 if [ "$mode" = local ]; then
-    exec python3 -EsB "$here/scripts/bench_local.py" "$binary" --cycles "$cycles" --out "$lab/files.jsonl"
+    printf '%s\n' 'Use --codex to run a paired test or --recorded to replay five CLI reports offline.'
+    set -- python3 -EsB "$here/scripts/bench_local.py" "$binary"
+else
+    printf '%s\n' 'Starting Codex with an empty profile for the paired file checks.'
+    set -- python3 -EsB "$here/scripts/compare_codex.py" "$binary" --codex "$(command -v codex)"
 fi
-exec python3 -EsB "$here/scripts/compare_codex.py" "$binary" \
-    --codex "$(command -v codex)" --cycles "$cycles" --out "$lab/files.jsonl"
+set -- "$@" --cycles "$cycles" --out "$lab/files.jsonl"
+# Each driver bounds individual operations. Also bound the entire short run,
+# including the Python and Codex startup paths, wherever coreutils is available.
+if [ "$cycles" -le 3 ] && command -v timeout >/dev/null 2>&1; then
+    timeout -k 2 15 "$@" || {
+        status=$?
+        if [ "$status" = 124 ] || [ "$status" = 137 ]; then
+            printf '%s\n' 'Quick run stopped. The 15 s limit or a process kill left the report incomplete.' >&2
+        fi
+        exit "$status"
+    }
+else
+    exec "$@"
+fi

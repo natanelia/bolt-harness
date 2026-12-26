@@ -278,22 +278,30 @@ The larger schema and instructions also added 562 bytes per request to the estab
 
 ## Run the short diagnostic without a client
 
-On Linux with Python 3.11+, use `./compare.sh --local` from the package or source root. The default three cycles check a single citation, four grouped citations, nine files and one 128 KiB file. Each local run replays the saved receipt and checks the requested bytes. Process time includes source selection, checks and shutdown. Tool time starts after the selected files are ready. The separate review subprocess is outside both intervals. This is a quick diagnostic. Use `--cycles 100` for a timing series.
+On Linux with Python 3.11+, run `./compare.sh` from the package or source root. It measures Bolt alone even if another CLI is installed. The explicit `--local` flag does the same thing.
 
-The launcher checks `./bh`, `bin/<platform>/bh` and `target/release/bh` in order, relative to the script. It prints the selected executable and ignores old releases in `dist/`. For a source checkout, run `cargo build --locked --release` first. The script chooses the local diagnostic automatically when Codex or ripgrep is missing. Use `--codex` to insist on the paired comparison.
+The three measured cycles check a single citation, four grouped citations, nine files and one 128 KiB file. Each run replays the saved receipt and checks the requested bytes. Process time includes source selection, checks and shutdown. Tool time starts after the selected files are ready. The separate review subprocess is outside both intervals.
+
+The launcher checks `./bh`, `bin/<platform>/bh` and `target/release/bh` in order, relative to the script. It prints the selected executable and ignores old releases in `dist/`. For a source checkout, run `cargo build --locked --release` first. With coreutils `timeout`, short live runs of one to three cycles have a 15-second deadline plus two seconds for shutdown. Use `./compare.sh --cycles 100` for a longer series. The drivers keep their individual operation deadlines. A missing final `end` record means the report is incomplete.
+
+## Replay the packaged five-CLI comparison
+
+Run `./compare.sh --recorded` with Python 3.11+ from the full alpha.7 package. It checks the saved Linux x86-64 trials for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No local CLI or account is required. See [the recorded inputs](../evidence/alpha7/cli/) for versions and details.
+
+Each time column reports p50 and p95. A sign-in screen and an editor allow different actions. Claude Code reached an offline warning. The read and edit tasks used scripted providers. Antigravity had no matching tested offline route for those tasks. The memory row reports the median of the `--help` process peaks and can include the largest reaped child. It cannot establish total memory for a coding session.
 
 ## Compare with the Codex CLI
 
 Use a trusted Linux binary package or a local release build, a native Codex CLI, ripgrep, Python 3.11+ and a working read-only Codex command sandbox. The lab uses procfs and cgroup v2. Run this from the extracted package directory.
 
 ```sh
-./compare.sh
+./compare.sh --codex
 ```
 
 The default uses three measured cycles per workload after a warm-up. It reuses one empty-profile Codex app-server and creates a new Bolt task and state directory per trial. It prints results as each workload finishes and saves JSON Lines in a new owner-only directory under `$HOME`. An incomplete file without the final `end` record has no verdict. The driver measures generated source files only. It does not run a project, start a test VM, load your Codex home or request model inference.
 
 ```sh
-./compare.sh --cycles 100
+./compare.sh --codex --cycles 100
 ```
 
 At 100 cycles or more the driver hashes every executable before and after the trial. A short diagnostic checks file metadata and version only. To compare two releases with the same grouped file API, use the paired driver. `PREVIOUS` points to alpha.5 and `BH` to alpha.6. Use private fixture permissions to reproduce the recorded revisions.
