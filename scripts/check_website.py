@@ -323,10 +323,25 @@ def check_distribution(page, view, metric, stats, samples):
                     f"Incorrect {rank} label, value or marker for {label}")
 
 
+def check_measurement_link(page, fragment, *targets):
+    menu = page.locator(".menu-toggle")
+    mobile = menu.is_visible()
+    if mobile:
+        menu.press("Enter")
+    page.locator(f'#nav a[href="#{fragment}"]').press("Enter")
+    page.wait_for_url(ORIGIN + "measurements.html#" + fragment)
+    if mobile:
+        require(not page.locator("#nav").is_visible(), f"Selecting #{fragment} left navigation open")
+    for selector in targets:
+        require(page.locator(selector).evaluate("""el => {
+            const box = el.getBoundingClientRect();
+            return box.height > 0 && box.top >= document.querySelector(".site-header").getBoundingClientRect().bottom
+                && box.bottom <= innerHeight;
+        }"""), f"#{fragment} concealed {selector} at {page.viewport_size['width']}px")
+
+
 def check_comparison(page):
-    page.locator(".menu-toggle").press("Enter")
-    page.locator('#nav a[href="#compare"]').press("Enter")
-    require(not page.locator("#nav").is_visible(), "Selecting a chart left navigation open")
+    check_measurement_link(page, "compare", ".intro .study", "#commands")
     page.locator('.comparison-note summary').click()
     picker = page.get_by_role("combobox", name="Study", exact=True)
     require(picker.is_visible() and picker.input_value() == "0", "Current study must be selected initially")
@@ -428,15 +443,9 @@ def lab_rows(folder, kind, size, file):
 
 
 def check_lab(page):
-    page.locator(".menu-toggle").click()
-    page.locator('#nav a[href="#lab"]').click()
-    page.wait_for_url(ORIGIN + "measurements.html#lab")
+    check_measurement_link(page, "lab", "#tools-title", ".tools-heading .study")
     picker = page.get_by_role("combobox", name="Tool study", exact=True)
-    require(picker.input_value() == "0" and picker.evaluate("""el => {
-        const box = el.parentElement.getBoundingClientRect();
-        return box.top >= document.querySelector(".site-header").getBoundingClientRect().bottom
-            && box.bottom <= innerHeight;
-    }"""), "Opening Bolt tools concealed the selected study")
+    require(picker.input_value() == "0", "Opening Bolt tools changed the selected study")
     reader = page.locator("#inspect")
     searches = (("large", "32768-1"), ("medium", "8192-1"), ("small", "128-1"),
                 ("flat", "4096-1"), ("folder", "4096-1024"), ("tree", "4096-8192"))
@@ -550,6 +559,9 @@ def check_interactions(page):
     check_lab(page)
     for width in (320, 390, 768, 1440):
         page.set_viewport_size({"width": width, "height": 810})
+        check_measurement_link(page, "compare", ".intro .study", "#commands")
+        check_measurement_link(page, "lab", "#tools-title", ".tools-heading .study")
+        check_measurement_link(page, "method", "#method h2")
         fits(page, f"measurements {width}")
     page.locator('.header-inner a[href="index.html#download"]').click()
     page.locator("dialog.picker").wait_for(state="visible")

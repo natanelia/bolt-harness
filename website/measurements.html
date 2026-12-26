@@ -96,51 +96,53 @@
         <p>In the <a class="evidence-link" href="downloads/Bolt-5.0.0-alpha.9-preview-source.zip" download>source ZIP</a>, see <code>evidence/alpha8/terminal/start.jsonl</code>. These figures use the <code>bh</code> trial rows after warm-up.</p>
       </div>
     </section>
-    <section class="tools-heading" aria-labelledby="tools-title">
-      <h2 id="tools-title">Inside Bolt<span>.</span></h2>
-      <p>Inspect all 100 runs for the terminal, search and file reader. Changing the study also updates the CLI comparison.
-        <label class="study" hidden>Tool study <select id="tool-study" aria-controls="lab observations"></select></label></p>
-    </section>
-    <section class="lab" id="lab" aria-labelledby="tools-title" hidden>
-      <div class="toolbar">
-        <div role="group" aria-label="Workload" class="tabs">
-          <button type="button" data-kind="terminal" aria-pressed="true">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m2 4 5 5-5 5m6-1h8"/></svg>Terminal</button>
-          <button type="button" data-kind="search" aria-pressed="false">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="m12 12 4 4"/></svg>Search</button>
-          <button type="button" data-kind="read" aria-pressed="false">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 1.5h8l4 4v11H3zm7 0v5h5M6 10h6m-6 3h4"/></svg>Read</button>
-        </div>
-        <label id="pick"><span id="axis">Launch</span><select id="condition"></select></label>
+    <section id="lab" aria-labelledby="tools-title" hidden>
+      <div class="tools-heading">
+        <h2 id="tools-title">Inside Bolt<span>.</span></h2>
+        <p>Inspect all 100 runs for the terminal, search and file reader. Changing the study also updates the CLI comparison.
+          <label class="study" hidden>Tool study <select id="tool-study" aria-controls="lab observations"></select></label></p>
       </div>
-      <div class="experiment">
-        <div class="outcome">
-          <p id="metric"></p>
-          <div class="figure" aria-live="polite"><span id="central"></span><span>ms</span></div>
-          <p id="scope" class="scope"></p>
-          <div class="switch" role="group" aria-label="Summary statistic">
-            <button type="button" data-stat="50" aria-pressed="true">Median</button>
-            <button type="button" data-stat="95" aria-pressed="false">p95</button>
+      <div class="lab">
+        <div class="toolbar">
+          <div role="group" aria-label="Workload" class="tabs">
+            <button type="button" data-kind="terminal" aria-pressed="true">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m2 4 5 5-5 5m6-1h8"/></svg>Terminal</button>
+            <button type="button" data-kind="search" aria-pressed="false">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="m12 12 4 4"/></svg>Search</button>
+            <button type="button" data-kind="read" aria-pressed="false">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 1.5h8l4 4v11H3zm7 0v5h5M6 10h6m-6 3h4"/></svg>Read</button>
+          </div>
+          <label id="pick"><span id="axis">Launch</span><select id="condition"></select></label>
+        </div>
+        <div class="experiment">
+          <div class="outcome">
+            <p id="metric"></p>
+            <div class="figure" aria-live="polite"><span id="central"></span><span>ms</span></div>
+            <p id="scope" class="scope"></p>
+            <div class="switch" role="group" aria-label="Summary statistic">
+              <button type="button" data-stat="50" aria-pressed="true">Median</button>
+              <button type="button" data-stat="95" aria-pressed="false">p95</button>
+            </div>
+          </div>
+          <div class="chart" aria-label="Elapsed time by trial">
+            <div class="legend" id="legend"></div>
+            <div class="plot" id="plot">
+              <svg id="trace" preserveAspectRatio="none" viewBox="0 0 990 220" aria-hidden="true"></svg>
+              <div id="grid" aria-hidden="true"></div>
+              <div id="cursor" hidden></div>
+              <input type="range" aria-label="Inspect a run" id="inspect" min="1" max="100" step="1" value="1">
+            </div>
+            <div class="scale" aria-hidden="true"><span>1</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+            <div id="hover">Move across the plot or use the arrow keys to inspect each run.</div>
           </div>
         </div>
-        <div class="chart" aria-label="Elapsed time by trial">
-          <div class="legend" id="legend"></div>
-          <div class="plot" id="plot">
-            <svg id="trace" preserveAspectRatio="none" viewBox="0 0 990 220" aria-hidden="true"></svg>
-            <div id="grid" aria-hidden="true"></div>
-            <div id="cursor" hidden></div>
-            <input type="range" aria-label="Inspect a run" id="inspect" min="1" max="100" step="1" value="1">
-          </div>
-          <div class="scale" aria-hidden="true"><span>1</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
-          <div id="hover">Move across the plot or use the arrow keys to inspect each run.</div>
-        </div>
+        <table>
+          <caption>Time by tool, in milliseconds</caption>
+          <thead><tr><th scope="col">Tool</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="context"><h2 id="title"></h2><p id="detail"></p></div>
       </div>
-      <table>
-        <caption>Time by tool, in milliseconds</caption>
-        <thead><tr><th scope="col">Tool</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <div class="context"><h2 id="title"></h2><p id="detail"></p></div>
     </section>
     <section class="method" id="method">
       <h2>How we measured</h2>
