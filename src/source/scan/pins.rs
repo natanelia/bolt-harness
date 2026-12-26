@@ -43,9 +43,24 @@ pub struct Pins {
     /// Require the full revision of an explicitly selected search directory.
     #[arg(long = "expect-tree", value_name = "DIR=REVISION")]
     expect_tree: Vec<String>,
+    // Only the trusted, one-shot task copy in chat may bind a preview.
+    // Never parse this field from CLI flags or restore it on restart.
+    #[arg(skip)]
+    preview: Option<std::sync::Arc<Scope>>,
 }
 
 impl Pins {
+    pub(crate) fn bind_preview(&mut self, scope: Scope) -> Result<()> {
+        if self.preview.is_some() {
+            return Err(Problem::blocked(
+                "This request already has a confirmed preview.",
+            ));
+        }
+        self.preview = Some(std::sync::Arc::new(scope));
+        Ok(())
+    }
+
+    /// Counts explicit live scan requirements independently of a chat preview.
     pub fn len(&self) -> usize {
         self.expect_read
             .len()
@@ -77,6 +92,12 @@ impl Pins {
     }
 
     pub fn reconcile(&self, scope: &Scope, original: &Original, clock: &Clock) -> Result<Vec<Pin>> {
+        // The revision alone lacks root, file identities and inventory.
+        if self.preview.as_deref().is_some_and(|seen| seen != scope) {
+            return Err(Problem::stale(
+                "The selected project changed after confirmation. Review a fresh preview.",
+            ));
+        }
         if self.len() == 0 {
             return Ok(Vec::new());
         }
@@ -143,5 +164,51 @@ impl Pins {
             .limits
             .permit(Some(&scope.root), &[crate::policy::Right::Read])?;
         Ok(pins)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::runtime::Limits;
+    use std::sync::{Arc, atomic::AtomicBool};
+
+    #[test]
+    fn a_preview_checks_the_full_scope_even_without_live_scan_requirements() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path();
+        fs::write(project.join("main.py"), "pass").unwrap();
+        let mut approval = Approval::default();
+        approval.add("scope", ".").unwrap();
+        let clock = Clock::new(Limits::new(10, 1024), Arc::new(AtomicBool::new(false)));
+        let (scope, original) = Scope::seal(project, &approval).unwrap();
+        let mut pins = Pins::default();
+        pins.bind_preview(scope.clone()).unwrap();
+        assert!(pins.bind_preview(scope.clone()).is_err());
+        assert!(
+            pins.reconcile(&scope, &original, &clock)
+                .unwrap()
+                .is_empty()
+        );
+
+        let mut conflicting = pins.clone();
+        conflicting
+            .require(&Pin {
+                path: "main.py".to_owned(),
+                directory: false,
+                revision: "0".repeat(64),
+            })
+            .unwrap();
+        assert!(conflicting.reconcile(&scope, &original, &clock).is_err());
+
+        fs::write(project.join("README.md"), "omitted").unwrap();
+        let (fresh, base) = Scope::seal(project, &approval).unwrap();
+        assert_eq!(scope.revision, fresh.revision);
+        assert_ne!(scope.inventory, fresh.inventory);
+        assert!(pins.reconcile(&fresh, &base, &clock).is_err());
+        fs::write(project.join("main.py"), "print(1)").unwrap();
+        let (changed, base) = Scope::seal(project, &approval).unwrap();
+        assert_ne!(scope.revision, changed.revision);
+        assert!(pins.reconcile(&changed, &base, &clock).is_err());
     }
 }

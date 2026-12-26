@@ -3,8 +3,11 @@
 mod checks;
 mod confirm;
 mod export;
+mod login;
 mod pick;
+mod proposal;
 mod review;
+mod start;
 use crate::{
     Command, Setup, dispatch,
     edit::Workspace,
@@ -20,6 +23,7 @@ use crate::{
 };
 use bolt_core::editor::{Editor, Input};
 pub(crate) use bolt_core::terminal;
+pub(crate) use start::Preview;
 use std::{
     io::{self, IsTerminal, Write},
     path::PathBuf,
@@ -30,7 +34,9 @@ use std::{
 };
 
 const GUIDE: &str =
-    "  /read PATH    approve one file for reading     /file PATH    allow private editing
+    "  Describe a task in a new chat. Approve a local preview, then review the exact request.
+  /login        sign in with ChatGPT            /login status  check locally
+  /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
   /pick PATH or /pick a.py:2,b.py:5-7  narrow one tree and pin the selected files
@@ -83,8 +89,10 @@ struct Session {
 }
 enum Action {
     Done,
+    Start(String),
     Command(Box<Command>),
     Lookup(Lookup),
+    Login(login::Request),
     Pick(String, Option<Observation>),
     Witness(PathBuf),
     Export(String, PathBuf),
@@ -202,7 +210,18 @@ impl Session {
             );
         }
         if grants.is_empty() {
-            println!("  No files selected. Start with /read PATH or /context DIR.");
+            if self.offer_preview("") {
+                println!(
+                    "  No files selected. Describe a task and review the files before Bolt starts."
+                );
+            } else {
+                println!("  No files selected. Start with /read PATH or /context DIR.");
+            }
+        } else if grants
+            .iter()
+            .any(|(kind, _)| matches!(*kind, "edit" | "edit tree" | "create" | "delete"))
+        {
+            println!("  Plain text asks a question. Start with /fix to change the private copy.");
         }
         if let Some(id) = &setup.follow {
             println!(
@@ -219,7 +238,7 @@ impl Session {
                 setup.focus_queries.len()
             );
         }
-        if setup.scope.test.is_none() && setup.scope.contract.is_none() {
+        if !grants.is_empty() && setup.scope.test.is_none() && setup.scope.contract.is_none() {
             println!("  Checks     None selected · /fix can only propose a patch");
         }
         if self.limits.fail_fast {
@@ -271,6 +290,9 @@ impl Session {
         Ok(id.into())
     }
     fn parse(&mut self, op: &str, arg: &str) -> Result<Action> {
+        if op == "login" {
+            return Ok(Action::Login(login::Request::parse(arg)?));
+        }
         if arg.is_empty() && matches!(op, "tools" | "addons" | "skills" | "extensions" | "mcp") {
             let listing =
                 self.setup
@@ -475,7 +497,7 @@ impl Session {
                 self.setup.scope.fork = None;
                 self.setup.scope.at = None;
                 println!(
-                    "  Source selection cleared. Checks and branch selection cleared for future tasks."
+                    "  Source selection cleared. Checks, add-ons and branch selection cleared for future tasks."
                 );
                 return Ok(Action::Done);
             }
@@ -677,7 +699,7 @@ impl Session {
             "ask" | "fix" if !arg.is_empty() => {
                 if setup.scope.grant.summary().is_empty() {
                     return Err(Problem::blocked(
-                        "Select project files first. Use /read PATH or /file PATH.",
+                        "Select project files with /read or /file, or describe the task without a command for a preview.",
                     ));
                 }
                 for pin in &self.required {
@@ -833,6 +855,8 @@ impl Session {
         }
         let clock = Clock::new(limits, cancel.clone());
         let result = match action {
+            Action::Start(goal) => self.start(goal, clock, ui),
+            Action::Login(request) => self.login(request, ui, &clock),
             Action::Lookup(request) => {
                 self.cursor = None;
                 let prior = self.last_scan.take();
@@ -951,6 +975,9 @@ pub fn run(
         println!("{profile}");
     }
     session.show();
+    if matches!(session.setup.provider, Route::ChatGpt) {
+        println!("  /login  sign in with ChatGPT    /login status  check this profile");
+    }
     println!("  /help  commands    /find  local search    /fix  private edit    /exit  quit");
     if !plain {
         println!("  Enter  submit      Ctrl+J  newline        Ctrl+U  clear         Ctrl+C  stop");
@@ -1014,7 +1041,14 @@ pub fn run(
             _ => {}
         }
         let goal = matches!(op, "ask" | "fix");
-        let action = match session.parse(op, arg) {
+        let parsed = if goal && session.offer_preview(&line) {
+            session.cursor = None;
+            session.last_scan = None;
+            Ok(Action::Start(arg.to_owned()))
+        } else {
+            session.parse(op, arg)
+        };
+        let action = match parsed {
             Ok(Action::Done) => continue,
             Ok(action) => action,
             Err(p) => {
@@ -1029,7 +1063,9 @@ pub fn run(
         };
         if goal {
             if session.limits.help_level == Level::Guided {
-                println!("  /stop or Ctrl+C cancels work. Use /review to inspect the result.");
+                println!(
+                    "  Ctrl+C stops work. Bolt shows the result here. Use /review for the full diff."
+                );
             }
             editor.remember(line);
         }
@@ -1047,8 +1083,13 @@ pub fn run(
             .map_err(|_| {
                 Problem::recovery("Lost terminal control. Inspect the last task before continuing.")
             })?;
+        let started = ui.current_task().is_some();
         writer = ui.finish_chat();
-        if goal && outcome.code() != 0 {
+        if goal && outcome.code() != 0 && !started {
+            if session.limits.help_level != Level::Minimal {
+                println!("  /edit  recall this request");
+            }
+        } else if goal && outcome.code() != 0 {
             if session.limits.help_level != Level::Minimal {
                 let hint = if plain {
                     "/edit  append to previous request"

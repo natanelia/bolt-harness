@@ -7,6 +7,7 @@ use crate::{
 };
 use serde_json::{Value, json};
 use std::{
+    borrow::Cow,
     io::IsTerminal,
     sync::{
         Arc,
@@ -69,6 +70,7 @@ enum Destination {
 pub struct Ui {
     destination: Destination,
     pub json: bool,
+    chat: bool,
     color: bool,
     seq: u32,
     task: Option<String>,
@@ -148,7 +150,10 @@ impl Ui {
         Self::output(json, plain, Sink::stdout())
     }
     pub(crate) fn chat(plain: bool, ready: Option<Sink>) -> Self {
-        Self::output(false, plain, ready.unwrap_or_else(Sink::stdout))
+        Self {
+            chat: true,
+            ..Self::output(false, plain, ready.unwrap_or_else(Sink::stdout))
+        }
     }
     /// Only the empty output channel may cross a prompt. A terminal
     /// event always requires a completed, ordered flush barrier.
@@ -162,6 +167,7 @@ impl Ui {
         Self {
             destination: Destination::Output(sink),
             json,
+            chat: false,
             color: !plain
                 && !json
                 && std::io::stdout().is_terminal()
@@ -183,6 +189,7 @@ impl Ui {
                 session: Some(Session::from_client(input)),
             },
             json: true,
+            chat: false,
             color: false,
             seq: 0,
             task: None,
@@ -328,9 +335,41 @@ impl Ui {
         }
         Ok(())
     }
-    pub fn inline_patch(&self, len: usize) -> bool {
-        !self.json
-            || (matches!(self.destination, Destination::Connected { .. }) && len <= 12 * 1024)
+    /// Only automatic chat delivery gets a preview. Explicit review,
+    /// feedback and export always render the complete stored patch.
+    pub(crate) fn inline_patch<'p>(&self, patch: &'p str) -> Option<Cow<'p, str>> {
+        if patch.is_empty() {
+            return None;
+        }
+        if self.json {
+            return (matches!(self.destination, Destination::Connected { .. })
+                && patch.len() <= 12 * 1024)
+                .then_some(Cow::Borrowed(patch));
+        }
+        if !self.chat {
+            return Some(Cow::Borrowed(patch));
+        }
+        // Canonical unified lines with a leading space are unchanged
+        // context. Keep the original headers, coordinates and +/- signs.
+        // Bound source bytes before the normal diff renderer escapes them.
+        let mut view = String::from("  Patch preview · changed lines only");
+        for (index, line) in patch
+            .lines()
+            .filter(|line| !line.starts_with(' '))
+            .enumerate()
+        {
+            if index == 12 {
+                view.push_str("\n  … more in /review");
+                break;
+            }
+            let end = line.floor_char_boundary(160);
+            view.push('\n');
+            view.push_str(&line[..end]);
+            if end < line.len() {
+                view.push('…');
+            }
+        }
+        Some(Cow::Owned(view))
     }
     pub fn current_task(&self) -> Option<&str> {
         self.task.as_deref()
@@ -881,6 +920,12 @@ impl Ui {
             if !after.failures.is_empty() {
                 msg.push_str(&format!("\n  Mismatch  {}", witness(&after)));
             }
+        } else if self.chat && !r.patch.is_empty() {
+            msg.push_str(if r.frozen.is_some() {
+                "\n  Checks    No complete result for this patch."
+            } else {
+                "\n  Checks    None selected. This patch is unverified."
+            });
         }
         if let Some(f) = &r.frozen {
             msg.push_str(&format!("\n  Scope     {}", f.plan.limitation()));
@@ -947,7 +992,8 @@ impl Ui {
             }
         }
         if !r.patch.is_empty() {
-            msg.push_str(&format!("\n  Private   {} patch bytes · checkout untouched\n  Review    bh review {}\n  Revision  {}",r.patch.len(),r.task,r.revision));
+            let review = if self.chat { "/review" } else { "bh review" };
+            msg.push_str(&format!("\n  Private   {} patch bytes · checkout untouched\n  Review    {review} {}\n  Revision  {}",r.patch.len(),r.task,r.revision));
         }
         if let Some(rates) = r.bedrock.as_ref().and_then(|p| p.rates.as_ref()) {
             let estimates = &r.usage.estimates;
@@ -1073,6 +1119,46 @@ mod tests {
         let mut machine = Ui::new(true, true);
         machine.closed = true;
         assert!(machine.finish_chat().is_none());
+    }
+
+    #[test]
+    fn chat_preview_shows_edits_and_never_replaces_the_full_patch() {
+        let patch = "--- a/x.py\n+++ b/x.py\n@@ -1,2 +1,2 @@\n context\n-old\n+new\n\\ No newline at end of file\n";
+        let ui = Ui::chat(true, None);
+        let view = ui.inline_patch(patch).unwrap();
+        assert!(view.contains("--- a/x.py\n+++ b/x.py\n@@ -1,2 +1,2 @@"));
+        assert!(view.ends_with("-old\n+new\n\\ No newline at end of file"));
+        assert!(!view.contains(" context"));
+        assert!(ui.inline_patch("").is_none());
+        assert_eq!(
+            Ui::new(false, true).inline_patch(patch).as_deref(),
+            Some(patch)
+        );
+        assert!(Ui::new(true, true).inline_patch(patch).is_none());
+    }
+
+    #[test]
+    fn chat_preview_bounds_utf8_lines_and_marks_omissions() {
+        let ui = Ui::chat(true, None);
+        let patch = format!("+{}\n{}-last\n", "😀".repeat(4096), "+new\n".repeat(11));
+        let view = ui.inline_patch(&patch).unwrap();
+        assert!(view.contains(&format!("+{}…\n", "😀".repeat(39))));
+        assert_eq!(view.matches("+new\n").count(), 11);
+        assert!(!view.contains("-last"));
+        assert!(view.ends_with("… more in /review"));
+        assert!(view.len() < 2048);
+    }
+
+    #[test]
+    fn connected_inline_patch_is_complete_or_absent() {
+        use std::sync::mpsc::sync_channel;
+        let ui = Ui::connected(sync_channel(1).0, sync_channel(1).1, sync_channel(1).0);
+        let mut patch = "+new\n".repeat(2457);
+        patch.push_str("+x\n");
+        assert_eq!(patch.len(), 12 * 1024);
+        assert_eq!(ui.inline_patch(&patch).as_deref(), Some(patch.as_str()));
+        patch.push('\n');
+        assert!(ui.inline_patch(&patch).is_none());
     }
 
     #[test]

@@ -29,7 +29,7 @@ use zeroize::Zeroizing;
 pub const DEFAULT_MODEL: &str = "gpt-6.2-sol";
 pub const BILLING: &str = "Using ChatGPT plan · subscription or credits may apply. Manage usage at https://chatgpt.com/settings/usage";
 
-#[derive(clap::Args)]
+#[derive(clap::Args, Default)]
 pub struct Login {
     #[command(subcommand)]
     action: Option<LoginAction>,
@@ -148,8 +148,16 @@ pub fn diagnose() -> &'static str {
         .unwrap_or("unknown · local profile unavailable")
 }
 
-fn report(ui: &mut Ui, account: &str, vault: Option<&Vault>) -> Result<Status> {
+fn report(ui: &mut Ui, account: &str, vault: Option<&Vault>, chat: bool) -> Result<Status> {
     let (login, message) = local_status(vault)?;
+    let message = match (chat, login) {
+        (true, "signed_out") => "Signed out. Use /login to sign in to ChatGPT.",
+        (true, "expired") => "Access expired. Use /login to sign in again.",
+        (true, "plan_disabled") => {
+            "Signed in without access to your ChatGPT plan. Review plan permission in account settings."
+        }
+        _ => message,
+    };
     let ok = matches!(login, "chatgpt" | "renewal_due");
     let status = if ok {
         Status::Answered
@@ -187,7 +195,7 @@ pub fn login(opts: Login, ui: &mut Ui, clock: &Clock) -> Result<Status> {
                 "Login flags cannot modify a status check.",
             ));
         }
-        return report(ui, name, local_vault(name, false)?.as_ref());
+        return report(ui, name, local_vault(name, false)?.as_ref(), false);
     }
     if ui.json
         || !io::stdin().is_terminal()
@@ -199,31 +207,164 @@ pub fn login(opts: Login, ui: &mut Ui, clock: &Clock) -> Result<Status> {
         ));
     }
     let vault = local_vault(name, true)?.ok_or_else(signed_out)?;
+    sign_in(name, &opts, &vault, ui, clock, None)
+}
+
+/// Check the selected profile locally for a fresh conversational goal.
+/// No credential unlock or renewal. A saved account may need renewal later.
+pub(crate) fn chat_ready(
+    selected: Option<&str>,
+    model: Option<&str>,
+    project: &Path,
+    clock: &Clock,
+) -> Result<()> {
+    chat_profile(selected, model, project, clock).map(drop)
+}
+
+fn chat_profile(
+    selected: Option<&str>,
+    model: Option<&str>,
+    project: &Path,
+    clock: &Clock,
+) -> Result<(vault::Host, Profile)> {
+    policy(clock)?;
+    let name = clock.limits.account(selected)?;
+    validate(name, model.unwrap_or(DEFAULT_MODEL))?;
+    clock.guard()?;
+    clock
+        .limits
+        .permit(Some(project), &[crate::policy::Right::Chatgpt])?;
+    let missing = || chat_signed_out(name);
+    let vault = Vault::locate(name, Some(project), false)?.ok_or_else(missing)?;
+    let profile = vault.profile()?.ok_or_else(missing)?;
+    require_session(name, &profile)?;
+    let host = vault
+        .host()?
+        .ok_or_else(|| Problem::blocked("The protected profile is missing its host record."))?;
+    Ok((host, profile))
+}
+
+fn chat_signed_out(name: &str) -> Problem {
+    provider_error(&format!(
+        "Sign in to ChatGPT for profile {name} with /login, then recall your request with /edit."
+    ))
+}
+
+fn require_session(name: &str, profile: &Profile) -> Result<()> {
+    profile.allowed().map(|_| ()).map_err(|_| {
+        if profile.uncertain {
+            provider_error(
+                "A credential change is unconfirmed. Check /login status before continuing.",
+            )
+        } else if profile.session.as_ref().is_some_and(|s| !s.plan) {
+            provider_error("ChatGPT plan access is disabled. Check /login status for this profile.")
+        } else {
+            chat_signed_out(name)
+        }
+    })
+}
+
+/// The profile comes from the trusted launcher. The selected source root
+/// can differ from the process cwd. No browser, private link, key access
+/// or vault creation is needed for local status or a declined prompt.
+pub(crate) fn chat_login(
+    selected: Option<&str>,
+    base: &Path,
+    status_only: bool,
+    ui: &mut Ui,
+    clock: &Clock,
+    approve: impl FnOnce(&str, &mut Ui) -> Result<()>,
+) -> Result<Status> {
+    use crate::policy::Right;
+    policy(clock)?;
+    let name = clock.limits.account(selected)?;
+    clock.guard()?;
+    clock.limits.permit(Some(base), &[Right::Chatgpt])?;
+    let project_key = || -> Result<_> {
+        use cap_fs_ext::MetadataExt;
+        let (path, dir) = crate::source::root(base)?;
+        let meta = dir
+            .dir_metadata()
+            .map_err(|e| Problem::io("Cannot identify project", e))?;
+        Ok((path, meta.dev(), meta.ino()))
+    };
+    let key = project_key()?;
+    let project = &key.0;
+    let previous = Vault::locate(name, Some(project), false)?;
+    if status_only
+        || matches!(
+            local_status(previous.as_ref())?.0,
+            "chatgpt" | "renewal_due" | "plan_disabled"
+        )
+    {
+        return report(ui, name, previous.as_ref(), true);
+    }
+    let attempt = id()?;
+    let registration = Registration::inspect(name, project, &attempt)?;
+    let recheck = || {
+        clock.guard()?;
+        clock.limits.permit(Some(base), &[Right::Chatgpt])?;
+        if project_key()? != key || Registration::inspect(name, project, &attempt)? != registration
+        {
+            return Err(Problem::blocked(
+                "Project or ChatGPT registration changed. Review /login again.",
+            ));
+        }
+        Ok(())
+    };
+    approve(name, ui)?;
+    recheck()?;
+    let vault = Vault::locate(name, Some(project), true)?.ok_or_else(signed_out)?;
+    sign_in(name, &Login::default(), &vault, ui, clock, Some(&recheck))
+}
+
+// Share the existing login, account lock, identity checks and protected
+// storage. Chat also revalidates the approval after each blocking step.
+fn sign_in(
+    name: &str,
+    opts: &Login,
+    vault: &Vault,
+    ui: &mut Ui,
+    clock: &Clock,
+    reviewed: Option<&dyn Fn() -> Result<()>>,
+) -> Result<Status> {
+    let guard = || reviewed.map_or(Ok(()), |check| check());
+    let chat = reviewed.is_some();
     let locked = vault.lock(clock)?;
+    guard()?;
     let prior = vault.profile()?;
     if prior.as_ref().is_some_and(|p| p.allowed().is_ok()) && !opts.reauthorize && !opts.enable_plan
     {
-        return report(ui, name, Some(&vault));
+        return report(ui, name, Some(vault), chat);
     }
     if prior
         .as_ref()
         .is_some_and(|p| p.active().is_ok_and(|s| !s.plan))
         && !opts.enable_plan
     {
-        return report(ui, name, Some(&vault));
+        return report(ui, name, Some(vault), chat);
     }
     let (host, key) = locked.host_key(clock, opts.passphrase)?;
+    guard()?;
     let http = Client::new();
     let auth = browser::authorize(
         clock,
         &host.id,
         prior.as_ref().map(|p| p.client.as_str()),
         opts.port,
-        opts.no_browser,
+        if chat {
+            browser::Launch::Chat
+        } else if opts.no_browser {
+            browser::Launch::Link
+        } else {
+            browser::Launch::Auto
+        },
         opts.enable_plan,
     )?;
+    guard()?;
     let issued = now();
     let grant = exchange(&http, clock, auth.exchange).map_err(|err| err.problem)?;
+    guard()?;
     let identity = grant.identity(&http, clock, &auth.client, Some(&auth.nonce))?;
     let mut profile = match prior {
         Some(p) if p.client == auth.client && p.identity == identity => p,
@@ -238,11 +379,12 @@ pub fn login(opts: Login, ui: &mut Ui, clock: &Clock) -> Result<Status> {
     let welcome = grant.permits() && !profile.welcomed;
     profile.welcomed |= welcome;
     clock.guard()?;
+    guard()?;
     locked.save(&profile)?;
     if welcome {
         ui.event("progress",json!({"operation":"chatgpt_plan"}),&format!("You're using your ChatGPT plan. Eligible requests in Bolt use your plan or credits.\nManage usage at {USAGE}"))?;
     }
-    report(ui, name, Some(&vault))
+    report(ui, name, Some(vault), chat)
 }
 
 pub fn logout(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
@@ -357,6 +499,25 @@ impl Registration {
             p.session.as_ref().map(|s| s.id.as_str()),
             task,
         )))
+    }
+
+    /// Pin the same metadata that passed the local session check.
+    /// Saved tasks and standalone commands keep the optional inspect path.
+    pub(crate) fn inspect_for_chat(
+        selected: Option<&str>,
+        model: Option<&str>,
+        project: &Path,
+        task: &str,
+        clock: &Clock,
+    ) -> Result<Self> {
+        let (host, profile) = chat_profile(selected, model, project, clock)?;
+        Ok(Self::new(
+            project,
+            &host.id,
+            &profile.identity,
+            profile.session.as_ref().map(|s| s.id.as_str()),
+            task,
+        ))
     }
 
     pub fn same_owner(&self, other: &Self) -> bool {
@@ -684,6 +845,29 @@ fn isolated_broker_process() {
 #[cfg(test)]
 mod registration_tests {
     use super::*;
+    #[test]
+    fn chat_readiness_preserves_saved_profiles_and_honors_their_grants() {
+        let mut p = Profile::new("client".into(), "identity".into());
+        assert!(require_session("work", &p).is_err());
+        p.session = Some(
+            serde_json::from_value(json!({
+                "id": "a".repeat(32), "expires": u64::MAX, "plan": true,
+                "renewable": false, "nonce": "", "sealed": ""
+            }))
+            .unwrap(),
+        );
+        require_session("work", &p).unwrap();
+        p.session.as_mut().unwrap().expires = 0;
+        assert!(require_session("work", &p).is_err());
+        p.session.as_mut().unwrap().renewable = true;
+        require_session("work", &p).unwrap();
+        p.session.as_mut().unwrap().plan = false;
+        assert!(require_session("work", &p).is_err());
+        p.session.as_mut().unwrap().plan = true;
+        p.uncertain = true;
+        assert!(require_session("work", &p).is_err());
+    }
+
     #[test]
     fn renewal_keeps_the_principal_but_cannot_replace_a_planned_login() {
         let new = |project: &str, host: &str, subject: &str, session: Option<&str>, task: &str| {

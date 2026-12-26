@@ -11,6 +11,24 @@ pub(super) fn prompt(
     pending: &mut bool,
     purpose: &'static str,
 ) -> Result<u64> {
+    collect(ui, clock, plain, pending, Some(purpose)).map(|(_, ms)| ms)
+}
+
+/// Choose the kind of local preview. This alone permits no provider call,
+/// project execution, stored task or edit.
+pub(super) fn choose(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool) -> Result<bool> {
+    collect(ui, clock, plain, pending, None).map(|(edit, _)| edit)
+}
+
+fn collect(
+    ui: &mut Ui,
+    clock: &Clock,
+    plain: bool,
+    pending: &mut bool,
+    purpose: Option<&'static str>,
+) -> Result<(bool, u64)> {
+    let preview = purpose.is_none();
+    let purpose = purpose.unwrap_or("Local preview");
     let cancelled = || {
         Problem::new(
             Status::Cancelled,
@@ -24,15 +42,25 @@ pub(super) fn prompt(
     // Mode entry flushes pending input. Issue a new challenge only after
     // the entire review has been delivered and the normal editor is gone.
     let id = store::id()?;
-    let challenge = &id[..8];
+    let challenge = if preview { "1" } else { &id[..8] };
     let prefix = if plain { "" } else { "\x1b[?2004h" };
     let answer = (|| {
-        ui.event("confirm", json!({}), &format!(
-            "{prefix}  Confirm     Type {challenge} and press Enter. Ctrl+C cancels. Pasting is disabled."
-        ))?;
+        let instruction = if preview {
+            "Choose 1 or 2 and press Enter.".to_owned()
+        } else {
+            format!("Type {challenge} and press Enter.")
+        };
+        ui.event(
+            "confirm",
+            json!({}),
+            &format!("{prefix}  Confirm     {instruction} Ctrl+C cancels. Pasting is disabled."),
+        )?;
         ui.confirm_notice(clock)?;
         let delivered = clock.elapsed();
         let mut line = Confirmation::new(challenge);
+        // Only the first, local choice has a second valid answer. Both
+        // alternatives consume the same raw keystrokes and paste delimiters.
+        let mut second = preview.then(|| Confirmation::new("2"));
         loop {
             clock.guard()?;
             if !terminal::ready(50).map_err(|_| cancelled())? {
@@ -44,17 +72,18 @@ pub(super) fn prompt(
                 continue;
             }
             *pending = true;
-            let rejected = line.rejected;
+            let rejected = line.rejected && second.as_ref().is_none_or(|p| p.rejected);
+            let edit = second.as_mut().and_then(|p| p.feed(&keys[..n])) == Some(true);
             if let Some(confirmed) = line.feed(&keys[..n]) {
                 *pending = false;
-                return if confirmed {
+                return if confirmed || edit {
                     clock.guard()?;
-                    Ok(clock.elapsed().saturating_sub(delivered) / 1_000)
+                    Ok((edit, clock.elapsed().saturating_sub(delivered) / 1_000))
                 } else {
                     Err(cancelled())
                 };
             }
-            if !rejected && line.rejected {
+            if !rejected && line.rejected && second.as_ref().is_none_or(|p| p.rejected) {
                 ui.event(
                     "invalid_confirmation",
                     json!({}),

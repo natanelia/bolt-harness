@@ -253,12 +253,18 @@ fn handle(mut stream: TcpStream, attempt: &Attempt) -> Option<Result<Authorizati
     result
 }
 
+pub(super) enum Launch {
+    Auto,
+    Link,
+    Chat,
+}
+
 pub(super) fn authorize(
     clock: &Clock,
     host: &str,
     prior: Option<&str>,
     port: Option<u16>,
-    manual: bool,
+    launch_mode: Launch,
     enable: bool,
 ) -> Result<Authorization> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port.unwrap_or(0))).map_err(|_| {
@@ -273,7 +279,15 @@ pub(super) fn authorize(
     let url = attempt.url(host, enable);
     clock.guard()?;
     eprintln!("Continue with ChatGPT · Bolt will request permission to use your ChatGPT plan.");
-    if manual || !launch(&url) {
+    if matches!(launch_mode, Launch::Chat) {
+        // A private URL must never end up in chat scrollback.
+        if !launch(&url) {
+            return Err(provider_error(
+                "Cannot open a browser. Sign in from a desktop terminal.",
+            ));
+        }
+        eprintln!("Return to Bolt after signing in. Ctrl+C cancels.");
+    } else if matches!(launch_mode, Launch::Link) || !launch(&url) {
         eprintln!("Open this private sign-in link in your browser. Do not share it.\n{url}");
     } else {
         eprintln!(

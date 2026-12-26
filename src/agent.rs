@@ -177,11 +177,16 @@ pub fn history_required() -> Problem {
     )
 }
 
-pub fn run(
+pub fn run(req: Request, location: Option<&Path>, clock: &Clock, ui: &mut Ui) -> Result<Status> {
+    run_planned(req, location, clock, ui, None)
+}
+
+pub(crate) fn run_planned(
     mut req: Request,
     location: Option<&Path>,
     clock: &Clock,
     ui: &mut Ui,
+    preview: Option<crate::chat::Preview<'_>>,
 ) -> Result<Status> {
     if clock.limits.no_history
         && (req.intent != "ask"
@@ -477,31 +482,27 @@ pub fn run(
     } else {
         (None, None)
     };
-    let store = (!clock.limits.no_history)
-        .then(|| Store::open(location, Some(&scope.root), true))
-        .transpose()?;
-    let follow = if let Some(id) = &req.follow {
-        let mark = trace.start(clock, "follow_source", &scope.revision);
-        let selection = store
-            .as_ref()
-            .ok_or_else(history_required)?
-            .follow(id, &scope, &base, clock)?;
-        trace.finish(clock, &task, mark, Metrics::default(), None);
-        Some(selection)
-    } else {
-        None
-    };
     let registration = if matches!(req.provider, Some(Route::ChatGpt)) {
         let mark = trace.start(clock, "registration", &scope.revision);
         clock.guard()?;
         clock
             .limits
             .permit(Some(&scope.root), &[crate::policy::Right::Chatgpt])?;
-        let value = chatgpt::Registration::inspect(
-            req.account.as_deref().unwrap_or("default"),
-            &scope.root,
-            &task,
-        )?;
+        let value = if preview.is_some() {
+            Some(chatgpt::Registration::inspect_for_chat(
+                req.account.as_deref(),
+                req.model.as_deref(),
+                &scope.root,
+                &task,
+                clock,
+            )?)
+        } else {
+            chatgpt::Registration::inspect(
+                req.account.as_deref().unwrap_or("default"),
+                &scope.root,
+                &task,
+            )?
+        };
         trace.finish(clock, &task, mark, Metrics::default(), None);
         value
     } else {
@@ -524,7 +525,7 @@ pub fn run(
         bedrock_pin,
         registration,
         pins,
-        follow,
+        follow: None,
         session: None,
         recipe,
         task: task.clone(),
@@ -580,6 +581,48 @@ pub fn run(
         lookups: vec![],
         pending: None,
         launcher: None,
+    };
+    if let Some(preview) = preview {
+        // Approve the exact route already bound to this private snapshot.
+        // No task journal, provider request or guest is open at this point.
+        r.authority()?;
+        let mark = r.trace.start(clock, "review_request", &r.revision);
+        preview.confirm(&r, ui, clock)?;
+        r.trace.finish(clock, &task, mark, Metrics::default(), None);
+        clock.guard()?;
+        r.authority()?;
+        scope.guard(&base)?;
+        if let Some(client) = &local {
+            client.guard()?;
+        }
+        if let Some(target) = &r.chatgpt
+            && Some(chatgpt::Registration::inspect_for_chat(
+                Some(&target.profile),
+                Some(&target.model),
+                &scope.root,
+                &task,
+                clock,
+            )?) != r.registration
+        {
+            return Err(Problem::blocked(
+                "ChatGPT profile changed. Review a fresh request.",
+            ));
+        }
+        clock.guard()?;
+    }
+    let store = (!clock.limits.no_history)
+        .then(|| Store::open(location, Some(&scope.root), true))
+        .transpose()?;
+    r.follow = if let Some(id) = &req.follow {
+        let mark = r.trace.start(clock, "follow_source", &scope.revision);
+        let selection = store
+            .as_ref()
+            .ok_or_else(history_required)?
+            .follow(id, &scope, &base, clock)?;
+        r.trace.finish(clock, &task, mark, Metrics::default(), None);
+        Some(selection)
+    } else {
+        None
     };
     if let Some(id) = req.candidate.as_ref() {
         let mark = r.trace.start(clock, "select_candidate", &r.revision);
@@ -778,8 +821,8 @@ pub fn run(
     }
     agent.ui.deliver(r.status, |ui| {
         r.authority()?;
-        if !r.patch.is_empty() && ui.inline_patch(r.patch.len()) {
-            ui.diff(&r.patch)?;
+        if let Some(patch) = ui.inline_patch(&r.patch) {
+            ui.diff(&patch)?;
         }
         ui.result(r, None, false)
     })
