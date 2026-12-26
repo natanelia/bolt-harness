@@ -1,0 +1,288 @@
+{
+  "binary": "04f62312b445030c28a5a38e924beee84c1ae7b45518845369ff1246f0d47002",
+  "cases": [
+    {
+      "calls": 2,
+      "change": "none",
+      "decisions": 2,
+      "exit": 0,
+      "indices": [
+        0
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "split",
+      "refs": 1,
+      "request_bytes": 110,
+      "status": "answered"
+    },
+    {
+      "calls": 2,
+      "change": "source",
+      "decisions": 2,
+      "exit": 5,
+      "indices": [
+        0
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 0,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 2
+      },
+      "pack": "split",
+      "refs": 0,
+      "request_bytes": 110,
+      "status": "stale"
+    },
+    {
+      "calls": 2,
+      "change": "pack",
+      "decisions": 2,
+      "exit": 2,
+      "indices": [
+        0
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "split",
+      "refs": 0,
+      "request_bytes": 110,
+      "status": "blocked"
+    },
+    {
+      "calls": 2,
+      "change": "none",
+      "decisions": 2,
+      "exit": 0,
+      "indices": [
+        8
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "split",
+      "refs": 1,
+      "request_bytes": 105,
+      "status": "answered"
+    },
+    {
+      "calls": 2,
+      "change": "none",
+      "decisions": 2,
+      "exit": 0,
+      "indices": [
+        9
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "split",
+      "refs": 1,
+      "request_bytes": 113,
+      "status": "answered"
+    },
+    {
+      "calls": 1,
+      "change": "none",
+      "decisions": 2,
+      "exit": 0,
+      "indices": [
+        0
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "line",
+      "refs": 1,
+      "request_bytes": 110,
+      "status": "answered"
+    },
+    {
+      "calls": 1,
+      "change": "source",
+      "decisions": 2,
+      "exit": 5,
+      "indices": [
+        0
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 0,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 2
+      },
+      "pack": "line",
+      "refs": 0,
+      "request_bytes": 110,
+      "status": "stale"
+    },
+    {
+      "calls": 1,
+      "change": "pack",
+      "decisions": 2,
+      "exit": 2,
+      "indices": [
+        0
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "line",
+      "refs": 0,
+      "request_bytes": 110,
+      "status": "blocked"
+    },
+    {
+      "calls": 2,
+      "change": "none",
+      "decisions": 2,
+      "exit": 0,
+      "indices": [
+        8
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "line",
+      "refs": 1,
+      "request_bytes": 105,
+      "status": "answered"
+    },
+    {
+      "calls": 2,
+      "change": "none",
+      "decisions": 2,
+      "exit": 0,
+      "indices": [
+        9
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "line",
+      "refs": 1,
+      "request_bytes": 113,
+      "status": "answered"
+    },
+    {
+      "calls": 8,
+      "change": "none",
+      "decisions": 2,
+      "exit": 0,
+      "indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 16,
+        "details": "bh explain",
+        "observations": 16,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "code",
+      "refs": 8,
+      "request_bytes": 687,
+      "status": "answered"
+    },
+    {
+      "calls": 8,
+      "change": "none",
+      "decisions": 2,
+      "exit": 0,
+      "indices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 2,
+        "details": "bh explain",
+        "observations": 2,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 0
+      },
+      "pack": "code",
+      "refs": 1,
+      "request_bytes": 687,
+      "status": "answered"
+    }
+  ],
+  "packs": [
+    "eb2bff69ca12b7b322b856a5b79fbb452b21818fe56eacddc57bcea865c3a82b",
+    "b826de93d9176a540c98b6f314c7a096adab94b48705e42f5af53c1d2106e3f8"
+  ],
+  "schema": "bolt.named-citation/1"
+}

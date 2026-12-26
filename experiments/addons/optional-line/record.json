@@ -1,0 +1,20 @@
+{
+  "binary_sha256": "04f62312b445030c28a5a38e924beee84c1ae7b45518845369ff1246f0d47002",
+  "bytes": 7525632,
+  "cargo_flags": [
+    "--offline",
+    "--locked",
+    "--release",
+    "--target",
+    "x86_64-unknown-linux-musl",
+    "--features",
+    "checkpoint"
+  ],
+  "fmt_elapsed_ns": 2426084074,
+  "label": "addon",
+  "old_sha256": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+  "patch_sha256": "137ce7898ff9f9fa02c57ae24a2bbedf6a17d847e3480d9023093401ebd191a5",
+  "release": "0fe0e4bb0a255ea404045e65f1c5cfbbcdad477c",
+  "release_elapsed_ns": 298859790635,
+  "test_elapsed_ns": 106788981051
+}

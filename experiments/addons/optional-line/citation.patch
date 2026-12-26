@@ -1,0 +1,118 @@
+--- a/src/addons/runner.rs
++++ b/src/addons/runner.rs
+@@ -32,8 +32,10 @@
+ struct Search {
+     query: String,
+     #[serde(default)]
+     path: String,
++    #[serde(default)]
++    include_line: bool,
+ }
+ #[derive(Deserialize)]
+ #[serde(deny_unknown_fields)]
+ struct Named {
+@@ -66,10 +68,19 @@
+             let lookup = Lookup::span(workspace, &result);
+             Ok((result, Some(lookup)))
+         }
+         "search" => {
+-            let Search { path, query } = serde_json::from_value(args).map_err(|_| malformed())?;
+-            let result = workspace.search(&path, &query, false)?;
++            let Search {
++                path,
++                query,
++                include_line,
++            } = serde_json::from_value(args).map_err(|_| malformed())?;
++            let mut result = workspace.search(&path, &query, include_line)?;
++            // A missing property stops a Code Mode program. Supply an explicit
++            // null for ineligible lines, but keep the default result unchanged.
++            if include_line && result.get("citation").is_none() {
++                result["citation"] = Value::Null;
++            }
+             let lookup = Lookup::literal(workspace, &path, &query, &result);
+             Ok((result, Some(lookup)))
+         }
+         "workspace" if empty => Ok((
+@@ -325,8 +336,45 @@
+         let pair = "const a = await tools.checks({}); return await tools.checks({});";
+         assert!(run_extension(pair, &Value::Null, &mut left, &mut invoke).is_err());
+         assert_eq!(left, 0);
+         assert_eq!(dispatched, 1);
++    }
++
++    #[test]
++    fn optional_line_is_exact_and_only_for_unambiguous_short_hits() {
++        let root = tempfile::tempdir().unwrap();
++        let body = format!(
++            "ababa\nleft left\r\ncharge = 7\r\n{}a\n{}b\nfinal_π",
++            "x".repeat(1022),
++            "y".repeat(1023),
++        );
++        std::fs::write(root.path().join("price.py"), body).unwrap();
++        let mut grant = source::Approval::default();
++        grant.add("read", "price.py").unwrap();
++        let (scope, original) = Scope::seal(root.path(), &grant).unwrap();
++        let mut ws = Workspace::new(Arc::new(scope), original);
++        let search = |ws: &mut Workspace, args| {
++            builtin(ws, "search", args, || unreachable!()).map(|(result, _)| result)
++        };
++
++        let legacy = search(&mut ws, json!({"query":"charge"})).unwrap();
++        assert!(legacy.get("citation").is_none());
++        let off = search(&mut ws, json!({"query":"charge","include_line":false})).unwrap();
++        assert_eq!(legacy, off);
++        for (term, hits) in [("none", 0), ("left", 2), ("aba", 1), ("yb", 1)] {
++            let v = search(&mut ws, json!({"query":term,"include_line":true})).unwrap();
++            assert_eq!(v["matches"], hits);
++            assert_eq!(v.get("citation"), Some(&Value::Null));
++        }
++        for (term, n) in [("charge", 3), ("xa", 4), ("π", 6)] {
++            let v = search(&mut ws, json!({"query":term,"include_line":true})).unwrap();
++            let span = ws.inspect("price.py", n, n, "").unwrap();
++            assert_eq!(v["citation"], span);
++            assert_eq!(span["editable"], false);
++        }
++        let outside = json!({"query":"charge","path":"other.py","include_line":true});
++        assert!(search(&mut ws, outside).is_err());
++        assert!(search(&mut ws, json!({"query":"charge","include_line":1})).is_err());
+     }
+ 
+     #[test]
+     fn code_examples_parse_and_only_follow_an_unambiguous_search() {
+--- a/src/agent.rs
++++ b/src/agent.rs
+@@ -2101,12 +2101,17 @@
+         let (index, new) = self
+             .r
+             .remember(Lookup::literal(&self.workspace, path, query, result));
+         self.last_lookup = Tracking::Single(index);
+-        let new_citation = result
++        let new_citation = self.note_citation(result);
++        new || new_citation
++    }
++
++    fn note_citation(&mut self, result: &Value) -> bool {
++        result
+             .get("citation")
+-            .is_some_and(|c| self.r.remember(Lookup::span(&self.workspace, c)).1);
+-        new || new_citation
++            .filter(|v| !v.is_null())
++            .is_some_and(|c| self.r.remember(Lookup::span(&self.workspace, c)).1)
+     }
+ 
+     fn search_group(
+         &mut self,
+@@ -2173,8 +2178,13 @@
+                     )
+                 })?;
+                 if let Some(item) = lookup {
+                     s.r.remember(item);
++                    // Only our built-in search may contribute a second
++                    // observation. Never interpret an MCP reply as evidence.
++                    if name == "search" {
++                        s.note_citation(&value);
++                    }
+                 }
+                 Ok(value)
+             })?;
+             s.guard()?;
