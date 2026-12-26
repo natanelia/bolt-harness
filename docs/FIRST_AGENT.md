@@ -8,36 +8,24 @@ Open a terminal at the root of a [verified single-platform package](../README.md
 
 ```sh
 ./bh doctor
-./bh tui --base examples/checkout --read shop/pricing.py --read shop/shipping.py
+./bh tui --bare --base examples/checkout --read shop/pricing.py --read shop/shipping.py
 ```
 
-At Bolt’s prompt, enter **one line at a time**. A plain question starts a provider task. These commands stay local.
+Look for **no account selected**. With `--bare` and no `--account`, even an accidental question cannot use your saved ChatGPT profile. Enter **one line at a time** at Bolt’s prompt.
 
 ```text
 /view shop/pricing.py:4-7
 /view shop/shipping.py:1-7
-/skill integrations/addons/review-pricing/SKILL.md
-/extension examples/addons/source.json
-/code-mode on
-/tools
-/addons clear
-/show
 /exit
 ```
 
-The [skill](SKILLS.md) gives review advice. The [extension](EXTENSIONS.md) adds `source.definition`. [Code Mode](CODE_MODE.md) lets an agent combine up to eight read-only calls in a restricted JavaScript program. `/tools` shows the selections. `/addons clear` drops them while keeping both file grants. The skill and pack live outside the project, relative to the directory where you started Bolt.
-
 **Check the arithmetic.** Two items at 1,200 cents each incur 550 cents of delivery. With a 3,000-cent voucher, [line 7](../examples/checkout/shop/pricing.py#L7) computes `max(0, 2400 + 550 - 3000)`, or **0**. The [merchandise-only rule](../examples/checkout/shop/pricing.py#L5) leaves **550** due. You can see the discrepancy without running the project.
 
-### Optional offline agent and MCP
+## Try the tools offline
 
-On Linux or macOS with Python 3.11+ and local Unix sockets, try all three selections plus an MCP handbook lookup.
+[Compare two orders with the same voucher](EXTENSIONS.md#compare-two-checkouts-with-the-same-voucher). One extension call returns excerpts from both files and the two test cases. Check the second order too. It qualifies for free delivery before the discount.
 
-```sh
-python3 -EsB scripts/check_agent_addons.py ./bh
-```
-
-This demo uses scripted decisions, a temporary fixture policy and a trusted launcher for one approved call. Look for `selected answered` and `no_grants blocked`. The second run deliberately withholds the tools. On Windows, try the [MCP server demo](MCP_QUICKSTART.md#try-it-without-changing-a-client-profile) instead. The [client](MCP_CLIENT.md) currently needs Unix sockets.
+To see a scripted agent cite its evidence, [run the checkout demo](ADDONS.md#run-the-agent-offline) on Linux or macOS. It combines a skill, Code Mode, an extension and one MCP lookup. On Windows, try the [MCP server demo](MCP_QUICKSTART.md#try-it-without-changing-a-client-profile).
 
 ## Optional live question with ChatGPT
 
@@ -61,4 +49,4 @@ Type `/show` to check the profile alias, requested model and file grants. **Logi
 /ask Why do two 1200-cent items with a 3000-cent voucher cost zero? Cite both files and give the amount due under the documented rule.
 ```
 
-Wait for the outcome. Use `/review` to inspect the answer and citations, then `/why` for the evidence and timing. Compare the answer with **0 vs 550** above. This is a read-only investigation. A [checked repair](ADDONS.md#check-a-private-fix) requires separate permissions and a Linux guest. Leave with `/exit`. To end the login too, run `./bh logout` in your shell.
+Wait for the outcome. Use `/review` to inspect the answer and citations, then `/why` for the evidence and timing. Check both citations against line 7 of each file. The checkout subtracts the voucher after adding delivery, so it charges **0** instead of **550 cents**. This is a read-only investigation. A [checked repair](ADDONS.md#check-a-private-fix) requires separate permissions and a Linux guest. Leave with `/exit`. To end the login too, run `./bh logout` in your shell.

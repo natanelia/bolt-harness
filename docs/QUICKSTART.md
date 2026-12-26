@@ -52,7 +52,7 @@ To find both functions without knowing their line numbers, [group the searches f
 
 ## Try the terminal UI
 
-Start `./bh tui --base examples/checkout` in a terminal, or `.\bh.exe tui --base examples/checkout` in PowerShell. `tui` is an alias for `chat`.
+Start `./bh tui --bare --base examples/checkout` in a terminal, or `.\bh.exe tui --bare --base examples/checkout` in PowerShell. `tui` is an alias for `chat`. Check that the welcome line shows **no account selected**. This keeps your saved ChatGPT profile out of the tour.
 
 Enter each line separately at Bolt’s prompt. All these commands stay local. `/read` and `/view` use paths relative to the project. `/skill` and `/extension` use paths relative to where you launched Bolt, outside the project.
 
@@ -71,7 +71,7 @@ Enter each line separately at Bolt’s prompt. All these commands stay local. `/
 
 Look for `review-pricing`, `source.definition` and `Code Mode`, then the voucher calculation. After `/addons clear`, `/show` still lists `shop/pricing.py`. Use `/clear` to remove the file selection too.
 
-[Try a two-file investigation](FIRST_AGENT.md) when you are ready to check the result against a second file. A plain question starts an agent task. Your provider can receive the selected guidance, source and tool results and may charge for the request. To add an MCP tool to chat on Linux or macOS, start a fresh chat with the [reference launcher](../integrations/addons/library/README.md#use-it-in-your-terminal). `/mcp` shows the selected tool and whether its single call is spent.
+[Try a two-file investigation](FIRST_AGENT.md) when you are ready to check the result against a second file. Once you select an account, a plain question starts an agent task. Your provider can receive the selected guidance, source and tool results and may charge for the request. To add an MCP tool to chat on Linux or macOS, start a fresh chat with the [reference launcher](../integrations/addons/library/README.md#use-it-in-your-terminal). `/mcp` shows the selected tool and whether its single call is spent.
 
 ## Find a session again
 

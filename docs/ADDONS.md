@@ -48,10 +48,10 @@ Preview the four choices without contacting a service. Then run just the extensi
   --call source.definition --input '{"query":"def invoice_total"}'
 ```
 
-Open native chat with the three local choices. Type `/tools` to see the selected add-ons and the extension name `source.definition`. Bolt rechecks the selections locally and leaves any launcher-provided MCP call available. Try `/addons clear`, then `/view shop/pricing.py` to confirm that the file remains selected. Leave with `/exit`. These commands stay local. Submitting a question can send selected instructions, source and tool results to your provider and consume quota.
+Open native chat with the three local choices. Type `/tools` to see the selected add-ons and the extension name `source.definition`. Bolt rechecks the selections locally and leaves any launcher-provided MCP call available. Try `/addons clear`, then `/view shop/pricing.py` to confirm that the file remains selected. Leave with `/exit`. This tour uses `--bare` without an account. In a separate session with your provider selected, submitting a question can send selected instructions, source and tool results and consume quota.
 
 ```sh
-./bh chat --base examples/checkout --read shop/pricing.py --code-mode \
+./bh chat --bare --base examples/checkout --read shop/pricing.py --code-mode \
   --skill integrations/addons/review-pricing/SKILL.md --extension examples/addons/source.json
 ```
 
