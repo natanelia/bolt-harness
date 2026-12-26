@@ -112,20 +112,9 @@ impl Worker {
             "fix"
         };
         let task = Setup {
-            session: None,
             focus: start.focus,
             focus_queries: start.focus_queries,
-            follow: None,
-            explain_change: false,
-            scope: selection,
-            provider: Route::Session,
-            codex: None,
-            account: None,
-            region: None,
-            allow_metered: false,
-            bedrock_budget: None,
-            local_profile: None,
-            model: None,
+            ..Setup::empty(selection, Route::Session)
         };
         let handle = thread::Builder::new()
             .name("bh-agent".into())

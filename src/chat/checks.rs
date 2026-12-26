@@ -88,24 +88,9 @@ impl Selection {
 mod tests {
     use super::*;
 
-    fn empty() -> Selection {
-        Selection {
-            base: ".".into(),
-            grant: Default::default(),
-            pins: Default::default(),
-            contract: None,
-            expect: None,
-            test: None,
-            regressions: vec![],
-            from: None,
-            fork: None,
-            at: None,
-        }
-    }
-
     #[test]
     fn check_selection_cannot_drop_or_duplicate_a_required_case() {
-        let mut scope = empty();
+        let mut scope = Selection::default();
         assert!(scope.configure("regression", "ok.py").is_err());
         scope.configure("test", "focused.py").unwrap();
         scope.configure("regression", "checks/test one.py").unwrap();
@@ -141,7 +126,7 @@ mod tests {
 
     #[test]
     fn never_treat_an_editable_path_as_a_trusted_test() {
-        let mut scope = empty();
+        let mut scope = Selection::default();
         scope.grant.add("file", "subject.py").unwrap();
         for name in [
             "subject.py",

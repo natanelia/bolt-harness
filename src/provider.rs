@@ -33,6 +33,7 @@ pub const POLICY: &str = include_str!("codex.txt");
 pub const NAME: &str = "codex";
 #[derive(Copy, Clone, Debug, clap::ValueEnum, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(PartialEq))]
 pub enum Route {
     #[value(name = "chatgpt")]
     ChatGpt,

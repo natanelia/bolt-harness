@@ -44,6 +44,18 @@ use ui::Ui;
 struct Cli {
     #[command(subcommand)]
     command: Command,
+    #[command(flatten)]
+    options: Options,
+}
+
+const DEFAULT_TIMEOUT: u64 = 600;
+const DEFAULT_MEMORY_MIB: u64 = 1024;
+const DEFAULT_DECISIONS: u8 = 12;
+const DEFAULT_EDITS: u8 = 4;
+
+#[derive(Args)]
+#[cfg_attr(test, derive(PartialEq))]
+struct Options {
     /// Emit versioned JSON Lines. An absent terminal record means unknown.
     #[arg(long, global = true)]
     json: bool,
@@ -75,23 +87,24 @@ struct Cli {
     #[arg(long, global = true, value_name = "DIR")]
     state: Option<PathBuf>,
     /// Wall clock limit, including model waits, guest setup and checks.
-    #[arg(long,global=true,default_value_t=600,value_parser=clap::value_parser!(u64).range(0..=3600))]
+    #[arg(long,global=true,default_value_t=DEFAULT_TIMEOUT,value_parser=clap::value_parser!(u64).range(0..=3600))]
     timeout: u64,
     /// Workload admission budget. The VM has separate hard limits.
-    #[arg(long,global=true,default_value_t=1024,value_parser=clap::value_parser!(u64).range(0..=1048576))]
+    #[arg(long,global=true,default_value_t=DEFAULT_MEMORY_MIB,value_parser=clap::value_parser!(u64).range(0..=1048576))]
     memory_mib: u64,
     /// Share admission capacity across participating agent tasks in this state directory.
     #[arg(long,global=true,value_parser=clap::value_parser!(u64).range(1..=1048576))]
     pool_mib: Option<u64>,
     /// Upper bound on decisions. A provider request can use subscription quota.
-    #[arg(long,global=true,default_value_t=12,value_parser=clap::value_parser!(u8).range(1..=32))]
+    #[arg(long,global=true,default_value_t=DEFAULT_DECISIONS,value_parser=clap::value_parser!(u8).range(1..=32))]
     max_decisions: u8,
     /// Bound the number of distinct private changes including failed candidates.
-    #[arg(long,global=true,default_value_t=4,value_parser=clap::value_parser!(u8).range(1..=8))]
+    #[arg(long,global=true,default_value_t=DEFAULT_EDITS,value_parser=clap::value_parser!(u8).range(1..=8))]
     max_edits: u8,
 }
 
 #[derive(Args, Clone)]
+#[cfg_attr(test, derive(PartialEq))]
 struct Selection {
     /// Project root. Relative file paths are resolved beneath it.
     #[arg(long, default_value = ".")]
@@ -132,6 +145,7 @@ struct Task {
     setup: Setup,
 }
 #[derive(Args, Clone)]
+#[cfg_attr(test, derive(PartialEq))]
 struct Setup {
     /// Append under an existing private session ID. In chat, "new" creates one.
     #[arg(long, value_name = "ID")]
@@ -180,7 +194,70 @@ impl Task {
         self.setup.request(intent, self.goal)
     }
 }
+impl Cli {
+    /// The terminal launcher takes no user options. Keep policy checks,
+    /// account discovery, limits, and cancellation on the normal run_cli path.
+    fn terminal() -> Self {
+        Self {
+            command: Command::Chat(Setup::empty(Selection::default(), Route::ChatGpt)),
+            options: Options {
+                json: false,
+                plain: false,
+                bare: false,
+                no_history: false,
+                group_launcher: false,
+                task_launcher: false,
+                fail_fast: false,
+                retry_first: false,
+                help_level: guidance::Level::Auto,
+                state: None,
+                timeout: DEFAULT_TIMEOUT,
+                memory_mib: DEFAULT_MEMORY_MIB,
+                pool_mib: None,
+                max_decisions: DEFAULT_DECISIONS,
+                max_edits: DEFAULT_EDITS,
+            },
+        }
+    }
+}
+
+impl Default for Selection {
+    fn default() -> Self {
+        Self {
+            base: ".".into(),
+            grant: source::Approval::default(),
+            pins: source::scan::Pins::default(),
+            contract: None,
+            expect: None,
+            test: None,
+            regressions: Vec::new(),
+            from: None,
+            fork: None,
+            at: None,
+        }
+    }
+}
+
 impl Setup {
+    fn empty(scope: Selection, provider: Route) -> Self {
+        Self {
+            scope,
+            provider,
+            session: None,
+            focus: None,
+            focus_queries: Vec::new(),
+            follow: None,
+            explain_change: false,
+            codex: None,
+            account: None,
+            region: None,
+            allow_metered: false,
+            bedrock_budget: None,
+            local_profile: None,
+            model: None,
+        }
+    }
+
     fn request(self, intent: &'static str, goal: String) -> Request {
         Request {
             session: self.session,
@@ -649,14 +726,8 @@ fn dispatch(
                 let selection = Selection {
                     base: root.clone(),
                     grant,
-                    pins: Default::default(),
                     contract: Some(root.join("acceptance.json")),
-                    expect: None,
-                    test: None,
-                    regressions: vec![],
-                    from: None,
-                    fork: None,
-                    at: None,
+                    ..Selection::default()
                 };
                 return agent::run(
                     Request {
@@ -747,17 +818,25 @@ fn review(
     ui.result(&r, feedback, explain)
 }
 
+// Only recognize the empty invocation and the two literal chat names.
+// Every argument, including a flag, alias suffix or terminator, belongs to clap.
+fn plain_chat(mut args: impl ExactSizeIterator<Item = std::ffi::OsString>) -> bool {
+    match args.len() {
+        0 => true,
+        1 => args.next().is_some_and(|arg| arg == "chat" || arg == "tui"),
+        _ => false,
+    }
+}
+
 fn main() -> ExitCode {
     use std::io::IsTerminal;
-    let interactive = std::env::args_os().len() == 1
+    if plain_chat(std::env::args_os().skip(1))
         && std::io::stdin().is_terminal()
-        && std::io::stdout().is_terminal();
-    let parsed = if interactive {
-        Cli::try_parse_from(["bh", "chat"])
-    } else {
-        Cli::try_parse()
-    };
-    let cli = match parsed {
+        && std::io::stdout().is_terminal()
+    {
+        return run_cli(Cli::terminal());
+    }
+    let cli = match Cli::try_parse() {
         Ok(v) => v,
         Err(e) => {
             let info = matches!(e.kind(), ErrorKind::DisplayVersion | ErrorKind::DisplayHelp);
@@ -780,9 +859,13 @@ fn main() -> ExitCode {
 }
 
 fn run_cli(cli: Cli) -> ExitCode {
+    let Cli {
+        command,
+        options: cli,
+    } = cli;
     let flag = Arc::new(AtomicBool::new(false));
     if !console::install(flag.clone()) {
-        if matches!(cli.command, Command::Mcp(_)) {
+        if matches!(command, Command::Mcp(_)) {
             eprintln!("Unable to install the cancellation handler.");
             return ExitCode::from(2);
         }
@@ -797,7 +880,7 @@ fn run_cli(cli: Cli) -> ExitCode {
     let mut limits = Limits::new(cli.timeout, cli.memory_mib);
     if cli.no_history
         && !matches!(
-            cli.command,
+            command,
             Command::Ask(_)
                 | Command::Read(_)
                 | Command::Files(_)
@@ -814,7 +897,7 @@ fn run_cli(cli: Cli) -> ExitCode {
     if cli.pool_mib.is_some()
         && (cli.no_history
             || !matches!(
-                cli.command,
+                command,
                 Command::Ask(_)
                     | Command::Fix(_)
                     | Command::Run(_)
@@ -838,7 +921,7 @@ fn run_cli(cli: Cli) -> ExitCode {
     if let Command::Ask(Task { setup: t, .. })
     | Command::Fix(Task { setup: t, .. })
     | Command::Run(Task { setup: t, .. })
-    | Command::Chat(t) = &cli.command
+    | Command::Chat(t) = &command
     {
         if t.allow_metered != matches!(t.provider, Route::Bedrock) {
             let message = if t.allow_metered {
@@ -859,23 +942,23 @@ fn run_cli(cli: Cli) -> ExitCode {
     limits.max_model_calls = cli.max_decisions;
     limits.max_changes = cli.max_edits;
     limits.max_guest_runs = cli.max_edits + 1;
-    if !matches!(cli.command, Command::Logout { .. })
+    if !matches!(command, Command::Logout { .. })
         && let Err(p) = limits.restrict(cli.bare)
     {
         return ExitCode::from(Ui::new(cli.json, cli.plain).fail(&p).code());
     }
-    if let Command::Chat(setup) = cli.command {
+    if let Command::Chat(setup) = command {
         return match chat::run(setup, cli.state, limits, flag, cli.plain, cli.json) {
             Ok(()) => ExitCode::SUCCESS,
             Err(p) => ExitCode::from(Ui::new(cli.json, cli.plain).fail(&p).code()),
         };
     }
-    if let Command::Mcp(scope) = cli.command {
+    if let Command::Mcp(scope) = command {
         return mcp::serve(scope, cli.state, limits, flag);
     }
     let mut ui = Ui::new(cli.json, cli.plain);
     let clock = Clock::new(limits, flag);
-    match dispatch(cli.command, cli.state.as_deref(), &mut ui, &clock) {
+    match dispatch(command, cli.state.as_deref(), &mut ui, &clock) {
         Ok(s) => ExitCode::from(s.code()),
         Err(p) => ExitCode::from(ui.fail(&p).code()),
     }
@@ -887,4 +970,46 @@ fn all_cli_options_and_groups_have_consistent_bindings() {
     let mut cli = Cli::command();
     cli.build();
     cli.debug_assert();
+}
+
+#[test]
+fn terminal_defaults_match_every_chat_option() {
+    let initial = Cli::terminal();
+    let Command::Chat(setup) = initial.command else {
+        panic!("A fresh terminal must open chat");
+    };
+    for name in ["chat", "tui"] {
+        let parsed = Cli::try_parse_from(["bh", name]).unwrap();
+        let Command::Chat(from_cli) = parsed.command else {
+            panic!("Expected chat alias");
+        };
+        assert!(initial.options == parsed.options);
+        assert!(setup == from_cli);
+    }
+    assert!(setup.scope.grant.summary().is_empty() && setup.scope.grant.globs.is_empty());
+    assert_eq!(setup.scope.pins.len(), 0);
+    assert!(!setup.allow_metered && matches!(setup.provider, Route::ChatGpt));
+}
+
+#[test]
+fn only_no_options_on_a_real_terminal_take_the_direct_path() {
+    let fast = |args: &[&str]| plain_chat(args.iter().map(std::ffi::OsString::from));
+    for args in [&[][..], &["chat"], &["tui"]] {
+        assert!(fast(args));
+    }
+    for args in [
+        &["--help"][..],
+        &["--json"],
+        &["login"],
+        &["--"],
+        &["chat "],
+        &["chat", "--"],
+        &["chat", "-p"],
+        &["--bare", "tui"],
+        &["tui", "--file", "read.py"],
+        &["chat", "--provider", "bedrock"],
+        &["tui", "--allow-metered"],
+    ] {
+        assert!(!fast(args));
+    }
 }
