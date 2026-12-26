@@ -4,7 +4,7 @@
 
 Give Bolt a task, a set of files and a way to check the result. The agent inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
 
-**[Try Bolt offline](docs/QUICKSTART.md)** — Find a checkout bug, call a reviewed extension and inspect the exact calculation. The examples work from an extracted package without signing in or running project code.
+**[Try Bolt offline](docs/QUICKSTART.md)** — Find a checkout bug, call a reviewed extension and inspect the exact calculation. The examples work from an extracted package without signing in or running project code. Run `./bh tui --base examples/checkout` for the [interactive terminal tour](docs/QUICKSTART.md#try-the-terminal-ui).
 
 Start with [known files](docs/FILE_TOOLS.md#start-with-known-files) using `--focus PATH,PATH` or [exact lines](docs/FILE_TOOLS.md#start-at-known-lines) using `--focus PATH:START-END`. Include up to eight approved files or exact ranges before the first decision. If you only know a symbol or error message, use [`--focus-query TEXT`](docs/FILE_TOOLS.md#start-with-a-known-symbol-or-message) to search before that decision. The agent can [search for up to four literals together](docs/FILE_TOOLS.md) and use a unique short line to cite an answer or edit an approved file. It can also [inspect up to eight known line ranges](docs/FILE_TOOLS.md#read-known-lines-together) across several files in one decision. Attached clients can also read groups of files during investigations.
 

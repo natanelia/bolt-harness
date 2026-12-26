@@ -40,6 +40,29 @@ return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)
 
 The [calculation](../examples/checkout/shop/pricing.py#L7) subtracts the voucher **after** adding shipping. With 500 cents of goods, 550 cents of delivery and a 750-cent voucher, the code charges 300 cents. The [function’s documented policy](../examples/checkout/shop/pricing.py#L5) leaves all 550 cents of delivery payable.
 
+## Try the terminal UI
+
+Start `./bh tui --base examples/checkout` in a terminal, or `.\bh.exe tui --base examples/checkout` in PowerShell. `tui` is an alias for `chat`.
+
+Enter each line separately at Bolt’s prompt. All these commands stay local. `/read` and `/view` use paths relative to the project. `/skill` and `/extension` use paths relative to where you launched Bolt, outside the project.
+
+```text
+/read shop/pricing.py
+/skill integrations/addons/review-pricing/SKILL.md
+/extension examples/addons/source.json
+/code-mode on
+/addons
+/view shop/pricing.py:7
+/addons clear
+/show
+/clear
+/exit
+```
+
+Look for `review-pricing`, `source` and `Code Mode`, then the voucher calculation. After `/addons clear`, `/show` still lists `shop/pricing.py`. Use `/clear` to remove the file selection too.
+
+A plain question starts an agent task. Your provider can receive the selected guidance, source and tool results and may charge for the request. To add an MCP tool to chat on Linux or macOS, start a fresh chat with the [reference launcher](../integrations/addons/library/README.md#use-it-in-your-terminal). `/mcp` shows the selected tool and whether its single call is spent.
+
 ## Find a session again
 
 ```sh
