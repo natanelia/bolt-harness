@@ -97,3 +97,23 @@ d=evidence/development/replay
 python3 -EsB scripts/check_replay_bench.py "$d/0396812.jsonl" "$d/9b47a29.jsonl" \
   "$d/reuse-journal.json" "$d/reuse-history.json" "$d/reuse-patch.jsonl"
 ```
+
+## Combined cost of the two writer changes
+
+This independent run compares the decoder at [`e3dbd66`](e3dbd66.jsonl) with the bounded writer and buffer reuse at [`9b47a29`](9b47a29.jsonl). It uses 100 fresh pairs per condition. The executable grew 37,216 bytes. All the recovery controls and independent patch checks above still passed.
+
+| Operation | Before, ms | After, ms | Median peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| [Saved answer](write-journal.json) | 3.56 / 6.12 | 3.50 / 7.60 | 5,732 → 5,772 |
+| [Eight private edits](write-journal.json) | 28.96 / 40.90 | 27.00 / 43.14 | 6,548 → 6,328 |
+| [Ten newest of 10,000](write-history.json) | 19.70 / 27.22 | 19.17 / 27.68 | Unmeasured |
+| [Repair and export, small](write-patch.jsonl) | 19.29 / 34.28 | 18.14 / 28.00 | 5,736 → 5,772 |
+| [Repair and export, 112,911 bytes](write-patch.jsonl) | 28.53 / 44.63 | 30.53 / 47.96 | 6,120 → 6,156 |
+
+Median CPU time to recover eight edits fell from 28.37 to 25.99 ms. Median minor faults fell from 1,417 to 1,306. The larger source export used 24.95 ms of CPU, up from 24.41. Its median wall time increased 7%. Several p95s also rose. We retain the byte limit for predictable behavior when a journal fills. The measurements support a lower peak when recovering a large receipt on this host. Fast recovery of smaller records and exports remains workload dependent.
+
+```sh
+d=evidence/development/replay
+python3 -EsB scripts/check_replay_bench.py "$d/e3dbd66.jsonl" "$d/9b47a29.jsonl" \
+  "$d/write-journal.json" "$d/write-history.json" "$d/write-patch.jsonl"
+```
