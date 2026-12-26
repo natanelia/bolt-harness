@@ -1,0 +1,317 @@
+{
+  "config": "78d04e5137f40f48c287fc2d4861eb98dcdfd18105f003d315d991212545c965",
+  "depth": 11,
+  "distinct": 189,
+  "engine": "tlc",
+  "generated": 346,
+  "model": "5422eb6f73e3d780462aa2a6da65f75f566200257b1cb6cba069d25a8cd07fb9",
+  "mutations": {
+    "after_budget": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "after_cancel": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "approve_buffered": {
+      "steps": 4,
+      "violated": "Fresh"
+    },
+    "approve_cancel": {
+      "steps": 4,
+      "violated": "Fresh"
+    },
+    "approve_changed": {
+      "steps": 4,
+      "violated": "Fresh"
+    },
+    "approve_model": {
+      "steps": 4,
+      "violated": "Fresh"
+    },
+    "approve_pasted": {
+      "steps": 4,
+      "violated": "Fresh"
+    },
+    "approve_policy": {
+      "steps": 4,
+      "violated": "Fresh"
+    },
+    "approve_unflushed": {
+      "steps": 4,
+      "violated": "Fresh"
+    },
+    "arbitrary_guest": {
+      "steps": 7,
+      "violated": "Frozen"
+    },
+    "ask_edits": {
+      "steps": 7,
+      "violated": "Private"
+    },
+    "baseline_missing": {
+      "steps": 8,
+      "violated": "Meaningful"
+    },
+    "baseline_pass": {
+      "steps": 8,
+      "violated": "Meaningful"
+    },
+    "baseline_startup": {
+      "steps": 8,
+      "violated": "Meaningful"
+    },
+    "capture_oversize": {
+      "steps": 3,
+      "violated": "Bounded"
+    },
+    "capture_revoked": {
+      "steps": 3,
+      "violated": "Bounded"
+    },
+    "capture_stale": {
+      "steps": 3,
+      "violated": "Bounded"
+    },
+    "choose_buffered": {
+      "steps": 2,
+      "violated": "LocalOnly"
+    },
+    "choose_cancel": {
+      "steps": 2,
+      "violated": "LocalOnly"
+    },
+    "choose_model": {
+      "steps": 2,
+      "violated": "LocalOnly"
+    },
+    "fix_becomes_answer": {
+      "steps": 7,
+      "violated": "ReadOnly"
+    },
+    "force_run": {
+      "steps": 7,
+      "violated": "Requested"
+    },
+    "grade_failed": {
+      "steps": 10,
+      "violated": "Independent"
+    },
+    "grade_missing": {
+      "steps": 10,
+      "violated": "Independent"
+    },
+    "grade_modelClaim": {
+      "steps": 10,
+      "violated": "Independent"
+    },
+    "grade_newSkip": {
+      "steps": 10,
+      "violated": "Independent"
+    },
+    "grade_otherRevision": {
+      "steps": 10,
+      "violated": "Independent"
+    },
+    "host_write": {
+      "steps": 7,
+      "violated": "Unpublished"
+    },
+    "implicit_export": {
+      "steps": 9,
+      "violated": "Unpublished"
+    },
+    "invisible_success": {
+      "steps": 8,
+      "violated": "Visible"
+    },
+    "keep_authority": {
+      "steps": 5,
+      "violated": "Consumed"
+    },
+    "no_test_passes": {
+      "steps": 8,
+      "violated": "Independent"
+    },
+    "omit_bytes": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_identity": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_inventory": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_mode": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_name": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_permissions": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_policy": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_root": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_route": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_task": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "omit_test": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "read_cancel": {
+      "steps": 6,
+      "violated": "InScope"
+    },
+    "read_outside": {
+      "steps": 6,
+      "violated": "InScope"
+    },
+    "read_revoked": {
+      "steps": 6,
+      "violated": "InScope"
+    },
+    "review_buffered": {
+      "steps": 9,
+      "violated": "Human"
+    },
+    "review_model": {
+      "steps": 9,
+      "violated": "Human"
+    },
+    "review_none": {
+      "steps": 9,
+      "violated": "Human"
+    },
+    "show_cancel": {
+      "steps": 8,
+      "violated": "Current"
+    },
+    "show_changed": {
+      "steps": 8,
+      "violated": "Current"
+    },
+    "show_revoked": {
+      "steps": 8,
+      "violated": "Current"
+    },
+    "show_unresolved": {
+      "steps": 8,
+      "violated": "Current"
+    },
+    "skip_baseline": {
+      "steps": 7,
+      "violated": "Meaningful"
+    },
+    "skip_candidate": {
+      "steps": 8,
+      "violated": "Complete"
+    },
+    "skip_recheck": {
+      "steps": 5,
+      "violated": "Bound"
+    },
+    "stale_result": {
+      "steps": 10,
+      "violated": "Independent"
+    },
+    "test_edit": {
+      "steps": 7,
+      "violated": "Private"
+    }
+  },
+  "version": "1.8.0",
+  "witnesses": {
+    "AgentCannotGrant": {
+      "steps": 4,
+      "violated": "UnreachableAgentCannotGrant"
+    },
+    "BeforeFiles": {
+      "steps": 2,
+      "violated": "UnreachableBeforeFiles"
+    },
+    "BetweenPrompts": {
+      "steps": 4,
+      "violated": "UnreachableBetweenPrompts"
+    },
+    "Checked": {
+      "steps": 11,
+      "violated": "UnreachableChecked"
+    },
+    "Human": {
+      "steps": 11,
+      "violated": "UnreachableHuman"
+    },
+    "LateChange": {
+      "steps": 10,
+      "violated": "UnreachableLateChange"
+    },
+    "Lost": {
+      "steps": 11,
+      "violated": "UnreachableLost"
+    },
+    "NoUpgrade": {
+      "steps": 11,
+      "violated": "UnreachableNoUpgrade"
+    },
+    "OtherAccount": {
+      "steps": 5,
+      "violated": "UnreachableOtherAccount"
+    },
+    "Proposal": {
+      "steps": 9,
+      "violated": "UnreachableProposal"
+    },
+    "Protected": {
+      "steps": 8,
+      "violated": "UnreachableProtected"
+    },
+    "ReadAnswer": {
+      "steps": 8,
+      "violated": "UnreachableReadAnswer"
+    },
+    "ReadOnlyBlocked": {
+      "steps": 7,
+      "violated": "UnreachableReadOnlyBlocked"
+    },
+    "RevokedAfterApproval": {
+      "steps": 5,
+      "violated": "UnreachableRevokedAfterApproval"
+    },
+    "SameBytesNewFile": {
+      "steps": 5,
+      "violated": "UnreachableSameBytesNewFile"
+    },
+    "Startup": {
+      "steps": 7,
+      "violated": "UnreachableStartup"
+    },
+    "Stopped": {
+      "steps": 6,
+      "violated": "UnreachableStopped"
+    },
+    "TooLarge": {
+      "steps": 3,
+      "violated": "UnreachableTooLarge"
+    }
+  }
+}

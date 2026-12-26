@@ -1,0 +1,38 @@
+# One goal in Bolt
+
+[TaskPreview.tla](TaskPreview.tla) follows the two approvals in [interactive startup](../../../../src/chat/start.rs). It starts with a question or change request and no selected files. It ends with an answer, a private patch or a stopped task.
+
+| Transition | Decision |
+| --- | --- |
+| Choose and capture | The developer chooses a read-only question or a private change. This permits a bounded local preview. A changed or oversized selection stops here. |
+| Approve and dispatch | A second fresh input authorizes the displayed request and any selected test. Revalidate the complete preview under current policy. Consume the permission even when revalidation fails. |
+| Inspect and act | Bolt reads the approved inputs. A read-only question can produce an answer. Only a change request can edit a private source file. |
+| Baseline and candidate | The selected test must fail on its expected assertion before the edit. A startup error or missing assertion stops the repair. Only a full independent pass on the exact patch supports verification. |
+| Show and review | A missing result or absent test leaves the proposal unverified. A changed revision, cancellation or unresolved effect prevents release as current. A later human decision can record feedback. It cannot change verification or publish the patch. |
+
+The model uses one source, one protected test and one omitted item. A suggested test becomes required only after the second approval. An ambiguous test or unavailable test runner follows the no-test branch when no test was offered. Once selected, a test cannot disappear from the required checks. A detected drift between the prompts blocks dispatch. After approval the driver separately mutates task, intent, project, path, identity, bytes, permissions, inventory, selected test, route and policy. Even a change of file identity that preserves the file bytes invalidates the grant.
+
+The terminal input cases assume a trusted distinction between fresh, buffered and pasted keys. The ticket uses complete object identifiers. The model abstracts byte limits, file inspection, provider identity, guest execution, evidence validation and storage. It assumes those components report their observations accurately. It permits one proposed edit and one later review. The termination property assumes weak fairness. A model check cannot establish that a binary, operating system or provider upholds those assumptions.
+
+## Check the specification
+
+Run from the trusted project root. [The formal guide](../../../../formal/README.md) describes the pinned tools. The static command counts paths and checks the mutation sites. It runs neither checker.
+
+```sh
+d=experiments/terminal/goal/model
+python3 -ISB "$d/verify.py" --static
+python3 -ISB "$d/test_verify.py"
+```
+
+The path count predicts 346 generated states, 189 distinct states and depth 11. The driver checks 58 weakened variants and 18 reachable end states. A variant must violate its assigned invariant. A reachability probe adds an invariant denying the desired outcome and requires a counterexample. A parser error, a timeout or a different violated invariant fails the run.
+
+Use a fresh directory for both reports. Point `TLC` at the pinned TLC jar. The driver uses [the standard engine launcher](../../../../formal/check.py) and [the paired report checker](../../../../scripts/audit_formal8.py).
+
+```sh
+out=$(mktemp -d)
+python3 -ISB "$d/verify.py" > "$out/report.json"
+python3 -ISB "$d/verify.py" --tlc-jar "$TLC" > "$out/report-tlc.json"
+python3 -ISB "$d/verify.py" --audit "$out"
+```
+
+The offline audit checks both engine versions, model and configuration hashes, graph sizes, rule names, witness inventory and agreement on trace lengths. Review the driver and pin both reports when including them in a release. The historical release totals remain separate.

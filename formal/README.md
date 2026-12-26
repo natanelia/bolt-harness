@@ -2,6 +2,10 @@
 
 Bolt's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
 
+## Terminal task preview
+
+The [interactive task model](../experiments/terminal/goal/model/README.md) follows one goal through local file selection, a second approval, automatic work and human review. Its driver shares both pinned checkers with the release suites. The development checks run separately from the historical reports.
+
 ## Alpha.9 model coverage
 
 Run `python3 -EsB scripts/audit_formal9.py` from the repository root to replay the saved checks. Each engine checked the same specifications. The audit requires agreement on every mutation, reachable example and trace length, then counts each model once.
