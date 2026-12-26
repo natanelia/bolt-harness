@@ -15,14 +15,14 @@ Direct invocation took less wall time in 52 of 100 pairs. The median paired diff
 
 ## Search, follow the hit and cite the region
 
-An attached session found a TypeScript region by its two markers and then returned the exact source between them. The controller approved the same source, allowed Code Mode on both paths, checked the same citation and finished the same task. The [driver](../../../scripts/bench_code_mode.py) counts the finishing decision.
+An attached session found a TypeScript region by its two markers and then returned the exact source between them. The controller approved the same source, allowed Code Mode on both paths, checked the same citation and finished the same task. The [driver](../../../scripts/bench_code_mode.py) counts the finishing decision. Byte counts cover only tool requests, observations and subsequent prompts. They exclude initial setup, the final action and the receipt.
 
-| Route | Decisions | Request + reply bytes | Tool median | Full process median | Full process p95 |
+| Route | Decisions | Tool request + reply bytes | Tool median | Full process median | Full process p95 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Two inspections | 3 | 123 + 1,467 | 1.96 ms | 13.24 ms | 18.63 ms |
 | Code Mode | 2 | 278 + 804 | 1.80 ms | 12.67 ms | 19.28 ms |
 
-Code Mode replaced one decision and removed 508 of 1,590 exchanged bytes, a 32% reduction. The median of the paired full-process differences was 0.17 ms slower with Code Mode. This differs from subtracting the two group medians because ranks can change between arms. The process result is inconclusive. These byte counts describe the attached local protocol. Provider tokens, user review time and total billed cost require their own measurements. [Raw pairs](code-mode.jsonl)
+Code Mode replaced one decision and removed 508 of 1,590 tool-phase bytes, a 32% reduction. The median of the paired full-process differences was 0.17 ms slower with Code Mode. This differs from subtracting the two group medians because ranks can change between arms. The process result is inconclusive. These byte counts describe the attached local protocol. Provider tokens, user review time and total billed cost require their own measurements. [Raw pairs](code-mode.jsonl)
 
 ## Recompute the summaries offline
 
