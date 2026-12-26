@@ -196,70 +196,131 @@ def check_tool_examples(page):
     page.locator(".tool-run summary").click()
 
 
-def check_comparison(page):
-    """Check all chart marks against the offline raw trials, excluding warm-ups."""
+def audited_conditions(views):
+    """Read only complete local logs. The original two-view page used development builds."""
     import bench_cli
 
-    path = ROOT / "evidence/development/cli/commands.jsonl"
+    def records(path):
+        return [json.loads(line) for line in path.read_bytes().splitlines()[1:-1]]
+
+    flags = {flag.removeprefix("--"): flag for flag in bench_cli.FLAGS}
+    require(flags.keys() <= views.keys(), "Missing CLI command comparisons")
+    release = ROOT / "evidence/alpha7/cli"
+    data = release if views.keys() - flags.keys() else ROOT / "evidence/development/cli"
+    path = data / "commands.jsonl"
     header, stats = bench_cli.audit(path)
-    records = [json.loads(line) for line in path.read_bytes().splitlines()[1:-1]]
-    tools = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
+    commands = records(path)
+    for key, flag in flags.items():
+        require(views[key]["label"] == flag, f"Wrong CLI flag label for {key}")
+        yield key, header["cycles"], ("wall_ns", "maxrss_kib"), stats[flag], [
+            r for r in commands if r["flag"] == flag]
+
+    if "read-task" in views:
+        import bench_read_task
+        path = release / "read-task.jsonl"
+        header, stats = bench_read_task.audit(path)
+        metrics = ("evidence_ns", "answer_ns", "wall_ns", "maxrss_kib")
+        yield "read-task", header["cycles"], metrics, stats, records(path)
+
+    if "terminal" in views:
+        import bench_first_screen
+        path = release / "terminal.jsonl"
+        header, stats = bench_first_screen.audit(path)
+        metrics = ("screen_ns", "first_byte_ns", "wait4_maxrss_kib")
+        yield "terminal", header["cycles"], metrics, stats, records(path)
+
+
+def check_distribution(page, view, metric, stats, samples):
+    """Infer the scale from the rendered axis labels and check each observation."""
+    key = view["id"]
+    unit, divisor = ("ms", 1_000_000) if metric.endswith("_ns") else ("MiB", 1024)
+    ticks = page.locator("#axis-ticks span").evaluate_all("""ticks => ticks.map(t =>
+        [Number(t.textContent.replaceAll(",", "")), parseFloat(t.style.left)])""")
+    first, last = ticks[0], ticks[-1]
+    scale = (last[1] - first[1]) / math.log10(last[0] / first[0])
+
+    def matched(x, value):
+        expected = first[1] + scale * math.log10(value / divisor / first[0])
+        return 0 <= x <= 100 and abs(x - expected) <= 0.0002
+
+    chart = page.locator("#observations li").evaluate_all("""rows => rows.map(row => {
+        const visible = key => {
+            const el = row.querySelector(key);
+            return el?.offsetWidth ? el.innerText : "";
+        };
+        return {
+            tool: row.dataset.tool,
+            name: row.querySelector(".tool").firstChild.textContent,
+            kind: visible(".screen-kind"),
+            reason: visible(".unavailable"),
+            marks: [...row.querySelectorAll(".observation")].map(line => parseFloat(line.getAttribute("x1"))),
+            dots: [".median", ".high"].flatMap(key => row.querySelector(key) ?
+                [parseFloat(row.querySelector(key).getAttribute("cx"))] : []),
+            values: [...row.querySelectorAll(".percentile")].map(cell => cell.textContent)
+        };
+    })""")
+    names = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
+    require({row["tool"]: row["name"] for row in chart} == names and len(chart) == len(names),
+            "Unexpected CLI identity or duplicate series")
+    for row in chart:
+        tool = row["tool"]
+        label = f"{tool} {key} {metric}"
+        trials = samples.get(tool, [])
+        if key == "terminal":
+            kinds = {"editor": "Editor", "sign-in": "Sign-in", "network-blocked": "Offline warning"}
+            require(row["kind"] == kinds[trials[0]["kind"]], f"Wrong or hidden screen type for {label}")
+        observed = stats.get(tool, {}).get(metric)
+        if observed is None:
+            require(row["reason"] and not (row["marks"] or row["dots"] or row["values"]),
+                    f"Missing reason or spurious reading for {label}")
+            continue
+        require(not row["reason"] and len(row["marks"]) == len(trials) == view["rounds"]
+                and all(matched(x, r[metric]) for x, r in zip(row["marks"], trials)),
+                f"Missing, misplaced or reordered observations in {label}")
+        for i, rank in enumerate(("p50", "p95")):
+            expected = observed[rank]
+            shown, text, suffix = row["values"][i].split()
+            require(shown == ("Median", "p95")[i] and suffix == unit and matched(row["dots"][i], expected)
+                    and abs(float(text.replace(",", "")) - expected / divisor) < 0.000501,
+                    f"Incorrect {rank} label, value or marker for {label}")
+
+
+def check_comparison(page):
     page.locator(".menu-toggle").press("Enter")
     page.locator('#nav a[href="#compare"]').press("Enter")
     require(not page.locator("#nav").is_visible(), "Selecting a chart left navigation open")
     page.locator('.comparison-note summary').click()
-    for flag in bench_cli.FLAGS:
-        command = page.locator(f'#commands button[value="{flag[2:]}"]')
+    views = {v["id"]: v for v in page.evaluate("timings.commands")}
+    checked = set()
+    for key, rounds, metrics, stats, rows in audited_conditions(views):
+        view = views[key]
+        checked.add(key)
+        command = page.locator(f'#commands button[value="{key}"]')
         command.click()
-        require(command.get_attribute("aria-pressed") == "true" and command.inner_text() == flag,
-                f"Command selection failed for {flag}")
-        samples = {tool: [r for r in records if r["flag"] == flag and r["arm"] == tool and r["cycle"]]
-                   for tool in tools}
+        require(command.get_attribute("aria-pressed") == "true" and command.inner_text() == view["label"]
+                and view["rounds"] == rounds, f"Incorrect comparison or sample count for {key}")
+        require(page.locator("#metrics button").evaluate_all("buttons => buttons.map(b => b.value)") == list(metrics),
+                f"Unexpected metrics for {key}")
+        samples = {tool: [r for r in rows if r["arm"] == tool and r["cycle"]] for tool in stats}
         outputs = page.locator("#versions li").all_inner_texts()
-        require(len(outputs) == len(tools), "Missing version or output record")
-        for tool, name in tools.items():
-            row = samples[tool][0]
-            output = f'{row["output_bytes"]:,} bytes · {row["stream"]}'
-            require(any(name in line and output in line for line in outputs), f"Wrong output for {name} {flag}")
-        for metric, unit, divisor in (("wall_ns", "ms", 1_000_000), ("maxrss_kib", "MiB", 1024)):
+        require(len(outputs) == len(view["tools"]), "Missing version or output record")
+        for tool in view["tools"]:
+            if "detail" in tool:
+                output = tool["detail"]
+            else:
+                row = samples[tool["id"]][0]
+                output = f'{row["output_bytes"]:,} bytes · {row["stream"]}'
+            require(any(tool["name"] in line and output in line for line in outputs), f"Wrong build details for {key}")
+        for index, metric in enumerate(metrics):
             button = page.locator(f'#metrics button[value="{metric}"]')
-            if metric == "maxrss_kib":
-                page.locator('#metrics button[value="wall_ns"]').press("ArrowRight")
+            if index:
+                page.locator('#metrics button[aria-pressed="true"]').press("ArrowRight")
             else:
                 button.click()
             require(button.get_attribute("aria-pressed") == "true", f"Could not select {metric}")
-            fits(page, f"{flag} {metric}")
-            ticks = page.locator("#axis-ticks span").evaluate_all("""ticks => ticks.map(t =>
-                [Number(t.textContent.replaceAll(",", "")), parseFloat(t.style.left)])""")
-            # Infer the scale from the labelled ticks, independently of the chart's chosen limits.
-            first, last = ticks[0], ticks[-1]
-            scale = (last[1] - first[1]) / math.log10(last[0] / first[0])
-
-            def matched(x, value):
-                expected = first[1] + scale * math.log10(value / divisor / first[0])
-                return 0 <= x <= 100 and abs(x - expected) <= 0.0002
-
-            chart = page.locator("#observations li").evaluate_all("""rows => rows.map(row => ({
-                tool: row.dataset.tool,
-                name: row.querySelector(".tool").firstChild.textContent,
-                marks: [...row.querySelectorAll(".observation")].map(line => parseFloat(line.getAttribute("x1"))),
-                dots: [".median", ".high"].map(key => parseFloat(row.querySelector(key).getAttribute("cx"))),
-                values: [...row.querySelectorAll(".percentile")].map(cell => cell.textContent)
-            }))""")
-            require({row["tool"]: row["name"] for row in chart} == tools and len(chart) == len(tools),
-                    "Unexpected CLI identity or duplicate series")
-            for row in chart:
-                tool = row["tool"]
-                label = f"{tool} {flag} {metric}"
-                require(len(row["marks"]) == len(samples[tool]) == header["cycles"] == 100 and
-                        all(matched(x, r[metric]) for x, r in zip(row["marks"], samples[tool])),
-                        f"Missing, misplaced or reordered observations in {label}")
-                for i, key in enumerate(("p50", "p95")):
-                    expected = stats[flag][tool][metric][key]
-                    shown, text, suffix = row["values"][i].split()
-                    require(shown == ("Median", "p95")[i] and suffix == unit and matched(row["dots"][i], expected)
-                            and abs(float(text.replace(",", "")) - expected / divisor) < 0.000501,
-                            f"Incorrect {key} label, value or marker for {label}")
+            fits(page, f"{key} {metric}")
+            check_distribution(page, view, metric, stats, samples)
+    require(checked == views.keys(), "A comparison has no independent checks")
     page.locator('.comparison-note summary').click()
 
 
