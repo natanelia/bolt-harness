@@ -1,0 +1,934 @@
+{
+  "archived_kib": {
+    "preview/preview": {
+      "Pss": {
+        "control": {
+          "1764": 1,
+          "1768": 76,
+          "1772": 92,
+          "1776": 15,
+          "1828": 3,
+          "1832": 58,
+          "1836": 53,
+          "1840": 2
+        },
+        "paired_delta": {
+          "-28": 1,
+          "-24": 15,
+          "-20": 30,
+          "-16": 14,
+          "-12": 4,
+          "36": 6,
+          "40": 34,
+          "44": 75,
+          "48": 40,
+          "52": 2,
+          "100": 3,
+          "104": 26,
+          "108": 32,
+          "112": 17,
+          "116": 1
+        },
+        "trial": {
+          "1808": 1,
+          "1812": 77,
+          "1816": 81,
+          "1820": 10,
+          "1872": 2,
+          "1876": 63,
+          "1880": 65,
+          "1884": 1
+        }
+      },
+      "Pss_Anon": {
+        "control": {
+          "100": 4,
+          "104": 134,
+          "108": 145,
+          "112": 17
+        },
+        "paired_delta": {
+          "-8": 10,
+          "-4": 75,
+          "0": 137,
+          "4": 71,
+          "8": 7
+        },
+        "trial": {
+          "100": 3,
+          "104": 140,
+          "108": 146,
+          "112": 11
+        }
+      },
+      "Pss_File": {
+        "control": {
+          "1664": 184,
+          "1728": 116
+        },
+        "paired_delta": {
+          "-20": 64,
+          "44": 157,
+          "108": 79
+        },
+        "trial": {
+          "1708": 169,
+          "1772": 131
+        }
+      },
+      "data": {
+        "control": {
+          "578": 300
+        },
+        "paired_delta": {
+          "0": 300
+        },
+        "trial": {
+          "578": 300
+        }
+      },
+      "text": {
+        "control": {
+          "1098": 184,
+          "1162": 116
+        },
+        "paired_delta": {
+          "-20": 64,
+          "44": 157,
+          "108": 79
+        },
+        "trial": {
+          "1142": 169,
+          "1206": 131
+        }
+      }
+    },
+    "start/preview": {
+      "Pss": {
+        "control": {
+          "1764": 4,
+          "1768": 75,
+          "1772": 85,
+          "1776": 14,
+          "1832": 62,
+          "1836": 59,
+          "1840": 1
+        },
+        "paired_delta": {
+          "-24": 23,
+          "-20": 29,
+          "-16": 20,
+          "-12": 2,
+          "32": 2,
+          "36": 2,
+          "40": 39,
+          "44": 77,
+          "48": 42,
+          "52": 8,
+          "100": 2,
+          "104": 23,
+          "108": 21,
+          "112": 9,
+          "116": 1
+        },
+        "trial": {
+          "1808": 4,
+          "1812": 86,
+          "1816": 95,
+          "1820": 11,
+          "1872": 1,
+          "1876": 54,
+          "1880": 46,
+          "1884": 3
+        }
+      },
+      "Pss_Anon": {
+        "control": {
+          "100": 4,
+          "104": 137,
+          "108": 144,
+          "112": 15
+        },
+        "paired_delta": {
+          "-12": 2,
+          "-8": 4,
+          "-4": 85,
+          "0": 127,
+          "4": 71,
+          "8": 11
+        },
+        "trial": {
+          "100": 5,
+          "104": 140,
+          "108": 141,
+          "112": 14
+        }
+      },
+      "Pss_File": {
+        "control": {
+          "1664": 178,
+          "1728": 122
+        },
+        "paired_delta": {
+          "-20": 74,
+          "44": 170,
+          "108": 56
+        },
+        "trial": {
+          "1708": 196,
+          "1772": 104
+        }
+      },
+      "data": {
+        "control": {
+          "578": 300
+        },
+        "paired_delta": {
+          "0": 300
+        },
+        "trial": {
+          "578": 300
+        }
+      },
+      "text": {
+        "control": {
+          "1098": 178,
+          "1162": 122
+        },
+        "paired_delta": {
+          "-20": 74,
+          "44": 170,
+          "108": 56
+        },
+        "trial": {
+          "1142": 196,
+          "1206": 104
+        }
+      }
+    },
+    "start/prompt": {
+      "Pss": {
+        "control": {
+          "952": 24,
+          "956": 145,
+          "960": 131
+        },
+        "paired_delta": {
+          "36": 7,
+          "40": 86,
+          "44": 126,
+          "48": 70,
+          "52": 11
+        },
+        "trial": {
+          "996": 20,
+          "1000": 161,
+          "1004": 119
+        }
+      },
+      "Pss_Anon": {
+        "control": {
+          "56": 24,
+          "60": 145,
+          "64": 131
+        },
+        "paired_delta": {
+          "-8": 7,
+          "-4": 86,
+          "0": 126,
+          "4": 70,
+          "8": 11
+        },
+        "trial": {
+          "56": 20,
+          "60": 161,
+          "64": 119
+        }
+      },
+      "Pss_File": {
+        "control": {
+          "896": 300
+        },
+        "paired_delta": {
+          "44": 300
+        },
+        "trial": {
+          "940": 300
+        }
+      },
+      "data": {
+        "control": {
+          "578": 300
+        },
+        "paired_delta": {
+          "0": 300
+        },
+        "trial": {
+          "578": 300
+        }
+      },
+      "text": {
+        "control": {
+          "330": 300
+        },
+        "paired_delta": {
+          "44": 300
+        },
+        "trial": {
+          "374": 300
+        }
+      }
+    }
+  },
+  "binaries": {
+    "control": "d12e78683e241dd3fddfec77b4e6a18f39e59f68c93c24e01d0997180823bcbf",
+    "trial": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8"
+  },
+  "elf": {
+    "control": {
+      "bytes": 7479872,
+      "rx_end": "0x7026b4",
+      "rx_length": 6039220,
+      "rx_offset": "0x140000",
+      "rx_pages": 1475,
+      "tail_if_boundary_shared_kib": 10,
+      "tail_pages": 3
+    },
+    "trial": {
+      "bytes": 7524384,
+      "rx_end": "0x70d334",
+      "rx_length": 6079284,
+      "rx_offset": "0x141000",
+      "rx_pages": 1485,
+      "tail_if_boundary_shared_kib": 54,
+      "tail_pages": 14
+    }
+  },
+  "observed": [
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 288,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1162
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 272,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1098
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 1,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 272,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1098
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 272,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1098
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 272,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1098
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 272,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1098
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 2,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 288,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1162
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 288,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1162
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 288,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1162
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-1",
+      "cycle": 3,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 288,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1206
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "tui",
+      "resident_other": 288,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1162
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 288,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1206
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "bh",
+      "resident_other": 272,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1098
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 80,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 374
+    },
+    {
+      "arm": "trial",
+      "boundary_present": true,
+      "copy": "trial-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 272,
+      "resident_tail": 14,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1142
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 80,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "prompt",
+      "text_kib": 330
+    },
+    {
+      "arm": "control",
+      "boundary_present": true,
+      "copy": "control-0",
+      "cycle": 4,
+      "fits_tail_model": true,
+      "form": "chat",
+      "resident_other": 272,
+      "resident_tail": 3,
+      "stable": true,
+      "stage": "preview",
+      "text_kib": 1098
+    }
+  ],
+  "schema": "bolt.prompt-residency/1"
+}

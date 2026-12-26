@@ -1,0 +1,13 @@
+--- a/src/provider/pages.ld
++++ b/src/provider/pages.ld
+@@ -29,6 +29,10 @@
+      editor and synchronous stdio. Include the common Rust formatting and
+      allocation helpers that would otherwise fault in distant code pages. */
+   .bolt_interactive ALIGN(64) : {
++    /* Keep the ELF entry and statically linked C runtime by Rust startup.
++       Unreferenced archive members and sections remain discardable. */
++    *crt1.o(.text .text.*)
++    *libc.a:*(.text .text.*)
+     *(.text.main)
+     *(.text.*2bh4main* .text.*2bh7run_cli* .text.*2bh4chat3run* .text.*2bh4chat*7Session4show*)
+     *(.text.*2bh6addons*7Options3pin* .text.*2bh6addons*7Options4load*

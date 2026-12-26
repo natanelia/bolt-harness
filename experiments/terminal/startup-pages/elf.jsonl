@@ -1,0 +1,2 @@
+{"control": {"machine": "x86_64", "sha256": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8", "file_bytes": 7524384, "load_flags": [4, 5, 6, 6], "entry_section": ".text", "interactive_bytes": 183752, "default_text_bytes": 1188276}}
+{"trial": {"machine": "x86_64", "sha256": "5b716a05fea006d31529a510c5b680c580cdbe7a742eeee5b32770fd9351cecb", "file_bytes": 7524320, "load_flags": [4, 5, 6, 6], "entry_section": ".bolt_interactive", "interactive_bytes": 254264, "default_text_bytes": 1117748}, "interactive_gain": 70512, "text_loss": 70528}
