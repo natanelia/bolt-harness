@@ -34,6 +34,10 @@
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5.5 5.5L20 6"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="plug" viewBox="0 0 24 24"><path d="m9 15 6-6m-9 1 8 8m-7-7-2.5 2.5a5 5 0 0 0 7 7L14 18m-10 2-2 2M15 3l-4 4 6 6 4-4m-8-4 3-3m3 9 3-3"/></symbol>
+    <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5m-9 5v10M8 4l9 5"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm-2 16a2 2 0 0 1 2-2h14M8 8h6m-6 4h4"/></symbol>
+    <symbol id="magnify" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
     <symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
     <symbol id="patch" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9m-7-7 7 7h-7ZM8 11h4M10 9v4M8 17h6"/></symbol>
@@ -45,6 +49,7 @@
       <a href="#top" class="brand" aria-label="Bolt home"><img src="assets/bolt.svg" alt="" width="29" height="32">Bolt</a>
       <nav class="site-nav" id="nav" aria-label="Main">
         <a href="#demo">How it works</a>
+        <a href="#tools">Agent tools</a>
         <a href="measurements.html">Performance</a>
         <a href="#quickstart">Quickstart</a>
         <a href="#faq">FAQ</a>
@@ -175,7 +180,129 @@
       </div>
       <p class="small-note">This demo replays the bundled examples in your browser. A verified patch passed the selected checks. You still decide if it solves the problem.</p>
     </section>
-<section id="quickstart" class="quickstart" aria-labelledby="start-heading">
+
+    <section class="wrap section toolkit" id="tools" aria-labelledby="tools-heading">
+      <p class="overline">Agent tools</p>
+      <div class="section-head">
+        <h2 id="tools-heading">Bring your own tools.</h2>
+        <fieldset class="tool-picker">
+          <legend class="sr-only">Explore a checkout example</legend>
+          <label><input class="sr-only" type="radio" name="tool" value="mcp" aria-controls="story-mcp example-mcp" checked><span><svg class="icon" aria-hidden="true"><use href="#plug"/></svg>MCP</span></label>
+          <label><input class="sr-only" type="radio" name="tool" value="code" aria-controls="story-code example-code"><span><svg class="icon" aria-hidden="true"><use href="#code"/></svg>Code Mode</span></label>
+          <label><input class="sr-only" type="radio" name="tool" value="extensions" aria-controls="story-extensions example-extensions"><span><svg class="icon" aria-hidden="true"><use href="#cube"/></svg>Extensions</span></label>
+          <label><input class="sr-only" type="radio" name="tool" value="skills" aria-controls="story-skills example-skills"><span><svg class="icon" aria-hidden="true"><use href="#book"/></svg>Skills</span></label>
+        </fieldset>
+      </div>
+      <div class="tool-stage">
+        <article class="tool-story" id="story-mcp" data-example="mcp">
+          <div class="tool-copy">
+            <h3>Should a voucher cover delivery?</h3>
+            <p>MCP lets Bolt look up a rule in a local service. This scripted review pairs one approved handbook lookup with two source references to explain a 250¢ undercharge.</p>
+          </div>
+          <div class="artifact">
+            <div class="ticket">
+              <div class="ticket-name"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>handbook.lookup</div>
+              <p>“Vouchers apply only to merchandise. Delivery fees remain payable.”</p>
+              <div class="ticket-totals">
+                <div><span>Checkout</span>300¢</div>
+                <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+                <div><span>Policy</span>550¢</div>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="tool-story" id="story-code" data-example="code">
+          <div class="tool-copy">
+            <h3>Read both files in one request.</h3>
+            <p>A short Code Mode program reveals the mistake. Checkout subtracts the voucher after adding delivery. The program can’t edit files or run a shell.</p>
+          </div>
+          <div class="artifact">
+            <div class="source-pair">
+              <div><span>shop/pricing.py:7</span><code><b>return</b> max(0, merchandise + <em>delivery_fee(merchandise)</em> - voucher_cents)</code></div>
+              <div><span>shop/shipping.py:7</span><code><b>return</b> <em>550</em></code></div>
+            </div>
+          </div>
+        </article>
+        <article class="tool-story" id="story-extensions" data-example="extensions">
+          <div class="tool-copy">
+            <h3>Turn a search into a tool.</h3>
+            <p>The <code>source.definition</code> extension finds the invoice function in the files you select. It reads the exact line for one match and returns a count if it finds more.</p>
+          </div>
+          <div class="artifact">
+            <div class="definition">
+              <div><svg class="icon" aria-hidden="true"><use href="#magnify"/></svg><code>def invoice_total</code></div>
+              <span>shop/pricing.py:4</span>
+              <code><b>def</b> <em>invoice_total</em>(items, voucher_cents):</code>
+            </div>
+          </div>
+        </article>
+        <article class="tool-story" id="story-skills" data-example="skills">
+          <div class="tool-copy">
+            <h3>Reuse your review checklist.</h3>
+            <p>Choose a reviewed <code>SKILL.md</code> for a task. This one asks the agent to cite the line that sets a price. A skill can’t grant access or waive a check.</p>
+          </div>
+          <div class="artifact">
+            <div class="skill-note">
+              <div><svg class="icon" aria-hidden="true"><use href="#book"/></svg>review-pricing</div>
+              <p>Read the approved calculation. Identify which amount each discount applies to.</p>
+              <p>Cite the line that determines the total and mention any missing inputs.</p>
+              <small>329 bytes · e051a32cc523</small>
+            </div>
+          </div>
+        </article>
+        <details class="tool-run">
+          <summary>
+            <span><svg class="icon" aria-hidden="true"><use href="#terminal"/></svg>Try it locally</span>
+            <span>Offline · No model calls</span>
+            <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg>
+          </summary>
+          <div class="tool-commands">
+            <p>Open a terminal in the extracted <a href="#download">Linux or macOS package</a>. These examples use the bundled checkout without running its code.</p>
+            <div data-example="mcp">
+              <p>This read-only Model Context Protocol (MCP) example requires Python 3.10 or later. Compare a 750¢ voucher against 500¢ in goods and a 550¢ delivery fee. This review runs no tests and creates no patch.</p>
+              <div class="cmd">
+                <pre><code id="example-mcp">python3 -IS integrations/addons/handbook.py ./bh</code></pre>
+                <button type="button" class="copy-btn" data-copy="example-mcp" aria-label="Copy the MCP example"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+              </div>
+            </div>
+            <div data-example="code" class="cmd">
+              <pre><code id="example-code">./bh code --base examples/checkout \
+  --read shop/pricing.py \
+  --read shop/shipping.py \
+  --program '
+  const total = await tools.read({
+    path: "shop/pricing.py",
+    start: 7, end: 7
+  });
+  const fee = await tools.read({
+    path: "shop/shipping.py",
+    start: 7, end: 7
+  });
+  return [total.text, fee.text];'</code></pre>
+              <button type="button" class="copy-btn" data-copy="example-code" aria-label="Copy the Code Mode example"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+            </div>
+            <div data-example="extensions" class="cmd">
+              <pre><code id="example-extensions">./bh code --base examples/checkout \
+  --read shop/pricing.py \
+  --extension examples/addons/source.json \
+  --program '
+  return await tools.extension({
+    name: "source.definition",
+    input: {query: "def invoice_total"}
+  });'</code></pre>
+              <button type="button" class="copy-btn" data-copy="example-extensions" aria-label="Copy the extension example"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+            </div>
+            <div data-example="skills" class="cmd">
+              <pre><code id="example-skills">./bh skills --base examples/checkout \
+  --skill integrations/addons/review-pricing/SKILL.md</code></pre>
+              <button type="button" class="copy-btn" data-copy="example-skills" aria-label="Copy the skill preview"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="quickstart" class="quickstart" aria-labelledby="start-heading">
       <div class="wrap section split">
         <div class="section-title">
           <p class="overline">Quickstart</p>
@@ -240,7 +367,7 @@
         </details>
         <details>
           <summary>What leaves my computer?</summary>
-          <p class="answer">Local commands like <code>bh read</code>, <code>bh search</code> and <code>bh doctor</code> work offline. When you use a remote model, your request and approved context, including source excerpts, can go to that provider. Check the selected files and permissions with <code>/show</code> before submitting a task.</p>
+          <p class="answer">Local commands like <code>bh read</code>, <code>bh search</code> and <code>bh doctor</code> work offline. A remote model can receive your prompt, approved source excerpts, selected skills and tool results. An MCP lookup sends fixed arguments to the connected service. Review your selection with <code>/show</code> and <code>/addons</code> before submitting a task.</p>
         </details>
         <details id="guest">
           <summary>When do I need the Linux guest?</summary>
