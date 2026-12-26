@@ -23,7 +23,7 @@ class Welcome(unittest.TestCase):
         self.home = self.base / "home"
         self.path = self.base / "samples.jsonl"
 
-    def simulate(self, change=None):
+    def simulate(self, change=None, continuous=False):
         # Exercise the real interval boundaries, fixture, transcript and
         # identity checks without a TTY, account, compiler or Linux process.
         @contextlib.contextmanager
@@ -33,9 +33,9 @@ class Welcome(unittest.TestCase):
             parts = list(bench.expected(revision, release))
             if change:
                 change(home, parts)
-            # Deliberate gaps between stages must stay out of the timings.
+            clocks = [110, 517, 731] if continuous else [110, 500, 517, 700, 731]
             with patch.object(bench, "read_prompt", side_effect=parts), \
-                    patch.object(bench, "monotonic_ns", side_effect=[110, 500, 517, 700, 731]):
+                    patch.object(bench, "monotonic_ns", side_effect=clocks):
                 yield None, None, 100
 
         host = dict(platform=["Linux", "test", "x86_64"], quota=None, cpu="test")
@@ -43,7 +43,7 @@ class Welcome(unittest.TestCase):
                 patch.object(bench, "terminal", terminal), patch.object(bench, "send"), \
                 patch.object(bench, "snapshot", counters), patch.object(bench, "ambient", return_value={"time_ns": 1}):
             bench.measure({"control": Path(bench.__file__), "trial": Path(__file__)},
-                          2, 2, self.base, self.path)
+                          2, 2, self.base, self.path, continuous)
 
     def test_balanced_pairs_exclude_warmups(self):
         rows = list(bench.order(100, 8))
@@ -61,11 +61,55 @@ class Welcome(unittest.TestCase):
         self.assertNotIn(bench.BODY.splitlines()[0], self.path.read_bytes())
         self.assertNotIn(str(self.home).encode(), self.path.read_bytes())
         samples = bench.audit(self.path)
+        with self.assertRaisesRegex(ValueError, "Expected continuous"):
+            bench.audit(self.path, require_continuous=True)
         self.assertEqual(set(samples), {(form, arm) for form in ("bh", "chat", "tui") for arm in bench.ARMS})
         for rows in samples.values():
             self.assertEqual([(row["cycle"], row["copy"]) for row in rows], [(1, 1), (2, 0)])
             for row in rows:
                 self.assertEqual(tuple(row[k] for k in bench.TIMINGS), (10, 17, 31))
+
+    def test_continuous_trial_and_audit(self):
+        self.simulate(continuous=True)
+        samples = bench.audit(self.path, require_continuous=True)
+        self.assertEqual(samples, bench.audit(self.path))
+        for rows in samples.values():
+            for row in rows:
+                self.assertEqual(tuple(row[k] for k in bench.TIMINGS), (10, 407, 214))
+                self.assertEqual(row["elapsed_ns"], 631)
+                self.assertNotIn("prompt", row)
+                self.assertEqual(row["preview"], counters(None))
+        records = list(map(json.loads, self.path.read_bytes().splitlines()))
+        for i, defect in [(0, dict(schema=bench.SCHEMA)), (1, dict(elapsed_ns=630)),
+                          (2, dict(prompt=counters(None))), (3, dict(elapsed_ns=True)),
+                          (4, dict(preview={})), (5, dict(transcript="0"*64))]:
+            with self.subTest(defect=defect):
+                changed = records.copy()
+                changed[i] = dict(records[i], **defect)
+                self.path.write_text("".join(json.dumps(r) + "\n" for r in changed))
+                with self.assertRaises(ValueError):
+                    bench.audit(self.path)
+
+    def test_continuous_prompt_handoffs_precede_sampling_and_validation(self):
+        revision = "1" * 64
+        replies = iter(bench.expected(revision, "5.0.0-alpha.7"))
+        ticks = iter([110, 112, 115])
+        events = []
+
+        def observe(name, value):
+            events.append(name)
+            return value
+
+        validate = bench.check_start
+        with patch.object(bench, "terminal", return_value=contextlib.nullcontext((None, None, 100))), \
+                patch.object(bench, "send", lambda _, cmd: observe(cmd, None)), \
+                patch.object(bench, "read_prompt", lambda _: observe("prompt", next(replies))), \
+                patch.object(bench, "monotonic_ns", lambda: observe("clock", next(ticks))), \
+                patch.object(bench, "snapshot", lambda _: observe("sample", counters(None))), \
+                patch.object(bench, "check_start", lambda *args: observe("check", validate(*args))):
+            bench.visit(None, None, "bh", revision, continuous=True)
+        self.assertEqual(events, ["prompt", "clock", b"/read fee.py\r", "prompt", "clock",
+                                  b"/view fee.py\r", "prompt", "clock", "sample", "check", b"/exit\r"])
 
     def test_reject_different_behavior(self):
         for phase, before, after in ((0, b"1024 MiB", b"1025 MiB"), (1, b"read ", b"edit "),
@@ -74,11 +118,12 @@ class Welcome(unittest.TestCase):
                 self.assertIn(before, parts[phase])
                 parts[phase] = parts[phase].replace(before, after)
 
-            with self.subTest(phase=phase, before=before), tempfile.TemporaryDirectory() as root:
-                self.base = Path(root)
-                self.path = self.base / "invalid.jsonl"
-                with self.assertRaises(ValueError):
-                    self.simulate(replace)
+            for continuous in (False, True):
+                with self.subTest(phase=phase, continuous=continuous), tempfile.TemporaryDirectory() as root:
+                    self.base = Path(root)
+                    self.path = self.base / "invalid.jsonl"
+                    with self.assertRaises(ValueError):
+                        self.simulate(replace, continuous=continuous)
 
     def test_home_or_project_writes_invalidate_a_trial(self):
         def write_state(home, parts):

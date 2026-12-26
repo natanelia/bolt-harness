@@ -21,6 +21,7 @@ from check_port_safety import image, version
 from compare import distribution, require
 
 SCHEMA = "bolt.welcome/1"
+CONTINUOUS = "bolt.welcome/2"
 SEED = 695108
 FORMS = {"bh": [], "chat": ["chat"], "tui": ["tui"]}
 STAGES = ("prompt", "preview")
@@ -80,31 +81,50 @@ def read_prompt(fd):
         raise TimeoutError("Missing complete terminal prompt") from None
 
 
-def visit(exe, home, form, revision):
-    # Launch, grant and view are disjoint clock intervals. Reading /proc,
-    # validating replies and restoring the terminal are outside those clocks.
+def check_start(greeting, revision):
+    match = re.match(re.escape(BANNER) + b"(" + RELEASE + rb") ", greeting)
+    require(match, "Missing interactive version")
+    release = match[1].decode("ascii")
+    wanted = expected(revision, release)
+    require(greeting == wanted[0], "Unexpected startup settings or initial grants")
+    return release, wanted
+
+
+def visit(exe, home, form, revision, continuous=False):
     with terminal(exe, home, FORMS[form]) as (child, fd, start):
         greeting = read_prompt(fd)
-        start_ns = monotonic_ns() - start
-        prompt = snapshot(child)
-        match = re.match(re.escape(BANNER) + b"(" + RELEASE + rb") ", greeting)
-        require(match, "Missing interactive version")
-        release = match[1].decode("ascii")
-        wanted = expected(revision, release)
-        require(greeting == wanted[0], "Unexpected startup settings or initial grants")
-        start = monotonic_ns()
-        send(fd, b"/read fee.py\r")
-        grant = read_prompt(fd)
-        grant_ns = monotonic_ns() - start
-        require(grant == wanted[1], "Expected exactly one read-only grant")
-        start = monotonic_ns()
-        send(fd, b"/view fee.py\r")
-        result = read_prompt(fd)
-        view_ns = monotonic_ns() - start
-        preview = snapshot(child)
+        first = monotonic_ns()
+        if continuous:
+            # The only activity between complete prompts is a clock read
+            # and submission of the next fixed local command.
+            send(fd, b"/read fee.py\r")
+            grant = read_prompt(fd)
+            selected = monotonic_ns()
+            send(fd, b"/view fee.py\r")
+            result = read_prompt(fd)
+            shown = monotonic_ns()
+            preview = snapshot(child)
+            release, wanted = check_start(greeting, revision)
+            require(grant == wanted[1], "Expected exactly one read-only grant")
+            metrics = dict(grant_ns=selected-first, view_ns=shown-selected, elapsed_ns=shown-start)
+        else:
+            # Disjoint clocks omit the prompt sample and reply validation.
+            prompt = snapshot(child)
+            release, wanted = check_start(greeting, revision)
+            began = monotonic_ns()
+            send(fd, b"/read fee.py\r")
+            grant = read_prompt(fd)
+            grant_ns = monotonic_ns() - began
+            require(grant == wanted[1], "Expected exactly one read-only grant")
+            began = monotonic_ns()
+            send(fd, b"/view fee.py\r")
+            result = read_prompt(fd)
+            view_ns = monotonic_ns() - began
+            preview = snapshot(child)
+            metrics = dict(grant_ns=grant_ns, view_ns=view_ns, prompt=prompt)
         require(result == wanted[2], "Invalid revision, status or source bytes")
         send(fd, b"/exit\r")
-    return dict(start_ns=start_ns, grant_ns=grant_ns, view_ns=view_ns, prompt=prompt, preview=preview,
+    return dict(start_ns=first-start, preview=preview, **metrics,
                 release=release, transcript=transcript((greeting, grant, result)))
 
 
@@ -131,7 +151,7 @@ def host_info():
                 quota=quota.read_text().strip() if quota.is_file() else None)
 
 
-def measure(executables, cycles, copies, root, output):
+def measure(executables, cycles, copies, root, output, continuous=False):
     host = host_info()
     home = root / "home"
     project = home / "project"
@@ -149,11 +169,12 @@ def measure(executables, cycles, copies, root, output):
             require(digest(path) == hashes[arm], "Executable copy differs")
             programs[arm, i] = path
     with output.open("xb") as sink:
-        record(sink, dict(schema=SCHEMA, seed=SEED, cycles=cycles, copies=copies, forms=FORMS,
+        record(sink, dict(schema=CONTINUOUS if continuous else SCHEMA, seed=SEED,
+                          cycles=cycles, copies=copies, forms=FORMS,
                           binaries=hashes, script=digest(Path(__file__)), revision=revision,
                           fixture=hashlib.sha256(BODY).hexdigest(), units="ns, KiB", before=ambient(), **host))
         for cycle, form, arm, copy in order(cycles, copies):
-            data = visit(programs[arm, copy], home, form, revision)
+            data = visit(programs[arm, copy], home, form, revision, continuous)
             require(home_identity(home) == original, "Changed fixture or private state")
             record(sink, dict(cycle=cycle, form=form, arm=arm, copy=copy, **data))
         require(all(digest(path) == hashes[arm] for (arm, _), path in programs.items()),
@@ -180,12 +201,21 @@ def valid_snapshot(x):
             and consistent(x, True))
 
 
-def audit(path):
+def fields(continuous):
+    if continuous:
+        return (*TIMINGS, "elapsed_ns"), ("preview",)
+    return TIMINGS, STAGES
+
+
+def audit(path, require_continuous=False):
     releases, samples = {}, defaultdict(list)
     with path.open("rb") as source:
         h = take(source)
         host = h.get("platform")
-        require(h.get("schema") == SCHEMA and h.get("seed") == SEED and h.get("forms") == FORMS
+        continuous = h.get("schema") == CONTINUOUS
+        require(continuous or not require_continuous, "Expected continuous wall measurements")
+        times, stages = fields(continuous)
+        require(h.get("schema") in (SCHEMA, CONTINUOUS) and h.get("seed") == SEED and h.get("forms") == FORMS
                 and valid_counts(h.get("cycles"), h.get("copies")) and h.get("units") == "ns, KiB"
                 and h.get("fixture") == hashlib.sha256(BODY).hexdigest()
                 and isinstance(h.get("binaries"), dict) and set(h["binaries"]) == set(ARMS)
@@ -196,7 +226,7 @@ def audit(path):
                 "Unexpected benchmark method or fixture")
         for cycle, form, arm, copy in order(h["cycles"], h["copies"]):
             row = take(source)
-            require(set(row) == {"cycle", "form", "arm", "copy", "release", "transcript", *TIMINGS, *STAGES}
+            require(set(row) == {"cycle", "form", "arm", "copy", "release", "transcript", *times, *stages}
                     and type(row.get("cycle")) is int and type(row.get("copy")) is int
                     and (row["cycle"], row.get("form"), row.get("arm"), row["copy"]) == (cycle, form, arm, copy),
                     "Missing or misattributed terminal")
@@ -205,8 +235,10 @@ def audit(path):
                     and releases.setdefault(arm, release) == release
                     and row.get("transcript") == transcript(expected(h["revision"], release)),
                     "Unexpected grant, preview or release")
-            require(all(type(row.get(k)) is int and row[k] > 0 for k in TIMINGS)
-                    and all(valid_snapshot(row.get(k)) for k in STAGES), "Invalid timing or process sample")
+            require(all(type(row.get(k)) is int and row[k] > 0 for k in times)
+                    and all(valid_snapshot(row.get(k)) for k in stages), "Invalid timing or process sample")
+            if continuous:
+                require(row["elapsed_ns"] == sum(row[k] for k in TIMINGS), "Inconsistent wall interval")
             if cycle:
                 samples[form, arm].append(row)
         end = take(source)
@@ -218,11 +250,15 @@ def audit(path):
 
 
 def report(samples):
+    continuous = "elapsed_ns" in samples["bh", "control"][0]
+    times, stages = fields(continuous)
+    if continuous:
+        print("Continuous wall time from launch through the first checked preview")
     for form in FORMS:
         for arm in ARMS:
             rows = samples[form, arm]
-            print(form, arm, "ns", {k: distribution(r[k] for r in rows) for k in TIMINGS})
-            for stage in STAGES:
+            print(form, arm, "ns", {k: distribution(r[k] for r in rows) for k in times})
+            for stage in stages:
                 print(form, arm, stage, "medians",
                       {k: distribution(r[stage][k] for r in rows)["p50"]
                        for k in ("Pss", "Pss_File", "Pss_Anon", "fds", "threads")})
@@ -234,14 +270,16 @@ def main():
     p.add_argument("trial", nargs="?", type=Path)
     p.add_argument("--cycles", type=int, help="Timed pairs per invocation, default 100")
     p.add_argument("--copies", type=int, help="Identical installs per binary, default 8 or number of pairs")
+    p.add_argument("--continuous", action="store_true",
+                   help="Measure launch through preview continuously. With --audit, require that format.")
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit", type=Path)
     mode.add_argument("--out", type=Path)
     args = p.parse_args()
     if args.audit:
         if args.control or args.trial or args.copies is not None or args.cycles is not None:
-            p.error("Use --audit FILE alone")
-        return report(audit(args.audit))
+            p.error("Use --audit FILE with optional --continuous")
+        return report(audit(args.audit, require_continuous=args.continuous))
     cycles = 100 if args.cycles is None else args.cycles
     copies = min(cycles, 8) if args.copies is None else args.copies
     if not (__debug__ and args.control and args.trial and valid_counts(cycles, copies)):
@@ -249,7 +287,7 @@ def main():
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="bolt-welcome-") as root:
         measure({arm: getattr(args, arm).resolve(strict=True) for arm in ARMS},
-                cycles, copies, Path(root), args.out)
+                cycles, copies, Path(root), args.out, continuous=args.continuous)
     report(audit(args.out))
 
 
