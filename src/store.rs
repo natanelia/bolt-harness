@@ -1065,11 +1065,13 @@ impl Journal {
         // cache. Roll back only our own delivery tail before a reader can
         // acquire the journal. Preserve every preceding intent and revision.
         let cut = self.written as u64;
+        let digest =
+            frames::receipt_digest("bolt.delivery/1", r).map_err(|_| self.withdraw(cut))?;
         if self
             .append(&Record::Delivery {
                 elapsed_us: r.elapsed_us,
                 issues: r.problems[prior..].to_vec(),
-                digest: hash_json("bolt.delivery/1", r),
+                digest,
             })
             .and_then(|_| self.validate(store, r))
             .is_err()
@@ -1080,11 +1082,13 @@ impl Journal {
         let elapsed = r.elapsed_us;
         r.refresh(clock, original);
         if r.problems.len() != prior {
+            let digest =
+                frames::receipt_digest("bolt.withheld/1", r).map_err(|_| self.withdraw(cut))?;
             if self
                 .append(&Record::Withheld {
                     elapsed_us: r.elapsed_us,
                     issues: r.problems[prior..].to_vec(),
-                    digest: hash_json("bolt.withheld/1", r),
+                    digest,
                 })
                 .and_then(|_| self.validate(store, r))
                 .is_err()
@@ -1225,7 +1229,7 @@ fn validate_frames(
                 && data.is_empty()
             {
                 add_issues(&mut released, elapsed_us, issues)?;
-                if hash_json("bolt.withheld/1", &released) == digest {
+                if data.receipt_digest("bolt.withheld/1", &released)? == digest {
                     return Ok(Replay::Complete(Box::new(released), dispatch));
                 }
             }
@@ -1532,7 +1536,7 @@ fn validate_frames(
             } if prepared.is_some() => {
                 let mut r = prepared.take().unwrap();
                 add_issues(&mut r, elapsed_us, issues)?;
-                if hash_json("bolt.delivery/1", &r) != digest {
+                if data.receipt_digest("bolt.delivery/1", &r)? != digest {
                     return Err(damaged());
                 }
                 if data.is_empty() {

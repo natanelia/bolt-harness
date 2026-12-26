@@ -16,6 +16,24 @@ struct Encoder {
 }
 
 impl Encoder {
+    fn new(end: usize, mut bytes: Vec<u8>) -> Result<Self> {
+        bytes.clear();
+        let mut writer = Self { bytes, end };
+        let initial = (end + CRC).min(512);
+        if writer.bytes.capacity() < initial {
+            writer.grow(initial).map_err(|_| memory())?;
+        }
+        Ok(writer)
+    }
+
+    fn serialize(&mut self, record: &impl serde::Serialize, full: fn() -> Problem) -> Result<()> {
+        serde_json::to_writer(self, record).map_err(|error| match error.io_error_kind() {
+            Some(io::ErrorKind::FileTooLarge) => full(),
+            Some(io::ErrorKind::OutOfMemory) => memory(),
+            _ => damaged(),
+        })
+    }
+
     #[cold]
     fn grow(&mut self, need: usize) -> io::Result<()> {
         let capacity = self.bytes.capacity();
@@ -50,35 +68,47 @@ impl Write for Encoder {
     }
 }
 
+fn full() -> Problem {
+    Problem::exhausted("The task journal reached its quota.")
+}
+
+fn oversized() -> Problem {
+    Problem::exhausted("Journal frame exceeds its quota.")
+}
+
+fn memory() -> Problem {
+    Problem::exhausted("Not enough memory for a journal frame.")
+}
+
+/// Use the same serializer as the frame writer. Delivery and withholding
+/// can add issues after preparation, so bound the complete receipt by the
+/// journal allowance. Preserve the digest domain and exact JSON bytes.
+fn digest(domain: &str, receipt: &impl serde::Serialize, scratch: Vec<u8>) -> Result<String> {
+    let mut writer = Encoder::new(super::LIMIT - CRC, scratch)?;
+    writer.serialize(receipt, full)?;
+    Ok(crate::problem::digest(domain, &[&writer.bytes]))
+}
+
+pub(super) fn receipt_digest(domain: &str, receipt: &super::Receipt) -> Result<String> {
+    digest(domain, receipt, Vec::new())
+}
+
 pub(super) fn encode(
     record: &impl serde::Serialize,
     seq: u32,
     previous: &[u8; 32],
     remaining: usize,
 ) -> Result<Vec<u8>> {
-    let full = || Problem::exhausted("The task journal reached its quota.");
-    let memory = || Problem::exhausted("Not enough memory for a journal frame.");
     let space = remaining
         .checked_sub(HEADER + CRC)
         .filter(|n| *n > 0)
         .ok_or_else(full)?;
-    let mut writer = Encoder {
-        bytes: Vec::new(),
-        end: HEADER + FRAME_LIMIT.min(space),
-    };
-    writer
-        .grow((writer.end + CRC).min(512))
-        .map_err(|_| memory())?;
+    let mut writer = Encoder::new(HEADER + FRAME_LIMIT.min(space), Vec::new())?;
     writer.bytes.extend_from_slice(MAGIC);
     writer.bytes.extend_from_slice(&seq.to_le_bytes());
     writer.bytes.extend_from_slice(&[0; 4]);
     writer.bytes.extend_from_slice(previous);
-    serde_json::to_writer(&mut writer, record).map_err(|error| match error.io_error_kind() {
-        Some(io::ErrorKind::FileTooLarge) if space < FRAME_LIMIT => full(),
-        Some(io::ErrorKind::FileTooLarge) => Problem::exhausted("Journal frame exceeds its quota."),
-        Some(io::ErrorKind::OutOfMemory) => memory(),
-        _ => damaged(),
-    })?;
+    writer.serialize(record, if space < FRAME_LIMIT { full } else { oversized })?;
     let mut bytes = writer.bytes;
     let length = bytes.len() - HEADER;
     bytes[8..12].copy_from_slice(&(length as u32).to_le_bytes());
@@ -107,6 +137,24 @@ impl<R: Read> Frames<R> {
 
     pub(super) fn is_empty(&self) -> bool {
         self.left == 0
+    }
+
+    // Only the last complete frame can donate the input window. A delivery
+    // may still have a withholding record or a torn tail waiting in the page.
+    fn scratch(&mut self) -> Vec<u8> {
+        if self.is_empty() {
+            std::mem::take(&mut self.page)
+        } else {
+            Vec::new()
+        }
+    }
+
+    pub(super) fn receipt_digest(
+        &mut self,
+        domain: &str,
+        receipt: &super::Receipt,
+    ) -> Result<String> {
+        digest(domain, receipt, self.scratch())
     }
 
     fn fill(&mut self, need: usize) -> Result<()> {
@@ -312,6 +360,44 @@ mod tests {
         assert_eq!(journal.written, LIMIT);
         let bytes = fs::read(path).unwrap();
         assert_eq!(decode(&bytes, 2, &[0; 32]).unwrap(), br#""end""#);
+    }
+
+    #[test]
+    fn reuse_only_a_fully_consumed_window_for_receipt_digests() {
+        use crate::problem::hash_json;
+        for size in [1, WINDOW, FRAME_LIMIT / 2] {
+            let value = ("a\nβ\r\\\"", vec![true, false], "x".repeat(size));
+            let first = encode_frame(&value, 1, &[0; 32]).unwrap();
+            let prev = chain(&first);
+            let last = encode_frame(&"later", 2, &prev).unwrap();
+            for tail in [1, last.len()] {
+                let input = [first.as_slice(), &last[..tail]].concat();
+                let mut data = Frames::new(&input[..], input.len());
+                assert_eq!(data.next().unwrap(), first);
+                let ptr = data.page.as_ptr();
+                let spare = data.scratch();
+                assert_eq!(spare.capacity(), 0);
+                assert_eq!(
+                    digest("bolt.delivery/1", &value, spare).unwrap(),
+                    hash_json("bolt.delivery/1", &value)
+                );
+                let raw = data.next().unwrap();
+                assert_eq!(raw, &last[..tail]);
+                if tail == 1 {
+                    assert!(watermark::truncated(raw, 2, &prev));
+                    continue;
+                }
+                assert_eq!(decode(raw, 2, &prev).unwrap(), br#""later""#);
+                let spare = data.scratch();
+                assert_eq!(spare.as_ptr(), ptr);
+                assert_eq!(data.page.capacity(), 0);
+                assert_eq!(
+                    digest("bolt.withheld/1", &value, spare).unwrap(),
+                    hash_json("bolt.withheld/1", &value)
+                );
+                assert!(data.next().is_err());
+            }
+        }
     }
 
     #[test]
