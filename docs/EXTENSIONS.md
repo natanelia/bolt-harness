@@ -29,6 +29,16 @@ Both paths accept at most 8 KiB of JSON input and eight tool calls. Neither call
 
 To compare two locations, try [review.pair](../integrations/addons/review-tools/README.md). It can return a calculation and its test in the same observation. Identical literals share a search. A shared line needs just one read.
 
+### Compare two checkouts with the same voucher
+
+Use the [voucher pack](../examples/addons/vouchers.json) to trace two orders with a 3,000-cent voucher. The smaller order should still owe 550 cents for delivery. The 5,000-cent order qualifies for free delivery and should owe 2,000 cents.
+
+```sh
+./bh code --bare --base examples/checkout --read shop/pricing.py --read shop/shipping.py --read tests/test_checkout.py --extension examples/addons/vouchers.json --call vouchers.compare
+```
+
+Look for match counts `[1, 1, 1, 2]`. The pack uses four searches and three reads to collect the calculation, the delivery threshold and both test cases. Check the source returned in those spans. An unexpected count, path, order or incomplete read leaves the spans empty. The probe only reads files. It cannot establish whether the tests pass.
+
 ## Use from an agent task
 
 Pass `--extension /path/to/source.json` on `ask`, `fix`, `run` or `chat`. In chat, `/extension PATH` adds a reviewed pack. `/addons` shows the active selection. `/tools` lists the selected packs’ callable names. `/extensions clear` drops packs. `/addons clear` or `/clear` clears all optional selections. Reopening a saved task requires fresh selections.

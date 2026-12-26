@@ -1,0 +1,11 @@
+{
+  "schema": "bolt.extension/1",
+  "name": "vouchers",
+  "tools": [
+    {
+      "name": "compare",
+      "description": "Pass {} for the checkout example. Collect pricing, delivery rules and both tests using the same 3,000-cent voucher. Empty spans require manual review. Inspect the returned source before drawing a conclusion. No tests run.",
+      "program": "const group = await tools.search({queries:['def invoice_total(', 'FREE_DELIVERY =', 'def test_voucher_cannot_pay_shipping(', 'invoice_total(cart, 3000)']});\nconst price = group.results[0];\nconst fee = group.results[1];\nconst test = group.results[2];\nconst calls = group.results[3];\nconst counts = [price.matches, fee.matches, test.matches, calls.matches];\nif (price.truncated || fee.truncated || test.truncated || calls.truncated) {\n  return {reason:'truncated',counts:counts,spans:[]};\n}\nif (price.matches !== 1 || fee.matches !== 1 || test.matches !== 1 || calls.matches !== 2) {\n  return {reason:'counts',counts:counts,spans:[]};\n}\nconst p = price.hits[0];\nconst f = fee.hits[0];\nconst t = test.hits[0];\nconst a = calls.hits[0];\nconst b = calls.hits[1];\nif (p.path !== 'shop/pricing.py' || f.path !== 'shop/shipping.py' || t.path !== 'tests/test_checkout.py' || a.path !== t.path || b.path !== t.path || t.line >= a.line || a.line >= b.line) {\n  return {reason:'locations',counts:counts,spans:[]};\n}\nconst total = await tools.read({path:p.path,start:p.line});\nconst rule = await tools.read({path:f.path,start:f.line});\nconst pair = await tools.read({path:t.path,start:t.line,end:b.line});\nif (total.more || rule.more || pair.end !== b.line) {\n  return {reason:'incomplete',counts:counts,spans:[]};\n}\nreturn {counts:counts,spans:[total,rule,pair]};"
+    }
+  ]
+}
