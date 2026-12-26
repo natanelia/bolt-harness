@@ -4,11 +4,12 @@ Code Mode lets one request use the answer from one tool to decide what to ask th
 
 ## Read the definition of a function
 
-From the Bolt repository root, try the checkout fixture. This local command uses no model. It grants read access to one file.
+Start in the extracted Linux or macOS package. If you built Bolt from source, run from the repository root and replace `./bh` with the path to your binary. This local command uses no model. It grants read access to one file.
 
 ```sh
-bh code --base examples/checkout --read shop/pricing.py --program '
-  const found = await tools.search({query: "def invoice_total"});
+./bh code --base examples/checkout --read shop/pricing.py \
+  --input '{"query":"def invoice_total"}' --program '
+  const found = await tools.search({query: input.query});
   if (found.truncated || found.hits.length !== 1) {
     return {matches: found.matches, truncated: found.truncated};
   }
@@ -19,7 +20,7 @@ bh code --base examples/checkout --read shop/pricing.py --program '
 
 The fixture has one definition on line 4. The final read should include `def invoice_total(items, voucher_cents):` and a span reference. If the search returns no hit, several hits or a truncated page, the program reports the match count and truncation. The read is skipped.
 
-Shell arguments may be visible to other processes. Keep secrets out of programs. Use the shell quoting appropriate to your operating system.
+`--input` supplies one JSON value to the program as `input`. It defaults to `{}`. Shell arguments may be visible to other processes. Keep secrets out of programs and inputs. Use the shell quoting appropriate to your operating system.
 
 ## Let the agent use Code Mode
 
@@ -58,10 +59,11 @@ The interpreter parses the complete program before any call, including unused br
 | Resource | Bound |
 | --- | ---: |
 | UTF-8 program | 8 KiB |
+| UTF-8 JSON passed to `bh code --input`, including whitespace | 8 KiB |
 | Written tool calls, including skipped paths | 8 |
 | Compiled instructions | 512 |
 | Syntax nesting and JSON depth | 24 |
-| Input, tool response or intermediate value | 64 KiB and 2,048 JSON values each |
+| Decoded input, tool response or intermediate value | 64 KiB and 2,048 JSON values each |
 | Cumulative values admitted, constructed or copied | 512 KiB and 8,192 JSON values |
 | Final compact JSON result | 12 KiB |
 

@@ -4,7 +4,7 @@ Select a reviewed `SKILL.md` when a task needs a particular way of working. The 
 
 ## Try a review skill
 
-The [checkout review skill](../integrations/addons/review-pricing/SKILL.md) is included in the download. Try it with `bh skills --base examples/checkout --skill integrations/addons/review-pricing/SKILL.md`.
+The [checkout review skill](../integrations/addons/review-pricing/SKILL.md) is included in the download. Preview it from the extracted package with `./bh skills --base examples/checkout --skill integrations/addons/review-pricing/SKILL.md`. In Windows PowerShell, use `.\bh.exe` for the executable.
 
 To adapt it for another project, save this example as `/absolute/outside/review-pricing/SKILL.md` in a private directory outside the project. Replace the example paths with your own.
 
@@ -42,7 +42,7 @@ bh ask "How is the total calculated?" --base project --read code.py \
 Use UTF-8 with LF or CRLF line endings. Start the file with a line containing only `---`. End the front matter with a second such line. Follow it with nonempty Markdown. The Markdown keeps its original indentation and line endings. Including a link to another file or script does not load it or run it.
 
 - A selection can include up to four distinct skill names and 24 KiB of raw files combined. Each file is limited to 16 KiB, including at most 4 KiB of front matter between the delimiters.
-- Use the same name as the parent directory. The name takes 1–64 lowercase ASCII letters, digits and single internal hyphens.
+- Set `name` to 1–64 lowercase ASCII letters, digits and single internal hyphens. Match the parent directory name for compatibility with other Agent Skills clients. Bolt checks the file name `SKILL.md` and accepts other parent directory names.
 - Give `description` 1–1,024 characters. Plain wrapped lines and `>` or `>-` fold adjacent lines into a sentence. `|` and `|-` keep internal line breaks. Use one consistent indentation level with spaces. Trailing block line breaks are dropped.
 - For a scalar containing a colon followed by a space or an inline comment marker, use single quotes with doubled apostrophes or double quotes with JSON escapes. Keep quoted values on one line.
 - Optional `license` and `compatibility` are single-line values. Compatibility takes at most 500 characters. `metadata` accepts a flat mapping of simple keys to single-line values. These annotations are screened and discarded.
