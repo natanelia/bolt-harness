@@ -51,6 +51,45 @@ def terminal(exe, root, args, **extra):
             os.close(slave)
 
 
+def managed_launcher(exe):
+    """The direct entry points share the same policy as an explicit option."""
+    with tempfile.TemporaryDirectory(prefix="bolt-welcome-") as folder:
+        home = Path(folder).resolve()
+        project = home / "project"
+        project.mkdir()
+        source = project / "limit.py"
+        body = b"def allowed_value():\n    return 1739\n"
+        source.write_bytes(body)
+        policy = home / "managed.json"
+        rules = dict(schema="bolt.policy/1", version=1, expires_ms=int(time.time()*1000) + 300000,
+                     projects=[str(project)], require_contract=True, allow=["read"],
+                     seconds=73, memory_mib=713, max_edits=0, max_decisions=2)
+        for args in ([], ["chat"], ["tui"], ["chat", "--help-level", "guided"]):
+            policy.write_text(json.dumps(rules))
+            with terminal(exe, home, args, BOLT_MANAGED_POLICY=str(policy)) as (_, fd, _):
+                welcome = receive(fd, PROMPT)
+                assert all(b in welcome for b in (b"73 s", b"713 MiB", b"2 decisions", b"0 edits",
+                                                  b"No files selected", b"chatgpt"))
+                assert (b"guided" if "--help-level" in args else b"auto") in welcome
+                os.write(fd, b"/read limit.py\r")
+                assert b"read       limit.py" in receive(fd, PROMPT)
+                os.write(fd, b"/view limit.py\r")
+                result = receive(fd, PROMPT)
+                assert b"live, rechecked" in result and b"return 1739" in result
+
+                # A prior answer and matching bytes cannot outlive the grant.
+                revoked = json.dumps(dict(rules, version=2, allow=[]))
+                policy.write_text(revoked)
+                for command in (b"/view limit.py\r", b"/find allowed_value\r"):
+                    os.write(fd, command)
+                    denied = receive(fd, PROMPT)
+                    assert b"Managed policy denied" in denied
+                    assert b"1739" not in denied and b"live, rechecked" not in denied
+                os.write(fd, b"/exit\r")
+            assert policy.read_text() == revoked and source.read_bytes() == body
+            assert set(home.iterdir()) == {project, policy} and list(project.iterdir()) == [source]
+
+
 def exercise(exe, root):
     with terminal(exe, root, []) as (_, fd, _):
         greeting = receive(fd, PROMPT)
@@ -260,6 +299,7 @@ def main():
         body = "def fee():\n    return 42\n"
         source.write_text(body)
         exercise(exe, root)
+        managed_launcher(exe)
         pages(exe, root)
         filenames(exe, root)
         why(exe, root)
