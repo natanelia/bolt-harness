@@ -40,6 +40,17 @@ fn context(id: &str, project: &Path, limits: &Limits, write: bool) -> Result<[u8
     limits.permit(Some(project), rights)?;
     let (path, dir) = root(project)?;
     let meta = dir.dir_metadata().map_err(|_| fail())?;
+    context_for(id, &path, &meta, limits)
+}
+
+// Bind the whole page to the directory opened before enumeration. Resolving
+// the pathname afresh for each row could mix two projects during a rename.
+fn context_for(
+    id: &str,
+    path: &Path,
+    meta: &cap_std::fs::Metadata,
+    limits: &Limits,
+) -> Result<[u8; 32]> {
     let binding = hash_json(
         "bolt.session-context/1",
         &(id, path, meta.dev(), meta.ino(), &limits.policy_id),
@@ -167,7 +178,11 @@ impl Checkpoint {
     }
 
     fn matches(&self, id: &str, project: &Path, limits: &Limits, write: bool) -> Result<()> {
-        if self.context != context(id, project, limits, write)? {
+        self.check_context(context(id, project, limits, write)?)
+    }
+
+    fn check_context(&self, expected: [u8; 32]) -> Result<()> {
+        if self.context != expected {
             return Err(Problem::blocked(
                 "Session belongs to a different project identity or policy.",
             ));
@@ -390,6 +405,98 @@ pub struct Command {
     pub confirm: Option<String>,
 }
 
+// Checkpoint timestamps select a bounded candidate window. Never publish a
+// name, count or error from a checkpoint without confirming its authority.
+const HISTORY_WINDOW: usize = 50;
+
+fn verified_row(
+    store: &Store,
+    id: &str,
+    project: &Path,
+    identity: &cap_std::fs::Metadata,
+    limits: &Limits,
+) -> Result<(u32, Option<String>, Option<Status>)> {
+    let checkpoint = Checkpoint::read(store, id, None)?;
+    checkpoint.check_context(context_for(id, project, identity, limits)?)?;
+    let latest = checkpoint.prior(store, id, project, limits)?;
+    Ok((checkpoint.count, checkpoint.latest(), latest))
+}
+
+/// Navigation only. This never attaches to or acts on a selected session.
+pub fn list(
+    location: Option<&Path>,
+    base: &Path,
+    limit: u8,
+    clock: &Clock,
+    ui: &mut Ui,
+) -> Result<Status> {
+    clock.admit_controller(false)?;
+    if !(1..=50).contains(&limit) {
+        return Err(Problem::blocked("Select between 1 and 50 history rows."));
+    }
+    let (project, held) = root(base)?;
+    clock.limits.permit(Some(&project), &[Right::Read])?;
+    let prior = held.dir_metadata().map_err(|_| fail())?;
+    let mut rows = Vec::with_capacity(usize::from(limit));
+    let mut incomplete = false;
+    let mut text = format!(
+        "Sessions in this project · historical results\n  From the {HISTORY_WINDOW} most recent checkpoints in this store."
+    );
+    if let Some(store) = Store::existing(location, Some(&project))? {
+        let latest = recent::newest_sessions(&store.dir, HISTORY_WINDOW, clock)?;
+        for id in latest {
+            clock.guard()?;
+            let Ok((turns, last, recorded)) =
+                verified_row(&store, &id, &project, &prior, &clock.limits)
+            else {
+                // An unreadable checkpoint, a different scope and a pending
+                // effect reveal no identifier or diagnostic from that row.
+                incomplete = true;
+                continue;
+            };
+            if rows.is_empty() {
+                text.push_str(&format!(
+                    "\n\n  {:32}  {:>5}  {}",
+                    "SESSION", "TURNS", "LAST RECORDED"
+                ));
+            }
+            text.push_str(&format!(
+                "\n  {id}  {turns:>5}  {}",
+                recorded.map_or("Empty", Status::title)
+            ));
+            rows.push(json!({
+                "session":id, "turns":turns, "latest":last, "recorded":recorded
+            }));
+            if rows.len() == usize::from(limit) {
+                break;
+            }
+        }
+    }
+    if rows.is_empty() {
+        text.push_str("\n  No sessions to show in this window.");
+    } else {
+        text.push_str("\n\n  Inspect with bh session ID or continue with bh chat --session ID.\n  Use the same --base and --state.");
+    }
+    if incomplete {
+        text.push_str("\n  Some checkpoints were outside this scope or unavailable.");
+    }
+    let (current, dir) = root(base)?;
+    let now = dir.dir_metadata().map_err(|_| fail())?;
+    if current != project || (now.dev(), now.ino()) != (prior.dev(), prior.ino()) {
+        return Err(Problem::blocked("Project changed while listing sessions."));
+    }
+    clock.limits.permit(Some(&current), &[Right::Read])?;
+    clock.guard()?;
+    ui.answer(
+        &text,
+        json!({
+            "schema":"bolt.sessions/1", "sessions":rows, "freshness":"historical",
+            "window":HISTORY_WINDOW, "incomplete":incomplete, "current":false,
+            "context_restored":false, "grants_restored":0, "effects_replayed":0
+        }),
+    )
+}
+
 fn open_or_create(
     location: Option<&Path>,
     base: &Path,
@@ -549,6 +656,28 @@ pub(super) fn holds(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_context_stays_bound_to_the_original_directory() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        let id = "1".repeat(32);
+        let mut limits = Limits::new(60, 1024);
+        let (path, first) = root(a.path()).unwrap();
+        let (_, other) = root(b.path()).unwrap();
+        let held = first.dir_metadata().unwrap();
+        let replacement = other.dir_metadata().unwrap();
+        let original = context(&id, &path, &limits, false).unwrap();
+        assert_eq!(original, context_for(&id, &path, &held, &limits).unwrap());
+        let swapped = context_for(&id, &path, &replacement, &limits).unwrap();
+        assert!(
+            Checkpoint::empty(&id, swapped)
+                .check_context(original)
+                .is_err()
+        );
+        limits.policy_id = Some("a".repeat(64));
+        assert_ne!(original, context_for(&id, &path, &held, &limits).unwrap());
+    }
 
     #[test]
     fn full_checkpoint_digest_and_tail_pages_cross_exact_buffer_boundaries() {

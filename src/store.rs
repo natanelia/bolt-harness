@@ -325,9 +325,7 @@ impl Store {
             _lease: lease,
         })
     }
-    /// A directory scan keeps only the newest N IDs. Replay one journal at
-    /// a time and never read projects or rerun tools just to show history.
-    pub fn recent(location: Option<&Path>, limit: usize, clock: &Clock) -> Result<Vec<Value>> {
+    fn existing(location: Option<&Path>, project: Option<&Path>) -> Result<Option<Self>> {
         let location = match location {
             Some(p) => p.to_owned(),
             None => default_root()?,
@@ -337,9 +335,17 @@ impl Store {
             .try_exists()
             .map_err(|e| Problem::io("Cannot inspect task history", e))?
         {
-            return Ok(vec![]);
+            return Ok(None);
         }
-        let store = Self::open(Some(&path), None, false)?;
+        Self::open(Some(&path), project, false).map(Some)
+    }
+
+    /// A directory scan keeps only the newest N IDs. Replay one journal at
+    /// a time and never read projects or rerun tools just to show history.
+    pub fn recent(location: Option<&Path>, limit: usize, clock: &Clock) -> Result<Vec<Value>> {
+        let Some(store) = Self::existing(location, None)? else {
+            return Ok(vec![]);
+        };
         let latest = recent::newest(&store.dir, limit, clock)?;
         let mut result = Vec::with_capacity(latest.len());
         for id in latest {

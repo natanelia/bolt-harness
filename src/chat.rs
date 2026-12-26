@@ -56,7 +56,7 @@ const GUIDE: &str =
   /extension PATH  add a read-only tool pack     /extensions clear
   /code-mode on|off  read-only programs          /addons       show · clear to remove
   /mcp [clear]       show or drop the launcher-selected MCP tool
-  /session      checkpoint and recent turns
+  /session      checkpoint and recent turns     /sessions     browse this project
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /accept [ID]  /revise [ID]  /reject [ID]       review and record one local decision
   /export DIR   review and export a verified patch and its inverse to a fresh directory
@@ -594,6 +594,10 @@ impl Session {
                 forget: false,
                 confirm: None,
             }),
+            "sessions" if arg.is_empty() => Command::Sessions {
+                base: setup.scope.base.clone(),
+                limit: 10,
+            },
             "tasks" => Command::Tasks { limit: 10 },
             "doctor" => Command::Doctor {
                 live: false,

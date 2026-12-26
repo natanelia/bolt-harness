@@ -4,6 +4,22 @@ Run `bh chat --session new` from a project root. Save the session ID in the gree
 
 After closing Bolt, run `bh chat --session SESSION_ID` from the same project. Choose the same private `--state` directory if you changed it. The last task is available for review. The editor starts without the old prompt. Choose files, checks and an account for the next task. Use `/resume TASK_ID` or `/fork TASK_ID` with the required selection if you intend to carry forward a private edit. Every new request uses fresh authorization, checks and task limits.
 
+## Find a session
+
+If you do not have the ID, run `bh sessions` from the project or type `/sessions` in chat.
+
+```sh
+bh sessions --base examples/checkout --limit 10
+bh session SESSION_ID --base examples/checkout
+bh chat --base examples/checkout --session SESSION_ID
+```
+
+Use the same `--state` option on each command if you chose a separate private store. The default limit is 10. Select between 1 and 50 rows. The first command lists IDs, turn counts and the latest **historical** status. It does not attach to a session, read project source, replay effects, activate add-ons or authorize another turn. A fresh review is required for a current result.
+
+Bolt ranks regular checkpoint files across this store by modification time and then ID, newest first. It considers the first **50**. It checks each candidate against the project directory identity, current policy, complete checkpoint digest and latest task journal. It skips unreadable records, unresolved tasks and sessions outside this scope without printing their IDs. A new empty session has no latest task. An older session outside the window can still be opened by its full ID.
+
+Use `bh sessions --json` for `bolt.sessions/1`. Each row contains `session`, `turns`, `latest` and `recorded`. The last two are null on an empty checkpoint. The field `incomplete` means a candidate was withheld before the requested page filled or the window ended. A false value cannot establish that all sessions are visible. The status describes an observation of history while it was read. This command does not lock the whole store for a point-in-time inventory.
+
 ## Export a reviewed patch in chat
 
 Select the verified task, then choose a **new** directory under an existing private parent outside the project. Use an absolute path. Spaces are allowed. For example, if the current project is under `/home/ada/work`, enter these commands separately.
@@ -85,6 +101,8 @@ Both modes are read-only. Neither re-executes code, refreshes an old result or r
 Preview `bh session SESSION_ID --forget`. Confirm with the same command and `--confirm DIGEST` while no task is using the store. This removes the checkpoint only, under the exclusive Unix store lease. Task receipts still contain their own session ID and turn. Task journals, accounting and external copies have separate lifetimes. In the editor, `/forget` just clears the local draft and last-task shortcut. It leaves the checkpoint intact.
 
 ## Local validation
+
+Use `python3 -ISB scripts/check_sessions.py ./bh` for isolated synthetic projects. On Linux, `python3 -EsB scripts/check_sessions_tty.py ./bh` also checks the interactive editor, plain mode, lock contention and project or policy changes.
 
 Run `python3 scripts/check_chat_repair.py ./bh --session` on a Unix host with local sockets to exercise a complete private repair and restart without a model profile. On Linux, `python3 scripts/check_session_barriers.py ./bh --out /tmp/barriers.json` uses `strace` on synthetic sessions. Run `python3 scripts/bench_session.py ./bh --turns 5000 --samples 100 --out /tmp/session.json` for the longer recovery experiment. The default smoke test creates 128 real turns. Use a fresh output file for every run.
 

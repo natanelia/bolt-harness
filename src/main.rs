@@ -375,6 +375,15 @@ enum Command {
         #[arg(long)]
         expected_revision: Option<String>,
     },
+    /// List this project's sessions among the 50 most recently modified checkpoints.
+    Sessions {
+        /// The same project root that was selected when the session was created.
+        #[arg(long, default_value = ".")]
+        base: PathBuf,
+        /// Maximum number of matching historical entries to return.
+        #[arg(long,default_value_t=10,value_parser=clap::value_parser!(u8).range(1..=50))]
+        limit: u8,
+    },
     /// List recent private tasks. Historical outcomes are rechecked by review.
     #[command(visible_alias = "list")]
     Tasks {
@@ -571,18 +580,15 @@ fn dispatch(
             clock,
             ui,
         ),
+        Command::Sessions { base, limit } => store::session::list(state, &base, limit, clock, ui),
         Command::Tasks { limit } => {
             let tasks = store::Store::recent(state, limit.into(), clock)?;
             let mut text = if tasks.is_empty() {
                 String::from("No private tasks yet.")
             } else {
                 format!(
-                    "{}\n  {:32}  {:6}  {:12}  {}",
-                    ui.style("Recent tasks · historical results", "1;35"),
-                    "TASK",
-                    "MODE",
-                    "RECORDED",
-                    "FIRST FILE"
+                    "Recent tasks · historical results\n  {:32}  {:6}  {:12}  {}",
+                    "TASK", "MODE", "RECORDED", "FIRST FILE"
                 )
             };
             for item in &tasks {

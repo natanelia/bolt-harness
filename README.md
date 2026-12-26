@@ -88,7 +88,7 @@ After reviewing a verified patch, [`/export DIR`](docs/SESSIONS.md#export-a-revi
 
 ### Reopen a session
 
-Use `bh chat --session new` to keep a [private list of task references](docs/SESSIONS.md). Reopen it from the same project with `bh chat --session ID`. Use `/session` for recent turns and `/review` for the last task. Files, checks, prior prompts and model context are never selected from the checkpoint. A damaged or unresolved last task blocks the next turn. The latest task stays on recovery hold until another turn or explicit checkpoint removal.
+Use `bh chat --session new` to keep a [private list of task references](docs/SESSIONS.md). Find its ID with `bh sessions` or `/sessions`, then reopen it from the same project with `bh chat --session ID`. Use `/session` for recent turns and `/review` for the last task. Files, checks, prior prompts and model context are never selected from the checkpoint. A damaged or unresolved last task blocks the next turn. The latest task stays on recovery hold until another turn or explicit checkpoint removal.
 
 To carry a location from an investigation into the next repair, use [`/follow`](docs/SESSIONS.md#follow-a-cited-location) after an answered `/ask`. Bolt reopens the cited lines with your current file selection. The earlier prompt, answer and permissions stay behind.
 

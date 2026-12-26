@@ -1,5 +1,5 @@
 //! Rank finite history pages. Only no-follow metadata is considered here.
-//! Every selected journal is subsequently opened and replayed by Store.
+//! Store must still check each selected journal or checkpoint before use.
 #[cfg(target_os = "linux")]
 mod linux;
 use super::*;
@@ -12,9 +12,38 @@ use std::{collections::BTreeSet, io, sync::Mutex, thread};
 type Page = BTreeSet<(SystemTime, String)>;
 const SERIAL: usize = 512;
 const BATCH: usize = 64;
+const ID: usize = 32;
+
+#[derive(Clone, Copy)]
+struct Layout {
+    prefix: &'static [u8],
+    suffix: &'static [u8],
+}
+
+const TASKS: Layout = Layout {
+    prefix: b"",
+    suffix: b".bolt",
+};
+const SESSIONS: Layout = Layout {
+    prefix: b"session-",
+    suffix: b".bin",
+};
+
+impl Layout {
+    fn id(self, name: &[u8]) -> Option<&[u8; ID]> {
+        let id: &[u8; ID] = name
+            .strip_prefix(self.prefix)?
+            .strip_suffix(self.suffix)?
+            .try_into()
+            .ok()?;
+        id.iter()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            .then_some(id)
+    }
+}
 
 fn failed(e: io::Error) -> Problem {
-    Problem::io("Cannot read task history", e)
+    Problem::io("Cannot read private history", e)
 }
 
 fn offer(page: &mut Page, limit: usize, modified: SystemTime, id: String) {
@@ -30,25 +59,26 @@ fn offer(page: &mut Page, limit: usize, modified: SystemTime, id: String) {
     }
 }
 
-fn rank(page: &mut Page, limit: usize, entry: DirEntry) -> Result<()> {
-    let Ok(mut name) = entry.file_name().into_string() else {
+fn rank(page: &mut Page, limit: usize, entry: DirEntry, layout: Layout) -> Result<()> {
+    let name = entry.file_name();
+    let Some(id) = layout.id(name.as_encoded_bytes()) else {
         return Ok(());
     };
-    if !name
-        .strip_suffix(".bolt")
-        .is_some_and(|id| valid_hex(id, 32))
-    {
-        return Ok(());
-    }
     let meta = entry.metadata().map_err(failed)?;
     if meta.is_file() && !meta.is_symlink() {
-        name.truncate(32);
-        offer(page, limit, meta.modified().map_err(failed)?, name);
+        let id = String::from_utf8(id.to_vec()).expect("validated lower-case hex");
+        offer(page, limit, meta.modified().map_err(failed)?, id);
     }
     Ok(())
 }
 
-fn collect(entries: &Mutex<ReadDir>, limit: usize, clock: &Clock, mut page: Page) -> Result<Page> {
+fn collect(
+    entries: &Mutex<ReadDir>,
+    limit: usize,
+    clock: &Clock,
+    mut page: Page,
+    layout: Layout,
+) -> Result<Page> {
     // The enumeration cursor is the only shared mutable state. Release
     // the lock before issuing metadata calls or examining any file.
     let mut batch = Vec::with_capacity(BATCH);
@@ -66,23 +96,43 @@ fn collect(entries: &Mutex<ReadDir>, limit: usize, clock: &Clock, mut page: Page
             return Ok(page);
         }
         for entry in batch.drain(..) {
-            rank(&mut page, limit, entry)?;
+            rank(&mut page, limit, entry, layout)?;
         }
     }
 }
 
 pub(super) fn newest(dir: &Dir, limit: usize, clock: &Clock) -> Result<Vec<String>> {
+    select(dir, limit, clock, TASKS)
+}
+
+pub(super) fn newest_sessions(dir: &Dir, limit: usize, clock: &Clock) -> Result<Vec<String>> {
+    select(dir, limit, clock, SESSIONS)
+}
+
+fn select(dir: &Dir, limit: usize, clock: &Clock, layout: Layout) -> Result<Vec<String>> {
     if !(1..=50).contains(&limit) {
         return Err(Problem::blocked("Select between 1 and 50 history rows."));
     }
     #[cfg(target_os = "linux")]
-    if let Some(ids) = linux::newest(dir, limit, clock)? {
-        return Ok(ids);
+    let fast = linux::newest(dir, limit, clock, layout)?;
+    #[cfg(not(target_os = "linux"))]
+    let fast = None;
+    let ids = match fast {
+        Some(ids) => ids,
+        None => portable(dir, limit, clock, layout)?,
+    };
+    clock.guard()?;
+    // A concurrently changing directory can yield the same name twice.
+    // Check only the bounded page, without retaining every encountered ID.
+    if ids.iter().enumerate().any(|(i, id)| ids[..i].contains(id)) {
+        return Err(Problem::stale(
+            "History changed during listing. Retry the page.",
+        ));
     }
-    portable(dir, limit, clock)
+    Ok(ids)
 }
 
-fn portable(dir: &Dir, limit: usize, clock: &Clock) -> Result<Vec<String>> {
+fn portable(dir: &Dir, limit: usize, clock: &Clock, layout: Layout) -> Result<Vec<String>> {
     let mut entries = dir.entries().map_err(failed)?;
     let mut page = Page::new();
     let ordered = |p: Page| p.into_iter().rev().map(|(_, name)| name).collect();
@@ -93,7 +143,7 @@ fn portable(dir: &Dir, limit: usize, clock: &Clock) -> Result<Vec<String>> {
         let Some(entry) = entries.next() else {
             return Ok(ordered(page));
         };
-        rank(&mut page, limit, entry.map_err(failed)?)?;
+        rank(&mut page, limit, entry.map_err(failed)?, layout)?;
     }
     // Only large directories may start short-lived helpers. Each holds
     // at most one batch plus its own top N. A failed spawn costs no rows.
@@ -104,12 +154,14 @@ fn portable(dir: &Dir, limit: usize, clock: &Clock) -> Result<Vec<String>> {
         for _ in 0..helpers {
             if let Ok(worker) = thread::Builder::new()
                 .stack_size(256 * 1024)
-                .spawn_scoped(scope, || collect(&entries, limit, clock, Page::new()))
+                .spawn_scoped(scope, || {
+                    collect(&entries, limit, clock, Page::new(), layout)
+                })
             {
                 joins.push(worker);
             }
         }
-        let mut combined = collect(&entries, limit, clock, page)?;
+        let mut combined = collect(&entries, limit, clock, page, layout)?;
         for join in joins {
             let partial = join
                 .join()
@@ -122,13 +174,16 @@ fn portable(dir: &Dir, limit: usize, clock: &Clock) -> Result<Vec<String>> {
     })
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::runtime::Limits;
+    #[cfg(target_os = "linux")]
+    use std::os::unix::ffi::OsStrExt;
+    #[cfg(unix)]
+    use std::os::unix::fs::symlink;
     use std::{
         fs,
-        os::unix::{ffi::OsStrExt, fs::symlink},
         sync::{
             Arc,
             atomic::{AtomicBool, Ordering},
@@ -136,6 +191,7 @@ mod tests {
         time::{Duration, UNIX_EPOCH},
     };
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn linux_and_portable_history_use_the_same_order_and_ignore_non_journals() {
         let root = tempfile::tempdir().unwrap();
@@ -173,8 +229,8 @@ mod tests {
                     .take(limit)
                     .map(|(_, id)| id.clone())
                     .collect::<Vec<_>>();
-                assert_eq!(portable(&dir, limit, &clock).unwrap(), wanted);
-                let linux = linux::newest(&dir, limit, &clock).unwrap();
+                assert_eq!(portable(&dir, limit, &clock, TASKS).unwrap(), wanted);
+                let linux = linux::newest(&dir, limit, &clock, TASKS).unwrap();
                 if let Some(actual) = linux {
                     assert_eq!(actual, wanted);
                 }
@@ -208,6 +264,71 @@ mod tests {
         stop.store(true, Ordering::SeqCst);
         assert_eq!(
             newest(&dir, 10, &clock).unwrap_err().status,
+            crate::problem::Status::Cancelled
+        );
+    }
+
+    #[test]
+    fn session_page_is_distinct_bounded_and_ordered_by_timestamp_then_id() {
+        let root = tempfile::tempdir().unwrap();
+        let d = root.path();
+        let dir = Dir::open_ambient_dir(d, cap_std::ambient_authority()).unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let clock = Clock::new(Limits::new(60, 1024), stop.clone());
+        let task = "f".repeat(ID);
+        let checkpoint = |id: &str| d.join(format!("session-{id}.bin"));
+        let journal = d.join(format!("{task}.bolt"));
+        fs::write(&journal, "task").unwrap();
+        fs::create_dir(checkpoint(&"e".repeat(ID))).unwrap();
+        for file in [
+            format!("session-{task}.bolt"),
+            format!("{task}.bin"),
+            format!("session-{task}.bin.tmp"),
+            format!("session-0{task}.bin"),
+            format!("session-{}.bin", &task[1..]),
+            format!("session-{}.bin", "B".repeat(ID)),
+            format!("session-{}.bin", "z".repeat(ID)),
+        ] {
+            fs::write(d.join(file), "skip").unwrap();
+        }
+        #[cfg(unix)]
+        symlink(&journal, checkpoint(&"d".repeat(ID))).unwrap();
+        let name = [b"session-".as_slice(), &[255; ID], b".bin"].concat();
+        assert!(SESSIONS.id(&name).is_none());
+        #[cfg(target_os = "linux")]
+        fs::write(d.join(std::ffi::OsStr::from_bytes(&name)), "skip").unwrap();
+        assert!(newest_sessions(&dir, 50, &clock).unwrap().is_empty());
+        for limit in [0, 51] {
+            assert!(newest_sessions(&dir, limit, &clock).is_err());
+        }
+        let mut expected = Vec::new();
+        for i in 0..(SERIAL + BATCH + 1) {
+            let id = format!("{i:032x}");
+            let file = fs::File::create(checkpoint(&id)).unwrap();
+            file.set_modified(UNIX_EPOCH + Duration::from_secs(1_700_000_000 + (i % 3) as u64))
+                .unwrap();
+            expected.push((file.metadata().unwrap().modified().unwrap(), id));
+        }
+        expected.sort_unstable_by(|a, b| b.cmp(a));
+        for limit in [1, 10, 50] {
+            let wanted: Vec<_> = expected
+                .iter()
+                .take(limit)
+                .map(|(_, id)| id.clone())
+                .collect();
+            assert_eq!(portable(&dir, limit, &clock, SESSIONS).unwrap(), wanted);
+            #[cfg(target_os = "linux")]
+            if let Some(ids) = linux::newest(&dir, limit, &clock, SESSIONS).unwrap() {
+                assert_eq!(ids, wanted);
+            }
+            assert_eq!(newest_sessions(&dir, limit, &clock).unwrap(), wanted);
+        }
+        assert_eq!(newest(&dir, 50, &clock).unwrap(), vec![task]);
+        fs::remove_file(checkpoint(&expected[0].1)).unwrap();
+        assert_eq!(newest_sessions(&dir, 1, &clock).unwrap()[0], expected[1].1);
+        stop.store(true, Ordering::SeqCst);
+        assert_eq!(
+            newest_sessions(&dir, 10, &clock).unwrap_err().status,
             crate::problem::Status::Cancelled
         );
     }

@@ -1,14 +1,14 @@
-//! Read fixed-size task names into bounded batches. This only selects IDs.
-//! The existing journal reader still authorizes and replays each visible row.
-use super::{BATCH, Clock, Dir, Mutex, Problem, Result, SERIAL, failed, thread};
+//! Read fixed-size history IDs into bounded batches.
+use super::{
+    BATCH, Clock, Dir, ID, Layout, Mutex, Problem, Result, SERIAL, SESSIONS, TASKS, failed, thread,
+};
 use rustix::{
     fs::{AtFlags, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx},
     io::Errno,
 };
 use std::{cmp::Reverse, collections::BinaryHeap, ffi::CStr, mem::MaybeUninit, os::fd::OwnedFd};
 
-const ID: usize = 32;
-type Name = [u8; ID + 6]; // lower-case hex, ".bolt" and NUL
+type Name = [u8; ID];
 type Item = ((i64, u32), Name);
 type Page = BinaryHeap<Reverse<Item>>;
 type Entries<'a> = RawDir<'a, &'a OwnedFd>;
@@ -23,33 +23,37 @@ fn offer(page: &mut Page, limit: usize, item: Item) {
     }
 }
 
-fn take(source: &mut Entries<'_>, names: &mut Vec<Name>) -> Result<bool> {
+fn take(source: &mut Entries<'_>, names: &mut Vec<Name>, layout: Layout) -> Result<bool> {
     names.clear();
     for _ in 0..BATCH {
         let Some(entry) = source.next() else {
             return Ok(false);
         };
         let e = entry.map_err(|e| failed(e.into()))?;
-        let name = e.file_name().to_bytes_with_nul();
-        if let Ok(name) = <&Name>::try_from(name)
-            && name[ID..] == *b".bolt\0"
-            && name[..ID]
-                .iter()
-                .all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f'))
-        {
-            names.push(*name);
+        if let Some(id) = layout.id(e.file_name().to_bytes()) {
+            names.push(*id);
         }
     }
     Ok(true)
 }
 
-fn rank(dir: &Dir, names: &[Name], limit: usize, page: &mut Page) -> Result<bool> {
+fn rank(dir: &Dir, names: &[Name], limit: usize, page: &mut Page, layout: Layout) -> Result<bool> {
     let mask = StatxFlags::TYPE | StatxFlags::MTIME;
+    // Only the validated IDs vary in a batch. Reuse one filename for statx.
+    const MAX: usize = SESSIONS.prefix.len() + ID + SESSIONS.suffix.len();
+    const _: () = assert!(TASKS.prefix.len() + ID + TASKS.suffix.len() <= MAX);
+    let mut bytes = [0; MAX + 1];
+    let from = layout.prefix.len();
+    let to = from + ID;
+    let end = to + layout.suffix.len();
+    bytes[..from].copy_from_slice(layout.prefix);
+    bytes[to..end].copy_from_slice(layout.suffix);
     for name in names {
         // Only a validated single filename can reach this descriptor-relative
         // query. Never trust dirent.d_type, follow a link, or request stale data.
-        let path =
-            CStr::from_bytes_with_nul(name).map_err(|_| Problem::recovery("Invalid task name."))?;
+        bytes[from..to].copy_from_slice(name);
+        let path = CStr::from_bytes_with_nul(&bytes[..=end])
+            .map_err(|_| Problem::recovery("Invalid history name."))?;
         let meta = match statx(
             dir,
             path,
@@ -84,6 +88,7 @@ fn collect(
     limit: usize,
     clock: &Clock,
     mut page: Page,
+    layout: Layout,
 ) -> Result<Option<Page>> {
     let mut names = Vec::with_capacity(BATCH);
     loop {
@@ -92,9 +97,9 @@ fn collect(
             let mut input = entries
                 .lock()
                 .map_err(|_| Problem::recovery("History listing interrupted."))?;
-            take(&mut input, &mut names)?
+            take(&mut input, &mut names, layout)?
         };
-        if !rank(dir, &names, limit, &mut page)? {
+        if !rank(dir, &names, limit, &mut page, layout)? {
             return Ok(None);
         }
         if !more {
@@ -106,13 +111,16 @@ fn collect(
 fn ordered(page: Page) -> Vec<String> {
     page.into_sorted_vec()
         .into_iter()
-        .map(|Reverse((_, name))| {
-            String::from_utf8(name[..ID].to_vec()).expect("validated lower-case hex")
-        })
+        .map(|Reverse((_, id))| String::from_utf8(id.to_vec()).expect("validated lower-case hex"))
         .collect()
 }
 
-pub(super) fn newest(dir: &Dir, limit: usize, clock: &Clock) -> Result<Option<Vec<String>>> {
+pub(super) fn newest(
+    dir: &Dir,
+    limit: usize,
+    clock: &Clock,
+    layout: Layout,
+) -> Result<Option<Vec<String>>> {
     // Open an independent cursor under the already validated private root.
     // A fallback must never inherit a half-consumed directory stream.
     let flags = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
@@ -123,8 +131,8 @@ pub(super) fn newest(dir: &Dir, limit: usize, clock: &Clock) -> Result<Option<Ve
     let mut names = Vec::with_capacity(BATCH);
     for _ in 0..SERIAL.div_ceil(BATCH) {
         clock.guard()?;
-        let more = take(&mut input, &mut names)?;
-        if !rank(dir, &names, limit, &mut page)? {
+        let more = take(&mut input, &mut names, layout)?;
+        if !rank(dir, &names, limit, &mut page, layout)? {
             return Ok(None);
         }
         if !more {
@@ -136,16 +144,24 @@ pub(super) fn newest(dir: &Dir, limit: usize, clock: &Clock) -> Result<Option<Ve
     thread::scope(|scope| {
         let mut joins = Vec::with_capacity(helpers);
         for _ in 0..helpers {
-            if let Ok(worker) = thread::Builder::new()
-                .stack_size(256 * 1024)
-                .spawn_scoped(scope, || {
-                    collect(&entries, dir, limit, clock, Page::with_capacity(limit))
-                })
+            if let Ok(worker) =
+                thread::Builder::new()
+                    .stack_size(256 * 1024)
+                    .spawn_scoped(scope, || {
+                        collect(
+                            &entries,
+                            dir,
+                            limit,
+                            clock,
+                            Page::with_capacity(limit),
+                            layout,
+                        )
+                    })
             {
                 joins.push(worker);
             }
         }
-        let Some(mut page) = collect(&entries, dir, limit, clock, page)? else {
+        let Some(mut page) = collect(&entries, dir, limit, clock, page, layout)? else {
             return Ok(None);
         };
         for handle in joins {
