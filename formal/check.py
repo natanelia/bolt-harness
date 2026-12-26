@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
-COVERAGE = {"GateWait": (103, 63, 7), "FrameBudget": (304, 212, 5), "PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
+COVERAGE = {"EnginePin": (189, 103, 7), "GateWait": (103, 63, 7), "FrameBudget": (304, 212, 5), "PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
             "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
             "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
@@ -42,6 +42,23 @@ COVERAGE = {"GateWait": (103, 63, 7), "FrameBudget": (304, 212, 5), "PatchCursor
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "EnginePin": {
+        "without_sync": ('IF synced THEN "check"', 'IF TRUE THEN "check"', "Durable"),
+        "ignore_initial": (r'ok == p.pin /\ observed = "same"', "ok == p.pin", "SameBefore"),
+        "accept_lost": ('IF reply = "exact" THEN "start"', 'IF TRUE THEN "start"', "Known"),
+        "lose_hold": ('!.create = reply', '!.create = reply, !.pending = reply = "exact"', "Held"),
+        "stale_probe": ('allowed == now = "same"', 'allowed == p.pre = "same"', "Fresh"),
+        "legacy_removal": (r'bound == p.pin /\ owner = "same"', 'bound == owner = "same"', "Physical"),
+        "foreign_removal": (r'target == bound /\ match = "id"', r'target == p.pin /\ match = "id"', "Owner"),
+        "wrong_id": (r'target == bound /\ match = "id"', r'target == bound /\ match # "absent"', "Target"),
+        "missing_receipt": (r'gone == bound /\ match = "absent" /\ p.mode = "new"', r'gone == bound /\ match = "absent"', "NoInference"),
+        "wrong_daemon": ('confirmed == result = "absent"', r'confirmed == result \in {"absent","foreign"}', "Evidence"),
+        "empty_label": ('confirmed == result = "absent"', r'confirmed == result \in {"absent","idPresent"}', "Evidence"),
+        "empty_id": ('confirmed == result = "absent"', r'confirmed == result \in {"absent","labelPresent"}', "Evidence"),
+        "skip_dispatch": (r'!.eligible = confirmed /\ p.sent', '!.eligible = confirmed', "Eligible"),
+        "no_teardown": (r'!.eligible = confirmed /\ p.sent', '!.eligible = p.sent', "Eligible"),
+        "block_everything": (r'!.eligible = confirmed /\ p.sent', '!.eligible = FALSE', "CleanPath"),
+    },
     "GateWait": {
         "forever": ("g.sleeps < 2", "g.sleeps < 3", "Bound"),
         "immediate_refusal": ("g.sleeps < 2", "g.sleeps < 0", "Waits"),
@@ -604,6 +621,17 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "EnginePin": {
+        "VerifiedTeardown": r'p.eligible /\ p.removed',
+        "AutoRemoved": r'p.eligible /\ ~p.removed',
+        "Lost": r'p.pc = "done" /\ p.create = "lost" /\ p.pending',
+        "FailedSetup": r'p.pc = "done" /\ p.pre = "unavailable" /\ ~p.pending',
+        "Withheld": r'p.dispatch = "other" /\ p.closed /\ ~p.eligible',
+        "Unresolved": r'p.sent /\ p.proof = "foreign" /\ p.pending',
+        "Recovered": r'p.mode = "recovered" /\ p.closed /\ ~p.eligible',
+        "Legacy": r'p.mode = "legacy" /\ p.pc = "done" /\ p.owner = "same" /\ p.match = "id" /\ ~p.removed',
+        "Logical": r'p.mode = "logical" /\ p.pc = "done" /\ p.pending /\ ~p.removed',
+    },
     "GateWait": {
         "First": r'g.outcome = "reserve" /\ g.sleeps = 0',
         "Last": r'g.outcome = "reserve" /\ g.sleeps = 2',

@@ -1,0 +1,226 @@
+{
+  "tla-ts": {
+    "models": {
+      "EnginePin": {
+        "config": "e78d0ee5129ab9824920f4b2db9732ca957edb67f6b6897edf28f09c8e0198a6",
+        "counterexamples": {
+          "accept_lost": {
+            "steps": 4,
+            "violated": "Known"
+          },
+          "block_everything": {
+            "steps": 7,
+            "violated": "CleanPath"
+          },
+          "empty_id": {
+            "steps": 3,
+            "violated": "Evidence"
+          },
+          "empty_label": {
+            "steps": 3,
+            "violated": "Evidence"
+          },
+          "foreign_removal": {
+            "steps": 2,
+            "violated": "Owner"
+          },
+          "ignore_initial": {
+            "steps": 3,
+            "violated": "SameBefore"
+          },
+          "legacy_removal": {
+            "steps": 2,
+            "violated": "Physical"
+          },
+          "lose_hold": {
+            "steps": 4,
+            "violated": "Held"
+          },
+          "missing_receipt": {
+            "steps": 2,
+            "violated": "NoInference"
+          },
+          "no_teardown": {
+            "steps": 7,
+            "violated": "Eligible"
+          },
+          "skip_dispatch": {
+            "steps": 3,
+            "violated": "Eligible"
+          },
+          "stale_probe": {
+            "steps": 5,
+            "violated": "Fresh"
+          },
+          "without_sync": {
+            "steps": 2,
+            "violated": "Durable"
+          },
+          "wrong_daemon": {
+            "steps": 3,
+            "violated": "Evidence"
+          },
+          "wrong_id": {
+            "steps": 2,
+            "violated": "Target"
+          }
+        },
+        "depth": 7,
+        "generated": 189,
+        "model": "8f29196db9e32b9eb95b523b6a74eee3c3b394fca427d3f2f530b40be5502657",
+        "states": 103,
+        "witnesses": {
+          "AutoRemoved": {
+            "steps": 7,
+            "violated": "UnreachableAutoRemoved"
+          },
+          "FailedSetup": {
+            "steps": 3,
+            "violated": "UnreachableFailedSetup"
+          },
+          "Legacy": {
+            "steps": 2,
+            "violated": "UnreachableLegacy"
+          },
+          "Logical": {
+            "steps": 2,
+            "violated": "UnreachableLogical"
+          },
+          "Lost": {
+            "steps": 4,
+            "violated": "UnreachableLost"
+          },
+          "Recovered": {
+            "steps": 3,
+            "violated": "UnreachableRecovered"
+          },
+          "Unresolved": {
+            "steps": 7,
+            "violated": "UnreachableUnresolved"
+          },
+          "VerifiedTeardown": {
+            "steps": 7,
+            "violated": "UnreachableVerifiedTeardown"
+          },
+          "Withheld": {
+            "steps": 7,
+            "violated": "UnreachableWithheld"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "EnginePin": {
+        "config": "e78d0ee5129ab9824920f4b2db9732ca957edb67f6b6897edf28f09c8e0198a6",
+        "counterexamples": {
+          "accept_lost": {
+            "steps": 4,
+            "violated": "Known"
+          },
+          "block_everything": {
+            "steps": 7,
+            "violated": "CleanPath"
+          },
+          "empty_id": {
+            "steps": 3,
+            "violated": "Evidence"
+          },
+          "empty_label": {
+            "steps": 3,
+            "violated": "Evidence"
+          },
+          "foreign_removal": {
+            "steps": 2,
+            "violated": "Owner"
+          },
+          "ignore_initial": {
+            "steps": 3,
+            "violated": "SameBefore"
+          },
+          "legacy_removal": {
+            "steps": 2,
+            "violated": "Physical"
+          },
+          "lose_hold": {
+            "steps": 4,
+            "violated": "Held"
+          },
+          "missing_receipt": {
+            "steps": 2,
+            "violated": "NoInference"
+          },
+          "no_teardown": {
+            "steps": 7,
+            "violated": "Eligible"
+          },
+          "skip_dispatch": {
+            "steps": 3,
+            "violated": "Eligible"
+          },
+          "stale_probe": {
+            "steps": 5,
+            "violated": "Fresh"
+          },
+          "without_sync": {
+            "steps": 2,
+            "violated": "Durable"
+          },
+          "wrong_daemon": {
+            "steps": 3,
+            "violated": "Evidence"
+          },
+          "wrong_id": {
+            "steps": 2,
+            "violated": "Target"
+          }
+        },
+        "depth": 7,
+        "generated": 189,
+        "model": "8f29196db9e32b9eb95b523b6a74eee3c3b394fca427d3f2f530b40be5502657",
+        "states": 103,
+        "witnesses": {
+          "AutoRemoved": {
+            "steps": 7,
+            "violated": "UnreachableAutoRemoved"
+          },
+          "FailedSetup": {
+            "steps": 3,
+            "violated": "UnreachableFailedSetup"
+          },
+          "Legacy": {
+            "steps": 2,
+            "violated": "UnreachableLegacy"
+          },
+          "Logical": {
+            "steps": 2,
+            "violated": "UnreachableLogical"
+          },
+          "Lost": {
+            "steps": 4,
+            "violated": "UnreachableLost"
+          },
+          "Recovered": {
+            "steps": 3,
+            "violated": "UnreachableRecovered"
+          },
+          "Unresolved": {
+            "steps": 7,
+            "violated": "UnreachableUnresolved"
+          },
+          "VerifiedTeardown": {
+            "steps": 7,
+            "violated": "UnreachableVerifiedTeardown"
+          },
+          "Withheld": {
+            "steps": 7,
+            "violated": "UnreachableWithheld"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
