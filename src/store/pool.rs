@@ -3,11 +3,14 @@
 //! descendant teardown, guest isolation, or actual resource usage.
 use super::*;
 use crate::{
-    runtime::{Admission, CLI_MIB, CONTROLLER_MIB, MARGIN_MIB, RESERVED_MIB, headroom_mib},
+    runtime::{
+        Admission, CLI_MIB, CONTROLLER_MIB, Deadline, MARGIN_MIB, RESERVED_MIB, headroom_mib,
+    },
     source::{checked_leaf, regular_leaf},
 };
 use cap_fs_ext::MetadataExt;
 use std::fs::{File as Lock, TryLockError};
+use std::time::Duration;
 
 const FOLDER: &str = "memory-pool-v1";
 const GATE: &str = "gate";
@@ -115,24 +118,49 @@ fn open(dir: &Dir) -> Result<Dir> {
     Ok(folder)
 }
 
-fn lock_gate(pool: &Dir) -> Result<Lock> {
+fn lock_gate(pool: &Dir, clock: &Clock, mut pause: impl FnMut(Duration)) -> Result<Lock> {
     if let Err(e) = pool.symlink_metadata(GATE)
         && e.kind() == std::io::ErrorKind::NotFound
     {
         // Another caller may win creation. Reopen and validate in either case.
         drop(create_file(pool, GATE, true));
     }
-    let gate = checked_leaf(pool, GATE, 0)
-        .map_err(|_| unavailable())?
-        .0
-        .into_std();
-    gate.try_lock().map_err(|e| match e {
-        TryLockError::WouldBlock => {
-            Problem::exhausted("Another task is reserving shared memory. No dispatch.")
+    let (file, original) = checked_leaf(pool, GATE, 0).map_err(|_| unavailable())?;
+    let gate = file.into_std();
+    // A busy gate says nothing about available capacity. Wait only for the
+    // short accounting transaction, never for another task to finish.
+    let deadline = Deadline::after(Duration::from_millis(32));
+    let mut delay = Duration::from_micros(100);
+    for attempt in 0..=16 {
+        clock.guard()?;
+        if attempt != 0 && deadline.expired() {
+            break;
         }
-        TryLockError::Error(_) => unavailable(),
-    })?;
-    Ok(gate)
+        match gate.try_lock() {
+            Ok(()) => {
+                // A path replacement while waiting must not split the pool
+                // between two lock files. Verify the live binding and lock.
+                let (probe, current) = checked_leaf(pool, GATE, 0).map_err(|_| unavailable())?;
+                if current.dev() != original.dev()
+                    || current.ino() != original.ino()
+                    || !matches!(probe.into_std().try_lock(), Err(TryLockError::WouldBlock))
+                {
+                    return Err(unavailable());
+                }
+                clock.guard()?;
+                return Ok(gate);
+            }
+            Err(TryLockError::Error(_)) => return Err(unavailable()),
+            Err(TryLockError::WouldBlock) if attempt < 16 => {
+                pause(delay);
+                delay = (delay * 2).min(Duration::from_millis(2));
+            }
+            Err(TryLockError::WouldBlock) => break,
+        }
+    }
+    Err(Problem::exhausted(
+        "Another task is reserving shared memory. No dispatch.",
+    ))
 }
 
 fn inspect(pool: &Dir, clock: &Clock, a: &mut Admission) -> Result<()> {
@@ -179,7 +207,7 @@ impl Store {
         clock.guard()?;
         let limit = r.limits.pool_mib.ok_or_else(unavailable)?;
         let pool = open(&self.dir)?;
-        let _gate = lock_gate(&pool)?;
+        let _gate = lock_gate(&pool, clock, std::thread::sleep)?;
         let mut a = Admission {
             effective_limit_mib: limit,
             participants_before: 0,
@@ -222,6 +250,54 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_busy_gate_can_clear_but_cancellation_and_persistent_contention_stop_admission() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+        let root = tempfile::tempdir().unwrap();
+        let pool = Dir::open_ambient_dir(root.path(), cap_std::ambient_authority()).unwrap();
+        let stopped = Arc::new(AtomicBool::new(false));
+        let clock = Clock::new(crate::runtime::Limits::new(20, 512), stopped.clone());
+        let now = || lock_gate(&pool, &clock, |_| panic!("uncontended gate slept"));
+        let mut first = Some(now().unwrap());
+        let mut waits = Vec::new();
+        let second = lock_gate(&pool, &clock, |delay| {
+            waits.push(delay);
+            drop(first.take());
+        })
+        .unwrap();
+        assert_eq!(waits, [Duration::from_micros(100)]);
+        waits.clear();
+        let full = lock_gate(&pool, &clock, |delay| waits.push(delay)).unwrap_err();
+        assert_eq!(full.status, Status::Exhausted);
+        assert!(!waits.is_empty() && waits.len() <= 16);
+        assert!(waits.iter().all(|d| *d <= Duration::from_millis(2)));
+        let cancelled =
+            lock_gate(&pool, &clock, |_| stopped.store(true, Ordering::SeqCst)).unwrap_err();
+        assert_eq!(cancelled.status, Status::Cancelled);
+        drop(second);
+        assert_eq!(now().unwrap_err().status, Status::Cancelled);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn do_not_acquire_an_unlinked_gate_after_waiting() {
+        let root = tempfile::tempdir().unwrap();
+        let pool = Dir::open_ambient_dir(root.path(), cap_std::ambient_authority()).unwrap();
+        let clock = Clock::new(crate::runtime::Limits::new(20, 512), Default::default());
+        let mut guard = Some(lock_gate(&pool, &clock, |_| panic!("already held")).unwrap());
+        let renamed = lock_gate(&pool, &clock, |_| {
+            pool.remove_file(GATE).unwrap();
+            drop(create_file(&pool, GATE, true).unwrap());
+            drop(guard.take());
+        })
+        .unwrap_err();
+        assert_eq!(renamed.status, Status::Blocked);
+        assert!(lock_gate(&pool, &clock, |_| panic!("stale lock")).is_ok());
+    }
 
     #[test]
     fn share_the_margin_and_budget_a_resident_peer_even_during_checks() {
