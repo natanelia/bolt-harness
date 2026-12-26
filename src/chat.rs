@@ -47,7 +47,7 @@ const GUIDE: &str =
   /fail-fast on|off|retry  stop at a failing file · retry runs it first after an edit
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /files        list names in one tree           /more         next page
-  /find TEXT    local search, Ctrl+J adds a term    /view PATH    local excerpt
+  /find TEXT    local literal search            /view PATH    local excerpt
   /find-all [\"tax\",\"rate\"]    group up to four independent searches
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
@@ -287,6 +287,9 @@ impl Session {
         let command = match op {
             "help" => {
                 println!("{GUIDE}");
+                if !self.plain {
+                    println!("  Ctrl+J        add another search term before submitting /find");
+                }
                 return Ok(Action::Done);
             }
             "require" if arg == "clear" => {
@@ -989,7 +992,12 @@ pub fn run(
         writer = ui.finish_chat();
         if goal && outcome.code() != 0 {
             if session.limits.help_level != Level::Minimal {
-                println!("  /why  evidence    /review  changes    Ctrl+U  clear draft");
+                let hint = if plain {
+                    "/edit  append to previous request"
+                } else {
+                    "Ctrl+U  clear draft"
+                };
+                println!("  /why  evidence    /review  changes    {hint}");
             }
             if !plain {
                 editor.restore();

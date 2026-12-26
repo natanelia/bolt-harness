@@ -126,7 +126,12 @@ def exercise(bh, root):
             return clean(receive(fd, marker), plain)
 
         with terminal(bh, root, ["chat", *common, *flags], **managed) as (_, fd, _):
-            clean(receive(fd, marker), plain)
+            greeting = clean(receive(fd, marker), plain)
+            help_text = submit(b"/help")
+            require(b"/find-all" in help_text and b"/sessions" in help_text,
+                    "Missing grouped search or session navigation in help")
+            require(all((b"Ctrl+J" in text) == (not plain) for text in (greeting, help_text)),
+                    "Multiline shortcuts should be offered only in editor mode")
             listing(submit(b"/sessions"))
             require(b"Start with bh chat --session" in submit(b"/session"), "Silent session attach")
             # A project replacement under the same absolute path invalidates
@@ -139,6 +144,23 @@ def exercise(bh, root):
             listing(submit(b"/sessions"))
             os.write(fd, b"/exit\r")
 
+        # This policy denies the default provider before starting a task. The
+        # editor restores failed input. A line terminal restores it on /edit.
+        with terminal(bh, root, ["chat", "--read", "entry.py", *common, *flags], **managed) as (_, fd, _):
+            clean(receive(fd, marker), plain)
+            goal = b"Explain the entry"
+            denied = submit(goal)
+            require(b"Managed policy denied" in denied, "Expected an offline provider denial")
+            require((b"Ctrl+U" in denied) == (not plain) and
+                    (b"/edit  append to previous request" in denied) == plain,
+                    "Failure hint does not match this terminal's editing controls")
+            if plain:
+                os.write(fd, b"/edit\r")
+                clean(receive(fd, marker + goal), plain)
+                require(b"Managed policy denied" in submit(b" in one sentence"),
+                        "Restored goal did not stay under the same policy")
+            os.write(fd, b"/exit\r" if plain else b"\x15/exit\r")
+
         # Select the older checkpoint. Browsing a newer one never switches
         # the chat implicitly or grants access to the previous source file.
         with terminal(bh, root, ["chat", "--session", selected.decode(), *common, *flags],
@@ -146,7 +168,6 @@ def exercise(bh, root):
             welcome = clean(receive(fd, marker), plain)
             require(task in welcome and b"No grants or conversation restored" in welcome
                     and b"No files selected" in welcome, "Unexpected startup authority")
-            require(b"/sessions" in submit(b"/help"), "Sessions page absent from help")
             listing(submit(b"/sessions"))
             # Either a writer on the checkpoint or a busy latest journal
             # suppresses that row. Browsing again rechecks both.
