@@ -4,7 +4,9 @@ Select a reviewed `SKILL.md` when a task needs a particular way of working. The 
 
 ## Try a review skill
 
-Save this example as `/absolute/outside/review-pricing/SKILL.md` in a private directory outside the project. Replace the example paths with your own.
+The [checkout review skill](../integrations/addons/review-pricing/SKILL.md) is included in the download. Try it with `bh skills --base examples/checkout --skill integrations/addons/review-pricing/SKILL.md`.
+
+To adapt it for another project, save this example as `/absolute/outside/review-pricing/SKILL.md` in a private directory outside the project. Replace the example paths with your own.
 
 ```markdown
 ---

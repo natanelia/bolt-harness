@@ -12,12 +12,12 @@ Both work without installing Codex. The client preview uses a Unix socket pair o
 From a trusted copy of this repository, point the example at your `bh` binary. It needs Python 3.10 or newer and the included checkout fixture. No sign-in, network connection, project execution or API key is needed.
 
 ```sh
-python3 -IS examples/addons/handbook.py /absolute/path/to/bh
+python3 -IS integrations/addons/handbook.py /absolute/path/to/bh
 ```
 
 A local handbook service knows the voucher policy. A scripted session combines one handbook lookup with two exact source reads in a single [Code Mode](CODE_MODE.md) program. For 500 cents of goods, a 550-cent delivery fee and a 750-cent voucher, the checkout expression gives 300 cents. The policy gives 550. Bolt cites both source spans. The arithmetic is an illustration for review. The example leaves the checkout untouched and removes its temporary state on exit.
 
-Add `--probe` to list the handbook tool and its schema without calling it. Compare the returned inventory ID to the [reviewed profile](../examples/addons/handbook.json). The [complete launcher](../examples/addons/handbook.py) runs a fixed example service and the selected Bolt binary. It accepts no external server command.
+Add `--probe` to list the handbook tool and its schema without calling it. Compare the returned inventory ID to the [reviewed profile](../integrations/addons/handbook.json). The [complete launcher](../integrations/addons/handbook.py) runs a fixed example service and the selected Bolt binary. It accepts no external server command.
 
 ## Connect a reviewed service
 

@@ -41,7 +41,7 @@ bh code --base examples/checkout --read shop/pricing.py \
 Try the included handbook without an account. The script launches a local MCP service, compares its policy with two cited checkout spans and removes its temporary session.
 
 ```sh
-python3 -IS examples/addons/handbook.py /absolute/path/to/bh
+python3 -IS integrations/addons/handbook.py /absolute/path/to/bh
 ```
 
 ## Interactive terminal

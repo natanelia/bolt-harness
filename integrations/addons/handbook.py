@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Try one fixed MCP call plus an exact source read without an account.
 
-    python3 -IS examples/addons/handbook.py /absolute/path/to/bh
+    python3 -IS integrations/addons/handbook.py /absolute/path/to/bh
 
 Both ends are selected here. Never launch a script or read a server command
 from the project being inspected. A real launcher must authenticate the
@@ -17,7 +17,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve()
-PROJECT = HERE.parents[1] / "checkout"
+PROJECT = HERE.parents[2] / "examples" / "checkout"
 TOPIC = {"topic": "shipping"}
 RULE = "Vouchers apply only to merchandise. Delivery fees remain payable."
 TOOL = {
