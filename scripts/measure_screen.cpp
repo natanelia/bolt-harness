@@ -14,6 +14,9 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef BOLT_SCREEN_PSS
+#include "screen_pss.h"
+#endif
 
 static std::uint64_t ns() {
     timespec t{};
@@ -63,6 +66,9 @@ int main(int argc, char **argv) {
     unsigned total = 0, frames = 0, replies = 0;
     bool stop = false;
 
+#ifdef BOLT_SCREEN_PSS
+    const bool scoped = screen_pss::isolated();
+#endif
     const auto start = ns();
     const auto pid = fork();
     if (pid < 0) return 125;
@@ -98,14 +104,26 @@ int main(int argc, char **argv) {
     // Stop at the controller's first recognized screen. Time spent recognizing
     // it and stopping the child is intentionally outside the read timestamp.
     const auto stopped = ns() - start;
+#ifdef BOLT_SCREEN_PSS
+    screen_pss::Sample memory;
+    if (stop) memory.record(scoped, pid);
+#endif
     if (kill(pid, SIGKILL)) return 125;
     rusage usage{};
     int status{};
     if (wait4(pid, &status, 0, &usage) != pid || !stop || !WIFSIGNALED(status) ||
         WTERMSIG(status) != SIGKILL) return 125;
     close(master);
+#ifdef BOLT_SCREEN_PSS
+    std::fputc('{', stderr);
+    memory.emit();
+    std::fputc(',', stderr);
+#endif
     std::fprintf(stderr,
-                 "{\"stop_ns\":%llu,\"replies\":%u,\"wait4_maxrss_kib\":%ld}\n",
+#ifndef BOLT_SCREEN_PSS
+                 "{"
+#endif
+                 "\"stop_ns\":%llu,\"replies\":%u,\"wait4_maxrss_kib\":%ld}\n",
                  static_cast<unsigned long long>(stopped), replies, usage.ru_maxrss);
     return 0;
 }
