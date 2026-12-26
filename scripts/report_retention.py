@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the three paced Linux retention captures. No controller is launched."""
+"""Replay the paced Linux retention captures. No controller is launched."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
@@ -22,6 +22,8 @@ PROFILES = (
     ("Alpha.8", "alpha8/terminal/soak.jsonl", 168,
      "297b44778b9f2149168fbd7dc39f2a86c3aa45a8fff78cdcaf037d60a9725bd2"),
 )
+ALPHA9 = ("Alpha.9", "alpha9/terminal/soak.jsonl", 252,
+          "be8bc8e9e8c2ebb615dbfd9b2d0702838b5cbec70c4d8e891cb2be3a6e679830")
 LIMIT = 1 << 20
 NOTES = (
     "Ten independent Linux terminal controllers read a warm 4 MiB file. After five warm-ups, "
@@ -153,17 +155,24 @@ def markdown(rows):
         yield "- " + note
 
 
+def captures(paths, include_nine):
+    profiles = (*PROFILES, ALPHA9) if include_nine else PROFILES
+    selected = paths or [ROOT / p[1] for p in profiles]
+    require(len(selected) == len(profiles),
+            "Supply the captures in order for " + ", ".join(p[0] for p in profiles))
+    return zip(selected, profiles, strict=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("captures", type=Path, nargs="*", help="Optional paths in Rust, alpha.7, alpha.8 order")
+    parser.add_argument("captures", type=Path, nargs="*", help="Optional paths in Rust, alpha.7, alpha.8 order, then alpha.9 if selected")
+    parser.add_argument("--alpha9", action="store_true", help="Include the 21-hour alpha.9 exercise")
     parser.add_argument("--progress", action="store_true", help="Allow incomplete prefixes with exit 5")
     parser.add_argument("--json", action="store_true", help="Include raw counter vectors and capture hashes")
     args = parser.parse_args()
-    paths = args.captures or [ROOT / p[1] for p in PROFILES]
-    if len(paths) != len(PROFILES):
-        parser.error("Supply all three captures in order or use the bundled evidence")
     try:
-        rows = [audit(p, profile, progress=args.progress) for p, profile in zip(paths, PROFILES, strict=True)]
+        inputs = captures(args.captures, args.alpha9)
+        rows = [audit(p, profile, progress=args.progress) for p, profile in inputs]
     except (KeyError, ValueError, TypeError, OSError, StopIteration) as error:
         parser.error(f"Retention replay failed. {error}")
     if args.json:

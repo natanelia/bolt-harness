@@ -106,6 +106,21 @@ class RetentionReport(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Repeated JSON field"):
             report.audit(self.path, self.profile)
 
+    def test_only_selected_profiles_and_all_expected_inputs(self):
+        self.assertEqual(len(list(report.captures([], False))), 3)
+        four = list(report.captures([], True))
+        path, profile = four[-1]
+        self.assertEqual(path, report.ROOT / "alpha9/terminal/soak.jsonl")
+        self.assertEqual(profile[2], 252)
+        paths = [p for p, _ in four]
+        self.assertEqual(list(report.captures(paths, True)), four)
+        for supplied, selected in ((paths[:-1], True), (paths, False)):
+            with self.assertRaisesRegex(ValueError, "Supply the captures"):
+                list(report.captures(supplied, selected))
+        with self.assertRaisesRegex(ValueError, "recording identity"):
+            self.path.write_bytes(encode(self.rows))
+            report.audit(self.path, profile)
+
     def test_torn_and_oversize_capture(self):
         for data in (encode(self.rows)[:-1], b" "*report.LIMIT + b"\n"):
             self.path.write_bytes(data)
