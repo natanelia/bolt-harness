@@ -3,7 +3,9 @@
    legacy symbol components. Unmatched functions use ordinary .text.
    Do not KEEP dead code or give sections special segment permissions. */
 SECTIONS {
-  .bolt_network ALIGN(4096) : {
+  /* An explicit address overrides the linker's normal gap at the start
+     of the executable segment. Honour 64 KiB Linux AArch64 pages too. */
+  .bolt_network ALIGN(CONSTANT (MAXPAGESIZE)) : {
     *(.text.*7chatgpt* .text.*7bedrock* .text.*8provider5https*)
     *(.text.*6rustls* .text.*4ureq* .text.*10ureq_proto* .text.*6webpki*)
     *(.text.*4ring[0-9]* .text.*ring_core* .text.*rustls_pki_types*)

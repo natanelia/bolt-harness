@@ -30,6 +30,16 @@ class LinuxLayout(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "architecture"):
                 inspect_native(label, self.image(not arm))
 
+    def test_arm_code_cannot_share_a_64k_page_with_read_only_data(self):
+        # Four KiB boundaries can look disjoint on an x86 build host.
+        data = self.image(True)
+        data.extend(bytes(4096))
+        code = 64 + 56
+        struct.pack_into("<Q", data, 24, 4096 + 513)
+        struct.pack_into("<QQ", data, code + 8, 4096 + 512, 4096 + 512)
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            inspect_native("linux-arm64", data)
+
     def test_reject_incomplete_and_inconsistent_headers(self):
         code = 64 + 56
         data = code + 56
