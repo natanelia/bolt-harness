@@ -39,6 +39,10 @@ int main(int argc, char **argv) {
     } while (waited == -1 && errno == EINTR);
     if (waited != pid || !WIFEXITED(status)) return 125;
     const auto wall = ns() - start;
+#ifdef BOLT_READ_TASK
+    // Share CLOCK_MONOTONIC with the local fixture in this same namespace.
+    std::fprintf(stderr, "\nBOLT_READ_TASK %lld\n", start);
+#endif
     std::fprintf(stderr,
         "{\"wall_ns\":%lld,\"cpu_us\":%lld,\"maxrss_kib\":%ld,"
         "\"minor_faults\":%ld,\"voluntary_switches\":%ld,\"forced_switches\":%ld}\n",
