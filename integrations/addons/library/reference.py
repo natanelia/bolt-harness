@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Attach one reviewed local reference to Bolt through a single-use MCP channel.
 
-Use --probe to inspect the service. Run --review before --approve, with the
-same task after --. Only use a trusted launcher, Python and bh installation.
+Use --probe to inspect the service or --check-profile to compare one local
+selection. Run --review before --approve, with the same task after --.
+Only use a trusted launcher, Python and bh installation.
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -202,6 +204,19 @@ def launch(argv, env, data):
                     service.wait()
 
 
+@contextmanager
+def profile_file(selected, project):
+    """Keep one digest-only selection outside the project for this invocation."""
+    temp = Path("/tmp").resolve(strict=True)
+    if temp.is_relative_to(project):
+        raise SelectionError("Temporary profile must be outside the project.")
+    with TemporaryDirectory(dir=temp, prefix="bolt-reference-") as tmp:
+        selection = Path(tmp) / "selection.json"
+        with os.fdopen(os.open(selection, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as out:
+            out.write(compact(selected))
+        yield selection
+
+
 def main(arguments):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("bh", type=Path, help="Trusted absolute Bolt binary")
@@ -210,6 +225,8 @@ def main(arguments):
     parser.add_argument("--provider", choices=["session", "local", "chatgpt", "bedrock"])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--probe", action="store_true", help="Ask Bolt for the inventory, without any reference")
+    mode.add_argument("--check-profile", action="store_true",
+                      help="Check the selected --reference profile without sending its text or calling a tool")
     mode.add_argument("--review", action="store_true", help="Print the profile and approval ID without dispatch")
     mode.add_argument("--approve", metavar="ID", help="Approve these bytes and task. Append -- ask … or -- chat …")
     split = arguments.index("--") if "--" in arguments else len(arguments)
@@ -227,6 +244,14 @@ def main(arguments):
         if options.reference or options.provider or task:
             parser.error("A probe takes no reference, provider or task.")
         return launch([bh, "mcp-probe", "--base", base, "--json"], env, b"")
+    if options.check_profile:
+        if not options.reference or options.provider or split < len(arguments):
+            parser.error("A profile check requires --reference and takes no provider or task.")
+        selected = profile(read_reference(options.reference, base))
+        with profile_file(selected, base) as selection:
+            argv = [bh, "--bare", "mcp-probe", "--base", base, "--mcp-server", selection, "--json"]
+            # The service gets an empty pipe even if a client unexpectedly tries to call it.
+            return launch(argv, env, b"")
     if (not options.reference or not options.provider or task[:1] not in (["ask"], ["chat"])
             or any(arg.split("=", 1)[0] in ("--base", "--provider", "--mcp-server", "--codex") for arg in task)):
         parser.error("Supply --reference, --provider and -- ask … or -- chat … without overriding the selection.")
@@ -244,13 +269,7 @@ def main(arguments):
         return 0
     if options.approve != approval:
         parser.error("Approval does not match this reference and task. Review the selection again.")
-    temp = Path("/tmp").resolve(strict=True)
-    if temp.is_relative_to(base):
-        parser.error("Temporary profile must be outside the project.")
-    with TemporaryDirectory(dir=temp, prefix="bolt-reference-") as tmp:
-        selection = Path(tmp) / "selection.json"
-        with os.fdopen(os.open(selection, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as out:
-            out.write(compact(selected))
+    with profile_file(selected, base) as selection:
         argv = [bh, "--bare", task[0], "--base", base, "--mcp-server", selection,
                 "--provider", options.provider, *task[1:]]
         return launch(argv, env, data)

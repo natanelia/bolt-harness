@@ -64,6 +64,42 @@ class Selection(unittest.TestCase):
         self.assertNotIn("delivery", output.getvalue())
         self.assertNotIn(self.task[2], output.getvalue())
 
+    def test_profile_check_uses_private_one_shot_metadata_and_no_payload(self):
+        paths = []
+        os.environ.update(BOLT_MANAGED_POLICY="/tmp/policy", BOLT_LOCAL_SECRET="local",
+                          AWS_BEARER_TOKEN_BEDROCK="bedrock")
+
+        def probe(argv, env, data):
+            path = argv[6]
+            self.assertEqual(argv, [Path(sys.executable).resolve(), "--bare", "mcp-probe",
+                                    "--base", self.project, "--mcp-server", path, "--json"])
+            self.assertEqual(env, {"PATH": "/usr/bin:/bin", "BOLT_MANAGED_POLICY": "/tmp/policy"})
+            self.assertEqual(data, b"")
+            self.assertFalse(path.is_relative_to(self.project))
+            self.assertEqual(path.stat().st_mode & 0o077, 0)
+            self.assertEqual(path.read_bytes(), ref.compact(ref.profile(self.rule.read_bytes())))
+            self.assertNotIn(path, paths)
+            paths.append(path)
+            return 2
+
+        with patch.object(ref, "launch", side_effect=probe):
+            for rule in (RULE, b"Changed rule."):
+                self.rule.write_bytes(rule)
+                self.assertEqual(ref.main([*self.argv[:-2], "--check-profile"]), 2)
+                self.assertFalse(paths[-1].parent.exists())
+        self.assertEqual(len(paths), 2)
+
+    def test_profile_check_rejects_task_provider_missing_or_unsafe_reference(self):
+        with patch.object(ref, "launch", side_effect=AssertionError), redirect_stderr(StringIO()):
+            for args in (self.argv[:3], self.argv, [*self.argv[:-2], *self.task],
+                         [*self.argv[:-2], "--probe"], [*self.argv[:-2], "--review"],
+                         [*self.argv[:-2], "--approve", "unknown"]):
+                with self.assertRaises(SystemExit):
+                    ref.main(["--check-profile", *args])
+            self.rule.write_bytes(b"api_key=example")
+            with self.assertRaises(ref.SelectionError):
+                ref.main([*self.argv[:-2], "--check-profile"])
+
     def test_scope_changes_stop_before_launch(self):
         with redirect_stdout(StringIO()) as output:
             ref.main([*self.argv, "--review", *self.task])
@@ -143,6 +179,8 @@ class Peer(unittest.TestCase):
         ref.serve(payload, BytesIO(b"".join(frames[:3])), output)
         self.assertEqual(payload.tell(), 0)
         self.assertEqual(len(output.getvalue().splitlines()), 2)
+        with self.assertRaisesRegex(ValueError, "probe only"):
+            ref.serve(BytesIO(), BytesIO(b"".join(frames)), BytesIO())
         incoming = BytesIO(b"".join(frames + [frames[-1]]))
         output = BytesIO()
         ref.serve(payload, incoming, output)
@@ -207,6 +245,18 @@ class Candidate(unittest.TestCase):
         probe, = self.invoke("--probe")
         self.assertEqual(probe["result"]["inventory"], ref.INVENTORY)
         self.assertEqual(probe["result"]["tools"][0]["name"], "reference.read")
+        checked, = self.invoke("--check-profile", "--reference", str(self.rule))
+        self.assertEqual((checked["event"], checked["status"]), ("terminal", "answered"))
+        self.assertNotIn("receipt", checked)
+        self.assertIsNone(checked.get("task"))
+        self.assertIs(checked["result"]["profile_matches"], True)
+        self.assertIs(checked["result"]["tool_invoked"], False)
+        self.assertEqual(checked["result"]["inventory"], ref.INVENTORY)
+        binding = checked["result"]["selection"]
+        self.assertEqual(binding["tool"], "reference.read")
+        self.assertNotIn(b"Vouchers apply", ref.compact(checked))
+        self.assertNotIn(sha256(RULE).hexdigest().encode(), ref.compact(checked))
+        self.assertFalse((self.home / "state").exists())
         moves = [dict(op="run", name="mcp", input='{"name":"reference"}'),
                  dict(op="inspect", path="invoice.py"),
                  dict(op="finish", answer="The total adds goods and delivery.", refs=["s1"])]
@@ -215,6 +265,7 @@ class Candidate(unittest.TestCase):
         self.assertEqual(advice, dict(advisory=True, calls=1, tool="mcp", value=RULE.decode()))
         self.assertEqual(source["span"], "s1")
         receipt = events[-1]["receipt"]
+        self.assertEqual(receipt["addons"]["mcp"], binding)
         self.assertEqual(receipt["status"], "answered")
         self.assertEqual(receipt["usage"]["mcp_requests"], 1)
         self.assertEqual(receipt["references"][0]["path"], self.file.name)
@@ -230,10 +281,23 @@ class Candidate(unittest.TestCase):
     def test_managed_denial(self):
         approved = self.approved(self.args, self.ask)
         self.allow(["read", "session"])
-        for args in (["--probe"], approved):
+        for args in (["--probe"], ["--check-profile", "--reference", str(self.rule)], approved):
             denied, = self.invoke(*args, code=2)
             self.assertEqual(denied["status"], "blocked")
             self.assertNotIn(b"Vouchers apply", ref.compact(denied))
+
+    def test_profile_check_recomputes_selection_when_file_changes(self):
+        self.allow(["mcp"])
+        check = ["--check-profile", "--reference", str(self.rule)]
+        first, = self.invoke(*check)
+        self.rule.write_bytes(b"A different reference.\n")
+        second, = self.invoke(*check)
+        old, new = (event["result"]["selection"] for event in (first, second))
+        self.assertEqual(old["inventory"], new["inventory"])
+        self.assertNotEqual(old["id"], new["id"])
+        self.assertNotEqual(old["arguments_id"], new["arguments_id"])
+        self.assertNotIn(b"A different reference", ref.compact(second))
+        self.assertFalse((self.home / "state").exists())
 
     def test_cancel_selected_but_unused_service(self):
         approved = self.approved(self.args, self.ask)

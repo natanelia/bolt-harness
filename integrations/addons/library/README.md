@@ -27,6 +27,14 @@ printf '%s\n' 'Vouchers cover merchandise only. Delivery remains payable.' > "$R
 chmod 600 "$RULE"
 ```
 
+With alpha.8, you can check the exact profile before choosing a provider or starting a task.
+
+```sh
+python3 -IS "$LAUNCHER" "$BH" --base "$BASE" --check-profile --reference "$RULE"
+```
+
+Look for `"profile_matches":true` and `"tool_invoked":false` in the terminal result. The launcher reads the file locally to derive the profile. Bolt checks the pinned inventory and tool on a fresh connection. The helper gets no rule text or tool arguments. The check grants no authority to use the rule. Review the current file and task separately. Each launch rechecks the selection.
+
 Use the exact same task for review and launch. The shell function keeps the two commands in sync.
 
 ```sh
