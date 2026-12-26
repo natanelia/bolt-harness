@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
-COVERAGE = {"FrameBudget": (304, 212, 5), "PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
+COVERAGE = {"GateWait": (103, 63, 7), "FrameBudget": (304, 212, 5), "PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
             "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
             "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
@@ -42,6 +42,20 @@ COVERAGE = {"FrameBudget": (304, 212, 5), "PatchCursor": (141, 111, 9), "BoltAge
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "GateWait": {
+        "forever": ("g.sleeps < 2", "g.sleeps < 3", "Bound"),
+        "immediate_refusal": ("g.sleeps < 2", "g.sleeps < 0", "Waits"),
+        "ignore_cancel": (r'eligible == ~g.stopped /\ ~g.late', 'eligible == ~g.late', "Timely"),
+        "ignore_clock": (r'eligible == ~g.stopped /\ ~g.late', 'eligible == ~g.stopped', "Timely"),
+        "double_hold": (r'locked == eligible /\ ~g.held', 'locked == eligible', "Exclusive"),
+        "skip_identity": (r'fresh == g.linked /\ sample # "loss"', 'fresh == sample # "loss"', "Identity"),
+        "lost_gate": (r'allowed == fresh /\ sample = "ok"', r'allowed == g.linked /\ sample \in {"ok","loss"}', "Identity"),
+        "old_sample": (r'allowed == fresh /\ sample = "ok"', r'allowed == fresh /\ sample # "cancel"', "Fresh"),
+        "lost_cancel": (r'allowed == fresh /\ sample = "ok"', r'allowed == fresh /\ sample \in {"ok","cancel"}', "Fresh"),
+        "old_ledger": ("used == g.live", "used == 0", "Capacity"),
+        "spend_margin": ("used + 1 + 1 <= 2", "used + 1 <= 2", "Capacity"),
+        "never_admit": (r'grant == allowed /\ fits', "grant == FALSE", "Available"),
+    },
     "FrameBudget": {
         "ignore_slots": (r'allowed == f.slot /\ f.room > 3', 'allowed == f.room > 3', "Admission"),
         "empty_body": ('f.room > 3', 'f.room >= 3', "Admission"),
@@ -590,6 +604,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "GateWait": {
+        "First": r'g.outcome = "reserve" /\ g.sleeps = 0',
+        "Last": r'g.outcome = "reserve" /\ g.sleeps = 2',
+        "Contended": r'g.outcome = "stop" /\ g.held /\ g.sleeps = 2',
+        "Filled": r'g.outcome = "stop" /\ g.live = 1 /\ g.sample = "ok"',
+        "Replaced": r'g.outcome = "stop" /\ ~g.linked /\ g.sample = "ok"',
+        "Cancelled": r'g.outcome = "stop" /\ g.stopped',
+        "Timeout": r'g.outcome = "stop" /\ g.late',
+        "MissingSample": r'g.outcome = "stop" /\ g.linked /\ g.live = 0 /\ g.sample = "unknown"',
+    },
     "FrameBudget": {
         "ExactFit": r'f.sent /\ f.k = 2 /\ f.room = 7',
         "Smallest": r'f.sent /\ f.k = 1 /\ f.room = 4',

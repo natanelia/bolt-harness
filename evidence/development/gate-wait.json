@@ -1,0 +1,194 @@
+{
+  "tla-ts": {
+    "models": {
+      "GateWait": {
+        "config": "d24a33676c5c31d1c66d197793c672dbdf7fcf2b3ae9d37664b00cf76cf142f7",
+        "counterexamples": {
+          "double_hold": {
+            "steps": 2,
+            "violated": "Exclusive"
+          },
+          "forever": {
+            "steps": 7,
+            "violated": "Bound"
+          },
+          "ignore_cancel": {
+            "steps": 4,
+            "violated": "Timely"
+          },
+          "ignore_clock": {
+            "steps": 4,
+            "violated": "Timely"
+          },
+          "immediate_refusal": {
+            "steps": 2,
+            "violated": "Waits"
+          },
+          "lost_cancel": {
+            "steps": 3,
+            "violated": "Fresh"
+          },
+          "lost_gate": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "never_admit": {
+            "steps": 3,
+            "violated": "Available"
+          },
+          "old_ledger": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "old_sample": {
+            "steps": 3,
+            "violated": "Fresh"
+          },
+          "skip_identity": {
+            "steps": 5,
+            "violated": "Identity"
+          },
+          "spend_margin": {
+            "steps": 5,
+            "violated": "Capacity"
+          }
+        },
+        "depth": 7,
+        "generated": 103,
+        "model": "bac3e87102fec7b15042983927b4df8398459b0d1a3c813a6a527caecef01c7c",
+        "states": 63,
+        "witnesses": {
+          "Cancelled": {
+            "steps": 4,
+            "violated": "UnreachableCancelled"
+          },
+          "Contended": {
+            "steps": 6,
+            "violated": "UnreachableContended"
+          },
+          "Filled": {
+            "steps": 5,
+            "violated": "UnreachableFilled"
+          },
+          "First": {
+            "steps": 3,
+            "violated": "UnreachableFirst"
+          },
+          "Last": {
+            "steps": 7,
+            "violated": "UnreachableLast"
+          },
+          "MissingSample": {
+            "steps": 3,
+            "violated": "UnreachableMissingSample"
+          },
+          "Replaced": {
+            "steps": 5,
+            "violated": "UnreachableReplaced"
+          },
+          "Timeout": {
+            "steps": 4,
+            "violated": "UnreachableTimeout"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "GateWait": {
+        "config": "d24a33676c5c31d1c66d197793c672dbdf7fcf2b3ae9d37664b00cf76cf142f7",
+        "counterexamples": {
+          "double_hold": {
+            "steps": 2,
+            "violated": "Exclusive"
+          },
+          "forever": {
+            "steps": 7,
+            "violated": "Bound"
+          },
+          "ignore_cancel": {
+            "steps": 4,
+            "violated": "Timely"
+          },
+          "ignore_clock": {
+            "steps": 4,
+            "violated": "Timely"
+          },
+          "immediate_refusal": {
+            "steps": 2,
+            "violated": "Waits"
+          },
+          "lost_cancel": {
+            "steps": 3,
+            "violated": "Fresh"
+          },
+          "lost_gate": {
+            "steps": 3,
+            "violated": "Identity"
+          },
+          "never_admit": {
+            "steps": 3,
+            "violated": "Available"
+          },
+          "old_ledger": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "old_sample": {
+            "steps": 3,
+            "violated": "Fresh"
+          },
+          "skip_identity": {
+            "steps": 5,
+            "violated": "Identity"
+          },
+          "spend_margin": {
+            "steps": 5,
+            "violated": "Capacity"
+          }
+        },
+        "depth": 7,
+        "generated": 103,
+        "model": "bac3e87102fec7b15042983927b4df8398459b0d1a3c813a6a527caecef01c7c",
+        "states": 63,
+        "witnesses": {
+          "Cancelled": {
+            "steps": 4,
+            "violated": "UnreachableCancelled"
+          },
+          "Contended": {
+            "steps": 6,
+            "violated": "UnreachableContended"
+          },
+          "Filled": {
+            "steps": 5,
+            "violated": "UnreachableFilled"
+          },
+          "First": {
+            "steps": 3,
+            "violated": "UnreachableFirst"
+          },
+          "Last": {
+            "steps": 7,
+            "violated": "UnreachableLast"
+          },
+          "MissingSample": {
+            "steps": 3,
+            "violated": "UnreachableMissingSample"
+          },
+          "Replaced": {
+            "steps": 5,
+            "violated": "UnreachableReplaced"
+          },
+          "Timeout": {
+            "steps": 4,
+            "violated": "UnreachableTimeout"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}
