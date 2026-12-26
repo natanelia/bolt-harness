@@ -19,6 +19,18 @@ A local handbook service knows the voucher policy. A scripted session combines o
 
 Add `--probe` to list the handbook tool and its schema without calling it. Compare the returned inventory ID to the [reviewed profile](../integrations/addons/handbook.json). The [complete launcher](../integrations/addons/handbook.py) runs a fixed example service and the selected Bolt binary. It accepts no external server command.
 
+## Check both ends with one Bolt installation
+
+The [local transport exercise](../scripts/check_mcp_pair.py) works with an alpha.7 Linux x86-64 binary and Python 3.11+. Run from an updated source checkout. Set `BH` to the absolute path of the trusted executable.
+
+```sh
+python3 -ISB scripts/check_mcp_pair.py "$BH"
+```
+
+Two Bolt processes get different temporary read-only projects. The client sees the server's four inspection tools. A deliberate inventory mismatch must stop before the server starts a task. A second, approved call opens `fees.py:1` on the service side. The client then cites `invoice.py:1` in its own answer. Each side issued an `s1` handle. The exercise checks that the citation points to the client's bytes and the advisory preview stays out of its journal.
+
+The client can make one call. Closing the connection ends the unfinished service task with a cancellation receipt, even when the client independently answers the question. Use an attached MCP client that supports follow-up calls to drive a full Bolt session. This synthetic test pins one known binary at both ends. An independent service still needs its own identity and permissions reviewed.
+
 ## Supply a rule from your own project brief
 
 The [local reference launcher](../integrations/addons/library/README.md) can serve one reviewed, external Markdown or plain text file up to 4 KiB. First preview the exact text and command. Then run `ask` or `chat` with the approved digest. A change to the reference or command requires another review. The reference is advice. It cannot grant source access or satisfy a required check. If the agent requests the reference, the selected provider may receive its text.
