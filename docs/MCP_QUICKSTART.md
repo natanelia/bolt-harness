@@ -1,0 +1,115 @@
+# Use Bolt from another coding CLI
+
+Give your client one read-only file through `bh mcp`. The example asks where a voucher is deducted and checks the answer against [the actual checkout code](../examples/checkout/shop/pricing.py#L7). Bolt runs as a child process over standard input and output. It needs no account, network listener, model provider or guest VM for this task.
+
+To have **Bolt call another service**, see [Use an MCP tool in Bolt](MCP_CLIENT.md).
+
+## Try it without changing a client profile
+
+Start in the root of a trusted [single-platform Bolt package](../README.md#choose-a-build). With a source build, set `BH` to its absolute executable path. The last line in each block is an optional smoke test using Python 3.9+ and the standard library.
+
+**Linux or macOS**
+
+```sh
+BH="$(pwd -P)/bh"
+CHECKOUT="$(pwd -P)/examples/checkout"
+python3 -IS integrations/mcp/checkout.py "$BH"
+```
+
+**Windows PowerShell**
+
+```powershell
+$BH = (Resolve-Path -LiteralPath .\bh.exe).Path
+$CHECKOUT = (Resolve-Path -LiteralPath .\examples\checkout).Path
+py -3 -IS .\integrations\mcp\checkout.py "$BH"
+```
+
+The [example client](../integrations/mcp/checkout.py) initializes the server, lists the tools, calls `bolt_start` and `bolt_inspect`, then passes the returned span to `bolt_finish`. It checks the cited receipt and removes the temporary state. Expect this output from the unmodified example.
+
+```text
+The voucher is deducted from merchandise plus delivery.
+shop/pricing.py:7  return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)
+answered  |  4 read-only tools  |  checkout untouched
+```
+
+Append `--config` to the Python command for the JSON `command` and `args` with your absolute paths. This only prints a server definition. The client starts the binary itself when needed.
+
+## Connect one client
+
+Use the same terminal with `BH` and `CHECKOUT` set. Each pair below saves a server and checks it. **Choose one pair.** Use a fresh name if `bolt-demo` is already taken. Some clients replace an existing registration. On Windows use the installed native executable or its `.cmd` launcher if a PowerShell shim consumes `--`.
+
+Saved registrations persist across launches. Use a trusted client profile. A listing can start other configured servers. Your client controls its own permissions, transcripts, model calls and billing. Bolt grants access only to `shop/pricing.py` through these tools and keeps a [private task record](SESSIONS.md) when a task starts.
+
+### Codex
+
+```sh
+codex mcp add bolt-demo -- "$BH" mcp --bare --base "$CHECKOUT" --read shop/pricing.py
+codex mcp get bolt-demo --json
+```
+
+This saves a global entry. Check `enabled`, the executable and the separate argument strings. See [Codex session-only configuration](CODEX.md#mcp-tools) for a temporary alternative with a different example.
+
+### Claude Code
+
+```sh
+claude mcp add bolt-demo -- "$BH" mcp --bare --base "$CHECKOUT" --read shop/pricing.py
+claude mcp get bolt-demo
+```
+
+The default scope is local to your user and current project. Check for `Connected` in that directory.
+
+### Pi
+
+```sh
+pi mcp add bolt-demo --exposure direct -- "$BH" mcp --bare --base "$CHECKOUT" --read shop/pricing.py
+pi mcp list --json
+```
+
+Pi 1.12.0 has built-in MCP support. This global entry uses `direct` to expose individual tools. Pi's default `codemode` setting is separate from [Bolt Code Mode](CODE_MODE.md). Look for `connected` and four tools. If your Pi build lacks `pi mcp`, use an MCP-capable version or supply the `--config` output to a trusted stdio adapter. No adapter was tested here.
+
+### Google Antigravity CLI
+
+```sh
+agy mcp add bolt-demo -- "$BH" mcp --bare --base "$CHECKOUT" --read shop/pricing.py
+agy mcp list
+```
+
+Check the saved `stdio` entry and its arguments. `enabled` confirms the registration. The signed-out [ACP session test](../evidence/development/cli/MCP.md) required authentication before tool discovery.
+
+## Ask a question
+
+After connecting, start a fresh client session. The following prompt can consume that client's quota. The Python smoke test above exercises the same question offline.
+
+> Use only the bolt-demo MCP tools. Call bolt_start in ask mode with the goal “Where is the voucher applied?” Then call bolt_inspect for shop/pricing.py with start 7, end 7 and an empty query. Cite the returned span in bolt_finish and show the file and line.
+
+The read-only inventory is `bolt_start`, `bolt_inspect`, `bolt_discover` and `bolt_finish`. A successful investigation ends in `answered`. Its receipt records the source reference. No test ran and no patch was verified. Reconnect to open a second task. For private changes and frozen checks see [the full MCP tool contract](CODEX.md#mcp-tools).
+
+## Remove the entry
+
+Run only the command for the client you configured. Return to the same project for Claude Code. Use your chosen server name. This removes the registration. Existing transcripts and task history follow their own retention rules.
+
+| Client | Command |
+| --- | --- |
+| Codex | `codex mcp remove bolt-demo` |
+| Claude Code | `claude mcp remove bolt-demo --scope local` |
+| Pi | `pi mcp remove bolt-demo` |
+| Antigravity | `agy mcp remove bolt-demo` |
+
+## What we checked
+
+The [offline checker](../scripts/check_mcp_quickstart.py) used Bolt 5.0.0-alpha.7 on Linux x86-64 with temporary profiles, paths containing spaces, one read-only fixture, no external network and no account. All four clients added and removed the entry. These checks used their Linux builds. Native Windows and macOS client behavior remains untested.
+
+| Client | Signed-out result |
+| --- | --- |
+| Codex 0.172.0-alpha.2 | The experimental app-server listed four tools and returned the cited answer through three tool calls on an ephemeral thread. |
+| Claude Code 2.1.358 | `mcp get` reported a live connection. |
+| Pi 1.12.0 on Node v24.22.3 | `mcp list --json` connected and listed all four tools. |
+| Antigravity 1.6.4 | `mcp list` displayed the saved command as enabled. |
+
+For maintainers, use the [Linux staging requirements](../evidence/development/cli/MCP.md#replay). Omit any unavailable client flags. Supply `--pi` and `--node` together.
+
+```sh
+python3 -EsB scripts/check_mcp_quickstart.py --bolt "$BH" \
+  --codex "$CODEX" --claude "$CLAUDE" --agy "$AGY" \
+  --pi "$PI_ENTRY" --node "$NODE"
+```
