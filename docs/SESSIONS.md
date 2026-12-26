@@ -92,6 +92,10 @@ Run `python3 scripts/check_chat_repair.py ./bh --session` on a Unix host with lo
 
 The [Linux fault runs](../evidence/development/session-faults-release.json) inject disk-full errors at both checkpoint writes and I/O errors at the read, seek and sync boundaries. All sixteen failures stopped before the first model decision. The read-only follow-up reported either the intact prior turn or unresolved state. The [terminal run](../evidence/development/session-chat-release.json) starts with no grants, selects a contract, repairs a private TypeScript fixture, checks the baseline and candidate, then opens a new process without the provider credentials or project selection. The previous diff remained reviewable. A second repair required new file permissions.
 
+### History and resume in alpha.7
+
+The [Linux recovery study](../evidence/development/terminal/resume.md) measured 100 fresh launches for each condition. Reopening a known 5,000-turn session took 6.80 ms at p95 to reach the interactive prompt. A complete replay of all 5,000 journals took 703.01 ms at p95. The study also measures the work to find a session ID in a store of 10,000 one-turn sessions.
+
 ### Five thousand turns
 
 The [Linux x86-64 run](../evidence/development/session-5000.json) created 5,000 separate two-decision investigations using the attached client, taking 79.16 s in all. Their control index was 240,072 bytes. The driver checked every task ID against the original sequence and renamed the original source before recovery. One warmup preceded 100 launches per condition in alternating order.

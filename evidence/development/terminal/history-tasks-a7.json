@@ -1,0 +1,563 @@
+{
+  "schema": "bolt.history/1",
+  "os": "Linux",
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "sessions": 10000,
+  "page": 10,
+  "workers": 3,
+  "cycles": 100,
+  "executables": {
+    "candidate": {
+      "sha256": "d12e78683e241dd3fddfec77b4e6a18f39e59f68c93c24e01d0997180823bcbf",
+      "version": "bh 5.0.0-alpha.7"
+    }
+  },
+  "scope": "Warm directory, one warmup, new process to exit, local session tasks. Synthetic inputs. Original source removed.",
+  "samples": [
+    {
+      "arm": "candidate",
+      "trial": 1,
+      "wall_ns": 26192680
+    },
+    {
+      "arm": "candidate",
+      "trial": 2,
+      "wall_ns": 20583527
+    },
+    {
+      "arm": "candidate",
+      "trial": 3,
+      "wall_ns": 17517179
+    },
+    {
+      "arm": "candidate",
+      "trial": 4,
+      "wall_ns": 37234762
+    },
+    {
+      "arm": "candidate",
+      "trial": 5,
+      "wall_ns": 29825888
+    },
+    {
+      "arm": "candidate",
+      "trial": 6,
+      "wall_ns": 28193232
+    },
+    {
+      "arm": "candidate",
+      "trial": 7,
+      "wall_ns": 26496510
+    },
+    {
+      "arm": "candidate",
+      "trial": 8,
+      "wall_ns": 25077433
+    },
+    {
+      "arm": "candidate",
+      "trial": 9,
+      "wall_ns": 26700441
+    },
+    {
+      "arm": "candidate",
+      "trial": 10,
+      "wall_ns": 23009250
+    },
+    {
+      "arm": "candidate",
+      "trial": 11,
+      "wall_ns": 27322782
+    },
+    {
+      "arm": "candidate",
+      "trial": 12,
+      "wall_ns": 21965359
+    },
+    {
+      "arm": "candidate",
+      "trial": 13,
+      "wall_ns": 26663956
+    },
+    {
+      "arm": "candidate",
+      "trial": 14,
+      "wall_ns": 17606776
+    },
+    {
+      "arm": "candidate",
+      "trial": 15,
+      "wall_ns": 21166285
+    },
+    {
+      "arm": "candidate",
+      "trial": 16,
+      "wall_ns": 23031933
+    },
+    {
+      "arm": "candidate",
+      "trial": 17,
+      "wall_ns": 22990768
+    },
+    {
+      "arm": "candidate",
+      "trial": 18,
+      "wall_ns": 25712373
+    },
+    {
+      "arm": "candidate",
+      "trial": 19,
+      "wall_ns": 22057254
+    },
+    {
+      "arm": "candidate",
+      "trial": 20,
+      "wall_ns": 25025523
+    },
+    {
+      "arm": "candidate",
+      "trial": 21,
+      "wall_ns": 30720488
+    },
+    {
+      "arm": "candidate",
+      "trial": 22,
+      "wall_ns": 22063660
+    },
+    {
+      "arm": "candidate",
+      "trial": 23,
+      "wall_ns": 20282482
+    },
+    {
+      "arm": "candidate",
+      "trial": 24,
+      "wall_ns": 22046069
+    },
+    {
+      "arm": "candidate",
+      "trial": 25,
+      "wall_ns": 26690558
+    },
+    {
+      "arm": "candidate",
+      "trial": 26,
+      "wall_ns": 19258370
+    },
+    {
+      "arm": "candidate",
+      "trial": 27,
+      "wall_ns": 24615957
+    },
+    {
+      "arm": "candidate",
+      "trial": 28,
+      "wall_ns": 18287784
+    },
+    {
+      "arm": "candidate",
+      "trial": 29,
+      "wall_ns": 23187070
+    },
+    {
+      "arm": "candidate",
+      "trial": 30,
+      "wall_ns": 31898812
+    },
+    {
+      "arm": "candidate",
+      "trial": 31,
+      "wall_ns": 25318743
+    },
+    {
+      "arm": "candidate",
+      "trial": 32,
+      "wall_ns": 20799405
+    },
+    {
+      "arm": "candidate",
+      "trial": 33,
+      "wall_ns": 29286543
+    },
+    {
+      "arm": "candidate",
+      "trial": 34,
+      "wall_ns": 20948845
+    },
+    {
+      "arm": "candidate",
+      "trial": 35,
+      "wall_ns": 27165454
+    },
+    {
+      "arm": "candidate",
+      "trial": 36,
+      "wall_ns": 16433648
+    },
+    {
+      "arm": "candidate",
+      "trial": 37,
+      "wall_ns": 21416957
+    },
+    {
+      "arm": "candidate",
+      "trial": 38,
+      "wall_ns": 20320670
+    },
+    {
+      "arm": "candidate",
+      "trial": 39,
+      "wall_ns": 22965757
+    },
+    {
+      "arm": "candidate",
+      "trial": 40,
+      "wall_ns": 23989822
+    },
+    {
+      "arm": "candidate",
+      "trial": 41,
+      "wall_ns": 15970660
+    },
+    {
+      "arm": "candidate",
+      "trial": 42,
+      "wall_ns": 19944984
+    },
+    {
+      "arm": "candidate",
+      "trial": 43,
+      "wall_ns": 26669635
+    },
+    {
+      "arm": "candidate",
+      "trial": 44,
+      "wall_ns": 21180808
+    },
+    {
+      "arm": "candidate",
+      "trial": 45,
+      "wall_ns": 17396963
+    },
+    {
+      "arm": "candidate",
+      "trial": 46,
+      "wall_ns": 26340821
+    },
+    {
+      "arm": "candidate",
+      "trial": 47,
+      "wall_ns": 24169159
+    },
+    {
+      "arm": "candidate",
+      "trial": 48,
+      "wall_ns": 28141141
+    },
+    {
+      "arm": "candidate",
+      "trial": 49,
+      "wall_ns": 26841851
+    },
+    {
+      "arm": "candidate",
+      "trial": 50,
+      "wall_ns": 26138206
+    },
+    {
+      "arm": "candidate",
+      "trial": 51,
+      "wall_ns": 28059673
+    },
+    {
+      "arm": "candidate",
+      "trial": 52,
+      "wall_ns": 24236201
+    },
+    {
+      "arm": "candidate",
+      "trial": 53,
+      "wall_ns": 15648747
+    },
+    {
+      "arm": "candidate",
+      "trial": 54,
+      "wall_ns": 20631907
+    },
+    {
+      "arm": "candidate",
+      "trial": 55,
+      "wall_ns": 25089755
+    },
+    {
+      "arm": "candidate",
+      "trial": 56,
+      "wall_ns": 22981822
+    },
+    {
+      "arm": "candidate",
+      "trial": 57,
+      "wall_ns": 26374695
+    },
+    {
+      "arm": "candidate",
+      "trial": 58,
+      "wall_ns": 25391022
+    },
+    {
+      "arm": "candidate",
+      "trial": 59,
+      "wall_ns": 22528894
+    },
+    {
+      "arm": "candidate",
+      "trial": 60,
+      "wall_ns": 31506362
+    },
+    {
+      "arm": "candidate",
+      "trial": 61,
+      "wall_ns": 21303851
+    },
+    {
+      "arm": "candidate",
+      "trial": 62,
+      "wall_ns": 27303852
+    },
+    {
+      "arm": "candidate",
+      "trial": 63,
+      "wall_ns": 21675929
+    },
+    {
+      "arm": "candidate",
+      "trial": 64,
+      "wall_ns": 24649247
+    },
+    {
+      "arm": "candidate",
+      "trial": 65,
+      "wall_ns": 29920419
+    },
+    {
+      "arm": "candidate",
+      "trial": 66,
+      "wall_ns": 23906847
+    },
+    {
+      "arm": "candidate",
+      "trial": 67,
+      "wall_ns": 22959523
+    },
+    {
+      "arm": "candidate",
+      "trial": 68,
+      "wall_ns": 24487046
+    },
+    {
+      "arm": "candidate",
+      "trial": 69,
+      "wall_ns": 23746444
+    },
+    {
+      "arm": "candidate",
+      "trial": 70,
+      "wall_ns": 22551702
+    },
+    {
+      "arm": "candidate",
+      "trial": 71,
+      "wall_ns": 24788765
+    },
+    {
+      "arm": "candidate",
+      "trial": 72,
+      "wall_ns": 25068981
+    },
+    {
+      "arm": "candidate",
+      "trial": 73,
+      "wall_ns": 26292542
+    },
+    {
+      "arm": "candidate",
+      "trial": 74,
+      "wall_ns": 22372545
+    },
+    {
+      "arm": "candidate",
+      "trial": 75,
+      "wall_ns": 29404023
+    },
+    {
+      "arm": "candidate",
+      "trial": 76,
+      "wall_ns": 21559285
+    },
+    {
+      "arm": "candidate",
+      "trial": 77,
+      "wall_ns": 18371497
+    },
+    {
+      "arm": "candidate",
+      "trial": 78,
+      "wall_ns": 24835981
+    },
+    {
+      "arm": "candidate",
+      "trial": 79,
+      "wall_ns": 26596357
+    },
+    {
+      "arm": "candidate",
+      "trial": 80,
+      "wall_ns": 32731055
+    },
+    {
+      "arm": "candidate",
+      "trial": 81,
+      "wall_ns": 23660450
+    },
+    {
+      "arm": "candidate",
+      "trial": 82,
+      "wall_ns": 20849840
+    },
+    {
+      "arm": "candidate",
+      "trial": 83,
+      "wall_ns": 26089125
+    },
+    {
+      "arm": "candidate",
+      "trial": 84,
+      "wall_ns": 23495258
+    },
+    {
+      "arm": "candidate",
+      "trial": 85,
+      "wall_ns": 21560897
+    },
+    {
+      "arm": "candidate",
+      "trial": 86,
+      "wall_ns": 24596721
+    },
+    {
+      "arm": "candidate",
+      "trial": 87,
+      "wall_ns": 25352590
+    },
+    {
+      "arm": "candidate",
+      "trial": 88,
+      "wall_ns": 21400227
+    },
+    {
+      "arm": "candidate",
+      "trial": 89,
+      "wall_ns": 26067705
+    },
+    {
+      "arm": "candidate",
+      "trial": 90,
+      "wall_ns": 26313338
+    },
+    {
+      "arm": "candidate",
+      "trial": 91,
+      "wall_ns": 27864326
+    },
+    {
+      "arm": "candidate",
+      "trial": 92,
+      "wall_ns": 29713845
+    },
+    {
+      "arm": "candidate",
+      "trial": 93,
+      "wall_ns": 20598319
+    },
+    {
+      "arm": "candidate",
+      "trial": 94,
+      "wall_ns": 23799713
+    },
+    {
+      "arm": "candidate",
+      "trial": 95,
+      "wall_ns": 25009131
+    },
+    {
+      "arm": "candidate",
+      "trial": 96,
+      "wall_ns": 18135210
+    },
+    {
+      "arm": "candidate",
+      "trial": 97,
+      "wall_ns": 24063639
+    },
+    {
+      "arm": "candidate",
+      "trial": 98,
+      "wall_ns": 29820255
+    },
+    {
+      "arm": "candidate",
+      "trial": 99,
+      "wall_ns": 23932307
+    },
+    {
+      "arm": "candidate",
+      "trial": 100,
+      "wall_ns": 29777354
+    }
+  ],
+  "setup_ns": 60790219376,
+  "bytes": 78771789,
+  "before": {
+    "pressure": {},
+    "cpu": "usage_usec 49392545265\nuser_usec 39198965962\nsystem_usec 10193579302\nnice_usec 387668653\nnr_periods 287231\nnr_throttled 37277\nthrottled_usec 2322318316\nnr_bursts 0\nburst_usec 0",
+    "memory_events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+    "memory_limit": "17179869184",
+    "io": "259:0 rbytes=8417280 wbytes=0 rios=2000 wios=0 dbytes=0 dios=0\n254:0 rbytes=18046787584 wbytes=16601186304 rios=1044814 wios=812681 dbytes=0 dios=0",
+    "load": [
+      3.9013671875,
+      2.814453125,
+      2.11279296875
+    ],
+    "time_ns": 1798273085957823362
+  },
+  "warmup_ns": {
+    "candidate": 24020768
+  },
+  "after": {
+    "pressure": {},
+    "cpu": "usage_usec 49396135845\nuser_usec 39198965962\nsystem_usec 10197169882\nnice_usec 387668653\nnr_periods 287255\nnr_throttled 37277\nthrottled_usec 2322318316\nnr_bursts 0\nburst_usec 0",
+    "memory_events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+    "memory_limit": "17179869184",
+    "io": "259:0 rbytes=8417280 wbytes=0 rios=2000 wios=0 dbytes=0 dios=0\n254:0 rbytes=18046787584 wbytes=16601186304 rios=1044814 wios=812681 dbytes=0 dios=0",
+    "load": [
+      3.9013671875,
+      2.814453125,
+      2.11279296875
+    ],
+    "time_ns": 1798273088421362713
+  },
+  "fresh_insert": true,
+  "torn_withheld": true,
+  "restored": true,
+  "in_place_rerank": true,
+  "tied_names": true,
+  "removal": true,
+  "distribution_ns": {
+    "candidate": {
+      "n": 100,
+      "p50": 24169159,
+      "p95": 29920419
+    }
+  }
+}
