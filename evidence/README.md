@@ -8,7 +8,7 @@ All example projects and case definitions in this folder are development fixture
 
 [Terminal memory](alpha7/terminal/README.md), [five CLI profiles](alpha7/cli/README.md) and [search and large-file excerpts](alpha7/files/README.md) use the same Linux build. Run `python3 -EsB scripts/check_alpha7.py` from a full source or CLI distribution on Linux to audit the saved records offline.
 
-[File count and CPU time](development/directory/README.md) vary the number of source files while holding the content fixed. The Linux-only follow-up includes counts of the filesystem calls made by each search.
+[File count and CPU time](development/directory/README.md) vary the number of source files while holding the content fixed. The Linux-only follow-up includes counts of the filesystem calls made by each search. [Fixed-revision search](development/frozen/README.md) measures the trade-off between a slower first lookup and reusing a captured selection. [One hundred independent output floods](development/terminal/flood.md) separate terminal echo during a task from editor echo afterward.
 
 ## ChatGPT sign-in, grouped search and first decisions · alpha.6
 
