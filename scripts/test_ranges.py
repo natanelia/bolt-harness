@@ -80,3 +80,46 @@ class ReadBenchmark(unittest.TestCase):
                     check([h,*rows[:-1],dict(rows[-1],**defect),last])
             with self.assertRaises(ValueError):
                 check([dict(h,driver=dict(h["driver"],wait4=False)),*rows,last])
+
+    def test_large_file_versions_are_frozen_independently(self):
+        arms = ["bolt", "control"]
+        ranges = bench.selections(1024)
+        text = bench.reference(ranges).encode()
+        source = bench.hashlib.sha256()
+        for n in range(1, 1024 * 1024 // bench.WIDTH + 1):
+            source.update(bench.source(n).encode())
+        pins = dict(bolt="a"*64, control="b"*64)
+        head = dict(schema="bolt.ranges/2", seed=bench.SEED, arms=arms, cycles=2, kib=1024,
+                    path=bench.FILE, lines=ranges, output_bytes=len(text), command=None,
+                    source=source.hexdigest(), output=bench.hashlib.sha256(text).hexdigest(),
+                    codex_ready_ns=None, binaries={a:dict(sha256="c"*64) for a in arms},
+                    driver=dict(source="e"*64, executable="f"*64, wait4=True), live_upgrade=pins)
+        rng = random.Random(bench.SEED)
+        rows = [dict(trial=i, arm=k, ns=i+1, calls=1, revision=pins[k],
+                     observed_us=0, recheck_us=0, maxrss_kib=30, cpu_us=700,
+                     minor_faults=8, voluntary_switches=2, forced_switches=0)
+                for i in range(3) for k in rng.sample(arms, 2)]
+        last = dict(summary={k:bench.distribution([2, 3]) for k in arms}, final={})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"data"
+
+            def check(h, samples):
+                path.write_text("".join(json.dumps(e)+"\n" for e in [h, *samples, last]))
+                return bench.audit(path, verbose=False)
+
+            self.assertEqual(check(head, rows), last["summary"])
+            for patch in [dict(schema="bolt.ranges/1"), dict(live_upgrade=None),
+                          dict(live_upgrade=dict(control=pins["control"])),
+                          dict(live_upgrade=dict(pins, bolt=pins["control"])),
+                          dict(live_upgrade=dict(pins, control="?"*64)),
+                          dict(live_upgrade=dict(pins, bolt="1"*64)), dict(cycles=0),
+                          dict(output="a"*64), dict(kib=1023)]:
+                with self.subTest(patch=patch), self.assertRaises(ValueError):
+                    check(dict(head, **patch), rows)
+            for index, row in enumerate(rows):
+                other = next(p for p in pins.values() if p != row["revision"])
+                for defect in [dict(revision=other), dict(revision="e"*64), dict(maxrss_kib=0)]:
+                    changed = rows.copy()
+                    changed[index] = dict(row, **defect)
+                    with self.subTest(index=index, defect=defect), self.assertRaises(ValueError):
+                        check(head, changed)

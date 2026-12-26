@@ -99,6 +99,32 @@ def bolt(exe, root, env, kib, ranges, serial, launcher=None):
     return data,dict(ns=elapsed, calls=len(args), revision=pinned, observed_us=seen, recheck_us=again, **counters)
 
 
+def compatibility(exes, project, env, kib):
+    # Verify an old pin before timing any commands. The later trials must
+    # keep the same file identity within each format as well as equal output.
+    from check_port_safety import version
+    previous = version(project, [FILE])
+
+    def verify(arm, pin=None):
+        args = ["--bytes", str(WIDTH)]
+        if pin:
+            args.extend(["--expected-revision", pin])
+        result, _ = single(exes[arm], args, project, env)
+        require(result["schema"] == "bolt.scan/1" and result["scope"] == FILE
+                and not result["directory"] and result["files"] == 1 and result["bytes"] == kib * 1024
+                and result["view"] == "live, rechecked" and result["page"]["text"] == source(1)
+                and not result["model_calls"] and not result["host_changes"]
+                and (not pin or result["revision"] == pin), "Broken read or revision compatibility")
+        return result["revision"], result.get("revision_scheme")
+
+    require(verify("control") == (previous, None), "Control does not implement the original scheme")
+    current, scheme = verify("bolt")
+    require(scheme == "bolt.live-file/2" and current != previous and
+            verify("bolt", previous) == (previous, "bolt.live-scan/1") and
+            verify("bolt", current) == (current, scheme), "Current and original pins must both work")
+    return dict(control=previous, bolt=current)
+
+
 def measure(args, root, out):
     project,home = root/"project",root/"empty"
     project.mkdir()
@@ -126,6 +152,7 @@ def measure(args, root, out):
             exes["codex"] = args.codex.resolve(strict=True)
         command = [str(exes["sed"]), "-n", *[s for a,b in ranges for s in ["-e", f"{a},{b}p"]], "--", FILE]
     labels = {k:describe(exe,env,root) for k,exe in exes.items()}
+    live = compatibility(exes, project, env, args.kib) if args.live_upgrade else None
     arms = list(exes)
     if not (args.no_serial or args.control):
         arms.append("serial")
@@ -140,7 +167,8 @@ def measure(args, root, out):
             client.initialize()
             startup = clock()-start
             signal.alarm(0)
-        record(out, dict(schema="bolt.ranges/1", seed=SEED, arms=arms, cycles=args.cycles, kib=args.kib,
+        record(out, dict(schema="bolt.ranges/2" if live else "bolt.ranges/1", seed=SEED, arms=arms,
+                         **({"live_upgrade": live} if live else {}), cycles=args.cycles, kib=args.kib,
                          path=FILE, source=identity, script=digest(Path(__file__)), binaries=labels,
                          codex_ready_ns=startup, command=command, lines=ranges, driver=driver,
                          output_bytes=len(expected), output=hashlib.sha256(expected.encode()).hexdigest(),
@@ -154,7 +182,7 @@ def measure(args, root, out):
                     exe = exes["control" if name=="control" else "bolt"]
                     text, metrics = bolt(exe, project, env, args.kib, ranges, name=="serial", launcher)
                     revision = revision or metrics["revision"]
-                    require(metrics["revision"] == revision, "Rechecked file identity changed")
+                    require(metrics["revision"] == (live[name] if live else revision), "Rechecked file identity changed")
                 elif name == "codex":
                     signal.alarm(20)
                     reply, start = client.rpc("command/exec", command=command, cwd=str(project),
@@ -216,7 +244,15 @@ def audit(path, verbose=True):
                 and ("codex" in arms) == (h["codex_ready_ns"] is not None)
                 and all(len(d["sha256"]) == 64 for d in h["binaries"].values()),
                 "Nonmatching source or tool command")
-        require(h["schema"]=="bolt.ranges/1" and h["seed"]==SEED and 1 <= h["cycles"] <= 500
+        live = h.get("live_upgrade")
+        if live is not None:
+            require(arms == ["bolt", "control"] and h["kib"] >= 1024 and h["schema"] == "bolt.ranges/2"
+                    and set(live) == set(arms) and len(set(live.values())) == 2
+                    and all(len(v) == 64 and not set(v) - set("0123456789abcdef") for v in live.values()),
+                    "Invalid live version bridge")
+        else:
+            require(h["schema"] == "bolt.ranges/1", "Unknown range measurement")
+        require(h["seed"]==SEED and 1 <= h["cycles"] <= 500
                 and [tuple(row) for row in h["lines"]] == ranges and h["path"] == FILE
                 and h["output_bytes"] == len(expected) and h["output"] == hashlib.sha256(expected).hexdigest(),
                 "Unexpected measurement parameters")
@@ -235,7 +271,8 @@ def audit(path, verbose=True):
                             "Missing process counters")
                 if arm in ("serial","bolt","control"):
                     revision = revision or r["revision"]
-                    require(r["revision"] == revision and len(revision) == 64 and r["observed_us"] >= 0
+                    require(r["revision"] == (live[arm] if live else revision)
+                            and len(revision) == 64 and r["observed_us"] >= 0
                             and r["recheck_us"] >= 0, "Stale or missing revision evidence")
                 if i:
                     samples[arm].append(r["ns"])
@@ -254,12 +291,16 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--codex", type=Path)
     group.add_argument("--control", type=Path, help="Compare two binaries with Linux wait4 counters only.")
+    parser.add_argument("--live-upgrade", action="store_true",
+                        help="Require large-file v2 pins and exact readback of the control's v1 pin")
     parser.add_argument("--kib", type=int, default=128)
     parser.add_argument("--cycles", type=int, default=5)
     parser.add_argument("--no-serial",action="store_true",help="Omit eight separate reads on large fixtures.")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--audit", type=Path)
     args = parser.parse_args()
+    if args.live_upgrade and (not args.control or args.kib < 1024):
+        parser.error("Use --live-upgrade with --control and at least 1024 KiB")
     if args.audit:
         if args.binary or args.codex or args.control or args.out:
             parser.error("Use --audit alone")
