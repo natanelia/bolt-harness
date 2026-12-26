@@ -1,0 +1,32 @@
+{
+  "alternate": "acb5761f48882751bf8c0d1db456eded9ce8aa7c1af1d20bf4b6e89d722ba9e3",
+  "binary": "32743f7a5543e86037a1ee50c8d85c852771524986ae86a5d9d402ec4fc8451c",
+  "checker": "07656482818242bd006ab1c93bd34329b90e5e791b634c5cb93cb4897bedd815",
+  "checkout_unchanged": true,
+  "contract": "7a0598d262ecea8f1a87fc9f5cff1389878dbdc2cc39f86728b11adefcce32d1",
+  "delivery": "617fa95161217b3f3a5398d06d16d669e971126e33b7308fab3b803aacdfa95c",
+  "grader": "77420c3457bdaa0ffe4f00fe5ffb47d87fc792a73e972c1ec40f22aa68faa00d",
+  "recheck": "dd27b95df58a4d551add9123f8f2ea51",
+  "repair": "b7652726f9ebc5a73e6b7d82a0379f59",
+  "repair_sha256": "f87fb2b846134f6c6ea2afdc8408b5cafa73b80de3e1ae3b399cd9039eb1180c",
+  "runs": {
+    "alternate-boundaries": {
+      "exit": 1,
+      "sha256": "da4ca9c4296c2a52de4ef63949a094cf41ed529d4d314e5a2ba0b5ad98687678",
+      "task": "a7b8c1b94ac257487bbe88e9dbb4437c"
+    },
+    "alternate-suite": {
+      "exit": 0,
+      "sha256": "c16b593b8bae4ed1c49e5b37c212b226a27b3f1e8437d3d95a12f99fe612ac3e",
+      "task": "597e203969403d8799955f5d5e7f5d7c"
+    },
+    "checkout-boundaries": {
+      "exit": 0,
+      "sha256": "cfc3d093f994322043eefe6a894399343b175e587448773c590088cae17a7725",
+      "task": "ccfc656ac05da936c74b5a988ab750cb"
+    }
+  },
+  "schema": "bolt.checkout-boundaries/3",
+  "script": "d81dce71edfe6059454cd380277edb2a5dbb1e7e37f3a0c8783b434f5208e779",
+  "validator": "0414a614a9af3be151a1e45a310f7534a135082c1e7e1fc23dfba7a0c0615973"
+}

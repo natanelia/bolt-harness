@@ -1,0 +1,122 @@
+{
+  "binary": "32743f7a5543e86037a1ee50c8d85c852771524986ae86a5d9d402ec4fc8451c",
+  "cases": {
+    "absent-profile": {
+      "exit": 2,
+      "methods": [],
+      "status": "blocked"
+    },
+    "denied": {
+      "exit": 2,
+      "methods": [],
+      "status": "blocked"
+    },
+    "granted": {
+      "exit": 0,
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ],
+      "status": "answered"
+    },
+    "matched": {
+      "exit": 0,
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ],
+      "status": "answered"
+    },
+    "mismatch": {
+      "exit": 2,
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ],
+      "status": "blocked"
+    },
+    "no-connection": {
+      "exit": 2,
+      "methods": [],
+      "status": "blocked"
+    },
+    "no-history": {
+      "exit": 2,
+      "methods": [],
+      "status": "blocked"
+    },
+    "not-read-only": {
+      "exit": 2,
+      "methods": [],
+      "status": "blocked"
+    },
+    "offline": {
+      "exit": 0,
+      "methods": [],
+      "status": "answered"
+    },
+    "restored": {
+      "exit": 0,
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ],
+      "status": "answered"
+    },
+    "revoked": {
+      "exit": 2,
+      "methods": [
+        "initialize"
+      ],
+      "status": "blocked"
+    },
+    "task-direct": {
+      "exit": 0,
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call"
+      ],
+      "status": "answered"
+    },
+    "task-mismatch": {
+      "exit": 2,
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ],
+      "status": "blocked"
+    },
+    "unlisted": {
+      "exit": 2,
+      "methods": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list"
+      ],
+      "status": "blocked"
+    }
+  },
+  "handbook": {
+    "arguments_id": "487baba5ad208861ca4693d598fe095e0272f9155d6a7ee93fca541fc60a14a2",
+    "id": "498e9bf13562ef41d4c5cd205f803db73048feb095f4f6f001fc2ab13bfa55cc",
+    "inventory": "bc9cdde7c03fba856c091bb52f761cc634dbad0df1b118a7ceb67aa12e9547e5",
+    "name": "handbook",
+    "principal": "demo",
+    "tool": "handbook.lookup"
+  },
+  "inputs": {
+    "check_mcp_client.py": "d1e6f0c627753904834d8e7984c90ca197569228f5d0bd72bb6a53e0826dfc04",
+    "check_mcp_profile.py": "f9628b75cb2319f50b907505ca6d7848da7b9a30ef6917756b82fe2b3faa6468",
+    "handbook.json": "f180998e17bccd98cb398df9acd1acb8da6395d8ae1bfdf6095c31e04d9608c0",
+    "handbook.py": "afc07131ecf35097fe907113e7ea448be6e981adf9771710f761f67bd756087b"
+  },
+  "platform": "linux",
+  "schema": "bolt.mcp-profile-fixture/1"
+}

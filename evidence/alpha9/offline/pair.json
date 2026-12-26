@@ -1,0 +1,52 @@
+{
+  "binary": "32743f7a5543e86037a1ee50c8d85c852771524986ae86a5d9d402ec4fc8451c",
+  "cases": {
+    "mismatch": {
+      "client": {
+        "citations": [],
+        "host_changes": false,
+        "mcp_requests": 1,
+        "status": "blocked",
+        "unresolved": 0
+      },
+      "exit": 2,
+      "preview_calls": 0,
+      "selection": "864f61bf6e21728e549f2d5a110756c4a5b264e7f7afc6f3855581ffd137ec64",
+      "service": null
+    },
+    "selected": {
+      "client": {
+        "citations": [
+          "044809d9e8dd83a4a3f2e8fa7d18fcc09caa1d6f7d92e35ec0ef1717bc06383a"
+        ],
+        "host_changes": false,
+        "mcp_requests": 1,
+        "status": "answered",
+        "unresolved": 0
+      },
+      "exit": 0,
+      "preview_calls": 1,
+      "selection": "4ee318745e01e3200692e17b34fce97a2dd38150e13dfaad1727e879b337e357",
+      "service": {
+        "citations": [],
+        "host_changes": false,
+        "mcp_requests": 0,
+        "status": "cancelled",
+        "unresolved": 0
+      }
+    }
+  },
+  "driver": "a87078109cc916b69f8bc48775287ba01f38e89650f132ecbd2b28560e0d1850",
+  "inventory": "45646e10b219bed50bab8ee769c235a77d072e177744e56df20a13bf091738a5",
+  "platform": "linux",
+  "projects_unchanged": true,
+  "protocol": "2025-11-25",
+  "schema": "bolt.mcp-pair-fixture/1",
+  "tools": [
+    "bolt_start",
+    "bolt_inspect",
+    "bolt_discover",
+    "bolt_finish"
+  ],
+  "version": "5.0.0-alpha.9"
+}

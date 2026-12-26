@@ -1,0 +1,5 @@
+running 2 tests
+test guest::profile::multi_file_profiles ... ok
+test guest::profile::stopped_launcher_cleanup_rechecks_each_invocation_and_engine ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 174 filtered out; finished in 42.69s

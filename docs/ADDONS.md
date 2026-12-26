@@ -2,6 +2,8 @@
 
 Can a voucher pay for shipping? In the [checkout example](../examples/checkout/shop/pricing.py#L7), a 3,000-cent voucher wipes out both the 2,400-cent purchase and 550 cents of shipping. The checkout returns **0**. The customer should still owe **550 cents**.
 
+**Try it on Linux, macOS or Windows.** [Compare two orders with the same voucher](EXTENSIONS.md#compare-two-checkouts-with-the-same-voucher) using `vouchers.compare`. Select three files to see the calculation, delivery rule and two tests in one result. The 5,000-cent order keeps free delivery and should cost 2,000 cents. This lookup runs no tests and needs no account, Python or MCP connection.
+
 ## Run the agent offline
 
 Run from the root of a trusted single-platform package on Linux or macOS with Python 3.11+. In a [source checkout](BUILD.md), replace `./bh` with your executable path, such as `./target/quick/bh`. This demo uses local Unix sockets, scripted model decisions and temporary copies of the example files. You need no account, model download or guest.
@@ -23,7 +25,9 @@ In the first run the agent gets two decisions. It gathers evidence in the first 
 | [Extension](../examples/addons/source.json) | `source.definition` finds the unique function definition and reads its source span. |
 | [MCP client](MCP_CLIENT.md) | Calls the local handbook once with the [approved shipping question](../integrations/addons/handbook.json). The reply is advice. |
 
-The [saved result](../evidence/alpha8/offline/agent-addons.json) counts five calls including the extension's internal search and read. Code Mode allows eight per program. Its JavaScript subset has no shell, imports or writes.
+The [saved result](../evidence/alpha9/offline/agent-addons.json) counts five calls. Bolt checks the handbook, invokes `source.definition` and reads the formula on line 7. The extension itself uses two more calls to find and read the definition.
+
+Why use a smaller extension here? A successful `vouchers.compare` uses seven calls directly. Calling it through `tools.extension` uses all eight calls in a Code Mode program. Request the handbook in a separate action if you need both.
 
 To exercise the full terminal interaction on Linux, the following script opens a temporary terminal, submits the same investigation to the local peer and compares `/review` with a separate `bh review`. It checks each of the two citations and confirms that the journal records one settled handbook lookup.
 
@@ -33,11 +37,11 @@ python3 -EsB scripts/check_chat_agent_addons.py ./bh
 
 ## Check what the first tests missed
 
-[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. The interactive view uses the [alpha.7 boundary checks](../evidence/alpha7/pricing/README.md). [Alpha.8 reproduced both outcomes](../evidence/alpha8/pricing/README.md) with the same 18 cases.
+[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. The interactive view uses the [alpha.7 boundary checks](../evidence/alpha7/pricing/README.md). [Alpha.9 reproduced both outcomes](../evidence/alpha9/pricing/README.md) with the same 18 cases.
 
 ## Inspect the same selection yourself
 
-Preview the four choices without contacting a service. Then run just the extension against one approved file. Look for `invoice_total` on line 4 and the span `s1`.
+Preview the four choices without contacting a service. The preview grants nothing to later commands. The next command selects just the extension and one file. Look for `invoice_total` on line 4 and the span `s1`.
 
 ```sh
 ./bh addons --base examples/checkout --code-mode \
@@ -48,12 +52,16 @@ Preview the four choices without contacting a service. Then run just the extensi
   --call source.definition --input '{"query":"def invoice_total"}'
 ```
 
-Open native chat with the three local choices. Type `/tools` to see the selected add-ons and the extension name `source.definition`. Bolt rechecks the selections locally and leaves any launcher-provided MCP call available. Try `/addons clear`, then `/view shop/pricing.py` to confirm that the file remains selected. Leave with `/exit`. This tour uses `--bare` without an account. In a separate session with your provider selected, submitting a question can send selected instructions, source and tool results and consume quota.
+Open native chat with the skill, Code Mode and extension. This command selects no account and attaches no MCP connection.
 
 ```sh
 ./bh chat --bare --base examples/checkout --read shop/pricing.py --code-mode \
   --skill integrations/addons/review-pricing/SKILL.md --extension examples/addons/source.json
 ```
+
+Type `/show` and look for **no account selected**. Use `/tools` to see `source.definition`. Try `/addons clear`, then `/view shop/pricing.py` to confirm the file remains selected. Leave with `/exit`.
+
+For a [live ChatGPT question](FIRST_AGENT.md#optional-live-question-with-chatgpt), start a fresh session and select the account and add-ons you want. Submitting a question can send selected instructions, source and tool results to your provider and consume quota.
 
 Keep reviewed [skills](SKILLS.md) and [extension packs](EXTENSIONS.md) outside the selected project. They grant no file access.
 
@@ -82,4 +90,4 @@ From the extracted package root, run the repair with the same four selections.
 python3 -EsB scripts/check_addon_repair.py ./bh
 ```
 
-`bh fix` reproduces [the failing assertion](../examples/checkout/tests/test_checkout.py#L9), then changes one private expression so the voucher applies before shipping. All four tests must pass. The demo exports the patch to temporary storage and runs `bh check` without a model. Both [receipts](../evidence/alpha8/offline/repair.json) must agree on the revision, assertion and full test inventory. The original checkout stays untouched.
+`bh fix` reproduces [the failing assertion](../examples/checkout/tests/test_checkout.py#L9), then changes one private expression so the voucher applies before shipping. All four tests must pass. The demo exports the patch to temporary storage and runs `bh check` without a model. Both [receipts](../evidence/alpha9/offline/repair.json) must agree on the revision, assertion and full test inventory. The original checkout stays untouched.

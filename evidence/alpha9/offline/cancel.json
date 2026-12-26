@@ -1,0 +1,21 @@
+{
+  "bh_target": "linux-x86_64",
+  "bh_version": "5.0.0-alpha.9",
+  "binary_sha256": "32743f7a5543e86037a1ee50c8d85c852771524986ae86a5d9d402ec4fc8451c",
+  "calls": 4,
+  "completed_decisions": 1,
+  "driver_sha256": "27b929d431fa40ed7951a293febb9470cab5f39e0aed67ec9b12701dbaafce41",
+  "effects_replayed": 0,
+  "exit": 130,
+  "grants_restored": 0,
+  "grouped_queries": 3,
+  "host": "Linux",
+  "machine": "x86_64",
+  "manifest_checked": false,
+  "os_release": "6.18.64",
+  "recorded": "cancelled",
+  "schema": "bolt.host-cancel/1",
+  "scope": "offline session, responsive output",
+  "signal": "SIGINT",
+  "status": "cancelled"
+}

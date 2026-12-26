@@ -276,6 +276,9 @@ def audit_report(path: Path, sha256: str):
         source = platforms.source_inputs()
     elif path.resolve() == alpha8.LAB / "offline/repair.json":
         source = alpha8.receipt_inputs(sha256)
+    elif path.resolve() == ROOT / "evidence/alpha9/offline/repair.json":
+        from check_alpha9 import receipt_inputs
+        source = receipt_inputs(sha256)
     else:
         source = platforms.current_inputs(ROOT)
     _, checker = check_fingerprint(source, engine.IMAGE, True)

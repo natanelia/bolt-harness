@@ -1,0 +1,19 @@
+{
+  "binary": "32743f7a5543e86037a1ee50c8d85c852771524986ae86a5d9d402ec4fc8451c",
+  "calls": 8,
+  "checks": 0,
+  "citations": 3,
+  "counts": [
+    1,
+    1,
+    1,
+    2
+  ],
+  "direct_cases": 6,
+  "driver": "91daeda372b975a0f4522a43938c8766ed3a26b39b336589380532db1d7ffa92",
+  "extension": "e51225afea1c535dd0c198bc61ae2f9a49f3140f3aa8931470f052694a8a204a",
+  "host_changes": false,
+  "provider": "session",
+  "schema": "bolt.voucher-review/1",
+  "skill": "d473e80dc8e1189ecc041251cb3a17583da5669fb00067e3afab6d002367f832"
+}
