@@ -47,7 +47,7 @@ cargo test --locked --offline --profile quick --test source scan::
 | --- | --- |
 | `actions` | `agent_cli`, `continuation`, `follow`, `guidance`, `handles`, `learn`, `timing` |
 | `checks` | `acceptance`, `obligations`, `presence`, `recipe`, `recovery`, `regrade`, `removal`, `retention`, `undo`, `verify_export`, `volatile`, `witness` |
-| `protocols` | `bedrock`, `codex`, `doctor`, `mcp`, `policy`, `session` |
+| `protocols` | `bedrock`, `codex`, `doctor`, `mcp`, `policy`, `programs`, `session`, `skills` |
 | `source` | `globs`, `impact`, `pool`, `ranges`, `scan`, `workspace` |
 
 The former `--test acceptance` selector becomes `--test checks acceptance::`, for example. Use `cargo test --locked --offline` for the full default test inventory. The [measurement](../evidence/development/build/README.md#four-integration-suites) records the speed and storage tradeoffs of this change.

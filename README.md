@@ -49,10 +49,11 @@ python3 -IS integrations/addons/handbook.py /absolute/path/to/bh
 
 Run a source build of `bh` in a terminal or start with `bh chat --context src`. The editor uses normal terminal scrollback. It redraws up to six draft rows, updates changed lines in place and writes ordinary typing directly when it fits the current row. Start with `/help` for commands and `/show` for current permissions. Select files with `/read PATH` or `/file PATH`. Choose a named code directory such as `/context src` for inspection or `/scope src` for private edits. A directory can contain spaces. Use `/glob PATTERN` to filter code trees by path. Repeating a grant is safe. Use `/clear` before replacing an overlapping tree. Browse approved names with [`/files` and `/more`](docs/FILE_TOOLS.md#find-a-file-by-name). Use `/find literal` and `/view PATH` for local-only exploration. No model is called until you submit an investigation or repair. Bare requests are read-only investigations. Use `/fix GOAL` for private edits. Choose the acceptance source at startup or in chat. Each submission has its own task budget.
 
+To try the bundled repair, start in the single-platform package root. After [signing in](docs/CHATGPT.md) and [setting up the Linux x86-64 guest](docs/RUNNER.md), run `./bh chat --base examples/checkout`. You can use `/view` with an approved file offline. Submitting `/fix` sends the selected context to your provider.
+
 ```text
 /scope shop
 /test tests/test_checkout.py
-/regression tests/test_shipping.py
 /checks
 /fix Preserve shipping charges when applying a voucher
 /review
@@ -147,11 +148,12 @@ Provide a short-lived [Amazon Bedrock API key](https://docs.aws.amazon.com/bedro
 Choose an enabled model that supports [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) with a named tool choice. Replace `MODEL_ID` with its model or inference profile ID. This example authorizes **billable** inference.
 
 ```sh
-bh ask "Where do we round prices?" --read shop/pricing.py --focus shop/pricing.py \
+bh ask "Which amount does the voucher reduce?" --base examples/checkout \
+  --read shop/pricing.py --focus shop/pricing.py \
   --provider bedrock --region us-east-1 --model MODEL_ID --allow-metered --max-decisions 2
 ```
 
-The same flags work on `fix` and `run`. Each decision sends the goal, selected paths, available excerpts and check summaries to the regional AWS Bedrock Runtime endpoint. An inference profile can route across regions. The [region allowlist](src/provider/bedrock.rs) covers selected commercial regions. Model access and feature support depend on AWS.
+The same flags work on `fix` and `run`. Each decision sends the goal, selected paths, available excerpts and check summaries to the regional AWS Bedrock Runtime endpoint. Selected skill bodies, tool descriptions and results from extensions, Code Mode or MCP can also be sent. In chat, check `/show` and `/addons` before you submit. `/addons clear` removes those selections for future tasks. An inference profile can route across regions. The [region allowlist](src/provider/bedrock.rs) covers selected commercial regions. Model access and feature support depend on AWS.
 
 `--allow-metered` applies to this task only. Each call requests at most 4,096 output tokens. There is **no dollar cap**. The receipt records the region, model, attempted calls and reported tokens. A lost response can still incur charges. Bolt retains an unresolved effect and stops without retrying. Check AWS usage before starting another task.
 

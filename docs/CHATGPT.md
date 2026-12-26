@@ -29,7 +29,7 @@ bh fix "Keep shipping separate from vouchers" --base examples/checkout \
 
 ### First run on your platform
 
-In a single-platform package, run `./bh login` in a Linux or macOS terminal. In Windows PowerShell, use `.\bh.exe login`. Run the command from a trusted installation folder outside your project. In the all-platform archive, start in [the matching binary folder](../README.md#choose-a-build).
+In a single-platform package, run `./bh login` in a Linux or macOS terminal. In Windows PowerShell, use `.\bh.exe login`. Run the command from a trusted installation folder outside your project. In the all-platform archive, stay at its root so the examples resolve. Replace `bh` in the examples with [the executable for your machine](../README.md#choose-a-build), such as `./bin/macos-universal/bh` or `.\bin\windows-x86_64\bh.exe`.
 
 If the system browser does not open on this computer, run `bh login --no-browser` from a private terminal. Follow the one-time link in a browser on the same computer. Keep the terminal open until the result appears. Use the SSH instructions below for a remote terminal.
 
@@ -70,7 +70,9 @@ Bolt follows OpenAI's [public-client sign-in](https://developers.openai.com/siwc
 
 The encrypted vault is separate from `--state`, in `~/.bolt-auth` on Unix or `%LOCALAPPDATA%\.bolt-auth` on Windows. Its key uses macOS Keychain, Windows DPAPI, Linux Secret Service through `/usr/bin/secret-tool` or an interactive passphrase. The local profile alias, registration ID, identity digest, expiry and permission flags remain metadata. Protect the entire directory. Bolt serializes token rotation across processes using the same profile. A lost renewal response makes the saved token unusable until you sign in again.
 
-A task shows the account alias, model, exposure, selected files, checks and limits before inference. The request includes Bolt's instructions and action schema, your goal, approved path metadata, recent requested excerpts and check summaries. Direct HTTPS requests go to `api.openai.com/v1/responses` with `store: false` and `stream: true`. Each request supplies its own context. This setting concerns Responses storage. OpenAI's applicable retention terms still apply. Avoid sending confidential material without authorization. The project cannot choose the issuer, destination or credentials.
+A task shows the account alias, model, exposure, selected files, checks and limits before inference. The request includes Bolt's instructions and action schema, your goal, approved path metadata, recent requested excerpts and check summaries. If you select add-ons, Bolt can send the full text of your selected skills, descriptions of available tools and results from Code Mode, extensions and MCP. In chat, review `/show` and `/addons` before submitting a task. `/addons clear` removes selections for future tasks. It cannot recall previously sent data.
+
+Direct HTTPS requests go to `api.openai.com/v1/responses` with `store: false` and `stream: true`. Each request supplies its own context. This setting concerns Responses storage. OpenAI's applicable retention terms still apply. Avoid sending confidential material without authorization. The project cannot choose the issuer, destination or credentials.
 
 Bolt accepts only one complete, consistent action after matching the streamed message, usage and final response. Native tools and partial arguments have no execution authority. The receipt includes the selected model and profile, request count and reported tokens. A lost response can still consume quota. Reported tokens and local timing cannot establish the final bill.
 
