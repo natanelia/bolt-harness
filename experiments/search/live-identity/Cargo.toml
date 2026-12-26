@@ -1,0 +1,20 @@
+[package]
+name = "bolt-identity-cost"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+sha2 = "=0.10.9"
+blake3 = "=1.8.2"
+
+[features]
+pure = ["blake3/pure"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+# The trial belongs to its own workspace. Bolt does not depend on the trial.
+[workspace]

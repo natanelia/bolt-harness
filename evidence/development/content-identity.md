@@ -32,3 +32,31 @@ rustc --edition=2024 --target "$target" -O -C codegen-units=1 -C lto=thin \
 taskset -c 3 "$lab/identity" 100 > "$lab/first.csv"
 taskset -c 2 "$lab/identity" 100 > "$lab/second.csv"
 ```
+
+## Can a different comparison pass preserve the existing revision?
+
+26 December 2026 · Two complete passes · 100 timed triples per condition
+
+**Keep the existing SHA-256 revision and comparison.** A second identity in the first walk saved 8.4 ms on a contiguous 32 MiB input with the vector build. The same operation took 15.9 ms longer using the pure implementation. Both versions took much longer for many short files. Changing the public identity too would invalidate old values and require independent compatibility evidence.
+
+The [isolated Rust benchmark](../../experiments/search/live-identity/src/main.rs) generates all source bytes in memory and passes seven metadata fragments per file. The first sweep includes a 256-byte carry after the first 64 KiB. The second sweep uses full 64 KiB pages. All arms process the same bytes twice. Each timed triple checks that the old and retained public IDs match, that both arms that use BLAKE3 agree on the comparison ID and that the two sweeps produce equal comparison values. The six permutations repeat in a fixed cycle following an excluded warm-up.
+
+| Files × bytes | [Vector build](identity-vector.csv) current | Retain current ID | Change both | [Pure build](identity-pure.csv) current | Retain current ID | Change both |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8,192 × 512 | 13.77 | 40.51 | 33.77 | 15.38 | 47.65 | 39.42 |
+| 1,024 × 8,192 | 19.96 | 28.43 | 18.92 | 19.97 | 41.57 | 30.49 |
+| 1 × 4 MiB | 9.15 | 7.85 | 3.46 | 9.49 | 11.00 | 6.66 |
+| 1 × 32 MiB | 77.72 | 69.32 | 32.90 | 79.33 | 95.26 | 58.57 |
+
+Each value is the median elapsed milliseconds for both passes. The current arm feeds SHA-256 twice. Retaining the public ID feeds both SHA-256 and BLAKE3 during the first pass, then BLAKE3 during the second. The last arm uses BLAKE3 throughout. The companion Cargo package is independent of the Bolt build.
+
+The samples used logical CPU 3 on the same Xeon 8573C, Linux x86-64 musl, rustc 1.100.1 and the locked crates. The vector build contained the library's AVX-512 assembly symbols. The CPU advertises AVX-512. The pure feature uses Rust intrinsics where supported. These are separate runs on a shared host. The benchmark omits all filesystem operations, policy and text screening, matching, output, guest and model work. It cannot predict the latency of a complete file tool on another processor.
+
+```sh
+cd experiments/search/live-identity
+target=x86_64-unknown-linux-musl
+CC_x86_64_unknown_linux_musl=cc cargo build --locked --release --target "$target"
+taskset -c 3 "target/$target/release/bolt-identity-cost" 100 > vector.csv
+cargo build --locked --release --target "$target" --features pure
+taskset -c 3 "target/$target/release/bolt-identity-cost" 100 > pure.csv
+```
