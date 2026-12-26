@@ -1,0 +1,531 @@
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -643,6 +643,10 @@
+             path.push('/');
+         }
+         let from = path.len();
++        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
++        if self.split_leaves(dir, &path, &names, &children)? {
++            return Ok(());
++        }
+         for (span, is_dir) in children {
+             let name = &names[range(&span)];
+             path.truncate(from);
+@@ -1064,6 +1068,517 @@
+     }
+ }
+ 
++// Experimental Linux-only reader for a wide directory of ordinary files.
++// Borrow one contiguous suffix. Keep parsing, the original SHA-256 stream,
++// hit limits and all rendering in byte order on the calling thread.
++#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
++mod suffix {
++    use super::*;
++    use std::{
++        ops::Range,
++        sync::atomic::{AtomicBool, Ordering},
++        thread,
++    };
++
++    const LEAVES: usize = 1024;
++    const PAYLOAD: usize = 512 * 1024;
++    const STACK: usize = 192 * 1024;
++    const PEAK: u64 = crate::runtime::CONTROLLER_MIB + 1;
++    const _: () = assert!(PAYLOAD + LEAVES * size_of::<Metadata>() + STACK <= 960 * 1024);
++    type Entry = (Range<u32>, bool);
++
++    // No new root, directory listing, path grants or source cache.
++    struct Flat<'a> {
++        dir: &'a Dir,
++        prefix: &'a str,
++        names: &'a str,
++    }
++
++    impl<'a> Flat<'a> {
++        fn name(&self, path: &mut String, entry: &Entry) -> &'a str {
++            let name = &self.names[entry.0.start as usize..entry.0.end as usize];
++            path.truncate(self.prefix.len());
++            path.push_str(name);
++            name
++        }
++
++        fn validate(&self, path: &str, verify: bool) -> Result<()> {
++            valid_path_tail(path, self.prefix.len())?;
++            if !verify {
++                safe_text(path)?;
++            }
++            Ok(())
++        }
++    }
++
++    struct Suffix {
++        bytes: Box<[u8]>,
++        files: Vec<Metadata>,
++        // Include the current read even if validation fails after reading it.
++        charged: usize,
++    }
++
++    impl Suffix {
++        fn read(
++            &mut self,
++            flat: &Flat<'_>,
++            leaves: &[Entry],
++            clock: &Clock,
++            stop: &AtomicBool,
++            verify: bool,
++        ) -> Result<()> {
++            let mut path = flat.prefix.to_owned();
++            for entry in leaves {
++                if stop.load(Ordering::Acquire) {
++                    break;
++                }
++                clock.guard()?;
++                let name = flat.name(&mut path, entry);
++                flat.validate(&path, verify)?;
++                let (mut file, meta) = checked_leaf(flat.dir, name, MAX_FILE)?;
++                let len = meta.len() as usize;
++                // An outlier and all remaining members stay on the serial
++                // path. The extra open here is included in measurements.
++                if len > PAGE || len > self.bytes.len() - self.charged {
++                    break;
++                }
++                let from = self.charged;
++                self.charged += len;
++                let slot = &mut self.bytes[from..self.charged];
++                checked_read(flat.dir, name, MAX_FILE, &mut file, &meta, |f, _| {
++                    clock.guard()?;
++                    f.read_exact(slot)
++                        .map_err(|e| Problem::io("Cannot read source page", e))?;
++                    if len > 0 && !verify {
++                        Screen::default().page(source_text(slot, true)?, len)?;
++                    }
++                    Ok(())
++                })?;
++                self.files.push(meta);
++            }
++            Ok(())
++        }
++    }
++
++    impl Scan<'_> {
++        pub(super) fn split_leaves(
++            &mut self,
++            dir: &Dir,
++            prefix: &str,
++            names: &str,
++            entries: &[Entry],
++        ) -> Result<bool> {
++            if entries.len() < 2 * LEAVES
++                || !self.input.live()
++                || self.paths.is_some()
++                || self.output.is_some()
++                || self.patterns.is_empty()
++                || entries.iter().any(|e| e.1)
++                || self.clock.limits.memory_mib < PEAK
++                || self.bytes + PAYLOAD as u64 + MAX_FILE as u64 > MAX_TOTAL
++                || thread::available_parallelism()
++                    .ok()
++                    .is_none_or(|n| n.get() < 2)
++                || crate::runtime::headroom_mib().is_none_or(|n| n < PEAK)
++            {
++                return Ok(false);
++            }
++            self.windowed(&Flat { dir, prefix, names }, entries)?;
++            Ok(true)
++        }
++
++        // Reserve enough for every earlier leaf AND the speculative suffix.
++        // The peek is for admission only. Every read still reopens and verifies
++        // the leaf independently. On uncertainty follow the serial path so
++        // that a later worker cannot displace an earlier failure near 4 GiB.
++        fn prefix_fits(&self, flat: &Flat<'_>, path: &mut String, first: &[Entry]) -> Result<bool> {
++            let mut space = MAX_TOTAL.saturating_sub(self.bytes + PAYLOAD as u64);
++            if first.len() as u64 * MAX_FILE as u64 <= space {
++                return Ok(true);
++            }
++            for entry in first {
++                self.clock.guard()?;
++                let name = flat.name(path, entry);
++                if flat.validate(path, self.verify).is_err() {
++                    return Ok(false);
++                }
++                let Ok(meta) = flat.dir.symlink_metadata(name) else {
++                    return Ok(false);
++                };
++                if !regular_leaf(&meta, MAX_FILE) || meta.len() > space {
++                    return Ok(false);
++                }
++                space -= meta.len();
++            }
++            Ok(true)
++        }
++
++        fn windowed(&mut self, flat: &Flat<'_>, entries: &[Entry]) -> Result<usize> {
++            let clock = self.clock;
++            let verify = self.verify;
++            let mut staged = Suffix {
++                bytes: vec![0; PAYLOAD].into_boxed_slice(),
++                files: Vec::with_capacity(LEAVES),
++                charged: 0,
++            };
++            let mut path = flat.prefix.to_owned();
++            let mut enabled = true;
++            let mut total = 0;
++            for part in entries.chunks(LEAVES * 2) {
++                let (first, last) = part.split_at(part.len().div_ceil(2));
++                let mut done = 0;
++                let mut later = Ok(());
++                staged.files.clear();
++                staged.charged = 0;
++                if enabled
++                    && !last.is_empty()
++                    && self.bytes + PAYLOAD as u64 + MAX_FILE as u64 <= MAX_TOTAL
++                    && self.prefix_fits(flat, &mut path, first)?
++                {
++                    let stop = AtomicBool::new(false);
++                    clock.guard()?;
++                    thread::scope(|scope| -> Result<()> {
++                        let Ok(reader) = thread::Builder::new()
++                            .stack_size(STACK)
++                            .spawn_scoped(scope, || staged.read(flat, last, clock, &stop, verify))
++                        else {
++                            // No dispatch occurred. Read the whole window serially.
++                            return Ok(());
++                        };
++                        let mut early = || -> Result<()> {
++                            for entry in first {
++                                // Reserve the helper's entire capacity while it runs.
++                                if self.bytes + PAYLOAD as u64 + MAX_FILE as u64 > MAX_TOTAL {
++                                    break;
++                                }
++                                let name = flat.name(&mut path, entry);
++                                flat.validate(&path, verify)?;
++                                self.file(flat.dir, name, &path, false)?;
++                                done += 1;
++                            }
++                            Ok(())
++                        };
++                        let prefix_result = early();
++                        if prefix_result.is_err() {
++                            stop.store(true, Ordering::Release);
++                        }
++                        let suffix_result = reader
++                            .join()
++                            .map_err(|_| Problem::partial("Source reader stopped."))?;
++                        // A budget break can leave files *before* the suffix.
++                        // Retain its exact failure while resolving those files.
++                        prefix_result?;
++                        if done == first.len() {
++                            return suffix_result;
++                        }
++                        clock.guard()?;
++                        later = suffix_result;
++                        Ok(())
++                    })?;
++                }
++                // Charge all bytes already read, even if a near-limit prefix
++                // still has work. No more helper launches after a short block.
++                self.bytes += staged.charged as u64;
++                enabled &= staged.files.len() == last.len();
++                for entry in &first[done..] {
++                    let name = flat.name(&mut path, entry);
++                    flat.validate(&path, verify)?;
++                    self.file(flat.dir, name, &path, false)?;
++                }
++                // No retry or installation of an incomplete suffix.
++                later?;
++                let mut offset = 0;
++                for (entry, meta) in last.iter().zip(&staged.files) {
++                    clock.guard()?;
++                    flat.name(&mut path, entry);
++                    let len = meta.len() as usize;
++                    let bytes = &staged.bytes[offset..offset + len];
++                    self.mark(b'f', &path, meta);
++                    self.files += 1;
++                    self.tree.update(meta.len().to_le_bytes());
++                    self.tree.update(bytes);
++                    if !verify {
++                        let text = source_text(bytes, true)?;
++                        for pattern in &mut self.patterns {
++                            pattern.next = 0;
++                            pattern.scan(&path, 0, 1, text, len);
++                        }
++                    }
++                    offset += len;
++                    total += 1;
++                }
++                for entry in &last[staged.files.len()..] {
++                    let name = flat.name(&mut path, entry);
++                    flat.validate(&path, verify)?;
++                    self.file(flat.dir, name, &path, false)?;
++                }
++            }
++            Ok(total)
++        }
++    }
++
++    #[cfg(test)]
++    mod tests {
++        use super::*;
++        use crate::runtime::Limits;
++        use std::sync::Arc;
++
++        fn select(count: usize) -> (String, Vec<Entry>) {
++            let mut names = String::new();
++            let spans = (0..count)
++                .map(|i| {
++                    let from = names.len() as u32;
++                    names.push_str(&format!("p{i:04}.ts"));
++                    (from..names.len() as u32, false)
++                })
++                .collect();
++            (names, spans)
++        }
++
++        #[test]
++        fn at_the_cap_a_later_byte_cannot_mask_an_earlier_bad_encoding() {
++            let temp = tempfile::tempdir().unwrap();
++            let (names, entries) = select(4);
++            fs::write(temp.path().join("p0000.ts"), vec![b' '; PAYLOAD]).unwrap();
++            let file = temp.path().join("p0001.ts");
++            fs::write(&file, [0xff]).unwrap();
++            // One invalid byte, then a sparse hole. Failure is on the first page.
++            fs::OpenOptions::new()
++                .write(true)
++                .open(&file)
++                .unwrap()
++                .set_len(MAX_FILE as u64)
++                .unwrap();
++            fs::write(temp.path().join("p0002.ts"), b"1").unwrap();
++            fs::write(temp.path().join("p0003.ts"), b"").unwrap();
++            let (_, dir) = root(temp.path()).unwrap();
++            let flat = Flat {
++                dir: &dir,
++                prefix: "",
++                names: &names,
++            };
++            let clock = Clock::new(Limits::new(15, 1024), Arc::new(AtomicBool::new(false)));
++            let queries = ["missing".to_owned()];
++            let before = MAX_TOTAL - MAX_FILE as u64 - PAYLOAD as u64;
++            let mut serial = scanner(&clock, &queries, None).unwrap();
++            serial.bytes = before;
++            let first = entries.iter().try_for_each(|entry| {
++                let name = &names[entry.0.start as usize..entry.0.end as usize];
++                serial.file(&dir, name, name, false)
++            });
++            let expected = first.unwrap_err();
++            assert_eq!(expected.status, Status::Blocked);
++            let mut trial = scanner(&clock, &queries, None).unwrap();
++            trial.bytes = before;
++            assert!(
++                !trial
++                    .prefix_fits(&flat, &mut String::new(), &entries[..2])
++                    .unwrap()
++            );
++            assert_eq!(trial.windowed(&flat, &entries).unwrap_err(), expected);
++        }
++
++        #[test]
++        fn suffix_budget_break_preserves_the_earliest_failure() {
++            let temp = tempfile::tempdir().unwrap();
++            let (names, entries) = select(4);
++            fs::write(temp.path().join("p0000.ts"), b"x").unwrap();
++            fs::write(temp.path().join("p0001.ts"), [0xff]).unwrap();
++            // Only a sparse size. The scanner rejects this leaf before reading.
++            fs::File::create(temp.path().join("p0002.ts"))
++                .unwrap()
++                .set_len(MAX_FILE as u64 + 1)
++                .unwrap();
++            fs::write(temp.path().join("p0003.ts"), b"z").unwrap();
++            let (_, dir) = root(temp.path()).unwrap();
++            let flat = Flat {
++                dir: &dir,
++                prefix: "",
++                names: &names,
++            };
++            let queries = ["missing".to_owned()];
++            let clock = Clock::new(Limits::new(15, 1024), Arc::new(AtomicBool::new(false)));
++            // At this exact boundary one prefix byte forces a join before
++            // p0001.ts. Its error precedes that of the helper's p0002.ts.
++            let before = MAX_TOTAL - MAX_FILE as u64 - PAYLOAD as u64;
++            let mut serial = scanner(&clock, &queries, None).unwrap();
++            serial.bytes = before;
++            let first = entries.iter().try_for_each(|entry| {
++                let name = &names[entry.0.start as usize..entry.0.end as usize];
++                serial.file(&dir, name, name, false)
++            });
++            let expected = first.unwrap_err();
++            assert_eq!(expected.status, Status::Blocked);
++            let mut parallel = scanner(&clock, &queries, None).unwrap();
++            parallel.bytes = before;
++            let found = parallel.windowed(&flat, &entries).unwrap_err();
++            assert_eq!(found, expected);
++
++            // With a valid prefix, the helper's original error must surface.
++            fs::write(temp.path().join("p0001.ts"), b"y").unwrap();
++            let mut parallel = scanner(&clock, &queries, None).unwrap();
++            parallel.bytes = before;
++            assert_eq!(
++                parallel.windowed(&flat, &entries).unwrap_err().status,
++                Status::Exhausted
++            );
++        }
++
++        #[test]
++        fn suffix_exact_capacity_spill_and_next_odd_block() {
++            let temp = tempfile::tempdir().unwrap();
++            let count = 2 * LEAVES + 3;
++            let (names, entries) = select(count);
++            let line = |i: usize, spill: bool| {
++                let mut bytes = format!("// π\r\n// item {i}\n").into_bytes();
++                if i == LEAVES - 1 || i == LEAVES || i >= 2 * LEAVES - 1 {
++                    bytes.extend_from_slice(b"ababa\n");
++                }
++                bytes.resize(PAYLOAD / LEAVES + usize::from(spill), b' ');
++                bytes
++            };
++            for i in 0..count {
++                fs::write(temp.path().join(format!("p{i:04}.ts")), line(i, false)).unwrap();
++            }
++            let (_, dir) = root(temp.path()).unwrap();
++            let flat = Flat {
++                dir: &dir,
++                prefix: "nested/",
++                names: &names,
++            };
++            let queries = ["aba".to_owned(), "missing".to_owned(), "item".to_owned()];
++            let clock = Clock::new(Limits::new(30, 1024), Arc::new(AtomicBool::new(false)));
++            for (spill, staged) in [(false, LEAVES + 1), (true, LEAVES - 1)] {
++                let end = 2 * LEAVES - 1;
++                fs::write(temp.path().join(format!("p{end:04}.ts")), line(end, spill)).unwrap();
++                for verify in [false, true] {
++                    let mut serial = scanner(&clock, &queries, None).unwrap();
++                    let mut parallel = scanner(&clock, &queries, None).unwrap();
++                    serial.verify = verify;
++                    parallel.verify = verify;
++                    for entry in &entries {
++                        let name = &names[entry.0.start as usize..entry.0.end as usize];
++                        serial
++                            .file(&dir, name, &format!("nested/{name}"), false)
++                            .unwrap();
++                    }
++                    assert_eq!(parallel.windowed(&flat, &entries).unwrap(), staged);
++                    assert_eq!(parallel.bytes, serial.bytes);
++                    assert_eq!(parallel.files, count);
++                    assert_eq!(parallel.tree.finalize(), serial.tree.finalize());
++                    for (left, right) in serial.patterns.iter().zip(&parallel.patterns) {
++                        assert_eq!(left.matches, right.matches);
++                        assert_eq!(left.hits, right.hits);
++                    }
++                    if !verify {
++                        assert_eq!(parallel.patterns[0].matches, 6);
++                        assert_eq!(parallel.patterns[1].matches, 0);
++                        assert_eq!(parallel.patterns[2].matches, count as u64);
++                        assert_eq!(parallel.patterns[2].hits.len(), HITS);
++                    }
++                }
++            }
++        }
++
++        #[test]
++        fn suffix_matches_original_stream_order_and_falls_back_before_oversized_member() {
++            let temp = tempfile::tempdir().unwrap();
++            let (names, entries) = select(18);
++            for i in 0..entries.len() {
++                let body = match i {
++                    0 | 9 => Vec::new(),
++                    13 => vec![b' '; PAGE],
++                    15 => vec![b' '; PAGE + 1],
++                    _ => format!("π\r\nmarker{i} marker\n").into_bytes(),
++                };
++                fs::write(temp.path().join(format!("p{i:04}.ts")), body).unwrap();
++            }
++            let (_, dir) = root(temp.path()).unwrap();
++            let flat = Flat {
++                dir: &dir,
++                prefix: "pkg/",
++                names: &names,
++            };
++            let queries = [
++                "marker".to_owned(),
++                "marker12".to_owned(),
++                "absent".to_owned(),
++            ];
++            let clock = Clock::new(Limits::new(15, 1024), Arc::new(AtomicBool::new(false)));
++            for verify in [false, true] {
++                let mut serial = scanner(&clock, &queries, None).unwrap();
++                let mut split = scanner(&clock, &queries, None).unwrap();
++                serial.verify = verify;
++                split.verify = verify;
++                for i in 0..entries.len() {
++                    let name = format!("p{i:04}.ts");
++                    serial
++                        .file(&dir, &name, &format!("pkg/{name}"), false)
++                        .unwrap();
++                }
++                assert_eq!(split.windowed(&flat, &entries).unwrap(), 6);
++                assert_eq!(split.files, serial.files);
++                assert_eq!(split.bytes, serial.bytes);
++                assert_eq!(split.tree.finalize(), serial.tree.finalize());
++                for (a, b) in serial.patterns.iter().zip(&split.patterns) {
++                    assert_eq!(a.matches, b.matches);
++                    assert_eq!(a.hits, b.hits);
++                }
++            }
++        }
++
++        #[test]
++        fn suffix_enforces_admission_content_link_and_cancellation_checks() {
++            let temp = tempfile::tempdir().unwrap();
++            let (names, entries) = select(2);
++            let early = temp.path().join("p0000.ts");
++            let late = temp.path().join("p0001.ts");
++            fs::write(&early, b"x").unwrap();
++            fs::write(&late, b"y").unwrap();
++            let (_, dir) = root(temp.path()).unwrap();
++            let flat = Flat {
++                dir: &dir,
++                prefix: "",
++                names: &names,
++            };
++            let queries = ["missing".to_owned()];
++            let stop = Arc::new(AtomicBool::new(false));
++            let clock = Clock::new(Limits::new(15, 1024), stop.clone());
++            let mut near_cap = scanner(&clock, &queries, None).unwrap();
++            near_cap.bytes = MAX_TOTAL - 2;
++            assert_eq!(near_cap.windowed(&flat, &entries).unwrap(), 0);
++            assert_eq!(near_cap.bytes, MAX_TOTAL);
++            let mut too_many = scanner(&clock, &queries, None).unwrap();
++            too_many.bytes = MAX_TOTAL - 1;
++            assert_eq!(
++                too_many.windowed(&flat, &entries).unwrap_err().status,
++                Status::Exhausted
++            );
++            let run = || {
++                scanner(&clock, &queries, None)
++                    .unwrap()
++                    .windowed(&flat, &entries)
++            };
++            fs::write(&late, [255]).unwrap();
++            assert_eq!(run().unwrap_err().status, Status::Blocked);
++            fs::remove_file(&late).unwrap();
++            std::os::unix::fs::symlink(&early, &late).unwrap();
++            assert_eq!(run().unwrap_err().status, Status::Blocked);
++            fs::remove_file(&late).unwrap();
++            let other = temp.path().join("new.ts");
++            fs::write(&other, b"y").unwrap();
++            fs::hard_link(&other, &late).unwrap();
++            assert_eq!(run().unwrap_err().status, Status::Blocked);
++            let mut cancelled = scanner(&clock, &queries, None).unwrap();
++            stop.store(true, Ordering::SeqCst);
++            assert_eq!(
++                cancelled.windowed(&flat, &entries).unwrap_err().status,
++                Status::Cancelled
++            );
++        }
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;

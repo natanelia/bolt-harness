@@ -1,0 +1,20 @@
+{
+  "binary_sha256": "9abaccc7fc0a2968f27c00a164ea70d74f192d56b31f4aa23bd347d02bb24e9c",
+  "bytes": 7537408,
+  "cargo_flags": [
+    "--offline",
+    "--locked",
+    "--release",
+    "--target",
+    "x86_64-unknown-linux-musl",
+    "--features",
+    "checkpoint"
+  ],
+  "fmt_elapsed_ns": 1680759347,
+  "label": "leaf",
+  "old_sha256": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+  "patch_sha256": "aa6968011d7a01ae65a3cd6ee6d796f0e721bc575af718c634c6b1a769256034",
+  "release": "0fe0e4bb0a255ea404045e65f1c5cfbbcdad477c",
+  "release_elapsed_ns": 206210175377,
+  "test_elapsed_ns": 31849802308
+}

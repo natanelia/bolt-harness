@@ -1,0 +1,36 @@
+{
+  "affinity": [
+    2,
+    3
+  ],
+  "binary": {
+    "candidate": "9abaccc7fc0a2968f27c00a164ea70d74f192d56b31f4aa23bd347d02bb24e9c",
+    "control": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8"
+  },
+  "cases": {
+    "added_caller": "stale",
+    "aliased_names": "blocked",
+    "bytes_65536": "answered",
+    "bytes_65537": "answered",
+    "changed_mode": "stale",
+    "changed_non_hit": "stale",
+    "final": "answered",
+    "identical_replacement": "stale",
+    "ignored_invalid_outside_glob": "answered",
+    "invalid_utf8": "blocked",
+    "linked_leaf": "blocked",
+    "multiple_links": "blocked",
+    "narrowed": "answered",
+    "ordered_counts": "answered",
+    "pinned": "answered",
+    "removed_non_hit": "stale",
+    "restored_bytes": "answered",
+    "restored_identity": "answered",
+    "terminal_control": "blocked"
+  },
+  "driver": "3e25730bb7f003bfa268d634d8b60b95150cfaea94b7890fd053ffbd4db50d8c",
+  "files": 2050,
+  "host": "Linux x86-64",
+  "provider": false,
+  "schema": "bolt.directory-pair-checks/1"
+}

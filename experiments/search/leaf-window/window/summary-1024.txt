@@ -1,0 +1,49 @@
+1,024 files · 100 measured pairs per mode · 19 checks
+Control ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8
+Candidate 9abaccc7fc0a2968f27c00a164ea70d74f192d56b31f4aa23bd347d02bb24e9c
+Four-term tree 4,096 KiB · eight-term tree 512 KiB
+
+Grouped PTY · 4 terms · candidate quicker in 43/100
+Metric                Control p50 / p95  Candidate p50 / p95    Δ p50     Pair ratio p10 / p50 / p90
+wall_ms                 29.383 /   44.451    29.245 /   48.614      0.877     0.797 / 1.037 / 1.220
+Pss                       3140 /     3140      3208 /     3208         68     1.003 / 1.022 / 1.023
+Pss_Anon                   152 /      152       144 /      144         -8     0.947 / 0.947 / 0.973
+Pss_File                  2988 /     2988      3064 /     3064         76     1.004 / 1.025 / 1.025
+Rss                       3148 /     3148      3216 /     3216         68     1.003 / 1.022 / 1.023
+fds                          4 /        4         4 /        4          0     1.000 / 1.000 / 1.000
+threads                      3 /        3         3 /        3          0     1.000 / 1.000 / 1.000
+rchar                  8391646 /  8391646   8391646 /  8391646          0     1.000 / 1.000 / 1.000
+control first · 50 pairs · median wall ratio 1.037
+candidate first · 50 pairs · median wall ratio 1.023
+
+New process · 4 terms · candidate quicker in 51/100
+Metric                Control p50 / p95  Candidate p50 / p95    Δ p50     Pair ratio p10 / p50 / p90
+wall_ms                 32.072 /   46.954    32.165 /   54.969     -0.194     0.816 / 0.993 / 1.244
+cpu_ms                  31.260 /   41.171    31.173 /   52.113      0.184     0.830 / 1.007 / 1.215
+observed_ms             15.838 /   21.509    16.110 /   24.559     -0.092     0.815 / 0.994 / 1.258
+recheck_ms              12.368 /   17.642    12.411 /   20.189      0.376     0.784 / 1.027 / 1.314
+outside_passes_ms        3.717 /    7.812     3.544 /    6.860     -0.075     0.494 / 0.977 / 1.843
+minor_faults               314 /      314       318 /      319          5     1.013 / 1.016 / 1.019
+voluntary_switches           5 /        6         5 /        7          0     0.833 / 1.000 / 1.200
+forced_switches              2 /        8         1 /        9          0     —
+user_ms                 16.628 /   28.953    15.465 /   28.474     -0.576     0.465 / 0.977 / 1.899
+system_ms               15.121 /   29.872    16.942 /   30.561      0.302     0.506 / 1.022 / 2.474
+control first · 50 pairs · median wall ratio 0.969
+candidate first · 50 pairs · median wall ratio 1.050
+
+New process · 8 terms · wait4 · candidate quicker in 58/100
+Metric                Control p50 / p95  Candidate p50 / p95    Δ p50     Pair ratio p10 / p50 / p90
+wall_ms                 19.458 /   27.464    18.605 /   25.470     -0.903     0.739 / 0.951 / 1.251
+cpu_ms                  18.802 /   27.223    18.027 /   24.688     -0.841     0.736 / 0.953 / 1.257
+observed_ms              8.673 /   12.606     8.364 /   12.825      0.072     0.659 / 1.008 / 1.410
+recheck_ms               7.775 /   11.030     7.105 /   11.075     -0.577     0.615 / 0.942 / 1.501
+outside_passes_ms        3.010 /    6.257     2.694 /    5.316     -0.133     0.499 / 0.946 / 1.639
+minor_faults               361 /      362       366 /      367          5     1.011 / 1.014 / 1.017
+voluntary_switches           5 /        6         5 /        7          0     0.833 / 1.000 / 1.200
+forced_switches              0 /        4         0 /        6          0     —
+maxrss_kib                2956 /     2960      3032 /     3036         76     1.024 / 1.026 / 1.027
+control first · 48 pairs · median wall ratio 0.960
+candidate first · 52 pairs · median wall ratio 0.935
+
+Ratios divide candidate by control within each pair. Bands show sample variation.
+Times in ms. RSS/PSS in KiB. Dashes indicate a zero baseline. Terminal counters are prompt snapshots. wait4 RSS is a child peak.
