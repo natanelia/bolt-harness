@@ -1,0 +1,40 @@
+{
+  "schema": "bolt.carrier-diagnostic/1",
+  "control": {
+    "scripted": {
+      "launches": 3,
+      "elapsed_us": 30592993,
+      "first_eligible_us": 30588639,
+      "create_us": 8211425,
+      "attach_us": 20916283,
+      "cleanup_us": 920987,
+      "meter_wall_us": 17830076,
+      "meter_cpu_us": 15322480,
+      "guest_driver_us": 15532771,
+      "qemu_peak_rss_kib": 176536,
+      "controller_peak_pss_kib": 1947,
+      "create_share": 0.26841,
+      "create_reduction_needed_for_15pct_total": 0.55885
+    },
+    "correct": {
+      "launches": 2,
+      "elapsed_us": 16390084,
+      "first_eligible_us": 16386440,
+      "create_us": 4647677,
+      "attach_us": 10910357,
+      "cleanup_us": 415968,
+      "meter_wall_us": 8765196,
+      "meter_cpu_us": 9050041,
+      "guest_driver_us": 7387218,
+      "qemu_peak_rss_kib": 176416,
+      "controller_peak_pss_kib": 1907,
+      "create_share": 0.28357,
+      "create_reduction_needed_for_15pct_total": 0.52898
+    }
+  },
+  "note": "Meter and worker durations are nested in attached execution. Required reductions hold all non-creation work fixed. These are sensitivity estimates.",
+  "checkpoint_bytes": {
+    "vm/states/js": 120227007,
+    "vm/states/py": 75394749
+  }
+}
