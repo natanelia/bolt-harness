@@ -29,16 +29,14 @@ def exact(conn, n):
     return bytes(chunks)
 
 
-def prompt_state(prompt):
-    # The Rust projection ends its single JSON line with LF. Unicode line and
-    # paragraph separators are ordinary JSON string content, not delimiters.
-    start = prompt.removesuffix("\n").rfind("\n") + 1
-    return start, strict_object(prompt[start:])
-
-
 def decide_fixture(request, _checkpoint=None):
     # The fixture only proposes the documented two-turn spelling exercise.
-    _, ctx = prompt_state(request["prompt"])
+    # The state is one LF-delimited JSON object, optionally ending in LF.
+    # U+2028 and U+2029 in a source string are part of the object.
+    prompt = request["prompt"]
+    end = len(prompt) - int(prompt.endswith("\n"))
+    start = prompt.rfind("\n", 0, end) + 1
+    ctx = strict_object(prompt[start:end])
     if not ctx["recent"]:
         action = {"op": "inspect", "path": ctx["files"][0]["path"], "start": 1, "end": 0, "query": ""}
     else:
@@ -157,27 +155,7 @@ def operation_first(schema):
     return {**schema, "properties": {**fields, "action": {**action, "anyOf": variants}}}
 
 
-ANSWER_EXAMPLE = (
-    'If recent observations already answer the question, finish now. '
-    'For example, a timeout of 30 in span s9 could be answered with '
-    '{"action":{"op":"finish","answer":"30","refs":["s9"]}}. '
-    'Use the actual answer and span from the data below. If evidence is missing, inspect it.'
-)
-
-
-def with_answer_example(prompt):
-    """Keep the final serialized state and all original policy bytes intact."""
-    if "\n" not in prompt.removesuffix("\n"):
-        return prompt
-    start, state = prompt_state(prompt)
-    if state.get("mode") != "ask" or not state.get("recent"):
-        return prompt
-    if len(prompt.encode()) + 1 + len(ANSWER_EXAMPLE.encode()) > 65536:
-        return prompt
-    return prompt[:start] + ANSWER_EXAMPLE + "\n" + prompt[start:]
-
-
-def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_eval=False, answer_example=False):
+def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_eval=False):
     import llama_cpp
 
     if interrupt_eval and getattr(llama_cpp, "__version__", None) != "0.3.19":
@@ -196,16 +174,13 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_
         schema = request["response_schema"]
         if op_first:
             schema = operation_first(schema)
-        prompt = request["prompt"]
-        if answer_example:
-            prompt = with_answer_example(prompt)
         model.reset()
         model.checkpoint = checkpoint
         if interrupt is not None:
             interrupt.check = checkpoint
         try:
             answer = model.create_chat_completion(
-                messages=[{"role": "user", "content": prompt}],
+                messages=[{"role": "user", "content": request["prompt"]}],
                 response_format={"type": "json_object", "schema": schema},
                 max_tokens=request["max_tokens"], temperature=0)
         finally:
@@ -292,8 +267,6 @@ def main():
                              "Smaller batches check cancellation more often.")
     parser.add_argument("--interrupt-eval", action="store_true",
                         help="Experimental CPU abort callback with llama-cpp-python 0.3.19")
-    parser.add_argument("--answer-example", action="store_true",
-                        help="Try one local answer example on investigations with prior observations.")
     parser.add_argument("--operation-first", action="store_true",
                         help="Emit the operation name before its arguments in the local grammar.")
     model = parser.add_mutually_exclusive_group(required=True)
@@ -307,8 +280,8 @@ def main():
         parser.error("Invalid memory or CPU allowance")
     if not 1 <= args.batch_tokens <= 512:
         parser.error("Use a prompt batch size of 1–512 tokens.")
-    if args.fixture and (args.batch_tokens != 512 or args.operation_first or args.interrupt_eval or args.answer_example):
-        parser.error("Model presentation and evaluation controls require --gguf.")
+    if args.fixture and (args.batch_tokens != 512 or args.operation_first or args.interrupt_eval):
+        parser.error("Prompt batch, grammar and evaluation controls require --gguf.")
     if sys.platform.startswith("linux"):
         cap = args.memory_mib * 1048576
         resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
@@ -321,7 +294,7 @@ def main():
         os.environ["OMP_NUM_THREADS"] = str(args.threads)
         identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads,
                                          args.batch_tokens, op_first=args.operation_first,
-                                         interrupt_eval=args.interrupt_eval, answer_example=args.answer_example)
+                                         interrupt_eval=args.interrupt_eval)
     served = bytes.fromhex(raw)
     del raw
     serve(args.directory, args.memory_mib, identity, decide, served)

@@ -14,7 +14,7 @@ from check_local import peer
 
 
 class ModelPeer(unittest.TestCase):
-    def backend(self, threads, batch_tokens=512, *, op_first=False, native=None, answer_example=False):
+    def backend(self, threads, batch_tokens=512, *, op_first=False, native=None):
         runtime = MagicMock()
 
         class Model:
@@ -36,7 +36,7 @@ class ModelPeer(unittest.TestCase):
             binding.Llama = Model
             with patch.dict(sys.modules, llama_cpp=binding):
                 digest, decide = peer.llama_backend(source, threads, batch_tokens, op_first=op_first,
-                                                    interrupt_eval=native is not None, answer_example=answer_example)
+                                                    interrupt_eval=native is not None)
             self.assertEqual(digest, hashlib.sha256(source.read_bytes()).hexdigest())
             runtime.assert_called_once_with(model_path=str(source), n_ctx=16384, n_threads=threads,
                                             n_batch=batch_tokens, n_ubatch=batch_tokens,
@@ -47,6 +47,17 @@ class ModelPeer(unittest.TestCase):
     def result(content, finish="stop"):
         return dict(usage=dict(prompt_tokens=87, completion_tokens=19),
                     choices=[dict(finish_reason=finish, message=dict(content=content))])
+
+    def test_fixture_preserves_json_separators_and_a_single_trailing_lf(self):
+        state = dict(mode="ask", recent=[dict(result=dict(span="s4", text="a\u2028b\u2029c"))])
+        data = json.dumps(state, ensure_ascii=False)
+        for prefix in ("", "first\nsecond\n"):
+            for suffix in ("", "\n"):
+                action = peer.decide_fixture(dict(prompt=prefix + data + suffix))["action"]
+                self.assertEqual(action["refs"], ["s4"])
+        for malformed in (data + "\n\n", data.replace('"s4"', '"s4","span":"s5"')):
+            with self.assertRaises(ValueError):
+                peer.decide_fixture(dict(prompt=malformed))
 
     def test_operation_first_grammar_preserves_every_field_and_prompt(self):
         variants = []
@@ -78,31 +89,6 @@ class ModelPeer(unittest.TestCase):
         module.ggml_abort_callback.side_effect = lambda callback: callback
         module.llama_get_memory.return_value = "kv"
         return module
-
-    def test_answer_example_is_opt_in_and_preserves_the_exact_state(self):
-        state = dict(mode="ask", recent=[dict(result=dict(span="s4", text="data\u2028data"))])
-        data = json.dumps(state, ensure_ascii=False)
-        policy = "first\nsecond\n"
-        orig = policy + data + "\n"
-        self.assertEqual(peer.prompt_state(orig), (len(policy), state))
-        self.assertEqual(peer.prompt_state(orig.rstrip("\n")), (len(policy), state))
-        self.assertEqual(peer.decide_fixture(dict(prompt=orig))["action"]["refs"], ["s4"])
-        for enabled in (True, False):
-            model, decide = self.backend(2, answer_example=enabled)
-            model.create_chat_completion.return_value = self.result('{"action":{"op":"finish"}}')
-            request = dict(prompt=orig, response_schema={}, max_tokens=96)
-            decide(request)
-            message, = model.create_chat_completion.call_args.kwargs["messages"]
-            self.assertEqual(message["content"], policy + (peer.ANSWER_EXAMPLE + "\n" if enabled else "") + data + "\n")
-            self.assertEqual(request["prompt"], orig)
-        self.assertEqual(peer.with_answer_example(policy + data), policy + peer.ANSWER_EXAMPLE + "\n" + data)
-        room = 65536 - len((peer.ANSWER_EXAMPLE + "\n" + orig).encode())
-        self.assertEqual(len(peer.with_answer_example("x"*room + orig).encode()), 65536)
-        for ignored in ("x"*(room+1) + orig, policy + json.dumps(dict(state, mode="fix")), policy + json.dumps(dict(state, recent=[])),
-                        "文"*21800 + orig, "legacy"):
-            self.assertEqual(peer.with_answer_example(ignored), ignored)
-        with self.assertRaises(ValueError):
-            peer.with_answer_example(policy + '{"mode":"ask","mode":"fix","recent":[1]}')
 
     def test_native_abort_is_scoped_and_clears_interrupted_state(self):
         binding = self.binding()

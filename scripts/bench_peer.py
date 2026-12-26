@@ -80,8 +80,6 @@ def session(args, root, env, *, service=(PEER,)):
                 "--memory-mib", str(memory), "--batch-tokens", str(args.batch_tokens), *model]
     if getattr(args, "interrupt_eval", False):
         commands.append("--interrupt-eval")
-    if getattr(args, "answer_example", False):
-        commands.append("--answer-example")
     if getattr(args, "operation_first", False):
         commands.append("--operation-first")
     start = now()
@@ -192,7 +190,7 @@ def capture(args):
                            tasks=args.tasks, modes=args.modes, memory_mib=memory, threads=args.threads,
                            batch_tokens=None if args.fixture else args.batch_tokens,
                            operation_first=args.operation_first, interrupt_eval=args.interrupt_eval,
-                           answer_example=args.answer_example,
+                           answer_example=False,
                            started_ns=start, startup_us=launch_us, peer_kib=peer_memory(proc.pid),
                            environment=environment()))
             print(f"Local peer ready in {launch_us/1e6:.3f} s", flush=True)
@@ -343,7 +341,6 @@ def main():
     parser.add_argument("--modes", nargs="+", choices=MODES, default=list(MODES))
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--batch-tokens", type=int, default=512)
-    parser.add_argument("--answer-example", action="store_true")
     parser.add_argument("--operation-first", action="store_true")
     parser.add_argument("--interrupt-eval", action="store_true")
     parser.add_argument("--memory-mib", type=int, default=4096)
@@ -358,7 +355,7 @@ def main():
             parser.error("Supply --binary, --out and the expected --sha256 for a GGUF")
         if len(set(args.tasks)) != len(args.tasks) or len(set(args.modes)) != len(args.modes):
             parser.error("Choose each task and mode once")
-        if args.fixture and (args.operation_first or args.interrupt_eval or args.answer_example):
+        if args.fixture and (args.operation_first or args.interrupt_eval):
             parser.error("Grammar and evaluation experiments require a GGUF")
         if not 1 <= args.batch_tokens <= 512 or (args.fixture and args.batch_tokens != 512):
             parser.error("Use 1–512 batch tokens for a GGUF and the default for fixtures")
