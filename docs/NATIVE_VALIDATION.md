@@ -1,14 +1,14 @@
 # Run Bolt on your own machine
 
-Use the **single-platform** archive for your host. Bolt runs directly from the extracted folder. These steps work offline without an account, Codex CLI, Rust toolchain or guest. Only the self-tests need Python 3.11+.
+Use the **single-platform** archive for your host. Bolt runs directly from the extracted folder. The installation check expects `bh` or `bh.exe` beside `BUILD.json`. The source ZIP omits the executable and the combined ZIP keeps each one under `bin/`. These steps work offline without an account, Codex CLI, Rust toolchain or guest. Only the self-tests need Python 3.11+.
 
 ## Choose the archive
 
-Every filename starts with `Bolt-5.0.0-alpha.9-preview-`. The middle column shows the target Bolt should report when running natively.
+Every filename starts with `Bolt-5.0.0-alpha.9-preview-`. Compare the middle column with the first line of the check summary or with `host.bh_target` in the JSON report.
 
-| Archive ending | Expected `bh_target` | Validation scope |
+| Archive ending | Expected native target | Validation scope |
 | --- | --- | --- |
-| `linux-x86_64.tar.gz` | `linux-x86_64` | [Prior alpha.8 self-test](../evidence/alpha8/offline/host.json) |
+| `linux-x86_64.tar.gz` | `linux-x86_64` | [18 native CLI checks](../evidence/alpha9/offline/host.json) |
 | `linux-arm64.tar.gz` | `linux-aarch64` | Emulated ARM Linux only |
 | `macos-universal.tar.gz` | `macos-aarch64` on Apple Silicon or `macos-x86_64` on Intel | macOS 13+. Cross-compiled slices, inspected Mach-O metadata and ARM code pages. No native Mac run |
 | `windows-x86_64.zip` | `windows-x86_64` | Wine on Linux only |
