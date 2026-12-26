@@ -25,7 +25,7 @@ from search_fixtures import record
 
 ROOT = Path(__file__).resolve().parents[1]
 PEER = ROOT / "integrations/local/peer.py"
-SCHEMA = "bolt.peer-trial/3"
+SCHEMA = "bolt.peer-trial/4"
 ORIGINAL_PEER = "9c7986eeb3258b377606f0a042de47b8e405503cc3021788c91e2e6b5c6cbd39"
 FIXTURE = hashlib.sha256(b"bolt.local/1 deterministic fixture").hexdigest()
 TASKS = ("ask", "fix")
@@ -80,6 +80,8 @@ def session(args, root, env, *, service=(PEER,)):
                 "--memory-mib", str(memory), "--batch-tokens", str(args.batch_tokens), *model]
     if getattr(args, "interrupt_eval", False):
         commands.append("--interrupt-eval")
+    if getattr(args, "answer_example", False):
+        commands.append("--answer-example")
     if getattr(args, "operation_first", False):
         commands.append("--operation-first")
     start = now()
@@ -190,6 +192,7 @@ def capture(args):
                            tasks=args.tasks, modes=args.modes, memory_mib=memory, threads=args.threads,
                            batch_tokens=None if args.fixture else args.batch_tokens,
                            operation_first=args.operation_first, interrupt_eval=args.interrupt_eval,
+                           answer_example=args.answer_example,
                            started_ns=start, startup_us=launch_us, peer_kib=peer_memory(proc.pid),
                            environment=environment()))
             print(f"Local peer ready in {launch_us/1e6:.3f} s", flush=True)
@@ -234,7 +237,8 @@ def batch_size(record, version):
     if record["schema"] == version+"/2":
         require("interrupt_eval" not in record, "Legacy peers did not use native interruption")
     else:
-        require(record["schema"] == version+"/3" and type(record.get("interrupt_eval")) is bool
+        current = version == "bolt.peer-trial" and record["schema"] == SCHEMA
+        require((current or record["schema"] == version+"/3") and type(record.get("interrupt_eval")) is bool
                 and (not synthetic or not record["interrupt_eval"]), "Invalid interrupt setting")
     require((size is None if synthetic else type(size) is int and 1 <= size <= 512),
             "Invalid or missing inference batch")
@@ -245,6 +249,8 @@ def audit(path):
     with path.open() as f:
         h, *rows, end = map(json.loads, f)
     batch_size(h, "bolt.peer-trial")
+    require((type(h.get("answer_example")) is bool and (not h["answer_example"] or h["model"] != FIXTURE))
+            if h["schema"] == SCHEMA else "answer_example" not in h, "Invalid presentation setting")
     require(("operation_first" not in h if h["schema"].endswith("/1")
              else type(h.get("operation_first")) is bool and
              (not h["operation_first"] or h["model"] != FIXTURE)), "Missing or invalid grammar mode")
@@ -337,6 +343,7 @@ def main():
     parser.add_argument("--modes", nargs="+", choices=MODES, default=list(MODES))
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--batch-tokens", type=int, default=512)
+    parser.add_argument("--answer-example", action="store_true")
     parser.add_argument("--operation-first", action="store_true")
     parser.add_argument("--interrupt-eval", action="store_true")
     parser.add_argument("--memory-mib", type=int, default=4096)
@@ -351,7 +358,7 @@ def main():
             parser.error("Supply --binary, --out and the expected --sha256 for a GGUF")
         if len(set(args.tasks)) != len(args.tasks) or len(set(args.modes)) != len(args.modes):
             parser.error("Choose each task and mode once")
-        if args.fixture and (args.operation_first or args.interrupt_eval):
+        if args.fixture and (args.operation_first or args.interrupt_eval or args.answer_example):
             parser.error("Grammar and evaluation experiments require a GGUF")
         if not 1 <= args.batch_tokens <= 512 or (args.fixture and args.batch_tokens != 512):
             parser.error("Use 1–512 batch tokens for a GGUF and the default for fixtures")

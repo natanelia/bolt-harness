@@ -88,6 +88,28 @@ class TrialAudit(unittest.TestCase):
                     path.write_text("".join(json.dumps(d)+"\n" for d in data))
                     lab.audit(path)
 
+    def test_presentations_must_be_recorded_and_require_real_inference(self):
+        rows = list(map(json.loads, (ROOT/"operation-first.jsonl").read_text().splitlines()))
+        fixture = list(map(json.loads, (ROOT/"fixture.jsonl").read_text().splitlines()))
+
+        def read(directory, trial, **changes):
+            path = Path(directory)/"sample"
+            header = dict(trial[0], **changes)
+            path.write_text("".join(json.dumps(row)+"\n" for row in [header, *trial[1:]]))
+            return lab.audit(path)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            setting = dict(schema=lab.SCHEMA, interrupt_eval=False)
+            header, _ = read(tmp, rows, **setting, answer_example=True)
+            self.assertTrue(header["answer_example"])
+            for value in (None, 1, "yes"):
+                with self.subTest(example=value), self.assertRaises(ValueError):
+                    read(tmp, rows, **setting, answer_example=value)
+            with self.assertRaises(ValueError):
+                read(tmp, rows, answer_example=True)
+            with self.assertRaises(ValueError):
+                read(tmp, fixture, **setting, batch_tokens=None, operation_first=False, answer_example=True)
+
     def test_unmodified_peer_charged_all_blocked_attempts(self):
         header, rows = lab.audit(ROOT/"standard.jsonl")
         self.assertEqual(header["runtime"], "0.3.19")

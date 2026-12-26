@@ -101,3 +101,16 @@ python3 -EsB scripts/check_local_stop.py --binary "$BH" --python "$PYTHON" \
   --gguf "$GGUF" --sha256 "$EXPECTED_SHA256" --operation-first \
   --interrupt-eval --count 3 --after fix --out new-stop-native.json
 ```
+
+## A cited answer can still miss the question
+
+The small local model received a focused question about the value of the color in a TypeScript declaration. The trial asked whether one example of an answer and its citation would avoid another decision. Both attempts used the same pinned model on the CPU, with operation-first arguments and a 512-token batch. Each attempted one real local inference. Neither met the independent grade.
+
+| Attempt | Controller outcome | Input / output tokens | Wall time | Independent grade |
+| --- | --- | ---: | ---: | --- |
+| [First implementation](answer-example-a.jsonl) | Blocked | 705 / 70 | 64.830 s | Miss |
+| [Corrected prompt boundary](answer-example-b.jsonl) | Answered with a citation | 771 / 19 | 59.838 s | Miss |
+
+The first implementation looked for state after the last line feed. Bolt's state already ended in a line feed, so that attempt omitted the example despite the enabled setting. The second recognized the final JSON line, including its terminator. It cited a valid span without giving the required exact answer. Startup took an additional 15.604 and 15.282 seconds. The two samples have different inputs and a failed intervention. They do not establish a latency effect. No credential, third-party service or billing permission was used.
+
+Use `python3 -EsB scripts/bench_peer.py --audit evidence/development/local/answer-example-b.jsonl` to check the saved result. The grade is independent of the controller's success status.
