@@ -24,3 +24,24 @@ python3 -EsB scripts/bench_layout.py /path/to/old/bh /path/to/new/bh --copies 8 
 python3 -EsB scripts/bench_layout.py --audit evidence/development/layout/engine.jsonl
 (cd scripts && python3 -EsB -m unittest test_bench_layout)
 ```
+
+## Memory while the private guest runs
+
+Three more paired Python repairs on the same builds produced the same patch and observations. The [monitor](../../../scripts/bench_layout_guest.py) resumes draining each controller’s pipes after sampling its own memory counters roughly every 250 ms. It takes the highest PSS sample in each task and reports the median of the three samples per build. [Raw observations](guest-engine.jsonl) include every sample and the separate controller-reported numbers.
+
+| KiB at the highest sampled PSS | Earlier | Later | Change |
+| --- | ---: | ---: | ---: |
+| Controller PSS | 4,780 | 5,556 | +776 |
+| Executable mappings from the binary | 4,046 | 4,446 | +400 |
+| Other mappings from the binary | 510 | 894 | +384 |
+| All remaining mappings | 224 | 216 | −8 |
+| File-backed PSS | 4,544 | 5,324 | +780 |
+| Anonymous PSS | 236 | 232 | −4 |
+
+The mapping classes and backing classes are two views of the same total. Most of the increase comes from pages mapped from the executable. The file itself grew by 15 KiB. Reaching different code and neighboring pages can easily cost more than that. This experiment does not separate instruction placement, page fault behavior and code newly used by the guest engine. Guest runtime, the daemon and Docker clients have their own memory costs. Short peaks between samples can be missed. The instrumented runs are for attribution only.
+
+```sh
+python3 -EsB scripts/bench_layout_guest.py --audit evidence/development/layout/guest-engine.jsonl
+# Requires the pinned local guest and the bundled checkout fixture
+python3 -EsB scripts/bench_layout_guest.py /path/to/old/bh /path/to/new/bh --pairs 3 --out guest.jsonl
+```

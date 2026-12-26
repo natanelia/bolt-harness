@@ -35,10 +35,9 @@ def placements(cycles, copies):
             yield cycle, arm, cycle % copies
 
 
-def snapshot(process):
-    # Sample only the child started for this trial, while waiting for its next command.
-    # Work with aggregate mapping counters. Do not keep addresses or paths.
-    item = child_snapshot(process)
+def snapshot(process, counters=child_snapshot):
+    # Only sample this trial’s child. Keep aggregate counters, no addresses or paths.
+    item = counters(process)
     exe = Path(process.args[0]).stat()
     classes = defaultdict(int)
     category = None

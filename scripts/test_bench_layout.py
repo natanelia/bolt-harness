@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 import bench_layout as layout
+import bench_layout_guest as guests
 
 ROOT = Path(__file__).resolve().parents[1] / "evidence" / "development" / "layout"
 
@@ -29,6 +30,37 @@ class Layout(unittest.TestCase):
             builds[arm] = json.loads(lines[1])["sha256"]
         with self.path.open("rb") as src:
             self.assertEqual(json.loads(next(src))["binaries"], builds)
+
+    def test_independent_guest_observations(self):
+        path = ROOT / "guest-engine.jsonl"
+        with contextlib.redirect_stdout(io.StringIO()):
+            cases = guests.audit(path)
+        with path.open("rb") as first, self.path.open("rb") as second:
+            self.assertEqual(json.loads(next(first))["binaries"], json.loads(next(second))["binaries"])
+        for arm in layout.ARMS:
+            self.assertEqual(len(cases[arm]), 3)
+
+    def test_reject_incomplete_guest_checks(self):
+        for change in ("repeat", "timestamp", "inventory", "observation", "drop", "status"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as temp:
+                rows = list(map(json.loads, (ROOT / "guest-engine.jsonl").read_bytes().splitlines()))
+                sample = rows[2]
+                if change == "repeat":
+                    sample["result"]["task"] = rows[1]["result"]["task"]
+                elif change == "timestamp":
+                    sample["readings"][1]["elapsed_ms"] = sample["readings"][0]["elapsed_ms"]
+                elif change == "inventory":
+                    sample["result"]["checks"] = 1
+                elif change == "observation":
+                    sample["result"]["observable"].reverse()
+                elif change == "drop":
+                    sample["readings"] = []
+                elif change == "status":
+                    sample["result"]["status"] = "partial"
+                out = Path(temp) / "guest.jsonl"
+                out.write_text("".join(json.dumps(r) + "\n" for r in rows))
+                with self.assertRaises(ValueError):
+                    guests.audit(out)
 
     def test_reject_inconsistent_evidence(self):
         for change in ("duplicate", "missing", "identity", "reference", "bounds", "decision",
