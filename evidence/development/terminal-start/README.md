@@ -35,3 +35,20 @@ python3 -EsB scripts/bench_welcome.py "$EARLIER" "$TRIAL" --cycles 100 --copies 
 python3 -EsB scripts/bench_welcome.py --audit evidence/development/terminal-start/paired.jsonl
 (cd scripts && python3 -EsB -m unittest test_bench_welcome)
 ```
+
+## One clock through the first file preview
+
+In a [second run](continuous.jsonl) the driver immediately sent each command after the preceding prompt completed. The clock ran continuously from process launch through the final prompt of the file preview. Both output validation and memory sampling took place afterward. All three entry points reached the checked preview sooner at the median and p95. This includes selecting the source and screening it, with no sign-in or inference.
+
+| Launch | Earlier p50 / p95 ms | Trial p50 / p95 ms | Trial faster | Preview PSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| `bh` | 6.618 / 13.633 | 3.911 / 7.523 | 92/100 | 3,124 → 2,568 |
+| `bh chat` | 6.971 / 13.075 | 3.772 / 7.848 | 91/100 | 3,120 → 2,568 |
+| `bh tui` | 7.299 / 18.428 | 4.089 / 8.734 | 92/100 | 3,116 → 2,568 |
+
+Compare the two binaries within each experiment. This trial ran on logical CPUs 2 and 3 with other work on the shared machine. Scheduling and sampling changed between experiments.
+
+```sh
+taskset -c 2,3 python3 -EsB scripts/bench_welcome.py "$EARLIER" "$TRIAL" --continuous --cycles 100 --copies 8 --out through.jsonl
+python3 -EsB scripts/bench_welcome.py --audit evidence/development/terminal-start/continuous.jsonl --continuous
+```
