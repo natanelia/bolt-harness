@@ -15,7 +15,8 @@ import compare
 from compare import ROOT, distribution, environment, require, sha, tree
 from search_fixtures import record
 
-SCHEMA = "bolt.layout.guest/1"
+LEGACY = "bolt.layout.guest/1"
+SCHEMA = "bolt.layout.guest/2"
 INTERVAL = 0.25
 
 
@@ -104,7 +105,7 @@ def audit(path):
     fixture = json.loads((ROOT / "evidence/release/python-fix.jsonl").read_bytes().splitlines()[-1])["receipt"]
     with path.open("rb") as stream:
         head = json.loads(next(stream))
-        require(head["schema"] == SCHEMA and head["interval_ms"] == round(INTERVAL * 1000)
+        require(head["schema"] in (LEGACY, SCHEMA) and head["interval_ms"] == round(INTERVAL * 1000)
                 and type(head["pairs"]) is int and 1 <= head["pairs"] <= 10
                 and set(head["binaries"]) == set(layout.ARMS) and len(set(head["binaries"].values())) == 2,
                 "Bad header")
@@ -129,9 +130,7 @@ def audit(path):
                     require(previous < r["elapsed_ms"] <= task["process_us"] / 1000 + 1
                             and all(type(r[k]) is int and r[k] >= 0 for k in
                                     (*bench_residency.FIELDS, "text", "data", "other"))
-                            and r["text"] and r["data"] and 0 < r["Pss"] <= r["Rss"]
-                            and 0 <= r["Pss"] - r["Pss_Anon"] - r["Pss_File"] - r["Pss_Shmem"] <= 3
-                            and abs(r["Pss"] - r["text"] - r["data"] - r["other"]) <= 64,
+                            and r["text"] and r["data"] and layout.consistent(r, head["schema"] == SCHEMA),
                             "Inconsistent samples")
                     previous = r["elapsed_ms"]
                 # One observation per task. Longer guests should not receive extra weight.

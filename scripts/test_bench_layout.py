@@ -31,6 +31,18 @@ class Layout(unittest.TestCase):
         with self.path.open("rb") as src:
             self.assertEqual(json.loads(next(src))["binaries"], builds)
 
+    def test_rollup_boundaries_around_a_page_fault(self):
+        # First read and final read differ by 72 KiB. The mappings can be
+        # observed at either boundary, or between them.
+        x = dict(initial_pss=4172, Pss=4244, Pss_Anon=640, Pss_File=3604, Pss_Shmem=0,
+                 Rss=4252, text=3042, data=510, other=620)
+        self.assertFalse(layout.consistent(x, False))
+        for faulted in (0, 32, 72):
+            self.assertTrue(layout.consistent(dict(x, text=x["text"] + faulted), True))
+        self.assertFalse(layout.consistent(dict(x, text=3200), True))
+        self.assertFalse(layout.consistent(dict(x, initial_pss=None), True))
+        self.assertFalse(layout.consistent(dict(x, Pss_Anon=636), True))
+
     def test_independent_guest_observations(self):
         path = ROOT / "guest-engine.jsonl"
         with contextlib.redirect_stdout(io.StringIO()):

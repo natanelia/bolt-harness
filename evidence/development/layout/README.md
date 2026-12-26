@@ -45,3 +45,9 @@ python3 -EsB scripts/bench_layout_guest.py --audit evidence/development/layout/g
 # Requires the pinned local guest and the bundled checkout fixture
 python3 -EsB scripts/bench_layout_guest.py /path/to/old/bh /path/to/new/bh --pairs 3 --out guest.jsonl
 ```
+
+## Aligning the memory samples
+
+While screening alternate layouts, one startup sample totaled 4,180 KiB in the mappings after a 4,108 KiB rollup. Measuring the rollup last produced another disagreement, in the other direction. In that case it moved from 4,172 to 4,244 KiB and the mapping sum was 4,172 KiB. A prototype also called the sampler recursively during the first warm-up. It produced no complete pair.
+
+Version 2 of both drivers reads a rollup on each side of the mapping scan. It records the initial PSS, uses the closing rollup for totals and backing, and tests whether the sum of mappings fits within the two readings with the existing rounding allowance. It takes both readings on every sample. Missing counters or an unexplained mismatch still fail the run. The two version 1 files above retain the original single-rollup check. The [audit tests](../../../scripts/test_bench_layout.py) include both orderings and inconsistent totals.

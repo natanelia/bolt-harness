@@ -14,6 +14,7 @@ from time import monotonic_ns
 from unittest.mock import patch
 
 import bench_residency
+from bench_residency import measure as rollup
 from bench_churn import child_snapshot
 from check_chat import PLAIN, receive, terminal
 from check_evidence import digest
@@ -21,7 +22,8 @@ from citation_pairs import expected
 from compare import distribution, environment, require, sha, tree
 from search_fixtures import HIT, LINE, LINE_BYTES, inputs, record
 
-SCHEMA = "bolt.layout/1"
+LEGACY = "bolt.layout/1"
+SCHEMA = "bolt.layout/2"
 SEED = 672314
 ARMS = ("control", "trial")
 STAGES = ("prompt", "preview", "ready", "cited")
@@ -53,6 +55,10 @@ def snapshot(process, counters=child_snapshot):
             classes[category] += int(value)
     require(process.poll() is None and classes["text"] > 0 and classes["data"] > 0,
             "Child exited or executable mappings unavailable")
+    # A waiting controller can finish setting up a worker after flushing the
+    # prompt. Count both boundaries and always report the closing rollup.
+    item["initial_pss"] = item["Pss"]
+    item.update(rollup(process))
     item.update(text=classes["text"], data=classes["data"], other=classes["other"])
     return item
 
@@ -110,6 +116,17 @@ def measure(executables, cycles, copies, root, output):
         record(sink, dict(after=environment()))
 
 
+def consistent(x, bracketed):
+    # Per-mapping values may round down. A worker entering its wait can also
+    # fault in pages between reads. Bound the mapping total by both rollups.
+    start = x.get("initial_pss") if bracketed else x["Pss"]
+    end = x["Pss"]
+    resident = x["text"] + x["data"] + x["other"]
+    return (type(start) is int and start > 0 and
+            0 < end <= x["Rss"] and 0 <= end - x["Pss_Anon"] - x["Pss_File"] - x["Pss_Shmem"] <= 3
+            and min(start, end) - 64 <= resident <= max(start, end) + 64)
+
+
 def audit(path):
     samples = defaultdict(list)
     tasks, base, checks = set(), set(), defaultdict(set)
@@ -119,7 +136,7 @@ def audit(path):
     with path.open("rb") as source:
         head = json.loads(next(source))
         count, copies = head["cycles"], head["copies"]
-        require(head["schema"] == SCHEMA and head["seed"] == SEED and head["units"] == "KiB"
+        require(head["schema"] in (LEGACY, SCHEMA) and head["seed"] == SEED and head["units"] == "KiB"
                 and set(head["binaries"]) == set(ARMS)
                 and all(re.fullmatch(r"[0-9a-f]{64}", v) for v in head["binaries"].values())
                 and head["fixture"] == hashlib.sha256(BODY).hexdigest()
@@ -142,9 +159,7 @@ def audit(path):
                 require(all(type(x[k]) is int and x[k] >= 0 for k in
                             (*bench_residency.FIELDS, "text", "data", "other", "fds", "threads"))
                         and x["text"] and x["data"] and x["fds"] and x["threads"]
-                        and 0 < x["Pss"] <= x["Rss"]
-                        and 0 <= x["Pss"] - sum(x[k] for k in ("Pss_Anon", "Pss_File", "Pss_Shmem")) <= 3
-                        and abs(x["Pss"] - x["text"] - x["data"] - x["other"]) <= 64,
+                        and consistent(x, head["schema"] == SCHEMA),
                         "Invalid or inconsistent memory samples")
             if cycle:
                 samples[arm].append(row)
