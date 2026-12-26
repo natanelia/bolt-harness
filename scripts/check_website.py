@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import re
+import shlex
 import shutil
 from urllib.parse import unquote, urlsplit
 
@@ -50,7 +51,7 @@ def downloads(names, required):
                  "windows-x86_64.zip", "windows-arm64.zip", "source.zip", "linux-guest.tar.gz")
     expected = {f"Bolt-{version}-preview-{name}" for name in artifacts}
     expected.update(("bolt-measurements.zip", "SHA256SUMS"))
-    require(expected <= names, f"Missing download links: {sorted(expected - names)}")
+    require(expected == names, f"Unexpected or missing download links: {sorted(expected ^ names)}")
     folder = SITE / "downloads"
     missing = {name for name in names if not (folder/name).is_file()}
     require(not required or not missing, f"Unstaged downloads: {sorted(missing)}")
@@ -74,6 +75,13 @@ def downloads(names, required):
     print(f"Matched {len(names)-1} staged downloads to SHA256SUMS.")
 
 
+def check_extension(command):
+    parts = shlex.split(command.replace("\\\n", ""))
+    require(parts == ["./bh", "code", "--base", "examples/checkout", "--read", "shop/pricing.py",
+                      "--extension", "examples/addons/source.json", "--call", "source.definition",
+                      "--input", '{"query":"def invoice_total"}'], "Unexpected named extension command")
+
+
 def static_checks(require_downloads):
     pages = {name: Markup(SITE/name) for name in PAGES}
     files = set()
@@ -92,6 +100,13 @@ def static_checks(require_downloads):
             if url.fragment:
                 require(path in pages and unquote(url.fragment) in pages[path].ids,
                         f"Missing anchor linked from {name}: {link}")
+    home = (SITE/"index.html").read_text(encoding="utf-8")
+    command, = re.findall(r'<code id="example-extensions">([^<]+)</code>', home)
+    check_extension(command)
+    guide = (ROOT / "docs/QUICKSTART.md").read_text(encoding="utf-8")
+    require("<code>docs/QUICKSTART.md</code>" in home and "Windows PowerShell" in guide
+            and r".\bh.exe --% code" in guide and r".\integrations\mcp\checkout.py" in guide,
+            "Windows readers need the packaged PowerShell examples for extensions and MCP")
     demo = (SITE/"bolt.js").read_text(encoding="utf-8")
     for variant in VARIANTS:
         patch = (LANES/(variant + ".patch")).read_text(encoding="utf-8")
@@ -191,12 +206,14 @@ def check_tool_examples(page):
                 f"Keyboard failed to select {name}")
         target = f"example-{name}"
         command = copied(page, target)
+        if name == "extensions":
+            check_extension(command)
         require(expected in command and page.locator(f"#{target}").text_content() == command,
                 f"Wrong copied command for {name}")
     page.locator(".tool-run summary").click()
 
 
-def audited_conditions(views):
+def audited_conditions(views, release):
     """Read only complete local logs. The original two-view page used development builds."""
     import bench_cli
 
@@ -205,7 +222,6 @@ def audited_conditions(views):
 
     flags = {flag.removeprefix("--"): flag for flag in bench_cli.FLAGS}
     require(flags.keys() <= views.keys(), "Missing CLI command comparisons")
-    release = ROOT / "evidence/alpha7/cli"
     data = release if views.keys() - flags.keys() else ROOT / "evidence/development/cli"
     path = data / "commands.jsonl"
     header, stats = bench_cli.audit(path)
@@ -312,9 +328,34 @@ def check_comparison(page):
     page.locator('#nav a[href="#compare"]').press("Enter")
     require(not page.locator("#nav").is_visible(), "Selecting a chart left navigation open")
     page.locator('.comparison-note summary').click()
-    views = {v["id"]: v for v in page.evaluate("timings.commands")}
+    picker = page.get_by_role("combobox", name="Study", exact=True)
+    require(picker.is_visible() and picker.input_value() == "0", "Current study must be selected initially")
+    for index, (release, dataset) in enumerate((("alpha8", "currentTimings.commands"), ("alpha7", "timings.commands"))):
+        if index:
+            picker.press("ArrowDown")
+        folder = ROOT / "evidence" / release
+        with (folder/"cli/commands.jsonl").open("rb") as source:
+            version = json.loads(next(source))["binaries"]["bolt"]["version"].removeprefix("bh ")
+        with (folder/"platforms/builds.jsonl").open("rb") as source:
+            revision = json.loads(next(source))["revision"][:7]
+        label = f"Bolt {version} · {revision}"
+        require(picker.locator("option:checked").text_content() == label
+                and label in page.locator("#quantity").text_content(), "Wrong or unannounced CLI study")
+        require(page.locator("#tool-study option:checked").text_content() == label,
+                "CLI and file charts selected different releases")
+        check_study(page, {v["id"]: v for v in page.evaluate(dataset)}, folder / "cli")
+    page.locator('#commands button[value="edit-task"]').click()
+    page.locator('#metrics button[value="artifact_ns"]').click()
+    picker.press("ArrowUp")
+    require(picker.input_value() == "0" and page.locator("#compare").get_attribute("data-workload") == "edit-task"
+            and page.locator('#metrics button[aria-pressed="true"]').get_attribute("value") == "artifact_ns",
+            "Changing study lost the selected workload or metric")
+    page.locator('.comparison-note summary').click()
+
+
+def check_study(page, views, release):
     checked = set()
-    for key, rounds, metrics, stats, rows in audited_conditions(views):
+    for key, rounds, metrics, stats, rows in audited_conditions(views, release):
         view = views[key]
         checked.add(key)
         command = page.locator(f'#commands button[value="{key}"]')
@@ -349,7 +390,8 @@ def check_comparison(page):
             else:
                 row = samples[tool["id"]][0]
                 output = f'{row["output_bytes"]:,} bytes · {row["stream"]}'
-            require(any(tool["name"] in line and output in line for line in outputs), f"Wrong build details for {key}")
+            require(any(tool["name"] in line and tool["version"] in line and output in line for line in outputs),
+                    f"Wrong build details for {key}")
         for index, metric in enumerate(metrics):
             button = page.locator(f'#metrics button[value="{metric}"]')
             if index:
@@ -360,27 +402,92 @@ def check_comparison(page):
             fits(page, f"{key} {metric}")
             check_distribution(page, view, metric, stats, samples)
     require(checked == views.keys(), "A comparison has no independent checks")
-    page.locator('.comparison-note summary').click()
+
+
+def lab_rows(folder, kind, size, file):
+    """Derive displayed rows independently of the generated chart data."""
+    from decimal import Decimal, ROUND_HALF_UP
+
+    if kind == "terminal":
+        path = folder / "terminal/start.jsonl"
+        keys, timing = ("trial", "control"), "start_ns"
+    else:
+        path = folder / "files" / (file + ".jsonl")
+        keys = ("group", "codex4", "rg4") if kind == "search" else ("bolt", "codex", "sed")
+        timing = "ns"
+    entries = [json.loads(line) for line in path.read_bytes().splitlines()][1:-1]
+    rows = []
+    for key in keys:
+        ns = sorted(r[timing] for r in entries if r["arm"] == key
+                    and (r["cycle"] and r["form"] == size if kind == "terminal" else r["trial"]))
+        require(len(ns) == 100, f"Missing {kind} records for {key}")
+        # Match JS toFixed on the binary floating-point division, including exact ties.
+        rows.extend(str(Decimal(ns[i] / 1e6).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) + " ms"
+                    for i in (49, 94))
+    return rows
 
 
 def check_lab(page):
     page.locator(".menu-toggle").click()
     page.locator('#nav a[href="#lab"]').click()
+    page.wait_for_url(ORIGIN + "measurements.html#lab")
+    picker = page.get_by_role("combobox", name="Tool study", exact=True)
+    require(picker.input_value() == "0" and picker.evaluate("""el => {
+        const box = el.parentElement.getBoundingClientRect();
+        return box.top >= document.querySelector(".site-header").getBoundingClientRect().bottom
+            && box.bottom <= innerHeight;
+    }"""), "Opening Bolt tools concealed the selected study")
     reader = page.locator("#inspect")
-    for kind, size in (("terminal", "tui"), ("search", "flat"), ("search", "folder"), ("search", "tree"), ("read", None)):
-        page.locator(f'button[data-kind="{kind}"]').click()
-        if size:
-            page.locator("#condition").select_option(size)
-        for percentile in (95, 50):
-            page.locator(f'button[data-stat="{percentile}"]').click()
-            shown = page.locator('#rows tr:first-child [aria-current="true"]').inner_text()
-            require(shown == page.locator("#central").inner_text() + " ms", f"Stale table for {kind}")
-        for key, number in (("ArrowRight", 2), ("End", 100)):
-            reader.press(key)
-            message = reader.get_attribute("aria-valuetext")
-            require(message.startswith(f"Run {number} · Bolt ") and page.locator("#hover").inner_text() == message,
-                    f"Keyboard inspection failed for {kind}")
-        fits(page, f"lab {kind}")
+    searches = (("large", "32768-1"), ("medium", "8192-1"), ("small", "128-1"),
+                ("flat", "4096-1"), ("folder", "4096-1024"), ("tree", "4096-8192"))
+    tasks = [("terminal", name, None) for name in ("bh", "chat", "tui")]
+    tasks.extend(("search", size, "find-" + file) for size, file in searches)
+    tasks.append(("read", None, "excerpts"))
+    for index, release in enumerate(("alpha8", "alpha7")):
+        if index:
+            picker.press("ArrowDown")
+        folder = ROOT / "evidence" / release
+        with (folder / "platforms/builds.jsonl").open("rb") as src:
+            revision = json.loads(next(src))["revision"][:7]
+        label = picker.locator("option:checked").text_content()
+        require(picker.input_value() == str(index) and revision in label
+                and label in page.locator("#quantity").text_content(), "Tool study changed the wrong comparison")
+        for kind, size, file in tasks:
+            page.locator(f'button[data-kind="{kind}"]').click()
+            if size:
+                page.locator("#condition").select_option(size)
+            require(page.locator("#rows td").all_text_contents() == lab_rows(folder, kind, size, file)
+                    and revision in page.locator("#detail").text_content(), f"Inconsistent {release} {size} study")
+            if size in ("tui", "tree", None):
+                for percentile in (95, 50):
+                    page.locator(f'button[data-stat="{percentile}"]').click()
+                    shown = page.locator('#rows tr:first-child [aria-current="true"]').inner_text()
+                    require(shown == page.locator("#central").inner_text() + " ms", f"Stale table for {kind}")
+                for key, number in (("ArrowRight", 2), ("End", 100)):
+                    reader.press(key)
+                    message = reader.get_attribute("aria-valuetext")
+                    require(message.startswith(f"Run {number} · Bolt ") and page.locator("#hover").inner_text() == message,
+                            f"Keyboard inspection failed for {kind}")
+            fits(page, f"lab {kind}")
+    page.locator('button[data-kind="search"]').click()
+    page.locator("#condition").select_option("tree")
+    page.locator('button[data-stat="95"]').click()
+    reader.press("End")
+    picker.press("ArrowUp")
+    require(page.locator("#study").input_value() == "0" and page.locator("#condition").input_value() == "tree"
+            and page.locator('[data-stat="95"]').get_attribute("aria-pressed") == "true"
+            and reader.input_value() == "100", "Lost the selected launch, metric or run on a study change")
+
+
+def check_sessions(page):
+    disclosure = page.locator("#sessions summary")
+    disclosure.press("Enter")
+    text = page.locator("#sessions .answer")
+    require(text.is_visible() and all(command in text.inner_text() for command in
+            ("bh chat --session new", "bh sessions", "/sessions", "50 most recent", "bh chat --session ID")),
+            "Missing session navigation or history scope")
+    disclosure.press("Enter")
+    require(not text.is_visible(), "Session instructions stayed open")
 
 
 def check_interactions(page):
@@ -391,6 +498,7 @@ def check_interactions(page):
     require(trigger.evaluate("el => document.activeElement === el"), "Lost download trigger focus")
     check_demo(page)
     check_tool_examples(page)
+    check_sessions(page)
     for platform, prefix in (("windows", ".\\bh.exe"), ("unix", "./bh")):
         page.locator(f'.shells input[value="{platform}"] + span').click()
         for key, args in (("doctor", " doctor"), ("read", " read graph.py --base tests/fixtures/lanes --lines 4-7"),
@@ -413,6 +521,20 @@ def check_interactions(page):
                 f"Unusable downloads at {width}")
         page.keyboard.press("Escape")
 
+    page.set_viewport_size({"width": 320, "height": 810})
+    home_stats = page.locator(".metric .value").all_text_contents()
+    page.locator('a[href="measurements.html#prompt"]').press("Enter")
+    page.wait_for_url(ORIGIN + "measurements.html#prompt")
+    page.evaluate("document.fonts.ready")
+    require(page.locator("#prompt-title").evaluate("""el => {
+        const box = el.getBoundingClientRect();
+        return box.top >= document.querySelector(".site-header").getBoundingClientRect().bottom
+            && box.bottom <= innerHeight;
+    }"""), "First-prompt link missed the heading")
+    medians = page.locator("#prompt tbody td:first-of-type").all_text_contents()
+    require(len(medians) == 2 and [s.replace(" ", "") for s in medians] == home_stats,
+            "First-prompt medians differ across pages")
+    page.go_back()
     page.set_viewport_size({"width": 390, "height": 850})
     page.locator(".menu-toggle").press("Enter")
     first = page.locator("#nav a").first
@@ -505,12 +627,21 @@ def browser_checks(executable):
         page.goto(ORIGIN + "index.html#download", timeout=15000)
         require(page.locator("#download").is_visible() and page.locator("#download [download]").count() >= 8,
                 "Missing no-script downloads")
+        page.locator('.tool-picker input[value="extensions"] + span').click()
+        page.locator(".tool-run summary").press("Enter")
+        command = page.locator("#example-extensions")
+        require(command.is_visible(), "Extension command unavailable without scripts")
+        check_extension(command.text_content())
+        check_sessions(page)
         page.locator('.tool-picker input[value="skills"] + span').click()
         require(page.locator("#story-skills").is_visible() and not page.locator("#story-mcp").is_visible(),
                 "Tools unavailable with JavaScript off")
         page.goto(ORIGIN + "measurements.html", timeout=15000)
-        require(page.locator("a.download[download]").is_visible() and not page.locator("#compare").is_visible(),
-                "Missing raw measurements or empty chart visible without scripts")
+        require(page.locator('a.download[download][href$="-preview-source.zip"]').is_visible()
+                and page.locator('a[download][href="downloads/bolt-measurements.zip"]').is_visible()
+                and not page.locator("#compare").is_visible() and not page.locator("#study").is_visible()
+                and not page.locator("#tool-study").is_visible() and not page.locator("#lab").is_visible(),
+                "Missing raw measurements or empty chart controls visible without scripts")
         check_checkout(page)
         plain.close()
         instance.close()

@@ -13,9 +13,10 @@ import tarfile
 import tempfile
 import zipfile
 
+import site_cli
 import site_evidence
 from check_package_examples import TARGETS, suffix
-from package import ROOT, package_version, platform_dir, require, sha, stream_digest
+from package import ROOT, package_version, require, sha, stream_digest
 
 MEASUREMENTS = "bolt-measurements.zip"
 SUMS = "SHA256SUMS"
@@ -72,8 +73,6 @@ def verify_inputs(source, measurements, site, evidence):
     results, files = site_evidence.inputs()
     require(site_evidence.verify_site(results) == sha(site["measurement-data.js"]),
             "Committed charts differ from the audited measurements")
-    home = site["index.html"].decode()
-    require(site_evidence.landing(results, home) == home, "Stale committed first-prompt metrics")
     expected = {p.relative_to(ROOT).as_posix(): p for p in files}
     with measurements.open("rb") as raw, zipfile.ZipFile(source) as release, zipfile.ZipFile(raw) as data:
         raw.seek(0)
@@ -84,6 +83,9 @@ def verify_inputs(source, measurements, site, evidence):
         for name, body in site.items():
             with release.open(prefix + "website/" + name) as stream:
                 require(stream_digest(stream) == sha(body), "Committed site differs from release")
+        for path in site_cli.verify(site):
+            with release.open(prefix + path.relative_to(ROOT).as_posix()) as saved, path.open("rb") as measured:
+                require(stream_digest(saved) == stream_digest(measured), "Current study report differs from release")
         require(any(n.startswith(evidence) for n in data.namelist()), "Missing measurement evidence")
         require(set(data.namelist()) == expected.keys(), "Measurement ZIP differs from audited file set")
         for info in data.infolist():
@@ -120,7 +122,7 @@ def package(distribution, measurements, out):
     require(not out.resolve().is_relative_to(ROOT / "website"), "Keep output outside the preview")
     require(not out.exists() and out.suffix.lower() == ".zip", "Choose a fresh ZIP path")
     version, site = committed()
-    evidence = platform_dir(version, True).removesuffix("platforms/")
+    evidence = site_evidence.study_scope(version, site)
     prefix = f"Bolt-{version}-website/"
     title = f"Bolt-{version}-preview-"
     downloads = {title + target + suffix(target) for target in (*TARGETS, "source", "linux-guest")}

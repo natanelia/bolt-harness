@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 import zipfile
 
+import audit_platforms as study
 import bench_cli
 import bench_edit_task
 import bench_first_screen
@@ -19,14 +20,31 @@ from compare import distribution, require
 from compare_recorded import check_commands, same_runtime, same_tools
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = ROOT / "evidence" / "alpha7"
+RELEASE = study.LAB
 START = RELEASE / "terminal"
 BODY = RELEASE / "files"
 CLI = RELEASE / "cli"
 TARGET = ROOT / "website" / "measurement-data.js"
 CONTROL = "fdf7b23"
-REVISION = "53bdf00"
+REVISION = study.CODE[:7]
+PROMPT_REVISION = "0fe0e4b"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
+
+
+def study_scope(version, site):
+    """One reviewed download/study pairing, including visible labels on the committed pages."""
+    require((version, study.VERSION) == ("5.0.0-alpha.8", "5.0.0-alpha.7"),
+            "Review the website download and measured versions before packaging")
+    for name in ("index.html", "measurements.html", "checkout.html"):
+        release, revision = (version, PROMPT_REVISION) if name != "checkout.html" else (study.VERSION, REVISION)
+        label = (f'<span data-study>Bolt {release} · '
+                 f'<code data-measure="revision">{revision}</code></span>').encode()
+        require(site[name].count(label) == site[name].count(b" data-study") == 1,
+                f"Missing or ambiguous study label in {name}")
+    title = f'<p class="overline" data-download>{version}</p>'.encode()
+    require(site["index.html"].count(title) == site["index.html"].count(b" data-download") == 1,
+            "Wrong download version in the preview")
+    return RELEASE.relative_to(ROOT).as_posix() + "/"
 
 
 def command_views(path, revision, binary, records):
@@ -181,26 +199,40 @@ def inputs():
         return linux["sha256"]
 
     control = build(START / "control.jsonl", CONTROL)
-    trial = build(RELEASE / "platforms" / "builds.jsonl", REVISION)
+    trial = build(RELEASE / "platforms" / "builds.jsonl", study.CODE)
+    require(trial == study.LINUX_SHA, "Chart data belongs to another Linux build")
     path = START / "start.jsonl"
     header = read(path)[0]
     require(header["script"] == bench_cli.digest(Path(bench_welcome.__file__))
             and header["binaries"] == {"control": control, "trial": trial}
             and header["cycles"] == 100 and header["copies"] == 8, "Inconsistent startup build")
     samples = bench_welcome.audit(path)
-    results = {}
-    for name in ("bh", "chat", "tui"):
-        results[name] = {arm: [r["start_ns"] for r in samples[name, arm]] for arm in ("trial", "control")}
-        results[name]["memory"] = [r["prompt"]["Pss"] for r in samples[name, "trial"]]
-        results[name]["controlMemory"] = [r["prompt"]["Pss"] for r in samples[name, "control"]]
-        results[name].update(revision=REVISION, earlier=CONTROL)
+    results = startup_views(samples, REVISION, CONTROL)
 
     path = CLI / "commands.jsonl"
     reference, *records, _ = read(path)
     commands = command_views(path, REVISION, trial, records)
     results["commands"] = scenario_views(CLI, REVISION, commands, reference, read) + commands
+    results.update(file_views(BODY, trial, reference, read))
+    return results, sorted(files)
+
+
+def startup_views(samples, revision, control):
+    """Keep both members of each launch pair, in trial order."""
+    results = {}
+    for name in ("bh", "chat", "tui"):
+        results[name] = {arm: [r["start_ns"] for r in samples[name, arm]] for arm in ("trial", "control")}
+        results[name]["memory"] = [r["prompt"]["Pss"] for r in samples[name, "trial"]]
+        results[name]["controlMemory"] = [r["prompt"]["Pss"] for r in samples[name, "control"]]
+        results[name].update(revision=revision, earlier=control)
+    return results
+
+
+def file_views(folder, trial, reference, read):
+    """Match every file observation to this same Bolt and Codex pair."""
+    results = {}
     codex = reference["binaries"]["codex"]["sha256"]
-    path = BODY / "excerpts.jsonl"
+    path = folder / "excerpts.jsonl"
     header, *rows, _ = read(path)
     file_profile(header, reference, bench_ranges)
     require(header["binaries"]["bolt"]["sha256"] == trial and header["kib"] == 32768
@@ -210,7 +242,7 @@ def inputs():
     rg = None
     for name, kib, count in (("small", 128, 1), ("medium", 8192, 1), ("large", 32768, 1),
                              ("flat", 4096, 1), ("folder", 4096, 1024), ("tree", 4096, 8192)):
-        path = BODY / f"find-{kib}-{count}.jsonl"
+        path = folder / f"find-{kib}-{count}.jsonl"
         header, *rows, _ = read(path)
         file_profile(header, reference, bench_find_all)
         tool = header["binaries"]["rg"]
@@ -220,7 +252,7 @@ def inputs():
                 and header["binaries"]["codex"]["sha256"] == codex
                 and header["binaries"]["bolt"]["sha256"] == trial, "Search tool or workload changed")
         results[name] = measured(rows, bench_find_all.audit(path), ("group", "codex4", "rg4"))
-    return results, sorted(files)
+    return results
 
 
 def measured(rows, stats, keys):
@@ -263,14 +295,13 @@ def landing(results, html):
 
 def verify_pages(results, write=False):
     counts = checkout_story.verify(write)
-    home = TARGET.with_name("index.html")
-    html = landing(results, home.read_text(encoding="utf-8"))
+    # Current first-prompt values belong to site_cli.py, separate from the archived series.
     data = chart_bytes(results)
     if write:
         TARGET.write_bytes(data)
-        home.write_text(html, encoding="utf-8", newline="\n")
+    study_scope(study.version_at(ROOT), {page: TARGET.with_name(page).read_bytes()
+                                         for page in ("index.html", "measurements.html", "checkout.html")})
     require(TARGET.read_bytes() == data, "Stale site data. Review the inputs before using --write.")
-    require(home.read_text(encoding="utf-8") == html, "Stale first-prompt metrics")
     return hashlib.sha256(data).hexdigest(), counts
 
 

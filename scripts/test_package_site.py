@@ -10,10 +10,16 @@ import zipfile
 import package_site as web
 
 
-VERSION = "5.0.0-alpha.7"
+VERSION = "5.0.0-alpha.8"
+LABEL = '<span data-study>Bolt 5.0.0-alpha.7 · <code data-measure="revision">53bdf00</code></span>'.encode()
+HOME = LABEL.replace(b"alpha.7", b"alpha.8").replace(b"53bdf00", b"0fe0e4b")
+DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.8</p>'
 PREFIX = f"Bolt-{VERSION}-preview-"
 SAMPLES = "evidence/alpha7/cli/pss.jsonl"
 GUIDE = "docs/BENCH_READ_TASK.md"
+CURRENT = "evidence/alpha8/cli/pss.jsonl"
+PROMPT = "evidence/alpha8/terminal/start.jsonl"
+FILE = "evidence/alpha8/files/excerpts.jsonl"
 
 
 class SitePackage(unittest.TestCase):
@@ -33,14 +39,27 @@ class SitePackage(unittest.TestCase):
                      "measurements.html": b'<a href="downloads/bolt-measurements.zip"></a>'
                                           b'<a href="downloads/SHA256SUMS"></a>',
                      "assets/script.js": b"live", "measurement-data.js": b"data"}
+        self.site["index.html"] += HOME + DOWNLOAD
+        self.site["measurements.html"] += HOME
+        self.site["checkout.html"] = LABEL
         self.inputs = [self.root / SAMPLES, self.root / GUIDE]
         for path, contents in zip(self.inputs, (b"ok", b"guide")):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(contents)
-        self.audit = self.enterContext(patch.object(web, "site_evidence", spec=["inputs", "verify_site", "landing"]))
+        self.current = self.root / CURRENT
+        self.current.parent.mkdir(parents=True)
+        self.current.write_bytes(b"current")
+        self.prompt = self.root / PROMPT
+        self.prompt.parent.mkdir(parents=True)
+        self.prompt.write_bytes(b"prompt")
+        self.file = self.root / FILE
+        self.file.parent.mkdir(parents=True)
+        self.file.write_bytes(b"file")
+        self.verify_current = self.enterContext(patch.object(web.site_cli, "verify",
+                                                return_value=[self.current, self.prompt, self.file]))
+        self.audit = self.enterContext(patch.object(web, "site_evidence", wraps=web.site_evidence))
         self.audit.inputs.return_value = ({"audit": True}, self.inputs)
         self.audit.verify_site.return_value = web.sha(self.site["measurement-data.js"])
-        self.audit.landing.side_effect = lambda results, home: home
         for name in self.names | {PREFIX + "all.zip", "extra.zip"}:
             (self.dist / name).write_bytes(name.encode())
         with zipfile.ZipFile(self.source, "w") as src:
@@ -48,6 +67,9 @@ class SitePackage(unittest.TestCase):
                 src.writestr(self.source.stem + "/website/" + name, body)
             src.writestr(self.source.stem + "/" + SAMPLES, b"ok")
             src.writestr(self.source.stem + "/" + GUIDE, b"guide")
+            src.writestr(self.source.stem + "/" + CURRENT, b"current")
+            src.writestr(self.source.stem + "/" + PROMPT, b"prompt")
+            src.writestr(self.source.stem + "/" + FILE, b"file")
             src.writestr(self.source.stem + "/docs/EXTRA.md", b"extra")
         self.measure()
         self.manifest = self.dist / web.SUMS
@@ -84,6 +106,7 @@ class SitePackage(unittest.TestCase):
         prefix = self.build()
         self.assertEqual(prefix, f"Bolt-{VERSION}-website/")
         self.audit.verify_site.assert_called_once_with({"audit": True})
+        self.verify_current.assert_called_once_with(self.site)
         self.assertIn("HEAD", self.snapshot.call_args.args[0])
         downloads = {n: (self.dist / n).read_bytes() for n in self.names}
         downloads[web.MEASUREMENTS] = self.data.read_bytes()
@@ -113,15 +136,33 @@ class SitePackage(unittest.TestCase):
 
     def test_stale_or_extra_links(self):
         links = self.site["measurements.html"]
-        for changed in (b"", links + b"<a href='downloads/extra.zip'></a>"):
+        for changed in (HOME, links + b"<a href='downloads/extra.zip'></a>"):
             self.site["measurements.html"] = changed
             self.snapshot.return_value = self.archive()
             with self.assertRaisesRegex(ValueError, "download links"):
                 self.build()
         self.assertFalse(self.out.exists())
 
+    def test_specific_download_and_historical_study_pair(self):
+        self.assertEqual(web.site_evidence.study_scope(VERSION, self.site), "evidence/alpha7/")
+        for other in ("5.0.0-alpha.9", "5.0.0-alpha.7", "5.0.0"):
+            with self.assertRaisesRegex(ValueError, "measured versions"):
+                web.site_evidence.study_scope(other, self.site)
+        for name in ("index.html", "checkout.html", "measurements.html"):
+            body = self.site[name]
+            label, other = (HOME, LABEL) if name != "checkout.html" else (LABEL, HOME)
+            for changed in (body.replace(label, b""), body + label, body.replace(label, other),
+                            body.replace(label, label.replace(b"revision", b"outdated"))):
+                with self.subTest(page=name), self.assertRaisesRegex(ValueError, "study label"):
+                    web.site_evidence.study_scope(VERSION, {**self.site, name:changed})
+        self.site["index.html"] = self.site["index.html"].replace(DOWNLOAD, b"")
+        self.snapshot.return_value = self.archive()
+        with self.assertRaisesRegex(ValueError, "download version"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
     def test_reject_stale_private_and_mixed_data(self):
-        for name in (SAMPLES, "private.txt", "evidence/alpha7/../other", "evidence/alpha6/file"):
+        for name in (SAMPLES, "private.txt", "evidence/alpha7/../other", "evidence/alpha8/file", "evidence/alpha6/file"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.measure(name, b"changed")
                 self.build()
@@ -153,8 +194,26 @@ class SitePackage(unittest.TestCase):
             self.build()
         self.assertFalse(self.out.exists())
 
+    def test_current_offline_records_must_match_source(self):
+        self.current.write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, "Current study report"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
+    def test_disallow_a_different_prompt_run_in_the_source_package(self):
+        self.prompt.write_bytes(b"unexpected substitutions")
+        with self.assertRaisesRegex(ValueError, "Current study report"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
+    def test_disallow_a_different_file_trial_in_the_source_package(self):
+        self.file.write_bytes(b"substitution")
+        with self.assertRaisesRegex(ValueError, "Current study report"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
     def test_reject_stale_committed_landing(self):
-        self.audit.landing.side_effect = lambda results, home: home + "changed"
+        self.verify_current.side_effect = ValueError("Stale first-prompt metrics")
         with self.assertRaisesRegex(ValueError, "first-prompt"):
             self.build()
         self.assertFalse(self.out.exists())

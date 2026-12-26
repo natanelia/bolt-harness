@@ -58,7 +58,7 @@
     $("rows").replaceChildren(...rows);
   }
 
-  function detail(data, id) {
+  function detail(data, revision) {
     const [bolt, comparison, direct] = series;
     const winCount = bolt.times.filter((v,i) => v < comparison.times[i]).length;
     const winner = [...series].sort((a,b) => rank(a.times,50)-rank(b.times,50))[0].name;
@@ -66,7 +66,12 @@
       const memory = (rank(data.memory, 50)/1024).toFixed(2);
       $("scope").textContent = memory + " MiB median PSS at the prompt";
       $("title").textContent = "What changed?";
-      $("detail").textContent = "Bolt opened the terminal sooner in "+winCount+" of 100 pairs. We timed launch through the last cursor move. Build "+data.revision+" groups startup code on fewer Linux memory pages. The reference build "+data.earlier+" used "+(rank(data.controlMemory,50)/1024).toFixed(2)+" MiB at the prompt. PSS counts private pages and the process’s share of shared pages.";
+      const delta = rank(data.memory, 50) - rank(data.controlMemory, 50);
+      const change = delta === 0 ? "unchanged" : Math.abs(delta)+" KiB "+(delta > 0 ? "higher" : "lower");
+      $("detail").textContent = "Bolt build "+data.revision+" reached the prompt sooner in "+winCount+
+        " of 100 pairs. We timed launch through the last cursor move. Median PSS was "+change+
+        " compared with build "+data.earlier+" ("+(rank(data.controlMemory,50)/1024).toFixed(2)+
+        " MiB). PSS counts private pages and the process’s share of shared pages.";
     } else {
       $("scope").textContent = "Bolt finished ahead of Codex in "+winCount+" of 100 pairs";
       $("title").textContent = "What ran?";
@@ -74,7 +79,7 @@
       const workload = kind === "search"
         ? "Bolt’s /find-all checked four literals together in a warm terminal. Codex ran one ripgrep command with four threads. "+direct.name+" ran it outside Codex. The download also includes one-thread runs and four separate Bolt queries. "
         : "A fresh Bolt process read eight ranges in one request. We compared that with one sed invocation through Codex and the same command run directly. All three returned the same 2,048 bytes. ";
-      $("detail").textContent = faster + workload + "Bolt build "+timings.bh.revision+" screens the source and rechecks the selected bytes. The direct tools perform less work.";
+      $("detail").textContent = faster + workload + "Bolt build "+revision+" screens the source and rechecks the selected bytes. The direct tools perform less work.";
     }
   }
 
@@ -95,8 +100,9 @@
     }));
   }
 
-  function draw() {
-    const data = timings[condition.value];
+  function draw(reset = true) {
+    const study = $("tool-study").selectedIndex === 0 ? currentTimings : timings;
+    const data = study[condition.value];
     series = tools[kind].map(([key,name],i) => ({name,times: data[key], color: colors[i]}));
     const peak = Math.max(...series.flatMap(a => a.times))/1e6;
     // Keep a shared linear scale. Even a single slow trial stays visible.
@@ -120,9 +126,9 @@
       line.setAttribute("stroke-linejoin","round");
       return line;
     }));
-    input.value = 1;
+    if (reset) input.value = 1;
     inspect(false);
-    detail(data, condition.value);
+    detail(data, study.bh.revision);
     summarize();
   }
 
@@ -141,7 +147,8 @@
     percentile = Number(b.dataset.stat);
     summarize();
   });
-  condition.addEventListener("change", draw);
+  condition.addEventListener("change", () => draw());
+  for (const select of [$("study"), $("tool-study")]) select.addEventListener("change", () => draw(false));
   input.addEventListener("pointermove", event => {
     if (event.pointerType !== "mouse") return;
     const box = input.getBoundingClientRect();
@@ -153,5 +160,6 @@
   input.addEventListener("focus", () => inspect(true));
   input.addEventListener("blur", () => inspect(false));
   choose("terminal");
+  $("tool-study").parentElement.hidden = false;
   $("lab").hidden = false;
 })();

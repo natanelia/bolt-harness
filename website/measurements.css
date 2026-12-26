@@ -6,6 +6,18 @@ h1 { font-size: clamp(44px,5vw,76px); margin: 15px 0 17px -.038em; }
 h1 span,.evidence-link,.scope span { color: var(--accent); }
 .intro p,.method p,.context p,.tools-heading p { color: #b4b6b8; max-width: 65ch; line-height: 1.6; letter-spacing: -.012em; text-wrap: pretty; }
 .intro p { font-size: clamp(16px,1.3vw,19px); max-width: 60ch; }
+.intro .study { margin-top: 16px; }
+#study,#tool-study { font: 440 12px/1.55 var(--mono); min-height: 37px; margin-inline-start: 6px; max-width: calc(100% - 6px); }
+#compare { scroll-margin-top: 80px; }
+#prompt { padding-bottom: 0; }
+#prompt table { width: 100%; margin: 0 0 16px; }
+#prompt td { color: var(--paper); white-space: nowrap; }
+#prompt td:first-of-type { color: var(--accent); }
+#prompt .evidence-link { margin: 0; }
+#prompt p:last-child { margin: 0; }
+/* Keep the selected build in view on direct links, including a wrapped mobile label. */
+#lab { scroll-margin-top: calc(40px + 4em); }
+.method code,noscript code { overflow-wrap: anywhere; }
 .download { display: inline-flex; align-items: center; font-size: 14px; font-weight: 520; white-space: nowrap; gap: 10px; margin-bottom: 6px; background: #ffffff08; border: 1px solid #ffffff28; padding: 11px 18px; border-radius: 99px; }
 .download svg,.download:hover,footer a:hover { color: var(--accent); }
 .download span { font-size: 11px; border: 1px solid #393e39; padding: 1px 6px; border-radius: 4px; color: var(--muted); }
@@ -71,6 +83,7 @@ footer .brand { font-size: 24px; color: var(--paper); }
 footer .brand img { width: 22px; }
 @media (max-width: 900px) {
   .intro { display: block; }
+  #compare { scroll-margin-top: 134px; }
   .download { margin: 18px 0 0; padding: 8px 14px; }
   .figure { font-size: clamp(49px,6.6vw,62px); }
   .experiment { grid-template-columns: minmax(184px,1fr) minmax(0,2fr); }
@@ -350,6 +363,7 @@ footer .brand img { width: 22px; }
   .compare-row { column-gap: 9px; }
 }
 @media (max-width: 365px) {
+  #study { font-size: 11px; margin-inline-start: 3px; }
   [data-expanded] #commands button, [data-expanded] .segment button { font-size: 12px; padding-inline: 2px; }
   .comparison { --pad: 13px; padding-top: 13px; }
   .compare-row { font-size: 12px; column-gap: 6px; }

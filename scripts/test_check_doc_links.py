@@ -29,6 +29,20 @@ class DocumentationLinks(unittest.TestCase):
                 (root / name).write_bytes(body)
             self.assertEqual(docs.local(root), (2, 4))
 
+    def test_static_page_fragments(self):
+        def check(key, extra=b""):
+            body = b"""<h1 id='A&amp;B'>Title</h1><!-- id='comment' -->
+                <script>let s = '<div id="inside-script">';</script><p id="prompt"></p>"""
+            return docs.audit({"README.md": f"[target](page.html#{key})".encode(),
+                               "page.html": body + extra})
+        for key in ("prompt", "A%26B"):
+            self.assertEqual(check(key), (1, 1))
+        for key in ("missing", "Prompt", "comment", "inside-script", "L1"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "missing page.html"):
+                check(key)
+        with self.assertRaisesRegex(ValueError, "Duplicate HTML id"):
+            check("prompt", b'<div id="prompt"></div>')
+
     def test_missing_targets_report_the_referring_line(self):
         for link in ("docs/guide.md", "docs/Guide.md#missing", "../README.md",
                      "examples/cart.py#L0", "examples/cart.py#L3-L1", "examples/cart.py#L4"):

@@ -6,7 +6,7 @@
   const measures = {
     evidence_ns: {
       label: "Evidence", title: "Time to source evidence", divisor: 1e6, unit: "ms",
-      note: "The clock stops when the scripted provider receives the decoded second request. We check that it contains the complete file, byte for byte."
+      note: "We time CLI launch through the scripted provider’s second decoded request. We verify the whole file byte for byte."
     },
     answer_ns: {
       label: "Answer", title: "Time to answer", divisor: 1e6, unit: "ms",
@@ -51,7 +51,7 @@
   };
   const scopes = {
     "read-task": "Find the value of LABEL in a 2,204-byte Python file. A local script stands in for the model.",
-    "edit-task": "Change LABEL from Grey to Gray and preserve FALLBACK. A local script directs each edit. We independently check the exact output bytes.",
+    "edit-task": "Change LABEL from Grey to Gray and preserve FALLBACK. Bolt uses two scripted replies. The other clients use three. We independently check the exact output bytes.",
     terminal: "We count editors and sign-in choices as interactive screens. Offline warnings get a separate diagnostic time."
   };
   const editNotes = {
@@ -59,7 +59,10 @@
     maxrss_kib: "Linux reports a process peak for the editing command. This excludes Bolt’s separate export and cannot measure simultaneous usage across the process tree."
   };
   const compact = {"read-task": "Read", "edit-task": "Edit", terminal: "Screen", first_byte_ns: "Byte", wait4_maxrss_kib: "RSS", wall_ns: "Wall", maxrss_kib: "RSS"};
-  const views = timings.commands;
+  const studies = [currentTimings.commands, timings.commands];
+  const picker = byId("study");
+  const tools = byId("tool-study");
+  let views = studies[0];
   const number = new Intl.NumberFormat("en-US", {minimumFractionDigits: 3, maximumFractionDigits: 3});
   const integer = new Intl.NumberFormat("en-US");
   let view = views[0];
@@ -162,7 +165,9 @@
     const points = series.filter(Boolean).flat();
     const position = points.length ? axis(points) : null;
     if (!position) byId("axis-ticks").replaceChildren();
-    byId("quantity").replaceChildren(title, element("span", " " + unit), element("span", " for " + view.label, "sr-only"));
+    const study = picker.selectedOptions[0].textContent;
+    byId("quantity").replaceChildren(title, element("span", " " + unit),
+      element("span", " for " + view.label + ", " + study, "sr-only"));
     byId("observations").replaceChildren(...view.tools.map((tool, i) => {
       const row = element("li", "", "compare-row");
       row.dataset.tool = tool.id;
@@ -225,11 +230,26 @@
     render();
   }
 
+  // Keep workload and metric fixed when switching between independent captures.
+  for (const [index, study] of studies.entries()) {
+    const bolt = study[0].tools.find(tool => tool.id === "bolt");
+    picker.add(new Option("Bolt " + bolt.version + " · " + study[0].revision, String(index)));
+  }
+  tools.replaceChildren(...Array.from(picker.options, option => option.cloneNode(true)));
+  picker.selectedIndex = tools.selectedIndex = 0;
+  for (const select of [picker, tools]) {
+    select.addEventListener("change", () => {
+      picker.selectedIndex = tools.selectedIndex = select.selectedIndex;
+      views = studies[select.selectedIndex];
+      changeView(view.id);
+    });
+  }
   controls(byId("commands"), views, view.id, changeView);
   byId("compare").toggleAttribute("data-expanded", views.length > 2);
   for (const description of document.querySelectorAll("[data-method]")) {
     description.hidden = !views.some(item => item.id === description.dataset.method);
   }
   changeView(view.id);
+  picker.parentElement.hidden = false;
   byId("compare").hidden = false;
 })();

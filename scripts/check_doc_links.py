@@ -5,6 +5,7 @@ Reads tracked working files, or the extracted package when Git is absent.
 --archive checks a trusted Bolt release ZIP or tarball without extraction.
 """
 import argparse
+from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 import posixpath
 import re
@@ -16,6 +17,20 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 MAX_TEXT = 2 * 1024 * 1024
 LINK = re.compile(r'\]\((<[^>]+>|[^\s)]+)(?:\s+"[^"]*")?\)')
+
+
+class PageIds(HTMLParser):
+    """Static HTML destinations. Ignore strings inside scripts and comments."""
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name == "id" and value:
+                if value in self.ids:
+                    raise ValueError(f"Duplicate HTML id {value!r}")
+                self.ids.add(value)
 
 
 def parse(body):
@@ -53,6 +68,7 @@ def audit(files, read=None):
     dirs = {str(d) for name in files for d in PurePosixPath(name).parents}
     docs = {p: parse(read(p)) for p in sorted(files)
             if p.endswith(".md") and not p.startswith("licenses/")}
+    pages = {}
     errors, count = [], 0
     for source, (_, links) in docs.items():
         for line, path, fragment in links:
@@ -62,7 +78,14 @@ def audit(files, read=None):
                 errors.append(f"{source}:{line} missing {path}")
             elif fragment:
                 span = re.fullmatch(r"L(\d+)(?:-L(\d+))?", fragment)
-                if span and dest in files:
+                if dest in files and dest.endswith(".html"):
+                    if dest not in pages:
+                        page = PageIds()
+                        page.feed(read(dest).decode("utf-8"))
+                        page.close()
+                        pages[dest] = page.ids
+                    valid = fragment in pages[dest]
+                elif span and dest in files:
                     valid = 1 <= int(span[1]) <= int(span[2] or span[1]) <= len(read(dest).splitlines())
                 else:
                     valid = dest in docs and fragment in docs[dest][0]
