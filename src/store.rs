@@ -930,6 +930,8 @@ pub enum JournalRecord<R> {
         revision: String,
         request: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        engine: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         reservation: Option<meter::Reservation>,
     },
     GuestMember {
@@ -1127,6 +1129,7 @@ fn add_issues(r: &mut Receipt, elapsed_us: u64, issues: Vec<Problem>) -> Result<
 }
 
 struct Dispatch {
+    engine: Option<String>,
     operation: String,
     request: String,
 }
@@ -1257,6 +1260,7 @@ fn validate_frames(
                 holds.close(&effect, dispatch.as_ref())?;
             }
             Record::Intent {
+                engine,
                 effect,
                 revision,
                 operation,
@@ -1274,7 +1278,7 @@ fn validate_frames(
                 )
                 && effects.insert(effect.clone()) =>
             {
-                holds.intent(&operation, &effect, &revision)?;
+                holds.intent(&operation, &effect, &revision, engine.as_deref())?;
                 if let Some(reservation) = reservation {
                     if operation != "bedrock" {
                         return Err(damaged());
@@ -1312,7 +1316,11 @@ fn validate_frames(
                 if tokens::provider(&operation) {
                     model_effects.push(effect.clone());
                 }
-                dispatch = Some(Dispatch { operation, request });
+                dispatch = Some(Dispatch {
+                    operation,
+                    request,
+                    engine,
+                });
                 pending = Some(effect)
             }
             Record::GuestMember {

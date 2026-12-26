@@ -284,7 +284,10 @@ fn provider_reservation_outlives_a_torn_or_completed_task_launcher_removal() {
         append(&mut bad, row);
         assert!(verify(bad.concat()).is_null());
     };
+    let mut duplicate = request("guest", &active);
+    duplicate["engine"] = json!("3".repeat(64));
     for invalid in [
+        duplicate,
         lease.clone(),
         request("guest", &launcher),
         request("guest_group", &active),
@@ -464,4 +467,76 @@ fn prepared_receipt_needs_a_unique_tag_and_complete_body() {
         assert!(failed.last()["result"].is_null());
     }
     assert_eq!(r.source(), SRC);
+}
+
+#[test]
+fn recovery_neither_changes_the_guest_engine_nor_grants_a_provider_a_launcher() {
+    let repo = Repo::new();
+    let done = repo.fix();
+    let file = repo.state.join(format!("{}.bolt", done.task()));
+    let original = fs::read(&file).unwrap();
+    let start = split(&original)[0].to_vec();
+    let engine = "5".repeat(64);
+    let other = "6".repeat(64);
+    let first = "d".repeat(32);
+    let second = "e".repeat(32);
+    let intent = |operation: &str, effect: &str, request: &str, pin: Option<&str>| {
+        let mut event = json!({"event":"intent","operation":operation,"effect":effect,
+            "request":request,"revision":done.receipt()["base"]});
+        if let Some(pin) = pin {
+            event["engine"] = json!(pin);
+        }
+        event
+    };
+    let recover = |frames: &[Vec<u8>]| {
+        let bytes = frames.concat();
+        fs::write(&file, &bytes).unwrap();
+        let result = repo.run(&["recover", done.task()], &[]);
+        result.expect("unresolved", 6);
+        assert!(!result.text.contains(&engine));
+        assert_eq!(fs::read(&file).unwrap(), bytes);
+        result.last()["result"].clone()
+    };
+    for (old, next, accepted) in [
+        (Some(engine.as_str()), Some(engine.as_str()), true),
+        (None, None, true),
+        (Some(engine.as_str()), None, false),
+        (None, Some(engine.as_str()), false),
+        (Some(engine.as_str()), Some(other.as_str()), false),
+    ] {
+        let mut frames = vec![start.clone()];
+        append(&mut frames, intent("guest", &first, &"1".repeat(64), old));
+        append(
+            &mut frames,
+            json!({"event":"settled","effect":first,"outcome":"observed"}),
+        );
+        append(&mut frames, intent("guest", &second, &"2".repeat(64), next));
+        let info = recover(&frames);
+        if accepted {
+            assert_eq!(info["pending"]["effect"], second);
+            assert_eq!(info["effects_replayed"], 0);
+        } else {
+            assert!(info.is_null());
+        }
+    }
+    for operation in [
+        "guest",
+        "guest_group",
+        "chatgpt",
+        "local",
+        "bedrock",
+        "codex",
+    ] {
+        for pin in [engine.as_str(), "short"] {
+            let mut frames = vec![start.clone()];
+            append(
+                &mut frames,
+                intent(operation, &first, &"3".repeat(64), Some(pin)),
+            );
+            assert_eq!(
+                !recover(&frames).is_null(),
+                pin == engine && matches!(operation, "guest" | "guest_group")
+            );
+        }
+    }
 }

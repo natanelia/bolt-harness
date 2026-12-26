@@ -835,6 +835,13 @@ impl Agent<'_> {
     fn intent(&mut self, name: &str, request: String) -> Result<String> {
         self.guard()?;
         let effect = store::id()?;
+        // Task launchers already have a durable physical lease. A model
+        // request or a logical start must never acquire its own removal right.
+        let engine = if matches!(name, "guest" | "guest_group") && !self.r.limits.task_launcher {
+            Some(self.engine()?.binding().to_owned())
+        } else {
+            None
+        };
         let reservation = if name == "bedrock"
             && let Some(meter) = &mut self.meter
         {
@@ -849,6 +856,7 @@ impl Agent<'_> {
             .as_mut()
             .ok_or_else(history_required)?
             .append(&Record::Intent {
+                engine,
                 reservation,
                 effect: effect.clone(),
                 operation: name.into(),

@@ -94,12 +94,34 @@ impl Cleanup {
     }
 }
 
-fn guest_effect(r: &Receipt, dispatch: Option<Dispatch>) -> Result<(&str, String)> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PendingGuest<'a> {
+    effect: &'a str,
+    request: &'a str,
+    engine: Option<&'a str>,
+}
+
+impl PendingGuest<'_> {
+    fn require_engine(&self, current: &str) -> Result<()> {
+        if self.engine != Some(current) || !valid_hex(current, 64) {
+            return Err(Problem::recovery(
+                "The pending guest belongs to an unknown or different engine. No removal.",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn guest_effect<'a>(r: &'a Receipt, dispatch: Option<&'a Dispatch>) -> Result<PendingGuest<'a>> {
     if let Some(lease) = &r.launcher {
         if r.status != Status::Unresolved || !lease.matches(r) {
             return Err(damaged());
         }
-        return Ok((&lease.effect, lease.request.clone()));
+        return Ok(PendingGuest {
+            effect: &lease.effect,
+            request: &lease.request,
+            engine: Some(&lease.engine),
+        });
     }
     let effect = r
         .pending
@@ -117,24 +139,28 @@ fn guest_effect(r: &Receipt, dispatch: Option<Dispatch>) -> Result<(&str, String
         ));
     }
     let plan = r.frozen.as_ref().ok_or_else(damaged)?;
-    let request = record.request;
+    let request = &record.request;
     let matched = if record.operation == "guest_group" {
         r.limits.group_launcher
             && plan
                 .ordered_group_digest(&r.revision, r.first_test(&r.revision))
                 .as_ref()
-                == Some(&request)
+                == Some(request)
     } else {
         !r.limits.group_launcher
             && (0..plan.plan.members())
-                .any(|index| plan.guest_digest(index, &r.revision).as_ref() == Some(&request))
+                .any(|index| plan.guest_digest(index, &r.revision).as_ref() == Some(request))
     };
     if !matched || r.status != Status::Unresolved || !valid_hex(effect, 32) {
         return Err(Problem::recovery(
             "The original guest dispatch does not match this runtime.",
         ));
     }
-    Ok((effect, request))
+    Ok(PendingGuest {
+        effect,
+        request,
+        engine: record.engine.as_deref(),
+    })
 }
 
 fn payload(action: &Cleanup, phase: &str) -> Vec<u8> {
@@ -184,7 +210,10 @@ impl Store {
         clock.guard()?;
         let (r, dispatch) = self.load(task)?;
         r.authority()?;
-        let (effect, request) = guest_effect(&r, dispatch)?;
+        let pending = guest_effect(&r, dispatch.as_ref())?;
+        let PendingGuest {
+            effect, request, ..
+        } = pending;
         let group_python = if r.limits.group_launcher || r.limits.task_launcher {
             Some(
                 r.frozen
@@ -203,6 +232,7 @@ impl Store {
             && (a.effect != effect
                 || a.request != request
                 || a.image != guest::IMAGE
+                || pending.engine.is_some() && pending.engine != a.engine.as_deref()
                 || a.stopped.is_some() && group_python.is_none()
                 || approved.is_some_and(|permit| permit != a.approval()))
         {
@@ -233,16 +263,20 @@ impl Store {
         if let Some(a) = proof {
             return report(ui, &a);
         }
-        let engine = guest::ready(clock)?.binding().to_owned();
-        if r.launcher.as_ref().is_some_and(|l| l.engine != engine)
-            || intent
-                .as_ref()
-                .is_some_and(|a| a.engine.as_ref() != Some(&engine))
-        {
+        // A completed historical proof can be displayed above. A legacy
+        // launch with no original pin confers no new authority on restart.
+        if pending.engine.is_none() {
             return Err(Problem::recovery(
-                "A cleanup is pending on an unknown or different engine. No removal.",
+                "The original guest engine was not recorded. No removal.",
             ));
         }
+        let engine = guest::ready(clock)
+            .map_err(|_| {
+                Problem::recovery("The original guest engine cannot be verified. No removal.")
+            })?
+            .binding()
+            .to_owned();
+        pending.require_engine(&engine)?;
         let id = guest::list(effect, clock)?;
         if id.is_empty() {
             if let Some(a) = intent {
@@ -261,7 +295,7 @@ impl Store {
         let action = Cleanup {
             task: task.to_owned(),
             effect: effect.to_owned(),
-            request,
+            request: request.to_owned(),
             container: id.clone(),
             image: guest::IMAGE.into(),
             engine: Some(engine.clone()),
@@ -305,7 +339,7 @@ impl Store {
                 // barrier and the last blocking daemon round trip.
                 let (again, open) = self.load(task)?;
                 if again != r
-                    || guest_effect(&again, open)?.0 != effect
+                    || guest_effect(&again, open.as_ref())? != pending
                     || self.cleanup_entry(task, "cleanup")?.as_ref() != Some(&action)
                     || self.cleanup_entry(task, "resolved")?.is_some()
                 {
@@ -323,6 +357,30 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cleanup_is_scoped_to_the_engine_recorded_before_dispatch() {
+        let id = "3".repeat(64);
+        let pending = PendingGuest {
+            effect: "task",
+            request: "request",
+            engine: Some(&id),
+        };
+        assert!(pending.require_engine(&id).is_ok());
+        for other in ["", &"4".repeat(64)] {
+            assert!(pending.require_engine(other).is_err());
+        }
+        let legacy = PendingGuest {
+            engine: None,
+            ..pending
+        };
+        assert!(legacy.require_engine(&id).is_err());
+        let malformed = PendingGuest {
+            engine: Some("unconfirmed"),
+            ..pending
+        };
+        assert!(malformed.require_engine("unconfirmed").is_err());
+    }
+
     #[test]
     fn stopped_authority_cannot_be_used_for_another_invocation_or_for_creation() {
         let mut a = Cleanup {

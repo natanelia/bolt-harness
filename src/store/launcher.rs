@@ -60,8 +60,32 @@ impl Receipt {
     }
 }
 
+// Older physical launches did not save the engine. Retain read-only
+// replay, but never mix a legacy launch with one bound to a daemon.
+#[derive(Default)]
+enum Identity {
+    #[default]
+    Unseen,
+    Legacy,
+    Pinned(String),
+}
+
+impl Identity {
+    fn observe(&mut self, engine: Option<&str>) -> Result<()> {
+        match (&*self, engine) {
+            (Self::Unseen, Some(id)) if valid_hex(id, 64) => *self = Self::Pinned(id.to_owned()),
+            (Self::Unseen, None) => *self = Self::Legacy,
+            (Self::Legacy, None) => (),
+            (Self::Pinned(previous), Some(id)) if previous == id => (),
+            _ => return Err(damaged()),
+        }
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Holds {
+    physical: Identity,
     issued: Option<LauncherLease>,
     retired: bool,
     starts: Vec<(String, String)>,
@@ -94,7 +118,19 @@ impl Holds {
         Ok(())
     }
 
-    pub(super) fn intent(&mut self, operation: &str, effect: &str, revision: &str) -> Result<()> {
+    pub(super) fn intent(
+        &mut self,
+        operation: &str,
+        effect: &str,
+        revision: &str,
+        engine: Option<&str>,
+    ) -> Result<()> {
+        if self.issued.is_none() && matches!(operation, "guest" | "guest_group") {
+            return self.physical.observe(engine);
+        }
+        if engine.is_some() {
+            return Err(damaged());
+        }
         if self.issued.is_none() {
             return Ok(());
         }
