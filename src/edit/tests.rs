@@ -87,3 +87,39 @@ fn single_replacement_preserves_context_across_block_and_utf8_boundaries() {
         assert!(line::Replacement::find(new, old).is_none());
     }
 }
+
+#[test]
+fn skipped_lines_match_byte_boundaries_even_inside_utf8_blocks() {
+    for text in [
+        String::new(),
+        "x".repeat(FILE_CAP),
+        "\n".repeat(FILE_CAP),
+        "αβγ\r\n".repeat(8192) + "終",
+        "Ж".repeat(2047) + "abc\n" + &"ab\n".repeat(4096),
+        "0".repeat(4095) + "界" + &"n\n".repeat(8000),
+    ] {
+        let breaks: Vec<usize> = std::iter::once(0)
+            .chain(text.match_indices('\n').map(|(offset, _)| offset + 1))
+            .collect();
+        let probes = (0..breaks.len()).step_by(401).chain([
+            1,
+            2,
+            3,
+            127,
+            128,
+            129,
+            4095,
+            4096,
+            4097,
+            8192,
+            8193,
+            breaks.len() - 1,
+            breaks.len(),
+            breaks.len() + 1,
+            usize::MAX,
+        ]);
+        for skip in probes {
+            assert_eq!(line::after_breaks(&text, skip), breaks.get(skip).copied());
+        }
+    }
+}

@@ -1,8 +1,34 @@
-//! Render a one-line replacement without a table of every line in the file.
-//! Insertions, deletions and other multi-line edits use the general aligner.
+//! Find exact line boundaries without a per-line index. Insertions,
+//! deletions and multi-line changes still use the general diff aligner.
 use memchr::{memchr_iter, memrchr, memrchr_iter};
 use similar::{DiffOp, udiff::UnifiedHunkHeader};
 use std::fmt::{self, Write};
+
+/// Return the byte after exactly `count` newline bytes. An unterminated
+/// final line does not imply a newline. Large skips count whole blocks and
+/// only enumerate individual matches in the block containing the boundary.
+pub(super) fn after_breaks(text: &str, mut count: usize) -> Option<usize> {
+    if count == 0 {
+        return Some(0);
+    }
+    if count > text.len() {
+        return None;
+    }
+    let mut offset = 0;
+    let bytes = text.as_bytes();
+    const BLOCK: usize = 4096;
+    while count > 128 && bytes.len() - offset > BLOCK {
+        let found = memchr_iter(b'\n', &bytes[offset..offset + BLOCK]).count();
+        if found >= count {
+            break;
+        }
+        offset += BLOCK;
+        count -= found;
+    }
+    memchr_iter(b'\n', &bytes[offset..])
+        .nth(count - 1)
+        .map(|i| offset + i + 1)
+}
 
 pub(super) struct Replacement<'a> {
     prefix: &'a str,

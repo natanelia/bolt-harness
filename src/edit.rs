@@ -323,31 +323,30 @@ impl Workspace {
             )));
         }
         let kib = if wide && to - from >= 200 { 32 } else { 12 };
-        let mut bytes = 0;
-        let mut range = None;
-        let mut last = 0;
-        for (i, line) in text.split_inclusive('\n').enumerate() {
-            if i + 1 > to {
-                break;
-            }
-            if i + 1 >= from {
-                let begin = *range.get_or_insert(bytes);
-                if bytes + line.len() - begin > kib * 1024 {
-                    break;
-                }
-                last = i + 1;
-            }
-            bytes += line.len();
-        }
-        if text.is_empty() && from == 1 {
-            range = Some(0);
-            last = 1;
-        }
-        let begin = range.filter(|_| last > 0).ok_or_else(|| {
+        let missing = || {
             Problem::partial(format!(
                 "No complete line fit the requested range or {kib} KiB span allowance."
             ))
-        })?;
+        };
+        let begin = line::after_breaks(text, from - 1).ok_or_else(missing)?;
+        let mut bytes = begin;
+        let mut last = 0;
+        for (i, body) in text[begin..]
+            .split_inclusive('\n')
+            .take(to - from + 1)
+            .enumerate()
+        {
+            if bytes + body.len() - begin > kib * 1024 {
+                break;
+            }
+            bytes += body.len();
+            last = from + i;
+        }
+        if text.is_empty() && from == 1 {
+            last = 1;
+        } else if last == 0 {
+            return Err(missing());
+        }
         Ok(Bounds {
             begin,
             end: bytes,
@@ -985,8 +984,9 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
         }
         // A 128 KiB newline-only source would need a 2 MiB slice table.
         // Hunks are monotonically ordered, so one cursor is enough.
-        let mut src = text.split_inclusive('\n');
-        let line_count = src.clone().count();
+        let mut src = text.as_ref();
+        let line_count = memchr::memchr_iter(b'\n', src.as_bytes()).count()
+            + usize::from(!src.is_empty() && !src.ends_with('\n'));
         let mut next = String::with_capacity(text.len());
         let (mut taken, mut written) = (0, 0);
         let mut hunks = 0;
@@ -1011,9 +1011,15 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
             {
                 return Err(conflict());
             }
-            for l in src.by_ref().take(at - taken) {
-                next.push_str(l);
-            }
+            // Copy unchanged runs in bulk, including a possible unterminated
+            // last line. Every line *in* a hunk is still matched separately.
+            let offset = if at == line_count {
+                src.len()
+            } else {
+                line::after_breaks(src, at - taken).ok_or_else(conflict)?
+            };
+            next.push_str(&src[..offset]);
+            src = &src[offset..];
             taken = at;
             written = dst;
             while taken < at + del || written < dst + add {
@@ -1039,9 +1045,10 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
                     }
                 }
                 if kind != b'+' {
-                    if taken >= at + del || src.next() != Some(v) {
+                    if taken >= at + del || src.split_inclusive('\n').next() != Some(v) {
                         return Err(conflict());
                     }
+                    src = &src[v.len()..];
                     taken += 1;
                 }
                 if kind != b'-' {
@@ -1053,9 +1060,7 @@ fn parse(scope: &Scope, base: &Files, patch: &str, direction: Direction) -> Resu
                 }
             }
         }
-        for l in src {
-            next.push_str(l);
-        }
+        next.push_str(src);
         if next == text.as_ref() || entry.present(&next) != target {
             return Err(unsupported());
         }
