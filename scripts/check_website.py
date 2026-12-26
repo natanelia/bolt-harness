@@ -4,6 +4,7 @@ import argparse
 import hashlib
 from html.parser import HTMLParser
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -158,6 +159,93 @@ def check_demo(page):
     require(page.locator("#guest").evaluate("el => el.open"), "Guest instructions did not open")
 
 
+def check_comparison(page):
+    """Check all chart marks against the offline raw trials, excluding warm-ups."""
+    import bench_cli
+
+    path = ROOT / "evidence/development/cli/commands.jsonl"
+    header, stats = bench_cli.audit(path)
+    records = [json.loads(line) for line in path.read_bytes().splitlines()[1:-1]]
+    tools = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
+    page.locator(".menu-toggle").press("Enter")
+    page.locator('#nav a[href="#compare"]').press("Enter")
+    require(not page.locator("#nav").is_visible(), "Selecting a chart left navigation open")
+    page.locator('.comparison-note summary').click()
+    for flag in bench_cli.FLAGS:
+        command = page.locator(f'#commands button[value="{flag[2:]}"]')
+        command.click()
+        require(command.get_attribute("aria-pressed") == "true" and command.inner_text() == flag,
+                f"Command selection failed for {flag}")
+        samples = {tool: [r for r in records if r["flag"] == flag and r["arm"] == tool and r["cycle"]]
+                   for tool in tools}
+        outputs = page.locator("#versions li").all_inner_texts()
+        require(len(outputs) == len(tools), "Missing version or output record")
+        for tool, name in tools.items():
+            row = samples[tool][0]
+            output = f'{row["output_bytes"]:,} bytes · {row["stream"]}'
+            require(any(name in line and output in line for line in outputs), f"Wrong output for {name} {flag}")
+        for metric, unit, divisor in (("wall_ns", "ms", 1_000_000), ("maxrss_kib", "MiB", 1024)):
+            button = page.locator(f'#metrics button[value="{metric}"]')
+            if metric == "maxrss_kib":
+                page.locator('#metrics button[value="wall_ns"]').press("ArrowRight")
+            else:
+                button.click()
+            require(button.get_attribute("aria-pressed") == "true", f"Could not select {metric}")
+            fits(page, f"{flag} {metric}")
+            ticks = page.locator("#axis-ticks span").evaluate_all("""ticks => ticks.map(t =>
+                [Number(t.textContent.replaceAll(",", "")), parseFloat(t.style.left)])""")
+            # Infer the scale from the labelled ticks, independently of the chart's chosen limits.
+            first, last = ticks[0], ticks[-1]
+            scale = (last[1] - first[1]) / math.log10(last[0] / first[0])
+
+            def matched(x, value):
+                expected = first[1] + scale * math.log10(value / divisor / first[0])
+                return 0 <= x <= 100 and abs(x - expected) <= 0.0002
+
+            chart = page.locator("#observations li").evaluate_all("""rows => rows.map(row => ({
+                tool: row.dataset.tool,
+                name: row.querySelector(".tool").firstChild.textContent,
+                marks: [...row.querySelectorAll(".observation")].map(line => parseFloat(line.getAttribute("x1"))),
+                dots: [".median", ".high"].map(key => parseFloat(row.querySelector(key).getAttribute("cx"))),
+                values: [...row.querySelectorAll(".percentile")].map(cell => cell.textContent)
+            }))""")
+            require({row["tool"]: row["name"] for row in chart} == tools and len(chart) == len(tools),
+                    "Unexpected CLI identity or duplicate series")
+            for row in chart:
+                tool = row["tool"]
+                label = f"{tool} {flag} {metric}"
+                require(len(row["marks"]) == len(samples[tool]) == header["cycles"] == 100 and
+                        all(matched(x, r[metric]) for x, r in zip(row["marks"], samples[tool])),
+                        f"Missing, misplaced or reordered observations in {label}")
+                for i, key in enumerate(("p50", "p95")):
+                    expected = stats[flag][tool][metric][key]
+                    shown, text, suffix = row["values"][i].split()
+                    require(shown == ("Median", "p95")[i] and suffix == unit and matched(row["dots"][i], expected)
+                            and abs(float(text.replace(",", "")) - expected / divisor) < 0.000501,
+                            f"Incorrect {key} label, value or marker for {label}")
+    page.locator('.comparison-note summary').click()
+
+
+def check_lab(page):
+    page.locator(".menu-toggle").click()
+    page.locator('#nav a[href="#lab"]').click()
+    reader = page.locator("#inspect")
+    for kind, size in (("terminal", "tui"), ("search", "tree"), ("read", None)):
+        page.locator(f'button[data-kind="{kind}"]').click()
+        if size:
+            page.locator("#condition").select_option(size)
+        for percentile in (95, 50):
+            page.locator(f'button[data-stat="{percentile}"]').click()
+            shown = page.locator('#rows tr:first-child [aria-current="true"]').inner_text()
+            require(shown == page.locator("#central").inner_text() + " ms", f"Stale table for {kind}")
+        for key, number in (("ArrowRight", 2), ("End", 100)):
+            reader.press(key)
+            message = reader.get_attribute("aria-valuetext")
+            require(message.startswith(f"Run {number} · Bolt ") and page.locator("#hover").inner_text() == message,
+                    f"Keyboard inspection failed for {kind}")
+        fits(page, f"lab {kind}")
+
+
 def check_interactions(page):
     trigger = page.locator('.header-actions a[href="#download"]')
     trigger.press("Enter")
@@ -197,6 +285,9 @@ def check_interactions(page):
     page.locator('#nav a[href="measurements.html"]').click()
     page.wait_for_url(ORIGIN + "measurements.html")
     page.evaluate("document.fonts.ready")
+    page.set_viewport_size({"width": 320, "height": 810})
+    check_comparison(page)
+    check_lab(page)
     for width in (320, 390, 768, 1440):
         page.set_viewport_size({"width": width, "height": 810})
         fits(page, f"measurements {width}")
@@ -245,10 +336,13 @@ def browser_checks(executable):
         page.goto(ORIGIN + "index.html#download", timeout=15000)
         require(page.locator("#download").is_visible() and page.locator("#download [download]").count() >= 8,
                 "Missing no-script downloads")
+        page.goto(ORIGIN + "measurements.html", timeout=15000)
+        require(page.locator("a.download[download]").is_visible() and not page.locator("#compare").is_visible(),
+                "Missing raw measurements or empty chart visible without scripts")
         plain.close()
         instance.close()
     require(not issues, "\n".join(issues))
-    print("Passed isolated Chromium checks for the demo, clipboard, keyboard, navigation and mobile layout.")
+    print("Passed isolated Chromium checks for the demo, benchmark charts, clipboard, keyboard and layout.")
 
 
 def main():
