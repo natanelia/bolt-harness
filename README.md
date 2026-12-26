@@ -55,7 +55,7 @@ Use the optional [review kit](integrations/addons/review-tools/README.md) to com
 ## MCP client and server
 
 - **Use a tool in Bolt.** [Connect a reviewed local service](docs/MCP_CLIENT.md) with `--mcp-server PROFILE.json` and a trusted launcher on Linux or macOS. The agent can make one approved read-only call directly or from Code Mode. To use your own short rule or specification, try the [local reference launcher](integrations/addons/library/README.md).
-- **Use Bolt in another CLI.** [Connect Codex, Claude Code, Pi or Antigravity](docs/MCP_QUICKSTART.md) to `bh mcp` over standard input and output. From an extracted Linux or macOS package, `python3 -IS integrations/mcp/checkout.py ./bh` checks the complete exchange without changing your client profile. [PowerShell instructions](docs/MCP_QUICKSTART.md#try-it-without-changing-a-client-profile) are included.
+- **Use Bolt in another CLI.** [Connect Codex, Claude Code, Pi or Antigravity](docs/MCP_QUICKSTART.md) to `bh mcp` over standard input and output. [Try a file from your own project](docs/MCP_QUICKSTART.md#check-one-file-before-you-register) before changing any client profile. From an extracted Linux or macOS package, `python3 -IS integrations/mcp/checkout.py ./bh` checks the complete exchange without changing your client profile. [PowerShell instructions](docs/MCP_QUICKSTART.md#try-it-without-changing-a-client-profile) are included.
 
 Try the included handbook on Linux or macOS with Python 3.10+ and no account. The script launches a local MCP service, compares its policy with two cited checkout spans and removes its temporary session.
 

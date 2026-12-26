@@ -36,11 +36,27 @@ answered  |  4 read-only tools  |  checkout untouched
 
 Append `--config` to the Python command for the JSON `command` and `args` with your absolute paths. This only prints a server definition. The client starts the binary itself when needed.
 
+## Check one file before you register
+
+A saved entry can be enabled even when Bolt cannot read the selected file. To try the exact grant locally, use the paths above. For a different file, set `CHECKOUT` to your project’s absolute root, change `shop/pricing.py` to its project-relative path with forward slashes and choose a short line.
+
+```sh
+python3 -IS "$BOLT_DIR/integrations/mcp/preflight.py" "$BH" --base "$CHECKOUT" --read "shop/pricing.py" --line 7
+```
+
+```powershell
+py -3 -IS "$BOLT_DIR\integrations\mcp\preflight.py" "$BH" --base "$CHECKOUT" --read "shop/pricing.py" --line 7
+```
+
+The [preflight](../integrations/mcp/preflight.py) runs Bolt locally, checks the four read-only tools, reads the selected line and checks its citation against the receipt. It uses temporary state and leaves client profiles alone. No model is called. It prints only the JSON server definition on success. Keep it private because it contains your paths.
+
+**The grant covers the whole file.** The line number only selects what the check cites. Review the command and arguments before saving them in a client. Success here leaves client discovery, credentials and model access untested.
+
 ## Connect one client
 
 In the same terminal, **switch to the trusted project where you will open your client** before adding the server. Claude Code binds its default entry to that project. Bolt resolves `shop/pricing.py` under the absolute `CHECKOUT` path even when the client starts elsewhere.
 
-For your own file, set `CHECKOUT` to the absolute project root and replace `shop/pricing.py` after `--read` with its relative path. Adjust the question and line number too. The Python example and its `--config` output always use the bundled fixture.
+For your own file, set `CHECKOUT` to the absolute project root and replace `shop/pricing.py` after `--read` with its relative path. Adjust the question and line number too. The fixture script `checkout.py` and its `--config` output always use the bundled fixture.
 
 **Choose one client.** Use a fresh name if `bolt-demo` is already taken. Some clients replace an existing registration. On Windows use the installed native executable or its `.cmd` launcher if a PowerShell shim consumes `--`.
 
