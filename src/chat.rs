@@ -35,7 +35,7 @@ const GUIDE: &str =
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
   /pick PATH or /pick a.py:2,b.py:5-7  narrow one tree and pin the selected files
   /pick matches   select all matching lines from the last tree search
-  /create PATH  allow one new private file       /focus PATH   opening excerpt
+  /create PATH  allow one new private file       /focus PATH,…  opening excerpts
   /focus src/a.py:30-40,src/b.py:7              exact opening lines
   /focus-query TEXT    preselect a search for the next task (up to four, no text clears)
   /delete PATH  allow private removal only       checkout stays untouched

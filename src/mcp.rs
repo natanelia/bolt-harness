@@ -38,7 +38,7 @@ fn definitions(readonly: bool, deletion: bool) -> Value {
             "focus_queries":{"type":"array","items":{"type":"string","minLength":1,"maxLength":160},
                 "minItems":1,"maxItems":4,"uniqueItems":true,
                 "description":"1–4 distinct literal searches across the approved scope before the first decision, up to 160 UTF-8 bytes per term. Use without focus."},
-            "focus":{"type":"string","description":"One approved path for its first 100 lines, or 1–8 comma-separated PATH:LINE or PATH:START-END selections. Up to 12 KiB total and a current span per range."}},"required":["goal","mode"],"additionalProperties":false}
+            "focus":{"type":"string","description":"1–8 comma-separated approved paths (first 100 lines each), or exact PATH:LINE or PATH:START-END selections. Up to 12 KiB total and a current span per excerpt."}},"required":["goal","mode"],"additionalProperties":false}
     })];
     let schema = provider::session_schema(provider::ToolSet::new(readonly, deletion));
     for item in schema["properties"]["action"]["anyOf"].as_array().unwrap() {

@@ -300,3 +300,111 @@ fn impossible_starting_lines_stop_before_the_first_guest_attempt() {
     }
     assert!(blocked.events.iter().all(|e| e["operation"] != "baseline"));
 }
+
+#[test]
+fn opening_files_match_individual_views_and_allow_one_decision_repairs() {
+    let repo = Repo::new();
+    let first = "# π\r\n".repeat(100);
+    repo.write(OTHER, format!("{first}outside the preview\n"));
+    let args = [
+        FIX,
+        &[
+            "--focus",
+            "src/sibling.py,src/view.ts",
+            "--max-decisions",
+            "1",
+        ],
+    ]
+    .concat();
+    let edit = change("r0", "s2", "Grey", "Gray");
+    let fast = repo.run(&args, std::slice::from_ref(&edit));
+    let serial = repo.run(FIX, &[inspect(OTHER), inspect(SOURCE), edit]);
+    fast.expect("verified", 0);
+    serial.expect("verified", 0);
+    let views = observations(&fast)[0]["ranges"].as_array().unwrap();
+    assert_eq!(views.len(), 2);
+    assert_eq!(views[0]["text"], first);
+    assert_eq!(views[1]["text"], SRC);
+    for (view, ordinary) in views.iter().zip(observations(&serial)) {
+        assert_eq!(view, ordinary);
+    }
+    assert_eq!(
+        fast.events[0]["focus"],
+        json!({
+            "paths":[OTHER,SOURCE], "start":1, "lines":100, "max_bytes":12288
+        })
+    );
+    assert_eq!(fast.receipt()["usage"]["decisions"], 1);
+    assert_eq!(serial.receipt()["usage"]["decisions"], 3);
+    for key in [
+        "base",
+        "candidate",
+        "patch_digest",
+        "contract",
+        "before",
+        "after",
+    ] {
+        assert_eq!(fast.receipt()[key], serial.receipt()[key], "{key}");
+    }
+    assert_eq!(repo.source(), SRC);
+    repo.run(&["review", fast.task()], &[])
+        .expect("verified", 0);
+    repo.write(OTHER, format!("{first}changed past line 100\n"));
+    repo.run(&["review", fast.task()], &[]).expect("stale", 5);
+}
+
+#[test]
+fn opening_files_require_full_authority_and_fit_before_any_span_is_issued() {
+    let repo = Repo::new();
+    let paths = "src/view.ts,src/sibling.py";
+    let args = [ASK, &["--focus", paths]].concat();
+    repo.write(OTHER, "x".repeat(12 * 1024 - SRC.len()));
+    let exact = repo.run(&args, &[finish()]);
+    exact.expect("answered", 0);
+    let spans = &observations(&exact)[0]["ranges"];
+    assert_eq!(spans[0]["editable"], false);
+    assert_eq!(spans[1]["editable"], false);
+    assert_eq!(spans[1]["text"].as_str().unwrap().len(), 12288 - SRC.len());
+    for long in [
+        "x".repeat(12289 - SRC.len()),
+        format!("start\n{}", "x".repeat(12288)),
+    ] {
+        repo.write(OTHER, long);
+        let denied = repo.run(&args, &[]);
+        denied.expect("partial", 5);
+        assert_eq!(denied.receipt()["usage"]["decisions"], 0);
+        assert!(observations(&denied).is_empty());
+    }
+    repo.write(OTHER, "");
+    let empty = repo.run(&args, &[finish()]);
+    empty.expect("answered", 0);
+    assert_eq!(observations(&empty)[0]["ranges"][1]["text"], "");
+    for bad in [
+        "src/view.ts,src/view.ts",
+        "src/view.ts,other.py",
+        "src/view.ts,../src/view.ts",
+        "src/view.ts,src/sibling.py:1",
+        "src/view.ts,",
+        ",src/view.ts",
+    ] {
+        let denied = repo.run(&[ASK, &["--focus", bad]].concat(), &[]);
+        denied.expect("blocked", 2);
+        assert!(observations(&denied).is_empty());
+        assert!(denied.last()["receipt"].is_null());
+    }
+    let mut list = vec![SOURCE.to_owned()];
+    for n in 1..=8 {
+        let path = format!("src/part{n}.py");
+        repo.write(&path, format!("part = {n}\n"));
+        list.push(path);
+    }
+    let eight = repo.run(
+        &[ASK, &["--focus", &list[..8].join(",")]].concat(),
+        &[finish()],
+    );
+    eight.expect("answered", 0);
+    assert_eq!(observations(&eight)[0]["ranges"][7]["span"], "s8");
+    let nine = repo.run(&[ASK, &["--focus", &list.join(",")]].concat(), &[]);
+    nine.expect("blocked", 2);
+    assert!(observations(&nine).is_empty());
+}

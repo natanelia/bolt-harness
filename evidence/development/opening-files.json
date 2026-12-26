@@ -1,0 +1,95 @@
+{
+  "binary": "f78b82540add3166d8cdb050fb737e09b483ec7f5626b27d5741d41d9ef786d4",
+  "delivery": {
+    "after": {
+      "baseline": false,
+      "check": "Python unittest \u00b7 in-process evidence \u00b7 frozen inventory",
+      "contract": "0e407a2b0ac360874bd922b6e0574222fe358f6d441c189a2d4df4056867e9d0",
+      "example": {
+        "actual": "pass",
+        "before": "assertion",
+        "diagnostic": null,
+        "expected": "pass",
+        "inventory": "1daec3f4915c7272cdb27f0623513f233eb16087bc472fdda1042e4b0082ae8c",
+        "line": 9,
+        "name": "tests.test_checkout.Checkout.test_voucher_cannot_pay_shipping",
+        "path": "tests/test_checkout.py"
+      },
+      "failures": [],
+      "observed_digest": "053607a5748d6c436143dd4994331168b5be6d93619de813654c3c00d8f35e82",
+      "passed": 4,
+      "revision": "8d6e0d9dfdbefaf6c2f515bbc323feb2d23ea7fad2d0a726f9df5801c97459e7",
+      "skips": 0,
+      "total": 4
+    },
+    "base": "7cffba0840ae6eabc1b4916714ab000f9febef0cb88353d7ef1f64514457fdee",
+    "before": {
+      "baseline": true,
+      "check": "Python unittest \u00b7 in-process evidence \u00b7 frozen inventory",
+      "contract": "0e407a2b0ac360874bd922b6e0574222fe358f6d441c189a2d4df4056867e9d0",
+      "example": {
+        "actual": "assertion",
+        "before": "assertion",
+        "diagnostic": "0 != 550",
+        "expected": "pass",
+        "inventory": "1daec3f4915c7272cdb27f0623513f233eb16087bc472fdda1042e4b0082ae8c",
+        "line": 9,
+        "name": "tests.test_checkout.Checkout.test_voucher_cannot_pay_shipping",
+        "path": "tests/test_checkout.py"
+      },
+      "failures": [],
+      "observed_digest": "a64d47ef0d5689742c7c5ff701385674ad57d23309eb66485e6300ead08f53a3",
+      "passed": 4,
+      "revision": "7cffba0840ae6eabc1b4916714ab000f9febef0cb88353d7ef1f64514457fdee",
+      "skips": 0,
+      "total": 4
+    },
+    "candidate": "8d6e0d9dfdbefaf6c2f515bbc323feb2d23ea7fad2d0a726f9df5801c97459e7",
+    "checker": "a150a8e0c8eaf65760d56cd5685d33f73797495806217879a2a7500ea506a086",
+    "contract": "0e407a2b0ac360874bd922b6e0574222fe358f6d441c189a2d4df4056867e9d0",
+    "patch_digest": "20147e34a3a1a10fa1f2f6dfada6073c77abd3424c45e34e3755121b407bac86"
+  },
+  "driver": "cc8716c69263a372cb40d68acc4c64e7fdf514c4e6a4860f1ec1ada6ec1ea933",
+  "external_network": false,
+  "live_login": false,
+  "model": "scripted local peer",
+  "peer": "26633ee6edf0df6d704404a8c98ce1c56ce2ad393f193b0b9600202a2f3462f7",
+  "schema": "bolt.opening-files/1",
+  "selected": {
+    "shop/pricing.py": "8792d7c4daba0776eba7982ddcae38134e1e2bfe440dab85558a3c39c8f24ca3",
+    "shop/shipping.py": "8caa0014bb3c5b6e19692858bebd5a8030a0dff88c74f680095efefe2269d984",
+    "tests/test_checkout.py": "37ca22ddf716862301eb678d941d796b3eb86d063e2f06bd1c932e5d39a09e84"
+  },
+  "trials": {
+    "exact": {
+      "body_bytes": [
+        7649
+      ],
+      "guest_attempts": 2,
+      "requests": 1,
+      "reviewed_offline": true,
+      "total_bytes": 7649
+    },
+    "paths": {
+      "body_bytes": [
+        7649
+      ],
+      "guest_attempts": 2,
+      "requests": 1,
+      "reviewed_offline": true,
+      "total_bytes": 7649
+    },
+    "serial": {
+      "body_bytes": [
+        6777,
+        7333,
+        7682
+      ],
+      "guest_attempts": 2,
+      "requests": 3,
+      "reviewed_offline": true,
+      "total_bytes": 21792
+    }
+  },
+  "unit": "ce8c3783d105028fab2dd59eb1133e465d71a7797ed01abc85febf0cd803abd3"
+}

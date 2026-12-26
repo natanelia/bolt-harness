@@ -115,6 +115,23 @@ The ordinary checks, decision limits and billing rules still apply. The opening 
 
 In a [scripted direct repair](../evidence/development/focus-query.json) of a TypeScript label, four separate searches required five requests (40,030 body bytes). Grouping the four terms required two requests (15,937 bytes). Preselecting those terms required one (9,046 bytes). All three paths produced the same private revision, host-side grade and preserved adjacent line. This offline experiment held the decisions fixed and used a synthetic service. It cannot predict live model quality, latency, tokens or subscription use.
 
+## Start with known files
+
+When you know the files but do not yet have line numbers, supply one comma-separated list of approved paths. This repair starts with the pricing calculation and the delivery rule. Only the pricing file is editable.
+
+```sh
+bh fix "Apply vouchers to merchandise only" --base examples/checkout \
+  --file shop/pricing.py --read shop/shipping.py \
+  --focus 'shop/pricing.py,shop/shipping.py' --test tests/test_checkout.py
+```
+
+The default model route can consume subscription quota. The [offline comparison](../evidence/development/opening-files.json) used a scripted test peer for the direct ChatGPT protocol. Reading the files separately took three requests and 21,792 bytes across the request bodies. Starting with both paths took one request and 7,649 bytes. Naming both exact line ranges had the same cost in bytes. Every run used a fresh baseline and candidate guest, produced the same private patch, passed all four Python tests and replayed the same receipt on review. The [driver](../scripts/check_opening_files.py) uses a fixed decision script. Actual model behavior, tokens, billing and latency remain unknown.
+
+- Choose up to eight distinct files. Every path is relative to the project root and must already be granted. Keep spaces inside filenames and omit spaces around commas.
+- A group includes the first 100 lines per file or all lines of a shorter file in the order supplied. The combined excerpts must fit in 12 KiB. If any member would be cut short by the byte limit, the group returns no excerpts. Select fewer paths or exact ranges.
+- In chat, use `/focus shop/pricing.py,shop/shipping.py` to keep the current grants. Use `/pick shop/pricing.py,shop/shipping.py` to narrow an approved tree and pin both files. The attached `bolt_start` tool accepts the same list in `focus`. No form extends the current grant.
+- Opening lines govern the first observation. A change anywhere in a selected file can still invalidate the result.
+
 ## Start at known lines
 
 A traceback or a review comment can already identify the relevant lines. Select the files first, then pass the locations as one argument. This example asks about two matching parts of the checkout example.
@@ -127,7 +144,7 @@ bh ask "Can a voucher cover shipping?" --base examples/checkout \
 In chat, use `/focus shop/pricing.py:7,shop/shipping.py:4-7` before submitting your request. See the selection with `/show`. Use `/focus` alone to clear it. The MCP `bolt_start` field `focus` takes the same string. The source grants still control what the model can read and change.
 
 - One path without line numbers opens up to 100 lines from the start of the file. A single `PATH:LINE` supplies exactly one line.
-- For a group, separate up to eight `PATH:LINE` or `PATH:START-END` items with commas. Include the full project-relative path each time. Use positive decimal line numbers without leading zeros. Both endpoints count. Limit each range to 200 lines and the whole group to 12 KiB.
+- For an exact group, separate up to eight `PATH:LINE` or `PATH:START-END` items with commas. Give line numbers for every member. Include the full project-relative path each time. Use positive decimal line numbers without leading zeros. Both endpoints count. Limit each range to 200 lines and the whole group to 12 KiB.
 - The response has the same current span handles as an ordinary inspection. A group keeps input order. A missing line, overlap or oversized group prevents the entire observation. A fresh task validates the requested line bounds before launching its first guest. After a private restore, Bolt reads the restored revision.
 - A selection narrows the opening observation only. The agent can still inspect the rest of its approved scope in later decisions. Use `--follow` separately to reopen actual citations.
 

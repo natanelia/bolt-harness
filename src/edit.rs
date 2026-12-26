@@ -8,6 +8,7 @@ use crate::{
     problem::{Problem, Result, digest},
     source::{self, FILE_CAP, Files, Original, PATCH_CAP, Scope},
 };
+use focus::Extent;
 pub(crate) use focus::Focus;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -267,27 +268,38 @@ impl Workspace {
             return Err(Problem::blocked("Select 2–8 explicit line ranges."));
         }
         validate_ranges(ranges)?;
-        self.exact_ranges(ranges)
+        self.range_views(ranges, Extent::Exact)
     }
 
-    fn range_bounds(&self, ranges: &[LineRange]) -> Result<Vec<Bounds>> {
+    fn range_bounds(&self, ranges: &[LineRange], extent: Extent) -> Result<Vec<Bounds>> {
         let mut bounds = Vec::with_capacity(ranges.len());
         let mut bytes = 0;
         for LineRange { path, start, end } in ranges {
             let b = self.bounds(path, *start, *end, false)?;
             bytes += b.end - b.begin;
-            if b.last != *end || bytes > 12 * 1024 {
-                return Err(Problem::partial(
-                    "Each range must fit exactly. Choose existing lines within 12 KiB total.",
-                ));
+            // A short file is a complete opening. A multi-file opening
+            // must never silently lose lines to an individual byte cap.
+            // Keep the existing single-path preview and strict exact ranges.
+            let complete = b.last == *end
+                || extent == Extent::Opening
+                    && (ranges.len() == 1 || b.end == self.files[path].len());
+            if !complete || bytes > 12 * 1024 {
+                return Err(Problem::partial(match extent {
+                    Extent::Opening => {
+                        "The first 100 lines of each file must fit within 12 KiB total. Select fewer files or exact ranges."
+                    }
+                    Extent::Exact => {
+                        "Each range must fit exactly. Choose existing lines within 12 KiB total."
+                    }
+                }));
             }
             bounds.push(b);
         }
         Ok(bounds)
     }
 
-    fn exact_ranges(&mut self, ranges: &[LineRange]) -> Result<Value> {
-        let bounds = self.range_bounds(ranges)?;
+    fn range_views(&mut self, ranges: &[LineRange], extent: Extent) -> Result<Value> {
+        let bounds = self.range_bounds(ranges, extent)?;
         if let ([item], [b]) = (ranges, bounds.as_slice()) {
             return Ok(self.span_view(&item.path, b.begin, b.end, b.first, b.last));
         }

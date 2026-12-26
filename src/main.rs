@@ -139,7 +139,7 @@ struct Setup {
     /// Retain the first passing patch and require a cited explanation before delivery.
     #[arg(long)]
     explain_change: bool,
-    /// Open one approved file (first 100 lines) or 1–8 comma-separated PATH:LINE or PATH:START-END ranges. Up to 12 KiB total.
+    /// Open 1–8 approved paths (first 100 lines each) or exact PATH:LINE or PATH:START-END ranges. Separate with commas. Up to 12 KiB total.
     #[arg(long, value_name = "PATH_OR_RANGES")]
     focus: Option<String>,
     /// Search approved files before the first decision. Repeat for up to four exact literals.

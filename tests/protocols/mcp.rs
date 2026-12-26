@@ -766,3 +766,40 @@ fn opening_queries_validate_before_claiming_the_single_start() {
     assert_eq!(last(&changed)["receipt"]["usage"]["decisions"], 1);
     assert_eq!(c.close(), 0);
 }
+
+#[test]
+fn opening_files_on_the_attached_transport_keep_spans_and_permissions() {
+    let repo = Repo::new();
+    repo.write("src/notes.py", "π = 3\n");
+    let mut c = start(&repo, "--scope", "2025-06-18");
+    let opened = call(
+        &mut c,
+        2,
+        "start",
+        json!({"goal":"Fix label","mode":"fix","focus":"src/view.ts,src/notes.py"}),
+    );
+    assert_eq!(
+        opened["events"][0]["focus"]["paths"],
+        json!(["src/view.ts", "src/notes.py"])
+    );
+    let obs = opened["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["op"] == "inspect")
+        .unwrap();
+    let rows = &obs["result"]["ranges"];
+    assert_eq!(rows[0]["text"], SRC);
+    assert_eq!(rows[1]["text"], "π = 3\n");
+    assert_eq!(rows[1]["span"], "s2");
+    assert_eq!(last(&opened)["turn"], 1);
+    let result = call(
+        &mut c,
+        3,
+        "change",
+        json!({"base":"r0","edits":[{"span":rows[0]["span"],"old":"Grey","new":"Gray"}]}),
+    );
+    assert_eq!(last(&result)["status"], "verified");
+    assert_eq!(last(&result)["receipt"]["usage"]["decisions"], 1);
+    assert_eq!(c.close(), 0);
+}
