@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
+  <title>What four passing tests missed · Bolt</title>
+  <meta name="description" content="Compare two checkout patches that passed the same four tests. See what happens when a voucher is worth more than the order.">
+  <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="checkout.css">
+  <link rel="stylesheet" href="glass.css">
+  <script defer src="navigation.js"></script>
+  <script defer src="glass.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to case study</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a href="index.html" class="brand" aria-label="Bolt home"><img src="assets/bolt.svg" alt="" width="29" height="32">Bolt</a>
+      <nav class="site-nav" id="nav" aria-label="Main">
+        <a href="#compare">Compare totals</a>
+        <a href="#patches">Patches</a>
+        <a href="#cases">Test cases</a>
+      </nav>
+      <div class="header-actions">
+        <a class="btn btn-small btn-outline" href="index.html#download">Get Bolt
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v9m-4-4 4 4 4-4M2 11v3h12v-3"/></svg>
+        </a>
+        <button hidden type="button" class="menu-toggle" aria-controls="nav" aria-expanded="false" aria-label="Open navigation">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <header class="intro">
+      <a class="kicker" href="index.html#tools"><span></span>Agent tools &nbsp; / &nbsp; Checkout</a>
+      <h1>What four passing<br>tests <em>missed.</em></h1>
+      <p>Both patches stopped vouchers from paying for shipping. When shipping was free, one patch let the bill go negative.</p>
+    </header>
+
+    <fieldset id="compare">
+      <legend class="sr-only">Choose a recorded checkout to compare both patches</legend>
+      <input class="sr-only" type="radio" name="order" id="free" checked>
+      <input class="sr-only" type="radio" name="order" id="empty">
+      <div class="bar">
+        <h2>Compare totals</h2>
+        <div class="picker">
+          <label for="free">Free shipping</label>
+          <label for="empty">Empty cart</label>
+        </div>
+      </div>
+      <div class="comparison">
+        <dl>
+          <div><dt>Merchandise</dt><dd><span class="free">5,001¢</span><span class="empty">0¢</span></dd></div>
+          <div><dt>Voucher</dt><dd><span class="free">10,000¢</span><span class="empty">27¢</span></dd></div>
+          <div><dt>Shipping</dt><dd>0¢</dd></div>
+          <div><dt>Expected total</dt><dd>0¢</dd></div>
+        </dl>
+        <div class="result alternate">
+          <h3>Patch A</h3>
+          <div class="total"><span class="free">−4,999</span><span class="empty">−27</span><small>¢</small></div>
+          <p>Below zero</p>
+        </div>
+        <div class="result checkout">
+          <h3>Patch B</h3>
+          <div class="total">0<small>¢</small></div>
+          <p>Matches expected</p>
+        </div>
+      </div>
+      <p class="explanation" aria-live="polite" aria-atomic="true">
+        <span class="free">The order clears the 5,000¢ free shipping threshold. Patch A subtracts all 10,000¢. Patch B caps the discount at 5,001¢.</span>
+        <span class="empty">There’s nothing in the cart to discount. Patch A still subtracts 27¢. Patch B stops at zero.</span>
+      </p>
+    </fieldset>
+
+    <section id="patches" aria-labelledby="patch-title">
+      <div class="section-head">
+        <h2 id="patch-title">The difference in code.</h2>
+        <code>shop/pricing.py</code>
+      </div>
+      <article class="alternate">
+        <div>
+          <h3>Patch A <span>Alternate</span></h3>
+          <p>Skips the voucher cap when shipping is free.</p>
+        </div>
+        <div class="score"><strong>4/4</strong> Original tests</div>
+        <div class="score"><strong>16/18</strong> Added cases</div>
+        <details>
+          <summary>Inspect patch A</summary>
+          <pre><code>-    return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)
++    shipping = delivery_fee(merchandise)
++    if shipping and voucher_cents &gt;= merchandise:
++        return shipping
++    return merchandise + shipping - voucher_cents</code></pre>
+        </details>
+      </article>
+      <article class="checkout">
+        <div>
+          <h3>Patch B <span>Bolt export</span></h3>
+          <p>Caps the discount at the price of the goods, then adds shipping.</p>
+        </div>
+        <div class="score"><strong>4/4</strong> Original tests</div>
+        <div class="score"><strong>18/18</strong> Added cases</div>
+        <details>
+          <summary>Inspect patch B</summary>
+          <pre><code>-    return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)
++    return max(0, merchandise - voucher_cents) + delivery_fee(merchandise)</code></pre>
+        </details>
+      </article>
+    </section>
+
+    <details id="cases">
+      <summary>All 18 additional cases</summary>
+      <table>
+        <caption>Amounts in cents. The two negative totals failed their checks.</caption>
+        <thead><tr><th scope="col">Order</th><th scope="col">Subtotal</th><th scope="col">Voucher</th><th scope="col">Patch A</th><th scope="col">Patch B</th></tr></thead>
+        <tbody>
+<tr><td>empty order with voucher</td><td>0</td><td>27</td><td class="miss">−27</td><td>0</td></tr>
+<tr><td>zero quantity and zero price produce no shipping</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>one cent order without voucher</td><td>1</td><td>0</td><td>551</td><td>551</td></tr>
+<tr><td>two cent voucher on one cent order</td><td>1</td><td>2</td><td>550</td><td>550</td></tr>
+<tr><td>mixed order with one cent of merchandise left</td><td>1,077</td><td>1,076</td><td>551</td><td>551</td></tr>
+<tr><td>mixed order with exact merchandise voucher</td><td>1,077</td><td>1,077</td><td>550</td><td>550</td></tr>
+<tr><td>mixed order with one cent of excess voucher</td><td>1,077</td><td>1,078</td><td>550</td><td>550</td></tr>
+<tr><td>mixed order with excess worth half the shipping fee</td><td>1,077</td><td>1,352</td><td>550</td><td>550</td></tr>
+<tr><td>mixed order one cent below full invoice voucher</td><td>1,077</td><td>1,626</td><td>550</td><td>550</td></tr>
+<tr><td>mixed order with exact full invoice voucher</td><td>1,077</td><td>1,627</td><td>550</td><td>550</td></tr>
+<tr><td>mixed order one cent above full invoice voucher</td><td>1,077</td><td>1,628</td><td>550</td><td>550</td></tr>
+<tr><td>same 1077 cents on one line with one cent excess</td><td>1,077</td><td>1,078</td><td>550</td><td>550</td></tr>
+<tr><td>partial voucher with a zero quantity expensive item</td><td>2,925</td><td>2,500</td><td>975</td><td>975</td></tr>
+<tr><td>4999 cents still incurs shipping</td><td>4,999</td><td>5,000</td><td>550</td><td>550</td></tr>
+<tr><td>5000 cents qualifies for free shipping</td><td>5,000</td><td>5,000</td><td>0</td><td>0</td></tr>
+<tr><td>5001 cents keeps free shipping with one cent due</td><td>5,001</td><td>5,000</td><td>1</td><td>1</td></tr>
+<tr><td>one cent voucher keeps free shipping at 5000 cents</td><td>5,000</td><td>1</td><td>4,999</td><td>4,999</td></tr>
+<tr><td>oversized voucher on a free shipping order</td><td>5,001</td><td>10,000</td><td class="miss">−4,999</td><td>0</td></tr>
+        </tbody>
+      </table>
+    </details>
+
+    <section class="method" aria-labelledby="method-title">
+      <h2 id="method-title">What Bolt checked.</h2>
+      <div>
+        <p>A simulated model proposed patch B. Bolt exported the private change and checked it again without a model. Patch A is a deliberately different fix for comparison.</p>
+        <p>Both patches ran in fresh Linux guests against the four existing Python tests and 18 additional development cases. The extra cases came from the billing rules. The results cover only these examples. Human review is still pending.</p>
+        <a href="downloads/bolt-measurements.zip" class="btn btn-small btn-outline" download>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v9m-4-4 4 4 4-4M2 11v3h12v-3"/></svg>
+          Download evidence · ZIP
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><a href="index.html#tools">← Back to agent tools</a><span>Bolt 5.0 · Developer preview</span></footer>
+</body>
+</html>

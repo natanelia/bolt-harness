@@ -30,6 +30,10 @@ To exercise the full terminal interaction on Linux, the following script opens a
 python3 -EsB scripts/check_chat_agent_addons.py "$BH"
 ```
 
+## Check what the first tests missed
+
+[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. The [saved boundary checks](../evidence/alpha7/pricing/README.md) keep all 18 additional cases and both negative totals. They also show how to rerun the two patches under the same contract.
+
 ## Inspect the same selection yourself
 
 Preview the four choices without contacting a service. Then run just the extension against one approved file. Look for `invoice_total` on line 4 and the span `s1`.
