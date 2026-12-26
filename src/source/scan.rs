@@ -269,7 +269,9 @@ fn source_text(bytes: &[u8], eof: bool) -> Result<&str> {
             }
         }
     }
-    std::str::from_utf8(&bytes[..end])
+    // The suffix needs an error location. The complete page only needs a
+    // yes/no decision and can use the library's runtime CPU selection.
+    simdutf8::basic::from_utf8(&bytes[..end])
         .map_err(|_| Problem::blocked("Read-only investigation requires complete UTF-8 sources."))
 }
 
@@ -983,6 +985,49 @@ mod tests {
     use super::*;
     use crate::runtime::Limits;
     use std::sync::{Arc, atomic::AtomicBool};
+
+    #[test]
+    fn vector_page_boundaries_match_strict_utf8() {
+        // Cover misaligned heads, a split at each vector boundary and
+        // truncated suffixes at both sides of a full scanner window.
+        let mut storage = vec![b'.'; PAGE + 64];
+        for lead in 0..64 {
+            for at in [63, 64, 127, 128, 255, 256, 1023, PAGE - 4] {
+                let data = &mut storage[lead..lead + PAGE];
+                let limit = (at + 129).min(PAGE);
+                for sequence in [
+                    [0xf0, 0x9f, 0x93, 0xa6],
+                    [0xe0, 0xa0, 0x80, b'.'],
+                    [0xc2, 0x80, 0xc2, 0x81],
+                    [0xc0, 0xaf, b'.', b'.'],
+                    [0xe0, 0x9f, 0x80, b'.'],
+                    [0xed, 0xa0, 0x80, b'.'],
+                    [0xf4, 0x90, 0x80, 0x80],
+                    [0x80, 0x80, b'.', b'.'],
+                    [0xf0, 0x9f, b'.', b'.'],
+                ] {
+                    data[at..at + 4].copy_from_slice(&sequence);
+                    for end in [at + 1, at + 2, at + 3, limit] {
+                        let input = &data[..end];
+                        let reference = std::str::from_utf8(input);
+                        for last in [false, true] {
+                            let expected = match reference {
+                                Ok(s) => Some(s.len()),
+                                Err(e) if !last && e.error_len().is_none() => Some(e.valid_up_to()),
+                                Err(_) => None,
+                            };
+                            let got = source_text(input, last).ok().map(str::len);
+                            assert_eq!(
+                                got, expected,
+                                "start {lead}, byte {at}, end {end}, {sequence:x?}, last {last}"
+                            );
+                        }
+                    }
+                }
+                data[at..at + 4].fill(b'.');
+            }
+        }
+    }
 
     #[test]
     fn split_utf8_agrees_with_the_complete_page_validator() {
