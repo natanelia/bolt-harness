@@ -1,0 +1,202 @@
+{
+  "tla-ts": {
+    "models": {
+      "OrderedPages": {
+        "config": "ac9abe2eba65a5731c4b93a56a9d2522378743ceb519b49fbc3ce260a85cce3c",
+        "counterexamples": {
+          "early_join": {
+            "steps": 5,
+            "violated": "Drained"
+          },
+          "keep_reading": {
+            "steps": 2,
+            "violated": "Stopped"
+          },
+          "lost_overlap": {
+            "steps": 3,
+            "violated": "Carry"
+          },
+          "missing_view": {
+            "steps": 12,
+            "violated": "Fresh"
+          },
+          "no_results": {
+            "steps": 12,
+            "violated": "Delivered"
+          },
+          "old_view": {
+            "steps": 12,
+            "violated": "Fresh"
+          },
+          "out_of_order": {
+            "steps": 7,
+            "violated": "Order"
+          },
+          "repeat_overlap": {
+            "steps": 7,
+            "violated": "Order"
+          },
+          "skip_join": {
+            "steps": 3,
+            "violated": "Joined"
+          },
+          "skip_last": {
+            "steps": 10,
+            "violated": "Order"
+          },
+          "two_unconsumed": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "two_unsent": {
+            "steps": 3,
+            "violated": "Capacity"
+          },
+          "unfinished": {
+            "steps": 3,
+            "violated": "Complete"
+          }
+        },
+        "depth": 12,
+        "generated": 47,
+        "model": "3fc744a4481bf26e18966cd1d3b4088752ff4bb63a1bf3b802c759c5e36a286e",
+        "states": 32,
+        "witnesses": {
+          "Answer": {
+            "steps": 12,
+            "violated": "UnreachableAnswer"
+          },
+          "Different": {
+            "steps": 12,
+            "violated": "UnreachableDifferent"
+          },
+          "DrainedAfterError": {
+            "steps": 9,
+            "violated": "UnreachableDrainedAfterError"
+          },
+          "Interrupted": {
+            "steps": 4,
+            "violated": "UnreachableInterrupted"
+          },
+          "LastInFlight": {
+            "steps": 9,
+            "violated": "UnreachableLastInFlight"
+          },
+          "Lost": {
+            "steps": 12,
+            "violated": "UnreachableLost"
+          },
+          "Overlap": {
+            "steps": 4,
+            "violated": "UnreachableOverlap"
+          },
+          "Recycle": {
+            "steps": 5,
+            "violated": "UnreachableRecycle"
+          }
+        }
+      }
+    },
+    "version": "0.0.24"
+  },
+  "tlc": {
+    "models": {
+      "OrderedPages": {
+        "config": "ac9abe2eba65a5731c4b93a56a9d2522378743ceb519b49fbc3ce260a85cce3c",
+        "counterexamples": {
+          "early_join": {
+            "steps": 5,
+            "violated": "Drained"
+          },
+          "keep_reading": {
+            "steps": 2,
+            "violated": "Stopped"
+          },
+          "lost_overlap": {
+            "steps": 3,
+            "violated": "Carry"
+          },
+          "missing_view": {
+            "steps": 12,
+            "violated": "Fresh"
+          },
+          "no_results": {
+            "steps": 12,
+            "violated": "Delivered"
+          },
+          "old_view": {
+            "steps": 12,
+            "violated": "Fresh"
+          },
+          "out_of_order": {
+            "steps": 7,
+            "violated": "Order"
+          },
+          "repeat_overlap": {
+            "steps": 7,
+            "violated": "Order"
+          },
+          "skip_join": {
+            "steps": 3,
+            "violated": "Joined"
+          },
+          "skip_last": {
+            "steps": 10,
+            "violated": "Order"
+          },
+          "two_unconsumed": {
+            "steps": 5,
+            "violated": "Capacity"
+          },
+          "two_unsent": {
+            "steps": 3,
+            "violated": "Capacity"
+          },
+          "unfinished": {
+            "steps": 3,
+            "violated": "Complete"
+          }
+        },
+        "depth": 12,
+        "generated": 47,
+        "model": "3fc744a4481bf26e18966cd1d3b4088752ff4bb63a1bf3b802c759c5e36a286e",
+        "states": 32,
+        "witnesses": {
+          "Answer": {
+            "steps": 12,
+            "violated": "UnreachableAnswer"
+          },
+          "Different": {
+            "steps": 12,
+            "violated": "UnreachableDifferent"
+          },
+          "DrainedAfterError": {
+            "steps": 9,
+            "violated": "UnreachableDrainedAfterError"
+          },
+          "Interrupted": {
+            "steps": 4,
+            "violated": "UnreachableInterrupted"
+          },
+          "LastInFlight": {
+            "steps": 9,
+            "violated": "UnreachableLastInFlight"
+          },
+          "Lost": {
+            "steps": 12,
+            "violated": "UnreachableLost"
+          },
+          "Overlap": {
+            "steps": 4,
+            "violated": "UnreachableOverlap"
+          },
+          "Recycle": {
+            "steps": 5,
+            "violated": "UnreachableRecycle"
+          }
+        }
+      }
+    },
+    "version": "1.8.0"
+  }
+}

@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 TS = HERE / "node_modules/tla-ts"
 TLC_SHA = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 SUCCESS = "Model checking completed. No error has been found."
-COVERAGE = {"EnginePin": (189, 103, 7), "GateWait": (103, 63, 7), "FrameBudget": (304, 212, 5), "PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
+COVERAGE = {"OrderedPages": (47, 32, 12), "EnginePin": (189, 103, 7), "GateWait": (103, 63, 7), "FrameBudget": (304, 212, 5), "PatchCursor": (141, 111, 9), "BoltAgent": (8069, 5616, 27), "PrivateFork": (478, 322, 10),
             "CleanBoot": (408, 227, 12), "Flush": (285, 156, 10),
             "Citation": (1600, 1200, 6), "GroupRead": (178, 118, 11),
             "ReadBarrier": (333, 185, 10), "SignIn": (144, 88, 5),
@@ -42,6 +42,21 @@ COVERAGE = {"EnginePin": (189, 103, 7), "GateWait": (103, 63, 7), "FrameBudget":
 # Mutate exactly one guard and require the named property to catch the error.
 # A parse error, deadlock or incomplete search never passes a control.
 MUTANTS = {
+    "OrderedPages": {
+        "two_unsent": ("p.screened = p.sent\n", "p.screened >= p.sent\n", "Capacity"),
+        "two_unconsumed": ("p.sent = p.consumed\n    /\\ p' = [p EXCEPT !.sent", "TRUE\n    /\\ p' = [p EXCEPT !.sent", "Capacity"),
+        "lost_overlap": ("2 * p.screened + 1", "0", "Carry"),
+        "repeat_overlap": ("p.stream * 100 + (IF p.consumed = 1 THEN 45 ELSE 67)", "p.stream * 1000 + (IF p.consumed = 1 THEN 345 ELSE 567)", "Order"),
+        "skip_last": ("THEN 45 ELSE 67", "THEN 45 ELSE 6", "Order"),
+        "out_of_order": ("THEN 45 ELSE 67", "THEN 67 ELSE 45", "Order"),
+        "early_join": ("p.sent = p.consumed\n    /\\ p' = [p EXCEPT !.joined", "TRUE\n    /\\ p' = [p EXCEPT !.joined", "Drained"),
+        "skip_join": ("!.joined = TRUE", "!.joined = FALSE", "Joined"),
+        "unfinished": ('IF p.failed THEN "done"', 'IF FALSE THEN "done"', "Complete"),
+        "keep_reading": ('!.pc = "drain", !.failed = TRUE', '!.pc = "read", !.failed = TRUE', "Stopped"),
+        "old_view": ('!.released = status = "same"', '!.released = status # "unavailable"', "Fresh"),
+        "missing_view": ('!.released = status = "same"', '!.released = status # "changed"', "Fresh"),
+        "no_results": ('!.released = status = "same"', '!.released = FALSE', "Delivered"),
+    },
     "EnginePin": {
         "without_sync": ('IF synced THEN "check"', 'IF TRUE THEN "check"', "Durable"),
         "ignore_initial": (r'ok == p.pin /\ observed = "same"', "ok == p.pin", "SameBefore"),
@@ -621,6 +636,16 @@ MUTANTS = {
 
 # A property deliberately denying a reachable state is a test for vacuity.
 WITNESSES = {
+    "OrderedPages": {
+        "Overlap": r'p.screened = 2 /\ p.sent = 1 /\ p.consumed = 0',
+        "Recycle": r'p.screened = 2 /\ p.sent = 1 /\ p.consumed = 1 /\ p.carry = 3',
+        "Interrupted": r'p.failed /\ p.sent > p.consumed',
+        "DrainedAfterError": r'p.failed /\ p.joined /\ p.consumed = 2',
+        "LastInFlight": r'p.sent = 3 /\ p.consumed = 2 /\ p.pc = "drain"',
+        "Different": r'p.recheck = "changed" /\ ~p.released',
+        "Lost": r'p.recheck = "unavailable" /\ ~p.released',
+        "Answer": r'p.released /\ p.stream = 1234567',
+    },
     "EnginePin": {
         "VerifiedTeardown": r'p.eligible /\ p.removed',
         "AutoRemoved": r'p.eligible /\ ~p.removed',
