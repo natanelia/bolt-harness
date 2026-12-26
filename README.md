@@ -4,15 +4,17 @@
 
 Give Bolt a task, a set of files and a way to check the result. The agent inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
 
-**[Try Bolt offline](docs/QUICKSTART.md)** — Find a checkout bug, call a reviewed extension and inspect the exact calculation. The examples work from an extracted package without signing in or running project code. Run `./bh tui --base examples/checkout` for the [interactive terminal tour](docs/QUICKSTART.md#try-the-terminal-ui).
+**[Try Bolt offline](docs/QUICKSTART.md)** — Find a checkout bug, call a reviewed extension and inspect the exact calculation. The examples work from an extracted package without signing in or running project code. Run `./bh tui --base examples/checkout` for the [interactive terminal tour](docs/QUICKSTART.md#try-the-terminal-ui). For a live agent, [sign in with ChatGPT](#sign-in-with-chatgpt).
 
 Start with [known files](docs/FILE_TOOLS.md#start-with-known-files) using `--focus PATH,PATH` or [exact lines](docs/FILE_TOOLS.md#start-at-known-lines) using `--focus PATH:START-END`. Include up to eight approved files or exact ranges before the first decision. If you only know a symbol or error message, use [`--focus-query TEXT`](docs/FILE_TOOLS.md#start-with-a-known-symbol-or-message) to search before that decision. The agent can [search for up to four literals together](docs/FILE_TOOLS.md) and use a unique short line to cite an answer or edit an approved file. It can also [inspect up to eight known line ranges](docs/FILE_TOOLS.md#read-known-lines-together) across several files in one decision. Attached clients can also read groups of files during investigations.
 
-In a Linux package, run [`./compare.sh`](docs/FILE_TOOLS.md#run-the-short-diagnostic-without-a-client) for a short Bolt-only diagnostic. Add `--codex` to launch the paired comparison. Use `--recorded` to replay the saved Bolt, Codex, Claude Code, Antigravity and Pi measurements without starting those clients.
+In a Linux package, run [`./compare.sh`](docs/FILE_TOOLS.md#run-the-short-diagnostic-without-a-client) for a short Bolt-only diagnostic. Add `--codex` to launch the paired comparison. Use `--recorded` to replay the saved Bolt, Codex, Claude Code, Antigravity and Pi measurements without starting those clients. Use `--recorded-alpha7` for the archived comparison.
 
 Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code. With the checkpoint profile, each Linux x86-64 project check starts in a fresh guest restored from an input-free checkpoint.
 
 A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use `--bare` to exclude implicit account selection and external CLI discovery.
+
+**Alpha.8 preview.** If a JSON client stops reading during Ctrl-C, the [saved receipt can say cancelled](evidence/alpha8/terminal/README.md#when-the-client-stops-reading) while the process exits 5. With no terminal event, check `bh review TASK` or `bh recover TASK` before continuing.
 
 ## Readiness
 
@@ -53,12 +55,12 @@ Use the optional [review kit](integrations/addons/review-tools/README.md) to com
 ## MCP client and server
 
 - **Use a tool in Bolt.** [Connect a reviewed local service](docs/MCP_CLIENT.md) with `--mcp-server PROFILE.json` and a trusted launcher on Linux or macOS. The agent can make one approved read-only call directly or from Code Mode. To use your own short rule or specification, try the [local reference launcher](integrations/addons/library/README.md).
-- **Use Bolt in another CLI.** [Connect Codex, Claude Code, Pi or Antigravity](docs/MCP_QUICKSTART.md) to `bh mcp` over standard input and output. Start with the read-only example. `python3 -IS integrations/mcp/checkout.py /absolute/path/to/bh` checks the complete exchange without touching your client profile.
+- **Use Bolt in another CLI.** [Connect Codex, Claude Code, Pi or Antigravity](docs/MCP_QUICKSTART.md) to `bh mcp` over standard input and output. From an extracted Linux or macOS package, `python3 -IS integrations/mcp/checkout.py ./bh` checks the complete exchange without changing your client profile. [PowerShell instructions](docs/MCP_QUICKSTART.md#try-it-without-changing-a-client-profile) are included.
 
-Try the included handbook without an account. The script launches a local MCP service, compares its policy with two cited checkout spans and removes its temporary session.
+Try the included handbook on Linux or macOS with Python 3.10+ and no account. The script launches a local MCP service, compares its policy with two cited checkout spans and removes its temporary session.
 
 ```sh
-python3 -IS integrations/addons/handbook.py /absolute/path/to/bh
+python3 -IS integrations/addons/handbook.py ./bh
 ```
 
 ## Interactive terminal
@@ -139,12 +141,12 @@ In chat, run `/require` after `/view` or `/find` on one live source grant. A vie
 
 ## Sign in with ChatGPT
 
-Choose the [Bolt binary for your platform](#choose-a-build) and run these commands in your own terminal. Bolt talks directly to OpenAI. You need only `bh` and a browser for sign-in. No Codex CLI, API key, MCP setup or copied token is required.
+In an extracted [single-platform package](#choose-a-build), run these commands in your terminal. In PowerShell replace `./bh` with `.\bh.exe`. Bolt talks directly to OpenAI. You need only `bh` and a browser for sign-in. No Codex CLI, API key, MCP setup or copied token is required.
 
 ```sh
-bh login
-bh login status
-bh models
+./bh login
+./bh login status
+./bh models
 ```
 
 Choose your ChatGPT account and workspace in the browser. Review the plan permission before accepting. `bh login status` reads local metadata only. `bh models` asks OpenAI for the visible model IDs. Use `--model ID` on an investigation or repair to select one. Eligible requests can consume your [ChatGPT plan or credits](https://chatgpt.com/settings/usage). Availability depends on the account and workspace.
@@ -308,7 +310,8 @@ Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a 
 
 ## Technical guide
 
-- [Alpha.7 results and open questions](evidence/alpha7/RESULTS.md) · [Five CLIs](evidence/alpha7/cli/README.md) · [Large files](evidence/alpha7/files/README.md) · [Terminal memory](evidence/alpha7/terminal/README.md)
+- [Alpha.8 results and open questions](evidence/alpha8/RESULTS.md) · [Five CLIs](evidence/alpha8/cli/README.md) · [Large files](evidence/alpha8/files/README.md) · [Terminal memory](evidence/alpha8/terminal/README.md)
+- [Session history and recovery](docs/SESSIONS.md) · [Code Mode and extension measurements](evidence/alpha8/terminal/CALLS.md) · [Alpha.7 archive](evidence/alpha7/RESULTS.md)
 - [Progress against the PRD and remaining release gates](docs/STATUS.md)
 - [Sign in with ChatGPT and manage profiles](docs/CHATGPT.md)
 - [Optional Codex connections](docs/CODEX.md)
