@@ -20,6 +20,16 @@ A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use 
 | `bh doctor --live --probe-local /path/to/profile.json` | Authentication of the configured local model socket without loading a model or requesting inference. |
 | `bh doctor --live --probe-guest tests/fixtures/lanes` | The [exact bundled repair](docs/RUNNER.md#probe-the-installed-guest) passed a baseline and a candidate check in the selected guest. Only a verified receipt establishes that outcome. |
 
+## Try all four agent tools
+
+[Trace a checkout bug from a voucher rule to a checked patch](docs/ADDONS.md). The walkthrough combines a skill, a named extension, Code Mode and an MCP service. The first example uses a scripted local model on Linux or macOS. It needs no account or guest. Run this from an extracted single-platform package with Python 3.11 or later.
+
+```sh
+python3 -EsB scripts/check_agent_addons.py ./bh
+```
+
+The [recorded repair](evidence/alpha7/offline/README.md) goes further. It reproduces a failing assertion, edits the private copy and independently checks the exported patch.
+
 ## Agent skills
 
 Attach a reviewed [SKILL.md](docs/SKILLS.md) as advisory instructions with `--skill PATH` on `ask`, `fix`, `run` or `chat`. Preview the selection offline with `bh skills --base project --skill /path/to/SKILL.md`. Use `/skill PATH`, `/skills` and `/skills clear` in the terminal. Select files outside the project. Bolt checks the content again before each turn. Skills cannot add grants or change the checker.
