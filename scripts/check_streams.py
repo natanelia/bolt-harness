@@ -19,6 +19,16 @@ MIB = 1024 * 1024
 PRIVATE = [b"private-fixture-sentinel", b"synthetic-only"]
 
 
+def identity(binary):
+    def digest(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    here = Path(__file__)
+    drivers = {p.name: digest(p) for p in (here, here.with_name("check_chat.py"), CLIENT)}
+    return dict(binary=digest(binary), drivers=drivers)
+
+
 def rss(pid):
     try:
         memory = Path(f"/proc/{pid}/smaps_rollup").read_text()
@@ -134,9 +144,11 @@ def main():
     p.add_argument("--samples",type=int,default=100)
     p.add_argument("--out",type=Path,required=True)
     a = p.parse_args()
-    assert 4 <= a.mib <= 512 and 1 <= a.samples <= min(200,a.mib-2)
+    if not __debug__ or not (4 <= a.mib <= 512 and 1 <= a.samples <= min(200,a.mib-2)):
+        p.error("Enable assertions and use 4–512 MiB with 1–200 samples and two MiB of headroom")
     binary = a.binary.resolve(strict=True)
-    report = dict(schema="bolt.streams/1", binary=hashlib.sha256(binary.read_bytes()).hexdigest(),
+    inputs = identity(binary)
+    report = dict(schema="bolt.streams/1", **inputs,
                   machine=platform.machine(), os=platform.system(), kernel=platform.release(), mib=a.mib,
                   scope="Synthetic legacy adapter, no account. Cooked PTY echo during one task. Controller memory excludes the producer and kernel buffers.")
     report["optional"] = interactive(binary,a.mib,a.samples)
@@ -144,6 +156,8 @@ def main():
     print("PTY samples", len(samples), "echo p95",samples[(95*len(samples)-1)//100], "us",flush=True)
     report["required"] = dual(binary,a.mib)
     print("Concurrent required-stream overflow left usage unresolved and stopped tool dispatch.")
+    if inputs != identity(binary):
+        raise ValueError("Changed executable, driver or synthetic peer during capture")
     with a.out.open("x") as out:
         json.dump(report,out,indent=2)
         out.write("\n")
