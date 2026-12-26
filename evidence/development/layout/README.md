@@ -1,0 +1,26 @@
+# Which memory changed?
+
+The [offline guest comparison](../engine/README.md#time-from-launch-to-a-checked-patch) showed a 716–780 KiB increase in the Rust controller’s median sampled peak PSS. A separate experiment with the same [earlier](../engine/17821ce.jsonl) and [later](../engine/00b09f3.jsonl) executables finds very different changes for interactive work.
+
+## Local work
+
+Linux x86-64, 100 pairs, warm filesystem cache. Medians in KiB. The last two columns partition PSS by the kernel’s backing classification. Executable mappings count the pages of the main program whose mapping has execute permission. Those pages overlap the file-backed column.
+
+| Waiting for input after | Total PSS | Executable mappings | File-backed | Anonymous |
+| --- | ---: | ---: | ---: | ---: |
+| First terminal prompt | 2,688 → 2,832 | 2,062 → 2,206 | 2,560 → 2,700 | 128 → 132 |
+| Previewing fee.py | 3,800 → 3,680 | 3,150 → 3,038 | 3,648 → 3,532 | 152 → 152 |
+| Opening a separate agent task | 4,672 → 4,748 | 3,534 → 3,614 | 4,032 → 4,108 | 640 → 640 |
+| Citing the matching line | 4,864 → 4,876 | 3,726 → 3,742 | 4,224 → 4,236 | 640 → 640 |
+
+For these paths the largest changes are pages mapped from the binary. Anonymous memory, which includes the stack and much of the allocator’s working set, stayed within 4 KiB at the median. No guest, container client, model provider or sign-in ran in this experiment. Separate measurements are needed for guest checks.
+
+The [driver](../../../scripts/bench_layout.py) alternates the two arms in randomized order, rotating eight identical copies of each executable to avoid sharing an executable inode with other sessions. Each sample starts a fresh plain terminal on a pseudoterminal and checks the selected file’s complete preview. A separate fresh controller searches 61 files, receives an exact reference to line 112 in `support/module59.ts`, then finishes and replays the receipt. The driver compares the grant, bytes, offsets and revision, checks for unexpected children and rechecks both source trees. [Raw samples](engine.jsonl) include the initial warm-up pair. They contain aggregate mapping statistics only.
+
+The two samples of `smaps_rollup` and `smaps` are consecutive reads. Per-mapping PSS can round down. The audit permits 64 KiB of difference between the total and the sum of mapping classes. Page faults can bring in neighboring instructions, so these measurements cannot attribute every resident page to a specific function.
+
+```sh
+python3 -EsB scripts/bench_layout.py /path/to/old/bh /path/to/new/bh --copies 8 --cycles 100 --out sample.jsonl
+python3 -EsB scripts/bench_layout.py --audit evidence/development/layout/engine.jsonl
+(cd scripts && python3 -EsB -m unittest test_bench_layout)
+```
