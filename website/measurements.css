@@ -73,12 +73,10 @@ footer .brand img { width: 22px; }
   .intro { display: block; }
   .download { margin: 18px 0 0; padding: 8px 14px; }
   .figure { font-size: clamp(49px,6.6vw,62px); }
-  .site-nav { gap: 20px; padding: 0; margin: 0; }
   .experiment { grid-template-columns: minmax(184px,1fr) minmax(0,2fr); }
   #hover { min-height: 3.1em; }
 }
 @media (max-width: 740px) {
-  .site-nav { display: none; }
   .toolbar { flex-direction: column; align-items: stretch; gap: 17px; padding-bottom: 16px; }
   .toolbar:has([hidden]) { padding-bottom: 0; }
   .tabs { justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
@@ -113,7 +111,7 @@ footer .brand img { width: 22px; }
 @media (max-width: 355px) {
   .tabs svg { display: none; }
   .figure { font-size: 48px; }
-  .label i { display: none; }
+  tbody .label i { display: none; }
   td { width: 26%; font-size: 10px; }
 }
 /* Command comparison. Each vertical tick uses an audited trial. */
@@ -162,7 +160,7 @@ footer .brand img { width: 22px; }
 .segment button:focus-visible { outline-offset: 1px; }
 .plot-key { align-items: baseline; margin: 26px 0 18px; }
 #quantity { font-size: clamp(24px,2.1vw,32px); font-weight: 535; line-height: 1.2; letter-spacing: -.038em; }
-#quantity > span:first-child { color: var(--secondary); margin-left: 9px; font: 460 .64em/1 var(--mono); letter-spacing: -.045em; }
+#quantity > span:first-child { color: var(--secondary); font: 460 .64em/1 var(--mono); letter-spacing: -.045em; }
 .plot-key > span { font-size: 13px; color: var(--secondary); letter-spacing: -.006em; }
 .plot-key > span span { margin-inline: .15em; }
 .comparison ul { margin: 0; list-style: none; padding: 0; }
@@ -303,6 +301,7 @@ footer .brand img { width: 22px; }
   .comparison { --pad: 13px; padding-top: 13px; }
   .compare-row { font-size: 12px; column-gap: 8px; }
   .plot-key > span, .kicker { font-size: 12px; }
+  #quantity { font-size: 21px; }
   .tool { font-size: 13px; }
   #versions li { font-size: 11px; }
 }

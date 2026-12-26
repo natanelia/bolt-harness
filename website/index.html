@@ -14,9 +14,10 @@
   <link rel="stylesheet" href="glass.css">
   <noscript>
     <style>
-      .menu-toggle, .copy-btn, .variants, .shells, .checks {display: none}
+      .copy-btn, .variants, .shells, .checks {display: none}
     </style>
   </noscript>
+  <script src="navigation.js" defer></script>
   <script defer src="bolt.js"></script>
   <script src="glass.js" defer></script>
 </head>
@@ -32,7 +33,6 @@
     <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5.5 5.5L20 6"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
-    <symbol id="menu" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/></symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
     <symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
@@ -51,8 +51,8 @@
       </nav>
       <div class="header-actions">
         <a href="#download" class="btn btn-small btn-outline">Get Bolt <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
-        <button class="menu-toggle" aria-controls="nav" aria-expanded="false" aria-label="Open navigation">
-          <svg class="icon" aria-hidden="true"><use href="#menu"/></svg>
+        <button hidden type="button" class="menu-toggle" aria-controls="nav" aria-expanded="false" aria-label="Open navigation">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/></svg>
         </button>
       </div>
     </div>

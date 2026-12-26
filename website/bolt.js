@@ -2,32 +2,6 @@
 
 const byId = id => document.getElementById(id);
 
-const menu = document.querySelector(".menu-toggle");
-const nav = byId("nav");
-function setNavigation(open) {
-  if (menu.getAttribute("aria-expanded") === String(open)) return;
-  menu.setAttribute("aria-expanded", String(open));
-  menu.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
-  menu.querySelector("use").setAttribute("href", open ? "#cross" : "#menu");
-}
-menu.addEventListener("click", event => {
-  const open = menu.getAttribute("aria-expanded") !== "true";
-  setNavigation(open);
-  if (open && event.detail === 0) nav.querySelector("a").focus();
-});
-document.addEventListener("click", e => {
-  if (!menu.contains(e.target)) setNavigation(false);
-});
-document.addEventListener("focusin", e => {
-  if (!nav.contains(e.target) && !menu.contains(e.target)) setNavigation(false);
-});
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
-    setNavigation(false);
-    menu.focus();
-  }
-});
-
 /* Fixed examples and unified diffs from tests/fixtures/lanes. This small
    simulation never executes a patch or calls a model. */
 const examples = [
