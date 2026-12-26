@@ -83,7 +83,7 @@ const patches = {
 const explanations = {
   clear: "Clearing every link removes B, but it also deletes the valid connection from A to C.",
   mutate: "The result looks right. Editing the list in place also changes the original map.",
-  correct: "Checking both ends removes A → B and B → A. A → C survives. The original map stays intact."
+  correct: "Filtering both ends leaves only A → C. The original map still has all three links."
 };
 
 function inspectExample({ label, links, removed, expected }, variant) {
@@ -91,9 +91,9 @@ function inspectExample({ label, links, removed, expected }, variant) {
     links.filter(([from, to]) => !removed.includes(from) && !removed.includes(to));
   const correctLinks = JSON.stringify(kept) === JSON.stringify(expected);
   const changedInput = variant === "mutate" && kept.length !== links.length;
-  const returned = kept.map(pair => pair.join(" → ")).join(", ") || "No links";
+  const returned = kept.map(pair => pair.join("\u00a0→\u00a0")).join(", ") || "No links";
   const preserved = changedInput ? "Original map changed." : "Original intact.";
-  const error = "Expected " + expected.map(pair => pair.join(" → ")).join(", ") + ".";
+  const error = "Expected " + expected.map(pair => pair.join("\u00a0→\u00a0")).join(", ") + ".";
   const detail = returned + ". " + (correctLinks ? preserved : error);
   const pass = correctLinks && !changedInput;
 
@@ -108,6 +108,17 @@ function inspectExample({ label, links, removed, expected }, variant) {
   return row;
 }
 
+// Keep each option intact when long commands wrap on narrow screens.
+function showCommand(id, command) {
+  const pieces = command.split(/(--[a-z-]+)/g).map((text, index) => {
+    if (index % 2 === 0) return text;
+    const option = document.createElement("span");
+    option.textContent = text;
+    return option;
+  });
+  byId(id).replaceChildren(...pieces);
+}
+
 function comparePatches() {
   const choice = document.querySelector("[name=patch-choice]:checked").value;
   const rows = examples.map(example => inspectExample(example, choice));
@@ -115,10 +126,14 @@ function comparePatches() {
   const verified = passed === rows.length;
   const additions = patches[choice].trimEnd().split("\n").filter(line => line.startsWith("+ "));
   byId("workspace").dataset.variant = choice;
-  byId("added").textContent = additions.join("\n");
+  byId("added").replaceChildren(...additions.map((addition, index) => {
+    const line = document.createElement("span");
+    line.textContent = addition + (index < additions.length - 1 ? "\n" : "");
+    return line;
+  }));
   byId("cases").replaceChildren(...rows);
-  byId("replay").textContent = "./bh check --base tests/fixtures/lanes --file graph.py " +
-    "--contract tests/fixtures/lanes/acceptance.json --patch tests/fixtures/lanes/" + choice + ".patch --timeout 180";
+  showCommand("replay", "./bh check --base tests/fixtures/lanes --file graph.py " +
+    "--contract tests/fixtures/lanes/acceptance.json --patch tests/fixtures/lanes/" + choice + ".patch --timeout 180");
   byId("verdict").querySelector("span").textContent =
     (verified ? "Verified" : "Rejected") + " · " + passed + " of " + rows.length + " passed";
   byId("verdict").querySelector("use").setAttribute("href", verified ? "#check" : "#cross");
@@ -130,7 +145,7 @@ function updateShell() {
   const windows = document.querySelector("[name=shell]:checked").value === "windows";
   const bh = windows ? ".\\bh.exe" : "./bh";
   byId("doctor").textContent = bh + " doctor";
-  byId("read").textContent = bh + " read graph.py --base tests/fixtures/lanes --lines 4-7";
+  showCommand("read", bh + " read graph.py --base tests/fixtures/lanes --lines 4-7");
   byId("login").textContent = bh + " login";
   byId("start").textContent = bh;
 }
@@ -138,6 +153,7 @@ document.querySelector(".shells").addEventListener("change", updateShell);
 // Render before the hero image loads. History navigation can restore radios.
 comparePatches();
 updateShell();
+showCommand("build", byId("build").textContent);
 window.addEventListener("pageshow", () => {
   if (byId("workspace").dataset.variant !== document.querySelector("[name=patch-choice]:checked").value) {
     comparePatches();

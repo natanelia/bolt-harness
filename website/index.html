@@ -109,11 +109,11 @@
       <p class="overline">Interactive demo</p>
       <div class="section-head">
         <h2 id="demo-heading">One bug. Three patches.</h2>
-        <p>Deleting B leaves a stale A → B link. Try three fixes against the same six checks from Bolt’s Python example.</p>
+        <p>Deleting B leaves a stale A → B link. Try three fixes against the same six checks in Bolt’s Python example.</p>
       </div>
       <div class="brief">
         <span class="prompt-tag">/fix</span>
-        <p>Remove every link to or from lane <b>B</b>. Keep <b>A → C</b> and leave the original map intact.</p>
+        <p>Remove every link to or from lane <b>B</b>. Keep <b>A&nbsp;→&nbsp;C</b> and leave the original map intact.</p>
       </div>
       <noscript><p class="small-note">Enable JavaScript to compare patches. The verified change is shown below.</p></noscript>
       <div class="workspace" id="workspace" data-variant="correct">
@@ -135,7 +135,7 @@
 <span class="comment">    """Keep the remaining connections in order. Preserve the previous snapshot."""</span>
 <span class="context">    gone = <span class="syntax">set</span>(removed)</span>
 <span class="removed">-    return [edge for edge in links if edge[0] not in gone]</span>
-<span id="added" class="added">+    return [edge for edge in links if edge[0] not in gone and edge[1] not in gone]</span></code></pre>
+<span id="added" class="added"><span>+    return [edge for edge in links if edge[0] not in gone and edge[1] not in gone]</span></span></code></pre>
             <div class="diff-footer"><svg class="icon" aria-hidden="true"><use href="#branch"/></svg> Working tree unchanged</div>
           </div>
           <div class="result">
@@ -151,7 +151,7 @@
             </div>
             <div class="caption" aria-live="polite" aria-atomic="true">
               <p id="verdict"><svg class="icon" aria-hidden="true"><use href="#check"/></svg><span>Verified · 6 of 6 passed</span></p>
-              <p id="reason">Checking both ends removes A → B and B → A. A → C survives. The original map stays intact.</p>
+              <p id="reason">Filtering both ends leaves only A → C. The original map still has all three links.</p>
             </div>
           </div>
         </div>
@@ -206,7 +206,7 @@
             </li>
             <li>
               <h3>Open the terminal interface</h3>
-              <p>Type <code>/help</code> to explore. To use ChatGPT, run <code id="login">./bh login</code> before starting Bolt.</p>
+              <p>Type <code>/help</code> to explore offline. For ChatGPT, run <code id="login">./bh login</code> first. No Codex CLI required.</p>
               <div class="cmd">
                 <pre><code id="start">./bh</code></pre>
                 <button class="copy-btn" type="button" data-copy="start" aria-label="Copy start command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
@@ -283,7 +283,7 @@
     <div class="packages">
       <a href="downloads/Bolt-5.0.0-alpha.7-preview-linux-x86_64.tar.gz" download>
         <svg class="os" aria-hidden="true"><use href="#linux"/></svg>
-        <span>Linux x86-64<small>Native CLI and project checks with the guest</small></span>
+        <span>Linux x86-64<small>CLI and guest checks tested natively</small></span>
         <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
       </a>
       <a href="downloads/Bolt-5.0.0-alpha.7-preview-linux-arm64.tar.gz" download>
@@ -303,7 +303,7 @@
       </a>
       <a href="downloads/Bolt-5.0.0-alpha.7-preview-windows-arm64.zip" download>
         <svg class="os" aria-hidden="true"><use href="#windows"/></svg>
-        <span>Windows ARM64<small>CLI tested under Wine in emulated ARM Linux</small></span>
+        <span>Windows ARM64<small>CLI tested with Wine on emulated ARM</small></span>
         <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
       </a>
     </div>
