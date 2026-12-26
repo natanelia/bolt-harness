@@ -121,7 +121,7 @@ function updateShell() {
   byId("doctor").textContent = bh + " doctor";
   showCommand("read", bh + " read graph.py --base tests/fixtures/lanes --lines 4-7");
   byId("login").textContent = bh + " login";
-  byId("start").textContent = bh;
+  showCommand("start", bh + " chat --base tests/fixtures/lanes --read graph.py");
 }
 document.querySelector(".shells").addEventListener("change", updateShell);
 // Render before the hero image loads. History navigation can restore radios.

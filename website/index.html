@@ -335,10 +335,10 @@
               </div>
             </li>
             <li>
-              <h3>Open the terminal interface</h3>
-              <p>Type <code>/help</code> to explore offline. For ChatGPT, run <code id="login">./bh login</code> first. No Codex CLI required.</p>
+              <h3>Explore the same file in chat</h3>
+              <p>Type <code>/view graph.py</code> to inspect the file offline. To ask ChatGPT about it, run <code id="login">./bh login</code> before starting chat.</p>
               <div class="cmd">
-                <pre><code id="start">./bh</code></pre>
+                <pre><code id="start">./bh chat --base tests/fixtures/lanes --read graph.py</code></pre>
                 <button class="copy-btn" type="button" data-copy="start" aria-label="Copy start command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
               </div>
             </li>
