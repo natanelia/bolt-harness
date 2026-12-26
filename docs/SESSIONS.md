@@ -110,6 +110,25 @@ Run `python3 scripts/check_chat_repair.py ./bh --session` on a Unix host with lo
 
 The [Linux fault runs](../evidence/development/session-faults-release.json) inject disk-full errors at both checkpoint writes and I/O errors at the read, seek and sync boundaries. All sixteen failures stopped before the first model decision. The read-only follow-up reported either the intact prior turn or unresolved state. The [terminal run](../evidence/development/session-chat-release.json) starts with no grants, selects a contract, repairs a private TypeScript fixture, checks the baseline and candidate, then opens a new process without the provider credentials or project selection. The previous diff remained reviewable. A second repair required new file permissions.
 
+### History and resume in alpha.8
+
+On Linux x86-64 a fresh `bh sessions --limit 10` process found a page of ten records in a store of 10,000 one-turn sessions. It checks the project identity, policy, checkpoint and latest journal. The page is historical. Opening it restores no permission, conversation context or pending effect.
+
+| Warm launch, 100 samples per condition | Median | p95 |
+| --- | ---: | ---: |
+| [Ten historical rows](../evidence/alpha8/terminal/window.json), `bh sessions` | 31.42 ms | 41.13 ms |
+| Earlier sequence with task reviews and freshness checks, 21 launches | 115.65 ms | 159.91 ms |
+| List ten tasks alone, without resolving sessions | 29.89 ms | 38.84 ms |
+| [Reopen a known 5,000-turn checkpoint](../evidence/alpha8/terminal/session.json), time to chat prompt | 2.88 ms | 4.96 ms |
+| Read that checkpoint and its latest journal, JSON command through exit | 3.86 ms | 6.28 ms |
+| Full `session --audit` of all 5,000 journals, command through exit | 520.00 ms | 643.80 ms |
+
+The 100 randomized triples used the same store. The native list returned the expected page faster than the older sequence in all 100. The older flow also attempted current source checks. A task list took less median time, with a different output. These are navigation costs. To decide whether a result is still usable, open its review.
+
+Creating the index and journals for 10,000 sessions took 114.40 seconds. Preparing the separate 5,000-turn run took 67.38 seconds and produced a 240,072-byte checkpoint. Setup is outside the timings above. The [audit](../scripts/audit_sessions8.py) also requires rejection of the wrong project, disabled history and damaged or missing entries. An older torn journal requires the full audit to detect.
+
+Both runs used an Intel Xeon Platinum 8573C host with a four-core quota and a warm filesystem cache. They establish neither machine-independent latency nor a live model response time. Recompute with `python3 -EsB scripts/audit_sessions8.py` from a complete package.
+
 ### History and resume in alpha.7
 
 The [Linux recovery study](../evidence/development/terminal/resume.md) measured 100 fresh launches for each condition. Reopening a known 5,000-turn session took 6.80 ms at p95 to reach the interactive prompt. A complete replay of all 5,000 journals took 703.01 ms at p95. The study also measures the work to find a session ID in a store of 10,000 one-turn sessions.
