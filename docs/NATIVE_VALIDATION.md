@@ -1,0 +1,67 @@
+# Run Bolt on your own machine
+
+Use the **single-platform** archive for your host. Bolt runs directly from the extracted folder. These steps work offline without an account, Codex CLI, Rust toolchain or guest. Only the self-tests need Python 3.11+.
+
+## Choose the archive
+
+Every filename starts with `Bolt-5.0.0-alpha.7-preview-`. The middle column shows the target Bolt should report when running natively.
+
+| Archive ending | Expected `bh_target` | Validation scope |
+| --- | --- | --- |
+| `linux-x86_64.tar.gz` | `linux-x86_64` | [Native Linux self-test](../evidence/alpha7/offline/host.json) |
+| `linux-arm64.tar.gz` | `linux-aarch64` | Emulated ARM Linux only |
+| `macos-universal.tar.gz` | `macos-aarch64` on Apple Silicon or `macos-x86_64` on Intel | macOS 13+. Cross-compiled slices, inspected Mach-O metadata and ARM code pages. No native Mac run |
+| `windows-x86_64.zip` | `windows-x86_64` | Wine on Linux only |
+| `windows-arm64.zip` | `windows-aarch64` | ARM Wine on emulated Linux only |
+
+Use a native terminal and Python for host validation. Record Rosetta, Windows x64 emulation on ARM, WSL or any other translation layer separately. A target string alone cannot establish native execution.
+
+## Verify and unpack
+
+Put the archive and a trusted copy of `SHA256SUMS` in a fresh directory outside your project. Open a terminal there and substitute the chosen filename below. **Stop on any command failure or checksum mismatch.** Compare all 64 digits of the hash against the entry for your file. These developer builds have no publisher signature or Apple notarization. Respect your OS trust checks.
+
+### Linux and macOS
+
+```sh
+archive=Bolt-5.0.0-alpha.7-preview-linux-x86_64.tar.gz
+grep -F "  $archive" SHA256SUMS
+case "$(uname -s)" in
+  Linux) sha256sum "$archive" ;;
+  Darwin) shasum -a 256 "$archive" ;;
+esac
+```
+
+After verifying the hash, run the following in the same shell.
+
+```sh
+tar -xzf "$archive" && cd "${archive%.tar.gz}"
+./bh --bare doctor
+python3 -ISB scripts/check_host.py ./bh --out ../bolt-host.json
+python3 -ISB integrations/mcp/checkout.py ./bh
+```
+
+### Windows PowerShell
+
+```powershell
+$archive = 'Bolt-5.0.0-alpha.7-preview-windows-x86_64.zip'
+Select-String -LiteralPath .\SHA256SUMS -SimpleMatch "  $archive"
+(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+```
+
+Compare the hashes ignoring letter case. After verifying the hash, stay in the same PowerShell session.
+
+```powershell
+Expand-Archive -LiteralPath $archive -DestinationPath . -ErrorAction Stop
+Set-Location -LiteralPath ([IO.Path]::GetFileNameWithoutExtension($archive))
+.\bh.exe --bare doctor
+py -3 -ISB .\scripts\check_host.py .\bh.exe --out ..\bolt-host.json
+py -3 -ISB .\integrations\mcp\checkout.py .\bh.exe
+```
+
+## Read the result
+
+1. `doctor` should show `5.0.0-alpha.7` and the target above. An unsupported guest is expected outside native Linux x86-64. The [separate guest](RUNNER.md) runs project code only on that supported host.
+2. The [portable self-test](../scripts/check_host.py) runs 18 checks in temporary storage, including skill selection, Code Mode, an extension, a rejected edit, private repair, independent replay and stale-source refusal. Check for exit zero and a **new** `bolt-host.json` beside the archive. Pick a fresh `--out` path on repeat runs.
+3. The separate [MCP server test](../integrations/mcp/checkout.py) should cite `shop/pricing.py:7` and report four read-only tools. Bolt’s **MCP client** requires a trusted launcher and a Unix socket pair on Linux or macOS. Try the [four-tool walkthrough](ADDONS.md) there.
+
+Compare the report’s `binary_sha256` with the corresponding `executables` entry in the package’s `BUILD.json`. Use the archive label, such as `linux-arm64` or `macos-universal`. Keep the report with the archive digest, actual hardware and OS, and the separate MCP outcome. Provider access, guest isolation and performance need independent tests.
