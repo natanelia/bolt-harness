@@ -23,6 +23,72 @@ def edit(base, handle, old, new):
     return {"op": "change", "base": base, "edits": [{"span": handle, "old": old, "new": new}]}
 
 
+def digest(domain, data):
+    """Recompute the receipt's length-delimited identity from the original bytes."""
+    h = hashlib.sha256()
+    for part in (domain.encode(), data):
+        h.update(len(part).to_bytes(8, "little"))
+        h.update(part)
+    return h.hexdigest()
+
+
+def check_addons(root, original, run):
+    # Keep both selections external. Use explicit bytes even on Windows.
+    folder = root/"approved inputs"
+    folder.mkdir()
+    skill, pack = folder/"SKILL.md", folder/"source.json"
+    advice = "Check the approved spelling and preserve the following line.\n"
+    doc = ("---\nname: review-colours\ndescription: Review colour names.\n---\n" + advice).encode()
+    tool = {"name": "definition", "description": "Read the one line matching the supplied query.",
+            "program": 'const r = await tools.search({query:input.query}); '
+                       'if (r.truncated || r.matches !== 1) { return r.matches; } '
+                       'const h = r.hits[0]; return await tools.read({path:h.path,start:h.line,end:h.line});'}
+    raw = json.dumps({"schema": "bolt.extension/1", "name": "source", "tools": [tool]}).encode()
+    skill.write_bytes(doc)
+    pack.write_bytes(raw)
+    selection = ["--skill", skill, "--extension", pack]
+    pins = dict(code_mode=True,
+                skills=[dict(name="review-colours", bytes=len(doc), id=digest("bolt.skill/1", doc))],
+                extensions=[dict(name="source", bytes=len(raw), id=digest("bolt.extension/1", raw))])
+    preview = run("addon_preview", "answered", 0, ["skills", "--code-mode", *selection])["result"]
+    public_tool = {"name": "source.definition", "description": tool["description"]}
+    require(preview == {"addons": pins, "tools": [public_tool]}, "Unexpected add-on preview")
+
+    # Send programs on stdin so native shells never need to quote nested JSON.
+    ask = ["ask", "Locate both lines", "--provider", "session", "--read", "names.ts", *selection]
+    code = dict(op="run", name="code",
+                input='return await tools.extension({name:"source.definition",input:{query:"Grey"}});')
+    direct = dict(op="run", name="extension",
+                  input=json.dumps({"name": "source.definition", "input": {"query": "keep"}}))
+    finish = dict(op="finish", answer="Both lines are in names.ts.", refs=["s1", "s2"])
+    events = run("addon_session", "answered", 0, [*ask, "--code-mode"], [code, direct, finish], stream=True)
+    decisions = [e for e in events if e["event"] == "decision_required"]
+    results = [e["result"] for e in events if e["event"] == "observation"]
+    receipt = events[-1]["receipt"]
+    require(len(decisions) == 3 and decisions[0]["skills"]["documents"][0]["body"] == advice
+            and all("skills" not in e for e in decisions[1:]) and receipt["addons"] == pins
+            and advice.strip() not in json.dumps(receipt), "Skill advice or binding changed")
+    lines = original.splitlines(keepends=True)
+    require(receipt["host_changes"] is False and receipt["usage"]["decisions"] == 3
+            and len(lines) == len(results) == len(receipt["references"]) == 2, "Unexpected add-on session")
+    start = 0
+    for i, (line, result, ref) in enumerate(zip(lines, results, receipt["references"])):
+        value = result["value"]
+        # The wrapper adds one call to extension -> search -> read.
+        expected = (("code", 3), ("extension", 2))[i]
+        require(result["advisory"] is True and (result["tool"], result["calls"]) == expected
+                and value["editable"] is False and value["path"] == "names.ts"
+                and value["span"] == f"s{i+1}" and value["text"].encode() == line
+                and ref["path"] == "names.ts" and ref["line"] == i+1 and ref["from"] == start
+                and ref["to"] == start + len(line) and ref["content"] == digest("bolt.span/1", line)
+                and ref["revision"] == receipt["base"], "Incorrect extension call or CRLF citation")
+        start += len(line)
+    denied = run("deny_unselected_code", "blocked", 2, ask, [code], stream=True)
+    require(sum(e["event"] == "decision_required" for e in denied) == 1
+            and not any(e["event"] == "observation" for e in denied)
+            and denied[-1]["receipt"]["references"] == [], "Extension enabled unselected Code Mode")
+
+
 def verify(binary, root):
     state = root/"state"
     project = root/"working tree"
@@ -38,7 +104,7 @@ def verify(binary, root):
     ]}), encoding="utf-8")
     passed = []
 
-    def run(label, status, code, args, actions=()):
+    def run(label, status, code, args, actions=(), *, stream=False):
         body = "".join(json.dumps(a)+"\n" for a in actions).encode()
         result = subprocess.run([binary, "--json", "--state", state, *args], input=body, cwd=project,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=40)
@@ -49,7 +115,7 @@ def verify(binary, root):
                     (e["event"] == "terminal") == (i+1 == len(events)) for i, e in enumerate(events)),
                 f"{label} returned an invalid stream")
         passed.append(label)
-        return events[-1]
+        return events if stream else events[-1]
 
     doctor = run("doctor", "answered", 0, ["doctor"])["result"]
     require(doctor["inference"] is False and doctor["host_apply"] is False, "Unexpected profile")
@@ -69,6 +135,7 @@ def verify(binary, root):
                    "refs":["s1","s2"]}])["receipt"]
     require([ref["line"] for ref in lookup["references"]] == [1,2] and
             lookup["usage"]["decisions"] == 2, "Grouped citations differ")
+    check_addons(root, original, run)
     scope = ["--file", "names.ts", "--contract", cases]
     fix = ["fix", "Use Gray", "--provider", "session", *scope]
     failed = run("reject_wrong_edit", "failed", 1, [*fix, "--max-edits", "1"],
