@@ -12,6 +12,18 @@
       label: "Answer", title: "Time to answer", divisor: 1e6, unit: "ms",
       note: "Timing ends when the output reader receives the complete answer line. Buffered output can arrive just after the process exits."
     },
+    result_ns: {
+      label: "Result", title: "Time to CLI result", divisor: 1e6, unit: "ms",
+      note: "Timing ends at Bolt’s verified private receipt or another CLI’s final scripted answer. Export and independent grading happen later."
+    },
+    edit_ack_ns: {
+      label: "Edit status", title: "Edit acknowledged", divisor: 1e6, unit: "ms",
+      note: "For Bolt, we time the first change event. For the other CLIs, we time the scripted provider’s receipt of the edit tool result. The final answer can arrive later."
+    },
+    artifact_ns: {
+      label: "Artifact", title: "Time to artifact", divisor: 1e6, unit: "ms",
+      note: "After exit, the driver collects the edited file or invokes Bolt again to export its patch and inverse. Timing includes that work. Independent grading follows."
+    },
     wall_ns: {
       label: "Wall time", title: "Launch to exit", divisor: 1e6, unit: "ms",
       note: "Timing includes process startup, argument handling, output and exit. Sandbox setup and terminal rendering are outside the interval."
@@ -35,8 +47,14 @@
   };
   const scopes = {
     "read-task": "Find the value of LABEL in a 2,204-byte Python file. A local script stands in for the model.",
+    "edit-task": "Change LABEL from Grey to Gray and preserve FALLBACK. A local script directs each edit. We independently check the exact output bytes.",
     terminal: "We count editors and sign-in choices as interactive screens. Offline warnings get a separate diagnostic time."
   };
+  const editNotes = {
+    wall_ns: "Timing includes startup, reading, editing and shutdown. The artifact measurement also includes collection after exit and Bolt’s separate export.",
+    maxrss_kib: "Linux reports a process peak for the editing command. This excludes Bolt’s separate export and cannot measure simultaneous usage across the process tree."
+  };
+  const compact = {"read-task": "Read", "edit-task": "Edit", terminal: "Screen", wall_ns: "Wall", maxrss_kib: "RSS"};
   const views = timings.commands;
   const number = new Intl.NumberFormat("en-US", {minimumFractionDigits: 3, maximumFractionDigits: 3});
   const integer = new Intl.NumberFormat("en-US");
@@ -63,8 +81,13 @@
   }
 
   function controls(group, options, selected, onChange) {
+    group.toggleAttribute("data-five", options.length >= 5);
     group.replaceChildren(...options.map(({id, label}) => {
       const button = element("button", label);
+      if (options.length >= 5 && compact[id]) {
+        button.setAttribute("aria-label", label);
+        button.replaceChildren(element("span", label, "full-label"), element("span", compact[id], "short-label"));
+      }
       button.type = "button";
       button.value = id;
       button.setAttribute("aria-controls", "observations");
@@ -140,13 +163,15 @@
       const row = element("li", "", "compare-row");
       row.dataset.tool = tool.id;
       const name = element("span", tool.name, "tool");
+      const values = series[i];
       if (view.id === "terminal") {
         name.append(element("small", tool.outcome || "Unknown screen", "screen-kind"));
+      } else if (view.id === "edit-task" && values) {
+        name.append(element("small", tool.id === "bolt" ? "Private patch" : "Temporary file", "edit-kind"));
       } else {
         name.append(element("small", tool.version));
       }
       row.append(name);
-      const values = series[i];
       if (!values) {
         const reason = element("span", tool.reason || "Unavailable", "unavailable");
         const dash = element("span", "—", "missing");
@@ -160,9 +185,11 @@
       row.append(plot(values, p50, p95, position), value("Median", p50, unit), value("p95", p95, unit));
       return row;
     }));
-    const explanation = view.id === "read-task" && metric === "wall_ns"
-      ? "Timing includes startup, the file read, both scripted replies and shutdown. Setup of the sandbox, fixture and local provider happens first."
-      : note;
+    let explanation = note;
+    if (view.id === "edit-task") explanation = editNotes[metric] || note;
+    if (view.id === "read-task" && metric === "wall_ns") {
+      explanation = "Timing includes startup, the file read, both scripted replies and shutdown. Setup of the sandbox, fixture and local provider happens first.";
+    }
     const legend = view.rounds === 1 ? "Only one run is available. " :
       "Each tick shows one of " + view.rounds + " runs. A dot marks the median and a ring marks the 95th percentile. ";
     byId("metric-note").textContent = legend + explanation;
@@ -175,7 +202,7 @@
     byId("compare").dataset.workload = id;
     byId("scenario").textContent = scopes[id] || "";
     byId("scenario").hidden = !scopes[id];
-    byId("profile").textContent = id === "read-task" ? "Scripted provider" : "Signed out";
+    byId("profile").textContent = id === "read-task" || id === "edit-task" ? "Scripted · No inference" : "Signed out";
     controls(byId("metrics"), view.metrics.map(key => ({id: key, label: measures[key].label})), metric, key => {
       metric = key;
       render();

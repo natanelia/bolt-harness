@@ -160,6 +160,7 @@ footer .brand img { width: 22px; }
   color: var(--paper);
 }
 .segment button:focus-visible { outline-offset: 1px; }
+.segment .short-label { display: none; }
 .plot-key { align-items: baseline; margin: 26px 0 18px; }
 #quantity { font-size: clamp(24px,2.1vw,32px); font-weight: 535; line-height: 1.2; letter-spacing: -.038em; }
 #quantity > span:first-child { color: var(--secondary); font: 460 .64em/1 var(--mono); letter-spacing: -.045em; }
@@ -213,7 +214,7 @@ footer .brand img { width: 22px; }
 .high { fill: var(--background); stroke-width: 1.7px; }
 .percentile { text-align: right; color: #eaecf0; font-variant-numeric: tabular-nums; }
 [data-tool="bolt"] .percentile { color: var(--accent); font-weight: 545; }
-.tool .screen-kind { display: block; font: 470 13px/1.25 var(--sans); color: #b9bcc3; letter-spacing: -.006em; }
+.tool :is(.screen-kind, .edit-kind) { display: block; font: 470 13px/1.25 var(--sans); color: #b9bcc3; letter-spacing: -.006em; }
 .unavailable {
   color: #bfc1c5;
   font: 435 14px/1.4 var(--sans);
@@ -287,8 +288,12 @@ footer .brand img { width: 22px; }
   .plot-key { margin-block: 20px 14px; }
   #observations li { min-height: 59px; }
 }
-@media (max-width: 1110px) {
+@media (max-width: 1300px) {
   [data-expanded] .segment button { padding-inline: 10px; }
+}
+@media (max-width: 1110px) {
+  .comparison-controls:has(#commands[data-five]) { flex-direction: column; align-items: stretch; gap: 9px; }
+  [data-expanded] .segment[data-five] button { flex: auto; }
 }
 @media (max-width: 960px) {
   [data-expanded] .comparison-controls { flex-direction: column; align-items: stretch; gap: 9px; }
@@ -308,7 +313,7 @@ footer .brand img { width: 22px; }
   .column-guide { padding-bottom: 6px; row-gap: 13px; }
   #axis-ticks, .distribution { grid-column: 1 / -1; grid-row: 2; margin-inline: 13px; width: calc(100% - 26px); }
   .unavailable { grid-column: 1 / -1; grid-row: 2; font-size: 13px; padding: 1px 0 5px; }
-  .tool .screen-kind { font-size: 12px; margin-top: 2px; }
+  .tool :is(.screen-kind, .edit-kind) { font-size: 12px; margin-top: 2px; }
   #observations li { min-height: unset; padding: 12px 0 9px; }
   .tool small { display: none; }
   .distribution { height: 27px; }
@@ -332,7 +337,14 @@ footer .brand img { width: 22px; }
   .tool { font-size: 14px; }
   #axis-ticks, .column-guide > span { font-size: 11px; }
 }
+/* Keep all five choices visible on phones. Their accessible names stay complete. */
+@media (max-width: 510px) {
+  #commands .full-label { display: none; }
+  #commands .short-label { display: inline; }
+}
 @media (max-width: 425px) {
+  #metrics .full-label { display: none; }
+  #metrics .short-label { display: inline; }
   [data-expanded] #commands button { font: 510 13px/1.3 var(--sans); letter-spacing: -.025em; }
   [data-expanded] .segment button { padding-inline: 3px; }
   .compare-row { column-gap: 9px; }
