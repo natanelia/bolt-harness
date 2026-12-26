@@ -21,6 +21,10 @@ import time
 import traceback
 
 MODEL = "offline-fixture"
+CODEX_METADATA_WARNING = (
+    f"Model metadata for `{MODEL}` not found. Defaulting to fallback metadata"
+    "; this can degrade performance and cause issues."
+)
 PROMPT = "Read /work/label.py and give just the string stored in LABEL. Do not change any files."
 PROJECT = Path("/work")
 LABEL = PROJECT / "label.py"
@@ -350,18 +354,18 @@ def collect(command):
 
 
 def answer_line(arm, out, answer):
-    """Identify the exact line carrying the answer, independently of tool echoes."""
+    """Identify the exact answer boundary and report a provider metadata fallback."""
     lines = out.splitlines(keepends=True)
     require(lines and all(line.endswith(b"\n") for line in lines))
     if arm == "pi":
         require(len(lines) == 1 and out == (answer + "\n").encode())
-        return len(out)
+        return len(out), False
     data = [decode(line) for line in lines]
     if arm == "claude":
         row, = data
         require(row["type"] == "result" and row["subtype"] == "success" and not row["is_error"]
                 and row["num_turns"] == 2 and row["result"] == answer)
-        return len(out)
+        return len(out), False
     if arm == "bolt":
         event, = [item for item in data if item["event"] == "terminal"]
         receipt = event["receipt"]
@@ -380,17 +384,20 @@ def answer_line(arm, out, answer):
                 and ref["content"] == digest.hexdigest() and ref["path"] == LABEL.name
                 and all(type(ref[k]) is int for k in ("from", "to", "line"))
                 and (ref["from"], ref["to"], ref["line"]) == (0, len(raw), 1))
-        return len(out)
+        return len(out), False
     require(arm == "codex" and data[-1]["type"] == "turn.completed"
             and sum(row["type"] == "turn.completed" for row in data) == 1)
     require(not any(item["type"] in ("error", "turn.failed") for item in data))
     completed = [(i, item["item"]) for i, item in enumerate(data) if item["type"] == "item.completed"]
+    warnings = [row["message"] for _, row in completed if row["type"] == "error"]
+    require(warnings in ([], [CODEX_METADATA_WARNING]))
+    require(all(row["type"] in ("error", "command_execution", "agent_message") for _, row in completed))
     (read_index, read), = [(i, row) for i, row in completed if row["type"] == "command_execution"]
     require(type(read["exit_code"]) is int and read["exit_code"] == 0 and read["status"] == "completed"
             and read["aggregated_output"] == source_for(answer))
     (index, reply), = [(i, row) for i, row in completed if row["type"] == "agent_message"]
     require(read_index < index and reply["text"] == answer)
-    return sum(len(line) for line in lines[:index + 1])
+    return sum(len(line) for line in lines[:index + 1]), bool(warnings)
 
 
 def run(arm, cycle, command):
@@ -403,7 +410,7 @@ def run(arm, cycle, command):
     options = arguments(exchange)
     out, err, arrivals, start, stats = collect(command + options)
     require(unchanged() and not exchange.failed and not exchange.auxiliary and len(exchange.requests) == 2)
-    end = answer_line(arm, out, exchange.answer)
+    end, fallback = answer_line(arm, out, exchange.answer)
     received = next(t for limit, t in arrivals if end <= limit)
     # A custom local model name generates an informational warning on Claude.
     # Codex reports checking stdin for extra input when run non-interactively.
@@ -416,7 +423,7 @@ def run(arm, cycle, command):
     return dict(cycle=cycle, arm=arm, tool=TOOLS[arm], protocol=PROTOCOLS[arm],
                 source_sha256=sha(exchange.source), result_sha256=exchange.result,
                 answer_sha256=sha(exchange.answer), requests=2, request_bytes=[n, m],
-                auxiliary=exchange.auxiliary, unchanged=True, exit=0, errors=0,
+                auxiliary=exchange.auxiliary, unchanged=True, exit=0, errors=0, metadata_fallback=fallback,
                 first_ns=first-start, first_reply_ns=reply-start,
                 evidence_ns=evidence-start, second_reply_ns=final-start,
                 answer_ns=received-start, wall_ns=stats["wall_ns"],

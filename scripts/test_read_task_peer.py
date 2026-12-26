@@ -204,10 +204,20 @@ class ReadExchange(unittest.TestCase):
 
 
 class VisibleAnswer(unittest.TestCase):
+    def test_named_metadata_fallback_only(self):
+        event = dict(type="item.completed", item=dict(type="error", message=peer.CODEX_METADATA_WARNING))
+        turn, *body = codex_events()
+        data = b"".join(map(line, [turn, event, *body]))
+        self.assertEqual(peer.answer_line("codex", data, ANSWER), (len(data)-len(line(body[-1])), True))
+        for invalid in ([event, event], [dict(event, item=dict(type="error", message="Network failure"))],
+                        [dict(event, item=dict(type="other"))]):
+            with self.assertRaises(ValueError):
+                peer.answer_line("codex", b"".join(map(line, [turn, *invalid, *body])), ANSWER)
+
     def test_final_line_and_no_tool_echo(self):
         events = codex_events()
         out = b"".join(map(line, events))
-        self.assertEqual(peer.answer_line("codex", out, ANSWER), len(out)-len(line(events[-1])))
+        self.assertEqual(peer.answer_line("codex", out, ANSWER), (len(out)-len(line(events[-1])), False))
         self.assertIn(ANSWER.encode(), line(events[1]))  # The earlier tool echo must be ignored.
         for invalid in (events[:2] + events[3:], events[:-1], events + [events[-1]],
                         [events[0], events[2], events[1], events[3]], events[:3] + events[2:],
@@ -222,7 +232,7 @@ class VisibleAnswer(unittest.TestCase):
 
     def test_one_consistent_bolt_receipt(self):
         event = bolt_terminal()
-        self.assertEqual(peer.answer_line("bolt", line(event), ANSWER), len(line(event)))
+        self.assertEqual(peer.answer_line("bolt", line(event), ANSWER), (len(line(event)), False))
         for change in (dict(answer=SOURCE), dict(status="failed"), dict(exit=1),
                        dict(unresolved_effects=["unknown"]), dict(host_changes=True),
                        dict(references=[]), dict(references=event["receipt"]["references"]*2)):
@@ -244,7 +254,7 @@ class VisibleAnswer(unittest.TestCase):
             for bad in (out[:-1], out+out, out.replace(ANSWER.encode(), b"wrong")):
                 with self.subTest(arm=arm), self.assertRaises(ERRORS):
                     peer.answer_line(arm, bad, ANSWER)
-            self.assertGreater(peer.answer_line(arm, out, ANSWER), 0)
+            self.assertGreater(peer.answer_line(arm, out, ANSWER)[0], 0)
         for change in (dict(is_error=True), dict(num_turns=1), dict(subtype="failure")):
             with self.assertRaises(ValueError):
                 peer.answer_line("claude", line(dict(claude, **change)), ANSWER)

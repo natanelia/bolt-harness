@@ -21,7 +21,7 @@ from compare import distribution, environment, require
 import read_task_audit as oracle
 import read_task_peer as peer
 
-SCHEMA = "bolt.read-task/1"
+SCHEMA = "bolt.read-task/2"
 SCOPE = ("Fresh Linux namespaces and CLI profiles. Single read-only synthetic source file. "
          "Two scripted local provider requests with native tool results. No inference, sign-in "
          "or external network. CLI fork to decoded evidence, answer pipe read, and clean exit.")

@@ -11,7 +11,7 @@ def sample(cycle=1):
     source_hash = hashlib.sha256(source.encode()).hexdigest()
     return dict(cycle=cycle, position=0, arm="bolt", tool="inspect", protocol="local",
                 source_sha256=source_hash, result_sha256=source_hash,
-                answer_sha256=hashlib.sha256(answer.encode()).hexdigest(), unchanged=True,
+                answer_sha256=hashlib.sha256(answer.encode()).hexdigest(), unchanged=True, metadata_fallback=False,
                 exit=0, request_bytes=[1380, 2080], requests=2, auxiliary=0, errors=0,
                 first_ns=100, first_reply_ns=110, evidence_ns=300,
                 second_reply_ns=310, answer_ns=400, wall_ns=500,
@@ -52,6 +52,13 @@ class ReadTaskAudit(unittest.TestCase):
         self.reject(cycle=501)
         self.reject(position=-1)
         self.reject(position=4)
+
+    def test_metadata_is_separate_from_protocol_errors(self):
+        self.reject(metadata_fallback=True)
+        self.reject(metadata_fallback=0)
+        codex = dict(arm="codex", tool="exec_command", protocol="responses", metadata_fallback=True)
+        validate(dict(sample(), **codex))
+        self.reject(**codex, errors=1)
 
     def test_linked_tool_and_protocol(self):
         self.reject(arm="agy")

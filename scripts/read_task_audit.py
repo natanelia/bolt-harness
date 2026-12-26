@@ -14,7 +14,7 @@ CLOCKS = ("first_ns", "first_reply_ns", "evidence_ns", "second_reply_ns", "answe
 COUNTERS = {*CLOCKS, "cycle", "position", "exit", "requests", "auxiliary", "errors",
             "cpu_us", "maxrss_kib", "stdout_bytes", "stderr_bytes"}
 FIELDS = COUNTERS | {"arm", "tool", "protocol", "source_sha256", "result_sha256",
-                     "answer_sha256", "unchanged", "request_bytes"}
+                     "answer_sha256", "unchanged", "request_bytes", "metadata_fallback"}
 
 
 def validate(row):
@@ -31,6 +31,8 @@ def validate(row):
     if (row["unchanged"] is not True or row["requests"] != 2
             or row["exit"] != 0 or row["errors"] != 0 or row["auxiliary"] != 0):
         raise ValueError("Failed read, changed fixture or extra request")
+    if type(row["metadata_fallback"]) is not bool or (row["metadata_fallback"] and row["arm"] != "codex"):
+        raise ValueError("Unexpected metadata fallback")
     sizes = row["request_bytes"]
     if (type(sizes) is not list or len(sizes) != 2
             or any(type(n) is not int or not 1 <= n <= 524288 for n in sizes)):
