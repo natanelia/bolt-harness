@@ -110,7 +110,7 @@ fn run_extension(
     invoke: &mut impl FnMut(&str, Value) -> Result<Value>,
 ) -> Result<Value> {
     code::execute(program, input, |name, args| {
-        if !matches!(name, "read" | "search" | "workspace" | "checks") {
+        if !code::pack_primitive(name) {
             return Err(denied());
         }
         charge(left)?;

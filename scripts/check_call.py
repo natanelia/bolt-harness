@@ -129,6 +129,34 @@ def check(bh, root):
             assert pair["calls"] == 4
             assert [(v["path"], v["start"]) for v in pair["value"]["spans"]] == [(impl, 7), (test, 9)]
         custom = json.loads(pack.read_bytes())
+        # A literal is data, even if its contents look like nested calls.
+        notice = "await tools.mcp({}); await tools.extension({});"
+        second = dict(name="notice", description="Return the notice.",
+                      program=f"return {json.dumps(notice)};")
+        custom["tools"].append(second)
+        pack.write_text(json.dumps(custom), encoding="utf-8")
+        catalog = ("extensions", "--base", project, "--extension", pack)
+        listed = json.loads(preview(*catalog, "--json"))["result"]["tools"]
+        assert [tool["name"] for tool in listed] == ["source.definition", "source.notice"]
+        literal = run([*base, "--call", "source.notice"], rights=read_ext)
+        assert literal["calls"] == 0 and literal["value"] == notice
+        for operation in ("mcp", "extension"):
+            program = f"if (input) return await tools.{operation}({{}}); return true;"
+            # Normal Code Mode may skip the call. A named pack must reject it at selection.
+            skipped = run([*read, "--program", program, "--input", "false"])
+            assert skipped["calls"] == 0 and skipped["value"] is True
+            second["program"] = program
+            pack.write_text(json.dumps(custom), encoding="utf-8")
+            error = preview(*catalog, expected=2)
+            assert b"Extension tool 2" in error and operation.encode() in error
+            assert b"source.definition" not in error and b"source.notice" not in error
+            event = json.loads(preview(*catalog, "--json", expected=2))
+            assert event["schema"] == "bolt.event/1" and event["event"] == "terminal" and event["seq"] == 1
+            assert event["status"] == "blocked" and event["exit"] == 2
+            assert "result" not in event and "tools" not in event
+            run([*invoke, "--input", query], 2)  # The valid first tool is unavailable too.
+        custom["tools"].pop()
+
         for program in ['return await tools.read({path:"tests/test_checkout.py"});',
                         "return await tools.mcp({});", "return await tools.extension({});"]:
             custom["tools"][0]["program"] = program

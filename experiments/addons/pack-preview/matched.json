@@ -1,0 +1,34 @@
+{
+  "corpus": "4fb85bb1df4bd6c660ca6422399d1cb58e5629229581a6603a0b83d79a15ff8a",
+  "count": 340,
+  "executable": {
+    "baseline": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+    "candidate": "f5111616aed31ad0e7b7972bf95298b92e67d9604b1e3c23ffe5fb9390f72fd2"
+  },
+  "expected": {
+    "additional": {
+      "listed": 4,
+      "tool_1_extension": 5,
+      "tool_1_mcp": 5,
+      "tool_8_extension": 1,
+      "tool_8_mcp": 1
+    },
+    "model": {
+      "listed": 64,
+      "tool_1_extension": 90,
+      "tool_1_mcp": 90,
+      "tool_2_extension": 40,
+      "tool_2_mcp": 40
+    }
+  },
+  "observed": {
+    "baseline": {
+      "listed": 340
+    },
+    "candidate": {
+      "blocked": 272,
+      "listed": 68
+    }
+  },
+  "schema": "bolt.preview-cases/1"
+}

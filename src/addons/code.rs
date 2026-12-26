@@ -67,6 +67,27 @@ pub(super) fn validate(program: &str) -> Result<()> {
     parser::compile(program).map(drop)
 }
 
+// A pack can call only workspace primitives. Preview and dispatch use
+// the same set. Freeform programs can also call host-selected tools.
+pub(super) fn pack_primitive(name: &str) -> bool {
+    matches!(name, "read" | "search" | "workspace" | "checks")
+}
+
+pub(super) fn validate_pack(program: &str, position: usize) -> Result<()> {
+    // Inspect the resolved operations, including branches skipped for a
+    // particular input. Never echo strings, variable names or program text.
+    for op in parser::compile(program)? {
+        if let Op::Call(name) = op
+            && !pack_primitive(name)
+        {
+            return Err(Problem::blocked(format!(
+                "Extension tool {position} cannot call tools.{name}. Use tools.search, tools.read, tools.workspace or tools.checks."
+            )));
+        }
+    }
+    Ok(())
+}
+
 // Charge copied values before cloning. Count container entries separately
 // because compact JSON can describe many allocations. Check raw string sizes
 // before walking them, and bound recursive descent before serialization.

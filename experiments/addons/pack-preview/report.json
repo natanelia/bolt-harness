@@ -1,0 +1,85 @@
+{
+  "config": "bdcf74352a4d67af6281e369a4cb3418450db145357e014ab8a773ed0d1fb407",
+  "depth": 6,
+  "distinct": 1053,
+  "engine": "tla-ts",
+  "generated": 1377,
+  "model": "32ac6d5f28f492eec2ba8cb267dbebd6a142fb15079104cefe368c5ef919f59f",
+  "mutations": {
+    "allow_mcp": {
+      "steps": 6,
+      "violated": "Whole"
+    },
+    "allow_recursion": {
+      "steps": 6,
+      "violated": "Whole"
+    },
+    "early_catalog": {
+      "steps": 4,
+      "violated": "NoPrefix"
+    },
+    "first_call_only": {
+      "steps": 4,
+      "violated": "Whole"
+    },
+    "first_tool_only": {
+      "steps": 4,
+      "violated": "Whole"
+    },
+    "grep_text": {
+      "steps": 3,
+      "violated": "Whole"
+    },
+    "outer_only": {
+      "steps": 6,
+      "violated": "Whole"
+    },
+    "runtime_only": {
+      "steps": 6,
+      "violated": "Whole"
+    },
+    "skip_false": {
+      "steps": 6,
+      "violated": "Whole"
+    },
+    "skip_operand": {
+      "steps": 6,
+      "violated": "Whole"
+    },
+    "wrong_method": {
+      "steps": 3,
+      "violated": "Cause"
+    },
+    "wrong_tool": {
+      "steps": 5,
+      "violated": "Located"
+    }
+  },
+  "version": "0.0.24",
+  "witnesses": {
+    "FirstFailure": {
+      "steps": 4,
+      "violated": "UnreachableFirstFailure"
+    },
+    "InnerCall": {
+      "steps": 3,
+      "violated": "UnreachableInnerCall"
+    },
+    "LateDeadArm": {
+      "steps": 5,
+      "violated": "UnreachableLateDeadArm"
+    },
+    "LiteralOnly": {
+      "steps": 6,
+      "violated": "UnreachableLiteralOnly"
+    },
+    "RetainLocal": {
+      "steps": 6,
+      "violated": "UnreachableRetainLocal"
+    },
+    "SkippedRecursion": {
+      "steps": 5,
+      "violated": "UnreachableSkippedRecursion"
+    }
+  }
+}

@@ -52,7 +52,7 @@ impl Pack {
             return Err(invalid());
         }
         let mut names = BTreeSet::new();
-        for function in &pack.tools {
+        for (index, function) in pack.tools.iter().enumerate() {
             if !slug(&function.name)
                 || !names.insert(&function.name)
                 || function.description.trim().is_empty()
@@ -63,7 +63,7 @@ impl Pack {
             }
             source::safe_text(&function.description)?;
             source::safe_text(&function.program)?;
-            code::validate(&function.program)?;
+            code::validate_pack(&function.program, index + 1)?;
         }
         pack.path = path;
         let pin = Binding {

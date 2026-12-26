@@ -6,6 +6,34 @@ fn pure(source: &str) -> Result<Value> {
     execute(source, &Value::Null, |_, _| panic!("unexpected dispatch"))
 }
 
+#[test]
+fn pack_validation_checks_calls_in_every_branch_without_consulting_the_host() {
+    for method in ["search", "read", "workspace", "checks"] {
+        validate_pack(&format!("return await tools.{method}({{}});"), 1).unwrap();
+    }
+    for method in ["extension", "mcp"] {
+        let call = format!("await tools.{method}({{name:'private-name'}})");
+        for program in [
+            format!("return {call};"),
+            format!("if (false) {{ return {call}; }} return null;"),
+            format!("return input || {call};"),
+        ] {
+            // General Code Mode still accepts calls supplied by its host.
+            validate(&program).unwrap();
+            let error = validate_pack(&program, 2).unwrap_err();
+            assert_eq!(error.status, Status::Blocked);
+            assert!(
+                error
+                    .reason
+                    .contains(&format!("Extension tool 2 cannot call tools.{method}."))
+            );
+            assert!(!error.reason.contains("private-name"));
+        }
+    }
+    validate_pack("return 'tools.mcp({}) and tools.extension({})';", 1).unwrap();
+    assert!(validate_pack("return await tools.unknown({});", 1).is_err());
+}
+
 fn rejected(source: &str) {
     assert!(validate(source).is_err(), "{source}");
     assert!(pure(source).is_err());

@@ -364,10 +364,7 @@ impl<'a> Parser<'a> {
         self.expect("tools")?;
         self.expect(".")?;
         let name = self.next()?;
-        if !matches!(
-            name,
-            "search" | "read" | "workspace" | "checks" | "extension" | "mcp"
-        ) {
+        if !super::pack_primitive(name) && !matches!(name, "extension" | "mcp") {
             return Err(Problem::blocked("Unknown Code Mode tool."));
         }
         self.calls += 1;
