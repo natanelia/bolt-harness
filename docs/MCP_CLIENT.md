@@ -3,7 +3,7 @@
 Bolt can take either side of a local Model Context Protocol connection.
 
 - **As a client**, Bolt can ask a selected service one specific read-only question. A trusted launcher supplies the connection. The agent can decide whether the answer would help with the task.
-- **As a server**, `bh mcp` gives another client access to Bolt's inspection, private editing and checking tools within a fixed selection. See the [stdio server setup](CODEX.md#mcp-tools).
+- **As a server**, `bh mcp` gives another client access to Bolt's inspection, private editing and checking tools within a fixed selection. See the [setup guide for Codex, Claude Code, Pi and Antigravity](MCP_QUICKSTART.md).
 
 Both work without installing Codex. The client preview uses a Unix socket pair on Linux and macOS. The server uses ordinary standard input and output.
 
@@ -18,6 +18,10 @@ python3 -IS integrations/addons/handbook.py /absolute/path/to/bh
 A local handbook service knows the voucher policy. A scripted session combines one handbook lookup with two exact source reads in a single [Code Mode](CODE_MODE.md) program. For 500 cents of goods, a 550-cent delivery fee and a 750-cent voucher, the checkout expression gives 300 cents. The policy gives 550. Bolt cites both source spans. The arithmetic is an illustration for review. The example leaves the checkout untouched and removes its temporary state on exit.
 
 Add `--probe` to list the handbook tool and its schema without calling it. Compare the returned inventory ID to the [reviewed profile](../integrations/addons/handbook.json). The [complete launcher](../integrations/addons/handbook.py) runs a fixed example service and the selected Bolt binary. It accepts no external server command.
+
+## Supply a rule from your own project brief
+
+The [local reference launcher](../integrations/addons/library/README.md) can serve one reviewed, external Markdown or plain text file up to 4 KiB. First preview the exact text and command. Then run `ask` or `chat` with the approved digest. A change to the reference or command requires another review. The reference is advice. It cannot grant source access or satisfy a required check. If the agent requests the reference, the selected provider may receive its text.
 
 ## Connect a reviewed service
 

@@ -36,7 +36,8 @@ bh code --base examples/checkout --read shop/pricing.py \
 
 ## MCP client and server
 
-[Connect a reviewed local service](docs/MCP_CLIENT.md) with `--mcp-server PROFILE.json` and a trusted launcher on Linux or macOS. The agent can make one approved read-only call directly or from Code Mode. To offer Bolt’s tools to another client over stdio, use [`bh mcp`](docs/CODEX.md#mcp-tools).
+- **Use a tool in Bolt.** [Connect a reviewed local service](docs/MCP_CLIENT.md) with `--mcp-server PROFILE.json` and a trusted launcher on Linux or macOS. The agent can make one approved read-only call directly or from Code Mode. To use your own short rule or specification, try the [local reference launcher](integrations/addons/library/README.md).
+- **Use Bolt in another CLI.** [Connect Codex, Claude Code, Pi or Antigravity](docs/MCP_QUICKSTART.md) to `bh mcp` over standard input and output. Start with the read-only example. `python3 -IS integrations/mcp/checkout.py /absolute/path/to/bh` checks the complete exchange without touching your client profile.
 
 Try the included handbook without an account. The script launches a local MCP service, compares its policy with two cited checkout spans and removes its temporary session.
 
