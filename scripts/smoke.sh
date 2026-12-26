@@ -28,7 +28,8 @@ check_result() {
     exit 1
   fi
 }
-bh --version
+bh --version > bh-version.txt
+cat bh-version.txt
 bh login --help > login-help.txt
 grep -q -- '--no-browser' login-help.txt
 grep -q -- '--enable-plan' login-help.txt
@@ -42,6 +43,66 @@ bh --state state --json ask 'Find the label' --provider session --base checkout 
 check_result answered ask.jsonl
 grep -q '"line":1' ask.jsonl
 echo 'Investigation and versioned citation passed'
+# Historical alpha.6 carriers predate optional tool selection. The package
+# verifier requires the following markers for alpha.7 and later previews.
+if ! grep -Eq '^bh 5[.]0[.]0-alpha[.][1-6][[:space:]]*$' bh-version.txt; then
+  cat > SKILL.md <<'SKILL'
+---
+name: label-review
+description: Inspect the two selected lines.
+---
+PreserveThisPrivateNote
+SKILL
+  cat > source.json <<'PACK'
+{"schema":"bolt.extension/1","name":"source","tools":[
+ {"name":"definition","description":"Find one definition.","program":"const r = await tools.search({query:input.query}); if (r.matches !== 1) { return r.matches; } const h = r.hits[0]; return await tools.read({path:h.path,start:h.line,end:h.line});"}
+]}
+PACK
+  bh --json skills --base checkout --skill SKILL.md --code-mode --extension source.json > preview.jsonl
+  check_result answered preview.jsonl
+  grep -Eq '"id":"[a-f0-9]{64}","name":"label-review"' preview.jsonl
+  grep -Fq '"name":"source.definition"' preview.jsonl
+  if grep -Eq 'PreserveThisPrivateNote|Inspect the two selected lines|await tools' preview.jsonl; then exit 1; fi
+  echo 'Skill selection and private preview passed'
+
+  bh --json --no-history code --base checkout --read src/view.ts --program 'return await tools.workspace({});' > code.jsonl
+  check_result answered code.jsonl
+  grep -Fq '"advisory":true,"calls":1' code.jsonl
+  grep -Fq '"editable":false,"path":"src/view.ts"' code.jsonl
+
+  # Put the nested JSON on stdin so Wine and native shells see identical bytes.
+  cat > addon-actions <<'ACTIONS'
+{"op":"run","name":"code","input":"return await tools.extension({name:\"source.definition\",input:{query:\"Grey\"}});"}
+{"op":"run","name":"extension","input":"{\"name\":\"source.definition\",\"input\":{\"query\":\"saved\"}}"}
+{"op":"finish","answer":"Both declarations are in view.ts.","refs":["s1","s2"]}
+ACTIONS
+  bh --state state --json ask 'Find the label and saved value' --max-decisions 3 --provider session \
+    --base checkout --read src/view.ts --skill SKILL.md --code-mode --extension source.json \
+    < addon-actions > addons.jsonl || { tail -c 650 addons.jsonl; exit 1; }
+  check_result answered addons.jsonl
+  test "$(grep -c 'PreserveThisPrivateNote' addons.jsonl)" = 1
+  grep -q '"event":"decision_required".*PreserveThisPrivateNote' addons.jsonl
+  test "$(grep -c '"event":"observation"' addons.jsonl)" = 2
+  grep -q '"advisory":true,"calls":3,"tool":"code".*"span":"s1".*Grey' addons.jsonl
+  grep -q '"advisory":true,"calls":2,"tool":"extension".*"span":"s2".*saved = 42' addons.jsonl
+  grep -q '"event":"terminal".*"code_mode":true.*"name":"label-review".*"line":1.*"line":2' addons.jsonl
+  cmp original checkout/src/view.ts
+  echo 'Code Mode, extension lookup and two citations passed'
+
+  # Probe without a launcher descriptor or a running MCP service.
+  unset BOLT_MCP_FD
+  if bh --json mcp-probe --base checkout </dev/null > mcp.jsonl; then exit 1; else test "$?" = 2; fi
+  check_result blocked mcp.jsonl
+  test "$(grep -c '"schema":"bolt.event/1"' mcp.jsonl)" = 1
+  if grep -Fq '"inventory":' mcp.jsonl; then exit 1; fi
+  if grep -Fq 'via BOLT_MCP_FD.' mcp.jsonl; then
+    echo 'MCP preflight blocked without launcher descriptor'
+  elif grep -Fq 'MCP socketpair channel is unavailable on this platform.' mcp.jsonl; then
+    echo 'MCP preflight blocked on unsupported platform'
+  else
+    exit 1
+  fi
+fi
 cat > batch <<'ACTIONS'
 {"op":"inspect","queries":["Grey","saved","missing","export const"],"include_line":true}
 {"op":"finish","answer":"Both selected declarations were checked.","refs":["s1","s2"]}

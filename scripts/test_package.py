@@ -98,6 +98,8 @@ class ReleaseRecords(unittest.TestCase):
         label = "linux-x86_64"
         binary = "a" * 64
         script = (ROOT/"scripts/smoke.sh").read_bytes()
+        linux_mcp = "MCP preflight blocked without launcher descriptor"
+        windows_mcp = "MCP preflight blocked on unsupported platform"
         rows = [
             f"Profile  {label}  native", f"Executable SHA-256  {binary}",
             "Smoke SHA-256  " + sha(script), "bh " + version,
@@ -106,6 +108,9 @@ class ReleaseRecords(unittest.TestCase):
             "Grouped 128 KiB read and two citations passed",
             "Four independent literal searches passed",
             "Focused first decision and two checks passed",
+            "Skill selection and private preview passed",
+            "Code Mode, extension lookup and two citations passed",
+            linux_mcp,
             "Grouped search and exact private repair passed",
             "Independent recheck of retained revision passed",
             "Guarded export and inverse readback passed",
@@ -137,15 +142,22 @@ class ReleaseRecords(unittest.TestCase):
             check([*rows, rows[1]])
         with self.assertRaises(ValueError):
             check([*rows, "Carrier  " + IMAGES["windows-arm64"]])
+        with self.assertRaises(ValueError):
+            check([*rows, windows_mcp])
 
         for other, image in IMAGES.items():
             header = [f"Profile  {other}  compatibility only", *rows[1:3]]
-            check([*header, "Carrier  " + image, *rows[3:]], profile=other)
+            correct, alternate = (windows_mcp, linux_mcp) if other.startswith("windows-") else (linux_mcp, windows_mcp)
+            body = [correct if line == linux_mcp else line for line in rows[3:]]
+            check([*header, "Carrier  " + image, *body], profile=other)
+            with self.subTest(label=other, wrong_mcp=alternate), self.assertRaises(ValueError):
+                wrong_body = [alternate if line == correct else line for line in body]
+                check([*header, "Carrier  " + image, *wrong_body], profile=other)
             with self.subTest(label=other), self.assertRaises(ValueError):
-                check([*header, *rows[3:]], profile=other)
+                check([*header, *body], profile=other)
             for wrong in set(IMAGES.values()) - {image}:
                 with self.subTest(label=other, wrong=wrong), self.assertRaises(ValueError):
-                    check([*header, "Carrier  " + wrong, *rows[3:]], profile=other)
+                    check([*header, "Carrier  " + wrong, *body], profile=other)
 
 
 if __name__ == "__main__":

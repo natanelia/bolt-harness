@@ -368,7 +368,12 @@ def check_smoke(source, version, checkpoint, label, binary_sha):
         fields = ("Profile  ", "Executable SHA-256  ", "Smoke SHA-256  ", "Carrier  ")
         require(lines[:len(expected)] == expected and not any(line.startswith(fields) for line in lines[len(expected):]),
                 "Smoke profile, executable, driver or carrier mismatch for " + label)
-        mandatory.extend(["Grouped search and exact private repair passed",
+        reason = "on unsupported platform" if label.startswith("windows-") else "without launcher descriptor"
+        require([line for line in lines if line.startswith("MCP preflight ")] == ["MCP preflight blocked " + reason],
+                "Wrong or missing MCP preflight outcome for " + label)
+        mandatory.extend(["Skill selection and private preview passed",
+                          "Code Mode, extension lookup and two citations passed",
+                          "Grouped search and exact private repair passed",
                           "Independent recheck of retained revision passed",
                           "Guarded export and inverse readback passed",
                           "Preselected searches and identical private patch passed",
