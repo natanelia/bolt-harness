@@ -4,14 +4,38 @@
   // Each view declares available metrics. Keep unlike measurements separate.
   // A null series denotes an unavailable result, never a zero-length bar.
   const measures = {
+    evidence_ns: {
+      label: "Evidence", title: "Time to source evidence", divisor: 1e6, unit: "ms",
+      note: "The clock stops when the scripted provider receives the decoded second request. We check that it contains the complete file, byte for byte."
+    },
+    answer_ns: {
+      label: "Answer", title: "Time to answer", divisor: 1e6, unit: "ms",
+      note: "Timing ends when the output reader receives the complete answer line. Buffered output can arrive just after the process exits."
+    },
     wall_ns: {
       label: "Wall time", title: "Launch to exit", divisor: 1e6, unit: "ms",
       note: "Timing includes process startup, argument handling, output and exit. Sandbox setup and terminal rendering are outside the interval."
     },
     maxrss_kib: {
       label: "Peak RSS", title: "Peak resident memory", divisor: 1024, unit: "MiB",
-      note: "Linux reports the child’s peak resident memory at exit. This estimate can include shared pages and does not measure total memory across the process tree."
+      note: "Linux reports a process peak at exit. The largest child can set this figure. It cannot measure simultaneous usage across the process tree."
+    },
+    screen_ns: {
+      label: "Screen", title: "First interactive screen", divisor: 1e6, unit: "ms",
+      note: "Timing ends when the terminal receives enough output to identify an editor or a sign-in choice. It excludes display rendering and sign-in."
+    },
+    first_byte_ns: {
+      label: "First byte", title: "First terminal byte", divisor: 1e6, unit: "ms",
+      note: "The first terminal byte can be a control sequence that appears well before the terminal has any readable text."
+    },
+    wait4_maxrss_kib: {
+      label: "Peak RSS", title: "Peak resident memory", divisor: 1024, unit: "MiB",
+      note: "Linux reports peak resident memory through the forced stop after the observed screen. It cannot measure simultaneous usage across the process tree."
     }
+  };
+  const scopes = {
+    "read-task": "Find the value of LABEL in a 2,204-byte Python file. A local script stands in for the model.",
+    terminal: "We count editors and sign-in choices as interactive screens. Offline warnings get a separate diagnostic time."
   };
   const views = timings.commands;
   const number = new Intl.NumberFormat("en-US", {minimumFractionDigits: 3, maximumFractionDigits: 3});
@@ -104,7 +128,10 @@
 
   function render() {
     const {title, divisor, unit, note} = measures[metric];
-    const series = view.tools.map(tool => tool.series[metric]?.map(v => v / divisor));
+    const series = view.tools.map(tool => {
+      const values = tool.series?.[metric];
+      return values?.length ? values.map(v => v / divisor) : null;
+    });
     const points = series.filter(Boolean).flat();
     const position = points.length ? axis(points) : null;
     if (!position) byId("axis-ticks").replaceChildren();
@@ -113,11 +140,18 @@
       const row = element("li", "", "compare-row");
       row.dataset.tool = tool.id;
       const name = element("span", tool.name, "tool");
-      name.append(element("small", tool.version));
+      if (view.id === "terminal") {
+        name.append(element("small", tool.outcome || "Unknown screen", "screen-kind"));
+      } else {
+        name.append(element("small", tool.version));
+      }
       row.append(name);
       const values = series[i];
       if (!values) {
-        row.append(element("span", tool.reason || "Unavailable", "unavailable"));
+        const reason = element("span", tool.reason || "Unavailable", "unavailable");
+        const dash = element("span", "—", "missing");
+        dash.setAttribute("aria-hidden", "true");
+        row.append(reason, dash, dash.cloneNode(true));
         return row;
       }
       const sorted = [...values].sort((a,b) => a - b);
@@ -126,19 +160,31 @@
       row.append(plot(values, p50, p95, position), value("Median", p50, unit), value("p95", p95, unit));
       return row;
     }));
-    byId("metric-note").textContent = "Each tick shows one of " + view.rounds + " runs. A dot marks the median and a ring marks the 95th percentile. " + note;
+    const explanation = view.id === "read-task" && metric === "wall_ns"
+      ? "Timing includes startup, the file read, both scripted replies and shutdown. Setup of the sandbox, fixture and local provider happens first."
+      : note;
+    const legend = view.rounds === 1 ? "Only one run is available. " :
+      "Each tick shows one of " + view.rounds + " runs. A dot marks the median and a ring marks the 95th percentile. ";
+    byId("metric-note").textContent = legend + explanation;
   }
 
   function changeView(id) {
-    view = views.find(item => item.id === id);
-    if (!view.metrics.includes(metric)) metric = view.metrics[0];
+    const next = views.find(item => item.id === id);
+    if (view.metrics[0] !== next.metrics[0] || !next.metrics.includes(metric)) metric = next.metrics[0];
+    view = next;
+    byId("compare").dataset.workload = id;
+    byId("scenario").textContent = scopes[id] || "";
+    byId("scenario").hidden = !scopes[id];
+    byId("profile").textContent = id === "read-task" ? "Scripted provider" : "Signed out";
     controls(byId("metrics"), view.metrics.map(key => ({id: key, label: measures[key].label})), metric, key => {
       metric = key;
       render();
     });
     byId("versions").replaceChildren(...view.tools.map(tool => {
       const row = element("li", "");
-      const output = tool.detail || integer.format(tool.bytes) + " bytes · " + tool.stream;
+      const output = tool.detail || (tool.bytes != null
+        ? integer.format(tool.bytes) + " bytes · " + tool.stream
+        : tool.reason || "Unavailable");
       row.append(element("span", tool.name), element("span", tool.version), element("span", output));
       return row;
     }));
@@ -148,6 +194,10 @@
   }
 
   controls(byId("commands"), views, view.id, changeView);
+  byId("compare").toggleAttribute("data-expanded", views.length > 2);
+  for (const description of document.querySelectorAll("[data-method]")) {
+    description.hidden = !views.some(item => item.id === description.dataset.method);
+  }
   changeView(view.id);
   byId("compare").hidden = false;
 })();
