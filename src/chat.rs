@@ -984,6 +984,7 @@ pub fn run(
             ),
         };
         let mut ui = Ui::chat(plain, writer.take());
+        ui.watch_cancel(&cancel);
         let outcome = control
             .during(|| session.perform(action, &cancel, &mut ui))
             .map_err(|_| {

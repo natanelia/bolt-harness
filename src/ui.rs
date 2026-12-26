@@ -8,7 +8,11 @@ use crate::{
 use serde_json::{Value, json};
 use std::{
     io::IsTerminal,
-    sync::mpsc::{Receiver, SyncSender},
+    sync::{
+        Arc,
+        atomic::AtomicBool,
+        mpsc::{Receiver, SyncSender},
+    },
 };
 
 // MCP quotes a JSON string again. Reserve 16 KiB of its 150 KiB limit
@@ -183,6 +187,11 @@ impl Ui {
             seq: 0,
             task: None,
             closed: false,
+        }
+    }
+    pub(crate) fn watch_cancel(&mut self, cancel: &Arc<AtomicBool>) {
+        if let Destination::Output(sink) = &mut self.destination {
+            sink.watch_cancel(cancel);
         }
     }
     pub fn session(&mut self) -> Result<Session> {
@@ -682,12 +691,22 @@ impl Ui {
         }
         Ok(())
     }
-    pub fn result(
+    /// A missed delivery must fail even for a successful task. Preserve
+    /// higher-priority errors without changing a sealed receipt.
+    pub(crate) fn deliver(
         &mut self,
-        r: &Receipt,
-        feedback: Option<Value>,
-        explain: bool,
+        status: Status,
+        send: impl FnOnce(&mut Self) -> Result<()>,
     ) -> Result<Status> {
+        if let Err(mut problem) = send(self) {
+            if status.priority() < problem.status.priority() {
+                problem.status = status;
+            }
+            return Err(problem);
+        }
+        Ok(status)
+    }
+    pub fn result(&mut self, r: &Receipt, feedback: Option<Value>, explain: bool) -> Result<()> {
         let status = r.status;
         let msg = if self.json {
             String::new()
@@ -761,8 +780,7 @@ impl Ui {
                 data["receipt"]["review"] = v;
             }
         }
-        self.event("terminal", data, &msg)?;
-        Ok(status)
+        self.event("terminal", data, &msg)
     }
     pub(crate) fn result_text(&self, r: &Receipt, feedback: Option<&Value>) -> String {
         let status = r.status;
@@ -975,12 +993,13 @@ impl Ui {
     }
 
     pub fn report(&mut self, status: Status, text: &str, value: Value) -> Result<Status> {
-        self.event(
-            "terminal",
-            json!({"status":status,"exit":status.code(),"result":value}),
-            &printable(text),
-        )?;
-        Ok(status)
+        self.deliver(status, |ui| {
+            ui.event(
+                "terminal",
+                json!({"status":status,"exit":status.code(),"result":value}),
+                &printable(text),
+            )
+        })
     }
     pub fn fail(&mut self, p: &Problem) -> Status {
         let text = format!(
@@ -988,18 +1007,56 @@ impl Ui {
             self.style(p.status.title(), "1;33"),
             printable(&p.reason)
         );
-        let _ = self.event(
+        let delivery = self.event(
             "terminal",
             json!({"status":p.status,"exit":p.status.code(),"reason":p.reason}),
             &text,
         );
+        // A signal can arrive during the very last flush, after commit.
+        if delivery.is_err()
+            && p.status.priority() > Status::Cancelled.priority()
+            && let Destination::Output(sink) = &self.destination
+            && sink.cancelled()
+        {
+            return Status::Cancelled;
+        }
         p.status
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Ui;
+    use super::{Problem, Status, Ui};
+
+    #[test]
+    fn disconnected_output_preserves_higher_priority_failures() {
+        use std::sync::mpsc::sync_channel;
+        let (events, reader) = sync_channel(1);
+        drop(reader);
+        let mut ui = Ui::connected(events, sync_channel(1).1, sync_channel(1).0);
+        for status in [
+            Status::Unresolved,
+            Status::Cancelled,
+            Status::Failed,
+            Status::Blocked,
+            Status::Exhausted,
+            Status::Provider,
+            Status::Partial,
+            Status::Stale,
+            Status::Verified,
+            Status::Answered,
+        ] {
+            let failed = ui.report(status, "", serde_json::Value::Null);
+            let error = failed.unwrap_err();
+            let expected = if status.code() == 0 { 5 } else { status.code() };
+            assert_eq!(error.status.code(), expected);
+            assert!(error.reason.contains("disconnected"));
+        }
+        let lost = ui
+            .deliver(Status::Cancelled, |_| Err(Problem::recovery("lost")))
+            .unwrap_err();
+        assert_eq!(lost.status, Status::Unresolved);
+    }
 
     #[test]
     fn reuse_requires_a_complete_local_turn_and_forgets_its_task() {

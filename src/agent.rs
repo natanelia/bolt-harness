@@ -776,16 +776,13 @@ pub fn run(
         (None, None) if r.limits.no_history && r.local_read() => (),
         _ => return Err(Problem::recovery("Missing required task journal.")),
     }
-    if let Err(mut problem) = r.authority() {
-        if r.status.priority() < problem.status.priority() {
-            problem.status = r.status;
+    agent.ui.deliver(r.status, |ui| {
+        r.authority()?;
+        if !r.patch.is_empty() && ui.inline_patch(r.patch.len()) {
+            ui.diff(&r.patch)?;
         }
-        return Err(problem);
-    }
-    if !r.patch.is_empty() && agent.ui.inline_patch(r.patch.len()) {
-        agent.ui.diff(&r.patch)?;
-    }
-    agent.ui.result(r, None, false)
+        ui.result(r, None, false)
+    })
 }
 
 impl Agent<'_> {

@@ -1,0 +1,121 @@
+{
+  "config": "0ff96d6a865a83e8a9e6c3171c40a6a75a4ac67ac90774c79d65dac57c79f26f",
+  "depth": 5,
+  "distinct": 220,
+  "engine": "tlc",
+  "generated": 320,
+  "model": "a92b8eb8afb4724cace4e193c582a30639b603411f33536e9631edc10fca877d",
+  "mutations": {
+    "alpha8_overwrite": {
+      "steps": 4,
+      "violated": "Priority"
+    },
+    "compare_exit_codes": {
+      "steps": 4,
+      "violated": "Priority"
+    },
+    "consult_subscriber": {
+      "steps": 4,
+      "violated": "Priority"
+    },
+    "duplicate_terminal": {
+      "steps": 3,
+      "violated": "Single"
+    },
+    "erase_on_loss": {
+      "steps": 3,
+      "violated": "Durable"
+    },
+    "flush_means_parsed": {
+      "steps": 4,
+      "violated": "Client"
+    },
+    "guess_after_loss": {
+      "steps": 4,
+      "violated": "Client"
+    },
+    "ignore_delivery": {
+      "steps": 4,
+      "violated": "Priority"
+    },
+    "late_as_ack": {
+      "steps": 3,
+      "violated": "Barrier"
+    },
+    "lost_cancellation": {
+      "steps": 4,
+      "violated": "Priority"
+    },
+    "lost_effect": {
+      "steps": 4,
+      "violated": "Priority"
+    },
+    "lost_failure": {
+      "steps": 4,
+      "violated": "Priority"
+    },
+    "lost_receipt": {
+      "steps": 2,
+      "violated": "Durable"
+    },
+    "prefix_is_complete": {
+      "steps": 3,
+      "violated": "Single"
+    }
+  },
+  "version": "1.8.0",
+  "witnesses": {
+    "CheckedPatch": {
+      "steps": 5,
+      "violated": "UnreachableCheckedPatch"
+    },
+    "ClosedFinal": {
+      "steps": 5,
+      "violated": "UnreachableClosedFinal"
+    },
+    "ClosedPages": {
+      "steps": 5,
+      "violated": "UnreachableClosedPages"
+    },
+    "Delivered": {
+      "steps": 5,
+      "violated": "UnreachableDelivered"
+    },
+    "DetachedClient": {
+      "steps": 5,
+      "violated": "UnreachableDetachedClient"
+    },
+    "ExitFirst": {
+      "steps": 4,
+      "violated": "UnreachableExitFirst"
+    },
+    "InterruptInput": {
+      "steps": 5,
+      "violated": "UnreachableInterruptInput"
+    },
+    "InterruptPages": {
+      "steps": 5,
+      "violated": "UnreachableInterruptPages"
+    },
+    "LateTerminal": {
+      "steps": 5,
+      "violated": "UnreachableLateTerminal"
+    },
+    "ObservedFirst": {
+      "steps": 4,
+      "violated": "UnreachableObservedFirst"
+    },
+    "PausedPages": {
+      "steps": 5,
+      "violated": "UnreachablePausedPages"
+    },
+    "RequiredFailure": {
+      "steps": 5,
+      "violated": "UnreachableRequiredFailure"
+    },
+    "UnresolvedEffect": {
+      "steps": 5,
+      "violated": "UnreachableUnresolvedEffect"
+    }
+  }
+}

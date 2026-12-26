@@ -1,0 +1,20 @@
+{
+  "binary_sha256": "51d4e8a97dc2e7c9d4865933ac754c75f84ceef84640a2d4ff7c997fe0d175db",
+  "bytes": 7525664,
+  "cargo_flags": [
+    "--offline",
+    "--locked",
+    "--release",
+    "--target",
+    "x86_64-unknown-linux-musl",
+    "--features",
+    "checkpoint"
+  ],
+  "fmt_elapsed_ns": 1775300244,
+  "label": "cancel",
+  "old_sha256": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+  "patch_sha256": "1a0bb40408a19da114dddb42272f5bf9dd072b0c72221c1008a33a89551b6d06",
+  "release": "0fe0e4bb0a255ea404045e65f1c5cfbbcdad477c",
+  "release_elapsed_ns": 432060801505,
+  "test_elapsed_ns": 151083770893
+}

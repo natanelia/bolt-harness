@@ -841,8 +841,10 @@ fn review(
         }
     };
     let feedback = store.feedback(&r)?;
-    ui.review(&r, impact)?;
-    ui.result(&r, feedback, explain)
+    ui.deliver(r.status, |ui| {
+        ui.review(&r, impact)?;
+        ui.result(&r, feedback, explain)
+    })
 }
 
 // Only recognize the empty invocation and the two literal chat names.
@@ -1009,6 +1011,7 @@ fn run_cli(cli: Cli) -> ExitCode {
         return mcp::serve(scope, cli.state, limits, flag);
     }
     let mut ui = Ui::new(cli.json, cli.plain);
+    ui.watch_cancel(&flag);
     let clock = Clock::new(limits, flag);
     match dispatch(command, cli.state.as_deref(), &mut ui, &clock) {
         Ok(s) => ExitCode::from(s.code()),

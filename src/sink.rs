@@ -24,6 +24,7 @@ pub struct Sink {
     tx: SyncSender<Message>,
     flushed: mpsc::Receiver<()>,
     broken: Arc<AtomicBool>,
+    cancel: Option<Arc<AtomicBool>>,
     worker: Option<thread::JoinHandle<()>>,
 }
 
@@ -86,6 +87,7 @@ impl Sink {
             flushed,
             pending,
             broken,
+            cancel: None,
             worker: worker.ok(),
         }
     }
@@ -143,6 +145,14 @@ impl Sink {
     pub fn idle(&self) -> bool {
         !self.broken.load(Ordering::Acquire) && self.pending.load(Ordering::Acquire) == 0
     }
+    pub fn watch_cancel(&mut self, cancel: &Arc<AtomicBool>) {
+        self.cancel = Some(cancel.clone());
+    }
+    pub fn cancelled(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::SeqCst))
+    }
     pub fn sync(&self) -> bool {
         self.acknowledge(None)
     }
@@ -154,17 +164,21 @@ impl Sink {
         // so a late acknowledgement can never satisfy a second barrier.
         let ok = self.tx.try_send(Message::Barrier).is_ok()
             && match clock {
-                None => self
+                None if self.cancel.is_none() => self
                     .flushed
                     .recv_timeout(Duration::from_millis(1250))
                     .is_ok(),
-                Some(clock) => {
+                clock => {
+                    // Allow a cancellation receipt to reach a responsive
+                    // client. Only consult the flag when the writer stalls.
                     let deadline = crate::runtime::Deadline::after(Duration::from_millis(1250));
                     loop {
                         match self.flushed.recv_timeout(Duration::from_millis(15)) {
                             Ok(()) => break true,
                             Err(mpsc::RecvTimeoutError::Timeout)
-                                if !deadline.expired() && clock.guard().is_ok() =>
+                                if !deadline.expired()
+                                    && !self.cancelled()
+                                    && clock.is_none_or(|c| c.guard().is_ok()) =>
                             {
                                 continue;
                             }
@@ -221,11 +235,11 @@ mod tests {
                 let _ = self.done.send(());
             }
         }
-        for stalled in [false, true] {
+        for (stalled, watch) in [(false, false), (true, false), (true, true)] {
             let (start, started) = mpsc::channel();
             let (release, wait) = mpsc::channel();
             let (end, done) = mpsc::channel();
-            let sink = Sink::new(Writer {
+            let mut sink = Sink::new(Writer {
                 started: start,
                 release: wait,
                 done: end,
@@ -235,9 +249,15 @@ mod tests {
             assert!(!sink.idle());
             if stalled {
                 let stopped = Arc::new(AtomicBool::new(true));
-                let clock =
-                    crate::runtime::Clock::new(crate::runtime::Limits::new(60, 128), stopped);
-                assert!(!sink.acknowledge(Some(&clock)));
+                if watch {
+                    sink.watch_cancel(&stopped);
+                    assert!(sink.cancelled());
+                    assert!(!sink.sync());
+                } else {
+                    let clock =
+                        crate::runtime::Clock::new(crate::runtime::Limits::new(60, 128), stopped);
+                    assert!(!sink.acknowledge(Some(&clock)));
+                }
                 assert!(sink.broken.load(Ordering::Acquire));
                 assert!(!sink.idle());
                 assert!(!sink.sync());
