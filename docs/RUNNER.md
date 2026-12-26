@@ -78,6 +78,8 @@ An unresolved task exits 6. Bolt records the effect ID and stops. Review with th
 bh reconcile TASK_ID
 ```
 
+For a create request the runner must return a successful exit and one complete 64-character container ID. A nonzero response can carry a bounded hint about storage space or a timeout. Other messages distinguish local deadlines, cancellation, truncation, an invalid ID and a missing process status. Bolt keeps raw stderr and application paths out of these hints. No hint proves that the operation failed before reaching the engine. A missing acknowledgement still prevents execution, retry and verification.
+
 If the matching container exists, has never started and has the expected owner, image, task label, name, state, read-only filesystem, isolation settings and zero mounts, Bolt reports its full ID. An inspection alone leaves the operation unresolved. To clean up that exact unused container, deliberately supply the full ID it showed.
 
 ```sh

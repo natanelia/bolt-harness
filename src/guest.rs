@@ -388,12 +388,7 @@ fn client(_: &[&str], _: &[u8], _: &Clock, _: u64, _: bool) -> Result<Response> 
 }
 
 fn command(args: &[&str], clock: &Clock, cleanup: bool) -> Result<String> {
-    let seconds = if args.starts_with(&["container", "create"]) {
-        CREATE_S
-    } else {
-        SETUP_S
-    };
-    let r = client(args, &[], clock, seconds, cleanup)?;
+    let r = client(args, &[], clock, SETUP_S, cleanup)?;
     if !r.complete() {
         return Err(Problem::blocked(
             "Local runner request failed. Check the rootless Docker socket and the pinned guest image.",
@@ -734,6 +729,56 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
 mod launcher;
 pub use launcher::Launcher;
 
+// Only a successful command with one complete full ID can authorize a start.
+// Reporter hints never settle the durable intent. Even a local error may have
+// followed a successful creation whose reply did not reach this process.
+fn creation_reply(reply: Result<Response>) -> Result<String> {
+    use crate::problem::Status;
+    let hint = match reply {
+        Ok(r) if r.out.truncated() || r.err.truncated() => "The creation reply was truncated",
+        Ok(r) if r.code == Some(0) => {
+            let out = r.out.data.as_slice();
+            let line = out
+                .strip_suffix(b"\r\n")
+                .or_else(|| out.strip_suffix(b"\n"))
+                .unwrap_or(out);
+            if let Ok(id) = std::str::from_utf8(line)
+                && valid_hex(id, 64)
+            {
+                return Ok(id.to_owned());
+            }
+            "The runner returned an invalid container ID"
+        }
+        Ok(r) if r.code.is_none() => "The runner ended without an exit code",
+        Ok(r) => {
+            // This is the bounded stderr from the trusted create command.
+            // Never copy paths, command output or parser excerpts to a receipt.
+            let reported = |pattern: &[u8]| {
+                r.err.data.split(|&b| b == b'\n').any(|line| {
+                    let line = line.trim_ascii_end();
+                    line.len() >= pattern.len()
+                        && line[line.len() - pattern.len()..].eq_ignore_ascii_case(pattern)
+                })
+            };
+            if reported(b"no space left on device") || reported(b"disk quota exceeded") {
+                "The runner reported a storage limit"
+            } else if reported(b"context deadline exceeded") || reported(b"i/o timeout") {
+                "The runner reported a timeout"
+            } else {
+                "The runner returned a failure"
+            }
+        }
+        Err(e) => match e.status {
+            Status::Exhausted => "A deadline expired",
+            Status::Cancelled => "The task was cancelled",
+            _ => "The local runner request did not complete",
+        },
+    };
+    Err(Problem::recovery(format!(
+        "Guest creation was not acknowledged. {hint}. Reconcile this task before proceeding."
+    )))
+}
+
 fn create(
     effect: &str,
     task: &Request,
@@ -744,7 +789,7 @@ fn create(
     let name = format!("bh-{effect}");
     let label = format!("org.bolt.effect={effect}");
     let create = clock.elapsed();
-    let created = command(
+    let created = client(
         &[
             "container",
             "create",
@@ -782,21 +827,13 @@ fn create(
                 "js"
             },
         ],
+        &[],
         clock,
+        CREATE_S,
         false,
     );
     m.guest.as_mut().unwrap().create_us = Some(clock.elapsed().saturating_sub(create));
-    let id = match created {
-        Ok(id) if valid_hex(&id, 64) => id,
-        // A failed client may have lost the daemon's reply while the create
-        // was still in flight. An instantaneous empty list is inconclusive.
-        _ => {
-            return Err(Problem::recovery(
-                "Guest creation was not acknowledged. The task must be reconciled.",
-            ));
-        }
-    };
-    Ok(id)
+    creation_reply(created)
 }
 
 pub fn run(
@@ -860,6 +897,65 @@ mod tests {
             sent: 512,
         }
     }
+    #[test]
+    fn creation_hints_never_disclose_stderr_or_settle_a_missing_reply() {
+        use crate::problem::Status;
+        let id = "3".repeat(64);
+        let reject = |reply, expected: &str| {
+            let issue = creation_reply(reply).unwrap_err();
+            assert_eq!(issue.status, Status::Unresolved);
+            assert!(issue.reason.contains(expected), "{}", issue.reason);
+            assert!(!issue.reason.contains("sensitive"));
+            assert!(!issue.reason.contains(&id));
+        };
+        for suffix in ["", "\n", "\r\n"] {
+            assert_eq!(
+                creation_reply(Ok(guest_reply(&format!("{id}{suffix}")))).unwrap(),
+                id
+            );
+        }
+        for extra in [" ", "\r", "\n\n", "\nsensitive", "\u{0}", "2"] {
+            reject(
+                Ok(guest_reply(&format!("{id}{extra}"))),
+                "invalid container ID",
+            );
+        }
+        for (text, hint) in [
+            ("sensitive: NO SPACE LEFT ON DEVICE\r\n", "storage limit"),
+            ("sensitive: disk quota exceeded\nother", "storage limit"),
+            (
+                "sensitive: no space left on device/file",
+                "returned a failure",
+            ),
+            ("sensitive: context deadline exceeded", "timeout"),
+            ("sensitive: i/o timeout", "timeout"),
+            ("other sensitive text", "returned a failure"),
+        ] {
+            let mut r = guest_reply(&id);
+            r.code = Some(1);
+            r.err = Captured::default();
+            for part in text.as_bytes().chunks(2) {
+                r.err.accept(part, ERR_LIMIT, 1);
+            }
+            reject(Ok(r), hint);
+        }
+        let mut missing = guest_reply(&id);
+        missing.code = None;
+        reject(Ok(missing), "without an exit code");
+        for stdout in [true, false] {
+            let mut r = guest_reply(&id);
+            let target = if stdout { &mut r.out } else { &mut r.err };
+            target.bytes += 1;
+            reject(Ok(r), "truncated");
+        }
+        reject(Err(Problem::exhausted("sensitive")), "deadline");
+        reject(
+            Err(Problem::new(Status::Cancelled, "sensitive")),
+            "cancelled",
+        );
+        reject(Err(Problem::blocked("sensitive")), "did not complete");
+    }
+
     const FRAME: &str =
         "\r\nBOLT/1 METRICS 10 40 5\r\nBOLT/1 OK 11\r\n{\"rows\":[]}\r\nBOLT/1 END\r\n";
 
