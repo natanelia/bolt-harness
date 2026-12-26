@@ -92,10 +92,18 @@ impl Pack {
             .map(|f| f.program.as_str())
     }
 
+    fn qualified_name(&self, function: &Function) -> String {
+        format!("{}.{}", self.name, function.name)
+    }
+
+    pub fn tool_names(&self) -> impl Iterator<Item = String> + '_ {
+        self.tools.iter().map(|f| self.qualified_name(f))
+    }
+
     pub fn catalog(&self) -> impl Iterator<Item = Value> + '_ {
         self.tools.iter().map(|f| {
             json!({
-                "name":format!("{}.{}",self.name,f.name),
+                "name":self.qualified_name(f),
                 "description":f.description
             })
         })

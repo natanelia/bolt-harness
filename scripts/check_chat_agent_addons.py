@@ -49,8 +49,16 @@ def conversation(command, project, env, hidden):
                               stdin=slave, stdout=slave, stderr=slave) as proc:
             try:
                 greeting = read()
+                submit("/tools")
+                tools = read()
+                require(b"one read-only call" in tools and b"source.definition" in tools,
+                        "Missing launcher connection or selected extension")
                 submit(demo.GOAL)
                 result = read()
+                submit("/tools")
+                tools = read()
+                require(b"connection used or closed" in tools and b"one read-only call" not in tools,
+                        "A spent launcher connection was shown as available")
                 submit("/review")
                 review = read()
                 submit("/exit")

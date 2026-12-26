@@ -102,7 +102,11 @@ def exercise(binary, home):
                     "extension", "source", pack)
     both = f"{advice}\n{tools}"
     all_three = f"{both}\n{CODE}"
+    names = f"{all_three}\nTool       source.definition"
     with chat(binary, home, RIGHTS + ["read"]) as issue:
+        issue("/help", "/tools", exact=False)
+        issue("/tools", NONE + "\n/skill PATH    /extension PATH    /code-mode on\n"
+                        "/mcp shows a launcher-selected tool.")
         issue("/addons", NONE)
         issue("/skill SKILL.md", "outside the selected source tree", exact=False)
         issue(f"/skill {sensitive}", "credential", exact=False)
@@ -111,10 +115,13 @@ def exercise(binary, home):
         issue("/skills", advice)
         issue(f"/extension {PACK}", both)
         issue("/code-mode on", all_three)
+        issue("/tools", names)
+        issue("/tools clear", "Unknown command", exact=False)
         issue("/addons", all_three)
         issue("/code-mode off", both)
         issue("/code-mode on", all_three)
         issue("/read fee.py", all_three + "\nread       fee.py", exact=False)
+        issue("/tools", names)
         issue("/skills clear", f"{tools}\n{CODE}")
         issue("/extensions clear", CODE)
         issue("/code-mode off", NONE)
@@ -139,6 +146,7 @@ def exercise(binary, home):
         changed = pack.replace(b"Pass ", b"Send ", 1)
         require(changed != pack, "Update the extension fixture mutation")
         copy.write_bytes(changed)
+        issue("/tools", STALE, exact=False)
         issue(f"/skill {skill}", STALE, exact=False)
         issue("/code-mode on", STALE, exact=False)
         copy.write_bytes(pack)
@@ -158,6 +166,7 @@ def exercise(binary, home):
         policy = home / "policy.json"
         revoked = dict(json.loads(policy.read_bytes()), version=2, allow=[])
         policy.write_text(json.dumps(revoked))
+        issue("/tools", DENIED, exact=False)
         issue("/addons", DENIED, exact=False)
         issue("/addons clear", NONE)
 

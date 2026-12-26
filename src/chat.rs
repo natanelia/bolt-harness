@@ -55,6 +55,7 @@ const GUIDE: &str =
   /skill PATH   select advisory SKILL.md         /skills clear
   /extension PATH  add a read-only tool pack     /extensions clear
   /code-mode on|off  read-only programs          /addons       show · clear to remove
+  /tools        list selected add-ons and extension tool names locally
   /mcp [clear]       show or drop the launcher-selected MCP tool
   /session      checkpoint and recent turns     /sessions     browse this project
   /tasks        recent tasks                     /review [ID]  inspect results and diff
@@ -240,6 +241,14 @@ impl Session {
         Ok(id.into())
     }
     fn parse(&mut self, op: &str, arg: &str) -> Result<Action> {
+        if arg.is_empty() && matches!(op, "tools" | "addons" | "skills" | "extensions" | "mcp") {
+            let listing =
+                self.setup
+                    .addons
+                    .listing(&self.setup.scope.base, &self.limits, op == "tools")?;
+            println!("{listing}");
+            return Ok(Action::Done);
+        }
         let matches = if op == "pick" && arg == "matches" {
             self.last_scan.take()
         } else {

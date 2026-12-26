@@ -238,14 +238,37 @@ impl Options {
         Ok(())
     }
 
+    fn mcp_spent(&self) -> bool {
+        self.handle
+            .as_ref()
+            .is_some_and(|handle| !handle.available())
+    }
+
     pub fn summary(&self) -> Option<String> {
-        self.pinned.as_ref().map(|v| {
-            v.summary_for(
-                self.handle
-                    .as_ref()
-                    .is_some_and(|handle| !handle.available()),
-            )
-        })
+        self.pinned
+            .as_ref()
+            .map(|v| v.summary_for(self.mcp_spent()))
+    }
+
+    // Revalidate once without replacing pins or consuming a launcher connection.
+    pub fn listing(&self, root: &Path, limits: &Limits, tools: bool) -> Result<String> {
+        let Some(loaded) = self.load(root, limits)? else {
+            let mut text = String::from("  No add-ons selected.");
+            if tools {
+                text.push_str(
+                    "\n  /skill PATH    /extension PATH    /code-mode on\n  /mcp shows a launcher-selected tool.",
+                );
+            }
+            return Ok(text);
+        };
+        let mut text = loaded.plan.summary_for(self.mcp_spent());
+        if tools {
+            for name in loaded.extensions.iter().flat_map(|pack| pack.tool_names()) {
+                text.push_str("\n  Tool       ");
+                text.push_str(&name);
+            }
+        }
+        Ok(text)
     }
 
     // Clearing one selection must work even if the old input was deleted or
@@ -259,7 +282,6 @@ impl Options {
                 next.mcp_server = None;
                 next.handle = None;
             }
-            ("skills" | "extensions" | "addons" | "mcp", "") => return self.pin(root, limits),
             ("skill", path) if !path.is_empty() => next.skills.push(path.into()),
             ("extension", path) if !path.is_empty() => next.extensions.push(path.into()),
             ("code-mode", "on") => next.code_mode = true,
