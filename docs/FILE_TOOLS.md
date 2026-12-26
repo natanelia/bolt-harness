@@ -336,7 +336,7 @@ The paired driver records each observed child exit and returns a nonzero status 
 python3 -EsB scripts/measure_transports.py "$BH" --cycles 100 --out new-transports.jsonl
 ```
 
-[Results, timings and limitations](../evidence/alpha6/RESULTS.md) · [Earlier file experiments](SEARCH.md) · [Release LLVM IR](LLVM.md)
+[Alpha.7 file measurements](../evidence/alpha7/files/README.md) · [Alpha.6 results and limitations](../evidence/alpha6/RESULTS.md) · [Earlier file experiments](SEARCH.md) · [Release LLVM IR](LLVM.md)
 
 ### Isolate startup and controller memory
 

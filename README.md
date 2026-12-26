@@ -304,6 +304,7 @@ Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a 
 
 ## Technical guide
 
+- [Alpha.7 results and open questions](evidence/alpha7/RESULTS.md) · [Five CLIs](evidence/alpha7/cli/README.md) · [Large files](evidence/alpha7/files/README.md) · [Terminal memory](evidence/alpha7/terminal/README.md)
 - [Progress against the PRD and remaining release gates](docs/STATUS.md)
 - [Sign in with ChatGPT and manage profiles](docs/CHATGPT.md)
 - [Optional Codex connections](docs/CODEX.md)

@@ -32,7 +32,7 @@ The external CLIs edit only the temporary copy. Their final workspace must conta
 
 Codex can emit a metadata fallback warning for the synthetic model `offline-fixture`. The driver counts this specific notice in `metadata_fallback_runs` and rejects unexpected completed error items. Claude Code can also issue a diagnostic for the synthetic model. The warning and fallback may affect timings. No performance claim for a signed-in model follows from this setup.
 
-Antigravity CLI participates in the [offline command comparison](../evidence/development/cli/README.md). No matching documented local model route was tested for this edit. Leave its edit time and memory unavailable.
+Antigravity CLI participates in the [offline command comparison](../evidence/alpha7/cli/README.md). No matching documented local model route was tested for this edit. Leave its edit time and memory unavailable.
 
 ## Clocks and isolation
 

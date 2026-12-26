@@ -2,6 +2,12 @@
 
 All example projects and case definitions in this folder are development fixtures. The attached Codex conversation supplied coding decisions through the same local tools exposed to another client. The examples are visible. They are not a blind evaluation, an external code review or evidence of a production success rate.
 
+## Terminal tools and CLI comparisons · alpha.7
+
+[Start with the release findings](alpha7/RESULTS.md). Follow the same [checkout task](alpha7/offline/README.md) through a skill, a named extension, Code Mode and one local MCP lookup. Inspect the [private patch](alpha7/offline/checkout.patch), the [wrong lane repairs](alpha7/lanes/README.md) and [both guest workloads](alpha7/guest/README.md).
+
+[Terminal memory](alpha7/terminal/README.md), [five CLI profiles](alpha7/cli/README.md) and [search and large-file excerpts](alpha7/files/README.md) use the same Linux build. Run `python3 -EsB scripts/check_alpha7.py` from a full source or CLI distribution on Linux to audit the saved records offline.
+
 ## ChatGPT sign-in, grouped search and first decisions · alpha.6
 
 The [measurements](alpha6/RESULTS.md) separate [complete local tasks](alpha6/paired.jsonl), [native client tools](alpha6/files.jsonl), [multi-pattern search](alpha6/queries.jsonl) and [repairs inside Codex](alpha6/client-focus.jsonl). [Single-error injections](alpha6/barriers.json) test whether review can accept a receipt after a reported storage failure. See the [TLA+ results](alpha6/formal.json), [build records](alpha6/platforms/builds.jsonl) and [LLVM manifests](alpha6/ir/).

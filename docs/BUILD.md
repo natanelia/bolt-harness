@@ -96,6 +96,8 @@ cargo test --locked --offline --features checkpoint
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
 
+To check the [alpha.7 records](../evidence/alpha7/RESULTS.md), use Python 3.11+ on Linux. Run `python3 -EsB scripts/check_alpha7.py` from the root of a complete source or CLI package. In the Linux x86-64 single-platform package, add `--binary ./bh` to verify the executable’s size and SHA-256 without running it. The audit compares the captured builds, platform and guest evidence, terminal receipts, formal results, CLI trials and chart data. A matching aggregate includes deliberately rejected edits and a failed TypeScript run under load. Inspect the fields for the actual outcomes.
+
 To validate the alpha.6 file benchmark and release records, run `python3 scripts/check_alpha6.py`. Run `python3 -m unittest discover -s scripts` for the corresponding negative controls and earlier regression tests. These commands work without a model or a guest.
 
 The historical [paired trial audit](../scripts/check_performance.py) and its negative controls use only the bundled evidence. Run `python3 scripts/check_performance.py` and `python3 scripts/test_performance.py`. The second command damages copies in memory to check whether the audit rejects lost trials, stale identities, skipped cases and misreported timings.

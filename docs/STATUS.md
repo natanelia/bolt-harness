@@ -4,6 +4,8 @@
 
 **Gate B remains open.** Bolt is a terminal coding agent. It can investigate selected code, work through successive edits, retain the first candidate that meets the declared checks and deliver an inert patch for review. The same checker handles diffs from other tools. A successful check establishes the recorded contract on that revision. Broader correctness, live provider performance and developer acceptance require separate evidence.
 
+The [alpha.7 measurements](../evidence/alpha7/RESULTS.md) use a fixed Linux release executable. The [five-CLI comparison](../evidence/alpha7/cli/README.md) covers local commands and first screens. Four CLIs also completed scripted reads and edits. Antigravity had no matching tested offline provider. [Repeated prompt trials](../evidence/alpha7/terminal/README.md) show a reduction in Linux file-backed memory. Model quality, cold-disk performance and native Mac and Windows behavior remain open.
+
 ## What you can try
 
 | Goal | Entry point | Current boundary |

@@ -21,7 +21,7 @@ The synthetic model is named `offline-fixture`. Codex can report that default mo
 
 These are whole CLI configurations. The command interfaces, native transports, prompt lengths, available tools, session storage and output formats differ. Codex starts a local command. Bolt, Pi and Claude Code have native read operations. The result includes those differences. The fictional model name and local placeholder values never leave the sandbox. Claude Code may warn that the model name is unknown. No account login, API quota, external provider connection or billing occurs.
 
-Antigravity is included in the [five-command comparison](../evidence/development/cli/README.md). Its signed-out CLI did not expose a documented compatible local provider route for this workload. No time or failing score is imputed. See the separate [MCP compatibility exercise](../evidence/development/cli/MCP.md).
+Antigravity is included in the [five-CLI comparison](../evidence/alpha7/cli/README.md). Its signed-out CLI did not expose a documented compatible local provider route for this workload. No time or failing score is imputed. See the separate [MCP compatibility exercise](../evidence/development/cli/MCP.md).
 
 ## Clocks and memory
 
