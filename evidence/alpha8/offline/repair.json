@@ -1,0 +1,623 @@
+{
+  "binary": "ebd4969983dbe97f950e5fa88b96e35671a4c417b6f7290eb1f7d41b236260f8",
+  "check": {
+    "after": {
+      "baseline": false,
+      "check": "Python unittest \u00b7 in-process evidence \u00b7 frozen inventory",
+      "contract": "a57a04b81002fad0a145b1d33b3cd2f32af6c44f08208cb26d8688122148b7e3",
+      "example": {
+        "actual": "pass",
+        "before": "assertion",
+        "diagnostic": null,
+        "expected": "pass",
+        "inventory": "1daec3f4915c7272cdb27f0623513f233eb16087bc472fdda1042e4b0082ae8c",
+        "line": 9,
+        "name": "tests.test_checkout.Checkout.test_voucher_cannot_pay_shipping",
+        "path": "tests/test_checkout.py"
+      },
+      "failures": [],
+      "observed_digest": "053607a5748d6c436143dd4994331168b5be6d93619de813654c3c00d8f35e82",
+      "passed": 4,
+      "revision": "8d6e0d9dfdbefaf6c2f515bbc323feb2d23ea7fad2d0a726f9df5801c97459e7",
+      "skips": 0,
+      "total": 4
+    },
+    "answer": "",
+    "base": "7cffba0840ae6eabc1b4916714ab000f9febef0cb88353d7ef1f64514457fdee",
+    "before": {
+      "baseline": true,
+      "check": "Python unittest \u00b7 in-process evidence \u00b7 frozen inventory",
+      "contract": "a57a04b81002fad0a145b1d33b3cd2f32af6c44f08208cb26d8688122148b7e3",
+      "example": {
+        "actual": "assertion",
+        "before": "assertion",
+        "diagnostic": "0 != 550",
+        "expected": "pass",
+        "inventory": "1daec3f4915c7272cdb27f0623513f233eb16087bc472fdda1042e4b0082ae8c",
+        "line": 9,
+        "name": "tests.test_checkout.Checkout.test_voucher_cannot_pay_shipping",
+        "path": "tests/test_checkout.py"
+      },
+      "failures": [],
+      "observed_digest": "a64d47ef0d5689742c7c5ff701385674ad57d23309eb66485e6300ead08f53a3",
+      "passed": 4,
+      "revision": "7cffba0840ae6eabc1b4916714ab000f9febef0cb88353d7ef1f64514457fdee",
+      "skips": 0,
+      "total": 4
+    },
+    "billing": "No provider.",
+    "candidate": "8d6e0d9dfdbefaf6c2f515bbc323feb2d23ea7fad2d0a726f9df5801c97459e7",
+    "checker": "c4c8101f5ebcf447e1e9b69cf3e5161a5d20c1bd5d29902d360e9b0755074add",
+    "contract": "a57a04b81002fad0a145b1d33b3cd2f32af6c44f08208cb26d8688122148b7e3",
+    "critical_path": {
+      "client_wait_us": 0,
+      "controller_us": 12640,
+      "decision_gaps_us": 1725,
+      "dependent_work_us": 11457415,
+      "elapsed_us": 11460662,
+      "failed_operations": 0,
+      "guest_host_intervals": {
+        "attach_us": 8642685,
+        "cleanup_us": 337143,
+        "create_us": 2266428,
+        "engine_check_us": 110078,
+        "pack_us": 65,
+        "restart_check_us": 0,
+        "restarts": 0,
+        "samples": 2
+      },
+      "guest_stages_us": 11444775,
+      "included_in_guest": {
+        "driver_us": 6654505,
+        "qemu_us": 7568319
+      },
+      "included_in_model": {
+        "first_decoded_text_us": null,
+        "header_samples": 0,
+        "observed_first_byte_us": null,
+        "response_headers_us": null,
+        "samples": 0,
+        "text_samples": 0
+      },
+      "model_request_us": 0,
+      "outside_path_us": 3247,
+      "post_eligible_us": 1041,
+      "span_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    "elapsed_us": 11460662,
+    "exit": 0,
+    "explain_change": false,
+    "first_eligible_us": 11459621,
+    "guest_profile": "linux-amd64/qemu-checkpoint/1",
+    "history": "journal",
+    "host_changes": false,
+    "intent": "check",
+    "inventory": {
+      "directories": [],
+      "membership": "708e3b6509774c411f7fd018315cff34fbe3292d1e599d61a7936990d77247a8",
+      "omitted": 0
+    },
+    "limits": {
+      "bare": true,
+      "max_changes": 1,
+      "max_guest_runs": 2,
+      "max_model_calls": 2,
+      "memory_mib": 1024,
+      "paid_api_limit_microusd": 0,
+      "policy_id": "3b7eaa6b79bb71b50cb6e71e1a2d33de94e075b1f4b4fb94456c3c5ea9a55fe2",
+      "seconds": 180
+    },
+    "longest": {
+      "cache": "none",
+      "charge_microusd": 0,
+      "controller_cpu_us": 13557,
+      "decision_gap_us": 88,
+      "finish_us": 11458614,
+      "gap_class": "unknown",
+      "memory_scope": "controller, QEMU and worker measured separately",
+      "metrics": {
+        "bytes_err": 30,
+        "bytes_in": 4096,
+        "bytes_out": 514,
+        "command_exit": 0,
+        "driver_exit": 0,
+        "effect_id": "868886afe4c8578d90c28764065eb582",
+        "first_byte_us": 4082974,
+        "guest": {
+          "attach_us": 4324526,
+          "cleanup_us": 146521,
+          "create_us": 1236054,
+          "engine_check_us": 71260,
+          "pack_us": 34
+        },
+        "guest_driver_us": 3353654,
+        "guest_uptime_at_driver_us": 4650601,
+        "qemu_cpu_us": 3896046,
+        "qemu_elapsed_us": 3760507,
+        "qemu_rss_kib": 178224,
+        "response_clock": "guest_stdout",
+        "truncated": false,
+        "worker_rss_kib": 11816
+      },
+      "operation": "candidate",
+      "outcome": "complete",
+      "parents": [
+        10
+      ],
+      "queue_us": 5678321,
+      "revision": "8d6e0d9dfdbefaf6c2f515bbc323feb2d23ea7fad2d0a726f9df5801c97459e7",
+      "seq": 11,
+      "start_us": 5678409,
+      "task": "cfb9e550142c02c55c22f4f4cc29c47f"
+    },
+    "memory": {
+      "aggregate_enforced": false,
+      "controller_pss_peak_sample_kib": 1879,
+      "controller_vmhwm_estimate_kib": 6032,
+      "emulator_address_limit_mib": 512,
+      "guest_limit_mib": 256,
+      "guest_worker_peak_rss_kib": 11832,
+      "host_available_start_mib": 4609,
+      "host_finish": {
+        "available_mib": 4569,
+        "cgroup_v2": {
+          "current_bytes": 12387901440,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 15571841024,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "host_start": {
+        "available_mib": 4609,
+        "cgroup_v2": {
+          "current_bytes": 12346798080,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 15571841024,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+      "qemu_peak_rss_kib": 178224,
+      "reserved_mib": 640,
+      "safety_margin_mib": 128,
+      "workload_cgroup_peak_kib": null
+    },
+    "obligations": {
+      "authority": "new authorization required on continuation",
+      "current": 0,
+      "details": "bh explain",
+      "observations": 0,
+      "required": "Python unittest \u00b7 in-process evidence \u00b7 frozen inventory",
+      "scope": "selected files only",
+      "stale": 0
+    },
+    "parent": null,
+    "patch_bytes": 413,
+    "patch_digest": "20147e34a3a1a10fa1f2f6dfada6073c77abd3424c45e34e3755121b407bac86",
+    "policy": "bolt.explicit-scope/1",
+    "provider": "none",
+    "reasons": [],
+    "recipe": null,
+    "references": [],
+    "review": "pending",
+    "runner": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+    "schema": "bolt.receipt/1",
+    "scope": [
+      {
+        "bytes": 314,
+        "create": false,
+        "editable": true,
+        "path": "shop/pricing.py"
+      },
+      {
+        "bytes": 134,
+        "create": false,
+        "editable": false,
+        "path": "shop/shipping.py"
+      },
+      {
+        "bytes": 636,
+        "create": false,
+        "editable": false,
+        "path": "tests/test_checkout.py"
+      }
+    ],
+    "scope_limit": "Selected test file only. In-process observations can be influenced by project code. No other project tests were run.",
+    "started_ms": 1798275518280,
+    "status": "verified",
+    "task": "cfb9e550142c02c55c22f4f4cc29c47f",
+    "unresolved_effects": [],
+    "usage": {
+      "api_key_calls": 0,
+      "billed_microusd": 0,
+      "cached_input_tokens": 0,
+      "chatgpt_requests": 0,
+      "checks": 2,
+      "codex_invocations": 0,
+      "decisions": 0,
+      "edits": 1,
+      "guest_attempts": 2,
+      "input_tokens": 0,
+      "invalid_actions": 0,
+      "output_tokens": 0,
+      "repeated_reads": 0,
+      "reported_turns": 0
+    }
+  },
+  "checkout_unchanged": true,
+  "fix": {
+    "addons": {
+      "code_mode": true,
+      "extensions": [
+        {
+          "bytes": 494,
+          "id": "16a1c3a147367bc61286cac2020c5a9e042c5909fb453039d0a71489bb0e9212",
+          "name": "source"
+        }
+      ],
+      "mcp": {
+        "arguments_id": "487baba5ad208861ca4693d598fe095e0272f9155d6a7ee93fca541fc60a14a2",
+        "id": "498e9bf13562ef41d4c5cd205f803db73048feb095f4f6f001fc2ab13bfa55cc",
+        "inventory": "bc9cdde7c03fba856c091bb52f761cc634dbad0df1b118a7ceb67aa12e9547e5",
+        "name": "handbook",
+        "principal": "demo",
+        "tool": "handbook.lookup"
+      },
+      "skills": [
+        {
+          "bytes": 329,
+          "id": "e051a32cc52328d3ce28e9586b4e27f6f8893b35b005aea8cff9f1d26407400c",
+          "name": "review-pricing"
+        }
+      ]
+    },
+    "after": {
+      "baseline": false,
+      "check": "Python unittest \u00b7 in-process evidence \u00b7 frozen inventory",
+      "contract": "a57a04b81002fad0a145b1d33b3cd2f32af6c44f08208cb26d8688122148b7e3",
+      "example": {
+        "actual": "pass",
+        "before": "assertion",
+        "diagnostic": null,
+        "expected": "pass",
+        "inventory": "1daec3f4915c7272cdb27f0623513f233eb16087bc472fdda1042e4b0082ae8c",
+        "line": 9,
+        "name": "tests.test_checkout.Checkout.test_voucher_cannot_pay_shipping",
+        "path": "tests/test_checkout.py"
+      },
+      "failures": [],
+      "observed_digest": "053607a5748d6c436143dd4994331168b5be6d93619de813654c3c00d8f35e82",
+      "passed": 4,
+      "revision": "8d6e0d9dfdbefaf6c2f515bbc323feb2d23ea7fad2d0a726f9df5801c97459e7",
+      "skips": 0,
+      "total": 4
+    },
+    "answer": "",
+    "base": "7cffba0840ae6eabc1b4916714ab000f9febef0cb88353d7ef1f64514457fdee",
+    "before": {
+      "baseline": true,
+      "check": "Python unittest \u00b7 in-process evidence \u00b7 frozen inventory",
+      "contract": "a57a04b81002fad0a145b1d33b3cd2f32af6c44f08208cb26d8688122148b7e3",
+      "example": {
+        "actual": "assertion",
+        "before": "assertion",
+        "diagnostic": "0 != 550",
+        "expected": "pass",
+        "inventory": "1daec3f4915c7272cdb27f0623513f233eb16087bc472fdda1042e4b0082ae8c",
+        "line": 9,
+        "name": "tests.test_checkout.Checkout.test_voucher_cannot_pay_shipping",
+        "path": "tests/test_checkout.py"
+      },
+      "failures": [],
+      "observed_digest": "a64d47ef0d5689742c7c5ff701385674ad57d23309eb66485e6300ead08f53a3",
+      "passed": 4,
+      "revision": "7cffba0840ae6eabc1b4916714ab000f9febef0cb88353d7ef1f64514457fdee",
+      "skips": 0,
+      "total": 4
+    },
+    "billing": "Local model peer \u00b7 no metered API call by Bolt \u00b7 compute costs unobserved",
+    "candidate": "8d6e0d9dfdbefaf6c2f515bbc323feb2d23ea7fad2d0a726f9df5801c97459e7",
+    "checker": "c4c8101f5ebcf447e1e9b69cf3e5161a5d20c1bd5d29902d360e9b0755074add",
+    "contract": "a57a04b81002fad0a145b1d33b3cd2f32af6c44f08208cb26d8688122148b7e3",
+    "critical_path": {
+      "client_wait_us": 0,
+      "controller_us": 29799,
+      "decision_gaps_us": 24712,
+      "dependent_work_us": 16550947,
+      "elapsed_us": 16581055,
+      "failed_operations": 0,
+      "guest_host_intervals": {
+        "attach_us": 9451452,
+        "cleanup_us": 366045,
+        "create_us": 6353796,
+        "engine_check_us": 106348,
+        "pack_us": 91,
+        "restart_check_us": 0,
+        "restarts": 0,
+        "samples": 2
+      },
+      "guest_stages_us": 16516376,
+      "included_in_guest": {
+        "driver_us": 7246886,
+        "qemu_us": 8176394
+      },
+      "included_in_model": {
+        "first_decoded_text_us": null,
+        "header_samples": 0,
+        "observed_first_byte_us": 4100,
+        "response_headers_us": null,
+        "samples": 2,
+        "text_samples": 0
+      },
+      "model_request_us": 4772,
+      "outside_path_us": 30108,
+      "post_eligible_us": 4159,
+      "span_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "elapsed_us": 16581055,
+    "exit": 0,
+    "explain_change": false,
+    "first_eligible_us": 16576896,
+    "guest_profile": "linux-amd64/qemu-checkpoint/1",
+    "history": "journal",
+    "host_changes": false,
+    "intent": "fix",
+    "inventory": {
+      "directories": [],
+      "membership": "708e3b6509774c411f7fd018315cff34fbe3292d1e599d61a7936990d77247a8",
+      "omitted": 0
+    },
+    "limits": {
+      "bare": true,
+      "max_changes": 1,
+      "max_guest_runs": 2,
+      "max_model_calls": 2,
+      "memory_mib": 1024,
+      "paid_api_limit_microusd": 0,
+      "policy_id": "3b7eaa6b79bb71b50cb6e71e1a2d33de94e075b1f4b4fb94456c3c5ea9a55fe2",
+      "seconds": 180
+    },
+    "local": {
+      "endpoint": "5c27a0a9d709640e21385c97b72bd746c4a4caaea5e43ea4a1e79cb02b69377d",
+      "fixture": true,
+      "memory_mib": 128,
+      "model": "a42714034eb51555a43b8e9559414fad18292c02d9d49e5705f6eb417d7b3857"
+    },
+    "longest": {
+      "cache": "none",
+      "charge_microusd": 0,
+      "controller_cpu_us": 23067,
+      "decision_gap_us": 225,
+      "finish_us": 10970720,
+      "gap_class": "unknown",
+      "memory_scope": "controller, QEMU and worker measured separately",
+      "metrics": {
+        "bytes_err": 30,
+        "bytes_in": 4096,
+        "bytes_out": 548,
+        "command_exit": 0,
+        "driver_exit": 0,
+        "effect_id": "daf26248665c649462d8e8d58a26c68e",
+        "first_byte_us": 4607233,
+        "guest": {
+          "attach_us": 4883538,
+          "cleanup_us": 120501,
+          "create_us": 5653567,
+          "engine_check_us": 66465,
+          "pack_us": 59
+        },
+        "guest_driver_us": 3599968,
+        "guest_uptime_at_driver_us": 4677409,
+        "qemu_cpu_us": 4208221,
+        "qemu_elapsed_us": 4104030,
+        "qemu_rss_kib": 177820,
+        "response_clock": "guest_stdout",
+        "truncated": false,
+        "worker_rss_kib": 11808
+      },
+      "operation": "baseline",
+      "outcome": "complete",
+      "parents": [
+        4
+      ],
+      "queue_us": 239068,
+      "revision": "7cffba0840ae6eabc1b4916714ab000f9febef0cb88353d7ef1f64514457fdee",
+      "seq": 5,
+      "start_us": 239293,
+      "task": "be08528462fc103e9b01f20f81197c9a"
+    },
+    "memory": {
+      "aggregate_enforced": false,
+      "controller_pss_peak_sample_kib": 2163,
+      "controller_vmhwm_estimate_kib": 6372,
+      "emulator_address_limit_mib": 512,
+      "guest_limit_mib": 256,
+      "guest_worker_peak_rss_kib": 11808,
+      "host_available_start_mib": 4808,
+      "host_finish": {
+        "available_mib": 4607,
+        "cgroup_v2": {
+          "current_bytes": 12349071360,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 15571841024,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "host_start": {
+        "available_mib": 4808,
+        "cgroup_v2": {
+          "current_bytes": 12138029056,
+          "high_bytes": null,
+          "high_events": 0,
+          "lifetime_peak_bytes": 15571841024,
+          "limit_bytes": 17179869184,
+          "oom_events": 0,
+          "oom_kills": 0,
+          "pressure_full_total_us": null,
+          "pressure_some_total_us": null,
+          "swap_bytes": 0
+        },
+        "macos_footprint_bytes": null,
+        "macos_peak_footprint_bytes": null,
+        "macos_pressure_level": null,
+        "windows_peak_working_set_bytes": null,
+        "windows_working_set_bytes": null
+      },
+      "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+      "qemu_peak_rss_kib": 178036,
+      "reserved_mib": 640,
+      "safety_margin_mib": 128,
+      "workload_cgroup_peak_kib": null
+    },
+    "obligations": {
+      "authority": "new authorization required on continuation",
+      "current": 0,
+      "details": "bh explain",
+      "observations": 3,
+      "required": "Python unittest \u00b7 in-process evidence \u00b7 frozen inventory",
+      "scope": "selected files only",
+      "stale": 3
+    },
+    "parent": null,
+    "patch_bytes": 413,
+    "patch_digest": "20147e34a3a1a10fa1f2f6dfada6073c77abd3424c45e34e3755121b407bac86",
+    "policy": "bolt.explicit-scope/1",
+    "provider": "local",
+    "reasons": [],
+    "recipe": null,
+    "references": [],
+    "review": "pending",
+    "runner": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+    "schema": "bolt.receipt/1",
+    "scope": [
+      {
+        "bytes": 314,
+        "create": false,
+        "editable": true,
+        "path": "shop/pricing.py"
+      },
+      {
+        "bytes": 134,
+        "create": false,
+        "editable": false,
+        "path": "shop/shipping.py"
+      },
+      {
+        "bytes": 636,
+        "create": false,
+        "editable": false,
+        "path": "tests/test_checkout.py"
+      }
+    ],
+    "scope_limit": "Selected test file only. In-process observations can be influenced by project code. No other project tests were run.",
+    "started_ms": 1798275501641,
+    "status": "verified",
+    "task": "be08528462fc103e9b01f20f81197c9a",
+    "unresolved_effects": [],
+    "usage": {
+      "api_key_calls": 0,
+      "billed_microusd": null,
+      "cached_input_tokens": null,
+      "chatgpt_requests": 0,
+      "checks": 2,
+      "codex_invocations": 0,
+      "decisions": 2,
+      "edits": 1,
+      "guest_attempts": 2,
+      "input_tokens": 0,
+      "invalid_actions": 0,
+      "local_requests": 2,
+      "mcp_requests": 1,
+      "new_input_tokens": null,
+      "non_reasoning_output_tokens": null,
+      "output_tokens": 0,
+      "reasoning_tokens": null,
+      "repeated_reads": 0,
+      "reported_turns": 2,
+      "token_coverage": {
+        "attempts": 2,
+        "cache_reports": 0,
+        "complete": true,
+        "effective_cached_share": null,
+        "eligible_hit_rate": null,
+        "reasoning_reports": 0,
+        "reported": 2,
+        "scope": "reported turns only",
+        "source": "local peer"
+      }
+    }
+  },
+  "fixture": "a42714034eb51555a43b8e9559414fad18292c02d9d49e5705f6eb417d7b3857",
+  "inference": false,
+  "patch_sha256": "617fa95161217b3f3a5398d06d16d669e971126e33b7308fab3b803aacdfa95c",
+  "reviewed": true,
+  "schema": "bolt.addon-repair/1",
+  "scope": "Scripted local peer, bundled handbook, frozen in-process unittest evidence in fresh guests."
+}
