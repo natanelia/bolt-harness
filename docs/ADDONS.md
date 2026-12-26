@@ -64,7 +64,7 @@ The optional [review kit](../integrations/addons/review-tools/README.md) works w
 
 ## Connect MCP in either direction
 
-**Bolt as client.** On Linux and macOS, a trusted launcher supplies a Unix socket pair via `BOLT_MCP_FD` for one fixed, read-only, non-billable call. A profile alone cannot start a server. Try the [reference launcher](../integrations/addons/library/README.md) with your own rule.
+**Bolt as client.** On Linux and macOS, a trusted launcher supplies a Unix socket pair via `BOLT_MCP_FD` for one fixed, read-only, non-billable call. A profile alone cannot start a server. A trusted launcher can [check the profile](MCP_CLIENT.md) with `bh mcp-probe --base PROJECT --mcp-server PROFILE.json --json` before a task. Use a fresh connection for the task. Try the [reference launcher](../integrations/addons/library/README.md) with your own rule.
 
 **Bolt as server.** Use the [MCP stdio server](MCP_QUICKSTART.md) to give another CLI access to Bolt on Linux, macOS or Windows. In PowerShell, preview the three local choices and try the read-only server exchange without changing a client profile.
 

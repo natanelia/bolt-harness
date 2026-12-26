@@ -317,7 +317,7 @@ enum Command {
         #[arg(long, value_name = "FILE")]
         contract: PathBuf,
     },
-    /// Run a bounded read-only Code Mode program locally. No shell or provider.
+    /// Run a named extension or a read-only Code Mode program. No shell or provider.
     Code(addons::Code),
     /// Preview explicitly selected skills and tools without calling a provider.
     #[command(visible_aliases=["extensions","addons"])]
@@ -350,7 +350,7 @@ enum Command {
     Fix(Task),
     /// Run a bounded agent session noninteractively. Use --json for a client.
     Run(Task),
-    /// Inspect tools on one launcher-selected MCP connection. No tool invocation.
+    /// Inspect MCP tools or check a selected profile on a fresh connection. No tool invocation.
     McpProbe(addons::Probe),
     /// Offer Bolt tools over MCP stdio to an existing client. One task per process.
     Mcp(Selection),

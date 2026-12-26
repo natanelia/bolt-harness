@@ -226,7 +226,13 @@ impl Options {
     }
 
     pub fn summary(&self) -> Option<String> {
-        self.pinned.as_ref().map(|v| v.summary())
+        self.pinned.as_ref().map(|v| {
+            v.summary_for(
+                self.handle
+                    .as_ref()
+                    .is_some_and(|handle| !handle.available()),
+            )
+        })
     }
 
     // Clearing one selection must work even if the old input was deleted or
@@ -302,6 +308,11 @@ impl Plan {
     }
 
     pub fn summary(&self) -> String {
+        self.summary_for(false)
+    }
+
+    // The live chat owns the handle. Historical plans describe the original selection.
+    fn summary_for(&self, mcp_spent: bool) -> String {
         let mut lines = Vec::new();
         for (header, items) in [
             (
@@ -329,7 +340,7 @@ impl Plan {
             lines.push("  Code Mode  read-only subset · eight calls per program · no shell".into());
         }
         if let Some(pin) = &self.mcp {
-            lines.push(pin.summary());
+            lines.push(pin.summary(mcp_spent));
         }
         lines.join("\n")
     }

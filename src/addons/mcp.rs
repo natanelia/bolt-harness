@@ -291,25 +291,49 @@ pub(super) fn inventory(peer: &mut impl Transport) -> Result<Inventory> {
     })
 }
 
+impl Inventory {
+    pub(super) fn id(&self) -> String {
+        crate::problem::hash_json("bolt.mcp.inventory/1", self)
+    }
+
+    pub(super) fn check_pin(&self, expected: &str) -> Result<()> {
+        if self.id() != expected {
+            return Err(Problem::blocked(
+                "The selected MCP inventory changed. Review it again. No tool was called.",
+            ));
+        }
+        Ok(())
+    }
+
+    // Hints can disqualify a tool. The launcher still owns service authorization.
+    pub(super) fn check_tool(&self, tool: &str) -> Result<()> {
+        if self.tools.iter().any(|t| {
+            t.name == tool
+                && t.annotations.as_ref().is_none_or(|h| {
+                    h.read_only_hint != Some(false) && h.destructive_hint != Some(true)
+                })
+        }) {
+            Ok(())
+        } else {
+            Err(Problem::blocked(
+                "MCP requires a listed read-only tool. No tool was called.",
+            ))
+        }
+    }
+}
+
 pub(super) fn call(
     peer: &mut impl Transport,
     inventory: &Inventory,
     tool: &str,
     arguments: &Value,
 ) -> Result<Value> {
-    if inventory.used.replace(true)
-        || !arguments.is_object()
-        || !inventory.tools.iter().any(|t| {
-            t.name == tool
-                && t.annotations.as_ref().is_none_or(|h| {
-                    h.read_only_hint != Some(false) && h.destructive_hint != Some(true)
-                })
-        })
-    {
+    if inventory.used.replace(true) || !arguments.is_object() {
         return Err(Problem::blocked(
             "MCP call requires a fresh inventory, listed read-only tool and object arguments.",
         ));
     }
+    inventory.check_tool(tool)?;
     screen(arguments, DATA)?;
     let mut result = request(
         peer,

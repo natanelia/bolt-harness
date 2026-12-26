@@ -43,7 +43,7 @@ impl Handle {
             .take()
             .ok_or_else(unavailable)
     }
-    fn available(&self) -> bool {
+    pub(super) fn available(&self) -> bool {
         self.0.lock().is_ok_and(|v| v.is_some())
     }
 }
@@ -53,6 +53,9 @@ pub struct Probe {
     /// Project used for managed policy checks. No project content is sent.
     #[arg(long, default_value = ".")]
     base: PathBuf,
+    /// Compare a reviewed profile with the live inventory. No tool or arguments are sent.
+    #[arg(long, value_name = "PROFILE")]
+    mcp_server: Option<PathBuf>,
     #[arg(skip)]
     handle: Option<Handle>,
 }
@@ -65,25 +68,72 @@ impl Probe {
 
     pub fn run(self, clock: &Clock, ui: &mut Ui) -> Result<Status> {
         clock.admit_controller(false)?;
+        clock.guard()?;
+        clock.limits.permit(Some(&self.base), &[Right::Mcp])?;
+        let selected = self
+            .mcp_server
+            .as_deref()
+            .map(|path| Profile::open(path, &self.base, None))
+            .transpose()?;
         let authorize = || {
             clock.guard()?;
-            clock.limits.permit(Some(&self.base), &[Right::Mcp])
+            clock.limits.permit(Some(&self.base), &[Right::Mcp])?;
+            if let Some((pin, profile)) = &selected {
+                profile.current(&self.base, pin)?;
+            }
+            Ok(())
+        };
+        let endpoint = self.handle.ok_or_else(unavailable)?.take()?;
+        let (text, result) = {
+            let mut peer = channel::open(endpoint, clock, authorize)?;
+            Self::inspect(&mut peer, selected.as_ref().map(|(pin, _)| pin))?
         };
         authorize()?;
-        let endpoint = self.handle.ok_or_else(unavailable)?.take()?;
-        let mut peer = channel::open(endpoint, clock, authorize)?;
-        let inventory = mcp::inventory(&mut peer)?;
-        authorize()?;
-        let id = hash_json("bolt.mcp.inventory/1", &inventory);
+        ui.answer(&text, result)
+    }
+
+    // Only the immutable binding reaches this exchange. A later agent call
+    // uses a new endpoint and must repeat both checks on its own inventory.
+    fn inspect(
+        peer: &mut impl mcp::Transport,
+        selected: Option<&Binding>,
+    ) -> Result<(String, Value)> {
+        let inventory = mcp::inventory(peer)?;
+        if let Some(pin) = selected {
+            inventory.check_pin(&pin.inventory)?;
+            inventory.check_tool(&pin.tool)?;
+            return Ok((
+                format!(
+                    "{} {} · MCP {}\nProfile    {} · {} as {}\nInventory  {}\nArguments  {}\nSelection  {}\nInventory and tool match. No tool invoked. Use a fresh connection for a task.",
+                    inventory.server,
+                    inventory.version,
+                    inventory.protocol,
+                    pin.name,
+                    pin.tool,
+                    pin.principal,
+                    pin.inventory,
+                    pin.arguments_id,
+                    pin.id
+                ),
+                json!({"profile_matches":true,"tool_invoked":false,"selection":pin,
+                    "inventory":pin.inventory,"server":inventory.server,"protocol":inventory.protocol,
+                    "version":inventory.version}),
+            ));
+        }
+        let id = inventory.id();
         let names = inventory
             .tools
             .iter()
             .map(|t| t.name.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        ui.answer(&format!("{} {} · MCP {}\nInventory  {}\nTools      {}\nNo tool invoked. Review schemas with --json.",
-            inventory.server,inventory.version,inventory.protocol,id,names),
-            json!({"inventory":id,"server":inventory.server,"protocol":inventory.protocol,"version":inventory.version,"tools":inventory.tools}))
+        Ok((
+            format!(
+                "{} {} · MCP {}\nInventory  {}\nTools      {}\nNo tool invoked. Review schemas with --json.",
+                inventory.server, inventory.version, inventory.protocol, id, names
+            ),
+            json!({"inventory":id,"server":inventory.server,"protocol":inventory.protocol,"version":inventory.version,"tools":inventory.tools}),
+        ))
     }
 }
 
@@ -110,9 +160,14 @@ impl Binding {
                 .all(|s| valid_hex(s, 64))
     }
 
-    pub fn summary(&self) -> String {
+    pub fn summary(&self, spent: bool) -> String {
+        let status = if spent {
+            "connection used or closed · relaunch to reconnect"
+        } else {
+            "one read-only call"
+        };
         format!(
-            "  MCP        {} · {} as {} · one read-only call\n             inventory {} · arguments {} · selection {}",
+            "  MCP        {} · {} as {} · {status}\n             inventory {} · arguments {} · selection {}",
             self.name,
             self.tool,
             self.principal,
@@ -235,11 +290,7 @@ impl Call<'_> {
         let mut peer = channel::open(self.endpoint, clock, authorize)?;
         let inventory = mcp::inventory(&mut peer)?;
         let chosen = self.selection;
-        if hash_json("bolt.mcp.inventory/1", &inventory) != chosen.inventory {
-            return Err(Problem::blocked(
-                "The selected MCP inventory changed. Review it again. No tool was called.",
-            ));
-        }
+        inventory.check_pin(&chosen.inventory)?;
         let outcome = mcp::call(&mut peer, &inventory, &chosen.tool, &chosen.arguments);
         if outcome.is_err() && peer.call_started() {
             return Err(Problem::recovery(
@@ -247,5 +298,148 @@ impl Call<'_> {
             ));
         }
         outcome
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::addons::{Options, Plan};
+    use std::fs;
+
+    struct Service {
+        sent: Vec<Value>,
+        tools: Value,
+    }
+
+    impl Service {
+        fn new(hints: Value) -> Self {
+            Self {
+                sent: vec![],
+                tools: json!([{"name":"manual.find","annotations":hints,
+                    "inputSchema":{"type":"object"}}]),
+            }
+        }
+
+        fn inventory_id(&mut self) -> String {
+            let (_, result) = Probe::inspect(self, None).unwrap();
+            assert_eq!(result["tools"][0]["name"], "manual.find");
+            assert!(result.get("selection").is_none());
+            self.sent.clear();
+            result["inventory"].as_str().unwrap().into()
+        }
+
+        fn assert_discovery_only(&self) {
+            assert_eq!(self.sent.len(), 3);
+            assert_eq!(self.sent[0]["method"], "initialize");
+            assert_eq!(
+                self.sent[1],
+                json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+            );
+            assert_eq!(
+                self.sent[2],
+                json!({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}})
+            );
+            assert!(
+                !serde_json::to_string(&self.sent)
+                    .unwrap()
+                    .contains("private question")
+            );
+        }
+    }
+
+    impl mcp::Transport for Service {
+        fn send(&mut self, message: &Value) -> Result<()> {
+            self.sent.push(message.clone());
+            Ok(())
+        }
+
+        fn receive(&mut self) -> Result<Value> {
+            match self.sent.len() {
+                1 => Ok(json!({"jsonrpc":"2.0","id":1,"result":{
+                    "protocolVersion":"2025-06-18","capabilities":{"tools":{}},
+                    "serverInfo":{"name":"manual","version":"1"}}})),
+                3 => Ok(json!({"jsonrpc":"2.0","id":2,"result":{"tools":self.tools}})),
+                _ => panic!("Profile preflight must never invoke tools"),
+            }
+        }
+    }
+
+    #[test]
+    fn live_probe_compares_the_profile_without_sending_or_disclosing_arguments() {
+        let mut service = Service::new(json!({"readOnlyHint":true}));
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("project");
+        fs::create_dir(&project).unwrap();
+        let path = dir.path().join("manual.json");
+        let profile = json!({
+            "schema":"bolt.mcp/1","name":"docs","tool":"manual.find","principal":"sample-user",
+            "description":"Find a page.","arguments":{"query":"private question"},
+            "inventory":service.inventory_id(),"read_only":true
+        });
+        fs::write(&path, profile.to_string()).unwrap();
+        let (pin, selected) = Profile::open(&path, &project, None).unwrap();
+        selected.current(&project, &pin).unwrap();
+        let (text, match_result) = Probe::inspect(&mut service, Some(&pin)).unwrap();
+        service.assert_discovery_only();
+        assert_eq!(match_result["profile_matches"], true);
+        assert_eq!(match_result["tool_invoked"], false);
+        assert_eq!(match_result["selection"], json!(pin));
+        assert_eq!(match_result["inventory"], profile["inventory"]);
+        assert!(text.contains(&pin.id) && text.contains(&pin.arguments_id));
+        assert!(!text.contains("private question"));
+        assert!(!match_result.to_string().contains("private question"));
+        fs::write(&path, format!("{profile}\n")).unwrap();
+        assert!(selected.current(&project, &pin).is_err());
+    }
+
+    #[test]
+    fn changed_inventory_absent_tool_or_negative_hints_block_the_probe_without_a_call() {
+        for (annotations, name, drift) in [
+            (json!({}), "manual.find", true),
+            (json!({}), "manual.other", false),
+            (json!({"readOnlyHint":false}), "manual.find", false),
+            (json!({"destructiveHint":true}), "manual.find", false),
+        ] {
+            let mut service = Service::new(annotations);
+            let pin = Binding {
+                name: "docs".into(),
+                principal: "sample-user".into(),
+                tool: name.into(),
+                inventory: service.inventory_id(),
+                arguments_id: "1".repeat(64),
+                id: "2".repeat(64),
+            };
+            if drift {
+                service.tools[0]["description"] = json!("Updated description.");
+            }
+            let error = Probe::inspect(&mut service, Some(&pin)).unwrap_err();
+            assert_eq!(error.status, Status::Blocked);
+            service.assert_discovery_only();
+        }
+    }
+
+    #[test]
+    fn spent_connection_changes_only_the_live_chat_summary() {
+        let plan = Plan {
+            mcp: Some(Box::new(Binding {
+                name: "docs".into(),
+                principal: "sample-user".into(),
+                tool: "manual.find".into(),
+                inventory: "0".repeat(64),
+                arguments_id: "1".repeat(64),
+                id: "2".repeat(64),
+            })),
+            ..Default::default()
+        };
+        let options = Options {
+            handle: Some(Handle(Arc::new(Mutex::new(None)))),
+            pinned: Some(Box::new(plan.clone())),
+            ..Default::default()
+        };
+        let chat = options.summary().unwrap();
+        assert!(chat.contains("relaunch to reconnect"));
+        assert!(!chat.contains("one read-only call"));
+        assert!(plan.summary().contains("one read-only call"));
     }
 }
