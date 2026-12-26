@@ -358,6 +358,9 @@ def check_smoke(source, version, checkpoint, label, binary_sha):
         ])
     modern = re.fullmatch(r"5\.0\.0-alpha\.([1-9][0-9]*)", version)
     if modern and int(modern[1]) >= 7:
+        if int(modern[1]) >= 8:
+            mandatory.extend(["Direct extension invocation under read-only selection passed",
+                              "Project session navigation and latest checkpoint passed"])
         kind = "native" if label == "linux-x86_64" else "compatibility only"
         expected = [f"Profile  {label}  {kind}", f"Executable SHA-256  {binary_sha}",
                     "Smoke SHA-256  " + sha(source["scripts/smoke.sh"])]

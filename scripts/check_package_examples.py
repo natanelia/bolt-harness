@@ -169,7 +169,9 @@ def snapshot(project):
     return records
 
 
-def smoke(files):
+def smoke(files, version):
+    modern = re.fullmatch(r"5\.0\.0-alpha\.([1-9][0-9]*)", version)
+    has_profiles = modern is not None and int(modern[1]) >= 8
     with tempfile.TemporaryDirectory(prefix="bolt example run ") as temp:
         home = Path(temp).resolve()
         root = home / "Bolt CLI"
@@ -212,6 +214,14 @@ def smoke(files):
                 and span["start"] == span["end"] == 4 and span["editable"] is False and span["span"]
                 and span["text"] == "def invoice_total(items, voucher_cents):\n",
                 "Wrong Code Mode definition or scope")
+        if has_profiles:
+            direct = terminal(run(bh, "code", "--json", "--base", BASE, "--read", SOURCE,
+                                  "--extension", PACK, "--call", "source.definition",
+                                  "--input", '{"query":"def invoice_total"}'))
+            require(direct["tool"] == "extension" and direct["name"] == "source.definition"
+                    and direct["value"] == span and direct["revision"] == result["revision"]
+                    and direct["calls"] == 2 and direct["advisory"] is True
+                    and "code_mode" not in direct["addons"], "Wrong named extension result or grants")
         require(json.loads(demo(SERVER, "--config")) == dict(command=str(bh), args=[
             "mcp", "--bare", "--base", str(root / BASE), "--read", SOURCE]), "Wrong server command")
         require(b"shop/pricing.py:7" in demo(SERVER), "Missing MCP server citation")
@@ -221,6 +231,16 @@ def smoke(files):
                 "Missing MCP client evidence")
         reference = terminal(demo(REFERENCE, "--base", str(root / BASE), "--probe"))
         require([tool["name"] for tool in reference["tools"]] == ["reference.read"], "Wrong reference tool")
+        if has_profiles:
+            rule = home / "shipping rule.txt"
+            rule.write_text("A voucher only covers merchandise.", encoding="utf-8")
+            rule.chmod(0o600)
+            match = terminal(demo(REFERENCE, "--base", str(root / BASE), "--check-profile",
+                                  "--reference", str(rule)))
+            require(match["profile_matches"] is True and match["tool_invoked"] is False
+                    and match["selection"]["tool"] == "reference.read"
+                    and match["selection"]["inventory"] == match["inventory"] == reference["inventory"],
+                    "Reference preflight did not confirm the selected inventory")
         require(snapshot(root / BASE) == before, "Packaged checkout changed")
 
 
@@ -246,10 +266,11 @@ def check(path, digest=None, run_linux=False, siblings=False):
             if run_linux:
                 # Only bytes already matched to the caller's digest can be executed.
                 selected = {name: data[name] for name in EXAMPLES | {"bh"}}
+                version = package_version(data)
         require(common == reference, f"Shared files differ in {target}")
         del blob, data
     if run_linux:
-        smoke(selected)
+        smoke(selected, version)
     return order
 
 

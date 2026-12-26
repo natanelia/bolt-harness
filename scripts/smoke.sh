@@ -89,6 +89,34 @@ ACTIONS
   cmp original checkout/src/view.ts
   echo 'Code Mode, extension lookup and two citations passed'
 
+  if ! grep -Eq '^bh 5[.]0[.]0-alpha[.][1-7][[:space:]]*$' bh-version.txt; then
+    bh --json --no-history code --base checkout --read src/view.ts --extension source.json \
+      --call source.definition --input '{"query":"Grey"}' > direct.jsonl
+    check_result answered direct.jsonl
+    grep -Fq '"advisory":true,"calls":2,"name":"source.definition"' direct.jsonl
+    grep -q '"tool":"extension".*"editable":false.*"path":"src/view.ts".*"span":"s1".*Grey' direct.jsonl
+    if grep -Fq '"code_mode":true' direct.jsonl; then exit 1; fi
+    echo 'Direct extension invocation under read-only selection passed'
+
+    bh --state history --json session new --base checkout > created.jsonl
+    check_result answered created.jsonl
+    session=$(sed -n 's/.*"session":"\([a-f0-9]\{32\}\)".*/\1/p' created.jsonl)
+    test "${#session}" = 32
+    bh --state history --json ask 'Locate the declaration' --provider session --session "$session" \
+      --base checkout --read src/view.ts < inspect > turn.jsonl
+    check_result answered turn.jsonl
+    latest=$(tail -n 1 turn.jsonl | sed -n 's/.*"task":"\([a-f0-9]\{32\}\)".*/\1/p')
+    test "${#latest}" = 32
+    bh --state history --json sessions --base checkout --limit 1 > page.jsonl
+    check_result answered page.jsonl
+    grep -Fq '"context_restored":false,"current":false,"effects_replayed":0,"freshness":"historical","grants_restored":0,"incomplete":false' page.jsonl
+    grep -Fq '"sessions":[{"latest":"'"$latest"'","recorded":"answered","session":"'"$session"'","turns":1}]' page.jsonl
+    bh --state history --json session "$session" --base checkout > replay.jsonl
+    check_result answered replay.jsonl
+    grep -Fq '"journals_checked":1,"latest":"'"$latest"'"' replay.jsonl
+    echo 'Project session navigation and latest checkpoint passed'
+  fi
+
   # Probe without a launcher descriptor or a running MCP service.
   unset BOLT_MCP_FD
   if bh --json mcp-probe --base checkout </dev/null > mcp.jsonl; then exit 1; else test "$?" = 2; fi

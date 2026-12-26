@@ -127,6 +127,17 @@ class ReleaseRecords(unittest.TestCase):
             check_smoke(source, version, True, profile, binary)
 
         check(rows)
+        # Later previews must also demonstrate a direct pack invocation and
+        # a linked session task, without changing alpha.7's historical checks.
+        version = "5.0.0-alpha.8"
+        current = ["bh " + version if line.startswith("bh ") else line for line in rows]
+        extra = ["Direct extension invocation under read-only selection passed",
+                 "Project session navigation and latest checkpoint passed"]
+        check(current[:-1] + extra + current[-1:])
+        for omit in extra:
+            with self.subTest(missing=omit), self.assertRaises(ValueError):
+                check(current[:-1] + [item for item in extra if item != omit] + current[-1:])
+        version = "5.0.0-alpha.7"
         for i in range(len(rows)):
             with self.subTest(missing=i), self.assertRaises(ValueError):
                 check(rows[:i] + rows[i+1:])
