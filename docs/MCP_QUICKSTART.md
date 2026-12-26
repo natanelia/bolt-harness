@@ -99,7 +99,7 @@ Run only the command for the client you configured. Return to the same project f
 
 ## What we checked
 
-The [offline checker](../scripts/check_mcp_quickstart.py) used Bolt 5.0.0-alpha.7 on Linux x86-64 with temporary profiles, paths containing spaces, one read-only fixture, no external network and no account. All four clients added and removed the entry. These checks used their Linux builds. Native Windows and macOS client behavior remains untested.
+The [offline checker](../scripts/check_mcp_quickstart.py) used [Bolt 5.0.0-alpha.8](../evidence/alpha8/cli/mcp.jsonl) on Linux x86-64 with temporary profiles, paths containing spaces, one read-only fixture, no external network and no account. All four clients added and removed the entry. These checks used their Linux builds. Native Windows and macOS client behavior remains untested.
 
 | Client | Signed-out result |
 | --- | --- |

@@ -10,7 +10,7 @@ From the root of a [verified single-platform package](../README.md#choose-a-buil
 ./bh addons --base examples/checkout --skill integrations/addons/review-pricing/SKILL.md --extension examples/addons/source.json --code-mode
 ```
 
-The [skill](SKILLS.md) `review-pricing` gives advice. The [extension](EXTENSIONS.md) lists `source.definition`. The preview grants no file access. Use `--read` to select one file.
+The [skill](SKILLS.md) `review-pricing` gives advice. The [extension](EXTENSIONS.md) lists `source.definition`. The preview reads the skill and the pack without opening the checkout source. Use `--read` to select one file.
 
 **Linux and macOS**
 
@@ -24,7 +24,7 @@ The [skill](SKILLS.md) `review-pricing` gives advice. The [extension](EXTENSIONS
 .\bh.exe --% code --base examples/checkout --read shop/pricing.py --extension examples/addons/source.json --call source.definition --input "{\"query\":\"def invoice_total\"}"
 ```
 
-Look for `invoice_total` on line **4**. Change the query to `voucher_cents` and the tool reports **2 matches**. It only returns a line for a unique hit.
+Look for `invoice_total` on line **4**. Change the query to `merchandise` to get `"matches": 4`. The tool counts two occurrences on line 7 and one each on lines 5 and 6. It returns a line only for a single match.
 
 ## Read the calculation
 
@@ -74,7 +74,7 @@ Look for the new ID and **0 turns**. These commands create a checkpoint in `demo
 
 ## Try MCP in both directions
 
-These optional demos use Python 3.11+ and temporary state.
+Both demos use temporary state. The server demo needs Python 3.9+ and the handbook demo needs Python 3.10+.
 
 | Direction | Linux and macOS | Windows PowerShell |
 | --- | --- | --- |

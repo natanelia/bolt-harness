@@ -33,7 +33,7 @@ python3 -EsB scripts/check_chat_agent_addons.py ./bh
 
 ## Check what the first tests missed
 
-[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. The [alpha.7 boundary checks](../evidence/alpha7/pricing/README.md) keep all 18 additional cases and both negative totals. They also show how to rerun the two patches under the same contract.
+[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. The interactive view uses the [alpha.7 boundary checks](../evidence/alpha7/pricing/README.md). [Alpha.8 reproduced both outcomes](../evidence/alpha8/pricing/README.md) with the same 18 cases.
 
 ## Inspect the same selection yourself
 

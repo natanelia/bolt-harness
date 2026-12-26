@@ -1,6 +1,6 @@
 # Bolt extension packs
 
-A pack gives a reusable name to a read-only program. For example, [source.definition](../examples/addons/source.json) finds one unambiguous literal and reads its exact line. When the literal is absent or ambiguous, it returns the count. An agent can cite the span or propose a private edit as a separate decision.
+A pack gives a reusable name to a read-only program. For example, [source.definition](../examples/addons/source.json) counts non-overlapping literal matches across the selected files. It returns the exact line for one match and the count otherwise. An agent can cite the span or propose a private edit as a separate decision.
 
 ## Try it with no account
 
@@ -13,7 +13,7 @@ Run from the root of an extracted Linux or macOS package. In a source checkout, 
   --call source.definition --input '{"query":"def invoice_total"}'
 ```
 
-The result includes line 4 of `shop/pricing.py`. Add `--json` to inspect the returned source identity, tool name, advisory label and two calls, one search and one exact read. A direct invocation needs the `read` and `extensions` rights. The selected function is resolved before reading project contents. Only reviewed programs in the supplied packs can run.
+The result includes line 4 of `shop/pricing.py`. Add `--json` to inspect the returned source identity, tool name, advisory label and two calls, one search and one exact read. A direct invocation needs the `read` and `extensions` rights. The selected function is resolved before reading project contents. Review the pack yourself before selecting it.
 
 ### Compose a program instead
 
