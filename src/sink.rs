@@ -111,6 +111,12 @@ impl Sink {
         }
         self.enqueue(frame, control);
     }
+    /// Emit one fixed glyph without a newline. The confirmation prompt
+    /// has already passed its flush barrier. Never enqueue the actual key.
+    pub(crate) fn confirmation_tick(&self) -> bool {
+        self.enqueue("•".as_bytes().to_vec(), false);
+        !self.broken.load(Ordering::Acquire)
+    }
     /// Only read pages may be pipelined. The following prompt or terminal
     /// event acknowledges the entire ordered stream before accepting input.
     pub fn page(&self, frame: Vec<u8>) -> bool {

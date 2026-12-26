@@ -177,6 +177,7 @@ impl Session {
             "Show every command and its arguments",
             "All commands",
         );
+        row("/tools", "Inspect add-ons and available tools", "Add-ons");
         row("/exit", "Leave Bolt", "Quit");
         println!("{text}");
     }

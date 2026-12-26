@@ -61,11 +61,20 @@ impl Session {
                 &clock,
             )?;
         }
-        let description = format!(
-            "  Local preview · {}\n  Read up to 64 supported source files (384 KiB) here, including untracked code.\n  No model or tests yet. Review the exact files before anything is sent.\n\n{}",
-            printable(root),
-            mode.options(),
-        );
+        let description = if ui.inline() {
+            let title = ui.style("Preview this project", "1");
+            format!(
+                "\n  {title}\n  {}\n  Up to 64 files · 384 KiB · includes untracked code\n  Local reads only. Review before sharing or testing.\n\n{}",
+                printable(root),
+                mode.options()
+            )
+        } else {
+            format!(
+                "  Local preview · {}\n  Read up to 64 supported source files (384 KiB) here, including untracked code.\n  No model or tests yet. Review the exact files before anything is sent.\n\n{}",
+                printable(root),
+                mode.options(),
+            )
+        };
         ui.event("preview", json!({}), &description)?;
         ui.confirm_notice(&clock)?;
         let edit = confirm::choose(
@@ -135,15 +144,30 @@ impl Session {
         let intent = if edit { "fix" } else { "ask" };
         let mut request = setup.request(intent, goal);
         clock.limits.authorize_request(&request)?;
-        let mut lines = format!(
-            "  One request · {} · {}\n  Project    {}\n  Files      {} selected · {} omitted · revision {}",
-            if edit { "Private change" } else { "Read only" },
-            printable(&request.goal.replace(['\n', '\r', '\t'], " ")),
-            printable(root),
-            scope.entries.len(),
-            scope.inventory.omitted,
-            short(&scope.revision),
-        );
+        let kind = if edit { "Private change" } else { "Read only" };
+        let request_text = printable(&request.goal.replace(['\n', '\r', '\t'], " "));
+        let mut lines = if ui.inline() {
+            format!(
+                "  {}  {}\n  {request_text}\n  {}\n\n  {}  {} selected · {} omitted · {}",
+                ui.style("Review request", "1;38;5;209"),
+                ui.style(kind, "1"),
+                printable(root),
+                ui.style("Files", "1"),
+                scope.entries.len(),
+                scope.inventory.omitted,
+                short(&scope.revision)
+            )
+        } else {
+            format!(
+                "  One request · {} · {}\n  Project    {}\n  Files      {} selected · {} omitted · revision {}",
+                kind,
+                request_text,
+                printable(root),
+                scope.entries.len(),
+                scope.inventory.omitted,
+                short(&scope.revision)
+            )
+        };
         for (path, entry) in &scope.entries {
             let role = if entry.editable() {
                 "edit copy"
@@ -152,7 +176,9 @@ impl Session {
             };
             let _ = write!(lines, "\n    {role:<10} {}", printable(path));
         }
-        if let Some(path) = hint {
+        if let Some(path) = hint
+            && (!ui.inline() || scope.entries.len() > 1)
+        {
             let _ = write!(lines, "\n  Likely source   {}", printable(path));
         }
         if let Some(test) = &request.test {
@@ -171,6 +197,17 @@ impl Session {
                 let model = request.model.as_deref().unwrap_or(chatgpt::DEFAULT_MODEL);
                 chatgpt::validate(account, model)?;
                 format!("ChatGPT · {account} · {model} · account quota may apply")
+            }
+            Route::Local if ui.inline() => {
+                let path = request
+                    .local_profile
+                    .as_deref()
+                    .ok_or_else(|| Problem::blocked("Select a local model profile."))?
+                    .to_string_lossy();
+                if path.contains(['\r', '\n', '\t']) {
+                    return Err(Problem::blocked("Ambiguous local profile."));
+                }
+                format!("local model · no metered dispatch · {path}")
             }
             Route::Local => format!(
                 "local model · {} · no metered dispatch",
@@ -191,15 +228,51 @@ impl Session {
             return Err(Problem::blocked("Ambiguous model route."));
         }
         let limits = &clock.limits;
+        let decisions = limits.max_model_calls;
+        let edits = if edit { limits.max_changes } else { 0 };
+        let route = if ui.inline() {
+            let wrap = terminal::size().0.saturating_sub(14);
+            let mut n = 0;
+            let mut display = String::new();
+            let parts = if matches!(self.setup.provider, Route::Local) {
+                3
+            } else {
+                usize::MAX
+            };
+            for chunk in route.splitn(parts, " · ") {
+                let width = chunk.len();
+                if n > 0 && n + 3 + width > wrap {
+                    display.push_str(if width > wrap {
+                        "\n  "
+                    } else {
+                        "\n             "
+                    });
+                    n = 0;
+                } else if n > 0 {
+                    display.push_str(" · ");
+                    n += 3;
+                }
+                n += width;
+                display.push_str(chunk);
+            }
+            display
+        } else {
+            route
+        };
         let _ = write!(
             lines,
-            "\n  Provider   {}\n  Limits     {} s · {} MiB · {} decisions · {} edits\n  Sends the request, selected code and tool results to this provider as needed.\n  No project writes. Permission ends with this request.",
+            "\n  Provider   {}\n  Limits     {} s · {} MiB · {decisions} decision{} · {edits} edit{}",
             printable(&route),
             limits.seconds,
             limits.memory_mib,
-            limits.max_model_calls,
-            if edit { limits.max_changes } else { 0 }
+            if decisions == 1 { "" } else { "s" },
+            if edits == 1 { "" } else { "s" }
         );
+        if ui.inline() {
+            lines.push_str("\n  Shares this request, code and tool results as needed.\n  One request only. Your checkout stays untouched.");
+        } else {
+            lines.push_str("\n  Sends the request, selected code and tool results to this provider as needed.\n  No project writes. Permission ends with this request.");
+        }
         request.pins.bind_preview(scope)?;
         drop(original);
         let preview = Preview {
@@ -230,7 +303,7 @@ impl Preview<'_> {
         if let Some(local) = &task.local {
             let _ = write!(
                 self.lines,
-                "\n  Local      model {} · endpoint {} · {} MiB",
+                "\n  Local      {} · endpoint {} · {} MiB",
                 short(&local.model),
                 short(&local.endpoint),
                 local.memory_mib
@@ -249,6 +322,7 @@ impl Preview<'_> {
         ui.event("preview", json!({}), &self.lines)?;
         ui.confirm_notice(clock)?;
         confirm::prompt(ui, clock, self.plain, self.pending, "Request")?;
+        ui.previewed(task);
         Ok(())
     }
 }

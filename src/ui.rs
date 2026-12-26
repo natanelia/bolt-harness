@@ -1,3 +1,4 @@
+mod conversation;
 use crate::{
     edit::ReadGroup,
     problem::{Problem, Result, Status, short},
@@ -5,6 +6,7 @@ use crate::{
     sink::Sink,
     store::Receipt,
 };
+use conversation::Chat;
 use serde_json::{Value, json};
 use std::{
     borrow::Cow,
@@ -70,7 +72,8 @@ enum Destination {
 pub struct Ui {
     destination: Destination,
     pub json: bool,
-    chat: bool,
+    chat: Chat,
+    pub(crate) patch_shown: bool,
     color: bool,
     seq: u32,
     task: Option<String>,
@@ -151,7 +154,7 @@ impl Ui {
     }
     pub(crate) fn chat(plain: bool, ready: Option<Sink>) -> Self {
         Self {
-            chat: true,
+            chat: if plain { Chat::Plain } else { Chat::Inline },
             ..Self::output(false, plain, ready.unwrap_or_else(Sink::stdout))
         }
     }
@@ -167,7 +170,8 @@ impl Ui {
         Self {
             destination: Destination::Output(sink),
             json,
-            chat: false,
+            chat: Chat::Off,
+            patch_shown: false,
             color: !plain
                 && !json
                 && std::io::stdout().is_terminal()
@@ -189,12 +193,23 @@ impl Ui {
                 session: Some(Session::from_client(input)),
             },
             json: true,
-            chat: false,
+            chat: Chat::Off,
+            patch_shown: false,
             color: false,
             seq: 0,
             task: None,
             closed: false,
         }
+    }
+    /// No input value, including an approval digit, is echoed back.
+    pub(crate) fn confirmation_tick(&self) -> Result<()> {
+        if self.inline()
+            && let Destination::Output(sink) = &self.destination
+            && !sink.confirmation_tick()
+        {
+            return Err(Problem::partial("The terminal is no longer connected."));
+        }
+        Ok(())
     }
     pub(crate) fn watch_cancel(&mut self, cancel: &Arc<AtomicBool>) {
         if let Destination::Output(sink) = &mut self.destination {
@@ -346,14 +361,20 @@ impl Ui {
                 && patch.len() <= 12 * 1024)
                 .then_some(Cow::Borrowed(patch));
         }
-        if !self.chat {
+        if self.chat == Chat::Off {
             return Some(Cow::Borrowed(patch));
         }
         // Canonical unified lines with a leading space are unchanged
         // context. Keep the original headers, coordinates and +/- signs.
         // Bound source bytes before the normal diff renderer escapes them.
-        let mut view = String::from("  Patch preview · changed lines only");
-        for (index, line) in patch
+        let (mut view, remaining) = if self.chat == Chat::Reviewed
+            && let Some((path, rest)) = conversation::same_file_header(patch)
+        {
+            (format!("  {path}  ·  changed lines only"), rest)
+        } else {
+            (String::from("  Patch preview · changed lines only"), patch)
+        };
+        for (index, line) in remaining
             .lines()
             .filter(|line| !line.starts_with(' '))
             .enumerate()
@@ -479,7 +500,7 @@ impl Ui {
                 chunk
                     .lines()
                     .map(|l| {
-                        self.style(
+                        let styled = self.style(
                             l,
                             match l.as_bytes().first() {
                                 Some(b'+') => "32",
@@ -487,7 +508,12 @@ impl Ui {
                                 Some(b'@') => "36",
                                 _ => "0",
                             },
-                        )
+                        );
+                        if self.chat == Chat::Reviewed {
+                            format!("   {styled}")
+                        } else {
+                            styled
+                        }
                     })
                     .collect::<Vec<_>>()
                     .join("\n")
@@ -504,6 +530,10 @@ impl Ui {
     pub fn plan(&mut self, r: &Receipt, goal: &str, selection: Value) -> Result<()> {
         if self.json {
             return self.event("plan", selection, "");
+        }
+        if self.chat == Chat::Reviewed {
+            let text = self.starting(r, &selection);
+            return self.event("plan", selection, &text);
         }
         let mut text = format!(
             "{}   {}   {}\n  Task      {}\n  Goal      {}\n  Model     {}\n  Exposure  {}\n  Billing   {}\n  Boundary  {}\n  Limits    {} s · {} MiB · {} decisions · {} edits",
@@ -710,6 +740,10 @@ impl Ui {
         self.event("plan", selection, &text)
     }
     pub fn progress(&mut self, op: &str, meta: Value, text: &str) -> Result<()> {
+        if self.inline() {
+            let text = self.progress_line(op, &meta, text);
+            return self.event("progress", Value::Null, &text);
+        }
         self.event(
             "progress",
             json!({"operation":op,"data":meta}),
@@ -819,23 +853,30 @@ impl Ui {
                 data["receipt"]["review"] = v;
             }
         }
-        self.event("terminal", data, &msg)
+        self.event("terminal", data, &msg)?;
+        self.patch_shown = self.inline() && !r.patch.is_empty() && r.pending.is_none();
+        Ok(())
     }
     pub(crate) fn result_text(&self, r: &Receipt, feedback: Option<&Value>) -> String {
         let status = r.status;
-        let mut msg = format!(
-            "\n{}   {}\n  Task      {}",
-            self.style(
-                status.title(),
-                match status {
-                    Status::Verified | Status::Answered => "1;32",
-                    Status::Failed | Status::Unresolved => "1;31",
-                    _ => "1;33",
-                }
-            ),
-            short(&r.revision),
-            r.task
-        );
+        let reviewed = self.chat == Chat::Reviewed;
+        let mut msg = if reviewed {
+            self.outcome_heading(r)
+        } else {
+            format!(
+                "\n{}   {}\n  Task      {}",
+                self.style(
+                    status.title(),
+                    match status {
+                        Status::Verified | Status::Answered => "1;32",
+                        Status::Failed | Status::Unresolved => "1;31",
+                        _ => "1;33",
+                    }
+                ),
+                short(&r.revision),
+                r.task
+            )
+        };
         if let Some(session) = &r.session {
             msg.push_str(&format!(
                 "\n  Session   {} · turn {}",
@@ -874,9 +915,23 @@ impl Ui {
             msg.push_str("\n  History   off · no journal or replay");
         }
         if !r.answer.is_empty() {
-            msg.push_str(&format!("\n\n{}\n", printable(&r.answer)));
+            if reviewed {
+                msg.push_str("\n     ");
+                msg.push_str(&printable(&r.answer).replace('\n', "\n     "));
+            } else {
+                msg.push_str(&format!("\n\n{}\n", printable(&r.answer)));
+            }
         }
         for v in &r.refs {
+            if reviewed && v["absent"] != true {
+                let path = printable(v["path"].as_str().unwrap_or(""));
+                msg.push_str(&format!(
+                    "\n     {}  ·  {}",
+                    self.style(&format!("{path}:{}", v["line"]), "36"),
+                    short(&r.revision)
+                ));
+                continue;
+            }
             if v["absent"] == true {
                 msg.push_str(&format!(
                     "\n  Source    {} · absent · {}",
@@ -920,7 +975,8 @@ impl Ui {
             if !after.failures.is_empty() {
                 msg.push_str(&format!("\n  Mismatch  {}", witness(&after)));
             }
-        } else if self.chat && !r.patch.is_empty() {
+        } else if self.chat != Chat::Off && !r.patch.is_empty() && (!reviewed || r.frozen.is_some())
+        {
             msg.push_str(if r.frozen.is_some() {
                 "\n  Checks    No complete result for this patch."
             } else {
@@ -934,11 +990,45 @@ impl Ui {
             }
         }
         for p in &r.problems {
+            if reviewed {
+                msg.push_str("\n     ");
+                msg.push_str(&printable(&p.reason));
+                continue;
+            }
             msg.push_str(&format!(
                 "\n  {}  {}",
                 self.style("Reason  ", "33"),
                 printable(&p.reason)
             ));
+        }
+        if reviewed {
+            if !r.patch.is_empty() {
+                msg.push_str("\n     Private copy · checkout untouched");
+            }
+            msg.push_str("\n     ");
+            msg.push_str(&self.style(&self.economics(r), "2"));
+            if !r.patch.is_empty() && bolt_core::terminal::size().0 < 67 {
+                msg.push_str(&format!(
+                    "\n\n  {}   {}   {}",
+                    self.style("/review", "1;38;5;209"),
+                    self.style("/why", "1;38;5;209"),
+                    self.style("/edit", "1;38;5;209")
+                ));
+            } else if !r.patch.is_empty() {
+                msg.push_str(&format!(
+                    "\n\n  {}  full diff    {}  evidence    {}  recall request",
+                    self.style("/review", "1;38;5;209"),
+                    self.style("/why", "1;38;5;209"),
+                    self.style("/edit", "1;38;5;209")
+                ));
+            } else {
+                msg.push_str(&format!(
+                    "\n     {}  evidence · task {}",
+                    self.style("/why", "1;38;5;209"),
+                    short(&r.task)
+                ));
+            }
+            return msg;
         }
         msg.push_str(&format!(
             "\n  Usage     {:.3} s · {} decision{} · {} edit{} · {} guest run{}",
@@ -992,7 +1082,11 @@ impl Ui {
             }
         }
         if !r.patch.is_empty() {
-            let review = if self.chat { "/review" } else { "bh review" };
+            let review = if self.chat != Chat::Off {
+                "/review"
+            } else {
+                "bh review"
+            };
             msg.push_str(&format!("\n  Private   {} patch bytes · checkout untouched\n  Review    {review} {}\n  Revision  {}",r.patch.len(),r.task,r.revision));
         }
         if let Some(rates) = r.bedrock.as_ref().and_then(|p| p.rates.as_ref()) {

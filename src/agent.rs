@@ -2102,6 +2102,8 @@ impl Agent<'_> {
             String::new()
         } else if session {
             format!("  {op:<10} {payload}")
+        } else if self.ui.inline() {
+            self.ui.activity(op, &payload)
         } else if let Some(reason) = payload.get("rejected") {
             format!("  {op:<10} {reason}")
         } else {
@@ -2417,9 +2419,12 @@ impl Agent<'_> {
                 } else if self.explaining() {
                     self.accept()?;
                 } else {
-                    self.r.issue(Problem::partial(
-                        "The model stopped without a complete accepted contract.",
-                    ));
+                    let reason = if self.r.frozen.is_none() && !self.r.patch.is_empty() {
+                        "No test or verification contract was selected."
+                    } else {
+                        "The model stopped without a complete accepted contract."
+                    };
+                    self.r.issue(Problem::partial(reason));
                 }
                 Ok(None)
             }

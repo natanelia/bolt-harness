@@ -156,7 +156,7 @@ impl Session {
         let grants = setup.scope.grant.summary();
         let base = printable(&setup.scope.base.to_string_lossy());
         println!(
-            "  Root       {base}\n  Provider   {}  ·  {}  ·  {}\n  Per task   {} s  ·  {} MiB  ·  {} decisions  ·  {} edits",
+            "  Root       {base}\n  Provider   {}  ·  {}  ·  {}\n  Per task   {} s  ·  {} MiB  ·  {} decision{}  ·  {} edit{}",
             setup.provider.name(),
             printable(setup.model.as_deref().unwrap_or("default")),
             if self.limits.bare
@@ -176,7 +176,17 @@ impl Session {
             self.limits.seconds,
             self.limits.memory_mib,
             self.limits.max_model_calls,
-            self.limits.max_changes
+            if self.limits.max_model_calls == 1 {
+                ""
+            } else {
+                "s"
+            },
+            self.limits.max_changes,
+            if self.limits.max_changes == 1 {
+                ""
+            } else {
+                "s"
+            }
         );
         if let Some(id) = &setup.session {
             println!("  Session    {id} · task references only");
@@ -1094,12 +1104,13 @@ pub fn run(
                 Problem::recovery("Lost terminal control. Inspect the last task before continuing.")
             })?;
         let started = ui.current_task().is_some();
+        let proposal = ui.patch_shown && outcome == Status::Partial;
         writer = ui.finish_chat();
         if goal && outcome.code() != 0 && !started {
             if session.limits.help_level != Level::Minimal {
                 println!("  /edit  recall this request");
             }
-        } else if goal && outcome.code() != 0 {
+        } else if goal && outcome.code() != 0 && !proposal {
             if session.limits.help_level != Level::Minimal {
                 let hint = if plain {
                     "/edit  append to previous request"

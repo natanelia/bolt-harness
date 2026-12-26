@@ -92,11 +92,16 @@ fn collect(
         } else {
             format!("Type {challenge} and press Enter.")
         };
-        ui.event(
-            "confirm",
-            json!({}),
-            &format!("{prefix}  Confirm     {instruction} Ctrl+C cancels. Pasting is disabled."),
-        )?;
+        let prompt = if ui.inline() {
+            format!(
+                "{prefix}\n  {}  {}\n  Ctrl+C cancels. Pasting is disabled.",
+                ui.style("❯ Confirm", "1;38;5;209"),
+                ui.style(&instruction, "1")
+            )
+        } else {
+            format!("{prefix}  Confirm     {instruction} Ctrl+C cancels. Pasting is disabled.")
+        };
+        ui.event("confirm", json!({}), &prompt)?;
         ui.confirm_notice(clock)?;
         let delivered = clock.elapsed();
         let mut line = Confirmation::new(challenge);
@@ -128,17 +133,23 @@ fn collect(
                     Err(cancelled())
                 };
             }
-            if !rejected && line.rejected && second.as_ref().is_none_or(|p| p.rejected) {
+            if !line.rejected || second.as_ref().is_some_and(|p| !p.rejected) {
+                ui.confirmation_tick()?;
+            } else if !rejected {
                 ui.event(
                     "invalid_confirmation",
                     json!({}),
-                    "  Input rejected. Press Enter or Ctrl+C to return to chat.",
+                    if plain {
+                        "  Input rejected. Press Enter or Ctrl+C to return to chat."
+                    } else {
+                        "\r\x1b[K  Input rejected. Press Enter or Ctrl+C to return to chat."
+                    },
                 )?;
             }
         }
     })();
     if !plain {
-        ui.event("end_confirmation", json!({}), "\x1b[?2004l")?;
+        ui.event("end_confirmation", json!({}), "\r\x1b[K\x1b[?2004l")?;
     }
     answer
 }

@@ -115,6 +115,7 @@ const INPUTS: &[&str] = &[
     "src/store/tokens.rs",
     "src/store/watermark.rs",
     "src/ui.rs",
+    "src/ui/conversation.rs",
     "src/wire.rs",
     "tests/fixtures/lanes/acceptance.json",
     "tests/fixtures/lanes/correct.patch",

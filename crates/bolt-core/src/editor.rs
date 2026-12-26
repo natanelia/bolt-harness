@@ -314,11 +314,16 @@ impl Editor {
         if raw.is_some() {
             write!(stdout, "{}\x1b[?2004l", frame.erase())?;
             if let Input::Submit(line) = &outcome
-                && line.starts_with('/')
+                && label != "discard"
+                && (line.starts_with('/') || (self.composer.enabled() && !line.trim().is_empty()))
                 && crate::safe_text(line).is_ok()
             {
                 if self.composer.enabled() {
-                    writeln!(stdout, "❯ {line}")?;
+                    if !line.starts_with('/') && self.composer.color {
+                        writeln!(stdout, "\x1b[1;38;5;209m❯\x1b[0m {line}")?;
+                    } else {
+                        writeln!(stdout, "❯ {line}")?;
+                    }
                 } else {
                     writeln!(stdout, "{label} › {line}")?;
                 }
