@@ -8,6 +8,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import tomllib
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -80,6 +81,7 @@ class Quickstart(unittest.TestCase):
     def test_client_commands_match_quickstart(self):
         docs = (ROOT / "docs/MCP_QUICKSTART.md").read_text(encoding="utf-8")
         server = DEMO["definition"]("$BH", "$CHECKOUT")
+        self.assertEqual(server["args"], ["mcp", "--bare", "--base", "$CHECKOUT", "--read", "shop/pricing.py"])
         for client in ("codex", "pi", "claude", "agy"):
             commands = re.findall(rf"^{client} mcp .+$", docs, re.M)
             remove, = re.findall(rf"`({client} mcp remove [^`]+)`", docs)
@@ -89,6 +91,14 @@ class Quickstart(unittest.TestCase):
             self.assertIn('"$BH"', commands[0])
             self.assertIn('"$CHECKOUT"', commands[0])
 
+    def test_codex_session_uses_same_single_file_grant(self):
+        docs = (ROOT / "docs/MCP_QUICKSTART.md").read_text(encoding="utf-8")
+        command, = re.findall(r"^codex -c .+$", docs, re.M)
+        program, flag, option = shlex.split(command)
+        self.assertEqual([program, flag], ["codex", "-c"])
+        expected = DEMO["definition"]("/opt/Bolt demo/bh", "/opt/Bolt demo/examples/checkout")
+        self.assertEqual(tomllib.loads(option), {"mcp_servers": {"bolt-demo": expected}})
+
     def test_config_is_print_only_with_absolute_paths(self):
         with tempfile.TemporaryDirectory() as folder:
             # A non-executable placeholder is intentional. This path must never launch it.
@@ -96,7 +106,10 @@ class Quickstart(unittest.TestCase):
             path.touch()
             out = subprocess.check_output([sys.executable, "-IS", EXAMPLE, path.name, "--config"],
                                           cwd=folder, timeout=5)
-            self.assertEqual(json.loads(out), DEMO["definition"](path.resolve()))
+            expected = {"command": str(path.resolve()),
+                        "args": ["mcp", "--bare", "--base", str(ROOT / "examples/checkout"),
+                                 "--read", "shop/pricing.py"]}
+            self.assertEqual(json.loads(out), expected)
             self.assertEqual(list(path.parent.iterdir()), [path])
 
     def test_exact_bundled_witness(self):

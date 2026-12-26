@@ -6,22 +6,24 @@ To have **Bolt call another service**, see [Use an MCP tool in Bolt](MCP_CLIENT.
 
 ## Try it without changing a client profile
 
-Start in the root of a trusted [single-platform Bolt package](../README.md#choose-a-build). With a source build, set `BH` to its absolute executable path. The last line in each block is an optional smoke test using Python 3.9+ and the standard library.
+Start in the root of a trusted [single-platform Bolt package](../README.md#choose-a-build), or set `BOLT_DIR` to its absolute path from your client project. With a source build, set `BH` to its absolute executable path. The last line in each block is an optional smoke test using Python 3.9+ and the standard library.
 
 **Linux or macOS**
 
 ```sh
-BH="$(pwd -P)/bh"
-CHECKOUT="$(pwd -P)/examples/checkout"
-python3 -IS integrations/mcp/checkout.py "$BH"
+BOLT_DIR="$(pwd -P)"  # From another directory, use e.g. BOLT_DIR="/opt/Bolt demo"
+BH="$BOLT_DIR/bh"
+CHECKOUT="$BOLT_DIR/examples/checkout"
+python3 -IS "$BOLT_DIR/integrations/mcp/checkout.py" "$BH"
 ```
 
 **Windows PowerShell**
 
 ```powershell
-$BH = (Resolve-Path -LiteralPath .\bh.exe).Path
-$CHECKOUT = (Resolve-Path -LiteralPath .\examples\checkout).Path
-py -3 -IS .\integrations\mcp\checkout.py "$BH"
+$BOLT_DIR = (Get-Location).Path  # From another directory, use e.g. $BOLT_DIR = 'C:\Tools\Bolt demo'
+$BH = (Resolve-Path -LiteralPath "$BOLT_DIR\bh.exe").Path
+$CHECKOUT = (Resolve-Path -LiteralPath "$BOLT_DIR\examples\checkout").Path
+py -3 -IS "$BOLT_DIR\integrations\mcp\checkout.py" "$BH"
 ```
 
 The [example client](../integrations/mcp/checkout.py) initializes the server, lists the tools, calls `bolt_start` and `bolt_inspect`, then passes the returned span to `bolt_finish`. It checks the exact byte range and content, reopens the receipt with `bh review` and removes the temporary state. Expect this output from the unmodified example.
@@ -36,7 +38,11 @@ Append `--config` to the Python command for the JSON `command` and `args` with y
 
 ## Connect one client
 
-Use the same terminal with `BH` and `CHECKOUT` set. Each pair below saves a server and checks it. **Choose one pair.** Use a fresh name if `bolt-demo` is already taken. Some clients replace an existing registration. On Windows use the installed native executable or its `.cmd` launcher if a PowerShell shim consumes `--`.
+In the same terminal, **switch to the trusted project where you will open your client** before adding the server. Claude Code binds its default entry to that project. Bolt resolves `shop/pricing.py` under the absolute `CHECKOUT` path even when the client starts elsewhere.
+
+For your own file, set `CHECKOUT` to the absolute project root and replace `shop/pricing.py` after `--read` with its relative path. Adjust the question and line number too. The Python example and its `--config` output always use the bundled fixture.
+
+**Choose one client.** Use a fresh name if `bolt-demo` is already taken. Some clients replace an existing registration. On Windows use the installed native executable or its `.cmd` launcher if a PowerShell shim consumes `--`.
 
 Saved registrations persist across launches. Use a trusted client profile. A listing can start other configured servers. Your client controls its own permissions, transcripts, model calls and billing. Bolt grants access only to `shop/pricing.py` through these tools and keeps a [private task record](SESSIONS.md) when a task starts.
 
@@ -47,7 +53,13 @@ codex mcp add bolt-demo -- "$BH" mcp --bare --base "$CHECKOUT" --read shop/prici
 codex mcp get bolt-demo --json
 ```
 
-This saves a global entry. Check `enabled`, the executable and the separate argument strings. See [Codex session-only configuration](CODEX.md#mcp-tools) for a temporary alternative with a different example.
+This saves a global entry. Check `enabled`, the executable and the separate argument strings.
+
+For one session instead, skip the two commands above. Replace both absolute paths in this POSIX shell example. It starts Codex with the same single-file grant and leaves no server entry to remove.
+
+```sh
+codex -c 'mcp_servers.bolt-demo={command="/opt/Bolt demo/bh",args=["mcp","--bare","--base","/opt/Bolt demo/examples/checkout","--read","shop/pricing.py"]}'
+```
 
 ### Claude Code
 
@@ -80,7 +92,7 @@ Check the saved `stdio` entry and its arguments. `enabled` confirms the registra
 
 ## Ask a question
 
-After connecting, start a fresh client session. The following prompt can consume that client's quota. The Python smoke test above exercises the same question offline.
+Start a fresh session after saving a server, or continue in the one-session Codex window. The following prompt can consume that client's quota. The Python smoke test above exercises the same question offline.
 
 > Use only the bolt-demo MCP tools. Call bolt_start in ask mode with the goal “Where is the voucher applied?” Then call bolt_inspect for shop/pricing.py with start 7, end 7 and an empty query. Cite the returned span in bolt_finish and show the file and line.
 
@@ -88,7 +100,7 @@ The read-only inventory is `bolt_start`, `bolt_inspect`, `bolt_discover` and `bo
 
 ## Remove the entry
 
-Run only the command for the client you configured. Return to the same project for Claude Code. Use your chosen server name. This removes the registration. Existing transcripts and task history follow their own retention rules.
+Skip this step for the one-session Codex command. For a saved entry, run only the command for the client you configured. Return to the same project for Claude Code. Use your chosen server name. This removes the registration. Existing transcripts and task history follow their own retention rules.
 
 | Client | Command |
 | --- | --- |
