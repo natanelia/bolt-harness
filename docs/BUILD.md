@@ -227,3 +227,16 @@ python3 scripts/package.py --capture /absolute/new-capture \
 ### Historical alpha.6 inputs
 
 `scripts/check_alpha6.py` audits older samples using `evidence/alpha6/inputs.json.gz`. This pinned data holds the controller input blobs from `7e7893ca3a0dfac1b4a05c26e59c2bd87fe58e01` and the sign-in test and fixture from `dec68b8a3f4639ccab0d78600ce86c99d6346672`. The offline audit reads those bytes without executing them. Measurements apply only to the binary and harness identified by the corresponding report. For a working source build, `python3 scripts/test_inputs.py` independently checks the sorted checker inputs, including the pinned guest probe.
+
+## Compare a Rust repair and its paired export
+
+Use two pinned, trusted Linux release binaries. Both receive exactly the same scripted inspection and edit requests. Fresh synthetic worktrees exercise a short file, longer code, repeated lines, blank lines, a CRLF file without its final newline and two widely separated edits. The benchmark checks generated forward and inverse bytes, both revisions, three assertions, execution counts and the unmodified working tree. An invalid pair makes the comparison fail.
+
+```sh
+python3 -EsB scripts/bench_patch.py --control "$BEFORE" --trial "$AFTER" \
+  --control-revision "$OLD_COMMIT" --trial-revision "$NEW_COMMIT" \
+  --samples 100 --work "$PRIVATE_TMPFS" --storage ram --out pairs.jsonl
+python3 -EsB scripts/bench_patch.py --audit pairs.jsonl
+```
+
+Use full commit IDs. The driver logs the supplied IDs and hashes the binaries. Pair order alternates per condition after a warm-up. The combined time is the sum of the two serial commands for that sample. It excludes fixture creation, the driver's validation, model inference and developer time. Peak RSS is the larger of the two process high-water marks. The driver builds its small `wait4` wrapper using g++.
