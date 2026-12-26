@@ -11,7 +11,8 @@ Run `python3 -EsB scripts/audit_formal9.py` from the repository root to replay t
 | [Alpha.8 suite](#alpha8-model-coverage) | 15,114 | 575 | 324 |
 | [Client interruption, task outcome and delivery](../experiments/terminal/delivery/model/README.md) | 220 | 14 | 13 |
 | [Whole-pack preview](../experiments/addons/pack-preview/README.md) | 1,053 | 12 | 6 |
-| Combined across 49 bounded models | 16,387 | 601 | 343 |
+| [Grouped searches in Code Mode](../experiments/addons/grouped-search/model/README.md) | 1,050 | 20 | 10 |
+| Combined across 50 bounded models | 17,437 | 621 | 353 |
 
 These finite examples describe policies. They cannot prove the executable correct. The [private search history](../experiments/search/frozen/model/README.md) and [speculative read window](../experiments/search/leaf-window/model/README.md) experiments have separate results outside the release counts.
 

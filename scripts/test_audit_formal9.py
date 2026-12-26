@@ -8,9 +8,9 @@ import audit_formal9 as suite
 class FormalCoverage(unittest.TestCase):
     def test_search_experiments_stay_separate(self):
         result = suite.audit()
-        self.assertEqual(result["combined"], dict(models=49, states=16387, mutations=601, witnesses=343))
+        self.assertEqual(result["combined"], dict(models=50, states=17437, mutations=621, witnesses=353))
         self.assertEqual(set(result["research"]), {"LeafWindow", "FrozenSelection"})
-        self.assertEqual(set(result["additional"]), {"PackPreview", "TerminalDelivery"})
+        self.assertEqual(set(result["additional"]), {"PackPreview", "TerminalDelivery", "SearchGroup"})
 
     def test_pair_disagreement_detected_before_counting(self):
         for model, (folder, *_) in suite.CASES.items():

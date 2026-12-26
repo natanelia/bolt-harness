@@ -12,9 +12,10 @@ from check_evidence import digest, require
 CASES = {
     "TerminalDelivery": ("terminal/delivery/model", 320, 220, 5, 14, 13),
     "PackPreview": ("addons/pack-preview", 1377, 1053, 6, 12, 6),
+    "SearchGroup": ("addons/grouped-search/model", 1457, 1050, 10, 20, 10),
     "LeafWindow": ("search/leaf-window/model", 1569, 1241, 8, 7, 6),
 }
-PIN = "ff546b6a7bcadf103862715981575216e8616612f7a0acfd7d7c0f5c6810868f"
+PIN = "0adfa41dcbd59a306a502ab5e8518c94226f777d45c6f7fb3b07e2af84a9eb1c"
 
 
 def snapshot():
