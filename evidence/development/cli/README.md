@@ -4,6 +4,8 @@ On 26 December 2026, Bolt completed `--version` in a median **2.388 ms** and `--
 
 The CLI commands produce different amounts of text. This offline trial covered process launch through exit. Interactive readiness, file search, model latency and repair quality were outside its scope. We used [Bolt revision c7e005d](c7e005d.jsonl), the first Linux x86-64 alpha.7 test build. Later builds can report the same version with different bytes.
 
+The separate [MCP compatibility check](MCP.md) shows which offline commands actually requested a tool list and which only displayed saved settings.
+
 ## Results
 
 Each row has 100 successful measured processes. Percentiles are the 50th and 95th sorted observations. Each output was plain UTF-8 text. The byte counts include line endings.
