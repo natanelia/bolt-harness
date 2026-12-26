@@ -1,0 +1,18 @@
+/* The header stays readable before the first paint and without a GPU.
+   Only the engine's highlights mix with the native, live backdrop. */
+.header-inner { isolation: isolate; }
+.nav-glass {
+  position: absolute;
+  display: block;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .58;
+  mix-blend-mode: screen;
+  border-radius: inherit;
+}
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .nav-glass { display: none; }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .header-inner { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
