@@ -1,6 +1,10 @@
 //! External selections are opened explicitly. Only immutable identities enter
 //! the journal. The model cannot change a selection or inherit one on resume.
+mod channel;
 mod code;
+mod mcp;
+mod peer;
+pub(crate) use peer::Probe;
 mod extension;
 mod runner;
 mod skill;
@@ -35,6 +39,11 @@ pub struct Options {
     /// Expose a reviewed external pack of read-only functions. Up to four.
     #[arg(long = "extension", value_name = "FILE")]
     extensions: Vec<PathBuf>,
+    /// Authorize one fixed advisory call through a launcher-provided MCP socketpair.
+    #[arg(long, value_name = "PROFILE")]
+    mcp_server: Option<PathBuf>,
+    #[arg(skip)]
+    handle: Option<peer::Handle>,
     // Bind terminal selections to exactly what the developer saw.
     #[arg(skip)]
     pinned: Option<Box<Plan>>,
@@ -56,6 +65,8 @@ pub struct Plan {
     extensions: Vec<Binding>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     code_mode: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mcp: Option<Box<peer::Binding>>,
 }
 
 struct Document {
@@ -67,6 +78,7 @@ pub struct Loaded {
     pub plan: Plan,
     skills: Vec<Document>,
     extensions: Vec<extension::Pack>,
+    mcp: Option<peer::Profile>,
 }
 
 fn changed() -> Problem {
@@ -92,22 +104,32 @@ fn skill_path(input: &Path) -> Result<PathBuf> {
     std::path::absolute(input).map_err(|e| Problem::io("Cannot resolve skill selection", e))
 }
 
-fn required(skills: bool, extensions: bool, code: bool) -> impl Iterator<Item = Right> {
+fn required(skills: bool, extensions: bool, code: bool, mcp: bool) -> impl Iterator<Item = Right> {
     [
         (skills, Right::Skills),
         (extensions, Right::Extensions),
         (code, Right::CodeMode),
+        (mcp, Right::Mcp),
     ]
     .into_iter()
     .filter_map(|(active, right)| active.then_some(right))
 }
 
 impl Options {
+    pub fn uses_mcp(&self) -> bool {
+        self.mcp_server.is_some()
+    }
+
+    pub fn claim(&mut self) -> Result<()> {
+        self.handle = Some(peer::Handle::claim()?);
+        Ok(())
+    }
     fn rights(&self) -> impl Iterator<Item = Right> {
         required(
             !self.skills.is_empty(),
             !self.extensions.is_empty(),
             self.code_mode,
+            self.uses_mcp(),
         )
     }
     pub fn permitted(&self, rights: &BTreeSet<Right>) -> bool {
@@ -154,6 +176,13 @@ impl Options {
             plan.extensions.push(pin);
             extensions.push(pack);
         }
+        let mcp = if let Some(path) = &self.mcp_server {
+            let (pin, profile) = peer::Profile::open(path, root, self.handle.clone())?;
+            plan.mcp = Some(Box::new(pin));
+            Some(profile)
+        } else {
+            None
+        };
         if !plan.valid() {
             return Err(Problem::blocked(
                 "Use distinct valid skill and extension names within the input limits.",
@@ -163,6 +192,7 @@ impl Options {
             plan,
             skills,
             extensions,
+            mcp,
         })))
     }
 
@@ -179,7 +209,7 @@ impl Options {
     pub fn preview(&self, root: &Path, limits: &Limits, ui: &mut Ui) -> Result<Status> {
         let Some(loaded) = self.load(root, limits)? else {
             return ui.answer(
-                "No add-ons selected. Use --skill PATH, --extension FILE or --code-mode.",
+                "No add-ons selected. Use --skill PATH, --extension FILE, --code-mode or --mcp-server PROFILE.",
                 json!({"addons":null}),
             );
         };
@@ -206,7 +236,11 @@ impl Options {
         match (op, arg) {
             ("skills", "clear") => next.skills.clear(),
             ("extensions", "clear") => next.extensions.clear(),
-            ("skills" | "extensions" | "addons", "") => return self.pin(root, limits),
+            ("mcp", "clear") => {
+                next.mcp_server = None;
+                next.handle = None;
+            }
+            ("skills" | "extensions" | "addons" | "mcp", "") => return self.pin(root, limits),
             ("skill", path) if !path.is_empty() => next.skills.push(path.into()),
             ("extension", path) if !path.is_empty() => next.extensions.push(path.into()),
             ("code-mode", "on") => next.code_mode = true,
@@ -225,7 +259,8 @@ impl Options {
         next.pin(root, limits)?;
         if let (Some(prev), Some(now)) = (&self.pinned, &next.pinned)
             && (!now.skills.is_empty() && !now.skills.starts_with(&prev.skills)
-                || !now.extensions.is_empty() && !now.extensions.starts_with(&prev.extensions))
+                || !now.extensions.is_empty() && !now.extensions.starts_with(&prev.extensions)
+                || now.mcp.is_some() && now.mcp != prev.mcp)
         {
             return Err(changed());
         }
@@ -240,6 +275,7 @@ impl Plan {
             !self.skills.is_empty(),
             !self.extensions.is_empty(),
             self.code_mode,
+            self.mcp.is_some(),
         )
         .all(|r| rights.contains(&r))
     }
@@ -256,7 +292,11 @@ impl Plan {
                 })
                 && set.iter().map(|b| b.bytes).sum::<usize>() <= BYTES
         };
-        (!self.skills.is_empty() || self.code_mode || !self.extensions.is_empty())
+        (!self.skills.is_empty()
+            || self.code_mode
+            || !self.extensions.is_empty()
+            || self.mcp.is_some())
+            && self.mcp.as_ref().is_none_or(|pin| pin.valid())
             && valid(&self.skills, skill::MAX_BYTES)
             && valid(&self.extensions, extension::LIMIT)
     }
@@ -288,11 +328,22 @@ impl Plan {
         if self.code_mode {
             lines.push("  Code Mode  read-only subset · eight calls per program · no shell".into());
         }
+        if let Some(pin) = &self.mcp {
+            lines.push(pin.summary());
+        }
         lines.join("\n")
+    }
+
+    pub fn uses_mcp(&self) -> bool {
+        self.mcp.is_some()
+    }
+    pub fn mcp_request(&self, task: &str, revision: &str) -> Option<String> {
+        self.mcp.as_ref().map(|p| p.request(task, revision))
     }
 
     pub fn enable(&self, tools: &mut crate::provider::ToolSet) {
         tools.code = self.code_mode;
+        tools.mcp = self.uses_mcp();
         tools.extensions = !self.extensions.is_empty();
     }
 }
@@ -308,7 +359,17 @@ impl Loaded {
         for (pack, pin) in self.extensions.iter().zip(&self.plan.extensions) {
             pack.current(root, pin)?;
         }
+        if let (Some(profile), Some(pin)) = (&self.mcp, &self.plan.mcp) {
+            profile.current(root, pin)?;
+        }
         Ok(())
+    }
+
+    pub(crate) fn mcp_call(&self, args: &Value) -> Result<peer::Call<'_>> {
+        self.mcp
+            .as_ref()
+            .ok_or_else(|| Problem::blocked("No MCP profile was selected."))?
+            .prepare(args)
     }
 
     pub fn project(&self, view: &mut Value) {
@@ -320,7 +381,7 @@ impl Loaded {
                 })).collect::<Vec<_>>()
             });
         }
-        if !self.extensions.is_empty() || self.plan.code_mode {
+        if !self.extensions.is_empty() || self.plan.code_mode || self.mcp.is_some() {
             view["addons"] = self.catalog();
         }
     }

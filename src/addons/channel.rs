@@ -36,6 +36,11 @@ mod platform {
     pub struct Endpoint(());
     pub struct Channel<'a>(std::marker::PhantomData<&'a ()>);
 
+    impl Channel<'_> {
+        pub fn call_started(&self) -> bool {
+            false
+        }
+    }
     fn unsupported() -> Problem {
         Problem::blocked("The MCP socketpair channel is unavailable on this platform.")
     }
@@ -96,6 +101,7 @@ mod platform {
         bytes: Zeroizing<Vec<u8>>,
         phase: Phase,
         sends: u8,
+        call_started: bool,
     }
 
     #[derive(PartialEq)]
@@ -269,6 +275,7 @@ mod platform {
             bytes: Zeroizing::new(vec![0; FRAME]),
             phase: Phase::Ready,
             sends: 0,
+            call_started: false,
         };
         channel.check()?;
         channel.no_extra(false)?;
@@ -294,6 +301,9 @@ mod platform {
     }
 
     impl Channel<'_> {
+        pub fn call_started(&self) -> bool {
+            self.call_started
+        }
         fn check(&self) -> Result<()> {
             self.clock.guard()?;
             if self.deadline.expired() {
@@ -353,6 +363,7 @@ mod platform {
                 self.check()?;
                 self.no_extra(false)?;
                 sent += amount(self.endpoint.0.write(&self.bytes[sent..end]))?;
+                self.call_started |= sent > 0 && message["method"] == "tools/call";
             }
             self.check()?;
             self.sends += 1;

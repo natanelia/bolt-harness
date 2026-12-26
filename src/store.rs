@@ -424,6 +424,9 @@ pub struct Usage {
     pub chatgpt_requests: u8,
     #[serde(default, skip_serializing_if = "zero")]
     pub local_requests: u8,
+    /// One durable MCP exchange attempt, distinct from provider decisions.
+    #[serde(default, skip_serializing_if = "zero")]
+    pub mcp_requests: u8,
     pub reported_turns: u8,
     pub input_tokens: u64,
     pub cached_input_tokens: u64,
@@ -539,6 +542,8 @@ impl Receipt {
             && self.usage.edits == 0
             && self.usage.checks == 0
             && self.usage.guest_attempts == 0
+            && self.usage.mcp_requests == 0
+            && !self.addons.as_ref().is_some_and(|a| a.uses_mcp())
             && self.usage.codex_invocations == 0
             && self.usage.chatgpt_requests == 0
             && self.usage.local_requests == 0
@@ -780,6 +785,27 @@ impl Receipt {
             return Err(damaged());
         }
         Ok(candidate)
+    }
+    // Only an optional code or MCP span can hold the single MCP effect.
+    // Match the exact reviewed invocation to both its intent and its revision.
+    fn valid_mcp(&self, intent: Option<&(String, String, String)>) -> bool {
+        let mut spans = self.trace.spans.iter().filter(|s| {
+            matches!(s.operation.as_str(), "code" | "mcp") && s.metrics.effect_id.is_some()
+        });
+        let Some((effect, revision, request)) = intent else {
+            return self.usage.mcp_requests == 0 && spans.next().is_none();
+        };
+        self.usage.mcp_requests == 1
+            && self
+                .addons
+                .as_ref()
+                .and_then(|p| p.mcp_request(&self.task, revision))
+                .as_ref()
+                == Some(request)
+            && spans.next().is_some_and(|s| {
+                &s.revision == revision && s.metrics.effect_id.as_ref() == Some(effect)
+            })
+            && spans.next().is_none()
     }
     fn valid_estimates(&self) -> bool {
         let Some(rates) = self.bedrock.as_ref().and_then(|p| p.rates.as_ref()) else {
@@ -1207,6 +1233,7 @@ fn validate_frames(
     let mut guest_groups = std::collections::BTreeMap::<String, String>::new();
     let mut guest_attempts = std::collections::BTreeMap::<String, Vec<String>>::new();
     let mut model_effects = vec![];
+    let mut mcp_intent = None;
     let mut codex_attempts = 0usize;
     let mut bedrock_attempts = 0usize;
     let mut lines = vec![];
@@ -1283,7 +1310,7 @@ fn validate_frames(
                 && valid_hex(&effect, 32)
                 && matches!(
                     operation.as_str(),
-                    "codex" | "chatgpt" | "bedrock" | "local" | "guest" | "guest_group"
+                    "codex" | "chatgpt" | "bedrock" | "local" | "guest" | "guest_group" | "mcp"
                 )
                 && effects.insert(effect.clone()) =>
             {
@@ -1313,6 +1340,13 @@ fn validate_frames(
                         return Err(damaged());
                     }
                     attempts.push(request.clone());
+                } else if operation == "mcp" {
+                    if mcp_intent
+                        .replace((effect.clone(), revision, request.clone()))
+                        .is_some()
+                    {
+                        return Err(damaged());
+                    }
                 } else if operation == "bedrock" {
                     bedrock_attempts += 1;
                 } else if operation == "chatgpt" {
@@ -1470,6 +1504,7 @@ fn validate_frames(
                     && (r.checker != contract::checker_id()
                         || r.usage
                             .reconciled(&r.trace, &r.provider, Some(&model_effects)))
+                    && r.valid_mcp(mcp_intent.as_ref())
                     && codex_attempts == usize::from(r.usage.codex_invocations)
                     && chatgpt_attempts == usize::from(r.usage.chatgpt_requests)
                     && (r.provider == "chatgpt" || chatgpt_attempts == 0)

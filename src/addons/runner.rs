@@ -117,6 +117,9 @@ impl Loaded {
                 "tools":self.extensions.iter().flat_map(|p|p.catalog()).collect::<Vec<_>>()
             });
         }
+        if let Some(profile) = &self.mcp {
+            view["mcp"] = profile.catalog();
+        }
         view
     }
 
@@ -160,6 +163,10 @@ impl Loaded {
                     invoke(name, args)
                 }
             })?,
+            "mcp" if self.mcp.is_some() => {
+                charge(&mut left)?;
+                invoke("mcp", parse(text)?)?
+            }
             "extension" if !self.extensions.is_empty() => {
                 self.extension(parse(text)?, &mut left, &mut invoke)?
             }

@@ -350,7 +350,9 @@ enum Command {
     Fix(Task),
     /// Run a bounded agent session noninteractively. Use --json for a client.
     Run(Task),
-    /// Connect an existing Codex client over local MCP stdio. One task per process.
+    /// Inspect tools on one launcher-selected MCP connection. No tool invocation.
+    McpProbe(addons::Probe),
+    /// Offer Bolt tools over MCP stdio to an existing client. One task per process.
     Mcp(Selection),
     /// Preview or run a checked, deterministic source operation.
     #[command(subcommand)]
@@ -529,6 +531,7 @@ fn dispatch(
             ui.answer(&text, value)
         }
         Command::Code(program) => program.run(clock, ui),
+        Command::McpProbe(probe) => probe.run(clock, ui),
         Command::Skills { base, options } => options.preview(&base, &clock.limits, ui),
         Command::Search(options) => options.execute(ui, clock),
         Command::Files(options) => options.execute(ui, clock),
@@ -876,11 +879,34 @@ fn main() -> ExitCode {
     run_cli(cli)
 }
 
+// Fail before starting workers or launching children with an unclaimed
+// inherited descriptor. An environment variable alone never enables a peer.
+fn claim_mcp(command: &mut Command) -> crate::problem::Result<()> {
+    match command {
+        Command::McpProbe(probe) => probe.claim(),
+        Command::Ask(Task { setup: t, .. })
+        | Command::Fix(Task { setup: t, .. })
+        | Command::Run(Task { setup: t, .. })
+        | Command::Chat(t)
+            if t.addons.uses_mcp() =>
+        {
+            t.addons.claim()
+        }
+        _ if std::env::var_os("BOLT_MCP_FD").is_some() => Err(Problem::blocked(
+            "An inherited MCP connection needs mcp-probe or an explicit --mcp-server profile.",
+        )),
+        _ => Ok(()),
+    }
+}
+
 fn run_cli(cli: Cli) -> ExitCode {
     let Cli {
-        command,
+        mut command,
         options: cli,
     } = cli;
+    if let Err(problem) = claim_mcp(&mut command) {
+        return ExitCode::from(Ui::new(cli.json, cli.plain).fail(&problem).code());
+    }
     let flag = Arc::new(AtomicBool::new(false));
     if !console::install(flag.clone()) {
         if matches!(command, Command::Mcp(_)) {

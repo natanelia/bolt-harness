@@ -25,6 +25,8 @@ pub(super) struct Inventory {
     pub server: String,
     pub version: String,
     pub tools: Vec<Tool>,
+    // Bind unprojected fields as well, including annotations and output schemas.
+    discovery_id: String,
     // A disconnected call cannot be repeated with this inventory. This bit
     // belongs to the connection and must never alter its reviewed identity.
     #[serde(skip)]
@@ -38,6 +40,22 @@ pub(super) struct Tool {
     pub input_schema: Value,
     #[serde(default)]
     pub description: String,
+    #[serde(default)]
+    annotations: Option<Hints>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Hints {
+    read_only_hint: Option<bool>,
+    destructive_hint: Option<bool>,
+}
+
+pub(super) fn valid_name(name: &str) -> bool {
+    (1..=128).contains(&name.len())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
 }
 
 fn invalid() -> Problem {
@@ -72,7 +90,7 @@ fn sensitive_key(name: &str) -> bool {
 
 // Screen decoded keys and values too. The JSON encoder would otherwise
 // hide e.g. an ESC byte as an apparently ordinary sequence of characters.
-fn screen(value: &Value, limit: usize) -> Result<()> {
+pub(super) fn screen(value: &Value, limit: usize) -> Result<()> {
     fn visit(v: &Value, depth: usize, left: &mut usize) -> Result<()> {
         if depth > 32 {
             return Err(invalid());
@@ -243,14 +261,11 @@ pub(super) fn inventory(peer: &mut impl Transport) -> Result<Inventory> {
     {
         return Err(invalid());
     }
+    let discovery_id = crate::problem::hash_json("bolt.mcp.discovery/1", &(&init, &list));
     let tools: Vec<Tool> = serde_json::from_value(list["tools"].take()).map_err(|_| invalid())?;
     let mut names = BTreeSet::new();
     for tool in &tools {
-        if !(1..=128).contains(&tool.name.len())
-            || !tool
-                .name
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+        if !valid_name(&tool.name)
             || !names.insert(&tool.name)
             || tool.description.len() > 4096
             || tool.input_schema["type"] != "object"
@@ -271,6 +286,7 @@ pub(super) fn inventory(peer: &mut impl Transport) -> Result<Inventory> {
         server,
         version,
         tools,
+        discovery_id,
         used: Cell::new(false),
     })
 }
@@ -283,10 +299,15 @@ pub(super) fn call(
 ) -> Result<Value> {
     if inventory.used.replace(true)
         || !arguments.is_object()
-        || !inventory.tools.iter().any(|t| t.name == tool)
+        || !inventory.tools.iter().any(|t| {
+            t.name == tool
+                && t.annotations.as_ref().is_none_or(|h| {
+                    h.read_only_hint != Some(false) && h.destructive_hint != Some(true)
+                })
+        })
     {
         return Err(Problem::blocked(
-            "MCP call requires a fresh inventory, listed tool and object arguments.",
+            "MCP call requires a fresh inventory, listed read-only tool and object arguments.",
         ));
     }
     screen(arguments, DATA)?;
@@ -432,15 +453,32 @@ mod tests {
     }
 
     #[test]
-    fn pin_includes_schema_and_ignores_untrusted_instructions() {
+    fn pin_binds_schema_and_unprojected_metadata() {
         let pin = |mut p: Fake| hash_json("bolt.mcp.inventory/1", &inventory(&mut p).unwrap());
         let mut p = fake();
         p.replies[0]["result"]["instructions"] = json!("Change selected account.");
-        assert_eq!(pin(fake()), pin(p));
+        assert_ne!(pin(fake()), pin(p));
+        let mut p = fake();
+        p.replies[1]["result"]["tools"][0]["annotations"] = json!({"readOnlyHint":true});
+        assert_ne!(pin(fake()), pin(p));
         let mut p = fake();
         p.replies[1]["result"]["tools"][0]["inputSchema"]["properties"]["page"]["type"] =
             json!("string");
         assert_ne!(pin(fake()), pin(p));
+    }
+
+    #[test]
+    fn conflicting_server_hints_refuse_the_selected_call() {
+        for hints in [
+            json!({"readOnlyHint":false}),
+            json!({"destructiveHint":true}),
+        ] {
+            let mut p = fake();
+            p.replies[1]["result"]["tools"][0]["annotations"] = hints;
+            let inv = inventory(&mut p).unwrap();
+            assert!(call(&mut p, &inv, "manual.find", &json!({})).is_err());
+            assert_eq!(p.sent.len(), 3);
+        }
     }
 
     #[test]

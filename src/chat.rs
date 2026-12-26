@@ -55,6 +55,7 @@ const GUIDE: &str =
   /skill PATH   select advisory SKILL.md         /skills clear
   /extension PATH  add a read-only tool pack     /extensions clear
   /code-mode on|off  read-only programs          /addons       show · clear to remove
+  /mcp [clear]       show or drop the launcher-selected MCP tool
   /session      checkpoint and recent turns
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /accept [ID]  /revise [ID]  /reject [ID]       review and record one local decision
@@ -311,7 +312,7 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
-            "skill" | "skills" | "extension" | "extensions" | "code-mode" | "addons" => {
+            "skill" | "skills" | "extension" | "extensions" | "code-mode" | "addons" | "mcp" => {
                 self.setup
                     .addons
                     .update(op, arg, &setup.scope.base, &self.limits)?;

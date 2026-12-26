@@ -29,6 +29,7 @@ pub enum Right {
     Skills,
     CodeMode,
     Extensions,
+    Mcp,
     Chatgpt,
     Codex,
     Local,

@@ -185,6 +185,7 @@ pub fn run(
 ) -> Result<Status> {
     if clock.limits.no_history
         && (req.intent != "ask"
+            || req.addons.uses_mcp()
             || !matches!(req.provider, Some(Route::Session))
             || req.budget.is_some()
             || req.session.is_some()
@@ -2141,12 +2142,29 @@ impl Agent<'_> {
         let kind = match mode {
             "code" => "code",
             "extension" => "extension",
+            "mcp" => "mcp",
             _ => return Err(Problem::blocked("Unknown optional tool.")),
         };
         self.timed(kind, |s, m| {
             m.bytes_in = input.len() as u64;
             let result = selected.invoke(mode, input, &json!({}), |name, args| {
                 s.guard()?;
+                if name == "mcp" {
+                    let call = selected.mcp_call(&args)?;
+                    let request = selected
+                        .plan
+                        .mcp_request(&s.r.task, &s.r.revision)
+                        .ok_or_else(|| {
+                            Problem::blocked("MCP call requires an explicit profile.")
+                        })?;
+                    let effect = s.intent("mcp", request)?;
+                    s.r.usage.mcp_requests = 1;
+                    m.effect_id = Some(effect.clone());
+                    let outcome = call.run(s.clock, || s.recheck());
+                    s.settle(effect, &outcome)?;
+                    s.guard()?;
+                    return outcome;
+                }
                 let r = &s.r;
                 let (value, lookup) = crate::addons::builtin(&mut s.workspace, name, args, || {
                     Ok(
