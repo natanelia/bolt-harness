@@ -1155,6 +1155,184 @@ mod tests {
         }
     }
 
+    // Encode the whole example independently of the scanner's page sizes,
+    // match loop and incremental digest calls. No omitted entries here.
+    fn reference_revision(root: &Path, name: &str, data: &[u8], directory: bool) -> String {
+        let dir = super::root(root).unwrap().1;
+        let object = dir.dir_metadata().unwrap();
+        let file = dir.symlink_metadata(name).unwrap();
+        let mut encoded = b"bolt.live-scan/1".to_vec();
+        for (tag, path, meta) in [
+            (b'r', ".", &object),
+            (b'd', ".", &object),
+            (b'f', name, &file),
+        ] {
+            if !directory && tag == b'd' {
+                continue;
+            }
+            encoded.push(tag);
+            encoded.extend_from_slice(&(path.len() as u64).to_le_bytes());
+            encoded.extend_from_slice(path.as_bytes());
+            encoded.extend_from_slice(&meta.dev().to_le_bytes());
+            encoded.extend_from_slice(&meta.ino().to_le_bytes());
+            encoded.extend_from_slice(&mode(meta).to_le_bytes());
+        }
+        encoded.extend_from_slice(&(data.len() as u64).to_le_bytes());
+        if !directory && data.len() as u64 >= LARGE_FILE {
+            let prefix = Sha256::digest(&encoded);
+            encoded = b"bolt.live-file/2".to_vec();
+            encoded.extend_from_slice(&prefix);
+            encoded.extend_from_slice(blake3::hash(data).as_bytes());
+        } else {
+            encoded.extend_from_slice(data);
+        }
+        encoded.extend_from_slice(&0u64.to_le_bytes());
+        hex::encode(Sha256::digest(encoded))
+    }
+
+    #[test]
+    fn multiple_pages_keep_split_utf8_matches_and_full_revision() {
+        let project = tempfile::tempdir().unwrap();
+        let path = project.path().join("pages.ts");
+        let mut bytes = vec![b' '; LARGE_FILE as usize + 2 * PAGE + 74];
+        let mut hits = Vec::new();
+        for i in 1..=bytes.len() / PAGE {
+            let split = i % 3 + 1;
+            let start = i * PAGE - LOOKAHEAD - split;
+            bytes[start..start + 6].copy_from_slice("📦ok".as_bytes());
+            let end = i * PAGE - split;
+            bytes[end..end + 4].copy_from_slice("🦀".as_bytes());
+            bytes[end + 5] = b'\n';
+            hits.push((start, i));
+        }
+        fs::write(&path, &bytes).unwrap();
+        let clock = Clock::new(Limits::new(20, 1024), Arc::new(AtomicBool::new(false)));
+        let queries = ["📦ok".to_owned(), "🦀".to_owned()];
+        let mut scan = scanner(&clock, &queries, None).unwrap();
+        let first = scan.pass(project.path(), "pages.ts", false).unwrap();
+        assert_eq!(
+            first,
+            reference_revision(project.path(), "pages.ts", &bytes, false)
+        );
+        for pattern in &scan.patterns {
+            assert_eq!(pattern.matches as usize, hits.len());
+            assert_eq!(pattern.hits.len(), HITS);
+        }
+        for (hit, (byte, line)) in scan.patterns[0].hits.iter().zip(hits) {
+            assert_eq!(hit["byte"], byte);
+            assert_eq!(hit["line"], line);
+        }
+        scan.verify = true;
+        assert_eq!(first, scan.pass(project.path(), "pages.ts", false).unwrap());
+        *bytes.last_mut().unwrap() = b'!';
+        fs::write(&path, &bytes).unwrap();
+        assert_ne!(first, scan.pass(project.path(), "pages.ts", false).unwrap());
+
+        let split = 4 * (PAGE - LOOKAHEAD) - 3;
+        bytes[split..split + 12].copy_from_slice(b"access_token");
+        fs::write(&path, &bytes).unwrap();
+        assert!(
+            scanner(&clock, &queries, None)
+                .unwrap()
+                .pass(project.path(), "pages.ts", false)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn directory_scan_matches_complete_bytes_at_both_page_boundaries() {
+        let project = tempfile::tempdir().unwrap();
+        let leaf = "A rounded name.ts";
+        let path = project.path().join(leaf);
+        let clock = Clock::new(Limits::new(20, 1024), Arc::new(AtomicBool::new(false)));
+        let queries = ["abc".to_owned(), "bca".to_owned()];
+        for len in [
+            0,
+            1,
+            17,
+            511,
+            512,
+            PAGE - LOOKAHEAD,
+            PAGE - 1,
+            PAGE,
+            PAGE + 1,
+        ] {
+            let body = "abcabc\r\n".repeat(len / 8 + 1);
+            let body = &body[..len];
+            fs::write(&path, body).unwrap();
+            let expected = reference_revision(project.path(), leaf, body.as_bytes(), true);
+            let mut scan = scanner(&clock, &queries, None).unwrap();
+            assert_eq!(scan.pass(project.path(), ".", true).unwrap(), expected);
+            assert_eq!((scan.files, scan.bytes), (1, len as u64));
+            for pattern in &scan.patterns {
+                let all = body.match_indices(pattern.query).collect::<Vec<_>>();
+                assert_eq!(pattern.matches as usize, all.len());
+                assert_eq!(pattern.hits.len(), HITS.min(all.len()));
+                for (hit, (byte, _)) in pattern.hits.iter().zip(all) {
+                    assert_eq!(hit["path"], leaf);
+                    assert_eq!(hit["byte"], byte);
+                    assert_eq!(hit["line"], byte / 8 + 1);
+                }
+            }
+            scan.verify = true;
+            assert_eq!(scan.pass(project.path(), ".", true).unwrap(), expected);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn byte_admission_and_leaf_permissions_precede_search() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let project = tempfile::tempdir().unwrap();
+        let dir = root(project.path()).unwrap().1;
+        let leaf = "item.ts";
+        let path = project.path().join(leaf);
+        let clock = Clock::new(Limits::new(20, 1024), Arc::new(AtomicBool::new(false)));
+        let queries = ["abc".to_owned()];
+        fs::write(&path, "abc").unwrap();
+        let check = |name: &str, remaining: u64| {
+            let mut scan = scanner(&clock, &queries, None).unwrap();
+            scan.bytes = MAX_TOTAL - remaining;
+            assert!(scan.file(&dir, name, name, false).is_err());
+            assert_eq!(scan.patterns[0].matches, 0);
+        };
+        check(leaf, 2);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o1600)).unwrap();
+        check(leaf, 3);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        symlink(leaf, project.path().join("other.ts")).unwrap();
+        check("other.ts", 3);
+        fs::hard_link(&path, project.path().join("alias.ts")).unwrap();
+        check(leaf, 3);
+    }
+
+    #[test]
+    fn name_screening_covers_nonmatching_files() {
+        let project = tempfile::tempdir().unwrap();
+        let clock = Clock::new(Limits::new(20, 1024), Arc::new(AtomicBool::new(false)));
+        let queries = ["visible".to_owned()];
+        for i in 0..65 {
+            fs::write(project.path().join(format!("file_{i}.ts")), "visible").unwrap();
+        }
+        let scan = || {
+            scanner(&clock, &queries, None)
+                .unwrap()
+                .pass(project.path(), ".", true)
+        };
+        assert!(scan().is_ok());
+        for name in [
+            "late_ghp_example.py",
+            "sk-12345678901234567890.ts",
+            "aCCesS_tOken.rs",
+        ] {
+            let path = project.path().join(name);
+            fs::write(&path, "no match").unwrap();
+            assert!(scan().is_err(), "{name}");
+            fs::remove_file(&path).unwrap();
+        }
+        assert!(scan().is_ok());
+    }
+
     #[test]
     fn changed_second_walk_exposes_a_different_revision_even_without_a_hit() {
         let dir = tempfile::tempdir().unwrap();
