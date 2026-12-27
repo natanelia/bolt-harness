@@ -230,6 +230,8 @@ impl Approval {
 
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Inventory {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) project: bool,
     pub directories: Vec<(String, bool)>,
     pub omitted: usize,
     pub membership: String,
@@ -239,6 +241,7 @@ pub struct Inventory {
 
 #[derive(Default)]
 struct Walk {
+    project: bool,
     // Each handle releases its scratch when recursion returns. Only a
     // 16 KiB buffer per active depth is needed on Linux (at most 16).
     buffers: Vec<Listing>,
@@ -415,7 +418,7 @@ impl Walk {
                 "Directory grants overlap. Select disjoint directories and use --read for individual exceptions.",
             ));
         }
-        let (folders, entries) = if globs.is_empty() {
+        let (folders, entries) = if globs.is_empty() && !self.project {
             (128, 2048)
         } else {
             (2048, 65536)
@@ -462,7 +465,7 @@ impl Walk {
                 if self.paths.insert(path, writable).is_some() {
                     return Err(Problem::blocked("Duplicate directory entry."));
                 }
-                if self.paths.len() > PATH_CAP {
+                if !self.project && self.paths.len() > PATH_CAP {
                     return Err(Problem::exhausted(
                         "Directory selection exceeds 64 source files. Narrow the scope or add --glob.",
                     ));
@@ -476,7 +479,10 @@ impl Walk {
 }
 impl Inventory {
     fn walk(&self, dir: &Dir, approved: Option<&Original>) -> Result<(Walk, String)> {
-        let mut walk = Walk::default();
+        let mut walk = Walk {
+            project: self.project,
+            ..Default::default()
+        };
         for (path, allow) in &self.directories {
             walk.visit(&select_dir(dir, path)?, path, *allow, &self.globs, approved)?;
         }
@@ -539,7 +545,7 @@ pub(super) struct Selected {
 }
 
 impl Approval {
-    pub(super) fn select(&self, dir: &Dir) -> Result<Selected> {
+    pub(super) fn select(&self, dir: &Dir, project: bool) -> Result<Selected> {
         if self.scopes.len() + self.contexts.len() > 16
             || self.files.len() + self.read.len() + self.create.len() + self.delete.len() > PATH_CAP
         {
@@ -551,6 +557,7 @@ impl Approval {
             return Err(Problem::blocked("--glob requires --context or --scope."));
         }
         let mut inventory = Inventory {
+            project,
             globs: Globs::new(&self.globs)?,
             directories: self
                 .scopes
@@ -630,7 +637,7 @@ impl Approval {
                 },
             ));
         }
-        if paths.len() > PATH_CAP {
+        if !project && paths.len() > PATH_CAP {
             return Err(Problem::exhausted("A task can include up to 64 files."));
         }
         Ok(Selected {

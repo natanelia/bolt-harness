@@ -402,6 +402,17 @@ pub fn excludes(base: Option<&Path>, ancestor: &Path, handle: &Dir) -> Result<()
     Ok(())
 }
 
+// Ordinary project chat budgets the immutable working set separately
+// from explicit CLI scopes. Per-file, journal and provider limits remain.
+impl Inventory {
+    fn byte_budget(&self) -> usize {
+        if self.project {
+            16 * 1024 * 1024
+        } else {
+            TREE_CAP
+        }
+    }
+}
 pub const TREE_CAP: usize = 384 * 1024;
 pub const PATH_CAP: usize = 64;
 pub const PATCH_CAP: usize = 160 * 1024;
@@ -683,7 +694,7 @@ impl Scope {
                 "The project folder changed. Check the folder and try again.",
             ));
         }
-        let selected = grant.select(&dir)?;
+        let selected = grant.select(&dir, expected.is_some())?;
         let mut entries = BTreeMap::new();
         let mut current = Files::new();
         let mut paths = BTreeSet::new();
@@ -722,8 +733,12 @@ impl Scope {
                 return Err(Problem::blocked("Aliased file in the selected scope."));
             }
             total += view.source.len();
-            if total > TREE_CAP {
-                return Err(Problem::exhausted("The selected sources exceed 384 KiB."));
+            if total > selected.inventory.byte_budget() {
+                return Err(Problem::exhausted(if selected.inventory.project {
+                    "Project snapshot exceeds 16 MiB."
+                } else {
+                    "The selected sources exceed 384 KiB."
+                }));
             }
             entries.insert(
                 path.clone(),
@@ -796,7 +811,7 @@ impl Scope {
                 .get(path)
                 .ok_or_else(|| Problem::blocked("Missing approved source."))?;
             bytes += text.len();
-            if text.len() > FILE_CAP || bytes > TREE_CAP {
+            if text.len() > FILE_CAP || bytes > self.inventory.byte_budget() {
                 return Err(Problem::exhausted("Private revision exceeds source limit."));
             }
             let meta = if (!entry.manifest.present && text.is_empty())
@@ -915,7 +930,7 @@ impl Scope {
                 return Err(stale_source());
             }
             total += view.source.len();
-            if total > TREE_CAP {
+            if total > self.inventory.byte_budget() {
                 return Err(stale_source());
             }
             current.insert(path.clone(), view.source.into());
@@ -972,7 +987,7 @@ impl Scope {
             }
             identities.push(view.id);
             total += view.source.len();
-            if total > TREE_CAP {
+            if total > self.inventory.byte_budget() {
                 return Err(stale_source());
             }
             current.insert(path.clone(), view.source.into());
@@ -1113,4 +1128,124 @@ mod live_tests {
             assert!(result.is_err(), "accepted {change}");
         }
     }
+}
+
+/// Swap a staged sibling with the selected file so a competing save never
+/// disappears under an unconditional rename. Check the displaced inode too.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) fn install(
+    scope: &Scope,
+    path: &str,
+    old: &str,
+    new: &str,
+    check: impl Fn() -> Result<()>,
+) -> Result<()> {
+    use cap_std::fs::PermissionsExt;
+    use std::io::Write;
+    let dir = scope.current_root(None)?;
+    let entry = &scope.entries[path];
+    let permissions = entry.manifest.mode;
+    if !entry.editable()
+        || !entry.manifest.present
+        || permissions & !0o777 != 0
+        || permissions & 0o200 == 0
+    {
+        return Err(Problem::blocked("This file requires manual installation."));
+    }
+    with_selected(&dir, path, |folder, leaf| {
+        // Replacing an inode can silently discard ACLs or extended attributes.
+        // Refuse files whose metadata the staged copy cannot preserve.
+        use cap_std::fs::MetadataExt as NativeMetadata;
+        use std::os::fd::AsRawFd;
+        let (preimage, meta) = checked_leaf(folder, leaf, FILE_CAP)?;
+        // SAFETY: the descriptor stays open. A zero length asks only for the
+        // size of the attribute list and never dereferences the null pointer.
+        #[cfg(target_os = "linux")]
+        let attributes = unsafe { libc::flistxattr(preimage.as_raw_fd(), std::ptr::null_mut(), 0) };
+        #[cfg(target_os = "macos")]
+        let attributes =
+            unsafe { libc::flistxattr(preimage.as_raw_fd(), std::ptr::null_mut(), 0, 0) };
+        if attributes != 0 || identity(&meta) != entry.id {
+            return Err(Problem::blocked(
+                "File identity or extended metadata requires manual installation.",
+            ));
+        }
+        let tmp = format!("bolt-{}.tmp", crate::store::id()?);
+        let mut file = crate::store::create_file(folder, &tmp, false)?;
+        let write =
+            || Problem::recovery(format!("Check {path} and sibling {tmp} before continuing."));
+        let destination = file.metadata().map_err(|_| write())?;
+        if NativeMetadata::uid(&destination) != NativeMetadata::uid(&meta)
+            || NativeMetadata::gid(&destination) != NativeMetadata::gid(&meta)
+        {
+            let _ = folder.remove_file(&tmp);
+            return Err(Problem::blocked("Cannot preserve file ownership."));
+        }
+        file.write_all(new.as_bytes())
+            .and_then(|_| file.set_permissions(cap_std::fs::Permissions::from_mode(permissions)))
+            .and_then(|_| file.sync_all())
+            .map_err(|_| write())?;
+        let matches_old = |name: &str| {
+            read_text(folder, name, FILE_CAP)
+                .is_ok_and(|(text, id, m)| text == old && id == entry.id && m == permissions)
+        };
+        let staged = read_text(folder, &tmp, FILE_CAP)?;
+        let matches_new = |name: &str| {
+            read_text(folder, name, FILE_CAP)
+                .is_ok_and(|v| v == staged && v.0 == new && v.2 == permissions)
+        };
+        let swap = || {
+            #[cfg(target_os = "linux")]
+            {
+                use rustix::fs::{RenameFlags, renameat_with};
+                renameat_with(folder, leaf, folder, tmp.as_str(), RenameFlags::EXCHANGE).is_ok()
+            }
+            #[cfg(target_os = "macos")]
+            {
+                use std::ffi::CString;
+                let a = CString::new(leaf).unwrap();
+                let b = CString::new(tmp.as_str()).unwrap();
+                // SAFETY: names and directory descriptor live through the call.
+                unsafe {
+                    libc::renameatx_np(
+                        folder.as_raw_fd(),
+                        a.as_ptr(),
+                        folder.as_raw_fd(),
+                        b.as_ptr(),
+                        libc::RENAME_SWAP,
+                    ) == 0
+                }
+            }
+        };
+        if !matches_old(leaf) || !matches_new(&tmp) || check().is_err() || !swap() {
+            if matches_new(&tmp) {
+                let _ = folder.remove_file(&tmp);
+            }
+            return Err(write());
+        }
+        if !matches_old(&tmp) {
+            if matches_new(leaf) {
+                let _ = swap();
+            }
+            return Err(write());
+        }
+        if !matches_new(leaf) {
+            return Err(write());
+        }
+        folder.remove_file(&tmp).map_err(|_| write())?;
+        crate::store::sync_dir(folder)
+    })
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub(crate) fn install(
+    _: &Scope,
+    _: &str,
+    _: &str,
+    _: &str,
+    _: impl Fn() -> Result<()>,
+) -> Result<()> {
+    Err(Problem::blocked(
+        "Direct installation requires a supported atomic file exchange.",
+    ))
 }
