@@ -1,0 +1,352 @@
+diff --git a/src/source/scan.rs b/src/source/scan.rs
+index fd9af4e..ad8d63a 100644
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -643,7 +643,15 @@ impl Scan<'_> {
+             path.push('/');
+         }
+         let from = path.len();
+-        for (span, is_dir) in children {
++        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
++        let consumed = if from == 0 {
++            self.batches(dir, &names, &children)?
++        } else {
++            0
++        };
++        #[cfg(not(all(target_os = "linux", target_pointer_width = "64")))]
++        let consumed = 0;
++        for (span, is_dir) in children.into_iter().skip(consumed) {
+             let name = &names[range(&span)];
+             path.truncate(from);
+             path.push_str(name);
+@@ -862,6 +870,330 @@ impl Scan<'_> {
+     }
+ }
+ 
++// Only already selected, flat directory leaves are eligible. Read windows
++// are bounded, with exactly one logical writer for revisions and results.
++#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
++mod leaves {
++    use super::*;
++    use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, Stat, fstat, openat2, statat};
++    use std::{sync::mpsc::sync_channel, thread};
++
++    const WIDTH: usize = 96;
++    const WORKERS: usize = 3;
++    const MIN_ENTRIES: usize = 4096;
++
++    struct Leaf<'a> {
++        name: &'a str,
++        observed: Stat,
++    }
++
++    fn same(a: &Stat, b: &Stat) -> bool {
++        a.st_dev == b.st_dev
++            && a.st_ino == b.st_ino
++            && a.st_size == b.st_size
++            && a.st_mode == b.st_mode
++            && a.st_nlink == b.st_nlink
++            && a.st_mtime == b.st_mtime
++            && a.st_mtime_nsec == b.st_mtime_nsec
++            && a.st_ctime == b.st_ctime
++            && a.st_ctime_nsec == b.st_ctime_nsec
++    }
++
++    fn ordinary(m: &Stat, limit: usize) -> bool {
++        FileType::from_raw_mode(m.st_mode) == FileType::RegularFile
++            && m.st_nlink == 1
++            && m.st_mode & 0o7000 == 0
++            && m.st_size as u64 <= limit as u64
++    }
++
++    impl<'a> Leaf<'a> {
++        fn inspect(dir: &Dir, name: &'a str) -> Option<Self> {
++            let observed = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
++            ordinary(&observed, PAGE).then_some(Self { name, observed })
++        }
++
++        fn len(&self) -> usize {
++            self.observed.st_size as usize
++        }
++
++        // Match the portable reader's regular file, link, mode, timestamp,
++        // identity, length and EOF checks. Never read a changed preimage.
++        fn read(&self, dir: &Dir, clock: &Clock, data: &mut [u8]) -> Result<()> {
++            let mut file = match openat2(
++                dir,
++                self.name,
++                OFlags::RDONLY
++                    | OFlags::CLOEXEC
++                    | OFlags::NOFOLLOW
++                    | OFlags::NOCTTY
++                    | OFlags::NONBLOCK,
++                Mode::empty(),
++                ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
++            ) {
++                Ok(fd) => fs::File::from(fd),
++                Err(rustix::io::Errno::NOSYS) => {
++                    checked_leaf(dir, self.name, MAX_FILE)?.0.into_std()
++                }
++                Err(e) => {
++                    return Err(Problem::io(
++                        "Cannot open the selected file safely",
++                        e.into(),
++                    ));
++                }
++            };
++            let actual = fstat(&file)
++                .map_err(|e| Problem::io("Cannot identify the selected file", e.into()))?;
++            if !ordinary(&actual, MAX_FILE) {
++                return Err(Problem::blocked(
++                    "Special modes, hard links, oversized files and non-regular files are excluded.",
++                ));
++            }
++            if !same(&actual, &self.observed) {
++                return Err(Problem::stale("The file changed during opening."));
++            }
++            if !data.is_empty() {
++                clock.guard()?;
++                file.read_exact(data)
++                    .map_err(|e| Problem::io("Cannot read source page", e))?;
++            }
++            if file
++                .read(&mut [0])
++                .map_err(|e| Problem::io("Cannot confirm end of file", e))?
++                != 0
++                || !same(
++                    &actual,
++                    &fstat(&file)
++                        .map_err(|e| Problem::io("Cannot identify the open file", e.into()))?,
++                )
++                || !same(
++                    &actual,
++                    &statat(dir, self.name, AtFlags::SYMLINK_NOFOLLOW)
++                        .map_err(|e| Problem::io("Cannot confirm the selected file", e.into()))?,
++                )
++            {
++                return Err(Problem::stale("The selected file changed while reading."));
++            }
++            Ok(())
++        }
++    }
++
++    // A worker receives a slot only when this entire group fits. All
++    // metadata, including the name binding before open, stays on that
++    // worker. The controller receives a single canonical hash input.
++    fn reserve<'a>(
++        dir: &Dir,
++        clock: &Clock,
++        names: &'a str,
++        entries: &[(std::ops::Range<u32>, bool)],
++        verify: bool,
++        leaves: &mut Vec<Leaf<'a>>,
++    ) -> Result<bool> {
++        leaves.clear();
++        let mut available = PAGE;
++        for (span, _) in entries {
++            clock.guard()?;
++            let name = &names[span.start as usize..span.end as usize];
++            if valid_path_tail(name, 0).is_err() || (!verify && safe_text(name).is_err()) {
++                return Ok(false);
++            }
++            let Some(leaf) = Leaf::inspect(dir, name) else {
++                return Ok(false);
++            };
++            let Some(next) = available.checked_sub(37 + name.len() + leaf.len()) else {
++                return Ok(false);
++            };
++            available = next;
++            leaves.push(leaf);
++        }
++        Ok(true)
++    }
++
++    struct Frame<'a> {
++        data: Vec<u8>,
++        patterns: Vec<Pattern<'a>>,
++        bytes: u64,
++    }
++    impl<'a> Frame<'a> {
++        fn new(patterns: &[Pattern<'a>]) -> Self {
++            Self {
++                data: Vec::with_capacity(PAGE),
++                patterns: patterns
++                    .iter()
++                    .map(|p| Pattern {
++                        query: p.query,
++                        finder: p.finder.clone(),
++                        matches: 0,
++                        next: 0,
++                        hits: vec![],
++                    })
++                    .collect(),
++                bytes: 0,
++            }
++        }
++
++        fn read(
++            &mut self,
++            dir: &Dir,
++            clock: &Clock,
++            leaves: &[Leaf<'_>],
++            verify: bool,
++        ) -> Result<()> {
++            self.data.clear();
++            self.bytes = 0;
++            for p in &mut self.patterns {
++                p.matches = 0;
++                p.hits.clear();
++            }
++            for leaf in leaves {
++                clock.guard()?;
++                let name = leaf.name;
++                let m = &leaf.observed;
++                let frame = &mut self.data;
++                frame.push(b'f');
++                frame.extend_from_slice(&(name.len() as u64).to_le_bytes());
++                frame.extend_from_slice(name.as_bytes());
++                frame.extend_from_slice(&m.st_dev.to_le_bytes());
++                frame.extend_from_slice(&m.st_ino.to_le_bytes());
++                frame.extend_from_slice(&(m.st_mode & 0o7777).to_le_bytes());
++                frame.extend_from_slice(&(leaf.len() as u64).to_le_bytes());
++                let at = frame.len();
++                frame.resize(at + leaf.len(), 0);
++                let data = &mut frame[at..];
++                leaf.read(dir, clock, data)?;
++                self.bytes += data.len() as u64;
++                if !verify {
++                    let text = source_text(data, true)?;
++                    Screen::default().page(text, data.len())?;
++                    for p in &mut self.patterns {
++                        p.next = 0;
++                        p.scan(name, 0, 1, text, text.len());
++                    }
++                }
++            }
++            Ok(())
++        }
++
++        fn commit(&mut self, scan: &mut Scan<'_>, count: usize) {
++            scan.tree.update(&self.data);
++            scan.files += count;
++            scan.bytes += self.bytes;
++            for (to, from) in scan.patterns.iter_mut().zip(&mut self.patterns) {
++                to.matches += from.matches;
++                to.hits
++                    .extend(from.hits.drain(..).take(HITS - to.hits.len()));
++            }
++        }
++    }
++
++    struct Lane<'a> {
++        submit: std::sync::mpsc::SyncSender<Frame<'a>>,
++        done: std::sync::mpsc::Receiver<Result<Option<Frame<'a>>>>,
++    }
++    fn interrupted<T>(_: T) -> Problem {
++        Problem::blocked("Incomplete source batch.")
++    }
++
++    impl Scan<'_> {
++        pub(super) fn batches(
++            &mut self,
++            dir: &Dir,
++            names: &str,
++            entries: &[(std::ops::Range<u32>, bool)],
++        ) -> Result<usize> {
++            use crate::runtime::{CONTROLLER_MIB, headroom_mib};
++            let clock = self.clock;
++            let verify = self.verify;
++            let count = entries.len().div_ceil(WIDTH);
++            if entries.len() < MIN_ENTRIES
++                || self.paths.is_some()
++                || self.output.is_some()
++                || !self.input.live()
++                || entries.iter().any(|(_, directory)| *directory)
++                || self.bytes + (count * PAGE) as u64 > MAX_TOTAL
++                || clock.limits.pool_mib.is_some()
++                || clock.limits.memory_mib < CONTROLLER_MIB + 2
++                || headroom_mib().is_none_or(|n| n < CONTROLLER_MIB + 2)
++                || !thread::available_parallelism().is_ok_and(|n| n.get() > WORKERS)
++            {
++                return Ok(0);
++            }
++            thread::scope(|scope| {
++                let mut lanes = Vec::with_capacity(WORKERS);
++                // A single admission token follows sorted preflights. Passing
++                // it before reading lets up to three bodies proceed at once.
++                // A failed preflight closes that path before any later body.
++                let mut gates: Vec<_> = (0..WORKERS)
++                    .map(|_| {
++                        let (signal, wait) = sync_channel(1);
++                        (signal, Some(wait))
++                    })
++                    .collect();
++                for first in 0..WORKERS {
++                    let permit = gates[first].1.take().unwrap();
++                    let advance = gates[(first + 1) % WORKERS].0.clone();
++                    let (submit, pending) = sync_channel(2);
++                    let (publish, done) = sync_channel(2);
++                    for _ in 0..2 {
++                        let frame = Frame::new(if verify { &[] } else { &self.patterns });
++                        submit.send(frame).map_err(interrupted)?;
++                    }
++                    let worker = thread::Builder::new().stack_size(128 * 1024).spawn_scoped(
++                        scope,
++                        move || {
++                            let mut leaves = Vec::with_capacity(WIDTH);
++                            for (i, chunk) in entries
++                                .chunks(WIDTH)
++                                .enumerate()
++                                .skip(first)
++                                .step_by(WORKERS)
++                            {
++                                let status = reserve(dir, clock, names, chunk, verify, &mut leaves);
++                                if permit.recv().is_err() {
++                                    break;
++                                }
++                                if !matches!(status, Ok(true)) {
++                                    let _ = publish.send(status.map(|_| None));
++                                    break;
++                                }
++                                let Ok(mut frame) = pending.recv() else {
++                                    break;
++                                };
++                                if i + 1 < count && advance.send(()).is_err() {
++                                    break;
++                                }
++                                let result = frame
++                                    .read(dir, clock, &leaves, verify)
++                                    .map(|()| Some(frame));
++                                let stop = result.is_err();
++                                if publish.send(result).is_err() || stop {
++                                    break;
++                                }
++                            }
++                        },
++                    );
++                    if worker.is_err() {
++                        return Ok(0);
++                    }
++                    lanes.push(Lane { submit, done });
++                }
++                gates[0].0.send(()).map_err(interrupted)?;
++                drop(gates);
++                let start = self.files;
++                for (i, chunk) in entries.chunks(WIDTH).enumerate() {
++                    let lane = &lanes[i % WORKERS];
++                    let Some(mut frame) = lane.done.recv().map_err(interrupted)?? else {
++                        break;
++                    };
++                    clock.guard()?;
++                    frame.commit(self, chunk.len());
++                    let _ = lane.submit.send(frame);
++                }
++                Ok(self.files - start)
++            })
++        }
++    }
++}
++
+ fn scanner<'a>(
+     clock: &'a Clock,
+     queries: &'a [String],

@@ -1,0 +1,30 @@
+{
+  "schema": "bolt.large-stream-check/1",
+  "builds": [
+    "6a2d8f242a5eadd35699ef123eed2130de86042a57f1bb5c038d219d23555209",
+    "67d1bface56b1d25a65869b19c2468a6d3dfd79371a9ad3708bc6de18e160980"
+  ],
+  "checks": {
+    "unicode": 0,
+    "page-offset": 0,
+    "offset-mid-scalar": 2,
+    "page-line": 0,
+    "ranges": 0,
+    "legacy-pin": 0,
+    "current-pin": 0,
+    "exact-multiple": 0,
+    "stale-pin": 5,
+    "bad-utf8-begin": 2,
+    "bad-utf8-across": 2,
+    "bad-utf8-end": 2,
+    "marker-begin": 2,
+    "marker-across": 2,
+    "marker-end": 2,
+    "control-begin": 2,
+    "control-across": 2,
+    "control-end": 2,
+    "word-begin": 2,
+    "word-across": 2,
+    "word-end": 2
+  }
+}

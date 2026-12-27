@@ -1,0 +1,234 @@
+diff --git a/src/source/scan.rs b/src/source/scan.rs
+index fd9af4e..5091058 100644
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -26,6 +26,7 @@ use sha2::{Digest, Sha256};
+ const CHAT_PAGE: usize = 12 * 1024;
+ const PAGE: usize = 64 * 1024;
+ const LOOKAHEAD: usize = 256;
++const CARRY: usize = LOOKAHEAD + 6;
+ 
+ // Large standalone files cannot enter a private edit scope. Keep the exact
+ // v1 identity for every pinnable input, all trees and names-only listings.
+@@ -411,6 +412,133 @@ struct Scan<'a> {
+     bytes: u64,
+ }
+ 
++struct Stream<'s, 'p> {
++    path: &'s str,
++    patterns: &'s mut [Pattern<'p>],
++    output: &'s mut Option<Window>,
++    screen: Screen,
++    offset: usize,
++    line: u64,
++}
++impl Stream<'_, '_> {
++    fn page(&mut self, buf: &[u8], last: bool) -> Result<usize> {
++        let text = source_text(buf, last)?;
++        let take = if last {
++            buf.len()
++        } else {
++            boundary(text, text.len() - LOOKAHEAD)
++        };
++        self.screen.page(text, take)?;
++        for pattern in &mut *self.patterns {
++            pattern.scan(self.path, self.offset, self.line, text, take);
++        }
++        let locate = if last {
++            matches!(&self.output,Some(Window::Exact(r)) if r.pending())
++        } else {
++            self.output.as_ref().is_some_and(Window::needs_lines)
++                || self.patterns.iter().any(|p| p.hits.len() < HITS)
++        };
++        let through = if locate {
++            self.line + newlines(&text[..take])
++        } else {
++            self.line
++        };
++        if let Some(window) = &mut self.output {
++            window.collect(self.offset, self.line, through, &text[..take], last)?;
++        }
++        self.line = through;
++        self.offset += take;
++        Ok(take)
++    }
++
++    // One checked descriptor stays on the caller. The scoped consumer owns
++    // the search, disclosure and newline state, including the exact overlap.
++    fn overlap(
++        &mut self,
++        file: &mut cap_std::fs::File,
++        clock: &Clock,
++        hash: &mut blake3::Hasher,
++        len: usize,
++    ) -> Option<Result<()>> {
++        use crate::runtime::{CONTROLLER_MIB, headroom_mib};
++        use std::{sync::mpsc::sync_channel, thread};
++        const BLOCK: usize = 4 * PAGE;
++        if len < 8 * 1024 * 1024
++            || clock.limits.pool_mib.is_some()
++            || clock.limits.memory_mib < CONTROLLER_MIB + 2
++            || headroom_mib().is_none_or(|n| n < CONTROLLER_MIB + 2)
++            || !thread::available_parallelism().is_ok_and(|n| n.get() > 1)
++        {
++            return None;
++        }
++        thread::scope(|scope| {
++            let (ready, consumer) = sync_channel::<(Box<[u8]>, usize)>(2);
++            let (recycle, empty) = sync_channel(2);
++            for _ in 0..2 {
++                recycle
++                    .send(vec![0u8; BLOCK + CARRY].into_boxed_slice())
++                    .ok()?;
++            }
++            let worker = thread::Builder::new()
++                .stack_size(128 * 1024)
++                .spawn_scoped(scope, move || -> Result<bool> {
++                    let mut suffix = [0u8; CARRY];
++                    let mut retained = 0;
++                    for (mut slot, n) in consumer {
++                        clock.guard()?;
++                        let first = CARRY - retained;
++                        slot[first..CARRY].copy_from_slice(&suffix[..retained]);
++                        let data = &slot[first..CARRY + n];
++                        let last = self.offset + data.len() == len;
++                        let take = self.page(data, last)?;
++                        if last {
++                            return Ok(self.offset == len);
++                        }
++                        retained = data.len() - take;
++                        suffix[..retained].copy_from_slice(&data[take..]);
++                        if recycle.send(slot).is_err() {
++                            break;
++                        }
++                    }
++                    Ok(false)
++                })
++                .ok()?;
++            let result = (|| -> Result<()> {
++                let mut pending = len;
++                let interrupted = || Problem::blocked("Incomplete source stream.");
++                while pending > 0 {
++                    clock.guard()?;
++                    let mut slot = empty.recv().map_err(|_| interrupted())?;
++                    let n = pending.min(BLOCK);
++                    let data = &mut slot[CARRY..CARRY + n];
++                    file.read_exact(data)
++                        .map_err(|e| Problem::io("Cannot read source page", e))?;
++                    hash.update(data);
++                    ready.send((slot, n)).map_err(|_| interrupted())?;
++                    pending -= n;
++                }
++                Ok(())
++            })();
++            drop(ready);
++            // Keep the recycle receiver alive through the join. The penultimate
++            // page may still be in progress when the final page is submitted.
++            // Closing a channel alone cannot establish complete screening.
++            let completed = worker
++                .join()
++                .unwrap_or_else(|_| Err(Problem::blocked("Source consumer failed.")));
++            drop(empty);
++            Some(completed.and_then(|complete| {
++                result?;
++                if complete {
++                    Ok(())
++                } else {
++                    Err(Problem::blocked("Incomplete source stream."))
++                }
++            }))
++        })
++    }
++}
++
+ impl Scan<'_> {
+     fn mark(&mut self, kind: u8, path: &str, meta: &Metadata) {
+         self.tree.update([kind]);
+@@ -462,7 +590,7 @@ impl Scan<'_> {
+         }
+         let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
+         if self.buffer.is_empty() {
+-            self.buffer = vec![0; PAGE].into_boxed_slice();
++            self.buffer = vec![0; PAGE + CARRY].into_boxed_slice();
+         }
+         self.mark(b'f', path, &meta);
+         self.bytes += meta.len();
+@@ -483,10 +611,6 @@ impl Scan<'_> {
+             None
+         };
+         checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
+-            let mut offset = 0;
+-            let mut retained = 0;
+-            let mut line = 1;
+-            let mut screen = Screen::default();
+             for pattern in &mut self.patterns {
+                 pattern.next = 0;
+             }
+@@ -496,9 +620,24 @@ impl Scan<'_> {
+             {
+                 window.collect(0, 1, 1, "", true)?;
+             }
+-            while offset < len {
++            let mut stream = Stream {
++                path,
++                patterns: &mut self.patterns,
++                output: &mut self.output,
++                screen: Screen::default(),
++                offset: 0,
++                line: 1,
++            };
++            if !self.verify
++                && let Some(hash) = &mut body
++                && let Some(result) = stream.overlap(file, self.clock, hash, len)
++            {
++                return result;
++            }
++            let mut retained = 0;
++            while stream.offset < len {
+                 self.clock.guard()?;
+-                let filled = PAGE.min(len - offset);
++                let filled = (PAGE + retained).min(len - stream.offset);
+                 let buf = &mut self.buffer[..filled];
+                 file.read_exact(&mut buf[retained..])
+                     .map_err(|e| Problem::io("Cannot read source page", e))?;
+@@ -512,38 +651,10 @@ impl Scan<'_> {
+                     self.tree.update(fresh);
+                 }
+                 if self.verify {
+-                    offset += filled;
++                    stream.offset += filled;
+                     continue;
+                 }
+-                let last = offset + filled == len;
+-                let text = source_text(buf, last)?;
+-                let take = if last {
+-                    filled
+-                } else {
+-                    boundary(text, text.len() - LOOKAHEAD)
+-                };
+-                screen.page(text, take)?;
+-                for pattern in &mut self.patterns {
+-                    pattern.scan(path, offset, line, text, take);
+-                }
+-                // Once all requested line locations are known, only
+-                // screening, hashing and any remaining match counts matter.
+-                let locate = if last {
+-                    matches!(&self.output, Some(Window::Exact(r)) if r.pending())
+-                } else {
+-                    self.output.as_ref().is_some_and(Window::needs_lines)
+-                        || self.patterns.iter().any(|p| p.hits.len() < HITS)
+-                };
+-                let through = if locate {
+-                    line + newlines(&text[..take])
+-                } else {
+-                    line
+-                };
+-                if let Some(window) = &mut self.output {
+-                    window.collect(offset, line, through, &text[..take], last)?;
+-                }
+-                line = through;
+-                offset += take;
++                let take = stream.page(buf, stream.offset + filled == len)?;
+                 retained = filled - take;
+                 if retained > 0 {
+                     buf.copy_within(take.., 0);

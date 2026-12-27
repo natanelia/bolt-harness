@@ -1,0 +1,35 @@
+{
+  "schema": "bolt.search-boundaries/1",
+  "builds": [
+    "6a2d8f242a5eadd35699ef123eed2130de86042a57f1bb5c038d219d23555209",
+    "a4db6ec83f3fa5b6a7a757e4ba1c070c7d380c659a51b8867a9ae7f40698632e"
+  ],
+  "checks": {
+    "base": 0,
+    "insufficient-memory": 3,
+    "serial-floor": 0,
+    "filtered": 0,
+    "framing-plus-0": 0,
+    "framing-plus-1": 0,
+    "empty-0": 0,
+    "large-0": 0,
+    "marker-0": 2,
+    "empty-96": 0,
+    "large-96": 0,
+    "marker-96": 2,
+    "empty-192": 0,
+    "large-192": 0,
+    "marker-192": 2,
+    "empty-287": 0,
+    "large-287": 0,
+    "marker-287": 2,
+    "empty-576": 0,
+    "large-576": 0,
+    "marker-576": 2,
+    "empty-4223": 0,
+    "large-4223": 0,
+    "marker-4223": 2,
+    "ordered-failure-before-fallback": 2,
+    "restored": 0
+  }
+}

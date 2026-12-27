@@ -1,12 +1,48 @@
 # Searching 8,192 files and reading 32 MiB
 
-**Keep the production reader unchanged.** The [serial prototype](../evidence/development/search8192/serial.patch) reduced the median paired time for 8,192 files by 7.1% in the first trial and 9.6% in a follow-up. The first trial's p95 rose 13.9%. Direct four-worker ripgrep finished first in all 200 pairs against the prototype on that tree. The long-read results changed direction across trials.
+**Three concurrent readers cut the 8,192-file search p50 from 92.049 to 55.335 ms.** They used 45.2% more CPU. Four-worker ripgrep from the installed Codex distribution took 29.312 ms. Bolt checked the content twice and screened it for disclosure. The ripgrep comparison covers matching paths, line numbers and byte offsets. It excludes the rest of the Codex harness.
 
-Neither study meets the [revision 3 promotion criteria](PRD.md). The median ratios exceed 0.85, the high-percentile results vary and both studies use one generated workload family. A [second prototype](../evidence/development/search8192/one-reader.patch) that handed pages from a scoped reader to the controller also failed its short preliminary comparison. Both patches are archived experiments.
+**Keep the ordinary reader as the default.** Both parallel experiments improve the p50 for their target searches. Neither meets the [revision 3 criteria](PRD.md) for promotion. CPU cost increased, the 32 MiB excerpt p95 regressed, and all the samples use one generated workload family on a single machine.
 
-## Complete results
+## Concurrent readers
 
-Each time is p50 / p95 in milliseconds for a fresh process. A win means the serial prototype finished before the original Bolt build in the same randomized round. The ratio is the median of the 100 paired prototype times divided by the corresponding original times.
+Each row covers 100 randomized rounds on the same machine and CPUs 1–4. Each arm ran once per round as a fresh process after one warm-up. Times are p50 / p95 in milliseconds. Wins and ratios compare the experimental reader to the original Bolt build at `7b28124` in the same round. The ratio column gives the p50 of those individual ratios. All percentiles use [nearest rank](../scripts/compare.py).
+
+| Workload | Original Bolt | Experimental reader | Direct command | Wins · ratio |
+| --- | ---: | ---: | ---: | ---: |
+| [8,192 files × 512 B](../evidence/development/search8192/ordered-reader.jsonl) | 92.049 / 127.088 | 55.335 / 80.269 | rg 29.312 / 43.230 | 96 · 0.611 |
+| [32 MiB search](../evidence/development/search8192/stream-reader.jsonl) | 55.110 / 91.540 | 45.097 / 75.557 | rg 22.325 / 34.213 | 87 · 0.825 |
+| [32 MiB excerpts](../evidence/development/search8192/stream-reader.jsonl) | 43.249 / 57.807 | 38.573 / 73.137 | sed 36.948 / 54.251 | 67 · 0.911 |
+
+The next table gives p50 CPU milliseconds / p50 peak RSS in KiB. The directory reader traded 41.431 ms of additional CPU for 36.714 ms less elapsed time at p50. A build or local model competing for those cores may see a different outcome.
+
+| Workload | Original Bolt | Experimental reader | Direct command |
+| --- | ---: | ---: | ---: |
+| 8,192 files | 91.568 / 4,996 | 132.999 / 5,160 | 65.527 / 6,272 |
+| 32 MiB search | 54.779 / 5,060 | 58.372 / 5,204 | 22.205 / 34,944 |
+| 32 MiB excerpts | 42.997 / 5,060 | 49.110 / 5,076 | 36.734 / 896 |
+
+Nine-round pilots of the [first directory reader](../evidence/development/search8192/three-reader-pilot.jsonl), [ordered directory reader](../evidence/development/search8192/ordered-reader-pilot.jsonl) and [revised stream reader](../evidence/development/search8192/stream-reader-pilot.jsonl) are separate from these figures. The directory pilots ran alongside compilation. The first design won seven of nine pairs but increased p95 from 146.505 to 194.788 ms. Only the second proceeded to a 100-round directory study.
+
+### How the readers differ
+
+The controller still hashes the canonical directory stream in sorted order. Both directory experiments use three scoped readers on 64-bit Linux. They require at least four available CPUs, at least 2 MiB above the controller admission floor and a flat project root with at least 4,096 selected files. Each reader checks metadata on up to 96 names and fits the original file headers and bytes into 64 KiB. If a group does not fit, Bolt switches back to the ordinary reader for that group and the rest of the walk. This makes the tested case favorable to batching. A single large file early in the sort order can remove almost all of the benefit.
+
+The first design waits for the controller to admit each group. The second passes an ordering token from one reader to the next as soon as the preceding preflight succeeds. Each reader can have two pages in circulation. An incomplete preflight prevents later groups from reading bodies. Only the controller merges counts and hit excerpts, in sorted order. It preserves the first eight matches per literal.
+
+The large-file experiment overlaps two first-pass operations on single files of at least 8 MiB. The descriptor owner reads and hashes the bytes. A scoped consumer screens UTF-8 text and extracts matches or excerpts. Two recyclable 256 KiB pages include an extra 262 bytes each for boundary text. A preliminary design dropped the recycle receiver before the consumer had finished. A missing final excerpt stopped the pilot. The revised design keeps that receiver alive and requires an explicit acknowledgment that the consumer reached the exact file length. The independent second walk remains serial.
+
+The 26 extra [directory controls](../evidence/development/search8192/tree-edge.py) compare complete answers and denials at worker boundaries, with empty files, 64 KiB framing and overflow, changing fallback points, eight simultaneous literals, late disclosure markers and constrained memory. They also compute the directory revision independently. The 21 extra [stream controls](../evidence/development/search8192/stream-edge.py) check Unicode splits, byte and line requests, exact and partial final blocks, both pin schemes and denials at the beginning, across a page and near EOF. Every experiment also passed 42 general file safety checks. These tests do not prove correctness under every possible scheduler or concurrent filesystem change.
+
+## Earlier readers
+
+The [serial prototype](../evidence/development/search8192/serial.patch) reduced the paired p50 time for 8,192 files by 7.1% in the first trial and 9.6% in a follow-up. The first trial's p95 rose 13.9%. Direct four-worker ripgrep finished first in all 200 pairs against this prototype. The long-read results changed direction across trials.
+
+The serial ratios exceed 0.85, the high-percentile results vary and both studies use one generated workload family. An [earlier prototype](../evidence/development/search8192/one-reader.patch) that handed pages from one scoped reader to the controller also failed its short preliminary comparison. Both patches are archived experiments.
+
+### Complete results
+
+Each time is p50 / p95 in milliseconds for a fresh process. A win means the serial prototype finished before the original Bolt build in the same randomized round. The ratio is the p50 of the 100 paired prototype times divided by the corresponding original times.
 
 | Search or read | Bolt at `7b28124` | Serial prototype | Direct command | Wins · ratio |
 | --- | ---: | ---: | ---: | ---: |
@@ -23,7 +59,7 @@ Each time is p50 / p95 in milliseconds for a fresh process. A win means the seri
 
 The search control is ripgrep 15.2.0 from the installed Codex distribution, with four workers and fixed strings. The excerpt control is GNU sed 4.9. The driver runs these commands directly on explicit generated paths. The Codex command executor could not access the private tmpfs fixture in this environment. That comparison is unavailable. The [earlier terminal trial](../evidence/alpha9/files/README.md) used a different build and execution path. These measurements cover local file operations only.
 
-## CPU and peak memory
+### CPU and peak memory
 
 Each cell gives median child CPU milliseconds / median peak RSS in KiB for the first trial. The [launcher](../scripts/measure_child.cpp) uses Linux `wait4` to measure the child from fork through exit. RSS counts shared resident pages in full. These counters exclude the launcher, file cache outside the process, other processes and any model.
 
@@ -36,7 +72,7 @@ Each cell gives median child CPU milliseconds / median peak RSS in KiB for the f
 
 The [nine-round pilot](../evidence/development/search8192/one-reader-pilot.jsonl) of the scoped reader ran under competing load. On the 8,192-file tree its median time was 126.15 ms against 113.63 ms for the original, with 122.905 ms against 105.876 ms of median CPU. This was a screening experiment. Its measurements are separate from both 100-pair trials.
 
-## What the experiments changed
+### What the earlier experiments changed
 
 - The serial prototype uses descriptor-relative Linux metadata operations on short regular directory leaves. It compares device, inode, mode, link count, length, modification time and change time before and after reading. It retains the independent EOF check, second walk and revision encoding. The root directory walker borrows each name until a hit needs a copy.
 - The serial reader also keeps the overlap for UTF-8 and literal matching outside each fresh 64 KiB read. This gives the large-file digest full aligned blocks. It costs up to 262 extra bytes of buffer capacity.
@@ -76,4 +112,20 @@ From the current repository root, set `OLD` and `NEW` to the absolute paths of t
 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$NEW" --cycles 100 --out fresh.jsonl
 taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$NEW" --cycles 100 --out pinned.jsonl
 python3 -EsB scripts/check_port_safety.py "$NEW" fresh-safety.json
+```
+
+### Repeat the reader comparisons
+
+Apply one of the three [controller-coordinated](../evidence/development/search8192/three-reader.patch), [ordered](../evidence/development/search8192/ordered-reader.patch) or [streaming](../evidence/development/search8192/stream-reader.patch) patches to a fresh copy of the same pinned source. The first two patches target the tree. The last targets large reads. Each patch was replayed against the pinned scanner and compared byte for byte with the source used to build that candidate. Use the release settings above. `TREE` below points at the ordered reader binary and `STREAM` at the revised streaming binary.
+
+```sh
+E=evidence/development/search8192
+for sample in three-reader-pilot ordered-reader-pilot stream-reader-pilot ordered-reader stream-reader
+do
+  python3 -ISB scripts/bench_8192.py --audit "$E/$sample.jsonl"
+done
+taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$TREE" --cycles 100 --cases tree --out tree.jsonl
+taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$STREAM" --cycles 100 --cases large ranges --out stream.jsonl
+python3 -ISB "$E/tree-edge.py" "$OLD" "$TREE" tree-edge.json
+python3 -ISB "$E/stream-edge.py" "$OLD" "$STREAM" stream-edge.json
 ```
