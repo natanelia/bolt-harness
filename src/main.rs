@@ -87,21 +87,21 @@ struct Options {
     /// Private directory outside the selected project.
     #[arg(long, global = true, value_name = "DIR")]
     state: Option<PathBuf>,
-    /// Wall clock limit, including model waits, guest setup and checks.
-    #[arg(long,global=true,default_value_t=DEFAULT_TIMEOUT,value_parser=clap::value_parser!(u64).range(0..=3600))]
-    timeout: u64,
+    /// Task seconds, including model waits and checks. Unset in chat, otherwise 600.
+    #[arg(long,global=true,value_parser=clap::value_parser!(u64).range(0..=3600))]
+    timeout: Option<u64>,
     /// Workload admission budget. The VM has separate hard limits.
     #[arg(long,global=true,default_value_t=DEFAULT_MEMORY_MIB,value_parser=clap::value_parser!(u64).range(0..=1048576))]
     memory_mib: u64,
     /// Share admission capacity across participating agent tasks in this state directory.
     #[arg(long,global=true,value_parser=clap::value_parser!(u64).range(1..=1048576))]
     pool_mib: Option<u64>,
-    /// Upper bound on decisions. A provider request can use subscription quota.
-    #[arg(long,global=true,default_value_t=DEFAULT_DECISIONS,value_parser=clap::value_parser!(u8).range(1..=32))]
-    max_decisions: u8,
-    /// Bound the number of distinct private changes including failed candidates.
-    #[arg(long,global=true,default_value_t=DEFAULT_EDITS,value_parser=clap::value_parser!(u8).range(1..=8))]
-    max_edits: u8,
+    /// Model decision limit. Unset in chat, otherwise 12. Calls may use subscription quota.
+    #[arg(long,global=true,value_parser=clap::value_parser!(u8).range(1..=32))]
+    max_decisions: Option<u8>,
+    /// Limit private changes, including failed candidates. Unset in chat, otherwise 4.
+    #[arg(long,global=true,value_parser=clap::value_parser!(u8).range(1..=8))]
+    max_edits: Option<u8>,
 }
 
 #[derive(Args, Clone)]
@@ -197,6 +197,23 @@ impl Task {
         self.setup.request(intent, self.goal)
     }
 }
+impl Options {
+    /// Preserve explicit values (including those equal to the batch defaults).
+    /// Policy can narrow each dimension after the command has been selected.
+    fn task_limits(&self, chat: bool) -> Limits {
+        let mut limits = Limits::new(DEFAULT_TIMEOUT, self.memory_mib);
+        limits.seconds = self.timeout.or((!chat).then_some(DEFAULT_TIMEOUT));
+        limits.max_model_calls = self
+            .max_decisions
+            .or((!chat).then_some(DEFAULT_DECISIONS))
+            .map(u32::from);
+        let edits = self.max_edits.or((!chat).then_some(DEFAULT_EDITS));
+        limits.max_changes = edits.map(u32::from);
+        limits.max_guest_runs = edits.map(|n| n + 1);
+        limits
+    }
+}
+
 impl Cli {
     /// The terminal launcher takes no user options. Keep policy checks,
     /// account discovery, limits, and cancellation on the normal run_cli path.
@@ -214,11 +231,11 @@ impl Cli {
                 retry_first: false,
                 help_level: guidance::Level::Auto,
                 state: None,
-                timeout: DEFAULT_TIMEOUT,
+                timeout: None,
                 memory_mib: DEFAULT_MEMORY_MIB,
                 pool_mib: None,
-                max_decisions: DEFAULT_DECISIONS,
-                max_edits: DEFAULT_EDITS,
+                max_decisions: None,
+                max_edits: None,
             },
         }
     }
@@ -733,11 +750,9 @@ fn dispatch(
             probe_chatgpt,
         } => {
             let mut bounded = clock.clone();
-            bounded.limits.seconds =
-                bounded
-                    .limits
-                    .seconds
-                    .min(if probe_guest.is_some() { 120 } else { 25 });
+            bounded
+                .limits
+                .restrict_seconds(if probe_guest.is_some() { 120 } else { 25 });
             let clock = &bounded;
             if let Some(account) = probe_chatgpt {
                 clock.limits.permit(None, &[policy::Right::Chatgpt])?;
@@ -929,7 +944,7 @@ fn run_cli(cli: Cli) -> ExitCode {
                 .code(),
         );
     }
-    let mut limits = Limits::new(cli.timeout, cli.memory_mib);
+    let mut limits = cli.task_limits(matches!(command, Command::Chat(_)));
     if cli.no_history
         && !matches!(
             command,
@@ -993,9 +1008,6 @@ fn run_cli(cli: Cli) -> ExitCode {
             limits.paid_api_limit_microusd = None;
         }
     }
-    limits.max_model_calls = cli.max_decisions;
-    limits.max_changes = cli.max_edits;
-    limits.max_guest_runs = cli.max_edits + 1;
     if !matches!(command, Command::Logout { .. })
         && let Err(p) = limits.restrict(cli.bare)
     {
@@ -1067,4 +1079,46 @@ fn only_no_options_on_a_real_terminal_take_the_direct_path() {
     ] {
         assert!(!fast(args));
     }
+}
+
+#[test]
+fn interactive_defaults_leave_only_task_caps_unset() {
+    let options = Cli::terminal().options;
+    let chat = options.task_limits(true);
+    let batch = options.task_limits(false);
+    assert!(!chat.expired(u64::MAX));
+    assert!(chat.display(false).starts_with("No task limit"));
+    assert_eq!(chat.memory_mib, batch.memory_mib);
+    assert_eq!(chat.paid_api_limit_microusd, Some(0));
+    let stored = serde_json::to_value(&chat).unwrap();
+    for key in [
+        "seconds",
+        "max_model_calls",
+        "max_changes",
+        "max_guest_runs",
+    ] {
+        assert_eq!(stored.get(key), Some(&serde_json::Value::Null));
+        let mut incomplete = stored.clone();
+        incomplete.as_object_mut().unwrap().remove(key);
+        assert!(serde_json::from_value::<Limits>(incomplete).is_err());
+    }
+    let parse = |args: &[&str]| Cli::try_parse_from(args).unwrap().options.task_limits(true);
+    let capped = parse(&[
+        "bh",
+        "chat",
+        "--timeout",
+        "600",
+        "--max-decisions",
+        "12",
+        "--max-edits",
+        "4",
+    ]);
+    assert_eq!(capped, batch);
+    assert!(!capped.expired(599_999_999));
+    assert!(capped.expired(600_000_000));
+    assert!(parse(&["bh", "tui", "--timeout", "0"]).expired(0));
+    let edits = parse(&["bh", "--max-edits", "2", "chat"]);
+    assert_eq!(edits.max_guest_runs, Some(3));
+    assert_eq!(edits.max_changes, Some(2));
+    assert!(edits.seconds.is_none() && edits.max_model_calls.is_none());
 }

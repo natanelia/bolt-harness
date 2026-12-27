@@ -4,7 +4,7 @@ use super::*;
 
 #[derive(Serialize)]
 pub struct Revision {
-    pub index: u8,
+    pub index: u32,
     pub revision: String,
     pub bytes: usize,
     pub check_digest: Option<String>,
@@ -56,7 +56,9 @@ impl Store {
                     revision,
                     patch: body,
                 } => {
-                    let index = rows.len() as u8 + 1;
+                    // Every row requires a journal frame, so the byte quota
+                    // bounds the count well below u32::MAX.
+                    let index = rows.len() as u32 + 1;
                     if at.is_none_or(|v| v == revision || v == format!("r{index}")) {
                         selected = Some(rows.len());
                         if at.is_some() {
@@ -132,7 +134,7 @@ impl Store {
                 "Resolve the previous task before continuing.",
             ));
         }
-        if !matches!(parent.intent.as_str(), "fix" | "run")
+        if !matches!(parent.intent.as_str(), "fix" | "run" | "chat")
             || parent.provider != child.provider
             || parent.bedrock != child.bedrock
             || parent.local != child.local

@@ -44,7 +44,7 @@ impl Orders {
         }
         let Some(f) = &r.frozen else { return false };
         if !r.limits.fail_fast
-            || !matches!(r.intent.as_str(), "fix" | "run")
+            || !matches!(r.intent.as_str(), "fix" | "run" | "chat")
             || f.plan.members() < 2
         {
             return false;

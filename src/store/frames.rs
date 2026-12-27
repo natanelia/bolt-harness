@@ -68,6 +68,29 @@ impl Write for Encoder {
     }
 }
 
+pub(super) fn check_delivery_space(record: &impl serde::Serialize) -> Result<()> {
+    struct Space(usize);
+    impl Write for Space {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0 = self
+                .0
+                .checked_sub(bytes.len())
+                .ok_or(io::ErrorKind::FileTooLarge)?;
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    serde_json::to_writer(Space(FRAME_LIMIT - 128 * 1024), record).map_err(|error| {
+        if error.io_error_kind() == Some(io::ErrorKind::FileTooLarge) {
+            Problem::exhausted("Receipt space is low. Stopped before the next model request.")
+        } else {
+            damaged()
+        }
+    })
+}
+
 fn full() -> Problem {
     Problem::exhausted("The task journal reached its quota.")
 }
@@ -302,6 +325,15 @@ mod tests {
     }
 
     #[test]
+    fn long_chat_delivery_guard_counts_escaped_bytes_and_leaves_a_writable_frame() {
+        let near = "\0".repeat(FRAME_LIMIT / 7);
+        super::check_delivery_space(&"x".repeat(near.len())).unwrap();
+        let error = super::check_delivery_space(&near).unwrap_err();
+        assert_eq!(error.status, crate::problem::Status::Exhausted);
+        encode_frame(&near, 1, &[0; 32]).unwrap();
+    }
+
+    #[test]
     fn frame_and_journal_limits_stop_the_serializer_before_a_write() {
         use crate::{
             problem::Status,
@@ -341,7 +373,9 @@ mod tests {
         for (seq, size, calls) in [
             (0, 0, 128),
             (1, LIMIT - HEADER - 8, 1),
-            (192, 0, 0),
+            // Small records may cross the former record-count cutoff.
+            // The frame byte ceiling must still stop this producer.
+            (192, 192 * (HEADER + 8), 128),
             (1, LIMIT, 0),
         ] {
             record.0.set(0);
@@ -424,7 +458,12 @@ mod tests {
 
     #[test]
     fn one_read_for_small_journals_and_bounded_capacity_for_many_large_frames() {
-        for (count, body) in [(16, 200), (192, 20 * 1024), (5, FRAME_LIMIT - 2)] {
+        for (count, body) in [
+            (16, 200),
+            (513, 128),
+            (192, 20 * 1024),
+            (5, FRAME_LIMIT - 2),
+        ] {
             let frame = encode_frame(&"x".repeat(body), 1, &[0; 32]).unwrap();
             let bytes = frame.repeat(count);
             let mut frames = Frames::new(

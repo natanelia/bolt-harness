@@ -153,7 +153,7 @@ struct Summary {
     recorded: Status,
     ended_ms: u64,
     policy: Option<String>,
-    decisions: u8,
+    decisions: u32,
     billed_microusd: Option<u64>,
     journal_digest: String,
 }
@@ -494,17 +494,19 @@ mod tests {
             let journal = b"sensitive observation".to_vec();
             let note = b"feedback".to_vec();
             let name = format!("{task}.retained");
+            let decisions = if resumed { 257 } else { 2 };
             let summary = Summary {
                 schema: "bolt.retained/1".into(),
                 task: task.clone(),
                 recorded: Status::Answered,
                 ended_ms: now - 8 * DAY,
                 policy: None,
-                decisions: 2,
+                decisions,
                 billed_microusd: None,
                 journal_digest: digest("bolt.removal-bytes/1", &[&journal]),
             }
             .encode();
+            assert_eq!(Summary::read(&task, &summary).unwrap().decisions, decisions);
             put(&db.dir, &format!("{task}.bolt"), &journal).unwrap();
             put(&db.dir, &format!("{task}.review"), &note).unwrap();
             if resumed {

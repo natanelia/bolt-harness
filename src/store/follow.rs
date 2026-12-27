@@ -1,6 +1,6 @@
 //! Follow an investigation by re-reading its cited intervals under a new
 //! grant. Reuse locations only. Answers and absence claims have other inputs.
-use super::{Store, damaged};
+use super::{Receipt, Store, damaged};
 use crate::{
     edit::Workspace,
     problem::{Problem, Result, Status, digest, valid_hex},
@@ -99,6 +99,23 @@ impl Follow {
     }
 }
 
+impl Receipt {
+    // A chat can authorize private edits. Only an untouched answer may
+    // supply citations for a follow-up. The next request grants its own access.
+    pub(crate) fn chat_answer(&self) -> bool {
+        self.intent == "chat"
+            && self.status == Status::Answered
+            && self.revision == self.scope.revision
+            && self.patch.is_empty()
+            && self.usage.edits == 0
+            && self.usage.checks == 0
+            && self.usage.guest_attempts == 0
+            && self.before.is_none()
+            && self.after.is_none()
+            && self.restored.is_none()
+    }
+}
+
 impl Store {
     pub fn follow(
         &self,
@@ -110,7 +127,7 @@ impl Store {
         let previous = self.read(task)?;
         previous.basis()?;
         if previous.status != Status::Answered
-            || previous.intent != "ask"
+            || (previous.intent != "ask" && !previous.chat_answer())
             || previous.answer.is_empty()
             || !previous.patch.is_empty()
             || !previous.problems.is_empty()

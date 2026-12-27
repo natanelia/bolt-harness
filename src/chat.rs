@@ -62,7 +62,7 @@ const GUIDE: &str =
   /find-all [\"tax\",\"rate\"]    group up to four independent searches
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
-  /ask GOAL     investigate (default)             /fix GOAL     propose a private patch
+  /ask GOAL     require read-only access          /fix GOAL     request a private edit
   /skill PATH   select advisory SKILL.md         /skills clear
   /extension PATH  add a read-only tool pack     /extensions clear
   /code-mode on|off  read-only programs          /addons       show · clear to remove
@@ -96,6 +96,7 @@ struct Session {
 enum Action {
     Done,
     Start(String, confirm::Mode),
+    Goal(Box<crate::agent::Request>),
     Command(Box<Command>),
     Lookup(Lookup),
     Login(login::Request),
@@ -160,7 +161,7 @@ impl Session {
         let grants = setup.scope.grant.summary();
         let base = printable(&setup.scope.base.to_string_lossy());
         println!(
-            "  Root       {base}\n  Provider   {}  ·  {}  ·  {}\n  Per task   {} s  ·  {} MiB  ·  {} decision{}  ·  {} edit{}",
+            "  Root       {base}\n  Provider   {}  ·  {}  ·  {}\n  Limits     {}",
             setup.provider.name(),
             printable(setup.model.as_deref().unwrap_or("default")),
             if self.limits.bare
@@ -177,20 +178,7 @@ impl Session {
             } else {
                 "account quota may apply"
             },
-            self.limits.seconds,
-            self.limits.memory_mib,
-            self.limits.max_model_calls,
-            if self.limits.max_model_calls == 1 {
-                ""
-            } else {
-                "s"
-            },
-            self.limits.max_changes,
-            if self.limits.max_changes == 1 {
-                ""
-            } else {
-                "s"
-            }
+            self.limits.display(false)
         );
         if let Some(id) = &setup.session {
             println!("  Session    {id} · task references only");
@@ -237,7 +225,9 @@ impl Session {
             .iter()
             .any(|(kind, _)| matches!(*kind, "edit" | "edit tree" | "create" | "delete"))
         {
-            println!("  Plain text asks a question. Start with /fix to change the private copy.");
+            println!(
+                "  Describe what you need. Changes stay private. Use /ask for read-only access."
+            );
         }
         if let Some(id) = &setup.follow {
             println!(
@@ -255,7 +245,7 @@ impl Session {
             );
         }
         if !grants.is_empty() && setup.scope.test.is_none() && setup.scope.contract.is_none() {
-            println!("  Checks     None selected · /fix can only propose a patch");
+            println!("  Checks     None selected · patches will be unverified");
         }
         if self.limits.fail_fast {
             println!(
@@ -305,7 +295,7 @@ impl Session {
         }
         Ok(id.into())
     }
-    fn parse(&mut self, op: &str, arg: &str) -> Result<Action> {
+    fn parse(&mut self, op: &str, arg: &str, ordinary: bool) -> Result<Action> {
         if op == "login" {
             return Ok(Action::Login(login::Request::parse(arg)?));
         }
@@ -502,7 +492,7 @@ impl Session {
             "test" | "regression" | "contract" => {
                 self.setup.scope.configure(op, arg)?;
                 self.show();
-                println!("  Future /fix requests freeze these inputs. No check has run.");
+                println!("  Future changes use these inputs. No check has run.");
                 return Ok(Action::Done);
             }
             "clear" if arg.is_empty() => {
@@ -729,6 +719,22 @@ impl Session {
                 // submission, even if dispatch fails.
                 self.setup.follow = None;
                 self.setup.focus_queries.clear();
+                if ordinary
+                    && !setup.scope.grant.readonly()
+                    && self.limits.chat_can_edit(
+                        &setup.scope.base,
+                        setup.scope.contract.is_some() || setup.scope.test.is_some(),
+                    )?
+                {
+                    let repair = setup.scope.from.is_some()
+                        || setup.scope.fork.is_some()
+                        || setup.explain_change
+                        || self.limits.retry_first;
+                    let intent = if repair { "fix" } else { "chat" };
+                    return Ok(Action::Goal(Box::new(
+                        setup.request(intent, arg.to_owned()),
+                    )));
+                }
                 if op == "ask" {
                     setup.explain_change = false;
                     setup.scope.clear_checks();
@@ -863,7 +869,7 @@ impl Session {
     fn perform(&mut self, action: Action, cancel: &Arc<AtomicBool>, ui: &mut Ui) -> Status {
         let mut limits = self.limits.clone();
         if matches!(&action, Action::Export(..)) {
-            limits.seconds = limits.seconds.min(90);
+            limits.restrict_seconds(90);
         }
         if matches!(&action, Action::Command(cmd) if matches!(cmd.as_ref(), Command::Ask(_))) {
             // Repair-only options never apply to an investigation. Keep
@@ -876,6 +882,7 @@ impl Session {
         let clock = Clock::new(limits, cancel.clone());
         let result = match action {
             Action::Start(goal, mode) => self.start(goal, mode, clock, ui),
+            Action::Goal(request) => crate::agent::run(*request, self.state.as_deref(), &clock, ui),
             Action::Login(request) => self.login(request, ui, &clock),
             Action::Lookup(request) => {
                 self.cursor = None;
@@ -1016,7 +1023,7 @@ pub fn run(
             println!("  Unfinished confirmation. Press Enter to discard the rest of the line.");
             "discard"
         } else {
-            "ask"
+            "bolt"
         };
         if !plain && !discard {
             editor.set_status(session.status_cells(&cancel));
@@ -1078,7 +1085,7 @@ pub fn run(
             session.cursor = None;
             session.last_scan = None;
             let mode = if !line.trim_start().starts_with('/') {
-                confirm::Mode::Choose
+                confirm::Mode::Chat
             } else if op == "fix" {
                 confirm::Mode::Fix
             } else {
@@ -1086,7 +1093,7 @@ pub fn run(
             };
             Ok(Action::Start(arg.to_owned(), mode))
         } else {
-            session.parse(op, arg)
+            session.parse(op, arg, !line.trim_start().starts_with('/'))
         };
         let action = match parsed {
             Ok(Action::Done) => continue,

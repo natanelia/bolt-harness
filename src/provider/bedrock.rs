@@ -494,7 +494,7 @@ mod tests {
                 t.setup.scope.fork = Some(id);
                 // Restoration consumes the only edit. A legitimate fork
                 // stops at the allowance before sending another request.
-                cli.options.max_edits = 1;
+                cli.options.max_edits = Some(1);
             }
             let status = crate::run_cli(cli);
             assert_eq!(

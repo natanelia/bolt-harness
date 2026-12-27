@@ -178,6 +178,24 @@ fn encode_frame(record: &impl Serialize, seq: u32, previous: &[u8; 32]) -> Resul
 }
 
 impl Journal {
+    /// Leave room for a prepared receipt, delivery and effect settlements.
+    /// No model call should consume the last space for recording its result.
+    pub(crate) fn admit_decision(&self, receipt: &Receipt) -> Result<()> {
+        if LIMIT.saturating_sub(self.written) < FRAME_LIMIT + 64 * 1024 {
+            return Err(Problem::exhausted(
+                "Journal space is low. Stopped before the next model request.",
+            ));
+        }
+        // On long tasks, sample the actual encoded size without allocating a
+        // second receipt. Leave headroom between samples. Exact frame and
+        // journal limits remain enforced at write time for every record.
+        let turns = receipt.usage.decisions;
+        if turns >= 32 && turns.is_multiple_of(16) {
+            frames::check_delivery_space(&JournalRecord::Prepared { receipt })?;
+        }
+        Ok(())
+    }
+
     pub fn append(&mut self, record: &Record) -> Result<()> {
         self.write_record(record, true)
     }
@@ -228,9 +246,8 @@ impl Journal {
         self.append_value(record, sync)
     }
     fn append_value(&mut self, record: &impl Serialize, sync: bool) -> Result<()> {
-        if self.seq >= 192 {
-            return Err(Problem::exhausted("The task journal reached its quota."));
-        }
+        // The encoded byte quota bounds both disk use and the u32 sequence.
+        // A fixed record count would silently cap open-ended chat turns.
         let frame = frames::encode(
             record,
             self.seq + 1,
@@ -420,30 +437,30 @@ impl Store {
     }
 }
 
-fn zero(n: &u8) -> bool {
+fn zero(n: &u32) -> bool {
     *n == 0
 }
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Usage {
-    pub decisions: u8,
-    pub codex_invocations: u8,
+    pub decisions: u32,
+    pub codex_invocations: u32,
     #[serde(default)]
-    pub chatgpt_requests: u8,
+    pub chatgpt_requests: u32,
     #[serde(default, skip_serializing_if = "zero")]
-    pub local_requests: u8,
+    pub local_requests: u32,
     /// One durable MCP exchange attempt, distinct from provider decisions.
     #[serde(default, skip_serializing_if = "zero")]
-    pub mcp_requests: u8,
-    pub reported_turns: u8,
+    pub mcp_requests: u32,
+    pub reported_turns: u32,
     pub input_tokens: u64,
     pub cached_input_tokens: u64,
     pub output_tokens: u64,
-    pub guest_attempts: u8,
-    pub checks: u8,
-    pub edits: u8,
-    pub invalid_actions: u8,
-    pub repeated_reads: u8,
-    pub api_key_calls: u8,
+    pub guest_attempts: u32,
+    pub checks: u32,
+    pub edits: u32,
+    pub invalid_actions: u32,
+    pub repeated_reads: u32,
+    pub api_key_calls: u32,
     pub billed_microusd: Option<u64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub estimates: Vec<meter::Line>,
@@ -456,9 +473,9 @@ pub struct Parent {
     pub revision: String,
     pub status: Status,
     pub elapsed_us: u64,
-    pub decisions: u8,
+    pub decisions: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub branch: Option<u8>,
+    pub branch: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior_check: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -760,10 +777,19 @@ impl Receipt {
                 || self.usage.checks < 2
                 || self.usage.edits == 0
                 || self.trace.first_valid_candidate_us.is_none()
-                || self.elapsed_us >= self.limits.seconds.saturating_mul(1_000_000)
-                || self.usage.decisions > self.limits.max_model_calls
-                || self.usage.edits > self.limits.max_changes
-                || self.usage.guest_attempts > self.limits.max_guest_runs
+                || self.limits.expired(self.elapsed_us)
+                || self
+                    .limits
+                    .max_model_calls
+                    .is_some_and(|n| self.usage.decisions > n)
+                || self
+                    .limits
+                    .max_changes
+                    .is_some_and(|n| self.usage.edits > n)
+                || self
+                    .limits
+                    .max_guest_runs
+                    .is_some_and(|n| self.usage.guest_attempts > u32::from(n))
                 || (self.usage.api_key_calls != 0 && self.provider != "bedrock")
                 || self.frozen.as_ref().is_some_and(|f| {
                     f.plan.vm() && (self.usage.guest_attempts as usize) < 2 * f.plan.members()
@@ -779,7 +805,7 @@ impl Receipt {
             }
         }
         if self.status == Status::Answered
-            && (self.intent != "ask"
+            && ((self.intent != "ask" && !self.chat_answer())
                 || self.refs.is_empty()
                 || !edit::valid_refs(&self.scope, &self.refs, &self.revision, base)
                 || self.answer.is_empty()
@@ -1161,9 +1187,7 @@ fn add_issues(r: &mut Receipt, elapsed_us: u64, issues: Vec<Problem>) -> Result<
         r.issue(issue);
     }
     if matches!(r.status, Status::Verified | Status::Answered)
-        && (r.outstanding()
-            || !r.problems.is_empty()
-            || r.elapsed_us >= r.limits.seconds.saturating_mul(1_000_000))
+        && (r.outstanding() || !r.problems.is_empty() || r.limits.expired(r.elapsed_us))
     {
         return Err(damaged());
     }
@@ -1248,7 +1272,7 @@ fn validate_frames(
     let mut local_attempts = 0usize;
     let mut edits = 0;
     let mut first_revision = None;
-    while !data.is_empty() && seq < 192 {
+    while !data.is_empty() {
         seq += 1;
         let raw = data.next()?;
         let body = match frames::decode(raw, seq, &previous) {
@@ -1452,11 +1476,11 @@ fn validate_frames(
                     && r.addons.as_ref().is_none_or(|a| {
                         a.valid()
                             && r.provider != "none"
-                            && matches!(r.intent.as_str(), "ask" | "fix" | "run")
+                            && matches!(r.intent.as_str(), "ask" | "fix" | "run" | "chat")
                     })
                     && !r.limits.no_history
                     && r.session.as_ref().is_none_or(|s| {
-                        s.valid() && matches!(r.intent.as_str(), "ask" | "fix" | "run")
+                        s.valid() && matches!(r.intent.as_str(), "ask" | "fix" | "run" | "chat")
                     })
                     && crate::guidance::valid(&r)
                     && managed_root == watermark::ManagedRoot::from_receipt(&r)
@@ -1478,7 +1502,7 @@ fn validate_frames(
                         r.limits.group_launcher == guest_groups.contains_key(revision)
                     })
                     && guest_attempts.values().map(Vec::len).sum::<usize>()
-                        == usize::from(r.usage.guest_attempts)
+                        == r.usage.guest_attempts as usize
                     && guest_attempts.iter().all(|(revision, requests)| {
                         r.frozen.as_ref().is_some_and(|f| {
                             requests.iter().enumerate().all(|(slot, request)| {
@@ -1512,8 +1536,8 @@ fn validate_frames(
                         || r.usage
                             .reconciled(&r.trace, &r.provider, Some(&model_effects)))
                     && r.valid_mcp(mcp_intent.as_ref())
-                    && codex_attempts == usize::from(r.usage.codex_invocations)
-                    && chatgpt_attempts == usize::from(r.usage.chatgpt_requests)
+                    && codex_attempts == r.usage.codex_invocations as usize
+                    && chatgpt_attempts == r.usage.chatgpt_requests as usize
                     && (r.provider == "chatgpt" || chatgpt_attempts == 0)
                     && r.chatgpt.as_ref().is_none_or(|plan| {
                         r.provider == "chatgpt"
@@ -1523,38 +1547,40 @@ fn validate_frames(
                     && r.registration.as_ref().is_none_or(|registration| {
                         r.provider == "chatgpt" && registration.valid(r.usage.chatgpt_requests > 0)
                     })
-                    && local_attempts == usize::from(r.usage.local_requests)
+                    && local_attempts == r.usage.local_requests as usize
                     && (r.provider == "local" || local_attempts == 0)
                     && (r.provider == "local") == r.local.is_some()
                     && r.local.as_ref().is_none_or(|p| p.valid())
                     && r.usage.estimates == lines
                     && r.valid_estimates()
                     && pool::valid(&r)
-                    && bedrock_attempts == usize::from(r.usage.api_key_calls)
+                    && bedrock_attempts == r.usage.api_key_calls as usize
                     && (r.provider == "bedrock" || bedrock_attempts == 0)
                     && (r.provider == "bedrock") == r.bedrock.is_some()
                     && (r.provider == "bedrock" || r.bedrock_pin.is_none())
                     && (r.provider == "bedrock") == r.limits.paid_api_limit_microusd.is_none()
                     && r.bedrock.as_ref().is_none_or(|p| p.validate().is_ok())
-                    && usize::from(r.usage.reported_turns)
+                    && r.usage.reported_turns as usize
                         <= codex_attempts
                             + chatgpt_attempts
                             + bedrock_attempts
                             + local_attempts
-                    && checked.len() <= usize::from(r.usage.checks)
+                    && checked.len() <= r.usage.checks as usize
                     && (r.provider == "codex" || codex_attempts == 0)
                     && r.task == task
                     && (r.status != Status::Verified || r.validate_regrade().is_ok())
                     && Some(r.binding()) == binding
                     && r.revision == current
-                    && edits == r.usage.edits as u32
+                    && edits == r.usage.edits
                     && candidate.as_deref().unwrap_or("") == r.patch =>
             {
                 if let Some(origin) = &r.parent
                     && (!valid_hex(&origin.task, 32)
                         || origin.task == task
                         || !valid_hex(&origin.revision, 64)
-                        || origin.branch.is_some_and(|v| !(1..=8).contains(&v))
+                        || origin
+                            .branch
+                            .is_some_and(|v| v == 0 || v as usize > LIMIT / HEADER)
                         || origin
                             .prior_check
                             .as_ref()

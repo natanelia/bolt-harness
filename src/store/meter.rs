@@ -7,6 +7,10 @@ use crate::source::regular_leaf;
 use cap_fs_ext::MetadataExt;
 use std::io::Seek;
 
+// Two framed JSON records with fixed-width hex IDs and u64 amounts.
+// Leave room for settlement before making the reservation durable.
+const REQUEST_SPACE: usize = 1024;
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Rates {
@@ -174,9 +178,6 @@ impl Balance {
     fn restore(mut bytes: Frames<impl std::io::Read>) -> Result<Self> {
         let mut state = Self::default();
         while !bytes.is_empty() {
-            if state.seq >= 192 {
-                return Err(damaged());
-            }
             state.seq += 1;
             let raw = bytes.next()?;
             let body = frames::decode(raw, state.seq, &state.previous)?;
@@ -346,10 +347,14 @@ impl Meter {
     }
     pub fn reserve(&mut self, task: &str, effect: &str, request: &str) -> Result<Line> {
         self.guard()?;
-        if self.pending.is_some() {
+        if self.pending.is_some()
+            || !valid_hex(task, 32)
+            || !valid_hex(effect, 32)
+            || !valid_hex(request, 64)
+        {
             return Err(damaged());
         }
-        if self.journal.seq > 190 {
+        if LIMIT.saturating_sub(self.journal.written) < REQUEST_SPACE {
             return Err(Problem::exhausted("Budget history is full. No dispatch."));
         }
         self.rates.fits(self.spent)?;
@@ -457,6 +462,58 @@ mod tests {
         assert_eq!(original, db.dir.read(&key).unwrap());
     }
 
+    #[test]
+    fn reservation_and_settlement_always_fit_reserved_space() {
+        let reserve = Entry::Reserve {
+            task: "a".repeat(32),
+            request: "b".repeat(64),
+            line: Line {
+                effect: "c".repeat(32),
+                reservation: Reservation {
+                    budget_id: "d".repeat(32),
+                    committed_before_microusd: u64::MAX,
+                    reserved_microusd: u64::MAX,
+                },
+                observed: None,
+            },
+        };
+        let settle = Entry::Settle {
+            effect: "c".repeat(32),
+            estimate: Estimate {
+                input: u64::MAX,
+                output: u64::MAX,
+                estimated_microusd: u64::MAX,
+            },
+        };
+        let first = frames::encode(&reserve, 1, &[0; 32], REQUEST_SPACE).unwrap();
+        frames::encode(&settle, 2, &chain(&first), REQUEST_SPACE - first.len()).unwrap();
+    }
+    #[test]
+    fn long_budget_reopens_and_keeps_its_spending_limit() {
+        let (tmp, db, mut rates) = setup();
+        rates.limit_microusd = rates.ceiling().unwrap() + 95 * rates.other_microusd_per_request;
+        fs::write(
+            tmp.path().join("rates.json"),
+            serde_json::to_vec(&rates).unwrap(),
+        )
+        .unwrap();
+        let mut m = open(&tmp, &db, &rates).unwrap();
+        for n in 1..=96 {
+            let effect = format!("{n:032x}");
+            m.reserve(&"a".repeat(32), &effect, &"b".repeat(64))
+                .unwrap();
+            m.settle(&effect, (0, 0)).unwrap();
+        }
+        drop(m);
+        let mut m = open(&tmp, &db, &rates).unwrap();
+        assert_eq!(m.committed(), 96 * rates.other_microusd_per_request);
+        assert_eq!(
+            m.reserve(&"a".repeat(32), &"d".repeat(32), &"b".repeat(64))
+                .unwrap_err()
+                .status,
+            Status::Exhausted
+        );
+    }
     #[test]
     fn lock_replay_and_exactly_once_settlement() {
         let (tmp, db, rates) = setup();

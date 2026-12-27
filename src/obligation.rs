@@ -174,7 +174,7 @@ impl Receipt {
                 "evidence_refs":self.refs.iter().map(|v|&v["content"]).collect::<Vec<_>>()}),
             )?;
         }
-        if self.intent == "ask" {
+        if self.intent == "ask" || self.chat_answer() {
             emit(
                 json!({"id":"answer","origin":"request","criterion":"answer with inspected references",
                 "scope":self.scope.revision,"inputs":[self.goal_digest,self.scope.revision],

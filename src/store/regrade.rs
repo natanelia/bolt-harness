@@ -202,7 +202,7 @@ impl Receipt {
     fn validate_extension(&self, parent: &Parent, prefix: &Prefix) -> Result<()> {
         let frozen = self.frozen.as_ref().ok_or_else(damaged)?;
         let prior = parent.prior_check.as_ref().ok_or_else(damaged)?;
-        if !matches!(self.intent.as_str(), "fix" | "run")
+        if !matches!(self.intent.as_str(), "fix" | "run" | "chat")
             || self.provider == "none"
             || parent.branch.is_none()
             || parent.regrade.is_some()
@@ -302,14 +302,15 @@ impl Store {
                 "Reconcile the source task before checking its candidates.",
             ));
         }
-        if !matches!(source.intent.as_str(), "fix" | "run" | "check" | "recipe")
-            || source.problems.iter().any(|p| {
-                matches!(
-                    p.status,
-                    Status::Unresolved | Status::Blocked | Status::Stale
-                )
-            })
-        {
+        if !matches!(
+            source.intent.as_str(),
+            "fix" | "run" | "chat" | "check" | "recipe"
+        ) || source.problems.iter().any(|p| {
+            matches!(
+                p.status,
+                Status::Unresolved | Status::Blocked | Status::Stale
+            )
+        }) {
             return Err(Problem::blocked(
                 "This task cannot supply a retained candidate.",
             ));

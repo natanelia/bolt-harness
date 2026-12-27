@@ -43,18 +43,51 @@ pub struct Limits {
     pub retry_first: bool,
     #[serde(default, skip_serializing_if = "crate::guidance::Level::auto")]
     pub help_level: crate::guidance::Level,
-    pub seconds: u64,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub seconds: Option<u64>,
     pub memory_mib: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pool_mib: Option<u64>,
     /// None only for an explicitly authorized metered task without a dollar ceiling.
     #[serde(deserialize_with = "Deserialize::deserialize")]
     pub paid_api_limit_microusd: Option<u64>,
-    pub max_model_calls: u8,
-    pub max_changes: u8,
-    pub max_guest_runs: u8,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub max_model_calls: Option<u32>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub max_changes: Option<u32>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub max_guest_runs: Option<u8>,
 }
 impl Limits {
+    pub fn restrict_seconds(&mut self, seconds: u64) {
+        self.seconds = Some(self.seconds.map_or(seconds, |n| n.min(seconds)));
+    }
+
+    pub fn expired(&self, elapsed_us: u64) -> bool {
+        self.seconds
+            .is_some_and(|s| elapsed_us >= s.saturating_mul(1_000_000))
+    }
+
+    pub fn display(&self, readonly: bool) -> String {
+        let mut parts = vec![];
+        if self.seconds.is_none()
+            && self.max_model_calls.is_none()
+            && (readonly || self.max_changes.is_none())
+        {
+            parts.push("No task limit".to_owned());
+        }
+        if let Some(seconds) = self.seconds {
+            parts.push(format!("{seconds} s"));
+        }
+        parts.push(format!("{} MiB", self.memory_mib));
+        if let Some(n) = self.max_model_calls {
+            parts.push(format!("{n} decision{}", if n == 1 { "" } else { "s" }));
+        }
+        if let Some(n) = if readonly { Some(0) } else { self.max_changes } {
+            parts.push(format!("{n} edit{}", if n == 1 { "" } else { "s" }));
+        }
+        parts.join(" · ")
+    }
     pub fn new(seconds: u64, memory_mib: u64) -> Self {
         Self {
             policy_id: None,
@@ -65,13 +98,13 @@ impl Limits {
             fail_fast: false,
             retry_first: false,
             help_level: crate::guidance::Level::Auto,
-            seconds,
+            seconds: Some(seconds),
             memory_mib,
             pool_mib: None,
             paid_api_limit_microusd: Some(0),
-            max_model_calls: 12,
-            max_changes: 4,
-            max_guest_runs: 5,
+            max_model_calls: Some(12),
+            max_changes: Some(4),
+            max_guest_runs: Some(5),
         }
     }
 }
@@ -126,7 +159,7 @@ impl Clock {
             Err(Problem::exhausted(
                 "The deadline clock changed or became unavailable.",
             ))
-        } else if spent >= self.limits.seconds.saturating_mul(1_000_000) {
+        } else if self.limits.expired(spent) {
             Err(Problem::exhausted("Elapsed time reached the task ceiling."))
         } else {
             Ok(())
@@ -351,7 +384,7 @@ pub struct Metrics {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub decision: Option<u8>,
+    pub decision: Option<u32>,
     pub bytes_in: u64,
     pub bytes_out: u64,
     pub bytes_err: u64,

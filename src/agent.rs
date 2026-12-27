@@ -442,16 +442,16 @@ pub(crate) fn run_planned(
     let mut limits = clock.limits.clone();
     limits.max_guest_runs = limits
         .max_guest_runs
-        .saturating_mul((1 + req.regressions.len()) as u8);
+        .map(|n| n.saturating_mul((1 + req.regressions.len()) as u8));
     if limits.task_launcher
         && (limits.group_launcher
             || frozen
                 .as_ref()
-                .and_then(|f| f.task_digest(&scope.revision, limits.max_guest_runs))
+                .and_then(|f| f.task_digest(&scope.revision, limits.max_guest_runs?))
                 .is_none())
     {
         return Err(Problem::blocked(
-            "--task-launcher requires guest checks for the same runtime and a separate task allowance.",
+            "--task-launcher requires guest checks for the same runtime and a finite edit allowance. Set --max-edits in chat.",
         ));
     }
     let (recipe, mut materialized) = if let Some(operation) = req.recipe.as_ref() {
@@ -865,7 +865,7 @@ impl Agent<'_> {
         let mut metrics = Metrics::default();
         if matches!(name, "chatgpt" | "codex" | "local" | "bedrock" | "session") {
             metrics.effect_id = self.r.pending.clone();
-            metrics.decision = Some(self.r.usage.decisions + u8::from(name == "session"));
+            metrics.decision = Some(self.r.usage.decisions + u32::from(name == "session"));
         }
         let outcome = if self.r.pending.is_some()
             || matches!(
@@ -994,8 +994,13 @@ impl Agent<'_> {
             s.guard()?;
             let engine = s.engine()?;
             let lease = store::LauncherLease::new(&s.r, engine.binding().to_owned())?;
-            let holder =
-                guest::Launcher::for_task(engine, &lease.effect, s.r.limits.max_guest_runs)?;
+            let holder = guest::Launcher::for_task(
+                engine,
+                &lease.effect,
+                s.r.limits
+                    .max_guest_runs
+                    .ok_or_else(|| Problem::blocked("Missing task launcher allowance."))?,
+            )?;
             s.guard()?;
             s.log
                 .as_mut()
@@ -1071,7 +1076,12 @@ impl Agent<'_> {
             .ok_or_else(|| Problem::partial("No independent check registered."))?;
         let body = if let Some(task) = f.plan.request(index) {
             self.clock.admit()?;
-            if self.r.usage.guest_attempts >= self.r.limits.max_guest_runs {
+            if self
+                .r
+                .limits
+                .max_guest_runs
+                .is_some_and(|n| self.r.usage.guest_attempts >= u32::from(n))
+            {
                 return Err(Problem::exhausted("Guest run allowance exhausted."));
             }
             let request = hash_json(
@@ -1284,8 +1294,11 @@ impl Agent<'_> {
         // Reserve the entire group before launching the first VM. Never
         // report a passing prefix as the required inventory.
         if rejection.is_none()
-            && self.r.usage.guest_attempts as usize + members
-                > self.r.limits.max_guest_runs as usize
+            && self
+                .r
+                .limits
+                .max_guest_runs
+                .is_some_and(|n| self.r.usage.guest_attempts as usize + members > usize::from(n))
         {
             return Err(Problem::exhausted(
                 "Insufficient guest allowance for the required group.",
@@ -1551,7 +1564,9 @@ impl Agent<'_> {
         }
         let mut prepared = None;
         let mut direct = None;
-        if self.r.frozen.is_some() {
+        // A normal chat may end with a cited answer. No guest code runs
+        // until the agent actually requests its first private change.
+        if self.r.frozen.is_some() && req.intent != "chat" {
             let first = self.check(true, |agent| {
                 if agent.r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
                     if let Some(focus) = &focus
@@ -1664,7 +1679,13 @@ impl Agent<'_> {
                     }
                 }
             }
-            if self.r.usage.edits >= self.r.limits.max_changes && !self.explaining() {
+            if self
+                .r
+                .limits
+                .max_changes
+                .is_some_and(|n| self.r.usage.edits >= n)
+                && !self.explaining()
+            {
                 return Err(Problem::exhausted(
                     "The restored revision consumed the edit allowance.",
                 ));
@@ -1776,10 +1797,15 @@ impl Agent<'_> {
     fn project(&mut self, goal: &str) -> Result<provider::projection::Prompt> {
         let mut context = json!({
             "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":self.r.scope.current_paths(&self.workspace.files),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
-            "remaining_decisions":self.r.limits.max_model_calls-self.r.usage.decisions,
-            "remaining_edits":self.r.limits.max_changes-self.r.usage.edits,
+            "remaining_decisions":self.r.limits.max_model_calls.map(|n| n.saturating_sub(self.r.usage.decisions)),
+            "remaining_edits":self.r.limits.max_changes.map(|n| n.saturating_sub(self.r.usage.edits)),
             "checks":self.describe("checks")?,
         });
+        if self.r.intent == "chat" {
+            context["instructions"] = json!(
+                "Answer questions by inspecting and finishing with current citations. Only change code when the developer requests a change. Approved checks run automatically before the first change and after edits. A null remaining count means no task cap."
+            );
+        }
         if let Some(addons) = &self.addons {
             addons.project(&mut context);
         }
@@ -1829,7 +1855,7 @@ impl Agent<'_> {
         match driver {
             Driver::Session(session) => {
                 let mut msg = json!({"turn":turn,"base":alias,"revision":self.r.revision,
-                    "decisions_left":self.r.limits.max_model_calls-turn+1,"edits_left":self.r.limits.max_changes-self.r.usage.edits,
+                    "decisions_left":self.r.limits.max_model_calls.map(|n| n.saturating_sub(self.r.usage.decisions)),"edits_left":self.r.limits.max_changes.map(|n| n.saturating_sub(self.r.usage.edits)),
                     "allowed":if self.r.intent=="ask"{vec!["inspect","discover","finish"]}else{vec!["inspect","discover","change","run","finish"]}});
                 if self.explaining() {
                     msg["allowed"] = json!(["inspect", "discover", "run", "finish"]);
@@ -1976,8 +2002,41 @@ impl Agent<'_> {
         ))
     }
 
+    /// A frozen baseline is mandatory before any checked edit, including
+    /// one proposed after several read-only turns. Propagate a failed baseline
+    /// directly, outside the tool-repair loop, without installing any changes.
+    fn chat_baseline(&mut self) -> Result<()> {
+        if self.r.intent != "chat" || self.r.frozen.is_none() || self.r.before.is_some() {
+            return Ok(());
+        }
+        let grade = self.check(true, |agent| {
+            if agent.r.frozen.as_ref().is_some_and(|f| f.plan.vm()) {
+                agent.timed("isolation", |s, _| {
+                    s.clock.admit()?;
+                    s.engine = Some(guest::ready(s.clock)?);
+                    Ok(())
+                })?;
+            }
+            Ok(())
+        })?;
+        if !grade.failures.is_empty() {
+            return Err(Problem::partial(
+                "The original behavior did not match the required baseline. No edit was made.",
+            ));
+        }
+        self.guard()
+    }
+
     fn agent_loop(&mut self, goal: &str, driver: &mut Driver) -> Result<()> {
-        while self.r.usage.decisions < self.r.limits.max_model_calls {
+        while self
+            .r
+            .limits
+            .max_model_calls
+            .is_none_or(|n| self.r.usage.decisions < n)
+        {
+            if let Some(journal) = &self.log {
+                journal.admit_decision(&self.r)?;
+            }
             let prior = self.r.usage.reported_turns;
             let action = match self.request(driver, goal) {
                 Ok(raw) => Action::parse(&raw),
@@ -1994,6 +2053,9 @@ impl Agent<'_> {
             let result = match action {
                 Ok(action) => {
                     op = action.name();
+                    if matches!(action, Action::Change { .. }) {
+                        self.chat_baseline()?;
+                    }
                     self.act(action)
                 }
                 Err(p) => Err(p),
@@ -2348,7 +2410,12 @@ impl Agent<'_> {
                 "The first eligible patch is retained. Explain it with current references. Use a separate fork to explore a different fix.",
             )),
             Action::Change { base, edits } => {
-                if self.r.usage.edits >= self.r.limits.max_changes {
+                if self
+                    .r
+                    .limits
+                    .max_changes
+                    .is_some_and(|n| self.r.usage.edits >= n)
+                {
                     return Err(Problem::exhausted("Edit allowance exhausted."));
                 }
                 let mut value = self.timed(op, |s, m| {
@@ -2381,7 +2448,7 @@ impl Agent<'_> {
                         }
                         Err(p) => return Err(p),
                     }
-                    if self.r.usage.edits == self.r.limits.max_changes && !self.explaining() {
+                    if Some(self.r.usage.edits) == self.r.limits.max_changes && !self.explaining() {
                         return Err(Problem::exhausted(
                             "Last edit failed the required check. No more edits allowed.",
                         ));
@@ -2402,7 +2469,13 @@ impl Agent<'_> {
                     .iter()
                     .map(|r| self.workspace.reference(r))
                     .collect::<Result<Vec<_>>>()?;
-                if readonly && refs.is_empty() {
+                let answer_only = readonly
+                    || (self.r.intent == "chat"
+                        && self.r.usage.edits == 0
+                        && self.r.usage.checks == 0
+                        && self.r.patch.is_empty()
+                        && self.r.revision == self.r.scope.revision);
+                if answer_only && refs.is_empty() {
                     return Err(Problem::partial("Cite a current inspected span in refs."));
                 }
                 if self.explaining()
@@ -2418,7 +2491,7 @@ impl Agent<'_> {
                 }
                 self.r.answer = answer;
                 self.r.refs = refs;
-                if readonly {
+                if answer_only {
                     self.r.status = Status::Answered;
                 } else if self.explaining() {
                     self.accept()?;

@@ -55,9 +55,9 @@ pub(crate) struct Summary {
     pub(super) totals: Totals,
     pub(super) last_input: Option<u64>,
     pub(super) elapsed: u64,
-    pub(super) checks: u8,
-    pub(super) edits: u8,
-    pub(super) decisions: u8,
+    pub(super) checks: u32,
+    pub(super) edits: u32,
+    pub(super) decisions: u32,
     pub(super) patch: usize,
     pub(super) rev: String,
     pub(super) cost: Option<u64>,
@@ -71,7 +71,7 @@ impl Summary {
     pub(crate) fn capture(r: &Receipt) -> Self {
         let u = &r.usage;
         let mut totals = Totals {
-            requests: u.attempts() as u64,
+            requests: u.attempts(),
             reports: u64::from(u.reported_turns),
             input: u.input_tokens,
             output: u.output_tokens,

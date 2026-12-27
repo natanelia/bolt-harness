@@ -49,10 +49,10 @@ impl Ui {
     }
 
     pub(super) fn starting(&self, r: &Receipt, selection: &Value) -> String {
-        let action = if r.intent == "ask" {
-            "Investigating"
-        } else {
-            "Working on a private copy"
+        let action = match r.intent.as_str() {
+            "ask" => "Investigating",
+            "chat" => "Working",
+            _ => "Working on a private copy",
         };
         let mut out = format!(
             "  {}  {}    {}",
@@ -179,7 +179,7 @@ impl Ui {
                 u.input_tokens, u.output_tokens
             );
         }
-        if u.attempts() != usize::from(u.reported_turns) {
+        if u.attempts() != u64::from(u.reported_turns) {
             let _ = write!(
                 out,
                 " · usage reported for {}/{}",

@@ -244,7 +244,7 @@ impl Editor {
         } else {
             terminal::Mode::enter().ok()
         };
-        self.composer.compact = raw.is_none() || label != "ask";
+        self.composer.compact = raw.is_none() || label == "discard";
         self.refilter();
         let mut frame = Frame::default();
         let mut size = terminal::size();

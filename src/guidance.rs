@@ -89,7 +89,7 @@ enum Action {
 #[serde(deny_unknown_fields)]
 pub struct Note {
     reason: Reason,
-    decision: u8,
+    decision: u32,
     revision: String,
     action: Action,
 }

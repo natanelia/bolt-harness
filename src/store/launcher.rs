@@ -34,7 +34,7 @@ impl LauncherLease {
         let content = r
             .frozen
             .as_ref()?
-            .task_digest(&r.scope.revision, r.limits.max_guest_runs)?;
+            .task_digest(&r.scope.revision, r.limits.max_guest_runs?)?;
         Some(hash_json(
             "bolt.launcher-lease/1",
             &(&r.task, &r.limits, content, engine, effect),
@@ -158,8 +158,10 @@ impl Holds {
                     && r.status != Status::Verified);
         };
         if !issued.matches(r)
-            || self.starts.len() != usize::from(r.usage.guest_attempts)
-            || self.starts.len() > usize::from(r.limits.max_guest_runs)
+            || self.starts.len() != r.usage.guest_attempts as usize
+            || r.limits
+                .max_guest_runs
+                .is_none_or(|n| self.starts.len() > usize::from(n))
         {
             return false;
         }

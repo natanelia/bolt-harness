@@ -119,11 +119,16 @@ impl Limits {
         self.bare = bare;
         if let Some((id, m)) = read(None)? {
             self.policy_id = Some(id);
-            self.seconds = self.seconds.min(m.seconds);
+            self.restrict_seconds(m.seconds);
             self.memory_mib = self.memory_mib.min(m.memory_mib);
-            self.max_model_calls = self.max_model_calls.min(m.max_decisions);
-            self.max_changes = self.max_changes.min(m.max_edits);
-            self.max_guest_runs = self.max_guest_runs.min(self.max_changes + 1);
+            let decisions = u32::from(m.max_decisions);
+            self.max_model_calls =
+                Some(self.max_model_calls.map_or(decisions, |n| n.min(decisions)));
+            let edits = u32::from(m.max_edits);
+            let edits = self.max_changes.map_or(edits, |n| n.min(edits));
+            self.max_changes = Some(edits);
+            let runs = edits as u8 + 1; // managed edits are at most eight
+            self.max_guest_runs = Some(self.max_guest_runs.map_or(runs, |n| n.min(runs)));
         }
         Ok(())
     }
@@ -153,6 +158,15 @@ impl Limits {
         }
         Ok(())
     }
+    /// A plain chat can always narrow its preview to a read-only selection.
+    /// The final request must independently pass authorize_request at dispatch.
+    pub fn chat_can_edit(&self, project: &Path, checked: bool) -> Result<bool> {
+        let policy = self.policy(Some(project))?;
+        Ok(self.max_changes != Some(0)
+            && policy
+                .is_none_or(|m| m.allow.contains(&Right::Edit) && (!m.require_contract || checked)))
+    }
+
     pub fn authorize_request(&self, req: &Request) -> Result<()> {
         if self.bare {
             if matches!(req.provider, Some(Route::ChatGpt)) {
@@ -175,7 +189,7 @@ impl Limits {
             || req.session.is_some() && !m.allow.contains(&Right::Retain)
             || edit && !m.allow.contains(&Right::Edit)
             || edit && req.grant.allows_deletion() && !m.allow.contains(&Right::Delete)
-            || edit && self.max_changes == 0
+            || edit && self.max_changes == Some(0)
             || edit && m.require_contract && req.contract.is_none() && req.test.is_none()
             || req.test.is_some() && !m.allow.contains(&Right::Guest)
             || req
@@ -211,9 +225,15 @@ impl Receipt {
             || self.provider != "none" && !m.allow.contains(&Right::route(&self.provider)?)
             || self.frozen.as_ref().is_some_and(|f| f.plan.vm()) && !m.allow.contains(&Right::Guest)
             || m.require_contract && self.intent != "ask" && self.frozen.is_none()
-            || self.limits.max_changes > m.max_edits
-            || self.limits.max_model_calls > m.max_decisions
-            || self.limits.seconds > m.seconds
+            || self
+                .limits
+                .max_changes
+                .is_none_or(|n| n > u32::from(m.max_edits))
+            || self
+                .limits
+                .max_model_calls
+                .is_none_or(|n| n > u32::from(m.max_decisions))
+            || self.limits.seconds.is_none_or(|n| n > m.seconds)
             || self.limits.memory_mib > m.memory_mib
         {
             return Err(denied());

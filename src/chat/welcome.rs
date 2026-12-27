@@ -124,7 +124,7 @@ impl Session {
                 text.push_str("  Try “Fix the duplicate email on retry.”\n");
             }
         } else {
-            text.push_str("  Ask about your selected files.\n");
+            text.push_str("  Describe what you need from the selected files.\n");
         }
         text.push('\n');
         let mut row = |name: &str, hint: &str, compact: &str| {

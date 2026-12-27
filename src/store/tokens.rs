@@ -32,18 +32,18 @@ pub(super) fn provider(name: &str) -> bool {
 
 #[derive(Default)]
 struct Counts {
-    turns: usize,
+    turns: u32,
     input: u64,
     output: u64,
     cached: u64,
     reasoning: u64,
-    cache_reports: usize,
-    reasoning_reports: usize,
+    cache_reports: u32,
+    reasoning_reports: u32,
 }
 
 impl Counts {
     fn add(&mut self, t: Tokens) -> bool {
-        if !t.valid() || self.turns >= usize::from(u8::MAX) {
+        if !t.valid() || self.turns == u32::MAX {
             return false;
         }
         self.turns += 1;
@@ -63,10 +63,10 @@ impl Counts {
 
 impl Usage {
     pub fn observe(&mut self, metrics: &mut Metrics, report: Tokens) -> Result<()> {
-        if !report.valid() || metrics.tokens.is_some() || self.reported_turns == u8::MAX {
+        if !report.valid() || metrics.tokens.is_some() || self.reported_turns == u32::MAX {
             return Err(Problem::recovery("Inconsistent provider token report."));
         }
-        // One report per decision, bounded u32 counters and a u8 turn cap.
+        // Both report count and per-report tokens fit u32, so totals fit u64.
         metrics.tokens = Some(report);
         self.input_tokens += report.input;
         self.cached_input_tokens += report.cached_input.unwrap_or_default();
@@ -75,7 +75,7 @@ impl Usage {
         Ok(())
     }
 
-    pub fn attempts(&self) -> usize {
+    pub fn attempts(&self) -> u64 {
         [
             self.chatgpt_requests,
             self.local_requests,
@@ -83,7 +83,7 @@ impl Usage {
             self.codex_invocations,
         ]
         .into_iter()
-        .map(usize::from)
+        .map(u64::from)
         .sum()
     }
 
@@ -110,16 +110,16 @@ impl Usage {
             if s.operation != route
                 || !valid_hex(id, 32)
                 || effects.is_some_and(|list| list.get(n) != Some(id))
-                || s.metrics.decision.map(usize::from) != Some(n + 1)
+                || s.metrics.decision.map(|d| d as usize) != Some(n + 1)
                 || s.metrics.tokens.is_some_and(|t| !counts.add(t))
             {
                 return false;
             }
             n += 1;
         }
-        n == self.attempts()
+        n as u64 == self.attempts()
             && effects.is_none_or(|list| list.len() == n)
-            && counts.turns == usize::from(self.reported_turns)
+            && counts.turns == self.reported_turns
             && counts.input == self.input_tokens
             && counts.output == self.output_tokens
             && counts.cached == self.cached_input_tokens
@@ -141,11 +141,11 @@ impl Usage {
         }
         // Old receipts can have aggregate totals without per-attempt detail.
         // Expose only fully supported breakdowns of the reported turns.
-        let reports = usize::from(self.reported_turns);
+        let reports = self.reported_turns;
         let all = reports != 0 && reports == counts.turns;
         let cache = all && counts.cache_reports == reports;
         let reasoning = all && counts.reasoning_reports == reports;
-        let complete = provider(route) && self.attempts() == reports;
+        let complete = provider(route) && self.attempts() == u64::from(reports);
         public["cached_input_tokens"] = json!(cache.then_some(counts.cached));
         public["new_input_tokens"] = json!(cache.then(|| counts.input - counts.cached));
         public["reasoning_tokens"] = json!(reasoning.then_some(counts.reasoning));
@@ -189,7 +189,7 @@ mod tests {
             ledger.decisions += 1;
             let mut metrics = Metrics {
                 effect_id: Some(id.clone()),
-                decision: Some((i + 1) as u8),
+                decision: Some(ledger.decisions),
                 ..Default::default()
             };
             if let Some(t) = report {
@@ -205,6 +205,52 @@ mod tests {
         let mut public = json!(usage);
         usage.project_tokens(trace, "chatgpt", &mut public);
         public
+    }
+
+    #[test]
+    fn long_chat_counts_survive_receipt_roundtrip_and_replay() {
+        let (usage, trace, ids) = observe(&[Some(REPORT); 257]);
+        let bytes = serde_json::to_vec(&(usage, trace)).unwrap();
+        let (usage, mut trace): (Usage, Trace) = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(usage.decisions, 257);
+        assert_eq!(usage.reported_turns, 257);
+        assert_eq!(trace.spans[255].metrics.decision, Some(256));
+        assert!(usage.reconciled(&trace, "chatgpt", Some(&ids)));
+        let view = project(&usage, &trace);
+        assert_eq!(view["token_coverage"]["attempts"], 257);
+        assert_eq!(view["token_coverage"]["reported"], 257);
+        assert_eq!(view["token_coverage"]["complete"], true);
+        assert_eq!(view["input_tokens"], 25_700);
+        assert_eq!(view["cached_input_tokens"], 19_275);
+        trace.spans[256].metrics.decision = Some(1);
+        assert!(!usage.reconciled(&trace, "chatgpt", Some(&ids)));
+    }
+
+    #[test]
+    fn final_representable_token_report_is_charged_once() {
+        let max = u64::from(u32::MAX);
+        let mut usage = Usage {
+            reported_turns: u32::MAX - 1,
+            input_tokens: max * (max - 1),
+            ..Usage::default()
+        };
+        let mut m = Metrics::default();
+        usage
+            .observe(
+                &mut m,
+                Tokens {
+                    input: max,
+                    ..REPORT
+                },
+            )
+            .unwrap();
+        assert_eq!(usage.reported_turns, u32::MAX);
+        assert_eq!(usage.input_tokens, max * max);
+        let old = usage.clone();
+        let mut next = Metrics::default();
+        assert!(usage.observe(&mut next, REPORT).is_err());
+        assert_eq!(usage, old);
+        assert!(next.tokens.is_none());
     }
 
     #[test]

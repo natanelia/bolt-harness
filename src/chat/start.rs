@@ -1,5 +1,5 @@
 //! An unscoped conversational request can start with a local project preview.
-//! Only the user can choose a private change. A second fresh input approves
+//! A single request may answer or edit. A second fresh input approves
 //! this request's exact files, check, route and limits. No grant is retained.
 use super::*;
 use crate::policy::Right;
@@ -64,26 +64,23 @@ impl Session {
         let description = if ui.inline() {
             let title = ui.style("Preview this project", "1");
             format!(
-                "\n  {title}\n  {}\n  Up to 64 files · 384 KiB · includes untracked code\n  Local reads only. Review before sharing or testing.\n\n{}",
+                "\n  {title}\n  {}\n  Up to 64 files · 384 KiB · includes untracked code\n  Local reads only. Review before sharing or testing.",
                 printable(root),
-                mode.options()
             )
         } else {
             format!(
-                "  Local preview · {}\n  Read up to 64 supported source files (384 KiB) here, including untracked code.\n  No model or tests yet. Review the exact files before anything is sent.\n\n{}",
+                "  Local preview · {}\n  Read up to 64 supported source files (384 KiB) here, including untracked code.\n  No model or tests yet. Review the exact files before anything is sent.",
                 printable(root),
-                mode.options(),
             )
         };
         ui.event("preview", json!({}), &description)?;
         ui.confirm_notice(&clock)?;
-        let edit = confirm::choose(
-            ui,
-            &clock,
-            self.plain,
-            &mut self.unfinished_confirmation,
-            mode,
-        )?;
+        confirm::preview(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
+        let mut edit = match mode {
+            confirm::Mode::Chat => clock.limits.chat_can_edit(base, true)?,
+            confirm::Mode::Ask => false,
+            confirm::Mode::Fix => true,
+        };
         if edit {
             clock
                 .limits
@@ -101,7 +98,7 @@ impl Session {
             .grant
             .add(if edit { "scope" } else { "context" }, ".")?;
         clock.guard()?;
-        let (scope, original) = Scope::seal(&project, &setup.scope.grant).map_err(|p| {
+        let (mut scope, mut original) = Scope::seal(&project, &setup.scope.grant).map_err(|p| {
             Problem::new(
                 p.status,
                 format!("{} Try a smaller folder with /context or /scope.", p.reason),
@@ -114,26 +111,34 @@ impl Session {
         let mut hint = None;
         let mut skipped = None;
         let mut check = "None · read-only answer";
-        if edit {
-            if !scope.entries.values().any(|e| e.editable()) {
-                return Err(Problem::blocked(
-                    "This project has no editable source files.",
-                ));
-            }
+        let editable = scope.entries.values().any(|e| e.editable());
+        if edit && !editable && mode == confirm::Mode::Fix {
+            return Err(Problem::blocked(
+                "This project has no editable source files.",
+            ));
+        }
+        if edit && editable {
             let suggestion = proposal::suggest(&scope, &original, &goal);
             hint = suggestion.source;
             // This is a proposal, never an exception to an explicit test or
             // managed requirement. Do not start the guest during a preview.
             check = match suggestion.test {
                 Some(test)
-                    if crate::guest::docker_path().is_some() && crate::guest::socket_present() =>
+                    if crate::guest::docker_path().is_some()
+                        && crate::guest::socket_present()
+                        && (mode == confirm::Mode::Fix
+                            || clock.limits.permit(Some(base), &[Right::Guest]).is_ok()) =>
                 {
                     setup.scope.configure("test", test)?;
-                    "Required before and after · isolated Linux guest checked at start"
+                    if mode == confirm::Mode::Chat {
+                        "Only for changes · before and after in the isolated Linux guest"
+                    } else {
+                        "Required before and after · isolated Linux guest checked at start"
+                    }
                 }
                 Some(test) => {
                     skipped = Some(test);
-                    "Linux guest unavailable · no tests will run · unverified proposal only"
+                    "Linux guest unavailable or not permitted · no tests will run · unverified proposal only"
                 }
                 None if suggestion.test_count > 1 => {
                     "Several possible tests · unverified proposal only"
@@ -141,10 +146,42 @@ impl Session {
                 None => "No matching test · unverified proposal only",
             };
         }
-        let intent = if edit { "fix" } else { "ask" };
+        // No editable source or no policy-approved check means a narrower
+        // read-only request. Bind the exact narrower scope shown in the review.
+        if edit
+            && mode == confirm::Mode::Chat
+            && (!editable
+                || !clock
+                    .limits
+                    .chat_can_edit(&project, setup.scope.test.is_some())?)
+        {
+            edit = false;
+            setup.scope.grant.restrict();
+            setup.scope.clear_checks();
+            setup.explain_change = false;
+            clock.limits.group_launcher = false;
+            clock.limits.task_launcher = false;
+            clock.limits.fail_fast = false;
+            clock.limits.retry_first = false;
+            (scope, original) = Scope::seal(&project, &setup.scope.grant)?;
+            check = "None · read-only answer";
+            hint = None;
+            skipped = None;
+        }
+        let intent = if !edit {
+            "ask"
+        } else if mode == confirm::Mode::Fix || setup.explain_change || clock.limits.retry_first {
+            "fix"
+        } else {
+            "chat"
+        };
         let mut request = setup.request(intent, goal);
         clock.limits.authorize_request(&request)?;
-        let kind = if edit { "Private change" } else { "Read only" };
+        let kind = match intent {
+            "ask" => "Read only",
+            "fix" => "Private change",
+            _ => "Chat · edits stay private",
+        };
         let request_text = printable(&request.goal.replace(['\n', '\r', '\t'], " "));
         let mut lines = if ui.inline() {
             format!(
@@ -228,8 +265,6 @@ impl Session {
             return Err(Problem::blocked("Ambiguous model route."));
         }
         let limits = &clock.limits;
-        let decisions = limits.max_model_calls;
-        let edits = if edit { limits.max_changes } else { 0 };
         let route = if ui.inline() {
             let wrap = terminal::size().0.saturating_sub(14);
             let mut n = 0;
@@ -261,12 +296,9 @@ impl Session {
         };
         let _ = write!(
             lines,
-            "\n  Provider   {}\n  Limits     {} s · {} MiB · {decisions} decision{} · {edits} edit{}",
+            "\n  Provider   {}\n  Limits     {}",
             printable(&route),
-            limits.seconds,
-            limits.memory_mib,
-            if decisions == 1 { "" } else { "s" },
-            if edits == 1 { "" } else { "s" }
+            limits.display(!edit)
         );
         if ui.inline() {
             lines.push_str("\n  Shares this request, code and tool results as needed.\n  One request only. Your checkout stays untouched.");

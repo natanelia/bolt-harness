@@ -312,11 +312,13 @@ impl Session {
             Edits => r
                 .map(|s| format!("{} edit{}", s.edits, if s.edits == 1 { "" } else { "s" }))
                 .unwrap_or_else(missing),
-            Decisions => format!(
-                "{}/{} decisions",
-                r.map_or(0, |s| s.decisions),
-                self.limits.max_model_calls
-            ),
+            Decisions => {
+                let used = r.map_or(0, |s| s.decisions);
+                match self.limits.max_model_calls {
+                    Some(n) => format!("{used}/{n} decisions"),
+                    None => format!("{used} decisions"),
+                }
+            }
             Patch => r
                 .map(|s| format!("{} B patch", s.patch))
                 .unwrap_or_else(missing),
@@ -332,7 +334,10 @@ impl Session {
                 .and_then(|s| s.memory)
                 .map(|(kind, n)| format!("{kind} {n} KiB"))
                 .unwrap_or_else(missing),
-            TimeCap => format!("{}s limit", self.limits.seconds),
+            TimeCap => self
+                .limits
+                .seconds
+                .map_or_else(|| "No time limit".to_owned(), |n| format!("{n}s limit")),
             MemoryCap => format!("{} MiB limit", self.limits.memory_mib),
             Guidance => format!("{} help", self.limits.help_level.label()),
             History => if self.limits.no_history {

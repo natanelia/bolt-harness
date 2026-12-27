@@ -4,29 +4,16 @@ use super::*;
 use crate::store;
 use serde_json::json;
 
-/// A slash command constrains the local choice. It is not permission to
-/// open files. The second review binds every approved byte and operation.
+/// Explicit slash commands may narrow a request. Ordinary chat needs no mode picker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
-    Choose,
+    Chat,
     Ask,
     Fix,
 }
 
-impl Mode {
-    pub(super) fn options(self) -> &'static str {
-        match self {
-            Self::Choose => {
-                "  1  Ask a question · read only\n  2  Make a change  · private copy only"
-            }
-            Self::Ask => "  1  Ask a question · read only",
-            Self::Fix => "  2  Make a change  · private copy only",
-        }
-    }
-}
-
 enum Gate {
-    Preview(Mode),
+    Preview,
     Request(&'static str),
 }
 
@@ -37,30 +24,18 @@ pub(super) fn prompt(
     pending: &mut bool,
     purpose: &'static str,
 ) -> Result<u64> {
-    collect(ui, clock, plain, pending, Gate::Request(purpose)).map(|(_, ms)| ms)
+    collect(ui, clock, plain, pending, Gate::Request(purpose))
 }
 
-/// Choose the kind of local preview. This alone permits no provider call,
-/// project execution, stored task or edit.
-pub(super) fn choose(
-    ui: &mut Ui,
-    clock: &Clock,
-    plain: bool,
-    pending: &mut bool,
-    mode: Mode,
-) -> Result<bool> {
-    collect(ui, clock, plain, pending, Gate::Preview(mode)).map(|(edit, _)| edit)
+/// Permission to inspect the local files only. The next review is still
+/// required for model access, private changes or execution.
+pub(super) fn preview(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool) -> Result<()> {
+    collect(ui, clock, plain, pending, Gate::Preview).map(|_| ())
 }
 
-fn collect(
-    ui: &mut Ui,
-    clock: &Clock,
-    plain: bool,
-    pending: &mut bool,
-    gate: Gate,
-) -> Result<(bool, u64)> {
+fn collect(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool, gate: Gate) -> Result<u64> {
     let purpose = match gate {
-        Gate::Preview(_) => "Local preview",
+        Gate::Preview => "Local preview",
         Gate::Request(purpose) => purpose,
     };
     let cancelled = || {
@@ -77,21 +52,15 @@ fn collect(
     // the entire review has been delivered and the normal editor is gone.
     let id;
     let challenge = match gate {
-        Gate::Preview(Mode::Fix) => "2",
-        Gate::Preview(_) => "1",
+        Gate::Preview => "y",
         Gate::Request(_) => {
             id = store::id()?;
             &id[..8]
         }
     };
-    let choice = matches!(gate, Gate::Preview(Mode::Choose));
     let prefix = if plain { "" } else { "\x1b[?2004h" };
     let answer = (|| {
-        let instruction = if choice {
-            "Choose 1 or 2 and press Enter.".to_owned()
-        } else {
-            format!("Type {challenge} and press Enter.")
-        };
+        let instruction = format!("Type {challenge} and press Enter.");
         let prompt = if ui.inline() {
             format!(
                 "{prefix}\n  {}  {}\n     {}",
@@ -106,9 +75,6 @@ fn collect(
         ui.confirm_notice(clock)?;
         let delivered = clock.elapsed();
         let mut line = Confirmation::new(challenge);
-        // Only the first, local choice has a second valid answer. Both
-        // alternatives consume the same raw keystrokes and paste delimiters.
-        let mut second = choice.then(|| Confirmation::new("2"));
         loop {
             clock.guard()?;
             if !terminal::ready(50).map_err(|_| cancelled())? {
@@ -120,21 +86,17 @@ fn collect(
                 continue;
             }
             *pending = true;
-            let rejected = line.rejected && second.as_ref().is_none_or(|p| p.rejected);
-            let edit = second.as_mut().and_then(|p| p.feed(&keys[..n])) == Some(true);
+            let rejected = line.rejected;
             if let Some(confirmed) = line.feed(&keys[..n]) {
                 *pending = false;
-                return if confirmed || edit {
+                return if confirmed {
                     clock.guard()?;
-                    Ok((
-                        edit || matches!(gate, Gate::Preview(Mode::Fix)),
-                        clock.elapsed().saturating_sub(delivered) / 1_000,
-                    ))
+                    Ok(clock.elapsed().saturating_sub(delivered) / 1_000)
                 } else {
                     Err(cancelled())
                 };
             }
-            if !line.rejected || second.as_ref().is_some_and(|p| !p.rejected) {
+            if !line.rejected {
                 ui.confirmation_tick()?;
             } else if !rejected {
                 ui.event(
