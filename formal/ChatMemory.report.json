@@ -1,0 +1,784 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 5,
+      "generated": 2202,
+      "mutations": {
+        "allow_absent": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "allow_chmod": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "allow_content": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "allow_outside": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "allow_rename": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "answer_after_downgrade": {
+          "steps": 2,
+          "violated": "Whole"
+        },
+        "append_failure": {
+          "steps": 2,
+          "violated": "Recent"
+        },
+        "candidate_mismatch": {
+          "steps": 2,
+          "violated": "Installed"
+        },
+        "confuse_hint_types": {
+          "steps": 2,
+          "violated": "Classified"
+        },
+        "drop_older": {
+          "steps": 2,
+          "violated": "Replace"
+        },
+        "drop_on_read_only": {
+          "steps": 2,
+          "violated": "Preserved"
+        },
+        "drop_repeated_save": {
+          "steps": 3,
+          "violated": "Omission"
+        },
+        "drop_visible_chat": {
+          "steps": 2,
+          "violated": "HistoryBound"
+        },
+        "duplicate": {
+          "steps": 2,
+          "violated": "Replace"
+        },
+        "empty_postimage": {
+          "steps": 2,
+          "violated": "Installed"
+        },
+        "first_only": {
+          "steps": 3,
+          "violated": "Anchor"
+        },
+        "forget_keeps_turns": {
+          "steps": 2,
+          "violated": "HistoryBound"
+        },
+        "forget_referent": {
+          "steps": 3,
+          "violated": "Omission"
+        },
+        "forget_revokes": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "include_fourth": {
+          "steps": 2,
+          "violated": "Three"
+        },
+        "keep_handle": {
+          "steps": 2,
+          "violated": "NoHandles"
+        },
+        "key_crosses_account": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_forget": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_peer": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_project": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_restart": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_tools": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_on_local_change": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "last_only": {
+          "steps": 4,
+          "violated": "Anchor"
+        },
+        "live_after_read": {
+          "steps": 2,
+          "violated": "Downgrade"
+        },
+        "live_after_trusted": {
+          "steps": 2,
+          "violated": "Downgrade"
+        },
+        "live_manifest": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "live_path": {
+          "steps": 2,
+          "violated": "Cited"
+        },
+        "long_goal": {
+          "steps": 2,
+          "violated": "Settled"
+        },
+        "lose_third": {
+          "steps": 2,
+          "violated": "Preserved"
+        },
+        "lost_boundary": {
+          "steps": 2,
+          "violated": "HistoryBound"
+        },
+        "new_grant_after_send": {
+          "steps": 3,
+          "violated": "FreshEvidence"
+        },
+        "no_evidence": {
+          "steps": 3,
+          "violated": "FreshEvidence"
+        },
+        "no_opt_in": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "old_live_after_forget": {
+          "steps": 2,
+          "violated": "Downgrade"
+        },
+        "omit_boundary": {
+          "steps": 2,
+          "violated": "Short"
+        },
+        "overlong_reply": {
+          "steps": 2,
+          "violated": "Short"
+        },
+        "past_eof": {
+          "steps": 3,
+          "violated": "Survivor"
+        },
+        "peer_full": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "peer_then_local": {
+          "steps": 2,
+          "violated": "HistoryBound"
+        },
+        "pending": {
+          "steps": 2,
+          "violated": "Settled"
+        },
+        "private_save": {
+          "steps": 2,
+          "violated": "Installed"
+        },
+        "replay_last_answer": {
+          "steps": 3,
+          "violated": "Omission"
+        },
+        "require_whole": {
+          "steps": 2,
+          "violated": "Preserved"
+        },
+        "restore_write": {
+          "steps": 3,
+          "violated": "ReadOnly"
+        },
+        "reuse_patch_prose": {
+          "steps": 2,
+          "violated": "Whole"
+        },
+        "reuse_s1": {
+          "steps": 3,
+          "violated": "FreshEvidence"
+        },
+        "revived_full": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "same_generation": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "save_after_stop": {
+          "steps": 2,
+          "violated": "Settled"
+        },
+        "stale_grant": {
+          "steps": 3,
+          "violated": "CurrentGrant"
+        },
+        "stale_source": {
+          "steps": 3,
+          "violated": "CurrentGrant"
+        },
+        "third_turn": {
+          "steps": 2,
+          "violated": "Recent"
+        },
+        "too_long_path": {
+          "steps": 2,
+          "violated": "Cited"
+        },
+        "trust_path_alone": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "unchanged": {
+          "steps": 3,
+          "violated": "Survivor"
+        },
+        "unknown_line": {
+          "steps": 2,
+          "violated": "Cited"
+        },
+        "unrelated_prose": {
+          "steps": 2,
+          "violated": "Whole"
+        },
+        "unsafe_goal": {
+          "steps": 2,
+          "violated": "Settled"
+        },
+        "unsafe_reply": {
+          "steps": 2,
+          "violated": "Short"
+        },
+        "wrong_eviction": {
+          "steps": 2,
+          "violated": "Replace"
+        }
+      },
+      "states": 1264,
+      "version": "0.0.24",
+      "witnesses": {
+        "AppendRow": {
+          "steps": 5,
+          "violated": "UnreachableAppendRow"
+        },
+        "Cleared": {
+          "steps": 2,
+          "violated": "UnreachableCleared"
+        },
+        "Downgraded": {
+          "steps": 2,
+          "violated": "UnreachableDowngraded"
+        },
+        "Forgot": {
+          "steps": 2,
+          "violated": "UnreachableForgot"
+        },
+        "GrantChanged": {
+          "steps": 3,
+          "violated": "UnreachableGrantChanged"
+        },
+        "Guessed": {
+          "steps": 3,
+          "violated": "UnreachableGuessed"
+        },
+        "LiveSummary": {
+          "steps": 2,
+          "violated": "UnreachableLiveSummary"
+        },
+        "LongReply": {
+          "steps": 2,
+          "violated": "UnreachableLongReply"
+        },
+        "Middle": {
+          "steps": 4,
+          "violated": "UnreachableMiddle"
+        },
+        "NewFile": {
+          "steps": 2,
+          "violated": "UnreachableNewFile"
+        },
+        "NoPrefix": {
+          "steps": 2,
+          "violated": "UnreachableNoPrefix"
+        },
+        "NoScope": {
+          "steps": 2,
+          "violated": "UnreachableNoScope"
+        },
+        "NoWrite": {
+          "steps": 3,
+          "violated": "UnreachableNoWrite"
+        },
+        "PartialSave": {
+          "steps": 2,
+          "violated": "UnreachablePartialSave"
+        },
+        "PeerFirst": {
+          "steps": 2,
+          "violated": "UnreachablePeerFirst"
+        },
+        "PeerRegrant": {
+          "steps": 2,
+          "violated": "UnreachablePeerRegrant"
+        },
+        "Private": {
+          "steps": 2,
+          "violated": "UnreachablePrivate"
+        },
+        "ReadAgain": {
+          "steps": 3,
+          "violated": "UnreachableReadAgain"
+        },
+        "Rename": {
+          "steps": 2,
+          "violated": "UnreachableRename"
+        },
+        "Reopened": {
+          "steps": 2,
+          "violated": "UnreachableReopened"
+        },
+        "RepeatAnswer": {
+          "steps": 3,
+          "violated": "UnreachableRepeatAnswer"
+        },
+        "RepeatSave": {
+          "steps": 3,
+          "violated": "UnreachableRepeatSave"
+        },
+        "Replacement": {
+          "steps": 2,
+          "violated": "UnreachableReplacement"
+        },
+        "SameFull": {
+          "steps": 2,
+          "violated": "UnreachableSameFull"
+        },
+        "SaveInReadOnly": {
+          "steps": 2,
+          "violated": "UnreachableSaveInReadOnly"
+        },
+        "Trim": {
+          "steps": 4,
+          "violated": "UnreachableTrim"
+        },
+        "Unchecked": {
+          "steps": 2,
+          "violated": "UnreachableUnchecked"
+        },
+        "WholeView": {
+          "steps": 2,
+          "violated": "UnreachableWholeView"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 5,
+      "generated": 2202,
+      "mutations": {
+        "allow_absent": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "allow_chmod": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "allow_content": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "allow_outside": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "allow_rename": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "answer_after_downgrade": {
+          "steps": 2,
+          "violated": "Whole"
+        },
+        "append_failure": {
+          "steps": 2,
+          "violated": "Recent"
+        },
+        "candidate_mismatch": {
+          "steps": 2,
+          "violated": "Installed"
+        },
+        "confuse_hint_types": {
+          "steps": 2,
+          "violated": "Classified"
+        },
+        "drop_older": {
+          "steps": 2,
+          "violated": "Replace"
+        },
+        "drop_on_read_only": {
+          "steps": 2,
+          "violated": "Preserved"
+        },
+        "drop_repeated_save": {
+          "steps": 3,
+          "violated": "Omission"
+        },
+        "drop_visible_chat": {
+          "steps": 2,
+          "violated": "HistoryBound"
+        },
+        "duplicate": {
+          "steps": 2,
+          "violated": "Replace"
+        },
+        "empty_postimage": {
+          "steps": 2,
+          "violated": "Installed"
+        },
+        "first_only": {
+          "steps": 3,
+          "violated": "Anchor"
+        },
+        "forget_keeps_turns": {
+          "steps": 2,
+          "violated": "HistoryBound"
+        },
+        "forget_referent": {
+          "steps": 3,
+          "violated": "Omission"
+        },
+        "forget_revokes": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "include_fourth": {
+          "steps": 2,
+          "violated": "Three"
+        },
+        "keep_handle": {
+          "steps": 2,
+          "violated": "NoHandles"
+        },
+        "key_crosses_account": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_forget": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_peer": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_project": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_restart": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_crosses_tools": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "key_on_local_change": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "last_only": {
+          "steps": 4,
+          "violated": "Anchor"
+        },
+        "live_after_read": {
+          "steps": 2,
+          "violated": "Downgrade"
+        },
+        "live_after_trusted": {
+          "steps": 2,
+          "violated": "Downgrade"
+        },
+        "live_manifest": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "live_path": {
+          "steps": 2,
+          "violated": "Cited"
+        },
+        "long_goal": {
+          "steps": 2,
+          "violated": "Settled"
+        },
+        "lose_third": {
+          "steps": 2,
+          "violated": "Preserved"
+        },
+        "lost_boundary": {
+          "steps": 2,
+          "violated": "HistoryBound"
+        },
+        "new_grant_after_send": {
+          "steps": 3,
+          "violated": "FreshEvidence"
+        },
+        "no_evidence": {
+          "steps": 3,
+          "violated": "FreshEvidence"
+        },
+        "no_opt_in": {
+          "steps": 2,
+          "violated": "Namespace"
+        },
+        "old_live_after_forget": {
+          "steps": 2,
+          "violated": "Downgrade"
+        },
+        "omit_boundary": {
+          "steps": 2,
+          "violated": "Short"
+        },
+        "overlong_reply": {
+          "steps": 2,
+          "violated": "Short"
+        },
+        "past_eof": {
+          "steps": 3,
+          "violated": "Survivor"
+        },
+        "peer_full": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "peer_then_local": {
+          "steps": 2,
+          "violated": "HistoryBound"
+        },
+        "pending": {
+          "steps": 2,
+          "violated": "Settled"
+        },
+        "private_save": {
+          "steps": 2,
+          "violated": "Installed"
+        },
+        "replay_last_answer": {
+          "steps": 3,
+          "violated": "Omission"
+        },
+        "require_whole": {
+          "steps": 2,
+          "violated": "Preserved"
+        },
+        "restore_write": {
+          "steps": 3,
+          "violated": "ReadOnly"
+        },
+        "reuse_patch_prose": {
+          "steps": 2,
+          "violated": "Whole"
+        },
+        "reuse_s1": {
+          "steps": 3,
+          "violated": "FreshEvidence"
+        },
+        "revived_full": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "same_generation": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "save_after_stop": {
+          "steps": 2,
+          "violated": "Settled"
+        },
+        "stale_grant": {
+          "steps": 3,
+          "violated": "CurrentGrant"
+        },
+        "stale_source": {
+          "steps": 3,
+          "violated": "CurrentGrant"
+        },
+        "third_turn": {
+          "steps": 2,
+          "violated": "Recent"
+        },
+        "too_long_path": {
+          "steps": 2,
+          "violated": "Cited"
+        },
+        "trust_path_alone": {
+          "steps": 2,
+          "violated": "OnlyCurrent"
+        },
+        "unchanged": {
+          "steps": 3,
+          "violated": "Survivor"
+        },
+        "unknown_line": {
+          "steps": 2,
+          "violated": "Cited"
+        },
+        "unrelated_prose": {
+          "steps": 2,
+          "violated": "Whole"
+        },
+        "unsafe_goal": {
+          "steps": 2,
+          "violated": "Settled"
+        },
+        "unsafe_reply": {
+          "steps": 2,
+          "violated": "Short"
+        },
+        "wrong_eviction": {
+          "steps": 2,
+          "violated": "Replace"
+        }
+      },
+      "states": 1264,
+      "version": "1.8.0",
+      "witnesses": {
+        "AppendRow": {
+          "steps": 5,
+          "violated": "UnreachableAppendRow"
+        },
+        "Cleared": {
+          "steps": 2,
+          "violated": "UnreachableCleared"
+        },
+        "Downgraded": {
+          "steps": 2,
+          "violated": "UnreachableDowngraded"
+        },
+        "Forgot": {
+          "steps": 2,
+          "violated": "UnreachableForgot"
+        },
+        "GrantChanged": {
+          "steps": 3,
+          "violated": "UnreachableGrantChanged"
+        },
+        "Guessed": {
+          "steps": 3,
+          "violated": "UnreachableGuessed"
+        },
+        "LiveSummary": {
+          "steps": 2,
+          "violated": "UnreachableLiveSummary"
+        },
+        "LongReply": {
+          "steps": 2,
+          "violated": "UnreachableLongReply"
+        },
+        "Middle": {
+          "steps": 4,
+          "violated": "UnreachableMiddle"
+        },
+        "NewFile": {
+          "steps": 2,
+          "violated": "UnreachableNewFile"
+        },
+        "NoPrefix": {
+          "steps": 2,
+          "violated": "UnreachableNoPrefix"
+        },
+        "NoScope": {
+          "steps": 2,
+          "violated": "UnreachableNoScope"
+        },
+        "NoWrite": {
+          "steps": 3,
+          "violated": "UnreachableNoWrite"
+        },
+        "PartialSave": {
+          "steps": 2,
+          "violated": "UnreachablePartialSave"
+        },
+        "PeerFirst": {
+          "steps": 2,
+          "violated": "UnreachablePeerFirst"
+        },
+        "PeerRegrant": {
+          "steps": 2,
+          "violated": "UnreachablePeerRegrant"
+        },
+        "Private": {
+          "steps": 2,
+          "violated": "UnreachablePrivate"
+        },
+        "ReadAgain": {
+          "steps": 3,
+          "violated": "UnreachableReadAgain"
+        },
+        "Rename": {
+          "steps": 2,
+          "violated": "UnreachableRename"
+        },
+        "Reopened": {
+          "steps": 2,
+          "violated": "UnreachableReopened"
+        },
+        "RepeatAnswer": {
+          "steps": 3,
+          "violated": "UnreachableRepeatAnswer"
+        },
+        "RepeatSave": {
+          "steps": 3,
+          "violated": "UnreachableRepeatSave"
+        },
+        "Replacement": {
+          "steps": 2,
+          "violated": "UnreachableReplacement"
+        },
+        "SameFull": {
+          "steps": 2,
+          "violated": "UnreachableSameFull"
+        },
+        "SaveInReadOnly": {
+          "steps": 2,
+          "violated": "UnreachableSaveInReadOnly"
+        },
+        "Trim": {
+          "steps": 4,
+          "violated": "UnreachableTrim"
+        },
+        "Unchecked": {
+          "steps": 2,
+          "violated": "UnreachableUnchecked"
+        },
+        "WholeView": {
+          "steps": 2,
+          "violated": "UnreachableWholeView"
+        }
+      }
+    }
+  },
+  "files": {
+    "ChatMemory.cfg": "905d8342ab092f60e8ee581f2f365d24b4eb4b9a41fbe52760dc96ca12640f24",
+    "ChatMemory.tla": "d13d24b6b1376fc1e7b5b460705928059d855273657c0ddccfed8cc0166519f8",
+    "audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "check_memory.py": "3b8e8c824c409f984f8f2a43b045ef25722c176d2a11e3df0ee07571ed55401a",
+    "package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95"
+  }
+}
