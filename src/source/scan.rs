@@ -6,6 +6,12 @@ mod matches;
 use matches::Input;
 mod paths;
 mod pins;
+#[cfg(all(
+    target_os = "linux",
+    target_arch = "x86_64",
+    target_pointer_width = "64"
+))]
+mod readers;
 use super::glob::Globs;
 use super::*;
 use crate::{
@@ -48,6 +54,10 @@ pub struct Search {
     /// One approved code directory. Use . to select the project root.
     #[arg(long, required_unless_present = "read", conflicts_with = "read")]
     context: Option<String>,
+    /// Try concurrent reads on Linux x86-64. Requires --context . and a flat
+    /// root of at least 4,096 small files. Uses extra CPU. Falls back to serial.
+    #[arg(long, requires = "context")]
+    parallel: bool,
     /// Limit --context to matching filenames or project-relative paths. Repeat for a union.
     #[arg(long = "glob", value_name = "PATTERN", requires = "context")]
     globs: Vec<String>,
@@ -395,6 +405,14 @@ impl Slice {
 struct Scan<'a> {
     clock: &'a Clock,
     patterns: Vec<Pattern<'a>>,
+    // Only an explicit CLI search can select this path. Count completed
+    // files independently on the first walk and on the fresh recheck.
+    #[cfg(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_pointer_width = "64"
+    ))]
+    parallel: Option<[usize; 2]>,
     globs: Globs,
     output: Option<Window>,
     paths: Option<paths::Paths>,
@@ -643,7 +661,27 @@ impl Scan<'_> {
             path.push('/');
         }
         let from = path.len();
-        for (span, is_dir) in children {
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        let consumed = if from == 0 && self.parallel.is_some() {
+            let n = self.batches(dir, &names, &children)?;
+            if let Some(counts) = &mut self.parallel {
+                counts[usize::from(self.verify)] = n;
+            }
+            n
+        } else {
+            0
+        };
+        #[cfg(not(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        )))]
+        let consumed = 0;
+        for (span, is_dir) in children.into_iter().skip(consumed) {
             let name = &names[range(&span)];
             path.truncate(from);
             path.push_str(name);
@@ -802,6 +840,25 @@ impl Scan<'_> {
             text.push_str(&format!("\n  Globs  {}", self.globs.patterns().join(", ")));
             result["globs"] = json!(self.globs);
         }
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        if let Some([observed, rechecked]) = self.parallel {
+            let workers = if observed + rechecked == 0 {
+                0
+            } else {
+                readers::WORKERS
+            };
+            result["parallel"] =
+                json!({"readers":workers,"observed_files":observed,"rechecked_files":rechecked});
+            if workers == 0 {
+                text.push_str("\nUsed the ordinary reader.");
+            } else {
+                text.push_str(&format!("\n{workers} concurrent readers · {observed} files searched · {rechecked} rechecked in parallel"));
+            }
+        }
         let mut cursor = None;
         if let Some(window) = &self.output {
             let page = window.page(path, self.bytes as usize, &first)?;
@@ -887,6 +944,12 @@ fn scanner<'a>(
     Ok(Scan {
         clock,
         patterns,
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        parallel: None,
         globs: Globs::default(),
         buffer: Box::default(),
         listing: Listing::default(),
@@ -905,12 +968,40 @@ fn scanner<'a>(
 
 impl Search {
     pub fn execute(self, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+        if self.parallel {
+            #[cfg(not(all(
+                target_os = "linux",
+                target_arch = "x86_64",
+                target_pointer_width = "64"
+            )))]
+            return Err(Problem::blocked(
+                "--parallel requires Linux x86-64. Omit it to use the ordinary reader.",
+            ));
+            #[cfg(all(
+                target_os = "linux",
+                target_arch = "x86_64",
+                target_pointer_width = "64"
+            ))]
+            if self.context.as_deref() != Some(".") {
+                return Err(Problem::blocked(
+                    "--parallel requires --context . to search the selected root.",
+                ));
+            }
+        }
         let directory = self.context.is_some();
         let path = self
             .context
             .or(self.read)
             .ok_or_else(|| Problem::blocked("Specify --context or --read."))?;
         let mut scan = scanner(clock, &self.queries, None)?;
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        if self.parallel {
+            scan.parallel = Some([0; 2]);
+        }
         scan.globs = Globs::new(&self.globs)?;
         scan.run(
             &self.base,
