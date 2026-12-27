@@ -30,7 +30,7 @@ class ReleaseCli(unittest.TestCase):
             self.assertEqual(view["rounds"], 100)
             tools = {tool["id"]: tool for tool in view["tools"]}
             self.assertEqual(tools.keys(), site.charts.NAMES.keys())
-            self.assertEqual(tools["bolt"]["version"], site.charts.DOWNLOAD_VERSION)
+            self.assertEqual(tools["bolt"]["version"], site.charts.PROMPT_VERSION)
             if view["id"] in ("read-task", "edit-task"):
                 self.assertIsNone(tools["agy"]["series"])
 
@@ -78,6 +78,12 @@ class ReleaseCli(unittest.TestCase):
                 check(page)
         with self.assertRaisesRegex(ValueError, "Stale"):
             check(self.page, site.TARGET.with_name("cli-study.js").read_bytes())
+
+    def test_changing_downloads_cannot_relabel_old_samples(self):
+        self.assertNotEqual(site.charts.PROMPT_VERSION, site.charts.DOWNLOAD_VERSION)
+        with patch.object(site.charts, "PROMPT_VERSION", site.charts.DOWNLOAD_VERSION):
+            with self.assertRaisesRegex(ValueError, "prompt and CLI"):
+                site.inputs()
 
     def test_no_old_study_fallback(self):
         with patch.object(site.release, "audit", side_effect=ValueError("missing release")):

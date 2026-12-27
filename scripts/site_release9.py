@@ -17,8 +17,8 @@ NAMES = {"commands.jsonl", "read-task.jsonl", "edit-task.jsonl", "terminal.jsonl
 
 def inputs():
     # Validate the release, drivers, all runtime identities and the MCP fixture.
-    require(release.VERSION == charts.DOWNLOAD_VERSION and release.LAB.name == "alpha9",
-            "Review the download and CLI release together")
+    require(release.VERSION == charts.PROMPT_VERSION and release.LAB.name == "alpha9",
+            "Review the historical prompt and CLI study together")
     meta, builds = release.audit()
     require(meta["mcp_verified"] is True, "Missing audited MCP client identities")
     linux = builds["linux-x86_64"]

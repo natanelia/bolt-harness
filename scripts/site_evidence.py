@@ -27,8 +27,9 @@ CLI = RELEASE / "cli"
 TARGET = ROOT / "website" / "measurement-data.js"
 CONTROL = "fdf7b23"
 REVISION = study.CODE[:7]
-DOWNLOAD_VERSION = "5.0.0-alpha.9"
-PROMPT_VERSION = DOWNLOAD_VERSION
+# Shipping another build must never relabel the earlier prompt or CLI trials.
+DOWNLOAD_VERSION = "5.0.0-alpha.10"
+PROMPT_VERSION = "5.0.0-alpha.9"
 PROMPT_REVISION = "f0a380a"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
 
