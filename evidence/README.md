@@ -2,6 +2,19 @@
 
 All example projects and case definitions in this folder are development fixtures. The attached Codex conversation supplied coding decisions through the same local tools exposed to another client. The examples are visible. They are not a blind evaluation, an external code review or evidence of a production success rate.
 
+## Linux benchmarks and platform checks · alpha.9
+
+[Results and limitations](alpha9/RESULTS.md) · [Terminal and recovery](alpha9/terminal/README.md) · [Offline audit](alpha9/RESULTS.md#offline-audit)
+
+The [build records](alpha9/platforms/README.md) identify six targets from [the same sources](alpha9/INPUTS.md). The [offline checks](alpha9/offline/README.md) include a [checkout repair](alpha9/pricing/README.md) with four passing tests and 18 known additional cases. The [lane example](alpha9/lanes/README.md) includes two incorrect patches and a stale revision.
+
+- The [CLI study](alpha9/cli/README.md) measured startup and memory for five clients. Four ran the scripted read and edit tasks. Replay the saved comparison on Linux with `./compare.sh --recorded`.
+- [Prompt timing and PSS](alpha9/terminal/prompt.md) pair alpha.9 with alpha.8. The [search and read trials](alpha9/files/README.md) compare Bolt with warm Codex and direct tools. The [Code Mode experiment](alpha9/tools/README.md) measures grouping within a scripted agent task.
+
+## Earlier measurements · alpha.8
+
+[Release findings](alpha8/RESULTS.md) · [Five CLIs](alpha8/cli/README.md) · [Search and reads](alpha8/files/README.md) · [Terminal memory](alpha8/terminal/README.md) · [Code Mode and extensions](alpha8/terminal/CALLS.md)
+
 ## Terminal tools and CLI comparisons · alpha.7
 
 [Start with the release findings](alpha7/RESULTS.md). Follow the same [checkout task](alpha7/offline/README.md) through a skill, a named extension, Code Mode and one local MCP lookup. Inspect the [private patch](alpha7/offline/checkout.patch), the [wrong lane repairs](alpha7/lanes/README.md) and [both guest workloads](alpha7/guest/README.md).

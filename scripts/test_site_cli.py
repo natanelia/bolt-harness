@@ -18,7 +18,7 @@ class CliStudy(unittest.TestCase):
         with (cls.archive.LAB / "terminal/start.jsonl").open("rb") as stream:
             control = json.loads(next(stream))["binaries"]["control"]
         with (patch.object(web, "current", release),
-              patch.object(web.archive, "PROMPT_REVISION", cls.archive.CODE[:7]),
+              patch.object(web, "REVISION", cls.archive.CODE[:7]),
               patch.object(web.archive, "REVISION", web.archive.CONTROL),
               patch.object(web.archive.study, "LINUX_SHA", control)):
             cls.views, cls.files = web.inputs()
@@ -78,8 +78,8 @@ class CliStudy(unittest.TestCase):
                 with self.subTest(file=file, tool=tool), self.assertRaisesRegex(ValueError, "changed"):
                     web.archive.file_views(folder, self.archive.LINUX_SHA, reference, substitute)
 
-    def test_first_prompt_picks_only_bh_trial_and_matches_both_pages(self):
-        # Exercise both renderers with the actual historical pair, labeled as historical.
+    def test_earlier_prompt_picks_only_bh_trial_and_matches_disclosure(self):
+        # Exercise the earlier study using real archived rows in the disclosure.
         launch = self.archive.LAB / "terminal/start.jsonl"
         with launch.open("rb") as f:
             rows = [json.loads(line) for line in f]
@@ -90,7 +90,7 @@ class CliStudy(unittest.TestCase):
         self.enterContext(patch.object(web, "current", release))
         with self.assertRaisesRegex(ValueError, "revision"):
             web.prompt_inputs()
-        self.enterContext(patch.object(web.archive, "PROMPT_REVISION", self.archive.CODE[:7]))
+        self.enterContext(patch.object(web, "REVISION", self.archive.CODE[:7]))
         with self.assertRaisesRegex(ValueError, "binaries"):
             web.prompt_inputs()
         self.enterContext(patch.object(web.archive.study, "LINUX_SHA", head["binaries"]["control"]))
@@ -100,24 +100,21 @@ class CliStudy(unittest.TestCase):
         trial = [r for r in rows[1:-1] if r["cycle"] and r["form"] == "bh" and r["arm"] == "trial"]
         self.assertEqual(series["trial"], [r["start_ns"] for r in trial])
         self.assertEqual(series["memory"], [r["prompt"]["Pss"] for r in trial])
-        pages = {name: web.TARGET.with_name(name).read_bytes().replace(b"alpha.8", b"alpha.7")
-                 .replace(b"0fe0e4b", self.archive.CODE[:7].encode()) for name in ("index.html", "measurements.html")}
+        pages = {"measurements.html": web.TARGET.with_name("measurements.html").read_bytes()
+                 .replace(b"alpha.8", b"alpha.7").replace(b"0fe0e4b", self.archive.CODE[:7].encode())}
         rendered = web.prompt_pages(pages, series)
         web.verify_prompt(rendered)
         for key, name, scale, unit in (("time", "trial", 1e6, "ms"), ("pss", "memory", 1024, "MiB")):
             ordered = sorted(series[name])
             for idx, suffix in ((49, ""), (94, "95")):
                 number = f"{ordered[idx] / scale:.2f}"
-                token = f'data-prompt="{key}{suffix}">{number} {unit}'.encode()
+                token = f'data-previous="{key}{suffix}">{number} {unit}'.encode()
                 self.assertIn(token, rendered["measurements.html"])
-                if idx == 49:
-                    self.assertIn(f'data-measure="{key}">{number}<span>{unit}'.encode(), rendered["index.html"])
-        for name, tag in (("index.html", b"data-measure"), ("measurements.html", b"data-prompt")):
-            changed = rendered[name].replace(tag + b'="time">', tag + b'="time">1', 1)
-            with self.assertRaisesRegex(ValueError, "Stale first-prompt"):
-                web.verify_prompt({**rendered, name: changed})
-        with self.assertRaisesRegex(ValueError, "link"):
-            web.verify_prompt({**rendered, "index.html": rendered["index.html"].replace(b"#prompt", b"#lab")})
+        page = rendered["measurements.html"]
+        with self.assertRaisesRegex(ValueError, "Stale first-prompt"):
+            web.verify_prompt({"measurements.html": page.replace(b'data-previous="time">', b'data-previous="time">1')})
+        with self.assertRaisesRegex(ValueError, "study"):
+            web.verify_prompt({"measurements.html": page.replace(b"previous-prompt", b"unknown")})
 
     def test_require_current_chart_and_matching_download(self):
         script = b'<script src="cli-study.js" defer></script>'

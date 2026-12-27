@@ -1,12 +1,14 @@
 """Verify the CLI report join separately from each benchmark's raw-record audit."""
 from copy import deepcopy
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 import audit_platforms as archived
 import audit_platforms8 as current
 import compare_recorded as recorded
+import compare_release9 as latest
 
 
 class Comparison(unittest.TestCase):
@@ -120,6 +122,36 @@ class Comparison(unittest.TestCase):
                 recorded.main([])
         self.platform.assert_not_called()
 
+    def test_latest_and_named_archive_dispatch(self):
+        with patch.object(archived, "version_at", return_value=latest.VERSION):
+            self.assertIs(recorded.cli_release(), latest)
+            self.assertIs(recorded.cli_release("alpha8"), current)
+            self.assertIs(recorded.cli_release("alpha7"), archived)
+            with patch.object(latest, "audit", side_effect=FileNotFoundError), patch("builtins.print") as display:
+                with self.assertRaisesRegex(SystemExit, latest.VERSION):
+                    recorded.main([])
+                self.platform.assert_not_called()
+                display.assert_not_called()
+                recorded.main(["--recorded-alpha8"])
+                self.platform.assert_called_once_with()
+                self.assertIn(current.VERSION, display.call_args.args[0])
+        with patch.object(archived, "version_at", return_value=archived.VERSION), self.assertRaises(ValueError):
+            recorded.cli_release("alpha8")
+
+    def test_latest_table_requires_its_own_executable(self):
+        record = dict(revision="d" * 40, mcp_verified=True), {"linux-x86_64": self.linux}
+        with patch.object(latest, "audit", return_value=record):
+            with self.assertRaisesRegex(ValueError, "different Bolt build"):
+                recorded.report(latest)
+            self.commands["binaries"]["bolt"]["version"] = "bh " + latest.VERSION
+            for header in (self.screen, self.memory, self.read, self.edit):
+                header["versions"]["bolt"] = "bh " + latest.VERSION
+            text = recorded.report(latest)
+        self.assertIn("Bolt " + latest.VERSION, text)
+        self.assertIn("Antigravity registration only", text)
+        self.last.assert_called_once_with(latest.LAB / "cli/edit-task.jsonl")
+        self.platform.assert_not_called()
+
     def test_consistent_scenarios_still_have_to_match_the_audited_build(self):
         for key in ("sha256", "bytes"):
             with self.subTest(key=key), patch.dict(self.linux, {key: 7}), self.assertRaisesRegex(ValueError, "build"):
@@ -174,6 +206,44 @@ class Comparison(unittest.TestCase):
             header["drivers"]["runtime"]["sh"] = dict(sha256="9" * 64, bytes=123)
         with self.assertRaisesRegex(ValueError, "terminal dependencies"):
             recorded.report(current)
+
+
+class ReleaseIdentity(unittest.TestCase):
+    def test_membership_and_mcp_must_match_before_replay(self):
+        target = dict(sha256="c" * 64, bytes=123)
+        report = dict(version=latest.VERSION, build_revision="d" * 40, targets={"linux-x86_64": target})
+        clients = latest.audit_addons.quickstart(target["sha256"], version=latest.VERSION)
+        tools = {c["arm"]: dict(version=c["version"], sha256=c["sha256"]) for c in clients}
+        pi, = [c for c in clients if c["arm"] == "pi"]
+        tools["pi"].update(node=dict(sha256=pi["node_sha256"], version=pi["node"]),
+                           modules=dict(sha256=pi["tree_sha256"]))
+        encode = recorded.bench_cli.encode
+        with TemporaryDirectory() as home, patch.object(latest, "LAB", Path(home)), \
+                patch.object(latest.check_alpha9, "audit", return_value=report):
+            folder = Path(home) / "cli"
+            folder.mkdir()
+            for name in latest.FILES:
+                (folder / (name + ".jsonl")).touch()
+            commands = folder / "commands.jsonl"
+            path = folder / "mcp.jsonl"
+            commands.write_bytes(encode(dict(binaries=tools)))
+            path.write_bytes(b"".join(map(encode, clients)))
+            header, builds = latest.audit()
+            self.assertEqual(header["revision"], report["build_revision"])
+            self.assertEqual(builds, report["targets"])
+            with patch.dict(tools["pi"]["node"], sha256="e" * 64), self.assertRaises(ValueError):
+                commands.write_bytes(encode(dict(binaries=tools)))
+                latest.audit()
+            commands.write_bytes(encode(dict(binaries=tools)))
+            changed = deepcopy(clients)
+            changed[0]["checks"][0]["receipt_match"] = 1
+            path.write_bytes(b"".join(map(encode, changed)))
+            with self.assertRaises(ValueError):
+                latest.audit()
+            path.write_bytes(b"".join(map(encode, clients)))
+            (folder / "edit-task.jsonl").unlink()
+            with self.assertRaises(OSError):
+                latest.audit()
 
 
 if __name__ == "__main__":

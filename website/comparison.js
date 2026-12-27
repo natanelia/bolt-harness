@@ -59,9 +59,8 @@
     maxrss_kib: "Linux reports a process peak for the editing command. This excludes Bolt’s separate export and cannot measure simultaneous usage across the process tree."
   };
   const compact = {"read-task": "Read", "edit-task": "Edit", terminal: "Screen", first_byte_ns: "Byte", wait4_maxrss_kib: "RSS", wall_ns: "Wall", maxrss_kib: "RSS"};
-  const studies = [currentTimings.commands, timings.commands];
+  const studies = [releaseCli.commands, currentTimings.commands, timings.commands];
   const picker = byId("study");
-  const tools = byId("tool-study");
   let views = studies[0];
   const number = new Intl.NumberFormat("en-US", {minimumFractionDigits: 3, maximumFractionDigits: 3});
   const integer = new Intl.NumberFormat("en-US");
@@ -87,10 +86,16 @@
     }
   }
 
+  function readableLabel(id, label) {
+    if (id === "version") return "Version";
+    if (id === "help") return "Help";
+    return label;
+  }
+
   function controls(group, options, selected, onChange) {
     group.toggleAttribute("data-five", options.length >= 5);
     group.replaceChildren(...options.map(({id, label}) => {
-      const button = element("button", label);
+      const button = element("button", readableLabel(id, label));
       if (options.length >= 5 && compact[id]) {
         button.setAttribute("aria-label", label);
         button.replaceChildren(element("span", label, "full-label"), element("span", compact[id], "short-label"));
@@ -167,7 +172,7 @@
     if (!position) byId("axis-ticks").replaceChildren();
     const study = picker.selectedOptions[0].textContent;
     byId("quantity").replaceChildren(title, element("span", " " + unit),
-      element("span", " for " + view.label + ", " + study, "sr-only"));
+      element("span", " for " + readableLabel(view.id, view.label) + ", " + study, "sr-only"));
     byId("observations").replaceChildren(...view.tools.map((tool, i) => {
       const row = element("li", "", "compare-row");
       row.dataset.tool = tool.id;
@@ -210,6 +215,9 @@
     if (view.metrics[0] !== next.metrics[0] || !next.metrics.includes(metric)) metric = next.metrics[0];
     view = next;
     byId("compare").dataset.workload = id;
+    const mcp = byId("mcp-note");
+    mcp.hidden = views !== releaseCli.commands;
+    mcp.textContent = mcp.hidden ? "" : releaseCli.mcp;
     byId("scenario").textContent = scopes[id] || "";
     byId("scenario").hidden = !scopes[id];
     byId("profile").textContent = id === "read-task" || id === "edit-task" ? "Scripted · No inference" : "Signed out";
@@ -235,15 +243,11 @@
     const bolt = study[0].tools.find(tool => tool.id === "bolt");
     picker.add(new Option("Bolt " + bolt.version + " · " + study[0].revision, String(index)));
   }
-  tools.replaceChildren(...Array.from(picker.options, option => option.cloneNode(true)));
-  picker.selectedIndex = tools.selectedIndex = 0;
-  for (const select of [picker, tools]) {
-    select.addEventListener("change", () => {
-      picker.selectedIndex = tools.selectedIndex = select.selectedIndex;
-      views = studies[select.selectedIndex];
-      changeView(view.id);
-    });
-  }
+  picker.selectedIndex = 0;
+  picker.addEventListener("change", () => {
+    views = studies[picker.selectedIndex];
+    changeView(view.id);
+  });
   controls(byId("commands"), views, view.id, changeView);
   byId("compare").toggleAttribute("data-expanded", views.length > 2);
   for (const description of document.querySelectorAll("[data-method]")) {

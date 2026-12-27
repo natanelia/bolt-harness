@@ -8,7 +8,7 @@ Give Bolt a task, a set of files and a way to check the result. The agent inspec
 
 Start with [known files](docs/FILE_TOOLS.md#start-with-known-files) using `--focus PATH,PATH` or [exact lines](docs/FILE_TOOLS.md#start-at-known-lines) using `--focus PATH:START-END`. Include up to eight approved files or exact ranges before the first decision. If you only know a symbol or error message, use [`--focus-query TEXT`](docs/FILE_TOOLS.md#start-with-a-known-symbol-or-message) to search before that decision. The agent can [search for up to four literals together](docs/FILE_TOOLS.md) and use a unique short line to cite an answer or edit an approved file. It can also [inspect up to eight known line ranges](docs/FILE_TOOLS.md#read-known-lines-together) across several files in one decision. Attached clients can also read groups of files during investigations.
 
-In a Linux package, run [`./compare.sh`](docs/FILE_TOOLS.md#run-the-short-diagnostic-without-a-client) for a short Bolt-only diagnostic. Add `--codex` to launch the paired comparison. Use `--recorded` to replay the saved Bolt, Codex, Claude Code, Antigravity and Pi measurements without starting those clients. Use `--recorded-alpha7` for the archived comparison.
+[Explore the recorded benchmarks](website/measurements.html) or replay the alpha.9 comparison of Bolt, Codex, Claude Code, Antigravity and Pi with `./compare.sh --recorded`. The replay starts no clients. Choose `--recorded-alpha8` or `--recorded-alpha7` for an earlier study. For a fresh [Linux diagnostic](docs/FILE_TOOLS.md#run-the-short-diagnostic-without-a-client), run `./compare.sh` for Bolt alone or add `--codex` for paired measurements.
 
 Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code. With the checkpoint profile, each Linux x86-64 project check starts in a fresh guest restored from an input-free checkpoint.
 
@@ -34,7 +34,7 @@ A trusted launcher can narrow access with [managed policy](docs/POLICY.md). Use 
 python3 -EsB scripts/check_agent_addons.py ./bh
 ```
 
-The [recorded repair](evidence/alpha8/offline/repair.json) goes further. It reproduces a failing assertion, edits the private copy and independently checks the exported patch.
+The [recorded repair](evidence/alpha9/offline/repair.json) goes further. It reproduces a failing assertion, edits the private copy and independently checks the exported patch.
 
 ## Agent skills
 
@@ -310,8 +310,8 @@ Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a 
 
 ## Technical guide
 
-- [Alpha.8 results and open questions](evidence/alpha8/RESULTS.md) · [Five CLIs](evidence/alpha8/cli/README.md) · [Large files](evidence/alpha8/files/README.md) · [Terminal memory](evidence/alpha8/terminal/README.md)
-- [Session history and recovery](docs/SESSIONS.md) · [Code Mode and extension measurements](evidence/alpha8/terminal/CALLS.md) · [Alpha.7 archive](evidence/alpha7/RESULTS.md)
+- [Alpha.9 results](evidence/alpha9/RESULTS.md) · [Five coding CLIs](evidence/alpha9/cli/README.md) · [Search and large reads](evidence/alpha9/files/README.md) · [Terminal and recovery](evidence/alpha9/terminal/README.md) · [Platform checks](evidence/alpha9/platforms/README.md)
+- [Session history and recovery](docs/SESSIONS.md) · [Grouped Code Mode searches](evidence/alpha9/tools/README.md) · [Alpha.8 archive](evidence/alpha8/RESULTS.md) · [Alpha.7 archive](evidence/alpha7/RESULTS.md)
 - [Progress against the PRD and remaining release gates](docs/STATUS.md)
 - [Sign in with ChatGPT and manage profiles](docs/CHATGPT.md)
 - [Optional Codex connections](docs/CODEX.md)

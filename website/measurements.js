@@ -2,7 +2,7 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const options = {
-    terminal: [["bh", "bh"], ["chat", "bh chat"], ["tui", "bh tui"]],
+    terminal: [["bh", "Default"], ["chat", "Chat"], ["tui", "Terminal"]],
     search: [["large", "32 MiB file"], ["medium", "8 MiB file"], ["small", "128 KiB file"], ["flat", "1 file · 4 MiB"], ["folder", "1,024 files · 4 MiB"], ["tree", "8,192 files · 4 MiB"]],
     read: [["excerpts", "32 MiB file"]]
   };
@@ -11,7 +11,7 @@
     search: [["group", "Bolt"], ["codex4", "Codex + rg"], ["rg4", "Direct rg"]],
     read: [["bolt", "Bolt"], ["codex", "Codex + sed"], ["sed", "Direct sed"]]
   };
-  const colors = ["#bdff49", "#a69bff", "#78c8ef"];
+  const colors = ["#ffb18d", "#baafff", "#7fd6fc"];
   const tasks = {terminal: "Time to first prompt", search: "Four literal searches", read: "Eight file excerpts"};
   const buttons = [...document.querySelectorAll("[data-kind]")];
   const switches = [...document.querySelectorAll("[data-stat]")];
@@ -79,7 +79,10 @@
       const workload = kind === "search"
         ? "Bolt’s /find-all checked four literals together in a warm terminal. Codex ran one ripgrep command with four threads. "+direct.name+" ran it outside Codex. The download also includes one-thread runs and four separate Bolt queries. "
         : "A fresh Bolt process read eight ranges in one request. We compared that with one sed invocation through Codex and the same command run directly. All three returned the same 2,048 bytes. ";
-      $("detail").textContent = faster + workload + "Bolt build "+revision+" screens the source and rechecks the selected bytes. The direct tools perform less work.";
+      const rss = data.peakRssKib;
+      const memory = rss ? " In 100 separate reads, Bolt’s peak RSS was "+rss.p50.toLocaleString("en-US")+
+        " KiB at the median and "+rss.p95.toLocaleString("en-US")+" KiB at p95. This counts the fresh Bolt process only." : "";
+      $("detail").textContent = faster + workload + "Bolt build "+revision+" screens the source and rechecks the selected bytes. The direct tools perform less work." + memory;
     }
   }
 
@@ -101,7 +104,7 @@
   }
 
   function draw(reset = true) {
-    const study = $("tool-study").selectedIndex === 0 ? currentTimings : timings;
+    const study = studies[picker.selectedIndex];
     const data = study[condition.value];
     series = tools[kind].map(([key,name],i) => ({name,times: data[key], color: colors[i]}));
     const peak = Math.max(...series.flatMap(a => a.times))/1e6;
@@ -148,7 +151,14 @@
     summarize();
   });
   condition.addEventListener("change", () => draw());
-  for (const select of [$("study"), $("tool-study")]) select.addEventListener("change", () => draw(false));
+  const picker = $("tool-study");
+  const studies = [releaseCli, currentTimings, timings];
+  for (const [index, study] of studies.entries()) {
+    const bolt = study.commands[0].tools.find(tool => tool.id === "bolt");
+    picker.add(new Option("Bolt " + bolt.version + " · " + study.bh.revision, String(index)));
+  }
+  picker.selectedIndex = 0;
+  picker.addEventListener("change", () => draw(false));
   input.addEventListener("pointermove", event => {
     if (event.pointerType !== "mouse") return;
     const box = input.getBoundingClientRect();
@@ -160,6 +170,6 @@
   input.addEventListener("focus", () => inspect(true));
   input.addEventListener("blur", () => inspect(false));
   choose("terminal");
-  $("tool-study").parentElement.hidden = false;
+  picker.parentElement.hidden = false;
   $("lab").hidden = false;
 })();

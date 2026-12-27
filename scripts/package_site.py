@@ -15,6 +15,7 @@ import zipfile
 
 import site_cli
 import site_evidence
+import site_release9
 from check_package_examples import TARGETS, suffix
 from package import ROOT, package_version, require, sha, stream_digest
 
@@ -83,7 +84,7 @@ def verify_inputs(source, measurements, site, evidence):
         for name, body in site.items():
             with release.open(prefix + "website/" + name) as stream:
                 require(stream_digest(stream) == sha(body), "Committed site differs from release")
-        for path in site_cli.verify(site):
+        for path in [*site_cli.verify(site), *site_release9.verify(site)]:
             with release.open(prefix + path.relative_to(ROOT).as_posix()) as saved, path.open("rb") as measured:
                 require(stream_digest(saved) == stream_digest(measured), "Current study report differs from release")
         require(any(n.startswith(evidence) for n in data.namelist()), "Missing measurement evidence")

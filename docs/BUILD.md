@@ -96,6 +96,8 @@ cargo test --locked --offline --features checkpoint
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
 
+From the full alpha.9 source or CLI package on Linux with Python 3.11+, run `python3 -EsB scripts/check_release9.py` for the [combined evidence audit](../evidence/alpha9/RESULTS.md#offline-audit). Add `--binary PATH` to check the Linux x86-64 executable. Run `python3 -EsB scripts/check_alpha9.py` for a smaller check of the [build and smoke records](../evidence/alpha9/platforms/README.md), extension previews and grouped search cases. Use `./compare.sh --recorded`, `python3 -EsB scripts/report_files9.py` and `python3 -EsB scripts/report_prompt9.py` to replay the CLI, file and launch studies offline. See [website checks](WEBSITE.md) for chart verification and [archive verification](../evidence/alpha9/platforms/README.md#recheck-the-delivered-bytes) for the actual executables and LLVM modules.
+
 To verify the [alpha.8 observations](../evidence/alpha8/RESULTS.md) on Linux with Python 3.11 or later, run `python3 -EsB scripts/check_alpha8.py`. The command uses the recorded observations and makes no requests. Add `--binary PATH` with the original alpha.8 Linux x86-64 executable to verify its identity. Add `--capture DIRECTORY` when you have the full original build capture. The audit compares evidence identities, reads all timed trials and recomputes the chart data, including rejected results. The separate 14-hour retention exercise is optional. Request it with `--require-soak` only with the supplemental evidence installed.
 
 To check the [alpha.7 records](../evidence/alpha7/RESULTS.md), use Python 3.11+ on Linux. Run `python3 -EsB scripts/check_alpha7.py` from the root of a complete source or CLI package. Add `--binary /path/to/alpha7/bh` only when checking the archived alpha.7 Linux x86-64 executable. This verifies its size and SHA-256 without running it. The audit compares the captured builds, platform and guest evidence, terminal receipts, formal results, CLI trials and chart data. A matching aggregate includes deliberately rejected edits and a failed TypeScript run under load. Inspect the fields for the actual outcomes.
@@ -196,7 +198,7 @@ A different image or controller changes the checker ID. Old receipts remain hist
 
 ## Reproduce the cross-build
 
-A Git checkout is required by the build and packaging scripts. The source zip can be built directly with Cargo. For a new release, freeze reviewed inputs in a local Git commit. Install the Rust standard libraries for all six targets, cargo-zigbuild 0.25.1 and Zig 0.14.1. The [original release](../evidence/platforms/builds.jsonl) and [checkpoint preview](../evidence/optimization/platforms/builds.jsonl) have separate build records with targets, tools, lengths, digests and structural checks.
+A Git checkout is required by the build and packaging scripts. The source zip can be built directly with Cargo. For a new release, freeze reviewed inputs in a local Git commit. Install the Rust standard libraries for all six targets, cargo-zigbuild 0.25.1 and Zig 0.14.1. The [original release](../evidence/platforms/builds.jsonl) and [alpha.9 checkpoint preview](../evidence/alpha9/platforms/builds.jsonl) have separate build records with targets, tools, lengths, digests and structural checks.
 
 ```sh
 rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
@@ -205,6 +207,8 @@ rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
 cargo fetch --locked
 python3 scripts/build_matrix.py --out /absolute/new-capture
 ```
+
+The [alpha.9 capture](../evidence/alpha9/platforms/README.md) includes 589 LLVM modules across six targets. Linux x86-64 ran natively, Linux ARM64 under QEMU and the two Windows builds under Wine with additional emulation for ARM64. The macOS slices received structural checks only. Native validation on those five targets remains open.
 
 For the preview, add `--checkpoint` to both `build_matrix.py` and `package.py`. A new preview capture needs its own directory. For version `5.0.0-alpha.N`, store the reviewed preview reports under `evidence/alphaN/platforms/`. The packager reads the version from the frozen Cargo manifest and checks every executable against that release's records. Add `--llvm-ir` to `build_matrix.py` for [verified LLVM output](LLVM.md). The archive names include `-preview`.
 

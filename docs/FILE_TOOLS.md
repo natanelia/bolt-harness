@@ -35,7 +35,9 @@ With the same project open in chat, grant `/read shop/pricing.py` and use `/view
 - The JSON terminal event contains `result.ranges` in request order. Each member has `path`, `start`, `end`, zero-based `offset`, exclusive `next_offset` and exact `text`. The offsets refer to UTF-8 source bytes. There is one `result.revision` for the complete file. Pin it on another read with `--expected-revision`.
 - The live reader screens the complete file and reopens it for an independent comparison before returning any excerpts. It retains just the bounded selections between passes. A changed tail invalidates the read, even if every excerpt matches.
 
-The [earlier Linux timings](../evidence/development/range-reads.md) compare eight excerpts against separate Bolt invocations, a warm Codex command and direct sed. The [large-file follow-up](../evidence/development/large-file/README.md) measures the new reader, CPU time, memory and command latency.
+The [alpha.9 read trial](../evidence/alpha9/files/README.md#eight-excerpts-from-32-mib) requested eight excerpts totaling 2,048 bytes from a 32 MiB file. Across 100 warm-cache rounds on Linux x86-64, the median was 75.949 ms for a fresh Bolt process with screening and recheck, 136.778 ms for sed through warm Codex and 63.808 ms for direct sed. A separate trial measured median peak RSS of 3,020 KiB for Bolt alpha.9 and 3,192 KiB for alpha.8. It measured no Codex or sed memory.
+
+See the [earlier range timings](../evidence/development/range-reads.md) and [large-file development trials](../evidence/development/large-file/README.md) for the reader experiments.
 
 ## Keep a revision across reads
 
@@ -97,7 +99,7 @@ The live scanner reads the selected files once per required pass for the whole g
 
 These searches stay local. `/require` pins the full live selection for subsequent tasks. To send initial searches to the agent on the next turn, use `/focus-query` separately for each term.
 
-The [six paired search workloads](../evidence/development/grouped-search.md) compare one group with four individual Bolt queries, a warm Codex command and direct ripgrep. The largest file and the largest tree still took longer than the Codex command.
+The [alpha.9 search study](../evidence/alpha9/files/README.md#four-literal-queries) used 100 randomized warm-cache rounds per workload. Grouping had a lower median than four separate Bolt searches on all six. On one 32 MiB file, the median was 74.937 ms in a warm Bolt terminal and 127.869 ms for four-worker ripgrep through warm Codex. Across **8,192 files totaling 4 MiB**, Bolt took 223.153 ms, Codex took 151.907 ms and direct four-worker ripgrep took 62.817 ms. Bolt finished before Codex in 14 of 100 rounds. Startup and selection were excluded. The [earlier experiment](../evidence/development/grouped-search.md) used a different build.
 
 ## Repeat a local lookup
 
@@ -286,7 +288,9 @@ The launcher checks `./bh`, `bin/<platform>/bh` and `target/release/bh` in order
 
 ## Replay the packaged five-CLI comparison
 
-Run `./compare.sh --recorded` with Python 3.11+ from the full alpha.9 package. It checks the saved alpha.8 Linux x86-64 trials for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No local CLI or account is required. Use `./compare.sh --recorded-alpha7` to replay the [archived study](../evidence/alpha7/cli/). The current command stops if a required report is missing or belongs to another release.
+Run `./compare.sh --recorded` with Python 3.11+ on Linux from the complete alpha.9 source or CLI package. It checks the [alpha.9 trials](../evidence/alpha9/cli/README.md) for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No installed CLI or account is required. For earlier studies use `--recorded-alpha8` or `--recorded-alpha7`. Missing or mismatched reports stop replay.
+
+Use `python3 -EsB scripts/report_files9.py` for the separate search, excerpt and peak memory results. Add `--json` for machine-readable output. Neither replay runs a benchmark.
 
 Each time column reports p50 and p95. A sign-in screen and an editor allow different actions. Claude Code reached an offline warning. The read and edit tasks used scripted providers. Antigravity had no matching tested offline route for those tasks. Artifact time includes collection of the result after exit, including Bolt’s private patch export. First-screen PSS comes from a separate session. It accounts for shared memory across the CLI and observed helpers. Missing samples appear as a count without percentiles. The `--help` figure is the median process peak, which can include the largest reaped child. Neither measure establishes peak memory during a coding session.
 
@@ -336,7 +340,7 @@ The paired driver records each observed child exit and returns a nonzero status 
 python3 -EsB scripts/measure_transports.py "$BH" --cycles 100 --out new-transports.jsonl
 ```
 
-[Alpha.8 file measurements](../evidence/alpha8/files/README.md) · [Alpha.7 file measurements](../evidence/alpha7/files/README.md) · [Alpha.6 results and limitations](../evidence/alpha6/RESULTS.md) · [Earlier file experiments](SEARCH.md) · [Release LLVM IR](LLVM.md)
+[Alpha.9 file measurements](../evidence/alpha9/files/README.md) · [Alpha.8 file measurements](../evidence/alpha8/files/README.md) · [Alpha.7 file measurements](../evidence/alpha7/files/README.md) · [Alpha.6 results and limitations](../evidence/alpha6/RESULTS.md) · [Earlier file experiments](SEARCH.md) · [Release LLVM IR](LLVM.md)
 
 ### Isolate startup and controller memory
 

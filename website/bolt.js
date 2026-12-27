@@ -1,223 +1,136 @@
-"use strict";
+(() => {
+  "use strict";
 
-const byId = id => document.getElementById(id);
+  // Keep the artwork visible at the top. Scrolling adds a contrast layer under the same links.
+  const header = document.querySelector(".site-header");
+  const background = () => header.classList.toggle("raised", window.scrollY > 24);
+  background();
+  window.addEventListener("scroll", background, {passive: true});
 
-/* Fixed examples and unified diffs from tests/fixtures/lanes. This small
-   simulation never executes a patch or calls a model. */
-const examples = [
-  { label: "Remove B and preserve A → C",
-    links: [["A","B"],["A","C"],["B","A"]], removed: ["B"],
-    expected: [["A","C"]] },
-  { label: "Remove nothing",
-    links: [["A","B"],["A","C"],["B","A"]], removed: [],
-    expected: [["A","B"],["A","C"],["B","A"]] },
-  { label: "Outgoing link and self-loop",
-    links: [["B","B"],["B","C"]], removed: ["B"],
-    expected: [] },
-  { label: "Remove several lanes",
-    links: [["west","east"],["north","west"],["south","north"],["south","south"]], removed: ["west","east"],
-    expected: [["south","north"],["south","south"]] },
-  { label: "Preserve order and duplicates",
-    links: [["C","A"],["A","C"],["A","B"],["C","A"]], removed: ["B","B"],
-    expected: [["C","A"],["A","C"],["C","A"]] },
-  { label: "Empty map",
-    links: [], removed: ["B"],
-    expected: [] }
-];
-const patches = {
-  clear: `--- a/graph.py
-+++ b/graph.py
-@@ -4,4 +4,4 @@
- def remove_lanes(links, removed):
-     """Keep the remaining connections in order. Preserve the previous snapshot."""
-     gone = set(removed)
--    return [edge for edge in links if edge[0] not in gone]
-+    return []
-`,
-  mutate: `--- a/graph.py
-+++ b/graph.py
-@@ -4,4 +4,5 @@
- def remove_lanes(links, removed):
-     """Keep the remaining connections in order. Preserve the previous snapshot."""
-     gone = set(removed)
--    return [edge for edge in links if edge[0] not in gone]
-+    links[:] = [edge for edge in links if edge[0] not in gone and edge[1] not in gone]
-+    return links
-`,
-  correct: `--- a/graph.py
-+++ b/graph.py
-@@ -4,4 +4,4 @@
- def remove_lanes(links, removed):
-     """Keep the remaining connections in order. Preserve the previous snapshot."""
-     gone = set(removed)
--    return [edge for edge in links if edge[0] not in gone]
-+    return [edge for edge in links if edge[0] not in gone and edge[1] not in gone]
-`
-};
-const explanations = {
-  clear: "Clearing every link removes B, but it also deletes the valid connection from A to C.",
-  mutate: "The result looks right. Editing the list in place also changes the original map.",
-  correct: "Filtering both ends leaves only A → C. The original map still has all three links."
-};
+  // Only real release links in the platform list can become the primary download.
+  const links = Array.from(document.querySelectorAll(".systems a[data-os][download]"));
+  const button = document.getElementById("choose");
+  const primary = document.getElementById("download-now");
+  const menu = document.getElementById("platform-list");
+  const group = primary.parentElement;
+  const platform = navigator.userAgentData?.platform || navigator.platform || "";
+  const device = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Mac/.test(platform) && navigator.maxTouchPoints > 1);
+  const os = /mac/i.test(platform) ? "macOS" : /win/i.test(platform) ? "Windows" :
+    /linux/i.test(platform) ? "Linux" : null;
 
-function inspectExample({ label, links, removed, expected }, variant) {
-  const kept = variant === "clear" ? [] :
-    links.filter(([from, to]) => !removed.includes(from) && !removed.includes(to));
-  const correctLinks = JSON.stringify(kept) === JSON.stringify(expected);
-  const changedInput = variant === "mutate" && kept.length !== links.length;
-  const returned = kept.map(pair => pair.join("\u00a0→\u00a0")).join(", ") || "No links";
-  const preserved = changedInput ? "Original map changed." : "Original intact.";
-  const error = "Expected " + expected.map(pair => pair.join("\u00a0→\u00a0")).join(", ") + ".";
-  const detail = returned + ". " + (correctLinks ? preserved : error);
-  const pass = correctLinks && !changedInput;
-
-  const row = document.createElement("tr");
-  const heading = document.createElement("th");
-  heading.scope = "row";
-  heading.textContent = label;
-  row.append(heading);
-  row.insertCell().textContent = pass ? "Pass" : "Fail";
-  row.insertCell().textContent = detail;
-  row.classList.toggle("failed", !pass);
-  return row;
-}
-
-// Keep each option intact when long commands wrap on narrow screens.
-function showCommand(id, command) {
-  const pieces = command.split(/(--[a-z-]+)/g).map((text, index) => {
-    if (index % 2 === 0) return text;
-    const option = document.createElement("span");
-    option.textContent = text;
-    return option;
+  function selectPlatform(link) {
+    const system = link.dataset.os;
+    const chip = link.textContent.trim();
+    primary.href = link.getAttribute("href");
+    primary.setAttribute("download", "");
+    primary.setAttribute("aria-label", "Download Bolt for " + system + " · " + chip);
+    primary.title = system + " · " + chip;
+    primary.querySelector("span").textContent = "Download for " + system;
+    primary.querySelector("use").setAttribute("href", "#" + system.toLowerCase());
+  }
+  const matches = links.filter(link => link.dataset.os === os);
+  const arm = /arm64|aarch64/i.test(platform);
+  if (!device && matches.length) {
+    selectPlatform(matches.find(link => arm === /arm64/i.test(link.textContent)) || matches[0]);
+  } else {
+    primary.querySelector("span").textContent = "Downloads";
+    primary.querySelector("svg").classList.remove("plat");
+  }
+  const choices = links.map(link => {
+    const item = link.cloneNode(false);
+    const icon = link.parentElement.querySelector("h3 svg").cloneNode(true);
+    const chip = document.createElement("span");
+    chip.textContent = link.textContent.trim();
+    item.append(icon, link.dataset.os, chip);
+    menu.append(item);
+    return item;
   });
-  byId(id).replaceChildren(...pieces);
-}
-
-function comparePatches() {
-  const choice = document.querySelector("[name=patch-choice]:checked").value;
-  const rows = examples.map(example => inspectExample(example, choice));
-  const passed = rows.filter(row => !row.classList.contains("failed")).length;
-  const verified = passed === rows.length;
-  const additions = patches[choice].trimEnd().split("\n").filter(line => line.startsWith("+ "));
-  byId("workspace").dataset.variant = choice;
-  byId("added").replaceChildren(...additions.map((addition, index) => {
-    const line = document.createElement("span");
-    line.textContent = addition + (index < additions.length - 1 ? "\n" : "");
-    return line;
-  }));
-  byId("cases").replaceChildren(...rows);
-  showCommand("replay", "./bh check --base tests/fixtures/lanes --file graph.py " +
-    "--contract tests/fixtures/lanes/acceptance.json --patch tests/fixtures/lanes/" + choice + ".patch --timeout 180");
-  byId("verdict").querySelector("span").textContent =
-    (verified ? "Verified" : "Rejected") + " · " + passed + " of " + rows.length + " passed";
-  byId("verdict").querySelector("use").setAttribute("href", verified ? "#check" : "#cross");
-  byId("reason").textContent = explanations[choice];
-}
-document.querySelector(".variants").addEventListener("change", comparePatches);
-
-function updateShell() {
-  const windows = document.querySelector("[name=shell]:checked").value === "windows";
-  const bh = windows ? ".\\bh.exe" : "./bh";
-  byId("doctor").textContent = bh + " doctor";
-  showCommand("read", bh + " read graph.py --base tests/fixtures/lanes --lines 4-7");
-  byId("login").textContent = bh + " login";
-  showCommand("start", bh + " chat --base tests/fixtures/lanes --read graph.py");
-}
-document.querySelector(".shells").addEventListener("change", updateShell);
-// Render before the hero image loads. History navigation can restore radios.
-comparePatches();
-updateShell();
-showCommand("build", byId("build").textContent);
-window.addEventListener("pageshow", () => {
-  if (byId("workspace").dataset.variant !== document.querySelector("[name=patch-choice]:checked").value) {
-    comparePatches();
+  function showList(open, focus = false) {
+    button.setAttribute("aria-expanded", String(open));
+    menu.hidden = !open;
+    if (open && focus) choices[0].focus();
   }
-  updateShell();
-});
-
-const manual = byId("copy-manually");
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // file:// and restricted browsers may not expose the Clipboard API.
-    const field = manual.querySelector("textarea");
-    field.value = text;
-    if (typeof manual.showModal === "function") manual.showModal();
-    else manual.setAttribute("open", "");
-    field.focus();
-    field.select();
-    return false;
-  }
-}
-
-for (const button of document.querySelectorAll("[data-copy]")) {
-  const use = button.querySelector("use");
-  const label = button.querySelector("span");
-  const initial = label.textContent;
-  let timer;
-  function reset() {
-    clearTimeout(timer);
-    delete button.dataset.status;
-    use.setAttribute("href", "#copy");
-    label.textContent = initial;
-  }
-  button.addEventListener("click", async () => {
-    reset();
-    const id = button.dataset.copy;
-    const text = id === "patch" ? patches[byId("workspace").dataset.variant] : byId(id).textContent;
-    byId("notification").textContent = "";
-    if (await copyText(text)) {
-      button.dataset.status = "success";
-      use.setAttribute("href", "#check");
-      label.textContent = "Copied";
-      byId("notification").textContent = "Copied to clipboard";
-      timer = setTimeout(reset, 1600);
-    }
-  });
-  document.addEventListener("change", reset);
-}
-
-// Keep the download list in the document if scripting or native dialogs
-// are unavailable. Deep links from the measurement page work either way.
-const downloads = byId("download");
-const picker = document.createElement("dialog");
-if (typeof picker.showModal === "function") {
-  picker.className = "picker";
-  picker.setAttribute("aria-labelledby", "download-heading");
-  downloads.before(picker);
-  picker.append(downloads);
-  for (const link of document.querySelectorAll('a[href="#download"]')) {
-    link.setAttribute("aria-haspopup", "dialog");
-    link.addEventListener("click", event => {
-      if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+  button.hidden = false;
+  button.addEventListener("click", event => showList(menu.hidden, event.detail === 0));
+  group.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !menu.hidden) {
       event.preventDefault();
-      picker.showModal();
-    });
-  }
-  for (const dialog of [picker, manual]) {
-    dialog.addEventListener("click", event => {
-      if (event.target !== dialog) return;
-      const rect = dialog.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right ||
-          event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
-    });
-  }
-  downloads.querySelector('a[href="#quickstart"]').addEventListener("click", () => picker.close());
-  picker.addEventListener("close", () => {
-    if (location.hash === "#download") {
-      history.replaceState(history.state, "", location.href.split("#")[0]);
+      showList(false);
+      button.focus();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const n = choices.length;
+      const selected = choices.indexOf(document.activeElement);
+      showList(true);
+      const next = event.key === "ArrowDown" ? selected + 1 : (selected < 0 ? n : selected) - 1;
+      choices[(n + next) % n].focus();
     }
   });
-}
-document.querySelector('a[href="#guest"]').addEventListener("click", () => {
-  byId("guest").open = true;
-});
-function handleAnchor() {
-  if (picker.isConnected && !picker.open && location.hash === "#download") picker.showModal();
-  if (picker.open && location.hash !== "#download") picker.close();
-  if (location.hash === "#guest") byId("guest").open = true;
-}
-window.addEventListener("hashchange", handleAnchor);
-handleAnchor();
+  menu.addEventListener("click", event => {
+    const item = event.target.closest("a");
+    if (item) {
+      selectPlatform(item);
+      showList(false);
+      button.focus({preventScroll:true});
+    }
+  });
+  for (const event of ["click", "focusin"]) {
+    document.addEventListener(event, e => {
+      if (!group.contains(e.target)) showList(false);
+    });
+  }
+
+  // The demo is a finite tour. It accepts no text and makes no requests.
+  const steps = document.querySelector(".stops");
+  const tabs = Array.from(steps.children);
+  const panels = tabs.map(tab => document.querySelector(tab.hash));
+  steps.setAttribute("role", "tablist");
+  function change(index, moveFocus) {
+    tabs.forEach((tab, i) => {
+      tab.setAttribute("aria-selected", String(i === index));
+      tab.tabIndex = i === index ? 0 : -1;
+      panels[i].hidden = i !== index;
+    });
+    document.querySelector(".t-bar span").textContent = "~/" + panels[index].dataset.project;
+    if (moveFocus) tabs[index].focus({preventScroll: true});
+  }
+  tabs.forEach((tab, index) => {
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", panels[index].id);
+    panels[index].setAttribute("role", "tabpanel");
+    panels[index].setAttribute("aria-labelledby", tab.id);
+    panels[index].tabIndex = 0;
+    tab.addEventListener("click", event => {
+      event.preventDefault();
+      change(index, false);
+    });
+    const next = panels[index].querySelector(".advance");
+    next.hidden = false;
+    next.addEventListener("click", () => change(Number(next.dataset.next), true));
+  });
+  steps.addEventListener("keydown", event => {
+    const active = tabs.indexOf(event.target);
+    if (active < 0) return;
+    const count = tabs.length;
+    const previous = (active + count - 1) % count;
+    const next = (active + 1) % count;
+    const positions = {ArrowUp:previous, ArrowDown:next, ArrowLeft:previous, ArrowRight:next, Home:0, End:count-1, " ":active};
+    if (Object.hasOwn(positions, event.key)) {
+      event.preventDefault();
+      change(positions[event.key], true);
+    }
+  });
+  const narrow = matchMedia("(max-width: 820px)");
+  const direction = () => steps.setAttribute("aria-orientation", narrow.matches ? "horizontal" : "vertical");
+  direction();
+  narrow.addEventListener?.("change", direction);
+  function visit() {
+    const index = tabs.findIndex(tab => tab.hash === location.hash);
+    if (index >= 0) change(index, false);
+    if (location.hash === "#tools") document.getElementById("tools").open = true;
+  }
+  change(0, false);
+  visit();
+  window.addEventListener("hashchange", visit);
+})();
