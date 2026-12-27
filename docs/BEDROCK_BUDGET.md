@@ -25,7 +25,7 @@ On `--from` and `--fork`, Bolt compares the session key with the parent task's p
 
 Use the model's full documented input limit. Each dispatch reserves the cost of that input plus 4,096 output tokens and the supplied allowance for all other per-request charges. Integer micro-USD estimates round upward once per request. This example reserves 136,202 micro-USD. A response reporting 42 input and 17 output tokens would settle at 86 micro-USD. This is a planning estimate using the supplied terms. Capture any separate reasoning, tool or minimum charges conservatively in the allowance. Do not rely on this calculation for services with unbounded or unknown charges.
 
-The same budget ID in the same private state directory binds a single sheet across invocations, continuations, forks and clients. One active task holds the budget lock. The ledger accepts up to 95 dispatches. A mismatched card, expired window, active writer, unconfirmed usage or failed durability barrier blocks new dispatch. Removing state or using another state directory breaks local accounting. No cross-machine coordination is provided.
+The same budget ID in the same private state directory binds a single sheet across invocations, continuations, forks and clients. One active task holds the budget lock. Each ledger has a 4 MiB capacity. Bolt requires at least 1 KiB free for a reservation and its settlement before dispatch. The number of requests that fit depends on their encoded size. A mismatched card, expired window, active writer, unconfirmed usage or failed durability barrier blocks new dispatch. Removing state or using another state directory breaks local accounting. No cross-machine coordination is provided.
 
 Inspect state without a network request.
 
