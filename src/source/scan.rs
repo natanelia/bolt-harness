@@ -202,7 +202,10 @@ impl<'a> Comparison<'a> {
 
 pub enum Lookup {
     Files,
-    Find(Vec<String>),
+    Find {
+        queries: Vec<String>,
+        parallel: bool,
+    },
     View(String),
     More(Cursor),
 }
@@ -405,7 +408,7 @@ impl Slice {
 struct Scan<'a> {
     clock: &'a Clock,
     patterns: Vec<Pattern<'a>>,
-    // Only an explicit CLI search can select this path. Count completed
+    // Only an explicit search can select this path. Count completed
     // files independently on the first walk and on the fresh recheck.
     #[cfg(all(
         target_os = "linux",
@@ -966,27 +969,34 @@ fn scanner<'a>(
     })
 }
 
+impl Scan<'_> {
+    fn enable_readers(&mut self) -> Result<()> {
+        #[cfg(not(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        )))]
+        return Err(Problem::blocked(
+            "--parallel requires Linux x86-64. Omit it to use the ordinary reader.",
+        ));
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        {
+            self.parallel = Some([0; 2]);
+            Ok(())
+        }
+    }
+}
+
 impl Search {
     pub fn execute(self, ui: &mut Ui, clock: &Clock) -> Result<Status> {
-        if self.parallel {
-            #[cfg(not(all(
-                target_os = "linux",
-                target_arch = "x86_64",
-                target_pointer_width = "64"
-            )))]
+        if self.parallel && self.context.as_deref() != Some(".") {
             return Err(Problem::blocked(
-                "--parallel requires Linux x86-64. Omit it to use the ordinary reader.",
+                "--parallel requires --context . to search the selected root.",
             ));
-            #[cfg(all(
-                target_os = "linux",
-                target_arch = "x86_64",
-                target_pointer_width = "64"
-            ))]
-            if self.context.as_deref() != Some(".") {
-                return Err(Problem::blocked(
-                    "--parallel requires --context . to search the selected root.",
-                ));
-            }
         }
         let directory = self.context.is_some();
         let path = self
@@ -994,13 +1004,8 @@ impl Search {
             .or(self.read)
             .ok_or_else(|| Problem::blocked("Specify --context or --read."))?;
         let mut scan = scanner(clock, &self.queries, None)?;
-        #[cfg(all(
-            target_os = "linux",
-            target_arch = "x86_64",
-            target_pointer_width = "64"
-        ))]
         if self.parallel {
-            scan.parallel = Some([0; 2]);
+            scan.enable_readers()?;
         }
         scan.globs = Globs::new(&self.globs)?;
         scan.run(
@@ -1038,7 +1043,7 @@ impl ReadPage {
 impl Lookup {
     fn page_request(&self) -> Result<(&str, Option<&str>, Window)> {
         Ok(match self {
-            Self::Find(_) => unreachable!(),
+            Self::Find { .. } => unreachable!(),
             Self::View(path) => match path.split_once(':') {
                 Some((name, ranges)) => {
                     (name, None, Window::Exact(Lines::parse(ranges, CHAT_PAGE)?))
@@ -1114,8 +1119,16 @@ impl Lookup {
             Ok(filters) if !folder && !filters.is_empty() => return None,
             Ok(filters) => filters,
         };
-        if let Self::Find(queries) = self {
+        if let Self::Find { queries, parallel } = self {
             return Some(scanner(clock, queries, None).and_then(|mut scan| {
+                if *parallel {
+                    if !folder || *path != "." {
+                        return Err(Problem::blocked(
+                            "Use --parallel with a single /context . or /scope . selection.",
+                        ));
+                    }
+                    scan.enable_readers()?;
+                }
                 scan.globs = filters;
                 let comparison = recent.map_or(Comparison::Fresh(None), Comparison::Recent);
                 let mut answer = scan.run(base, path, folder, comparison, ui)?;

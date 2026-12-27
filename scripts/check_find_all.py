@@ -74,9 +74,18 @@ def exercise(binary, root):
                    reads=0, reject=b"matches")
             submit("wrong_type", '/find-all ["a",1]', "Use /find-all", reads=0)
             submit("one", '/find ["X","Y"]', "0 matches", reads=2)
+            submit("dashes", "/find --parallel midpoint", "0 matches", reads=1)
+            fast = '/find-all --parallel ["midpoint","unknown"]'
+            submit("single_parallel", fast, "single /context", reads=0, reject=b"matches")
             submit("clear", "/clear", "selection cleared")
             submit("tree", "/context .", "read tree")
             submit("both", batch, "aba · 14 matches", "midpoint · 2 matches", "b.py:2  midpoint", reads=2)
+            if os.uname().sysname == "Linux" and os.uname().machine == "x86_64":
+                submit("fallback", fast, "ordinary reader", "midpoint · 2 matches",
+                       "unknown · 0 matches", reads=1)
+            else:
+                submit("fallback", fast, "requires Linux", reads=0, reject=b"matches")
+            submit("bad_option", '/find-all --parallel ["a","a"]', "distinct", reads=0)
             peer.write_bytes(b"api_key=NeverDisplay\n")
             withheld = submit("unsafe_tail", batch, "potential credentials", reject=b"  a.py:")
             require(b"NeverDisplay" not in withheld and b"matches" not in withheld,
@@ -85,6 +94,7 @@ def exercise(binary, root):
             submit("clear_again", "/clear", "selection cleared")
             submit("one_file", "/read a.py", "a.py")
             submit("two_files", "/read b.py", "b.py")
+            submit("multi_parallel", fast, "single /context", reads=0, reject=b"matches")
             submit("sealed", batch, "aba · 14 matches", "Showing first 8", "b.py:2  midpoint",
                    "missing · 0 matches")
             os.write(fd, b"/exit\r")

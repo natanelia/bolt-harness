@@ -27,6 +27,7 @@ from search_fixtures import clean_env, record
 from search_sessions import close, stop, timeout
 
 SCHEMA = "bolt.chat-search/1"
+PARALLEL = "bolt.chat-search/2"
 SEED = 174639
 LOCAL = ("four", "group")
 DIRECT = ("rg1", "rg4")
@@ -72,11 +73,13 @@ def chat(proc, fd, arm, kib, files, rows):
     choice = "/context ." if files > 1 else "/read "+name(0, files)
     require((b"read tree" if files > 1 else name(0, files).encode()) in submit(choice)[0],
             "Selection missing")
-    steps = [list(rows)] if arm == "group" else [[q] for q in rows]
+    grouped = arm in ("group", "parallel")
+    prefix = "/find-all --parallel " if arm == "parallel" else "/find-all "
+    steps = [list(rows)] if grouped else [[q] for q in rows]
     revision = None
     durations, volumes = [], []
     for group in steps:
-        cmd = "/find-all "+json.dumps(group) if arm == "group" else "/find "+group[0]
+        cmd = prefix+json.dumps(group) if grouped else "/find "+group[0]
         before = read_chars(proc)
         raw, elapsed = submit(cmd)
         volumes.append(read_chars(proc)-before)
@@ -84,13 +87,17 @@ def chat(proc, fd, arm, kib, files, rows):
         echo, status, body = raw.split(b"\r\n", 2)
         pattern = f"Local · ([0-9a-f]{{12}}) · {files} files · {kib*1024} bytes · 0 omitted · live, rechecked"
         match = re.fullmatch(pattern.encode(), status)
+        if arm == "parallel":
+            report = f"3 concurrent readers · {files} files searched · {files} rechecked in parallel\r\n".encode()
+            require(body.startswith(report), ("Expected two complete parallel passes", body[:180]))
+            body = body[len(report):]
         require(match and echo == cmd.encode() and body == reference(rows, group)+PLAIN,
                 ("Changed counts, excerpts or locations", raw[-220:]))
         revision = revision or match[1].decode()
         require(match[1].decode() == revision, "Changed revision")
     return dict(ns=sum(durations), calls_ns=durations, reads=volumes, revision=revision,
                 output=hashlib.sha256(reference(rows, rows)).hexdigest(),
-                process=child_snapshot(proc))
+                process=child_snapshot(proc), **({"readers": 3, "passes": [files, files]} if arm == "parallel" else {}))
 
 
 @contextmanager
@@ -159,12 +166,14 @@ def measure(args, root, out):
         tools["codex"] = args.codex.resolve(strict=True)
     labels = {k:describe(p, env, root) for k, p in tools.items()}
     order = random.Random(SEED)
-    arms = LOCAL+DIRECT+(CODEX if args.codex else ())
+    parallel = getattr(args, "parallel", False)
+    local = LOCAL+("parallel",) if parallel else LOCAL
+    arms = local+DIRECT+(CODEX if args.codex else ())
     with executor(tools, project, env) as (live, startup), \
             terminal(tools["bolt"], root, ["chat", "-p", "--state", root/"private"]) as (proc, fd, start):
         receive(fd, PLAIN)
         ready = clock()-start
-        record(out, dict(schema=SCHEMA, seed=SEED, files=files, kib=kib, cycles=args.cycles, arms=arms,
+        record(out, dict(schema=PARALLEL if parallel else SCHEMA, seed=SEED, files=files, kib=kib, cycles=args.cycles, arms=arms,
                          fixture=expected, results=rows, binaries=labels, script=digest(Path(__file__)),
                          bolt_ready_ns=ready, codex_ready_ns=startup, kernel=platform.release(),
                          arch=platform.machine(), before=environment(), cpu=next(s.split(":")[1].strip()
@@ -172,7 +181,7 @@ def measure(args, root, out):
                          quota=Path("/sys/fs/cgroup/cpu.max").read_text().strip()))
         for trial in range(args.cycles+1):
             for arm in order.sample(arms, len(arms)):
-                row = (chat(proc, fd, arm, kib, files, rows) if arm in LOCAL else
+                row = (chat(proc, fd, arm, kib, files, rows) if arm in local else
                        search(tools["rg"], live, project, env, arm, files, rows))
                 record(out, dict(trial=trial, arm=arm, **row))
             if trial % 10 == 0:
@@ -193,8 +202,13 @@ def audit(path):
     with path.open() as f:
         record0 = json.loads(next(f))
         files, kib, cycles = (record0[k] for k in ("files", "kib", "cycles"))
-        arms = LOCAL+DIRECT+(CODEX if "codex" in record0["binaries"] else ())
-        require(record0["schema"] == SCHEMA and record0["seed"] == SEED and valid(kib, files, cycles)
+        parallel = record0["schema"] == PARALLEL
+        local = LOCAL+("parallel",) if parallel else LOCAL
+        arms = local+DIRECT+(CODEX if "codex" in record0["binaries"] else ())
+        if parallel:
+            require(files == 8192 and kib == 4096 and record0.get("script") == digest(Path(__file__)),
+                    "Unknown parallel fixture or script")
+        require(record0["schema"] in (SCHEMA, PARALLEL) and record0["seed"] == SEED and valid(kib, files, cycles)
                 and tuple(record0["arms"]) == arms and record0["fixture"] == fixture(kib, files)
                 and record0["results"] == json.loads(json.dumps(targets(kib, files)))
                 and record0["bolt_ready_ns"] > 0 and bool(record0["codex_ready_ns"]) == (CODEX[0] in arms)
@@ -213,8 +227,13 @@ def audit(path):
             for arm in order.sample(arms, len(arms)):
                 r = json.loads(next(f))
                 require((trial,arm) == (r["trial"],r["arm"]) and r["ns"] > 0
-                        and r["output"] == (expected if arm in LOCAL else locations), "Missing or unequal observation")
-                if arm in LOCAL:
+                        and r["output"] == (expected if arm in local else locations), "Missing or unequal observation")
+                if arm == "parallel":
+                    require(r.get("readers") == 3 and r.get("passes") == [files, files],
+                            "Incomplete parallel walk")
+                else:
+                    require("readers" not in r and "passes" not in r, "Unexpected reader report")
+                if arm in local:
                     revision = revision or r["revision"]
                     count = 4 if arm == "four" else 1
                     require(re.fullmatch("[0-9a-f]{12}", revision) and r["revision"] == revision
@@ -233,6 +252,10 @@ def audit(path):
         pairs = list(zip(timings["group"], times, strict=True))
         answer[arm] = dict(**distribution(times), group_wins=sum(a < b for a,b in pairs),
                            group_ratio=distribution([a/b for a,b in pairs]))
+        if parallel:
+            pairs = list(zip(timings["parallel"], times, strict=True))
+            answer[arm].update(parallel_wins=sum(a < b for a, b in pairs),
+                               parallel_ratio=distribution([a/b for a,b in pairs]))
     return answer
 
 
@@ -240,6 +263,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("binary", type=Path, nargs="?")
     p.add_argument("--codex", type=Path)
+    p.add_argument("--parallel", action="store_true",
+                   help="Also measure opt-in concurrent reads on 8,192 × 512-byte sources")
     p.add_argument("--files", type=int, default=1)
     p.add_argument("--kib", type=int, default=512)
     p.add_argument("--cycles", type=int, default=3)
@@ -248,18 +273,23 @@ def main():
     mode.add_argument("--audit", type=Path)
     args = p.parse_args()
     if args.audit:
-        if args.binary or args.codex:
+        if args.binary or args.codex or args.parallel:
             p.error("Use --audit FILE alone")
         result = audit(args.audit)
     else:
+        if args.parallel and (args.kib, args.files) != (4096, 8192):
+            p.error("--parallel requires --kib 4096 --files 8192")
         if not args.binary or not valid(args.kib, args.files, args.cycles):
             p.error("Supply BINARY --out FILE, 1–500 trials, 1/128/1024/8192 files and 64–32768 KiB total")
         with tempfile.TemporaryDirectory(prefix="bh-find-") as d, args.out.open("x") as out:
             measure(args, Path(d), out)
         result = audit(args.out)
     for arm, values in result.items():
+        comparison = f"  group faster in {values['group_wins']}"
+        if "parallel_wins" in values:
+            comparison += f"  parallel faster in {values['parallel_wins']}"
         print(f"{arm:8} {values['n']} pairs  p50 {values['p50']/1e6:.3f} ms  p95 {values['p95']/1e6:.3f} ms"
-              f"  group faster in {values['group_wins']}")
+              f"{comparison}")
 
 
 if __name__ == "__main__":

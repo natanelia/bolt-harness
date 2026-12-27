@@ -8,7 +8,9 @@
 bh search --base ./project --context . --parallel "first literal" "second literal"
 ```
 
-Use `--parallel` when elapsed time matters more than extra CPU. It applies to an explicit `bh search` on Linux x86-64. The ordinary reader remains the default. Chat, model tool calls and single-file views keep their existing paths. Other platforms and selections outside `--context .` return a clear error for this option. Omit the flag to use those paths.
+In the terminal, choose one live root with `/context .`, then enter `/find-all --parallel ["first literal", "second literal"]`. You can use one to four terms. `/find` always treats its entire argument as a literal. The option applies to this one grouped request. It does not alter subsequent searches, agent tools or file views.
+
+Use `--parallel` when elapsed time matters more than extra CPU. It requires Linux x86-64 and a single live root. The ordinary reader remains the default. Other platforms, private revisions, single files and selections outside the root return a clear error for this option. Omit the flag to use those paths.
 
 Three workers can run when at least 4,096 selected files share a flat root, four CPUs are available, both the memory allowance and reported headroom reach 34 MiB and no shared pool limit applies. If those conditions fail, the search continues serially. A group contains up to 96 files. The original revision headers, names and contents must fit within 64 KiB together. The first group that does not fit and all later groups use the ordinary reader. Every file still goes through content and identity checks. The option cannot extend the selected directory or permissions.
 

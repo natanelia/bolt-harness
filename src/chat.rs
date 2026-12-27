@@ -65,7 +65,7 @@ const GUIDE: &str =
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /files        list names in one tree           /more         next page
   /find TEXT    local literal search            /view PATH    local excerpt
-  /find-all [\"tax\",\"rate\"]    group up to four independent searches
+  /find-all [\"tax\",\"rate\"]    group searches · --parallel for large Linux roots
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
   /ask GOAL     require read-only access          /fix GOAL     request a change
@@ -638,14 +638,22 @@ impl Session {
             "files" if arg.is_empty() => return Ok(Action::Lookup(Lookup::Files)),
             "find" | "find-all" => {
                 // Consume the previous observation on a malformed request too.
-                let queries = match local_queries(op, arg) {
+                // Only /find-all has a structured argument. /find always
+                // preserves the literal text, including leading dashes.
+                let option = (op == "find-all")
+                    .then(|| arg.strip_prefix("--parallel "))
+                    .flatten();
+                let queries = match local_queries(op, option.unwrap_or(arg)) {
                     Ok(q) => q,
                     Err(e) => {
                         self.last_scan = None;
                         return Err(e);
                     }
                 };
-                return Ok(Action::Lookup(Lookup::Find(queries)));
+                return Ok(Action::Lookup(Lookup::Find {
+                    queries,
+                    parallel: option.is_some(),
+                }));
             }
             "view" if !arg.is_empty() => return Ok(Action::Lookup(Lookup::View(arg.into()))),
             "more" if arg.is_empty() => {
@@ -939,6 +947,11 @@ impl Session {
         } else {
             grant = self.setup.scope.pinned()?;
         }
+        if matches!(request, Lookup::Find { parallel: true, .. }) {
+            return Err(Problem::blocked(
+                "Use --parallel with a single /context . or /scope . selection.",
+            ));
+        }
         // Live scans and name listings admit themselves. This branch
         // reconstructs a bounded selection or private revision instead.
         clock.admit_controller(false)?;
@@ -967,7 +980,7 @@ impl Session {
             short(&workspace.revision),
             scope.entries.len()
         );
-        let (value, cursor) = if let Lookup::Find(queries) = request {
+        let (value, cursor) = if let Lookup::Find { queries, .. } = request {
             let grouped = queries.len() > 1;
             for query in queries {
                 clock.guard()?;

@@ -11,6 +11,49 @@ import bench_find_all as lab
 
 
 class QueryTrials(unittest.TestCase):
+    def test_parallel_report_is_required_on_both_passes(self):
+        files, kib, cycles = 8192, 4096, 1
+        terms = lab.targets(kib, files)
+        full = hashlib.sha256(lab.reference(terms, terms)).hexdigest()
+        locations = lab.locations_digest(sorted((q, *v[:3]) for q, v in terms.items() if v))
+        arms = lab.LOCAL+("parallel",)+lab.DIRECT
+        fixture = lab.fixture(kib, files)
+        header = dict(schema=lab.PARALLEL, seed=lab.SEED, files=files, kib=kib, cycles=cycles, arms=arms,
+                      fixture=fixture, results=terms, bolt_ready_ns=4, codex_ready_ns=None,
+                      script=lab.digest(Path(lab.__file__)),
+                      binaries={k:dict(sha256="f"*64) for k in ["bolt", "rg"]})
+        order = random.Random(lab.SEED)
+        rows = [header]
+        for i in (0, 1):
+            for arm in order.sample(arms, len(arms)):
+                r = dict(arm=arm, trial=i, ns=15, output=locations)
+                if arm in ("group", "parallel", "four"):
+                    count = 4 if arm == "four" else 1
+                    size = 1024*kib
+                    r.update(output=full, ns=count, revision="b"*12, calls_ns=[1]*count,
+                             reads=[size*2]+[size]*(count-1),
+                             process=dict(Pss=1, threads=1, fds=3, approx_hwm_kib=4))
+                if arm == "parallel":
+                    r.update(readers=3, passes=[files, files])
+                rows.append(r)
+        rows.append(dict(after={}, complete=True, source=fixture))
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"raw.jsonl"
+            def verify(data):
+                path.write_text("".join(json.dumps(item)+"\n" for item in data))
+                return lab.audit(path)
+            self.assertEqual(verify(rows)["rg4"]["parallel_wins"], 1)
+            for which, change in [
+                    ("parallel", dict(passes=[files, files-1])), ("parallel", dict(readers=0)),
+                    ("parallel", dict(output="2"*64)), ("group", dict(readers=3)),
+                    ("parallel", dict(revision="3"*12))]:
+                broken = copy.deepcopy(rows)
+                next(r for r in broken if r.get("arm") == which).update(change)
+                with self.assertRaises(ValueError):
+                    verify(broken)
+            with self.assertRaises(ValueError):
+                verify([dict(header, script="1"*64), *rows[1:]])
+
     def test_equal_locations_and_complete_rechecks(self):
         for files, codex in [(1, True), (128, False)]:
             kib = 64
