@@ -1,0 +1,204 @@
+diff --git a/src/source/native.rs b/src/source/native.rs
+index 16fdb63..209153c 100644
+--- a/src/source/native.rs
++++ b/src/source/native.rs
+@@ -1 +1 @@
+-//! A single validated Linux leaf for capture, parallel search and comparison
++//! A single validated Linux leaf for capture, search and comparison
+@@ -48 +48 @@ impl<'a> Leaf<'a> {
+-    fn checked(dir: &Dir, name: &'a str, limit: usize) -> Result<Self> {
++    pub(super) fn checked(dir: &Dir, name: &'a str, limit: usize) -> Result<Self> {
+diff --git a/src/source/scan.rs b/src/source/scan.rs
+index a41d40a..0d163d5 100644
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -437,0 +438,4 @@ impl Scan<'_> {
++        self.mark_id(kind, path, meta.dev(), meta.ino(), mode(meta));
++    }
++
++    fn mark_id(&mut self, kind: u8, path: &str, dev: u64, ino: u64, permissions: u32) {
+@@ -441,3 +445,3 @@ impl Scan<'_> {
+-        self.tree.update(meta.dev().to_le_bytes());
+-        self.tree.update(meta.ino().to_le_bytes());
+-        self.tree.update(mode(meta).to_le_bytes());
++        self.tree.update(dev.to_le_bytes());
++        self.tree.update(ino.to_le_bytes());
++        self.tree.update(permissions.to_le_bytes());
+@@ -485 +489,34 @@ impl Scan<'_> {
+-        let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
++        #[cfg(all(
++            target_os = "linux",
++            target_arch = "x86_64",
++            target_pointer_width = "64"
++        ))]
++        {
++            let leaf = native::Leaf::checked(dir, name, MAX_FILE)?;
++            let m = &leaf.observed;
++            self.mark_id(b'f', path, m.st_dev, m.st_ino, m.st_mode & 0o7777);
++            leaf.consume(dir, |file| self.scan_body(file, leaf.len(), path, single))
++        }
++        #[cfg(not(all(
++            target_os = "linux",
++            target_arch = "x86_64",
++            target_pointer_width = "64"
++        )))]
++        {
++            let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
++            self.mark(b'f', path, &meta);
++            checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
++                self.scan_body(file, len, path, single)
++            })
++        }
++    }
++
++    // Both readers use exactly the same byte stream, including the second
++    // pass and compatibility checks on legacy large-file revisions.
++    fn scan_body(
++        &mut self,
++        file: &mut impl Read,
++        len: usize,
++        path: &str,
++        single: bool,
++    ) -> Result<()> {
+@@ -489,2 +526 @@ impl Scan<'_> {
+-        self.mark(b'f', path, &meta);
+-        self.bytes += meta.len();
++        self.bytes += len as u64;
+@@ -495 +531 @@ impl Scan<'_> {
+-        self.tree.update(meta.len().to_le_bytes());
++        self.tree.update((len as u64).to_le_bytes());
+@@ -499 +535 @@ impl Scan<'_> {
+-        let mut body = if single && meta.len() >= LARGE_FILE {
++        let mut body = if single && len as u64 >= LARGE_FILE {
+@@ -507,5 +543,40 @@ impl Scan<'_> {
+-        checked_read(dir, name, MAX_FILE, &mut file, &meta, |file, len| {
+-            let mut offset = 0;
+-            let mut retained = 0;
+-            let mut line = 1;
+-            let mut screen = Screen::default();
++        let mut offset = 0;
++        let mut retained = 0;
++        let mut line = 1;
++        let mut screen = Screen::default();
++        for pattern in &mut self.patterns {
++            pattern.next = 0;
++        }
++        if len == 0
++            && !self.verify
++            && let Some(window) = &mut self.output
++        {
++            window.collect(0, 1, 1, "", true)?;
++        }
++        while offset < len {
++            self.clock.guard()?;
++            let filled = PAGE.min(len - offset);
++            let buf = &mut self.buffer[..filled];
++            file.read_exact(&mut buf[retained..])
++                .map_err(|e| Problem::io("Cannot read source page", e))?;
++            let fresh = &buf[retained..];
++            if let Some(hash) = &mut body {
++                hash.update(fresh);
++                if let Some(previous) = &mut self.legacy {
++                    previous.update(fresh);
++                }
++            } else {
++                self.tree.update(fresh);
++            }
++            if self.verify {
++                offset += filled;
++                continue;
++            }
++            let last = offset + filled == len;
++            let text = source_text(buf, last)?;
++            let take = if last {
++                filled
++            } else {
++                boundary(text, text.len() - LOOKAHEAD)
++            };
++            screen.page(text, take)?;
+@@ -513 +584 @@ impl Scan<'_> {
+-                pattern.next = 0;
++                pattern.scan(path, offset, line, text, take);
+@@ -515,5 +586,15 @@ impl Scan<'_> {
+-            if len == 0
+-                && !self.verify
+-                && let Some(window) = &mut self.output
+-            {
+-                window.collect(0, 1, 1, "", true)?;
++            // Once all requested line locations are known, only
++            // screening, hashing and any remaining match counts matter.
++            let locate = if last {
++                matches!(&self.output, Some(Window::Exact(r)) if r.pending())
++            } else {
++                self.output.as_ref().is_some_and(Window::needs_lines)
++                    || self.patterns.iter().any(|p| p.hits.len() < HITS)
++            };
++            let through = if locate {
++                line + newlines(&text[..take])
++            } else {
++                line
++            };
++            if let Some(window) = &mut self.output {
++                window.collect(offset, line, through, &text[..take], last)?;
+@@ -521,52 +602,5 @@ impl Scan<'_> {
+-            while offset < len {
+-                self.clock.guard()?;
+-                let filled = PAGE.min(len - offset);
+-                let buf = &mut self.buffer[..filled];
+-                file.read_exact(&mut buf[retained..])
+-                    .map_err(|e| Problem::io("Cannot read source page", e))?;
+-                let fresh = &buf[retained..];
+-                if let Some(hash) = &mut body {
+-                    hash.update(fresh);
+-                    if let Some(previous) = &mut self.legacy {
+-                        previous.update(fresh);
+-                    }
+-                } else {
+-                    self.tree.update(fresh);
+-                }
+-                if self.verify {
+-                    offset += filled;
+-                    continue;
+-                }
+-                let last = offset + filled == len;
+-                let text = source_text(buf, last)?;
+-                let take = if last {
+-                    filled
+-                } else {
+-                    boundary(text, text.len() - LOOKAHEAD)
+-                };
+-                screen.page(text, take)?;
+-                for pattern in &mut self.patterns {
+-                    pattern.scan(path, offset, line, text, take);
+-                }
+-                // Once all requested line locations are known, only
+-                // screening, hashing and any remaining match counts matter.
+-                let locate = if last {
+-                    matches!(&self.output, Some(Window::Exact(r)) if r.pending())
+-                } else {
+-                    self.output.as_ref().is_some_and(Window::needs_lines)
+-                        || self.patterns.iter().any(|p| p.hits.len() < HITS)
+-                };
+-                let through = if locate {
+-                    line + newlines(&text[..take])
+-                } else {
+-                    line
+-                };
+-                if let Some(window) = &mut self.output {
+-                    window.collect(offset, line, through, &text[..take], last)?;
+-                }
+-                line = through;
+-                offset += take;
+-                retained = filled - take;
+-                if retained > 0 {
+-                    buf.copy_within(take.., 0);
+-                }
++            line = through;
++            offset += take;
++            retained = filled - take;
++            if retained > 0 {
++                buf.copy_within(take.., 0);
+@@ -574,2 +608 @@ impl Scan<'_> {
+-            Ok(())
+-        })?;
++        }
