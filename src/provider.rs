@@ -107,6 +107,14 @@ pub enum Invocation {
     },
 }
 
+// Missing means an ordinary change. Do not turn an explicitly invalid
+// completion (including null) into a different, executable operation.
+fn explicit_summary<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
@@ -114,6 +122,12 @@ pub enum Action {
     Change {
         base: String,
         edits: Vec<Edit>,
+        #[serde(
+            default,
+            deserialize_with = "explicit_summary",
+            skip_serializing_if = "Option::is_none"
+        )]
+        finish: Option<String>,
     },
     Run(Invocation),
     Discover {
@@ -193,7 +207,20 @@ impl Action {
                     ));
                 }
             }
-            Self::Change { edits, .. } => {
+            Self::Change { edits, finish, .. } => {
+                if let Some(report) = finish {
+                    source::safe_text(report)?;
+                    if report.len() > 512
+                        || report.trim().is_empty()
+                        || !matches!(edits.as_slice(), [Edit::Exact { old, new, .. }]
+                            if !old.is_empty() && !old.contains(['\r','\n'])
+                            && new.len() <= 1024 && !new.contains(['\r','\n']))
+                    {
+                        return Err(Problem::partial(
+                            "Finish a single exact replacement with a short nonempty summary of at most 512 bytes.",
+                        ));
+                    }
+                }
                 for edit in edits {
                     let (_, old, new) = edit.parts();
                     source::safe_text(new)?;
@@ -360,6 +387,20 @@ fn action_schema(tools: ToolSet, session: bool) -> Value {
         if tools.deletion {
             edit["anyOf"].as_array_mut().unwrap().push(object(json!({"span":text,
                 "delete":{"type":"boolean","enum":[true],"description":"Private removal only. Use a complete span marked deletable. Never combine this with another edit on that path."}})));
+        }
+        if interactive
+            && tools.guided
+            && !tools.optional()
+            && !tools.deletion
+            && tools.skill_slots == 0
+        {
+            // Keep this presentation stable across permissions, including
+            // Read only. Only the trusted controller can admit the pair.
+            actions.push(object(json!({"op":op("change"),"base":text,
+                "edits":{"type":"array","minItems":1,"maxItems":1,
+                    "items":{"anyOf":[object(json!({"span":text,"old":text,"new":text}))]}},
+                "finish":{"type":"string","description":"Only when offered in response, finish on success with a short change summary."}
+            })));
         }
         actions.push(object(
             json!({"op":op("change"),"base":text,"edits":{"type":"array","items":edit}}),

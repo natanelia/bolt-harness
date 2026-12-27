@@ -282,6 +282,34 @@ pub(crate) fn recovered_operation(r: &Receipt) -> bool {
         && r.usage.attempts() == u64::from(r.usage.reported_turns)
 }
 
+// This only shortens two already permitted decisions. The same checks
+// for a private replacement and an explicit unchecked finish still apply.
+fn may_finish_edit(r: &Receipt) -> bool {
+    adaptive(r)
+        && r.limits.help_level == Level::Guided
+        && r.intent == "chat"
+        && r.scope.inventory.project
+        && r.frozen.is_none()
+        && !r.explain_change
+        && r.usage.edits == 0
+        && r.revision == r.scope.revision
+        && r.parent.is_none()
+        && r.session.is_none()
+        && r.follow.is_none()
+        && r.recipe.is_none()
+        && !r.scope.allows_deletion()
+        && r.problems.is_empty()
+}
+
+pub(crate) fn paired_finish(r: &Receipt) -> bool {
+    may_finish_edit(r)
+        && r.usage.coaching.is_some_and(|cue| {
+            cue.shape == Shape::Chat
+                && cue.trigger == Trigger::Guided
+                && cue.decision == r.usage.decisions
+        })
+}
+
 pub(crate) fn project(
     r: &mut Receipt,
     ws: &crate::edit::Workspace,
@@ -321,6 +349,13 @@ pub(crate) fn project(
     };
     let (shape, text) = if let Some((id, editable)) = ws.only_span() {
         match r.intent.as_str() {
+            "chat" if editable && ws.single_line(id) && may_finish_edit(r) => (
+                Shape::Chat,
+                format!(
+                    r#"For a question answer with {{"action":{{"op":"finish","answer":"<answer>","refs":["{id}"]}}}}. Only if the entire request is one exact edit on this line, change and finish on success with {{"action":{{"op":"change","base":"{}","edits":[{{"span":"{id}","old":"<exact substring>","new":"<replacement>"}}],"finish":"<brief summary>"}}}}. No checks selected. Omit finish when more work is needed."#,
+                    ws.alias()
+                ),
+            ),
             "chat" if editable => (
                 Shape::Chat,
                 format!(

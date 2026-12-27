@@ -37,7 +37,33 @@ def fixture(model):
     def decide(request, checkpoint):
         ctx = peer.strict_object(request["prompt"].removesuffix("\n").rsplit("\n", 1)[-1])
         previous = ctx["recent"]
-        if not previous:
+        if ctx["goal"].startswith("Pair "):
+            kind = ctx["goal"].split()[1]
+            # Negative controls intentionally propose a pair when it was
+            # not offered, or give a malformed pair. No repair call is allowed.
+            choices = request["response_schema"]["properties"]["action"]["anyOf"]
+            paired = [a for a in choices if "finish" in a["properties"]]
+            require(len(paired) == int(kind != "minimal"), "Unstable project schema")
+            offered = "finish on success" in ctx.get("response", "")
+            require(offered == (kind not in ("read", "minimal", "wide", "contract")),
+                    f"Unexpected finish option for {kind}")
+            exact = dict(span="s1",old="Grey",new="Gray")
+            action = dict(op="change", base=ctx["base"], edits=[exact], finish="Changed the label.")
+            if kind == "bad-base":
+                action["base"] = "r9"
+            if kind == "bad-span":
+                exact["span"] = "s7"
+            if kind == "bad-old":
+                exact["old"] = "missing"
+            if kind == "more":
+                action["edits"].append(dict(span="s1",old="color",new="colour"))
+            if kind == "blank":
+                action["finish"] = " "
+            if kind == "omitted":
+                del action["finish"]
+            if kind == "replace":
+                action["edits"] = [dict(span="s1",replace="new")]
+        elif not previous:
             action = dict(op="inspect", path=SOURCE, start=1, end=1, query="")
         elif previous[-1]["op"] == "inspect":
             action = dict(op="change", base=ctx["base"], edits=[
@@ -70,7 +96,7 @@ def outcome(proc, fd, timeout):
     return bytes(response)
 
 
-def exercise(binary, home, secret, checked, wide=False):
+def exercise(binary, home, secret, checked, wide=False, paired=False):
     project = home/"project"
     source = project/SOURCE
     source.parent.mkdir(parents=True)
@@ -85,9 +111,12 @@ def exercise(binary, home, secret, checked, wide=False):
     state = home/"tasks"
     options = ["chat", "--print", "--state", state, "--provider", "local",
                "--local-profile", model/"profile.json"]
+    if paired:
+        options.extend(["--max-decisions", "1", "--help-level", "guided"])
     with terminal(binary, home, options, BOLT_LOCAL_SECRET=secret) as (child, fd, _):
         receive(fd, PLAIN)
-        os.write(fd, CHANGE+b"\r")
+        goal = b"Pair ok "+CHANGE+b" @src/label.ts:1" if paired else CHANGE
+        os.write(fd, goal+b"\r")
         receive(fd, b"then Enter")
         type_code(child, fd, b"y")
         response = outcome(child, fd, 160 if checked else 20)
@@ -207,6 +236,12 @@ def exercise(binary, home, secret, checked, wide=False):
         os.write(fd, b"/exit\r")
     explained = run("explain", task, code=normal)
     final = explained[-1]["receipt"]
+    if paired:
+        require(final["usage"]["decisions"] == final["usage"]["edits"] == 1
+                and final["status"] == "partial" and final["usage"]["checks"] == 0
+                and final["answer"] == "Changed the label."
+                and any(r.get("operation") == "timing" and r["data"]["operation"] == "finish_change"
+                        for r in explained), "Combined decision lost its explicit finish or overclaimed")
     save, = [r["data"] for r in explained if r.get("operation") == "timing"
              and r["data"]["operation"] == "project_save"]
     timing = finish[1]["timing"]
@@ -315,6 +350,42 @@ def exercise(binary, home, secret, checked, wide=False):
                 seal="matched", interruptions=len(cases)+8, late_stops=2, malformed=3, changed_identity="rejected")
 
 
+def reject_pair(binary, home, key, kind):
+    project = home/"project"
+    path = project/SOURCE
+    path.parent.mkdir(parents=True)
+    path.write_bytes(BODY)
+    if kind == "contract":
+        (project/SUITE).write_text(TEST)
+    initial = tree(project)
+    state = home/"tasks"
+    actions = home.parent/"model/actions"
+    count = len(actions.read_text().splitlines())
+    opts = ["chat", "--print", "--state", state, "--provider", "local",
+            "--local-profile", home.parent/"model/profile.json", "--max-decisions", "1",
+            "--help-level", "minimal" if kind == "minimal" else "guided"]
+    with terminal(binary, home, opts, BOLT_LOCAL_SECRET=key) as (child, fd, _):
+        receive(fd, PLAIN)
+        selector = ":1-2" if kind == "wide" else ":1"
+        os.write(fd, f"Pair {kind} edit Grey to Gray @{SOURCE}{selector}\r".encode())
+        receive(fd, b"then Enter")
+        type_code(child, fd, b"r" if kind == "read" else b"y")
+        response = outcome(child, fd, 20)
+        require(tree(project) == initial and b"Saved to project" not in response
+                and not list(state.glob("*-original")), f"Invalid pair wrote user files: {kind}")
+        os.write(fd, b"\x15/exit\r")
+    require(len(actions.read_text().splitlines()) == count+1, f"Unexpected provider dispatch: {kind}")
+    journal, = state.glob("*.bolt")
+    process = subprocess.run([binary,"--json","--state",state,"explain",journal.stem],cwd=project,
+                             env=dict(HOME=str(home),PATH=""),capture_output=True,timeout=12)
+    terminal_event = json.loads(process.stdout.splitlines()[-1])
+    r = terminal_event["receipt"]
+    require(r["status"] not in ("answered","verified") and r["host_changes"] is False
+            and r["usage"]["edits"] == int(kind=="omitted")
+            and r["usage"]["checks"] == r["usage"]["guest_attempts"] == 0,
+            f"Unexpected accepted effect: {kind}, {r['status']}")
+
+
 def run(binary, checked):
     with tempfile.TemporaryDirectory(prefix="saved-") as tmp:
         root = Path(tmp)
@@ -327,7 +398,13 @@ def run(binary, checked):
                         peer.stdout.readline().strip() == os.fsencode(root/"model/profile.json"),
                         "Fixture unavailable")
                 trials = [exercise(binary, root/"simple", secret, False),
-                          exercise(binary, root/"wide", secret, False, True)]
+                          exercise(binary, root/"wide", secret, False, True),
+                          exercise(binary, root/"pair", secret, False, paired=True)]
+                denied = ("read", "minimal", "wide", "contract", "bad-base", "bad-span",
+                          "bad-old", "more", "blank", "replace", "omitted")
+                for kind in denied:
+                    reject_pair(binary, root/("reject-"+kind), secret, kind)
+                trials[-1].update(combined=1, denied=len(denied))
                 if checked:
                     trials.append(exercise(binary, root/"checked", secret, True))
                 return trials

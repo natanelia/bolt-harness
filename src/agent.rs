@@ -2371,6 +2371,28 @@ impl Agent<'_> {
             self.last_lookup = Tracking::None;
             let mut op = "decision";
             let result = match action {
+                Ok(Action::Change {
+                    finish: Some(_), ..
+                }) if self.r.intent == "ask" || self.r.host_commands.is_some() => {
+                    return Err(Problem::blocked(
+                        "A combined replacement requires Trusted project access.",
+                    ));
+                }
+                Ok(Action::Change {
+                    finish: Some(_), ..
+                }) if !guidance::paired_finish(&self.r)
+                    || self
+                        .trust
+                        .as_ref()
+                        .is_none_or(|access| access.permissions != b'y')
+                    || !matches!(self.workspace.only_span(), Some((id, true)) if self.workspace.single_line(id)) =>
+                {
+                    // Stop before a baseline, a write, or any other side
+                    // effect. The current response must explicitly offer it.
+                    Err(Problem::partial(
+                        "Use change without finish. Only an offered single replacement can finish in the same decision.",
+                    ))
+                }
                 Ok(action) => {
                     op = action.name();
                     if matches!(action, Action::Change { .. }) {
@@ -2705,6 +2727,13 @@ impl Agent<'_> {
         }
     }
 
+    fn finish_unchecked(&mut self) {
+        self.finished_unchecked = true;
+        self.r.issue(Problem::partial(
+            "No test or verification contract was selected.",
+        ));
+    }
+
     fn act(&mut self, action: Action) -> Result<Option<Observation>> {
         if self.r.host_commands.is_some() {
             return self.live_action(action);
@@ -2832,7 +2861,11 @@ impl Agent<'_> {
             Action::Change { .. } if self.explaining() => Err(Problem::blocked(
                 "The first eligible patch is retained. Explain it with current references. Use a separate fork to explore a different fix.",
             )),
-            Action::Change { base, edits } => {
+            Action::Change {
+                base,
+                edits,
+                finish,
+            } => {
                 if self
                     .r
                     .limits
@@ -2876,6 +2909,16 @@ impl Agent<'_> {
                             "Last edit failed the required check. No more edits allowed.",
                         ));
                     }
+                } else if let Some(report) = finish {
+                    // The exact span has been installed on the private
+                    // revision, synced and rechecked. The ordinary delivery
+                    // gate below still owns publication and its verdict.
+                    self.guard()?;
+                    return self.timed("finish_change", |s, _| {
+                        s.r.answer = report;
+                        s.finish_unchecked();
+                        Ok(None)
+                    });
                 } else {
                     value["verification"] =
                         json!("No contract. Inspect the private result and finish with a summary.");
@@ -2918,14 +2961,12 @@ impl Agent<'_> {
                     self.r.status = Status::Answered;
                 } else if self.explaining() {
                     self.accept()?;
+                } else if self.r.frozen.is_none() && !self.r.patch.is_empty() {
+                    self.finish_unchecked();
                 } else {
-                    let reason = if self.r.frozen.is_none() && !self.r.patch.is_empty() {
-                        self.finished_unchecked = true;
-                        "No test or verification contract was selected."
-                    } else {
-                        "The model stopped without a complete accepted contract."
-                    };
-                    self.r.issue(Problem::partial(reason));
+                    self.r.issue(Problem::partial(
+                        "The model stopped without a complete accepted contract.",
+                    ));
                 }
                 Ok(None)
             }

@@ -180,6 +180,11 @@ impl Workspace {
         }
         Some((id, self.scope.entries.get(&s.path)?.editable()))
     }
+    pub(crate) fn single_line(&self, id: &str) -> bool {
+        self.spans.get(id).is_some_and(|s| {
+            s.revision == self.revision && s.line == s.last && s.end - s.start <= 1024
+        })
+    }
     pub fn alias(&self) -> String {
         format!("r{}", self.generation)
     }
