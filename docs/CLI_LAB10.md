@@ -4,6 +4,27 @@ This study measures the Linux CLI work surrounding an agent turn. It asks how so
 
 **This is a new alpha.10 measurement path.** The [alpha.9 archive](../evidence/alpha9/cli/README.md) and its historical report remain separate. The runner reads pinned identity headers from that archive. It never uses the old timing rows in a new result.
 
+## Verify a source package
+
+Use Python 3.11 or newer on Linux. From a freshly extracted alpha.10 source distribution with the study included, run either command. Both read the original observations and check the recorded build. Neither starts a CLI, compiler, provider, network connection or guest.
+
+```sh
+python3 -IB scripts/cli10_report.py
+python3 -IB scripts/cli10_report.py --json > ../bolt-cli-report.json
+```
+
+The JSON report includes per-endpoint quantiles, same-round differences, raw series digests, provider protocols, controls, package and launcher identities, host details, exclusions and measurement limits. The table uses the same checked results. Keep any generated report outside the evidence directory.
+
+A source checkout can use the distribution metadata staged by the packager.
+
+```sh
+python3 -IB scripts/cli10_report.py --build "$STAGING/BUILD.json"
+```
+
+The input directory is fixed at `evidence/alpha10/cli`. It must contain exactly `plan.json`, `receipt.json`, `commands.jsonl`, `terminal.jsonl`, `pss.jsonl`, `read-task.jsonl` and `edit-task.jsonl`. Keep the matching scripts and fixtures, the five original alpha.9 identity headers in their existing JSONL files, and the complete packaged source tree. A checkout without recorded alpha.10 observations cannot produce this report.
+
+The release check recomputes the checker identity from the packaged source, policy, guest profile and image pin. It joins this identity and the Linux x86-64 executable size and SHA-256 in `BUILD.json` to all five verified series. A missing file, mismatched checker, partial sample set or smoke run stops the report before it prints a comparison. No native executables are required. With source alone, the checker can establish consistency with the recorded executable identity. Checking the bytes of a distributed executable separately requires that file and an independently trusted reference.
+
 ## Run once, then measure
 
 Use the prepared Linux x86-64 lab image with bubblewrap, GCC 14, system Python 3.13 for workers, procfs and user namespaces. The host driver needs Python 3.11 or later. All sandboxed launches use the original drivers. They bind individual distribution files, create empty homes and workspaces, clear the environment, drop capabilities and isolate networking. Scripted providers run inside the same fresh namespace as the CLI, over loopback or a local Unix socket. There is no need for tokens, cloud credentials, provider configuration, network access or a sign-in.
