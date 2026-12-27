@@ -35,6 +35,8 @@ bh budget 0123456789abcdef0123456789abcdef --json
 
 Bolt persists the reservation and the task's effect intent before transmission. A known token count can settle once, even if the proposed action is invalid. A lost reply, usage outside the supplied terms or a response without usage leaves the reservation in place. No automatic retry or refund is available. Investigate the provider records before authorizing further spend. Actual billed charges remain unknown in the receipt.
 
+Early version 1 receipts that predate per-request token metrics can still be read as historical estimates. Bolt checks the ordered journal and totals. Those receipts cannot supply cache details or current verification. Current receipts and version 2 budgets require individual settlement evidence.
+
 ## Cache reads, writes and checkpoints
 
 Amazon Bedrock can return [separate cache counters](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html) on supported models. Bolt counts Converse input as the sum of ordinary input, cache reads and cache writes. The sum plus output must match the provider total. Incomplete or inconsistent totals cannot authorize a tool action. The JSON receipt shows `ordinary_input_tokens`, `cached_input_tokens`, `cache_write_input_tokens` and `cache_write_reports`. A missing counter stays unknown. `new_input_tokens` includes writes. A provider reporting no reuse has not necessarily received an eligible prompt.

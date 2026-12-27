@@ -742,6 +742,36 @@ mod tests {
                 );
                 assert!(receipt.usage.billed_microusd.is_none());
                 let view = receipt.public();
+                if status == 200 {
+                    assert!(receipt.valid_estimates());
+                    let mut legacy = receipt.clone();
+                    let index = legacy
+                        .trace
+                        .spans
+                        .iter()
+                        .position(|s| s.operation == "bedrock")
+                        .unwrap();
+                    legacy.trace.spans[index].metrics.tokens = None;
+                    legacy.checker = "0".repeat(64);
+                    assert!(
+                        !legacy.valid_estimates(),
+                        "per-turn evidence was incomplete"
+                    );
+                    legacy.trace.spans[index].metrics.effect_id = None;
+                    legacy.usage.cached_input_tokens = 0;
+                    assert_eq!(legacy.valid_estimates(), !cache);
+                    legacy.usage.cached_input_tokens = 1;
+                    assert!(!legacy.valid_estimates());
+                    legacy.usage.cached_input_tokens = 0;
+                    legacy.usage.input_tokens += 1;
+                    assert!(!legacy.valid_estimates());
+                    legacy.usage.input_tokens -= 1;
+                    legacy.checker.clone_from(&receipt.checker);
+                    assert!(
+                        !legacy.valid_estimates(),
+                        "current evidence needs a complete trace"
+                    );
+                }
                 if cache && status == 200 {
                     let usage = &view["usage"];
                     assert_eq!(usage["input_tokens"], 172);

@@ -977,7 +977,7 @@ impl Receipt {
             })
             && spans.next().is_none()
     }
-    fn valid_estimates(&self) -> bool {
+    pub(crate) fn valid_estimates(&self) -> bool {
         let Some(rates) = self.bedrock.as_ref().and_then(|p| p.rates.as_ref()) else {
             return self.usage.estimates.is_empty();
         };
@@ -993,6 +993,15 @@ impl Receipt {
             .spans
             .iter()
             .filter(|span| span.operation == "bedrock");
+        // V1 receipts before per-request metrics had only the journal's
+        // ordered settlements and aggregate totals. They remain historical:
+        // never downgrade a mixed, current or cache-priced receipt to v1.
+        let aggregate = rates.schema == "bolt.bedrock-budget/1"
+            && self.checker != contract::checker_id()
+            && self.usage.cached_input_tokens == 0
+            && attempts
+                .clone()
+                .all(|s| s.metrics.effect_id.is_none() && s.metrics.tokens.is_none());
         for line in &self.usage.estimates {
             if !line.validate(rates)
                 || total.is_some_and(|a| a != line.reservation.committed_before_microusd)
@@ -1001,8 +1010,9 @@ impl Receipt {
             }
             if let Some(e) = &line.observed {
                 if !attempts.next().is_some_and(|span| {
-                    span.metrics.effect_id.as_ref() == Some(&line.effect)
-                        && span.metrics.tokens.is_some_and(|t| e.matches(t))
+                    aggregate
+                        || (span.metrics.effect_id.as_ref() == Some(&line.effect)
+                            && span.metrics.tokens.is_some_and(|t| e.matches(t)))
                 }) {
                     return false;
                 }
@@ -1016,6 +1026,9 @@ impl Receipt {
         }
         if self.pending.is_some() {
             return true;
+        }
+        if attempts.next().is_some() {
+            return false;
         }
         observed
             == (
