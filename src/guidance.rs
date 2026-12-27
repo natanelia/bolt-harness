@@ -197,6 +197,7 @@ pub fn valid(r: &Receipt) -> bool {
 enum Shape {
     Read,
     Cite,
+    Chat,
     Edit,
 }
 
@@ -221,7 +222,12 @@ impl Coaching {
     fn valid(self, r: &Receipt) -> bool {
         (1..=r.usage.decisions.saturating_add(1)).contains(&self.decision)
             && (1..=1024).contains(&self.context_bytes)
-            && (self.shape != Shape::Edit || (r.intent == "fix" && r.host_commands.is_none()))
+            && match self.shape {
+                Shape::Read => true,
+                Shape::Cite => matches!(r.intent.as_str(), "ask" | "chat"),
+                Shape::Edit => r.intent == "fix",
+                Shape::Chat => r.intent == "chat" && r.scope.entries.values().any(|e| e.editable()),
+            }
             && adaptive(r)
             && match self.trigger {
                 Trigger::Guided => r.limits.help_level == Level::Guided,
@@ -244,6 +250,7 @@ impl Coaching {
         let shape = match self.shape {
             Shape::Read => "inspect",
             Shape::Cite => "finish",
+            Shape::Chat => "answer or edit",
             Shape::Edit => "change",
         };
         format!(
@@ -313,7 +320,14 @@ pub(crate) fn project(
     };
     let (shape, text) = if let Some((id, editable)) = ws.only_span() {
         match r.intent.as_str() {
-            "ask" => (
+            "chat" if editable => (
+                Shape::Chat,
+                format!(
+                    r#"Choose one action. If the question is settled, answer it using {{"action":{{"op":"finish","answer":"<answer>","refs":["{id}"]}}}}. Only for an explicitly requested edit to this span, use {{"action":{{"op":"change","base":"{}","edits":[{{"span":"{id}","old":"<exact substring>","new":"<replacement>"}}]}}}}."#,
+                    ws.alias()
+                ),
+            ),
+            "ask" | "chat" => (
                 Shape::Cite,
                 format!(
                     r#"When the evidence answers the question, finish now. Match the requested format. A string's value excludes its surrounding code quotes. Cite the span ID, e.g. {{"action":{{"op":"finish","answer":"<answer>","refs":["{id}"]}}}}."#

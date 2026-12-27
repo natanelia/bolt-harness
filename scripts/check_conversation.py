@@ -120,6 +120,18 @@ def fixture(directory):
             if goal == CLEAR:
                 require(not prior, "History survived /forget or a new session")
             recent = ctx["recent"]
+            if goal.startswith("Guide me through @"):
+                require(len(recent) == 1, "The named span needs one fresh opening")
+                item = recent[0]["result"]
+                response = ctx.get("response", "")
+                examples = [peer.strict_object(s)["action"] for s in re.findall(r'({"action":.*?}})(?=\.)', response)]
+                write = ctx["permissions"]["project_edits"]
+                expect = ["finish", "change"] if write else ["finish"]
+                require([e["op"] for e in examples] == expect and examples[0]["refs"] == [item["span"]],
+                        "Example mismatched the current permission or citation")
+                if write:
+                    require(examples[1]["base"] == ctx["base"] and item["editable"] and
+                            examples[1]["edits"][0]["span"] == item["span"], "Stale edit example")
             if goal in ("Read cart.py and find the price.", "Explain @cart.py:1"):
                 require(len(recent) == 1 and recent[0]["op"] == "inspect", "Missing initial file")
                 view = recent[0]["result"]
@@ -440,6 +452,16 @@ def verify(binary, root, env):
         chat.prompt("Guided question", None, ANSWER)
         chat.prompt("/why", None, "Guided help")
         require(len(records(root)) - before == 9, "Intervention added an inference")
+        guided = len(records(root))
+        for opt in "ryr":
+            authorize(chat, opt)
+            chat.prompt("Guide me through @cart.py:1-2", None, ANSWER)
+            shape = "answer or edit" if opt == "y" else "finish"
+            chat.prompt("/why", None, shape + " example for turn 1")
+        recent = records(root)[guided:]
+        require([r["operation"] for r in recent] == ["finish"]*3
+                and len({r["prefix"] for r in recent}) == 1,
+                "Changing access or adding a scoped example cost a turn or reset the prefix")
     with terminal(binary, root, env) as chat:
         authorize(chat, "r")
         chat.prompt("/help-level auto", None)
