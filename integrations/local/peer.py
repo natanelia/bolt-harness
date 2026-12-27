@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A user-started Bolt model peer. Reads one preinstalled GGUF or uses a fixture."""
 import argparse
+from contextlib import nullcontext
 import hashlib
 import hmac
 import json
@@ -12,6 +13,7 @@ import select
 import socket
 import struct
 import sys
+import time
 
 HELLO = b"bolt.local/1 hello\0"
 REQUEST = b"bolt.local/1 request\0"
@@ -19,9 +21,15 @@ RESPONSE = b"bolt.local/1 response\0"
 FIXTURE = hashlib.sha256(b"bolt.local/1 deterministic fixture").hexdigest()
 
 
-def exact(conn, n):
+def exact(conn, n, cache=None):
     chunks = bytearray()
     while len(chunks) < n:
+        if cache is not None and cache.expiry is not None:
+            # Partial frames cannot extend a previous client's retention.
+            remaining = cache.remaining()
+            if remaining is not None and remaining < 5:
+                if not select.select([conn], [], [], remaining)[0]:
+                    cache.clear()
         part = conn.recv(n - len(chunks))
         if not part:
             raise EOFError
@@ -92,18 +100,33 @@ def checked_runtime(runtime):
     # Check the connection at the public evaluation boundary instead.
     class LocalModel(runtime):
         checkpoint = None
+        prefill = None
 
         def eval(self, tokens):
             if self.checkpoint is None:
                 return super().eval(tokens)
+            if self.prefill is not None:
+                self.prefill.before_eval(len(tokens))
             # Preserve the native batch boundaries. These checks work even
             # when the optional in-evaluation CPU callback is unavailable.
             for start in range(0, len(tokens), self.n_batch):
                 self.checkpoint()
                 super().eval(tokens[start:start + self.n_batch])
             self.checkpoint()
+            if self.prefill is not None:
+                self.prefill.after_eval()
+                self.prefill = None
 
     return LocalModel
+
+
+def clear_context(binding, model):
+    binding.llama_synchronize(model.ctx)
+    memory = binding.llama_get_memory(model.ctx)
+    if not memory:
+        raise ValueError
+    binding.llama_memory_clear(memory, True)
+    model.reset()
 
 
 class NativeCancel:
@@ -113,6 +136,7 @@ class NativeCancel:
         self.binding = binding
         self.check = None
         self.cancelled = False
+        self.cache = None
         # llama.cpp borrows this function pointer. Keep its Python owner
         # alive until the model closes, including while no client is active.
         model.bolt_abort_hook = binding.ggml_abort_callback(self.poll)
@@ -135,16 +159,130 @@ class NativeCancel:
             # llama_decode can leave an already processed microbatch in
             # memory. Stop serving if the reset cannot be confirmed.
             try:
-                self.binding.llama_synchronize(model.ctx)
-                memory = self.binding.llama_get_memory(model.ctx)
-                if not memory:
-                    raise ValueError
-                self.binding.llama_memory_clear(memory, True)
-                model.reset()
+                if self.cache is None:
+                    clear_context(self.binding, model)
+                else:
+                    self.cache.clear()
             except Exception:
                 raise SystemExit("Cannot clear the interrupted model context. Restart the peer.") from None
             self.cancelled = False
             raise EOFError from None
+
+
+class PrefixSession:
+    """A single ephemeral KV prefix. Only the authenticated exchange may use it."""
+
+    TTL = 30
+
+    def __init__(self, binding, model, identity, decide):
+        self.binding, self.model, self.identity, self.decide = binding, model, identity, decide
+        self.current = self.expiry = None
+        self.retained = 0
+        try:
+            if (binding.llama_supports_gpu_offload() or binding.llama_model_has_encoder(model.model)
+                    or not binding.llama_model_has_decoder(model.model)
+                    or binding.llama_model_is_recurrent(model.model)
+                    or binding.llama_model_is_hybrid(model.model)
+                    or binding.llama_model_n_swa(model.model) != 0
+                    or model.cache is not None or model.draft_model is not None
+                    or not callable(binding.llama_synchronize)
+                    or not callable(binding.llama_memory_seq_rm)
+                    or not callable(binding.llama_memory_clear)):
+                raise ValueError
+            self.memory = binding.llama_get_memory(model.ctx)
+            if not self.memory:
+                raise ValueError
+            self.check_range(0)
+        except Exception:
+            raise SystemExit("Prefix reuse requires a pinned CPU decoder with full KV history.") from None
+
+    def check_range(self, length):
+        # 0.3.19 guarantees a continuous sequence in [min, max], or -1, -1
+        # for empty memory. Compare the native state with the Python cursor.
+        if (type(length) is not int or type(self.model.n_tokens) is not int
+                or self.model.n_tokens != length
+                or self.binding.llama_memory_seq_pos_min(self.memory, 0) != (0 if length else -1)
+                or self.binding.llama_memory_seq_pos_max(self.memory, 0) != length - 1):
+            raise ValueError
+
+    def clear(self):
+        if self.current is None:
+            return
+        self.current = self.expiry = None
+        self.retained = 0
+        try:
+            clear_context(self.binding, self.model)
+            self.model.input_ids.fill(0)
+            self.check_range(0)
+        except Exception:
+            raise SystemExit("Cannot clear the model prefix. Restart the peer.") from None
+
+    def retain(self):
+        self.expiry = time.clock_gettime(time.CLOCK_BOOTTIME) + self.TTL
+
+    def remaining(self):
+        if self.expiry is not None:
+            remaining = self.expiry - time.clock_gettime(time.CLOCK_BOOTTIME)
+            if remaining > 0:
+                return remaining
+            self.clear()
+        return None
+
+    def before_eval(self, count):
+        # In the pinned decoder the first eval receives the actual prompt
+        # suffix after native prefix removal. At least one token is evaluated.
+        self.reused = self.model.n_tokens
+        self.evaluated = count
+        if not 0 <= self.reused <= self.retained or count < 1:
+            raise ValueError
+        if self.reused:
+            self.check_range(self.reused)
+
+    def after_eval(self):
+        self.observed = self.reused + self.evaluated
+        self.check_range(self.observed)
+
+    def infer(self, request, checkpoint, pid, profile, key):
+        if set(request) != {"model", "response_schema", "max_tokens", "cache_scope", "prompt"}:
+            raise ValueError
+        scope = request["cache_scope"]
+        if (not isinstance(scope, str) or len(scope) != 32 or any(c not in "0123456789abcdef" for c in scope)
+                or request["model"] != self.identity or type(request["max_tokens"]) is not int
+                or not isinstance(request["response_schema"], dict)
+                or not isinstance(request["prompt"], str) or len(request["prompt"].encode()) > 65536):
+            raise ValueError
+        schema = json.dumps(request["response_schema"], separators=(",", ":"), allow_nan=False)
+        # Bind to this local key without retaining the scope or copying the key.
+        owner = hmac.digest(key, b"bolt.local/1 prefix\0" + scope.encode("ascii"), "sha256")
+        current = (os.getpid(), pid, profile["socket"], profile["memory_mib"], self.identity, owner, schema)
+        self.remaining()  # Recheck after the handshake, including elapsed suspend time.
+        if self.current != current:
+            self.clear()
+        self.current = current
+        self.expiry = self.observed = None
+        self.check_range(self.retained)
+        self.model.prefill = self
+        try:
+            decision = self.decide(request, checkpoint)
+        finally:
+            self.model.prefill = None
+        prompt = decision["input_tokens"]
+        output = decision["output_tokens"]
+        if (type(prompt) is not int or not 1 <= prompt <= 16384 or self.observed != prompt
+                or type(output) is not int or not 1 <= output <= request["max_tokens"]
+                or prompt + output > 16384 or self.model.n_tokens < prompt):
+            raise ValueError
+
+        # Keep only the prompt. Generated tokens cannot become a cache hit.
+        self.binding.llama_synchronize(self.model.ctx)
+        if not self.binding.llama_memory_seq_rm(self.memory, 0, prompt, -1):
+            raise ValueError
+        self.model.n_tokens = prompt
+        self.model.input_ids[prompt:].fill(0)
+        self.check_range(prompt)
+        self.retained = prompt
+        decision["cached_input_tokens"] = self.reused
+        return decision
 
 
 def operation_first(schema):
@@ -161,18 +299,36 @@ def operation_first(schema):
     return {**schema, "properties": {**fields, "action": {**action, "anyOf": variants}}}
 
 
-def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_eval=False):
-    import llama_cpp
+def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_eval=False,
+                  reuse_prefix=False):
+    try:
+        import llama_cpp
+    except ImportError:
+        if reuse_prefix:
+            raise SystemExit("Prefix reuse requires a CPU build of llama-cpp-python 0.3.19.") from None
+        raise
 
     if interrupt_eval and getattr(llama_cpp, "__version__", None) != "0.3.19":
         raise SystemExit("Native interruption is tested only with llama-cpp-python 0.3.19.")
 
+    quiet = nullcontext()
+    if reuse_prefix:
+        if (not sys.platform.startswith("linux") or not hasattr(socket, "SO_PEERCRED")
+                or not hasattr(time, "CLOCK_BOOTTIME")):
+            raise SystemExit("Prefix reuse requires Linux peer process credentials.")
+        if getattr(llama_cpp, "__version__", None) != "0.3.19":
+            raise SystemExit("Prefix reuse requires a CPU build of llama-cpp-python 0.3.19.")
+        # The single-request peer may silence both native and Python diagnostics
+        # during model work. Never let a library error disclose a prompt.
+        quiet = llama_cpp._utils.suppress_stdout_stderr(disable=False)
+
     with path.open("rb") as file:
         identity = hashlib.file_digest(file, "sha256").hexdigest()
-    model = checked_runtime(llama_cpp.Llama)(
-        model_path=str(path), n_ctx=16384, n_batch=batch_tokens, n_ubatch=batch_tokens,
-        n_threads=threads, n_threads_batch=threads,
-        n_gpu_layers=0, use_mmap=True, verbose=False)
+    with quiet:
+        model = checked_runtime(llama_cpp.Llama)(
+            model_path=str(path), n_ctx=16384, n_batch=batch_tokens, n_ubatch=batch_tokens,
+            n_threads=threads, n_threads_batch=threads,
+            n_gpu_layers=0, use_mmap=True, verbose=False)
 
     interrupt = NativeCancel(model, llama_cpp) if interrupt_eval else None
 
@@ -180,15 +336,17 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_
         schema = request["response_schema"]
         if op_first:
             schema = operation_first(schema)
-        model.reset()
+        if not reuse_prefix:
+            model.reset()
         model.checkpoint = checkpoint
         if interrupt is not None:
             interrupt.check = checkpoint
         try:
-            answer = model.create_chat_completion(
-                messages=[{"role": "user", "content": request["prompt"]}],
-                response_format={"type": "json_object", "schema": schema},
-                max_tokens=request["max_tokens"], temperature=0)
+            with quiet:
+                answer = model.create_chat_completion(
+                    messages=[{"role": "user", "content": request["prompt"]}],
+                    response_format={"type": "json_object", "schema": schema},
+                    max_tokens=request["max_tokens"], temperature=0)
         finally:
             # Never consult another request's socket on the next inference.
             model.checkpoint = None
@@ -203,28 +361,51 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_
         body = strict_object(text)
         if set(body) != {"action"} or not isinstance(body["action"], dict):
             raise ValueError
-        return {"input_tokens": answer["usage"]["prompt_tokens"],
-                "output_tokens": answer["usage"]["completion_tokens"], "action": body["action"]}
+        usage = answer["usage"]
+        if reuse_prefix and "total_tokens" in usage:
+            if (type(usage["total_tokens"]) is not int
+                    or usage["total_tokens"] != usage["prompt_tokens"] + usage["completion_tokens"]):
+                raise ValueError
+        return {"input_tokens": usage["prompt_tokens"],
+                "output_tokens": usage["completion_tokens"], "action": body["action"]}
 
+    if reuse_prefix:
+        decide = PrefixSession(llama_cpp, model, identity, decide)
+        if interrupt is not None:
+            interrupt.cache = decide
     return identity, decide
 
 
 def handle(conn, profile, key, decide):
+    cache = decide if isinstance(decide, PrefixSession) else None
+    delivered = False
+    try:
+        delivered = exchange(conn, profile, key, decide, cache)
+    finally:
+        if cache is not None:
+            if delivered:
+                cache.retain()
+            else:
+                cache.clear()
+
+
+def exchange(conn, profile, key, decide, cache):
     conn.settimeout(5)
+    pid = None
     if sys.platform.startswith("linux"):
         pid, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
         if pid <= 0 or uid != os.geteuid():
             return
     nonce = secrets.token_bytes(32)
-    pair = exact(conn, 32) + nonce
+    pair = exact(conn, 32, cache) + nonce
     model = profile["model_sha256"]
     binding = model.encode("ascii") + struct.pack(">Q", profile["memory_mib"])
     conn.sendall(nonce + hmac.digest(key, HELLO + pair + binding, "sha256"))
-    n, = struct.unpack(">I", exact(conn, 4))
+    n, = struct.unpack(">I", exact(conn, 4, cache))
     if n < 1 or n > 128 * 1024:
         return
-    tag = exact(conn, 32)
-    frame = exact(conn, n)
+    tag = exact(conn, 32, cache)
+    frame = exact(conn, n, cache)
     if not hmac.compare_digest(hmac.digest(key, REQUEST + pair + frame, "sha256"), tag):
         return
     request = strict_object(frame.decode("utf-8"))
@@ -232,12 +413,20 @@ def handle(conn, profile, key, decide):
         return
     checkpoint = connection_check(conn)
     checkpoint()
-    decision = decide(request, checkpoint)
+    if cache is not None:
+        if profile.get("reuse_prefix") is not True or pid is None:
+            return
+        decision = cache.infer(request, checkpoint, pid, profile, key)
+    else:
+        if profile.get("reuse_prefix") or "cache_scope" in request:
+            return
+        decision = decide(request, checkpoint)
     checkpoint()
     output = json.dumps(decision, separators=(",", ":"), allow_nan=False).encode()
     if not 1 <= len(output) <= 65536:
         return
     conn.sendall(struct.pack(">I", len(output)) + hmac.digest(key, RESPONSE + pair + output, "sha256") + output)
+    return True
 
 
 def serve(directory, memory, model, decide, key):
@@ -246,6 +435,9 @@ def serve(directory, memory, model, decide, key):
     directory = directory.resolve(strict=True)
     path = directory / "peer.sock"
     profile = {"schema": "bolt.local/1", "socket": str(path), "model_sha256": model, "memory_mib": memory}
+    cache = decide if isinstance(decide, PrefixSession) else None
+    if cache is not None:
+        profile["reuse_prefix"] = True
     with socket.socket(socket.AF_UNIX) as listener:
         listener.bind(str(path))
         listener.listen(1)
@@ -254,7 +446,15 @@ def serve(directory, memory, model, decide, key):
             json.dump(profile, output)
         print(profile_path, flush=True)
         while True:
-            conn, _ = listener.accept()
+            if cache is not None:
+                listener.settimeout(cache.remaining())
+            try:
+                conn, _ = listener.accept()
+            except socket.timeout:
+                if cache is None:
+                    raise
+                cache.clear()
+                continue
             with conn:
                 try:
                     handle(conn, profile, key, decide)
@@ -273,12 +473,16 @@ def main():
                              "Smaller batches check cancellation more often.")
     parser.add_argument("--interrupt-eval", action="store_true",
                         help="Experimental CPU abort callback with llama-cpp-python 0.3.19")
+    parser.add_argument("--reuse-prefix", action="store_true",
+                        help="Retain one scoped prompt in native memory (Linux CPU, llama-cpp-python 0.3.19)")
     parser.add_argument("--operation-first", action="store_true",
                         help="Emit the operation name before its arguments in the local grammar.")
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--fixture", action="store_true")
     model.add_argument("--gguf", type=Path)
     args = parser.parse_args()
+    if args.fixture and args.reuse_prefix:
+        parser.error("--reuse-prefix requires --gguf.")
     raw = os.environ.pop("BOLT_LOCAL_SECRET", "")
     if len(raw) != 64 or any(c not in "0123456789abcdef" for c in raw):
         parser.error("Set a private, random BOLT_LOCAL_SECRET for both peers.")
@@ -300,7 +504,7 @@ def main():
         os.environ["OMP_NUM_THREADS"] = str(args.threads)
         identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads,
                                          args.batch_tokens, op_first=args.operation_first,
-                                         interrupt_eval=args.interrupt_eval)
+                                         interrupt_eval=args.interrupt_eval, reuse_prefix=args.reuse_prefix)
     served = bytes.fromhex(raw)
     del raw
     serve(args.directory, args.memory_mib, identity, decide, served)
@@ -311,3 +515,7 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         pass
+    except Exception:
+        if "--reuse-prefix" in sys.argv:
+            raise SystemExit("The private model peer stopped unexpectedly.") from None
+        raise
