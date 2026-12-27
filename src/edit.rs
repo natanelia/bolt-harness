@@ -47,7 +47,7 @@ impl Edit {
 }
 
 /// Inclusive, explicit line bounds for a single member of an inspection.
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct LineRange {
     pub path: String,
@@ -67,7 +67,7 @@ pub(crate) fn line_bounds(selector: &str) -> Option<(usize, usize)> {
     Some((number(a)?, number(b)?))
 }
 
-fn validate_ranges(ranges: &[LineRange]) -> Result<()> {
+pub(crate) fn validate_ranges(ranges: &[LineRange]) -> Result<()> {
     for (i, item) in ranges.iter().enumerate() {
         if item.start == 0
             || item.end == 0

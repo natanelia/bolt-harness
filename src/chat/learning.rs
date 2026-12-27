@@ -1,5 +1,5 @@
 //! One session-local, reversible built-in skill. It can propose exactly one
-//! fresh, bounded inspect. Its hooks cannot add tools, rights, model requests
+//! fresh, bounded inspect (including a small exact range group). Its hooks cannot add tools, rights, model requests
 //! or checks, run a shell, substitute an answer, or publish a result.
 use crate::{
     edit::LineRange,
@@ -10,6 +10,8 @@ use crate::{
 const LIFETIME_MS: u64 = 30 * 60 * 1000;
 const MAX_TURNS: u8 = 12;
 const CHALLENGE: u8 = 3;
+const MAX_RANGES: usize = 3;
+const MAX_EVIDENCE: u64 = 4096;
 
 struct Example {
     // Project, principal, model, policy, schema and permission generation
@@ -19,9 +21,11 @@ struct Example {
     created_ms: u64,
     turns: u8,
     next: u8,
-    target: LineRange,
+    targets: Vec<LineRange>,
+    decisions: u32,
     answer: String,
     token_cost: u64,
+    uncached: u64,
     prompt_bytes: u64,
     retired: bool,
 }
@@ -43,6 +47,7 @@ pub(crate) struct Learner {
     pending: Trial,
     last: Option<&'static str>,
     reductions: u32,
+    token_reduction: u64,
     controls: u32,
 }
 
@@ -52,6 +57,10 @@ fn shape(r: &Receipt) -> String {
 
 fn token_cost(r: &Receipt) -> u64 {
     r.usage.input_tokens.saturating_add(r.usage.output_tokens)
+}
+
+fn uncached(r: &Receipt) -> u64 {
+    token_cost(r).saturating_sub(r.usage.cached_input_tokens)
 }
 
 fn output(r: &Receipt) -> String {
@@ -67,14 +76,14 @@ fn prompt_bytes(r: &Receipt) -> u64 {
         .sum()
 }
 
-fn cited_read(r: &Receipt) -> Option<LineRange> {
-    let [reference] = r.refs.as_slice() else {
-        return None;
-    };
-    let [lookup] = r.lookups.as_slice() else {
-        return None;
-    };
-    if r.status != Status::Answered
+// The only generated operation is a read from the approved revision.
+// Reject searches, overlaps and uncited reads. They may carry unstated
+// dependencies that opening one group's line ranges cannot reproduce.
+fn cited_reads(r: &Receipt) -> Option<Vec<LineRange>> {
+    let n = r.refs.len();
+    if !(1..=MAX_RANGES).contains(&n)
+        || r.lookups.len() != n
+        || r.status != Status::Answered
         || r.answer.is_empty()
         || !r.problems.is_empty()
         || r.outstanding()
@@ -86,18 +95,29 @@ fn cited_read(r: &Receipt) -> Option<LineRange> {
         || r.usage.attempts() != u64::from(r.usage.decisions)
         || r.usage.input_tokens == 0
         || r.usage.output_tokens == 0
-        || reference["to"]
-            .as_u64()?
-            .checked_sub(reference["from"].as_u64()?)?
-            > 4096
+        || r.usage.coaching.is_some()
     {
         return None;
     }
-    let target = lookup.fresh_range(&r.revision)?;
-    if reference["path"] != target.path || reference["line"] != target.start {
-        return None;
+    let mut bytes = 0u64;
+    let mut targets = Vec::with_capacity(n);
+    for lookup in &r.lookups {
+        let target = lookup.fresh_range(&r.revision)?;
+        let reference = r
+            .refs
+            .iter()
+            .find(|item| item["path"] == target.path && item["line"] == target.start)?;
+        let size = reference["to"]
+            .as_u64()?
+            .checked_sub(reference["from"].as_u64()?)?;
+        bytes = bytes.checked_add(size)?;
+        if size == 0 || bytes > MAX_EVIDENCE {
+            return None;
+        }
+        targets.push(target);
     }
-    Some(target)
+    crate::edit::validate_ranges(&targets).ok()?;
+    Some(targets)
 }
 
 impl Learner {
@@ -127,9 +147,10 @@ impl Learner {
             return Ok("Learning off · session routines cleared".into());
         }
         Ok(format!(
-            "Learning auto · this chat only · {} fewer decisions observed · {} controls\n  {}",
+            "Learning auto · this chat only · {} fewer decisions observed · {} controls\n  {} fewer reported tokens on successful repeats · billing unknown\n  {}",
             self.reductions,
             self.controls,
+            self.token_reduction,
             self.last.unwrap_or(
                 "An identical question can start with a fresh read. No background requests."
             )
@@ -165,7 +186,7 @@ impl Learner {
 
     /// Before a task. Hardware, source and grants are rechecked normally.
     /// Even a matching question never bypasses a read or a provider decision.
-    pub(crate) fn prepare(&mut self, r: &Receipt, contextual: bool) -> Option<LineRange> {
+    pub(crate) fn prepare(&mut self, r: &Receipt, contextual: bool) -> Option<Vec<LineRange>> {
         if self.pending == Trial::Read || self.pending == Trial::Control {
             self.retire("Routine retired after an interrupted trial.");
         }
@@ -203,7 +224,12 @@ impl Learner {
             self.pending = Trial::Observe;
             return None;
         };
-        if old.retired || !r.scope.entries.contains_key(&old.target.path) {
+        if old.retired
+            || old
+                .targets
+                .iter()
+                .any(|target| !r.scope.entries.contains_key(&target.path))
+        {
             return None;
         }
         if old.next >= CHALLENGE {
@@ -212,11 +238,7 @@ impl Learner {
             return None;
         }
         self.pending = Trial::Read;
-        Some(LineRange {
-            path: old.target.path.clone(),
-            start: old.target.start,
-            end: old.target.end,
-        })
+        Some(old.targets.clone())
     }
 
     fn retire(&mut self, reason: &'static str) {
@@ -241,10 +263,10 @@ impl Learner {
         if trial == Trial::Skip {
             return;
         }
-        let target = cited_read(r);
+        let targets = cited_reads(r);
         if trial == Trial::Observe {
-            if r.usage.decisions == 2
-                && let Some(target) = target
+            if let Some(targets) = targets
+                && (2..=1 + targets.len() as u32).contains(&r.usage.decisions)
             {
                 self.skill = Some(Box::new(Example {
                     goal: shape(r),
@@ -252,40 +274,58 @@ impl Learner {
                     created_ms: r.started_ms,
                     turns: 0,
                     next: 0,
-                    target,
+                    targets,
+                    decisions: r.usage.decisions,
                     answer: output(r),
                     token_cost: token_cost(r),
+                    uncached: uncached(r),
                     prompt_bytes: prompt_bytes(r),
                     retired: false,
                 }));
-                self.last =
-                    Some("One cited read matched. On a repeat, try reading that range first.");
+                self.last = Some(if r.refs.len() == 1 {
+                    "One cited read matched. On a repeat, try reading that range first."
+                } else {
+                    "Cited ranges matched. On a repeat, try opening them together."
+                });
             }
             return;
         }
         let Some(old) = self.skill.as_mut() else {
             return;
         };
-        if target.is_none() || r.revision != old.revision || output(r) != old.answer {
+        if targets.as_ref() != Some(&old.targets)
+            || r.revision != old.revision
+            || output(r) != old.answer
+        {
             self.retire("Routine retired after a different answer, citation or outcome.");
         } else if trial == Trial::Control {
-            if r.usage.decisions != 2 {
-                self.retire("Routine retired because a control no longer took two decisions.");
+            if !(2..=1 + old.targets.len() as u32).contains(&r.usage.decisions) {
+                self.retire("Routine retired because the control path changed.");
                 return;
             }
+            old.decisions = r.usage.decisions;
             old.token_cost = token_cost(r);
+            old.uncached = uncached(r);
             old.prompt_bytes = prompt_bytes(r);
             old.next = 0;
             self.last = Some("Control completed with the same citation. No shortcut used.");
         } else if r.usage.decisions != 1
             || token_cost(r) >= old.token_cost
+            || uncached(r) > old.uncached
             || prompt_bytes(r) >= old.prompt_bytes
         {
             self.retire("Routine retired because a repeat saved no work.");
         } else {
             old.next += 1;
-            self.reductions = self.reductions.saturating_add(1);
-            self.last = Some("A fresh read saved one decision with the same answer and citation.");
+            self.reductions = self.reductions.saturating_add(old.decisions - 1);
+            self.token_reduction = self
+                .token_reduction
+                .saturating_add(old.token_cost - token_cost(r));
+            self.last = Some(if old.targets.len() == 1 {
+                "A fresh read saved one decision with the same answer and citation."
+            } else {
+                "One fresh range group took fewer decisions with the same answer and citations."
+            });
         }
     }
 }

@@ -67,7 +67,7 @@ struct Agent<'a> {
     reads: crate::host::Reads,
     conversation: Option<Value>,
     catalog: Option<source::Catalog>,
-    learned_read: Option<crate::edit::LineRange>,
+    learned_read: Option<Vec<crate::edit::LineRange>>,
     prior_difficulty: bool,
     finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
@@ -1887,12 +1887,20 @@ impl Agent<'_> {
                 self.deliver(&driver, "inspect", value, true)?;
             }
         }
-        if let Some(range) = self.learned_read.take() {
+        if let Some(ranges) = self.learned_read.take() {
             self.guard()?;
-            let value = self.timed("learned_read", |s, m| {
-                let result = s
-                    .workspace
-                    .inspect(&range.path, range.start, range.end, "")?;
+            let op = if ranges.len() == 1 {
+                "learned_read"
+            } else {
+                "learned_ranges"
+            };
+            let value = self.timed(op, |s, m| {
+                let result = match ranges.as_slice() {
+                    [range] => s
+                        .workspace
+                        .inspect(&range.path, range.start, range.end, "")?,
+                    group => s.workspace.inspect_ranges(group)?,
+                };
                 m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
                 Ok(result)
             })?;

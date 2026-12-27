@@ -139,7 +139,26 @@ def fixture(directory):
                 require("next unsent" not in data, "Draft appeared in a provider request")
             if goal == "Delay this answer":
                 require("next unsent" not in data, "Draft appeared in a provider request")
-            if goal == "Recover from invalid action" and not recent:
+            if goal in ("Cite both lines", "Only cite one", "Two overlapping ranges", "Expensive repeat"):
+                if recent and "ranges" in recent[0]["result"]:
+                    first, second = recent[0]["result"]["ranges"]
+                    require(len(recent)==1 and goal in ("Cite both lines", "Expensive repeat")
+                            and first["path"] == second["path"] == FILE
+                            and (first["start"], first["end"], second["start"], second["end"]) == (1,1,2,2)
+                            and first["span"] != second["span"]
+                            and all(not r["editable"] for r in (first,second)),
+                            "Learned group drift, excess rights or unsafe shortcut")
+                    action = dict(op="finish", answer=ANSWER, refs=[second["span"],first["span"]])
+                elif not recent:
+                    action = dict(op="inspect", path=FILE, start=1,
+                                  end=2 if goal == "Two overlapping ranges" else 1, query="")
+                elif len(recent) == 1:
+                    action = dict(op="inspect", path=FILE, start=2, end=2, query="")
+                else:
+                    refs = [item["result"]["span"] for item in reversed(recent)]
+                    action = dict(op="finish", answer=ANSWER,
+                                  refs=refs[:1] if goal == "Only cite one" else refs)
+            elif goal == "Recover from invalid action" and not recent:
                 require("guidance" not in ctx and "response" not in ctx, "Extra first-turn help")
                 action = dict(op="no-such-action")
             elif goal == "Recover from invalid action" and len(recent) == 1:
@@ -176,6 +195,8 @@ def fixture(directory):
                 # Synthetic test only. The controller must never persist this namespace.
                 print(json.dumps(dict(key=scope, prefix=hashlib.sha256(static.encode()).hexdigest(),
                                       operation=action["op"], cached=cached, pid=pid, prefix_bytes=comparison)), file=stream)
+            if goal == "Expensive repeat" and recent and "ranges" in recent[0]["result"]:
+                return dict(input_tokens=200, cached_input_tokens=0, output_tokens=4, action=action)
             return dict(input_tokens=100, cached_input_tokens=cached, output_tokens=4, action=action)
 
     peer.serve(directory, 128, peer.FIXTURE, Instrumented(), bytes.fromhex(os.environ["BOLT_LOCAL_SECRET"]))
@@ -407,6 +428,29 @@ def verify(binary, root, env):
         chat.prompt("Guided question", None, ANSWER)
         chat.prompt("/why", None, "Guided help")
         require(len(records(root)) - before == 9, "Intervention added an inference")
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "r")
+        chat.prompt("/help-level auto", None)
+        def paired(goal, n):
+            before = len(records(root))
+            chat.prompt(goal, None, ANSWER)
+            seen = [row["operation"] for row in records(root)[before:]]
+            require(seen == ["inspect"]*(n-1)+["finish"], (goal, n, seen))
+
+        for count in (3,1,1,1,3,1):
+            paired("Cite both lines", count)
+        chat.prompt("/learning", None, "8 fewer decisions")
+        chat.prompt("/learning", None, "832 fewer reported tokens")
+        chat.prompt("/why", None, "opened the previously cited ranges together")
+        for case in ("Only cite one", "Two overlapping ranges"):
+            chat.prompt("/forget", None)
+            paired(case,3)
+            paired(case,3)
+        chat.prompt("/forget", None)
+        paired("Expensive repeat",3)
+        paired("Expensive repeat",1)
+        chat.prompt("/learning", None, "Routine retired")
+        paired("Expensive repeat",3)
     drafts(binary, root, env)
     with terminal(binary, root, env) as chat:
         authorize(chat, "r")
