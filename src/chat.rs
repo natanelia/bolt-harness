@@ -5,6 +5,8 @@ mod checks;
 mod confirm;
 mod export;
 mod login;
+mod memory;
+pub(crate) use memory::Memory;
 mod palette;
 mod pick;
 mod proposal;
@@ -83,7 +85,7 @@ const GUIDE: &str =
 
 struct Session {
     permissions: u8,
-    full_token: Option<Vec<u8>>,
+    memory: Memory,
     bar: statusline::Bar,
     setup: Setup,
     state: Option<PathBuf>,
@@ -320,7 +322,7 @@ impl Session {
         }
         if op == "untrust" && arg.is_empty() {
             self.permissions = 0;
-            self.full_token = None;
+            self.memory = Memory::default();
             if crate::store::trust::revoke(self.state.as_deref(), &self.setup.scope.base)? {
                 println!("  Project trust removed.");
             } else {
@@ -808,9 +810,7 @@ impl Session {
         }
         let access =
             crate::store::trust::Access::inspect(&self.setup, self.state.as_deref(), clock)?;
-        if access.permissions != b'f'
-            || !access.trusted()
-            || access.token() != self.full_token.as_deref()
+        if access.permissions != b'f' || !access.trusted() || access.token() != self.memory.grant()
         {
             return Err(Problem::blocked(
                 "Full access has expired. Check /permissions.",
@@ -844,7 +844,7 @@ impl Session {
         self.cursor = None;
         self.last_scan = None;
         self.permissions = 0;
-        self.full_token = None;
+        self.memory = Memory::default();
         self.bar = statusline::Bar::open(
             &self.setup.scope.base,
             self.limits.bare || self.limits.no_history,
@@ -1069,7 +1069,7 @@ pub fn run(
     let mut watcher = None;
     let mut session = Session {
         permissions: 0,
-        full_token: None,
+        memory: Memory::default(),
         bar: statusline::Bar::open(&setup.scope.base, limits.bare || limits.no_history, plain),
         setup,
         state,
@@ -1186,6 +1186,7 @@ pub fn run(
             "forget" if arg.is_empty() => {
                 editor.forget();
                 session.bar.forget();
+                session.memory.forget();
                 session.question = None;
                 session.setup.scope.expect = None;
                 session.last = None;

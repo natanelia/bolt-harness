@@ -52,12 +52,13 @@ impl Session {
         }
         let inspect = || Access::inspect(setup, self.state.as_deref(), clock);
         let mut access = inspect()?;
+        let observed = access.token().map(<[u8]>::to_vec);
         if access.project != project {
             return Err(Problem::stale("The project folder changed."));
         }
         if force
             || !access.trusted()
-            || (access.permissions == b'f' && access.token() != self.full_token.as_deref())
+            || (access.permissions == b'f' && access.token() != self.memory.grant())
         {
             let title = ui.style(
                 if force {
@@ -103,11 +104,7 @@ impl Session {
             )?;
         }
         self.permissions = access.permissions;
-        self.full_token = if access.permissions == b'f' {
-            access.token().map(Vec::from)
-        } else {
-            None
-        };
+        self.memory.observe(observed.as_deref(), access.token());
         Ok(Box::new(access))
     }
 
@@ -183,7 +180,7 @@ impl Session {
                 self.state.as_deref(),
                 &clock,
                 ui,
-                access.map(Preview::Project),
+                access.map(|a| Preview::Project(a, &mut self.memory)),
             );
         }
         let read_only = access.as_ref().is_some_and(|a| a.permissions == b'r');
@@ -305,7 +302,7 @@ impl Session {
                 self.state.as_deref(),
                 &clock,
                 ui,
-                Some(Preview::Project(access)),
+                Some(Preview::Project(access, &mut self.memory)),
             );
         }
         let kind = match intent {
@@ -449,7 +446,7 @@ impl Session {
 
 /// Bind the frozen task to project trust or to an exact, interactive review.
 pub(crate) enum Preview<'a> {
-    Project(Box<Access>),
+    Project(Box<Access>, &'a mut Memory),
     Review {
         lines: String,
         plain: bool,
@@ -457,13 +454,13 @@ pub(crate) enum Preview<'a> {
     },
 }
 
-impl Preview<'_> {
+impl<'a> Preview<'a> {
     pub(crate) fn live(&self) -> bool {
-        matches!(self,Self::Project(a) if a.permissions == b'f')
+        matches!(self,Self::Project(a, _) if a.permissions == b'f')
     }
     pub(crate) fn project_root(&self) -> Option<(&std::path::Path, &str)> {
         match self {
-            Self::Project(access) => Some(access.root()),
+            Self::Project(access, _) => Some(access.root()),
             Self::Review { .. } => None,
         }
     }
@@ -473,13 +470,13 @@ impl Preview<'_> {
         task: &crate::store::Receipt,
         ui: &mut Ui,
         clock: &Clock,
-    ) -> Result<Option<Box<Access>>> {
+    ) -> Result<Option<(Box<Access>, &'a mut Memory)>> {
         clock.guard()?;
         let (mut lines, plain, pending) = match self {
-            Self::Project(access) => {
+            Self::Project(access, memory) => {
                 access.check_task(task, clock)?;
                 ui.previewed(task, true);
-                return Ok(Some(access));
+                return Ok(Some((access, memory)));
             }
             Self::Review {
                 lines,

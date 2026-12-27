@@ -57,6 +57,7 @@ pub(crate) struct Access {
     identity: String,
     location: PathBuf,
     target: Target,
+    local_profile: Option<PathBuf>,
     binding: String,
     saved: Option<Vec<u8>>,
 }
@@ -90,7 +91,7 @@ impl Access {
                     .local_profile
                     .as_deref()
                     .ok_or_else(|| Problem::blocked("Select a local model profile."))?;
-                Target::Local(local::Client::open(profile, &project)?.plan)
+                Target::Local(local::Plan::inspect(profile, &project)?)
             }
             _ => return Err(Problem::blocked("This route needs per-request review.")),
         };
@@ -112,6 +113,7 @@ impl Access {
             identity,
             location,
             target,
+            local_profile: setup.local_profile.clone(),
             binding,
             saved,
         })
@@ -121,6 +123,9 @@ impl Access {
         match &self.target {
             Target::ChatGpt(profile, model, _) => {
                 format!("ChatGPT ({profile}, {model}), using your plan")
+            }
+            Target::Local(plan) if plan.reuse_prefix => {
+                "the selected local model (retains one prompt prefix for reuse)".into()
             }
             Target::Local(plan) if plan.fixture() => "the offline demo model".into(),
             Target::Local(_) => "the selected local model".into(),
@@ -178,19 +183,38 @@ impl Access {
                     && r.registration
                         .as_ref()
                         .is_some_and(|actual| owner.same_owner(actual))
-                    && *owner
-                        == chatgpt::Registration::inspect_for_chat(
-                            Some(profile),
-                            Some(model),
-                            &self.project,
-                            "project-trust",
-                            clock,
-                        )?
             }
         };
         if !same || r.addons.is_some() || r.bedrock.is_some() {
             return Err(Problem::blocked(
                 "The model or tools changed. Review the project again.",
+            ));
+        }
+        self.current(clock)
+    }
+
+    /// The saved grant and the local account record can change independently.
+    /// A pending reply cannot authorize work after either one changes.
+    pub(crate) fn current(&self, clock: &Clock) -> Result<()> {
+        let matches = match &self.target {
+            Target::Local(plan) => match &self.local_profile {
+                Some(path) => *plan == local::Plan::inspect(path, &self.project)?,
+                None => false,
+            },
+            Target::ChatGpt(profile, model, owner) => {
+                *owner
+                    == chatgpt::Registration::inspect_for_chat(
+                        Some(profile),
+                        Some(model),
+                        &self.project,
+                        "project-trust",
+                        clock,
+                    )?
+            }
+        };
+        if !matches {
+            return Err(Problem::blocked(
+                "The model or account changed. Review project access again.",
             ));
         }
         self.guard()
@@ -236,7 +260,7 @@ impl Access {
         }
         let check = || {
             clock.guard()?;
-            self.guard()?;
+            self.current(clock)?;
             clock.limits.permit(
                 Some(&self.project),
                 &[crate::policy::Right::Edit, crate::policy::Right::Publish],

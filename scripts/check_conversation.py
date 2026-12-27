@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Exercise the Rust terminal and authenticated local transport using synthetic counters.
+
+Only a Linux test process can opt in to the retained-prefix socket protocol.
+The peer here is an instrumented double. This suite measures controller behavior,
+never performance or real model reuse.
+"""
+import argparse
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import pty
+import re
+import secrets
+import select
+import subprocess
+import sys
+import tempfile
+import termios
+
+HERE = Path(__file__).resolve()
+sys.path.insert(0, str(HERE.parent))
+from check_chat_export import type_code
+from check_statusline import Chat
+from compare import require
+
+QUESTION = "Where is the price calculated?"
+ANSWER = "The price is in cart.py."
+BODY = b"def price(items, tax):\n    return sum(items) + tax\n"
+FILE = "cart.py"
+
+
+def fixture(directory):
+    sys.path.insert(0, str(HERE.parents[1] / "integrations" / "local"))
+    import peer
+
+    class Instrumented(peer.PrefixSession):
+        def __init__(self):
+            self.key = self.expiry = None
+
+        def clear(self):
+            self.key = None
+
+        def retain(self):
+            pass
+
+        def remaining(self):
+            return None
+
+        def infer(self, request, checkpoint, pid, profile, key):
+            scope = request.pop("cache_scope")
+            require(re.fullmatch("[a-f0-9]{32}", scope) and scope not in str(request),
+                    "Cache namespace entered the prompt")
+            prefix, data = request["prompt"].removesuffix("\n").rsplit("\n", 1)
+            ctx = peer.strict_object(data)
+            cached = 75 if self.key == scope else 0
+            self.key = scope
+            if ctx["goal"] == "Wait for another profile":
+                # Simulate a picker in a second terminal switching to another
+                # approved model after dispatch, before the first proposal.
+                (directory / "profile.json").write_text(json.dumps(dict(profile, model_sha256="b"*64)))
+            if ctx["goal"] == "Report invalid counters":
+                cached = 101
+            recent = ctx["recent"]
+            if not recent:
+                action = dict(op="inspect", path=FILE, start=1, end=2, query="")
+            else:
+                action = dict(op="finish", answer=ANSWER, refs=[recent[-1]["result"]["span"]])
+            static = json.dumps([prefix, request["response_schema"]], ensure_ascii=False)
+            with (directory / "records").open("a") as stream:
+                # Synthetic test only. The controller must never persist this namespace.
+                print(json.dumps(dict(key=scope, prefix=hashlib.sha256(static.encode()).hexdigest(),
+                                      operation=action["op"], cached=cached, pid=pid)), file=stream)
+            return dict(input_tokens=100, cached_input_tokens=cached, output_tokens=4, action=action)
+
+    peer.serve(directory, 128, peer.FIXTURE, Instrumented(), bytes.fromhex(os.environ["BOLT_LOCAL_SECRET"]))
+
+
+@contextmanager
+def terminal(binary, root, env):
+    options = [binary, "chat", "--state", root / "state", "--provider", "local",
+               "--local-profile", root / "model/profile.json", "--help-level", "minimal"]
+    master, slave = pty.openpty()
+    try:
+        termios.tcsetwinsize(slave, (28, 114))
+        attrs = termios.tcgetattr(slave)
+        with subprocess.Popen(options, cwd=root / "project", env=env,
+                              stdin=slave, stdout=slave, stderr=slave) as proc:
+            try:
+                chat = Chat(master, proc, False)
+                chat.prompt(b"", None)
+                chat.prompt("/statusline requests cached cache-share", None)
+                yield chat
+                os.write(master, b"\x15/exit\r")
+                require(proc.wait(timeout=6) == 0 and attrs == termios.tcgetattr(slave),
+                        "Terminal failed to restore")
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def authorize(chat, choice):
+    chat.step(b"\x15/permissions\r", b"then Enter")
+    type_code(chat.child, chat.fd, choice.encode())
+    return chat.prompt(b"", None)[-1]
+
+
+def records(root):
+    path = root / "model/records"
+    return list(map(json.loads, path.read_text().splitlines())) if path.exists() else []
+
+
+def verify(binary, root, env):
+    with terminal(binary, root, env) as chat:
+        for index, opt in enumerate("ryfr"):
+            n = index * 2
+            footer = authorize(chat, opt)
+            require(len(records(root)) == n, "Changing permissions spent a request")
+            if n:
+                require(footer.startswith(f"{n} requests · {75*(n-1)} cached · "),
+                        f"Lost counters on permission switch: {footer}")
+            n += 2
+            chat.prompt(QUESTION, f"{n} requests · {75*(n-1)} cached · {75*(n-1)//n}% cached", ANSWER)
+        rows = records(root)
+        require(len(rows) == 8 and len({r["key"] for r in rows}) == 1
+                and len({r["prefix"] for r in rows}) == 1,
+                "Permissions changed the stable prompt or transport namespace")
+        chat.prompt("/forget", None)
+        chat.prompt(QUESTION, None, ANSWER)
+        new = records(root)
+        require(len(new) == 10 and new[8]["key"] != new[7]["key"] and new[8]["cached"] == 0
+                and new[9]["cached"] == 75, "Forgetting revived a namespace")
+        with terminal(binary, root, env) as other:
+            authorize(other, "r")
+        chat.prompt(QUESTION, None, ANSWER)
+        require(records(root)[-2]["cached"] == 0, "Unobserved regrant reused a namespace")
+    with terminal(binary, root, env) as new_chat:
+        new_chat.prompt(QUESTION, None, ANSWER)
+        require(records(root)[-2]["cached"] == 0, "Session restart reused a namespace")
+    profile = root / "model/profile.json"
+    args = [binary, "--json", "--state", root / "state", "ask", QUESTION, "--read", FILE,
+            "--provider", "local", "--local-profile", profile]
+    for i in range(3):
+        if i == 2:
+            args[5] = "Report invalid counters"
+        reply = subprocess.run(args, cwd=root / "project", capture_output=True, timeout=10, env=env)
+        terminal_event = json.loads(reply.stdout.splitlines()[-1])
+        require(terminal_event["event"] == "terminal", "Incomplete request")
+        receipt = terminal_event["receipt"]
+        usage = receipt["usage"]
+        if i < 2:
+            require(reply.returncode == 0 and records(root)[-2]["cached"] == 0
+                    and usage["cached_input_tokens"] == 75 and usage["cache"]["coverage"] == 1
+                    and usage["cache"]["observed_share"] == .375
+                    and usage["cache"]["observed_hit_rate"] == .5
+                    and usage["cache"]["eligible_hit_rate"] is None, "Incorrect cache arithmetic")
+        else:
+            require(reply.returncode == 4 and receipt["status"] == "provider"
+                    and usage["cached_input_tokens"] is None and usage["local_requests"] == 1,
+                    f"Impossible cache usage admitted, exit {reply.returncode}")
+    original = profile.read_bytes()
+    before = len(records(root))
+    with terminal(binary, root, env) as chat:
+        chat.prompt("Wait for another profile", None, "model or account changed")
+        require(len(records(root)) == before + 1, "Dispatched after profile change")
+    profile.write_bytes(original)
+    bodies = [p.read_bytes() for p in (root / "state").rglob("*") if p.is_file()]
+    for row in records(root):
+        require(all(row["key"].encode() not in b for b in bodies), "Persisted namespace")
+    require((root / "project" / FILE).read_bytes() == BODY, "User work changed")
+    return dict(requests=len(records(root)), cache_reports="synthetic",
+                permissions="stable", invalid_counter="rejected", scope_rotation="passed")
+
+
+def run(binary, root):
+    env = dict(PATH=os.defpath, HOME=str(root), BOLT_LOCAL_SECRET=secrets.token_hex(32),
+               LANG="C.UTF-8", TERM="xterm-256color")
+    (root / "project").mkdir()
+    (root / "project" / FILE).write_bytes(BODY)
+    with subprocess.Popen([sys.executable, "-ISB", HERE, "--fixture", root / "model"],
+                          cwd=root, stdout=subprocess.PIPE, env=env) as proc:
+        try:
+            require(select.select([proc.stdout], [], [], 5)[0] and
+                    proc.stdout.readline().strip() == os.fsencode(root / "model/profile.json"),
+                    "Synthetic model fixture failed")
+            return verify(binary, root, env)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--fixture"]:
+        fixture(Path(sys.argv[2]))
+    else:
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("binary", type=Path)
+        args = parser.parse_args()
+        if not sys.platform.startswith("linux"):
+            parser.error("The prefix cache pilot currently requires Linux.")
+        with tempfile.TemporaryDirectory(prefix="conv-") as tmp:
+            print(json.dumps(run(args.binary.resolve(strict=True), Path(tmp))))

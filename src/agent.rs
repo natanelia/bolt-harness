@@ -429,7 +429,7 @@ pub(crate) fn run_planned(
             ));
         }
     }
-    let local = if let Some(path) = &req.local_profile {
+    let mut local = if let Some(path) = &req.local_profile {
         let client = local::Client::open(path, &scope.root)?;
         client
             .plan
@@ -610,7 +610,12 @@ pub(crate) fn run_planned(
         // No task journal, provider request or guest is open at this point.
         r.authority()?;
         let mark = r.trace.start(clock, "review_request", &r.revision);
-        trust = preview.confirm(&r, ui, clock)?;
+        if let Some((access, memory)) = preview.confirm(&r, ui, clock)? {
+            if let Some(client) = local.as_mut() {
+                client.bind_chat(&mut memory.cache);
+            }
+            trust = Some(access);
+        }
         r.trace.finish(clock, &task, mark, Metrics::default(), None);
         clock.guard()?;
         r.authority()?;
@@ -893,7 +898,7 @@ impl Agent<'_> {
     }
     fn recheck(&self) -> Result<()> {
         if let Some(access) = &self.trust {
-            access.guard()?;
+            access.current(self.clock)?;
         }
         self.r.authority()?;
         self.recheck_addons()?;
@@ -926,7 +931,11 @@ impl Agent<'_> {
                 .and_then(|_| self.r.authority())
                 .and_then(|_| self.recheck_addons())
                 // The project may have been revoked while the journal was syncing.
-                .and_then(|_| self.trust.as_ref().map_or(Ok(()), |access| access.guard()))
+                .and_then(|_| {
+                    self.trust
+                        .as_ref()
+                        .map_or(Ok(()), |access| access.current(self.clock))
+                })
                 .and_then(|_| work(self, &mut metrics))
         } else {
             work(self, &mut metrics)

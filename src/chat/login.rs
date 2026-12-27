@@ -27,6 +27,10 @@ impl Session {
                 "This session uses another provider. Start a ChatGPT session to sign in.",
             ));
         }
+        if matches!(request, Request::Connect) {
+            self.memory = Memory::default();
+            self.permissions = 0;
+        }
         let plain = self.plain;
         let pending = &mut self.unfinished_confirmation;
         chatgpt::chat_login(

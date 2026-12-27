@@ -27,6 +27,8 @@ struct Config {
     socket: PathBuf,
     model_sha256: String,
     memory_mib: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    reuse_prefix: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -35,11 +37,16 @@ pub struct Plan {
     pub model: String,
     pub endpoint: String,
     pub memory_mib: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reuse_prefix: bool,
 }
 
 pub struct Client {
     codec: super::projection::Codec,
     pub plan: Plan,
+    // Authenticated transport metadata. Never include in the prompt,
+    // trust record, journal, receipt or debug output.
+    cache_scope: Option<String>,
     #[cfg(unix)]
     config: Config,
     #[cfg(unix)]
@@ -57,9 +64,31 @@ pub struct Ready {
     request: Vec<u8>,
     #[cfg(unix)]
     channel: unix::Channel,
+    #[cfg(unix)]
+    reuse_prefix: bool,
 }
 
 impl Plan {
+    #[cfg(unix)]
+    fn new(config: &Config, peer: &Peer) -> Self {
+        Self {
+            model: config.model_sha256.clone(),
+            endpoint: peer.identity.clone(),
+            memory_mib: config.memory_mib,
+            reuse_prefix: config.reuse_prefix,
+        }
+    }
+    pub(crate) fn inspect(profile: &Path, project: &Path) -> Result<Self> {
+        let config = load(profile, project)?;
+        #[cfg(unix)]
+        return Ok(Self::new(&config, &Peer::new(&config, project)?));
+        #[cfg(not(unix))]
+        {
+            let _ = config;
+            Err(unsupported())
+        }
+    }
+
     pub fn fixture(&self) -> bool {
         self.model == "a42714034eb51555a43b8e9559414fad18292c02d9d49e5705f6eb417d7b3857"
     }
@@ -111,13 +140,10 @@ impl Client {
         #[cfg(unix)]
         {
             let peer = Peer::new(&config, project)?;
-            let plan = Plan {
-                model: config.model_sha256.clone(),
-                endpoint: peer.identity.clone(),
-                memory_mib: config.memory_mib,
-            };
+            let plan = Plan::new(&config, &peer);
             Ok(Self {
                 codec: Default::default(),
+                cache_scope: config.reuse_prefix.then(crate::store::id).transpose()?,
                 plan,
                 profile: profile.to_owned(),
                 project: project.to_owned(),
@@ -131,6 +157,16 @@ impl Client {
             Err(unsupported())
         }
     }
+    /// Called after approval, before the first request envelope is built.
+    pub(crate) fn bind_chat(&mut self, scope: &mut Option<String>) {
+        if let Some(key) = &mut self.cache_scope {
+            match scope {
+                Some(previous) => key.clone_from(previous),
+                None => *scope = Some(key.clone()),
+            }
+        }
+    }
+
     pub fn guard(&self) -> Result<()> {
         #[cfg(unix)]
         {
@@ -172,8 +208,12 @@ impl Client {
         let request = self
             .codec
             .render(tools, "/prompt", context.as_str(), || {
-                json!({"model":self.plan.model,"prompt":null,
-            "response_schema":super::schema(tools),"max_tokens":4096})
+                let mut wire = json!({"model":self.plan.model,"prompt":null,
+                    "response_schema":super::schema(tools),"max_tokens":4096});
+                if let Some(key) = &self.cache_scope {
+                    wire["cache_scope"] = json!(key);
+                }
+                wire
             })
             .ok_or_else(|| Problem::exhausted("Local request exceeds its byte allowance."))?;
         drop(context);
@@ -192,6 +232,7 @@ impl Client {
                 digest,
                 request,
                 channel,
+                reuse_prefix: self.plan.reuse_prefix,
             })
         }
         #[cfg(not(unix))]
@@ -208,6 +249,7 @@ impl Client {
 struct Output {
     action: Value,
     input_tokens: u32,
+    cached_input_tokens: Option<u32>,
     output_tokens: u32,
 }
 impl Ready {
@@ -220,6 +262,9 @@ impl Ready {
                 .map_err(|_| super::provider_error("Incomplete local decision. No action ran."))?;
             if reply.output_tokens > 4096
                 || reply.input_tokens > 1_048_576
+                || reply
+                    .cached_input_tokens
+                    .is_some_and(|cached| !self.reuse_prefix || cached > reply.input_tokens)
                 || !reply.action.is_object()
             {
                 return Err(super::provider_error("Invalid local usage or proposal."));
@@ -229,7 +274,7 @@ impl Ready {
                 crate::store::Tokens {
                     input: u64::from(reply.input_tokens),
                     output: u64::from(reply.output_tokens),
-                    cached_input: None,
+                    cached_input: reply.cached_input_tokens.map(u64::from),
                     reasoning: None,
                 },
             )?;
