@@ -1,6 +1,6 @@
 # A small model reading and editing one file
 
-On 27 December 2026 the same CPU model answered and cited all four questions and produced all four exact repairs with an experimental action layout. With operation-first grammar alone it missed every question and returned three exact repairs. This was a development check on two tiny synthetic projects. The second project was held out during prompt selection. Both projects are now exposed.
+On 27 December 2026 the same CPU model answered and cited all four questions and produced all four exact repairs with an experimental action layout. With operation-first grammar alone it missed every question and returned three exact repairs. This was a development check on two tiny synthetic projects. The second project was held out during prompt selection. Both projects are now exposed. A subsequent [Python test with the actual flag](#testing-the-peer-flag) returned a current citation but missed the answer. The feature remains opt-in.
 
 ## What changed
 
@@ -37,12 +37,27 @@ The eight control tasks made 18 calls, reported 10,320 input and 974 output toke
 
 The extra Python probe requested the exact source literal, including both single quotes. The layout preserved both delimiters and gave a current citation. The control blocked. Neither the renderer nor the grader strips quotes or whitespace. This single case does not assess escaping, nested quotations, long answers or programming languages in general. It is excluded from the paired totals.
 
+## Testing the peer flag
+
+After porting the renderer to [the local peer](../../../integrations/local/README.md), we used a new Python file with a blank line, two unrelated constants and a different target. The [four direct invocations](port.jsonl) used no wrapper, the same controller and model, fresh projects and the same strict grader. Each arm started its own peer. Launch took 10.268 seconds for operation-first and 12.311 seconds for action layout.
+
+| Flag | Task | Independent result | Seconds | Calls | Input | Output | Reused input |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `--operation-first` | Question | Blocked | 36.267 | 1 | 241 | 144 | 0 |
+| `--operation-first` | Repair | Provider timeout | 150.053 | 1 | Unknown | Unknown | Unknown |
+| `--action-layout` | Question | Cited, answer missed | 16.342 | 2 | 642 | 40 | 222 |
+| `--action-layout` | Repair | Exact | 28.586 | 2 | 1,268 | 62 | 533 |
+
+The control repair returned no first byte by the local exchange’s 150-second deadline. Missing usage prevents a total token comparison. The layout’s question returned `answered`, but the answer digest differed from the unquoted value. A current citation alone cannot establish correctness. All four attempts are excluded from the original paired totals. No retry, prompt change or relaxed grade followed.
+
+The installed grammar compiler reordered two object rules for read-only actions, four for repairs and five for the deletion schema compared with operation-first. Compiling the deletion schema gives no permission to delete files. Actual usage remains restricted to the controller’s allowed operations.
+
 ## Method and limits
 
 - Same [development controller](../adaptive/README.md) as the auto pilot, local model only, Qwen2.5-Coder-1.5B-Instruct Q4_K_M, llama-cpp-python 0.3.19, temperature zero, 512-token batches, scoped prefix reuse and operation-first grammar. Two threads on a shared Intel Xeon Platinum 8573C Linux x86-64 host. Memory allowances were 4,096 MiB for the peer and 5,120 MiB for the task including the peer. The largest observed peer VmHWM was 2,415,792 KiB. It is a process counter, with no claim about total workload memory.
 - Each invocation had a 300-second deadline, four decisions and up to two edits for repairs. The paired launch times in capture order were 8.934, 12.871, 7.487 and 10.623 seconds. The Python probe launches took 9.027 and 9.177 seconds. Other builds shared the machine. These are single observations with no uncertainty estimate or speed claim.
 - The layout was selected on the exposed color exercise. Exploratory runs included repeated inspections and incorrectly quoted answers. Among five wording probes for the focused question, three passed and the shortest passing input was selected. Including the exploratory failures and dry runs, about 20 development tasks preceded the paired capture. Their full costs and raw results were not retained. They are excluded from the table. This prevents an end-to-end efficiency or promotion claim.
-- The model is invoked through an instrumented peer. Its wrapper passes the sampled response back unchanged and retains only the operation class and added byte count. Replaying the archive verifies exact digests, receipts, frozen check inventories, citation coverage, usage and order against the fixture definitions. It cannot prove independent authorship or recover raw model answers. No project code, account or network service ran.
+- The paired experiment and quotation probe use an instrumented peer. Its wrapper passes the sampled response back unchanged and retains only the operation class and added byte count. Replaying the archive checks recorded digests, receipt fields, frozen check inventories, citation coverage, usage and order against the fixture definitions. It cannot prove independent authorship or recover raw model answers. No project code, account or network service ran.
 - More than one file, an ambiguous or stale span, an active controller hint, continued conversations, chat and permission-bearing contexts get no example. No generalization to those contexts, other models or real maintenance tasks is established. The example and property order changed together.
 
 ## Reproduce
@@ -51,14 +66,21 @@ Replay the paired archive and exercise the counterexamples with Python 3.11 or l
 
 ```sh
 python3 -IB scripts/test_local_layout_trial.py --audit evidence/development/local-layout/pair.jsonl
-python3 -EsB -m unittest discover -s scripts -p 'test_local_layout*.py'
+python3 -EsB -m unittest discover -s scripts -p 'test_local*layout*.py'
 ```
 
-A new experimental capture requires the exact pinned controller, local model and Python installation described in the [local setup](../local/README.md). Use the source revision introducing this directory, including the original peer from `7d4326d`. The driver refuses a different peer. Use a trusted, private temporary directory outside the project and new output names.
+A new experimental capture requires the exact pinned controller, local model and Python installation described in the [local setup](../local/README.md). Use source revision `030e1ae`, including the original peer from `7d4326d`. The driver refuses a different peer. Use a trusted, private temporary directory outside the project and new output names.
 
 ```sh
 umask 077
 export TMPDIR="$(mktemp -d)"
 "$PYTHON" -IBu scripts/test_local_layout_trial.py --capture "$TMPDIR/pair.jsonl" --binary "$BH" --gguf "$GGUF"
 "$PYTHON" -IBu scripts/test_local_layout_evidence.py --quote "$BH" "$GGUF" "$TMPDIR/literal.jsonl"
+```
+
+To repeat the direct flag check, use the revision introducing `port.jsonl` with the same pinned inputs and a new private output path. The first command checks the emitted grammars without loading weights. The second performs real CPU inference.
+
+```sh
+"$PYTHON" -IB scripts/test_local_layout_grammar.py --binary "$BH"
+"$PYTHON" -IBu scripts/test_local_peer_layout.py --smoke "$BH" "$GGUF" "$TMPDIR/port.jsonl"
 ```

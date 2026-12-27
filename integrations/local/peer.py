@@ -7,6 +7,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 import resource
 import secrets
 import select
@@ -174,8 +175,9 @@ class PrefixSession:
 
     TTL = 30
 
-    def __init__(self, binding, model, identity, decide):
+    def __init__(self, binding, model, identity, decide, *, op_first=False, action_layout=False):
         self.binding, self.model, self.identity, self.decide = binding, model, identity, decide
+        self.op_first, self.action_layout = op_first, action_layout
         self.current = self.expiry = None
         self.retained = 0
         try:
@@ -254,7 +256,17 @@ class PrefixSession:
         schema = json.dumps(request["response_schema"], separators=(",", ":"), allow_nan=False)
         # Bind to this local key without retaining the scope or copying the key.
         owner = hmac.digest(key, b"bolt.local/1 prefix\0" + scope.encode("ascii"), "sha256")
-        current = (os.getpid(), pid, profile["socket"], profile["memory_mib"], self.identity, owner, schema)
+        # Keep the exact incoming schema as part of the key. The peer's
+        # immutable startup flags and presence of an example also determine
+        # its emitted grammar. A fallback must not share the example slot.
+        example = False
+        if self.action_layout:
+            original = request["prompt"]
+            request = layout_request(request)
+            example = request["prompt"] != original
+        rendering = (self.op_first, self.action_layout, example)
+        current = (os.getpid(), pid, profile["socket"], profile["memory_mib"], self.identity, owner,
+                   rendering, schema)
         self.remaining()  # Recheck after the handshake, including elapsed suspend time.
         if self.current != current:
             self.clear()
@@ -299,15 +311,91 @@ def operation_first(schema):
     return {**schema, "properties": {**fields, "action": {**action, "anyOf": variants}}}
 
 
+def _ordered_fields(value):
+    """Retain every branch, field and constraint. Only property emission order changes."""
+    if isinstance(value, list):
+        return [_ordered_fields(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    out = {k: _ordered_fields(v) for k, v in value.items()}
+    props = out.get("properties")
+    if isinstance(props, dict):
+        first = ("op", "base", "path", "start", "end", "query", "span", "old", "new", "replace", "answer", "refs")
+        out["properties"] = {**{k: props[k] for k in first if k in props}, **props}
+    return out
+
+
+def render_action_layout(prompt, schema):
+    """Append one bounded action example for a simple, isolated control state."""
+    def example(**action):
+        variants = schema["properties"]["action"]["anyOf"]
+        if not any(set(branch["required"]) == set(action) and
+                   branch["properties"]["op"]["enum"] == [action["op"]] for branch in variants):
+            raise ValueError("No matching operation")
+        return json.dumps(dict(action=action), separators=(",", ":"))
+
+    # Never invent a file, select a winner among several handles, override
+    # the controller's guidance or suggest edits during recovery.
+    try:
+        state = strict_object(prompt.removesuffix("\n").rsplit("\n", 1)[-1])
+        if (not isinstance(state.get("recent"), list) or not isinstance(state.get("files"), list)
+                or not isinstance(state.get("goal"), str)
+                or set(state) != {"base", "checks", "continued", "files", "goal", "mode", "omissions",
+                           "recent", "remaining_decisions", "remaining_edits"}
+                or state["mode"] not in ("ask", "fix") or state["continued"] is not False
+                or state["omissions"] != 0 or not re.fullmatch("r[0-9]+", state["base"])):
+            return prompt, schema
+        file, = state["files"]
+        path = file["path"]
+        if file["create"] is not False or not isinstance(path, str) or not path:
+            return prompt, schema
+        if not state["recent"]:
+            form = example(op="inspect", path=path, start=1, end=0, query="")
+            tail = "\nTo read file contents leave query empty, like this: " + form
+        else:
+            observation, = state["recent"]
+            view = observation["result"]
+            span = view["span"]
+            if (observation["op"] != "inspect" or view["path"] != path or view["more"] is not False
+                    or observation["base"] != state["base"] or view["base"] != state["base"]
+                    or not re.fullmatch("s[1-9][0-9]*", span)):
+                return prompt, schema
+            if state["mode"] == "ask":
+                form = example(op="finish", answer="<answer>", refs=[span])
+                tail = "\nUse "+form+" if sufficient. No extra quote characters around a value.\n"+state["goal"]
+            elif (file["editable"] is True and view["editable"] is True and state["remaining_edits"] != 0):
+                form = example(op="change", base=state["base"],
+                               edits=[dict(span=span, old="<exact text>", new="<replacement>")])
+                tail = "\nTask: "+state["goal"]+"\nIf ready, edit the inspected source using "+form
+            else:
+                return prompt, schema
+        size = len(tail.encode())
+        if size <= 1024 and len(prompt.encode()) + size <= 65536:
+            return prompt + tail, _ordered_fields(schema)
+    except (KeyError, TypeError, ValueError, RecursionError, AttributeError):
+        pass
+    return prompt, schema
+
+
+def layout_request(request):
+    prompt, schema = render_action_layout(request["prompt"], operation_first(request["response_schema"]))
+    return dict(request, prompt=prompt, response_schema=schema)
+
+
 def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_eval=False,
-                  reuse_prefix=False):
+                  reuse_prefix=False, action_layout=False):
     try:
         import llama_cpp
     except ImportError:
+        if action_layout:
+            raise SystemExit("Action layout requires a CPU build of llama-cpp-python 0.3.19.") from None
         if reuse_prefix:
             raise SystemExit("Prefix reuse requires a CPU build of llama-cpp-python 0.3.19.") from None
         raise
 
+    if action_layout and (getattr(llama_cpp, "__version__", None) != "0.3.19"
+                          or getattr(llama_cpp, "llama_supports_gpu_offload", lambda: True)()):
+        raise SystemExit("Action layout requires a CPU build of llama-cpp-python 0.3.19.")
     if interrupt_eval and getattr(llama_cpp, "__version__", None) != "0.3.19":
         raise SystemExit("Native interruption is tested only with llama-cpp-python 0.3.19.")
 
@@ -318,6 +406,7 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_
             raise SystemExit("Prefix reuse requires Linux peer process credentials.")
         if getattr(llama_cpp, "__version__", None) != "0.3.19":
             raise SystemExit("Prefix reuse requires a CPU build of llama-cpp-python 0.3.19.")
+    if reuse_prefix or action_layout:
         # The single-request peer may silence both native and Python diagnostics
         # during model work. Never let a library error disclose a prompt.
         quiet = llama_cpp._utils.suppress_stdout_stderr(disable=False)
@@ -333,8 +422,11 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_
     interrupt = NativeCancel(model, llama_cpp) if interrupt_eval else None
 
     def decide(request, checkpoint=None):
+        # PrefixSession renders before matching a scoped cache entry.
+        if action_layout and not reuse_prefix:
+            request = layout_request(request)
         schema = request["response_schema"]
-        if op_first:
+        if op_first and not action_layout:
             schema = operation_first(schema)
         if not reuse_prefix:
             model.reset()
@@ -370,7 +462,8 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_
                 "output_tokens": usage["completion_tokens"], "action": body["action"]}
 
     if reuse_prefix:
-        decide = PrefixSession(llama_cpp, model, identity, decide)
+        decide = PrefixSession(llama_cpp, model, identity, decide,
+                               op_first=op_first, action_layout=action_layout)
         if interrupt is not None:
             interrupt.cache = decide
     return identity, decide
@@ -477,10 +570,15 @@ def main():
                         help="Retain one scoped prompt in native memory (Linux CPU, llama-cpp-python 0.3.19)")
     parser.add_argument("--operation-first", action="store_true",
                         help="Emit the operation name before its arguments in the local grammar.")
+    parser.add_argument("--action-layout", action="store_true",
+                        help="Experimental one-file read, cite and edit examples with operation-first grammar "
+                             "(CPU, llama-cpp-python 0.3.19).")
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--fixture", action="store_true")
     model.add_argument("--gguf", type=Path)
     args = parser.parse_args()
+    if args.fixture and args.action_layout:
+        parser.error("--action-layout requires --gguf.")
     if args.fixture and args.reuse_prefix:
         parser.error("--reuse-prefix requires --gguf.")
     raw = os.environ.pop("BOLT_LOCAL_SECRET", "")
@@ -504,7 +602,8 @@ def main():
         os.environ["OMP_NUM_THREADS"] = str(args.threads)
         identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads,
                                          args.batch_tokens, op_first=args.operation_first,
-                                         interrupt_eval=args.interrupt_eval, reuse_prefix=args.reuse_prefix)
+                                         interrupt_eval=args.interrupt_eval, reuse_prefix=args.reuse_prefix,
+                                         action_layout=args.action_layout)
     served = bytes.fromhex(raw)
     del raw
     serve(args.directory, args.memory_mib, identity, decide, served)
@@ -516,6 +615,6 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         pass
     except Exception:
-        if "--reuse-prefix" in sys.argv:
+        if "--reuse-prefix" in sys.argv or "--action-layout" in sys.argv:
             raise SystemExit("The private model peer stopped unexpectedly.") from None
         raise
