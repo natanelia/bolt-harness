@@ -64,6 +64,7 @@ enum Driver {
     Local(Box<local::Client>),
 }
 struct Agent<'a> {
+    reads: crate::host::Reads,
     finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
     addons: Option<std::sync::Arc<crate::addons::Loaded>>,
@@ -268,7 +269,21 @@ pub(crate) fn run_planned(
     if req.intent == "ask" {
         req.grant.restrict();
     }
-    if req.intent != "ask" && req.grant.readonly() {
+    let live = preview.as_ref().is_some_and(crate::chat::Preview::live);
+    if live {
+        crate::host::allowed(clock)?;
+        if !req.grant.summary().is_empty()
+            || !matches!(req.intent, "chat" | "ask")
+            || req.test.is_some()
+            || req.contract.is_some()
+            || req.addons.summary().is_some()
+        {
+            return Err(Problem::blocked(
+                "Live access cannot be combined with a frozen task.",
+            ));
+        }
+    }
+    if !live && req.intent != "ask" && req.grant.readonly() {
         return Err(Problem::blocked(
             "Select editable code with --file, --scope or --create.",
         ));
@@ -353,7 +368,7 @@ pub(crate) fn run_planned(
             "Every focus path must be exact and already approved.",
         ));
     }
-    if req.intent != "ask" && !scope.entries.values().any(|e| e.writable) {
+    if !live && req.intent != "ask" && !scope.entries.values().any(|e| e.writable) {
         return Err(Problem::blocked(
             "The selection contains no editable paths.",
         ));
@@ -526,6 +541,7 @@ pub(crate) fn run_planned(
         None
     };
     let mut r = Receipt {
+        host_commands: live.then_some(0),
         host: Some(false),
         addons: addons.as_ref().map(|v| Box::new(v.plan.clone())),
         bedrock_pin,
@@ -765,6 +781,7 @@ pub(crate) fn run_planned(
         None
     };
     let mut agent = Agent {
+        reads: Default::default(),
         finished_unchecked: false,
         trust,
         addons,
@@ -893,7 +910,9 @@ impl Agent<'_> {
     ) -> Result<T> {
         let mark = self.r.trace.start(self.clock, name, &self.r.revision);
         let mut metrics = Metrics::default();
-        if matches!(name, "chatgpt" | "codex" | "local" | "bedrock" | "session") {
+        if name == "host" {
+            metrics.effect_id = self.r.pending.clone();
+        } else if matches!(name, "chatgpt" | "codex" | "local" | "bedrock" | "session") {
             metrics.effect_id = self.r.pending.clone();
             metrics.decision = Some(self.r.usage.decisions + u32::from(name == "session"));
         }
@@ -906,6 +925,8 @@ impl Agent<'_> {
                 .guard()
                 .and_then(|_| self.r.authority())
                 .and_then(|_| self.recheck_addons())
+                // The project may have been revoked while the journal was syncing.
+                .and_then(|_| self.trust.as_ref().map_or(Ok(()), |access| access.guard()))
                 .and_then(|_| work(self, &mut metrics))
         } else {
             work(self, &mut metrics)
@@ -1518,6 +1539,7 @@ impl Agent<'_> {
     fn tools(&self) -> provider::ToolSet {
         let mut tools =
             provider::ToolSet::new(self.r.intent == "ask", self.r.scope.allows_deletion());
+        tools.project_chat = self.trust.is_some();
         if let Some(plan) = &self.r.addons {
             plan.enable(&mut tools);
         }
@@ -1828,13 +1850,27 @@ impl Agent<'_> {
         let mut context = json!({
             "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":self.r.scope.current_paths(&self.workspace.files),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
             "remaining_decisions":self.r.limits.max_model_calls.map(|n| n.saturating_sub(self.r.usage.decisions)),
-            "remaining_edits":self.r.limits.max_changes.map(|n| n.saturating_sub(self.r.usage.edits)),
+            "remaining_edits":self.r.limits.max_changes.map(|n| n.saturating_sub(self.r.host_commands.unwrap_or(self.r.usage.edits))),
             "checks":self.describe("checks")?,
         });
         if self.r.intent == "chat" {
             context["instructions"] = json!(
                 "Answer questions by inspecting and finishing with current citations. Only change code when the developer requests a change. Approved checks run automatically before the first change and after edits. A null remaining count means no task cap."
             );
+        }
+        if let Some(access) = &self.trust {
+            let live = access.permissions == b'f';
+            let write = self.r.intent != "ask";
+            context["permissions"] =
+                json!({"live":live,"project_edits":write && !live,"host_commands":write && live});
+            if live {
+                context["project"] = json!(self.r.scope.root);
+                context["instructions"] = json!(if write {
+                    "Full access. Inspect any path. Use run host for commands or direct edits. No frozen files or automatic checks."
+                } else {
+                    "Only inspect live paths and finish. Commands and changes forbidden."
+                });
+            }
         }
         if let Some(addons) = &self.addons {
             addons.project(&mut context);
@@ -1855,9 +1891,11 @@ impl Agent<'_> {
         }
         let prompt = self
             .recent
-            .render(context, provider::POLICY, |view, free| {
-                guidance::attach(&mut self.r, view, free)
-            })
+            .render(
+                context,
+                crate::host::instructions(self.tools()),
+                |view, free| guidance::attach(&mut self.r, view, free),
+            )
             .ok_or_else(|| {
                 Problem::exhausted("The active observation cannot fit the model context.")
             })?;
@@ -2008,6 +2046,12 @@ impl Agent<'_> {
     }
 
     fn note_observation(&mut self, op: &str, payload: &Value) -> bool {
+        if self.r.host_commands.is_some() {
+            return self.results.insert(hash_json(
+                "bolt.live.observation/1",
+                &(op, payload.get("revision").unwrap_or(payload)),
+            ));
+        }
         if op == "inspect"
             && let Some(rows) = payload["ranges"].as_array()
         {
@@ -2334,7 +2378,88 @@ impl Agent<'_> {
         })
     }
 
+    fn live_action(&mut self, action: Action) -> Result<Option<Observation>> {
+        crate::host::allowed(self.clock)?;
+        let access = self
+            .trust
+            .as_ref()
+            .filter(|a| a.permissions == b'f' && a.trusted())
+            .ok_or_else(|| Problem::blocked("Full access is required."))?;
+        access.check_task(&self.r, self.clock)?;
+        match action {
+            Action::Inspect(Inspection::Range {
+                path,
+                start,
+                end,
+                query,
+                ..
+            }) => self.timed("inspect", |s, m| {
+                let view = s
+                    .reads
+                    .inspect(&s.r.scope.root, &path, start, end, &query)?;
+                m.bytes_out = serde_json::to_vec(&view).unwrap().len() as u64;
+                Ok(Some(Observation::Data(view)))
+            }),
+            Action::Run(provider::Invocation::Host { cwd, argv, .. })
+                if self.r.intent == "chat" =>
+            {
+                let count = self.r.host_commands.unwrap();
+                if self.r.limits.max_changes.is_some_and(|n| count >= n) {
+                    return Err(Problem::exhausted(
+                        "Each host command reserves one change. Change limit reached.",
+                    ));
+                }
+                let request = hash_json("bolt.host.argv/1", &(&self.r.scope.root, &cwd, &argv));
+                let command = crate::ui::printable(&argv[0]);
+                self.ui.event(
+                    "host_command",
+                    json!({"request":request}),
+                    &format!(
+                        "  •  Run  {}  ·  {}",
+                        command,
+                        crate::ui::printable(if cwd.is_empty() { "project" } else { &cwd })
+                    ),
+                )?;
+                let effect = self.intent("host", request)?;
+                self.r.host_commands = Some(count + 1);
+                self.reads.invalidate();
+                let result = self.timed("host", |s, m| {
+                    crate::host::run(&s.r.scope.root, &cwd, &argv, s.clock, m, || s.recheck())
+                });
+                self.settle(effect, &result)?;
+                result.map(Observation::Data).map(Some)
+            }
+            Action::Finish { answer, refs } => {
+                if answer.trim().is_empty() {
+                    return Err(Problem::partial("Provide a conclusion."));
+                }
+                let ran = self.r.host_commands != Some(0);
+                if !ran && refs.is_empty() {
+                    return Err(Problem::partial("Cite a live inspected span."));
+                }
+                self.r.refs = self.reads.cite(&refs)?;
+                self.r.answer = answer;
+                if ran {
+                    self.r.issue(Problem::partial("Host commands ran directly. Changes and checks were not independently verified."));
+                } else {
+                    self.r.status = Status::Answered;
+                }
+                Ok(None)
+            }
+            Action::Discover { name } if name == "workspace" => Ok(Some(Observation::Data(
+                json!({"project":self.r.scope.root,"live":true}),
+            ))),
+            _ => Err(Problem::blocked(
+                "This request permits only the listed live operations.",
+            )),
+        }
+    }
+
     fn act(&mut self, action: Action) -> Result<Option<Observation>> {
+        if self.r.host_commands.is_some() {
+            return self.live_action(action);
+        }
+
         let readonly = self.r.intent == "ask";
         let op = action.name();
         match action {
@@ -2425,6 +2550,9 @@ impl Agent<'_> {
             Action::Run(_) | Action::Change { .. } if readonly => Err(Problem::blocked(
                 "A read-only investigation cannot change or execute code.",
             )),
+            Action::Run(provider::Invocation::Host { .. }) => {
+                Err(Problem::blocked("Host commands require Full access."))
+            }
             Action::Run(provider::Invocation::Required { name }) => {
                 if name != REQUIRED {
                     return Err(Problem::blocked(

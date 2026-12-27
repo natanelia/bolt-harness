@@ -57,18 +57,18 @@ impl Session {
         }
         if force
             || !access.trusted()
-            || (access.mode == b'f' && access.token() != self.full_token.as_deref())
+            || (access.permissions == b'f' && access.token() != self.full_token.as_deref())
         {
             let title = ui.style(
                 if force {
-                    "Project permissions"
+                    "Permissions"
                 } else {
                     "Trust this project?"
                 },
                 "1",
             );
             let description = format!(
-                "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Trusted writes changes directly, even without tests.\n  Full access also lets you switch folders this session.",
+                "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Trusted writes project files directly, even without tests.\n  Full access runs unsandboxed commands as you, with network access.\n  It can read, change or delete files anywhere without further approval.",
                 printable(root),
                 printable(&access.label())
             );
@@ -82,7 +82,10 @@ impl Session {
                     "The project or model changed. Please try again.",
                 ));
             }
-            access.mode = choice;
+            if choice == b'f' {
+                crate::host::allowed(clock)?;
+            }
+            access.permissions = choice;
             if matches!(choice, b'y' | b'f') {
                 clock
                     .limits
@@ -93,14 +96,14 @@ impl Session {
                 "trusted",
                 json!({}),
                 match choice {
-                    b'r' => "  Read only. Use /mode to switch.",
-                    b'f' => "  Full access this session. Use /project PATH to switch folders.",
+                    b'r' => "  Read only. Use /permissions to change access.",
+                    b'f' => "  Full access for this chat. Commands run as you in any folder.",
                     _ => "  Trusted. Use /untrust to revoke.",
                 },
             )?;
         }
-        self.access_mode = access.mode;
-        self.full_token = if access.mode == b'f' {
+        self.permissions = access.permissions;
+        self.full_token = if access.permissions == b'f' {
             access.token().map(Vec::from)
         } else {
             None
@@ -165,10 +168,28 @@ impl Session {
             confirm::preview(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
             None
         };
-        let read_only = access.as_ref().is_some_and(|a| a.mode == b'r');
+        if access.as_ref().is_some_and(|a| a.permissions == b'f') {
+            // Full access is live. Pin only the initial folder and account.
+            // Never walk an entire disk or reuse a frozen checkout after a command.
+            crate::host::allowed(&clock)?;
+            let intent = if mode == confirm::Mode::Ask {
+                "ask"
+            } else {
+                "chat"
+            };
+            let request = setup.request(intent, goal);
+            return crate::agent::run_planned(
+                request,
+                self.state.as_deref(),
+                &clock,
+                ui,
+                access.map(Preview::Project),
+            );
+        }
+        let read_only = access.as_ref().is_some_and(|a| a.permissions == b'r');
         if read_only && mode == confirm::Mode::Fix {
             return Err(Problem::blocked(
-                "Read only. Use /mode to change permissions.",
+                "Read only. Use /permissions to change permissions.",
             ));
         }
         let mut edit = !read_only
@@ -437,6 +458,9 @@ pub(crate) enum Preview<'a> {
 }
 
 impl Preview<'_> {
+    pub(crate) fn live(&self) -> bool {
+        matches!(self,Self::Project(a) if a.permissions == b'f')
+    }
     pub(crate) fn project_root(&self) -> Option<(&std::path::Path, &str)> {
         match self {
             Self::Project(access) => Some(access.root()),

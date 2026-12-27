@@ -130,14 +130,14 @@ impl Session {
         let mut row = |name: &str, hint: &str, compact: &str| {
             let _ = writeln!(
                 text,
-                "  {accent}{name:<12}{end}{}",
+                "  {accent}{name:<14}{end}{}",
                 if narrow { compact } else { hint }
             );
         };
         if matches!(self.setup.provider, Route::ChatGpt) {
             row("/login", "Sign in with ChatGPT", "Sign in");
         }
-        row("/mode", "Change project permissions", "Permissions");
+        row("/permissions", "Change access for this chat", "Permissions");
         row("/untrust", "Forget project trust", "Forget trust");
         row(
             "/review",

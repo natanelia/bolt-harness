@@ -52,7 +52,7 @@ enum Target {
 
 #[derive(PartialEq, Eq)]
 pub(crate) struct Access {
-    pub(crate) mode: u8,
+    pub(crate) permissions: u8,
     pub(crate) project: PathBuf,
     identity: String,
     location: PathBuf,
@@ -107,7 +107,7 @@ impl Access {
                 && v[64..96].iter().all(u8::is_ascii_hexdigit)
         });
         Ok(Self {
-            mode: saved.as_ref().map_or(0, |v| v[96]),
+            permissions: saved.as_ref().map_or(0, |v| v[96]),
             project,
             identity,
             location,
@@ -142,7 +142,7 @@ impl Access {
             crate::source::checked_leaf(dir, &key, MAX)?;
         }
         // A revocation followed by a fresh grant cannot revive a pending turn.
-        let data = format!("{}{}{}", self.binding, id()?, self.mode as char).into_bytes();
+        let data = format!("{}{}{}", self.binding, id()?, self.permissions as char).into_bytes();
         let tmp = format!("trust-{}.tmp", id()?);
         put(dir, &tmp, &data)?;
         if let Err(e) = dir.rename(&tmp, dir, &key) {
@@ -222,7 +222,7 @@ impl Access {
             && r.frozen.is_none()
             && finished_unchecked
             && r.problems.len() == 1;
-        if !matches!(self.mode, b'y' | b'f')
+        if self.permissions != b'y'
             || r.patch.is_empty()
             || !(complete || unchecked)
             || r.outstanding()

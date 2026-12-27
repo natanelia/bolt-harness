@@ -242,6 +242,7 @@ impl Write for Length {
 /// The serialized frame is reusable only for the same tool inventory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ToolSet {
+    pub project_chat: bool,
     pub read_only: bool,
     pub deletion: bool,
     pub code: bool,
@@ -253,6 +254,7 @@ impl ToolSet {
     pub fn new(read_only: bool, deletion: bool) -> Self {
         Self {
             read_only,
+            project_chat: false,
             deletion: deletion && !read_only,
             code: false,
             extensions: false,

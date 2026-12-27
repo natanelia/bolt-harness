@@ -48,7 +48,7 @@ fields! {
     Checks "checks" "Checks" "Check count on the last task";
     Provider "provider" "Provider" "Configured model route";
     Profile "profile" "Profile" "Requested ChatGPT account alias";
-    Permission "permissions" "Permissions" "Current file selection";
+    Permission "permissions" "Permissions" "Access to files and commands";
     Directory "directory" "Directory" "Path to the selected project";
     SessionId "session" "Session" "Checkpoint ID, when enabled";
     Task "task" "Task" "Short ID for the latest task";
@@ -214,7 +214,7 @@ impl Session {
                 64,
             ),
             Provider => layer().into(),
-            Project if self.access_mode != 0 && !b.order.contains(&Permission) => {
+            Project if self.permissions != 0 && !b.order.contains(&Permission) => {
                 format!("{} · {}", b.project, self.status_cell(Permission))
             }
             Project => b.project.clone(),
@@ -244,13 +244,7 @@ impl Session {
             Permission => {
                 let grants = setup.scope.grant.summary();
                 if grants.is_empty() {
-                    match self.access_mode {
-                        b'y' => "Trusted",
-                        b'f' => "Full access",
-                        b'r' => "Read only",
-                        _ => "No files selected",
-                    }
-                    .into()
+                    self.permission_label().into()
                 } else if grants
                     .iter()
                     .any(|(mode, _)| matches!(*mode, "edit" | "edit tree" | "create" | "delete"))

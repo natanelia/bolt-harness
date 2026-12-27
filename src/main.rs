@@ -7,6 +7,7 @@ mod contract;
 mod edit;
 mod guest;
 mod guidance;
+mod host;
 mod mcp;
 mod obligation;
 mod policy;
@@ -39,7 +40,7 @@ use ui::Ui;
     name = "bh",
     version,
     about = "Bolt · coding agent with ChatGPT sign-in",
-    long_about = "Sign in with ChatGPT using bh login. Run a coding task with a sealed source selection, bounded actions and a private diff. ChatGPT sign-in and model requests are direct. No API key or Codex CLI required. An existing client can use --provider session. The checkout stays untouched.",
+    long_about = "Open bh in a project and describe a task. Sign in with /login or choose a local model. Use /permissions to select Read only, Trusted or Full access. Trusted can save changes to the project. Full access runs commands directly on your computer. Scripted tasks use explicit file grants and private patches.",
     after_help = "Examples\n  bh chat --context src\n  bh login\n  bh login status\n  bh models\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy\n  bh logout"
 )]
 struct Cli {

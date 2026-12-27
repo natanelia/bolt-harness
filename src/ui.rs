@@ -866,7 +866,10 @@ impl Ui {
         if self.inline() {
             self.summary = Some(Box::new(crate::chat::statusline::Summary::capture(r)));
         }
-        self.patch_shown = self.inline() && !r.patch.is_empty() && r.pending.is_none();
+        self.patch_shown = self.inline()
+            && (!r.patch.is_empty()
+                || (r.host_commands.is_some_and(|n| n > 0) && !r.answer.is_empty()))
+            && r.pending.is_none();
         Ok(())
     }
     pub(crate) fn result_text(&self, r: &Receipt, feedback: Option<&Value>) -> String {
@@ -934,7 +937,21 @@ impl Ui {
                 msg.push_str(&format!("\n\n{}\n", printable(&r.answer)));
             }
         }
+        if !reviewed && let Some(count) = r.host_commands {
+            msg.push_str(&format!(
+                "\n  Full access · {count} host command attempts · observations at task time only"
+            ));
+        }
         for v in &r.refs {
+            if !reviewed && v["live"] == true {
+                msg.push_str(&format!(
+                    "\n  Source    {} · line {} · {}",
+                    printable(v["path"].as_str().unwrap_or("")),
+                    v["line"],
+                    short(v["revision"].as_str().unwrap_or(""))
+                ));
+                continue;
+            }
             if reviewed && v["absent"] != true {
                 let path = printable(v["path"].as_str().unwrap_or(""));
                 msg.push_str("\n     ");

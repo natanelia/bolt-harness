@@ -37,7 +37,13 @@ def decide_fixture(request, _checkpoint=None):
     end = len(prompt) - int(prompt.endswith("\n"))
     start = prompt.rfind("\n", 0, end) + 1
     ctx = strict_object(prompt[start:end])
-    if not ctx["recent"]:
+    if ctx.get("permissions", {}).get("live"):
+        if not ctx["recent"]:
+            action = {"op": "inspect", "path": ".", "start": 1, "end": 10, "query": ""}
+        else:
+            action = {"op": "finish", "refs": [ctx["recent"][-1]["result"]["span"]],
+                      "answer": "The local fixture inspected the project directory."}
+    elif not ctx["recent"]:
         action = {"op": "inspect", "path": ctx["files"][0]["path"], "start": 1, "end": 0, "query": ""}
     else:
         span = ctx["recent"][-1]["result"]["span"]

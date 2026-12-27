@@ -63,7 +63,7 @@ fn failure(code: Option<&str>, status: u16) -> Problem {
 
 fn template(model: &str, tools: crate::provider::ToolSet) -> Value {
     json!({
-        "model":model,"store":false,"stream":true,"instructions":provider::POLICY,
+        "model":model,"store":false,"stream":true,"instructions":crate::host::instructions(tools),
         "input":[{"role":"user","content":null}],
         "text":{"format":{"type":"json_schema","name":"bolt_decision","strict":true,
                          "schema":provider::schema(tools)}}
@@ -566,6 +566,27 @@ pub(super) fn decide(
 #[cfg(test)]
 mod token_tests {
     use super::*;
+
+    #[test]
+    fn project_permissions_keep_the_chatgpt_prefix_and_schema_stable() {
+        let mut tools = provider::ToolSet::new(true, false);
+        let narrow = template("model", tools);
+        tools.project_chat = true;
+        let read_only = template("model", tools);
+        tools.read_only = false;
+        let writable = template("model", tools);
+        assert_eq!(read_only, writable);
+        assert!(
+            writable["text"]["format"]["schema"]
+                .to_string()
+                .contains("\"host\"")
+        );
+        assert!(
+            !narrow["text"]["format"]["schema"]
+                .to_string()
+                .contains("\"host\"")
+        );
+    }
 
     #[test]
     fn optional_token_details_are_nullable_bounded_and_typed() {

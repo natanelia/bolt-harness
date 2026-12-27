@@ -44,25 +44,31 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 ## Project permissions
 
-Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/mode` to change access or `/untrust` to remove the saved decision. The default bottom bar shows the active mode after selection.
+Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/permissions` to change access or `/untrust` to remove the saved decision. The default bottom bar shows your selection. Change permissions between messages to keep the chat, sign-in and usage totals. This sends no model request. Provider cache reuse is never guaranteed.
 
 | Choice | What Bolt can do | Lifetime |
 | --- | --- | --- |
 | **r · Read only** | Inspect supported source and answer questions. No edits or project tests. | Saved for this folder and model |
 | **y · Trusted** | Inspect the project, run supported checks in isolation and save changes to eligible existing source files. | Saved for this folder and model |
-| **f · Full access** | Same direct edits, plus `/project PATH` to switch to another folder you name. Bolt checks access in the new folder before reading its code. | Current terminal only |
+| **f · Full access** | Read live paths and run programs directly as your OS user in any folder, with network access. This includes changing and deleting files. | Current terminal only |
 
-**n** cancels. Every mode can send prompts, supported code including untracked files, and tool results to the selected model. Full access keeps the isolated runner and managed restrictions. It does not give the model an unrestricted host shell. Any old approval for private edits needs a fresh decision.
+**n** cancels. Each choice can share your prompt, permitted source including untracked code and tool results with the selected model. Full access is unavailable under a managed policy. When you change permissions, the new choice applies to subsequent actions. It cannot undo a previous operation or recall data that has already been sent.
 
-### Direct changes
+### Work across folders
 
-Trusted and Full access install finished edits directly, **including unverified changes when no check is selected**. A failing required check blocks installation. Confirm the result with `/review`. An edit to the working tree leaves staging and Git refs alone. Each request reads the current working files. Bolt rechecks the original content, file identity, permissions and destination before replacing a file.
+In Full access, name files in the message. For example, ask “Compare the translations in ~/app/en.json and ~/site/en.json and add the missing entries to the site.” Relative paths still start in your original project. Type `/view /absolute/path` to preview a short text file locally. Use `/project PATH` only to change the starting folder in a chat without a saved checkpoint.
+
+Full access is unsandboxed. There is no second confirmation, automatic backup or guaranteed undo for host commands. Detached processes may outlive the command. Live inspections are bounded, and commands have a two-minute limit. Bolt screens output before sharing it with the model. That screening cannot prevent a program from using its own network access. Bolt records command attempts and reports these results as independently unchecked. `/ask` disables host commands for a single question. Explicit file selections use the narrower, separate review flow.
+
+### Direct changes in Trusted
+
+Trusted can install finished edits directly, **including unverified changes when no check is selected**. A failing required check blocks installation. Confirm the result with `/review`. An edit to the working tree leaves staging and Git refs alone. Each request reads the current working files. Bolt rechecks the original content, file identity, permissions and destination before replacing a file.
 
 Direct installation uses file exchange on Linux and macOS. Only Linux x86-64 has been exercised for this build. Other systems lack the exchange implementation. Multiple files can be installed one at a time. If interrupted, check every changed path before continuing. Original bytes and their ordered paths are kept in the private state folder under `<task>-original/`. Backups require manual recovery and cleanup. Creation, deletion, protected files, private branch work and explicit file selections stay outside automatic installation.
 
 ### Scope and limits
 
-Ordinary ChatGPT and local project chat select supported source across the project. There is no 64-file cutoff for this path. The current implementation captures complete working bytes for comparison and isolated checks. It has a 16 MiB aggregate snapshot budget and a 128 KiB individual file limit. Directory traversal, provider input and journal size have independent limits. Unsupported files, nested repositories, sensitive paths and link aliases remain restricted. A large project can still require a narrower selection.
+With Read only or Trusted, ordinary ChatGPT and local chat select supported source across the project. There is no 64-file cutoff for this path. The current implementation captures complete working bytes for comparison and isolated checks. It has a 16 MiB aggregate snapshot budget and a 128 KiB individual file limit. Directory traversal, provider input and journal size have independent limits. Unsupported files, nested repositories, sensitive paths and link aliases remain restricted. A large project can still require a narrower selection.
 
 The detailed per-request path remains available with `--bare`. No-history mode, metered Bedrock, the external Codex adapter and enabled add-ons also keep the detailed flow. Explicit CLI selections retain the smaller snapshot limits.
 
@@ -70,7 +76,7 @@ The detailed per-request path remains available with `--bare`. No-history mode, 
 
 Bolt should find the calculation in `shop/pricing.py`. After the fix, the customer still owes **$5.50** for shipping. Use `/why` to see whether Bolt ran `tests/test_checkout.py`.
 
-Project tests require the [Linux x86-64 test guest](RUNNER.md#install-the-separate-guest). If a required test can’t run, Bolt stops. An **Unverified patch** is a proposal without a passing check.
+Isolated project tests require the [Linux x86-64 test guest](RUNNER.md#install-the-separate-guest). If a required test can’t run, Bolt stops. An **Unverified patch** is a proposal without a passing check.
 
 In ordinary chat, Bolt waits for a proposed edit before running the baseline check. A question can finish with references without starting the Linux guest. For a repair, the original behavior must match the baseline before the edit can proceed. Bolt checks each candidate against the same expectations.
 

@@ -2,7 +2,7 @@
 
 **An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.10 (development build)
 
-**[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. Choose **Read only**, **Trusted** or **Full access**. Trusted and Full access can save changes directly, including unchecked edits. Use `/mode` to switch. Use `/untrust` to forget the project. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
+**[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. Choose **Read only**, **Trusted** or **Full access**. Use `/permissions` between messages. Trusted can save project changes. Full access can run commands as you in any folder, including commands that use the network or delete files. Use `/untrust` to forget the project. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
 
 Chat starts with **No task limit**. Choose a deadline or decision and edit limits when you need them. Managed restrictions, resource and spending controls still apply. Press **Ctrl+C** to stop.
 
@@ -327,6 +327,6 @@ Use `--timeout`, `--memory-mib`, `--max-decisions` and `--max-edits` to bound a 
 - [Source builds and validation](docs/BUILD.md)
 - [TLA+ models checked with tla-ts and TLC](formal/README.md)
 - [Recorded sessions, release checks and limitations](evidence/README.md)
-- [Bolt 5.0 product requirements, Revision 2](docs/PRD.md)
+- [Bolt 5.0 product requirements, Revision 3](docs/PRD.md)
 
 This is an implementation of the first coding loop and selected safety and recovery features. The PRD also describes future work. Live standalone subscription inference, broad project compatibility, native validation on all platforms and the proposed performance targets have yet to be established.

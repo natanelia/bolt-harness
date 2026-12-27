@@ -20,6 +20,8 @@ from compare import require, sha, terminal as events, tree
 
 PREVIEW = b"Type y and press Enter."
 CHANGE = b"Correct the label spelling from Grey to Gray"
+HOST = b"Copy the note between the other two folders"
+DENY = b"Try starting a program"
 ASK = b"Where is the label defined?"
 LONG = b"Read each numbered constant and cite the last declaration."
 MANY = b"Correct all five numbered Grey labels to Gray"
@@ -37,9 +39,12 @@ def worker(directory, read_count):
     fixture = peer.decide_fixture
     inspected = {True: 0, False: 0}
     edits = 0
+    project_prefix = None
+    original = directory.parent / "other one" / "note.txt"
+    destination = directory.parent / "other two"
 
     def decide(request, checkpoint):
-        nonlocal edits
+        nonlocal edits, project_prefix
         # Any request to the peer is observable even if the fixture rejects it.
         with (directory / "actions").open("a", encoding="ascii") as log:
             log.write("request ")
@@ -56,6 +61,40 @@ def worker(directory, read_count):
             ctx = peer.strict_object(prompt.removesuffix("\n").rsplit("\n", 1)[-1])
             mode = ctx["mode"]
             goal = ctx["goal"].encode()
+            permissions = ctx.get("permissions", {})
+            if permissions:
+                prefix = (prompt.removesuffix("\n").rsplit("\n", 1)[0], request["response_schema"])
+                if project_prefix is None:
+                    project_prefix = prefix
+                require(project_prefix == prefix, "Changing permissions changed the stable prompt or schema")
+            if goal == DENY:
+                require(permissions["host_commands"] is False, "Unexpected host access")
+                return dict(input_tokens=0, output_tokens=0, action=dict(
+                    op="run", name="host", cwd=str(destination), argv=["/bin/cp", str(original), "denied"]))
+            if permissions.get("live"):
+                require(not ctx["files"] and ctx["project"] == str(directory.parent / "project"),
+                        "Full access must keep the project without scanning the whole machine")
+                recent = ctx["recent"]
+                require(goal in (HOST, ASK), "Unexpected live request")
+                if not recent:
+                    action = dict(op="inspect", path=str(original) if goal == HOST else SOURCE,
+                                  start=1, end=1, query="")
+                elif goal == HOST and recent[-1]["op"] == "run":
+                    result = recent[-1]["result"]
+                    require(result["success"] and result["cwd"] == str(destination), "Wrong command result")
+                    action = dict(op="inspect", path=SOURCE, start=1, end=1, query="")
+                elif goal == HOST and recent[-1]["result"]["path"] == str(original):
+                    require(recent[-1]["result"]["text"] == "Note one\n" and permissions["host_commands"],
+                            "Wrong external read")
+                    action = dict(op="run", name="host", cwd=str(destination),
+                                  argv=["/bin/cp", str(original), "result.txt"])
+                else:
+                    require(recent[-1]["result"]["path"] == str(directory.parent / "project" / SOURCE),
+                            "Project-relative paths moved")
+                    action = dict(op="finish", answer="The label is defined in the cited file." if goal == ASK
+                                  else "Copied the note.", refs=[recent[-1]["result"]["span"]])
+                print(mode, action["op"], file=log)
+                return dict(input_tokens=0, output_tokens=0, action=action)
             require(goal in {"ask": (ASK,), "fix": (CHANGE,), "chat": (ASK, CHANGE, LONG, MANY)}[mode],
                     "Unexpected goal or provider mode")
             files = [(f["path"], f["editable"]) for f in ctx["files"]]
@@ -512,7 +551,7 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
                 unchanged()
                 guest_results.append(dict(status=status, runs=runs))
             send(b"/exit\r")
-    # Exercise the three modes through the real terminal.
+    # Exercise the three permission choices through the real terminal.
     suite.unlink(missing_ok=True)
     source.write_bytes(BODY)
     initial = tree(project)
@@ -666,12 +705,69 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
         send(ASK + b"\r")
         answer()
         require(trace()[-1].startswith("request ask"), "Persisted read-only chat allowed writes")
-        send(b"/mode\r")
-        require(b"Full access" in receive(fd,b"then Enter"), "Missing mode selector")
-        type_code(proc,fd,b"f")
-        read()
+        incoming, outgoing = home / "other one", home / "other two"
+        incoming.mkdir()
+        outgoing.mkdir()
+        (incoming / "note.txt").write_text("Note one\n")
+
+        def permissions(key):
+            before = trace(), journals()
+            send(b"/permissions\r")
+            prompt = receive(fd, b"then Enter")
+            require(b"permissions" in prompt.lower() and b"unsandboxed" in prompt
+                    and b"Full access" in prompt, "Missing permission selector or warning")
+            type_code(proc, fd, key)
+            read()
+            require(before == (trace(), journals()), "Permission change sent a request")
+
+        def denied(prefix=b""):
+            send(prefix + DENY + b"\r")
+            reply = read()
+            require(b"Blocked" in reply and (b"Full access" in reply or b"listed live operations" in reply
+                    or b"cannot change or execute code" in reply)
+                    and not (outgoing / "denied").exists(), f"Unprotected host dispatch {reply[-500:]!r}")
+
+        def view_external(allowed):
+            before = trace(), journals()
+            send(b"/view " + os.fsencode(incoming / "note.txt") + b"\r")
+            output = read()
+            require((b"Note one" in output) == allowed and (trace(), journals()) == before,
+                    f"Unexpected external preview {output[-350:]!r}")
+
+        denied()
+        view_external(False)
+        permissions(b"f")
+        view_external(True)
         send(ASK + b"\r")
         answer()
+        denied(b"/ask ")
+        saved = journals()
+        send(HOST + b"\r")
+        result = read()
+        require(b"Copied the note" in result and (outgoing / "result.txt").read_text() == "Note one\n"
+                and tree(project) == changed, f"Cross-folder task failed {result[-650:]!r}")
+        receipt = replay(5, False)["receipt"]
+        require(receipt["host_commands"] == 1 and receipt["host_changes"] is None
+                and receipt["references"][0]["live"] and receipt["status"] == "partial",
+                "Uncertain host changes presented as verified")
+        permissions(b"y")
+        view_external(False)
+        denied()
+        permissions(b"r")
+        denied()
+        send(ASK + b"\r")
+        answer()
+        permissions(b"f")
+        # A cached label must not keep authority after revocation in another terminal.
+        with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (_, other, _):
+            receive(other, PLAIN)
+            os.write(other, b"/untrust\r")
+            require(b"Project trust removed" in receive(other, PLAIN), "Revocation failed")
+            os.write(other, b"/exit\r")
+        view_external(False)
+        send(b"/project " + os.fsencode(home / "replacement") + b"\r")
+        require(b"Full access has expired" in read(), "Expired permission changed roots")
+        permissions(b"f")
         send(b"/project " + os.fsencode(home / "replacement") + b"\r")
         require(b"Folder changed" in read(), "Explicit folder change failed")
         send(b"/exit\r")

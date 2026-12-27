@@ -1,6 +1,6 @@
 # Bolt 5.0 implementation status
 
-26 December 2026 · 5.0.0-alpha.9 · Development preview · [Master PRD, revision 2](PRD.md)
+27 December 2026 · 5.0.0-alpha.10 · Development preview · [Master PRD, revision 3](PRD.md)
 
 [Alpha.9 observations](../evidence/alpha9/RESULTS.md) · [Reliability and recovery](../evidence/alpha9/terminal/README.md)
 

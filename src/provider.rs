@@ -87,8 +87,18 @@ pub enum Inspection {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Invocation {
-    Required { name: String },
-    Selected { name: String, input: String },
+    Host {
+        name: String,
+        cwd: String,
+        argv: Vec<String>,
+    },
+    Required {
+        name: String,
+    },
+    Selected {
+        name: String,
+        input: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -183,6 +193,24 @@ impl Action {
                     }
                 }
             }
+            Self::Run(Invocation::Host { name, cwd, argv }) => {
+                if name != "host" || argv.is_empty() || argv.len() > 256 || argv[0].is_empty() {
+                    return Err(Problem::partial(
+                        "Use run with name host, a working directory and a nonempty argv.",
+                    ));
+                }
+                if cwd.contains(['\r', '\n', '\t']) || argv[0].contains(['\r', '\n', '\t']) {
+                    return Err(Problem::blocked(
+                        "Use an unambiguous directory and program name.",
+                    ));
+                }
+                for part in std::iter::once(cwd).chain(argv.iter()) {
+                    source::safe_text(part)?;
+                    if part.contains('\0') {
+                        return Err(Problem::blocked("Invalid host argument."));
+                    }
+                }
+            }
             Self::Run(Invocation::Selected { name, input }) => {
                 source::safe_text(name)?;
                 source::safe_text(input)?;
@@ -206,7 +234,10 @@ pub fn session_schema(tools: ToolSet) -> Value {
 }
 
 fn action_schema(tools: ToolSet, session: bool) -> Value {
-    let read_only = tools.read_only;
+    // One grammar for project chat keeps the provider prefix stable across
+    // permission changes. The executor independently gates every action.
+    let interactive = tools.project_chat && !session;
+    let read_only = tools.read_only && !interactive;
     let text = json!({"type":"string"});
     let number = json!({"type":"integer"});
     let op = |name: &str| json!({"type":"string","enum":[name]});
@@ -279,6 +310,10 @@ fn action_schema(tools: ToolSet, session: bool) -> Value {
         actions.push(object(json!({"op":op("inspect"),
             "queries":{"type":"array","items":text,"minItems":2,"maxItems":4},
             "include_line":{"type":"boolean"}})));
+    }
+    if interactive {
+        actions.push(object(json!({"op":op("run"),"name":op("host"),"cwd":text,
+            "argv":{"type":"array","items":text,"minItems":1,"maxItems":256}})));
     }
     if tools.optional() {
         let mut names = Vec::new();

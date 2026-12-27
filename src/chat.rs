@@ -39,7 +39,7 @@ use std::{
 
 const GUIDE: &str =
     "  Ask a question or describe a change. You can trust this project once for future chats.
-  /mode         change permissions    /project PATH  switch folder in full access\n  /untrust      forget saved access for this project
+  /permissions  change access    /project PATH  change working folder\n  /untrust      forget saved access for this project
   /statusline   customize the bottom bar        /status  usage and limits
   /login        sign in with ChatGPT            /login status  check locally
   /read PATH    approve one file for reading     /file PATH    allow private editing
@@ -63,7 +63,7 @@ const GUIDE: &str =
   /find-all [\"tax\",\"rate\"]    group up to four independent searches
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
-  /ask GOAL     require read-only access          /fix GOAL     request a private edit
+  /ask GOAL     require read-only access          /fix GOAL     request a change
   /skill PATH   select advisory SKILL.md         /skills clear
   /extension PATH  add a read-only tool pack     /extensions clear
   /code-mode on|off  read-only programs          /addons       show · clear to remove
@@ -82,7 +82,7 @@ const GUIDE: &str =
   /edit         recall previous input            /exit         leave Bolt";
 
 struct Session {
-    access_mode: u8,
+    permissions: u8,
     full_token: Option<Vec<u8>>,
     bar: statusline::Bar,
     setup: Setup,
@@ -99,6 +99,7 @@ struct Session {
 enum Action {
     Done,
     Permissions,
+    Project(PathBuf),
     Start(String, confirm::Mode),
     Goal(Box<crate::agent::Request>),
     Command(Box<Command>),
@@ -160,6 +161,14 @@ impl Session {
         }
     }
 
+    fn permission_label(&self) -> &'static str {
+        match self.permissions {
+            b'y' => "Trusted",
+            b'f' => "Full access",
+            b'r' => "Read only",
+            _ => "No files selected",
+        }
+    }
     fn show(&self) {
         let setup = &self.setup;
         let grants = setup.scope.grant.summary();
@@ -218,7 +227,12 @@ impl Session {
             );
         }
         if grants.is_empty() {
-            if self.offer_preview("") {
+            if self.permissions != 0 && self.offer_preview("") {
+                println!(
+                    "  Permissions  {} · /permissions to change",
+                    self.permission_label()
+                );
+            } else if self.offer_preview("") {
                 println!("  No files selected. Describe a task to use this project.");
             } else {
                 println!("  No files selected. Start with /read PATH or /context DIR.");
@@ -299,31 +313,13 @@ impl Session {
     }
     fn parse(&mut self, op: &str, arg: &str, ordinary: bool) -> Result<Action> {
         if op == "project" && !arg.is_empty() {
-            if self.access_mode != b'f' || !self.offer_preview("") || self.setup.session.is_some() {
-                return Err(Problem::blocked("Use Full access in a fresh chat first."));
-            }
-            let (path, _) = source::root(std::path::Path::new(arg))?;
-            self.limits
-                .permit(Some(&path), &[crate::policy::Right::Read])?;
-            self.setup.scope.base = path;
-            self.last = None;
-            self.cursor = None;
-            self.last_scan = None;
-            self.access_mode = 0;
-            self.full_token = None;
-            self.bar = statusline::Bar::open(
-                &self.setup.scope.base,
-                self.limits.bare || self.limits.no_history,
-                self.plain,
-            );
-            println!("  Folder changed. Check permissions on your next request.");
-            return Ok(Action::Done);
+            return Ok(Action::Project(PathBuf::from(arg)));
         }
-        if op == "mode" && arg.is_empty() {
+        if op == "permissions" && arg.is_empty() {
             return Ok(Action::Permissions);
         }
         if op == "untrust" && arg.is_empty() {
-            self.access_mode = 0;
+            self.permissions = 0;
             self.full_token = None;
             if crate::store::trust::revoke(self.state.as_deref(), &self.setup.scope.base)? {
                 println!("  Project trust removed.");
@@ -755,10 +751,10 @@ impl Session {
                 // submission, even if dispatch fails.
                 self.setup.follow = None;
                 self.setup.focus_queries.clear();
-                if self.access_mode == b'r' {
+                if self.permissions == b'r' {
                     if op == "fix" {
                         return Err(Problem::blocked(
-                            "Read only. Use /mode to change permissions.",
+                            "Read only. Use /permissions to change permissions.",
                         ));
                     }
                     setup.scope.grant.restrict();
@@ -779,7 +775,7 @@ impl Session {
                         setup.request(intent, arg.to_owned()),
                     )));
                 }
-                if op == "ask" || self.access_mode == b'r' {
+                if op == "ask" || self.permissions == b'r' {
                     setup.explain_change = false;
                     setup.scope.clear_checks();
                     setup.scope.from = None;
@@ -804,6 +800,62 @@ impl Session {
         };
         Ok(Action::Command(Box::new(command)))
     }
+    // Never authorize a new root or live read using only the displayed choice.
+    fn full_access(&self, clock: &Clock) -> Result<crate::store::trust::Access> {
+        crate::host::allowed(clock)?;
+        if self.permissions != b'f' || !self.offer_preview("") {
+            return Err(Problem::blocked("Set Full access with /permissions first."));
+        }
+        let access =
+            crate::store::trust::Access::inspect(&self.setup, self.state.as_deref(), clock)?;
+        if access.permissions != b'f'
+            || !access.trusted()
+            || access.token() != self.full_token.as_deref()
+        {
+            return Err(Problem::blocked(
+                "Full access has expired. Check /permissions.",
+            ));
+        }
+        clock.admit_controller(false)?;
+        access.guard()?;
+        Ok(access)
+    }
+
+    fn change_project(
+        &mut self,
+        path: &std::path::Path,
+        clock: &Clock,
+        ui: &mut Ui,
+    ) -> Result<Status> {
+        if self.setup.session.is_some() {
+            return Err(Problem::blocked(
+                "This checkpoint belongs to the current project. Use absolute paths for other folders.",
+            ));
+        }
+        let access = self.full_access(clock)?;
+        clock
+            .limits
+            .permit(Some(path), &[crate::policy::Right::Read])?;
+        let (path, _) = source::root(path)?;
+        access.guard()?;
+        clock.guard()?;
+        self.setup.scope.base = path;
+        self.last = None;
+        self.cursor = None;
+        self.last_scan = None;
+        self.permissions = 0;
+        self.full_token = None;
+        self.bar = statusline::Bar::open(
+            &self.setup.scope.base,
+            self.limits.bare || self.limits.no_history,
+            self.plain,
+        );
+        ui.answer(
+            "Folder changed. Check permissions on your next request.",
+            serde_json::json!({}),
+        )
+    }
+
     fn lookup(
         &self,
         request: Lookup,
@@ -815,6 +867,27 @@ impl Session {
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
         clock.guard()?;
+        if let Lookup::View(name) = &request
+            && self.permissions == b'f'
+            && self.offer_preview("")
+            && (std::path::Path::new(name).is_absolute()
+                || name.starts_with("~/")
+                || name.starts_with("../"))
+        {
+            let access = self.full_access(clock)?;
+            let result = crate::host::Reads::default().inspect(&access.project, name, 1, 0, "")?;
+            access.guard()?;
+            clock.guard()?;
+            let mut text = result["text"].as_str().unwrap_or_default().to_owned();
+            if result["more"] == true {
+                text.push_str("… Preview shortened. Ask for a specific range.");
+            }
+            return Ok(Answer {
+                status: ui.answer(&text, result)?,
+                cursor: None,
+                scan: None,
+            });
+        }
         let mut grant = self.setup.scope.grant.clone();
         let selected = self
             .setup
@@ -925,6 +998,7 @@ impl Session {
         }
         let clock = Clock::new(limits, cancel.clone());
         let result = match action {
+            Action::Project(path) => self.change_project(&path, &clock, ui),
             Action::Permissions => self
                 .project_access(true, &clock, ui)
                 .map(|_| Status::Answered),
@@ -994,7 +1068,7 @@ pub fn run(
     let mut writer = None;
     let mut watcher = None;
     let mut session = Session {
-        access_mode: 0,
+        permissions: 0,
         full_token: None,
         bar: statusline::Bar::open(&setup.scope.base, limits.bare || limits.no_history, plain),
         setup,
@@ -1040,7 +1114,7 @@ pub fn run(
     let color = !plain && std::env::var_os("NO_COLOR").is_none();
     let mut editor = if plain {
         println!(
-            "\n  Bolt   {}   ·   private patches   ·   checkout untouched",
+            "\n  Bolt   {}   ·   /permissions to change access",
             env!("CARGO_PKG_VERSION")
         );
         if let Some(profile) = profile {
@@ -1050,7 +1124,9 @@ pub fn run(
         if matches!(session.setup.provider, Route::ChatGpt) {
             println!("  /login  sign in with ChatGPT    /login status  check this profile");
         }
-        println!("  /help  commands    /find  local search    /fix  private edit    /exit  quit");
+        println!(
+            "  /help  commands    /find  local search    /fix  request a change    /exit  quit"
+        );
         Editor::default()
     } else {
         session.welcome(color, profile.as_deref());

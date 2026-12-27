@@ -628,7 +628,8 @@ impl Approval {
                 ));
             }
         }
-        if paths.is_empty() {
+        // An authenticated live chat seals the root identity only.
+        if paths.is_empty() && !(project && self.summary().is_empty()) {
             return Err(Problem::blocked(
                 if self.readonly() && !self.contexts.is_empty() {
                     "No source files selected. Check --context DIR and its filters or use --read PATH."

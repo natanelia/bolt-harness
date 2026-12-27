@@ -514,6 +514,8 @@ pub struct Receipt {
     #[serde(skip, default = "no_install")]
     pub(crate) host: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) host_commands: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub addons: Option<Box<crate::addons::Plan>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pins: Vec<crate::source::scan::Pin>,
@@ -607,6 +609,11 @@ impl Receipt {
                 self.started_ms,
             ),
         );
+        let base = if self.host_commands.is_some() {
+            hash_json("bolt.host.task/1", &base)
+        } else {
+            base
+        };
         let base = match &self.addons {
             Some(selection) => hash_json("bolt.addons/1", &(&base, selection)),
             None => base,
@@ -826,7 +833,10 @@ impl Receipt {
         if self.status == Status::Answered
             && ((self.intent != "ask" && !self.chat_answer())
                 || self.refs.is_empty()
-                || !edit::valid_refs(&self.scope, &self.refs, &self.revision, base)
+                || !self.valid_host()
+                || self.host_commands.is_some_and(|n| n != 0)
+                || (self.host_commands.is_none()
+                    && !edit::valid_refs(&self.scope, &self.refs, &self.revision, base))
                 || self.answer.is_empty()
                 || !self.patch.is_empty())
         {
@@ -837,6 +847,32 @@ impl Receipt {
             return Err(damaged());
         }
         Ok(candidate)
+    }
+    fn valid_host(&self) -> bool {
+        let Some(count) = self.host_commands else {
+            return true;
+        };
+        matches!(self.provider.as_str(), "local" | "chatgpt")
+            && (self.intent == "chat" || (self.intent == "ask" && count == 0))
+            && self.scope.entries.is_empty()
+            && self.frozen.is_none()
+            && self.addons.is_none()
+            && self.limits.policy_id.is_none()
+            && !self.limits.bare
+            && !self.limits.no_history
+            && self.status != Status::Verified
+            && (count == 0 || self.status != Status::Answered)
+            && self.limits.max_changes.is_none_or(|n| count <= n)
+            && self.patch.is_empty()
+            && self.refs.len() <= 16
+            && self.refs.iter().all(|v| {
+                v["live"] == true
+                    && v["path"]
+                        .as_str()
+                        .is_some_and(|s| Path::new(s).is_absolute())
+                    && v["line"].as_u64().is_some_and(|n| n > 0)
+                    && v["revision"].as_str().is_some_and(|s| valid_hex(s, 64))
+            })
     }
     // Only an optional code or MCP span can hold the single MCP effect.
     // Match the exact reviewed invocation to both its intent and its revision.
@@ -932,6 +968,12 @@ impl Receipt {
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if let Some(n) = self.host_commands {
+            result["host_commands"] = json!(n);
+            if n > 0 {
+                result["host_changes"] = Value::Null;
+            }
+        }
         if !self.first_tests.is_empty() {
             result["first_tests"] = json!(&self.first_tests);
         }
@@ -1284,6 +1326,7 @@ fn validate_frames(
     let mut guest_attempts = std::collections::BTreeMap::<String, Vec<String>>::new();
     let mut model_effects = vec![];
     let mut mcp_intent = None;
+    let mut host_effects = Vec::new();
     let mut codex_attempts = 0usize;
     let mut bedrock_attempts = 0usize;
     let mut lines = vec![];
@@ -1360,7 +1403,14 @@ fn validate_frames(
                 && valid_hex(&effect, 32)
                 && matches!(
                     operation.as_str(),
-                    "codex" | "chatgpt" | "bedrock" | "local" | "guest" | "guest_group" | "mcp"
+                    "codex"
+                        | "chatgpt"
+                        | "bedrock"
+                        | "local"
+                        | "guest"
+                        | "guest_group"
+                        | "mcp"
+                        | "host"
                 )
                 && effects.insert(effect.clone()) =>
             {
@@ -1390,6 +1440,8 @@ fn validate_frames(
                         return Err(damaged());
                     }
                     attempts.push(request.clone());
+                } else if operation == "host" {
+                    host_effects.push(effect.clone());
                 } else if operation == "mcp" {
                     if mcp_intent
                         .replace((effect.clone(), revision, request.clone()))
@@ -1555,6 +1607,14 @@ fn validate_frames(
                         || r.usage
                             .reconciled(&r.trace, &r.provider, Some(&model_effects)))
                     && r.valid_mcp(mcp_intent.as_ref())
+                    && r.host_commands.unwrap_or(0) as usize == host_effects.len()
+                    && r.trace
+                        .spans
+                        .iter()
+                        .filter(|s| s.operation == "host")
+                        .map(|s| s.metrics.effect_id.as_ref())
+                        .eq(host_effects.iter().map(Some))
+                    && r.valid_host()
                     && codex_attempts == r.usage.codex_invocations as usize
                     && chatgpt_attempts == r.usage.chatgpt_requests as usize
                     && (r.provider == "chatgpt" || chatgpt_attempts == 0)
