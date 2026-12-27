@@ -66,6 +66,7 @@ const INPUTS: &[&str] = &[
     "src/guest/info.rs",
     "src/guest/launcher.rs",
     "src/guidance.rs",
+    "src/guidance/mention.rs",
     "src/host.rs",
     "src/main.rs",
     "src/mcp.rs",
