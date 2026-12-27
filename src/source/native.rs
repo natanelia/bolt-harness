@@ -1,5 +1,5 @@
-//! A single validated Linux leaf for both parallel search and comparison
-//! against an already disclosed snapshot. Names cannot contain separators.
+//! A single validated Linux leaf for capture, parallel search and comparison
+//! against an approved snapshot. Names cannot contain separators.
 //! A descriptor is never a substitute for rechecking its directory entry.
 use super::*;
 use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, Stat, fstat, openat2, statat};
@@ -21,20 +21,52 @@ fn same(a: &Stat, b: &Stat) -> bool {
         && a.st_ctime_nsec == b.st_ctime_nsec
 }
 
-fn ordinary(m: &Stat, limit: usize) -> bool {
-    FileType::from_raw_mode(m.st_mode) == FileType::RegularFile
-        && m.st_nlink == 1
-        && m.st_mode & 0o7000 == 0
-        && m.st_size as u64 <= limit as u64
+// Only source capture uses this path. Controller state, operator inputs
+// and untrusted journals retain their existing portable readers.
+pub(super) fn selected_text(
+    dir: &Dir,
+    name: &str,
+    limit: usize,
+) -> Result<(String, FileHash, u32)> {
+    let leaf = Leaf::checked(dir, name, limit)?;
+    let body = leaf.consume(dir, |f| {
+        read_bytes(f, leaf.len()).map_err(|e| Problem::io("File read failed", e))
+    })?;
+    let m = &leaf.observed;
+    Ok((
+        disclose_text(body)?,
+        file_identity(m.st_dev, m.st_ino),
+        m.st_mode & 0o7777,
+    ))
 }
 
 impl<'a> Leaf<'a> {
     pub(super) fn inspect(dir: &Dir, name: &'a str, limit: usize) -> Option<Self> {
+        Self::checked(dir, name, limit).ok()
+    }
+
+    fn checked(dir: &Dir, name: &'a str, limit: usize) -> Result<Self> {
         if !component_ok(name) {
-            return None;
+            return Err(Problem::blocked("Unsupported file name or path alias."));
         }
-        let observed = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
-        ordinary(&observed, limit).then_some(Self { name, observed })
+        let observed = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)
+            .map_err(|e| Problem::io("Cannot inspect the selected file", e.into()))?;
+        if FileType::from_raw_mode(observed.st_mode) != FileType::RegularFile {
+            return Err(Problem::blocked(
+                "Only regular, non-link files can be read.",
+            ));
+        }
+        if observed.st_size as u64 > limit as u64 {
+            return Err(Problem::exhausted(
+                "The selected file exceeds its byte limit.",
+            ));
+        }
+        if observed.st_nlink != 1 || observed.st_mode & 0o7000 != 0 {
+            return Err(Problem::blocked(
+                "Special modes, hard links, oversized files and non-regular files are excluded.",
+            ));
+        }
+        Ok(Self { name, observed })
     }
 
     pub(super) fn len(&self) -> usize {
@@ -95,6 +127,37 @@ impl<'a> Leaf<'a> {
 mod tests {
     use super::*;
     use std::os::unix::fs::{PermissionsExt, symlink};
+
+    #[test]
+    fn capture_and_portable_reader_agree_on_bytes_identity_and_denials() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (_, dir) = root(tmp.path()).unwrap();
+        let path = tmp.path().join("probe.ts");
+        let agree = |limit, allowed| {
+            let expected = read_text(&dir, "probe.ts", limit);
+            assert_eq!(expected.is_ok(), allowed);
+            assert_eq!(selected_text(&dir, "probe.ts", limit), expected);
+        };
+        for content in ["", "let π = 3.14;\r\n", &"x".repeat(FILE_CAP)] {
+            fs::write(&path, content).unwrap();
+            agree(content.len(), true);
+        }
+        agree(FILE_CAP - 1, false);
+        for bytes in [&b"\xff"[..], b"line\x1b[0m"] {
+            fs::write(&path, bytes).unwrap();
+            agree(128, false);
+        }
+        fs::write(&path, "ok").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o4644)).unwrap();
+        agree(128, false);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+        let link = tmp.path().join("other.ts");
+        fs::hard_link(&path, &link).unwrap();
+        agree(128, false);
+        fs::remove_file(&path).unwrap();
+        symlink(&link, &path).unwrap();
+        agree(128, false);
+    }
 
     #[test]
     fn native_and_portable_guards_agree_on_identity_and_content_boundaries() {

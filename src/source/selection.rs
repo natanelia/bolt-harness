@@ -444,9 +444,9 @@ impl<'a> Walk<'a> {
                 return Ok(());
             }
             let path = if prefix == "." {
-                name.to_owned()
+                std::borrow::Cow::Borrowed(name)
             } else {
-                format!("{prefix}/{name}")
+                std::borrow::Cow::Owned(format!("{prefix}/{name}"))
             };
             if kind == Kind::Directory {
                 valid_path(&format!("{path}/file.py"))?;
@@ -456,13 +456,13 @@ impl<'a> Walk<'a> {
                 // path and disclosure checks. Still enumerate the whole tree,
                 // check entry types, and reconstruct the membership digest.
                 let duplicate = if let Some(original) = approved {
-                    let (name, _) = original.get_key_value(&path).ok_or_else(stale_source)?;
+                    let (name, _) = original.get_key_value(path.as_ref()).ok_or_else(stale_source)?;
                     self.observed.insert(name.as_str(), allow && !protected(name))
                 } else {
                     valid_path(&path)?;
                     safe_text(&path)?;
                     let writable = allow && !protected(&path);
-                    self.paths.insert(path, writable)
+                    self.paths.insert(path.into_owned(), writable)
                 };
                 if duplicate.is_some() {
                     return Err(Problem::blocked("Duplicate directory entry."));

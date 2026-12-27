@@ -346,7 +346,7 @@ pub fn with_written<T>(
     checked_read(dir, name, written, file, &meta, consume)
 }
 
-fn read_bytes(file: &mut cap_std::fs::File, length: usize) -> std::io::Result<Vec<u8>> {
+fn read_bytes(file: &mut impl Read, length: usize) -> std::io::Result<Vec<u8>> {
     let mut bytes = vec![0; length];
     file.read_exact(&mut bytes)?;
     Ok(bytes)
@@ -434,10 +434,14 @@ fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, FileHash, 
 
 fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, FileHash, u32)> {
     let (buf, id, mode) = read_leaf(dir, name, limit)?;
+    Ok((disclose_text(buf)?, id, mode))
+}
+
+fn disclose_text(buf: Vec<u8>) -> Result<String> {
     let source =
         String::from_utf8(buf).map_err(|_| Problem::blocked("This path requires UTF-8 text."))?;
     safe_text(&source)?;
-    Ok((source, id, mode))
+    Ok(source)
 }
 
 pub fn excludes(base: Option<&Path>, ancestor: &Path, handle: &Dir) -> Result<()> {
@@ -689,8 +693,21 @@ fn portable_guard(
 }
 
 fn read_selected(dir: &Dir, path: &str) -> Result<FileView> {
-    let (source, id, mode) =
-        with_selected(dir, path, |parent, name| read_text(parent, name, FILE_CAP))?;
+    #[cfg(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_pointer_width = "64"
+    ))]
+    use native::selected_text;
+    #[cfg(not(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_pointer_width = "64"
+    )))]
+    use read_text as selected_text;
+    let (source, id, mode) = with_selected(dir, path, |parent, name| {
+        selected_text(parent, name, FILE_CAP)
+    })?;
     Ok(FileView {
         manifest: Manifest::new(path, mode, &source),
         source,
@@ -1034,6 +1051,10 @@ impl Scope {
         }
         let dir = self.current_root(Some(original))?;
         let mut buf = [0u8; 16 * 1024];
+        // Both maps are ordered and have the same length. Compare
+        // the keys too. Substitution can never pair a key with a different
+        // body, and the common path does not need a tree lookup per file.
+        let mut bodies = original.iter();
         let mut entries = self
             .entries
             .iter()
@@ -1047,7 +1068,10 @@ impl Scope {
             valid_path(path).map_err(|_| stale_source())?;
             guard_siblings(&dir, parent, |folder| {
                 while let Some((_, leaf, path, entry)) = entries.next_if(|e| e.0 == parent) {
-                    let expected = original.get(path).ok_or_else(stale_source)?;
+                    let (approved_path, expected) = bodies.next().ok_or_else(stale_source)?;
+                    if approved_path != path {
+                        return Err(stale_source());
+                    }
                     if let Some(slot) = &entry.deletion_slot {
                         let view = selection::observe_slot(&dir, path, slot)?;
                         if view.id != entry.id
