@@ -102,6 +102,40 @@ python3 -ISB formal/check_trusted_save.py --audit /tmp/new-trusted-save.json
 
 The separate [Linux terminal fixture](../scripts/check_saved.py) exercises actual saves, stale review, changed identities, marker damage, recovery holds and package comparisons with a local scripted provider. Its coverage is independent of the state counts above.
 
+## Bedrock reservations and cache reporting
+
+[BedrockBudget](BedrockBudget.tla) checks one request against an [operator-supplied planning budget](../docs/BEDROCK_BUDGET.md). It covers the accounting change in `58f57e2` and the historical receipt path in `1a193f3`. The request can use implicit caching even when the developer has not asked Bolt to place a checkpoint.
+
+| Boundary | Checked rules | Runtime counterparts |
+| --- | --- | --- |
+| Prices | `ExactPeak`, `Ceiling`, `RoundOnce`, `Boundary` | [Rates::ceiling, price and fits](../src/store/meter.rs) reserve all allowed input at the highest applicable input price, then add output and a fixed allowance. The settlement rounds up once for the request. |
+| Operator choice | `Admitted`, `Checkpoint` | [The agent](../src/agent.rs) requires metered consent and checks the sheet. [Plan::validate and template](../src/provider/bedrock.rs) permit a checkpoint only on explicit request with version 2 prices. |
+| Dispatch | `Reserved`, `IntentFirst`, `Authorized` | [Meter::reserve and guard](../src/store/meter.rs) and [Agent::intent](../src/agent.rs) put the reservation before the task intent. A late denial can leave an attempt with no transmission. |
+| Native usage | `Report`, `Normalized`, `Terms`, `ThisRequest` | [Converse decoding](../src/provider/bedrock.rs) sums ordinary input, reads and writes. Output plus inclusive input must equal the provider total. [Agent::settle](../src/agent.rs) prices this effect's report. A malformed tool can still carry chargeable usage. |
+| Interruption | `Held`, `SettledOnce`, `Within`, `Pending`, `Release`, `NoRetry`, `NoReuse` | [Meter::settle and Balance::restore](../src/store/meter.rs) and [the task journal](../src/store.rs) have separate acknowledgements. A lost reply keeps the reservation open. A completed settlement can coexist with a pending task. A separate future authorization cannot replay the original effect. |
+| Historical and current evidence | `Compatible`, `Historical` | [Receipt::valid_estimates](../src/store.rs) checks the ordered lines. Only an earlier version 1 receipt with no per-attempt details and no claimed cache reuse can take the aggregate-only branch. It remains historical. |
+| Reported details | `Coverage`, `ReadDetail`, `WriteDetail`, `Ordinary` | [Usage::project_tokens](../src/store/tokens.rs) qualifies each breakdown independently across reported turns. Writes count toward new input. A missing count differs from a measured zero. |
+| Ratios and uncertainty | `Incidence`, `Share`, `Effective`, `Unknowns` | [Token coverage](../docs/CONTRACTS.md#read-the-token-ledger) separates observed hit rate, token-weighted reuse on covered turns and effective share across all attempts. Eligibility and the actual invoice stay unknown. |
+
+The arithmetic cut enumerates 192 legal splits across four synthetic sheets. It uses a three-token input limit, two-token output limit, one unit of fixed allowance and prices in quarter-units. Ordinary input costs four quarters and output costs three. The three version 2 sheets make ordinary input, cache reads or cache writes the most expensive input class in turn. The independent bound checks both exact fit and one unit short. Production uses the configured input maximum, 4,096 output tokens and prices per million.
+
+The live cut distinguishes absent, zero, positive and malformed counters. Version 1 accepts absent or zero cache counts. Version 2 requires both counts, even when zero. Unknown fields in budget records are rejected. Extra provider metadata cannot supply missing known counters. An unpriceable report cannot release a proposal. A fresh inquiry can only test eligibility for another request. It performs no dispatch.
+
+The replay cut includes two requests with equal inclusive input and rounded charge. Swapping their read and write counters preserves the totals. The per-effect check rejects the swap. The display cut compares 81 pairs of attempt shapes. Ratios use exact numerator and denominator pairs. A zero denominator denotes an unknown ratio.
+
+These checks assume correct identity comparisons, bounded integer decoding, exclusive ledger ownership, stable storage and accurate observations at each durability boundary. [Quota](Quota.tla) covers two holders. The finite model does not establish Rust equivalence, filesystem crash semantics, endpoint eligibility, cache hits, provider prices or invoices. No AWS credentials or service calls are used.
+
+The [paired report](BedrockBudget.report.json) records 1,829 generated states, 987 distinct states and maximum depth 8 per engine. TLC and tla-ts check 30 invariants and termination under weak fairness. The [driver](check_bedrock_budget.py) requires 80 mutations to fail on the designated rule and 39 reachable examples to match their shortest trace lengths, counting the initial state. These results are separate from the historical release totals.
+
+Audit the saved reports from the repository root. For a new run use the [locked engines](#run-locally) and set `TLC` to the pinned JAR.
+
+```sh
+python3 -ISB formal/check_bedrock_budget.py --audit
+python3 -ISB formal/test_bedrock_budget.py
+python3 -ISB formal/check_bedrock_budget.py --tlc-jar "$TLC" --jobs 2 --out /tmp/new-bedrock-budget.json
+python3 -ISB formal/check_bedrock_budget.py --audit /tmp/new-bedrock-budget.json
+```
+
 ## Earlier terminal task preview
 
 The [interactive task model](../experiments/terminal/goal/model/README.md) covers the earlier two-approval workflow for local file selection, automatic work and human review. Its driver shares both pinned checkers with the release suites. The development checks run separately from the historical reports.
