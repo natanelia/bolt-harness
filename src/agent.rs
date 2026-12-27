@@ -2354,7 +2354,11 @@ impl Agent<'_> {
         } else {
             let bytes = self
                 .recent
-                .push(std::mem::take(&mut self.last_lookup), &observation)
+                .push_result(
+                    std::mem::take(&mut self.last_lookup),
+                    &observation,
+                    !progress && op == "inspect" && self.r.host_commands.is_none(),
+                )
                 .ok_or_else(|| {
                     Problem::exhausted(
                         "The active observation exceeds the 54 KiB context allowance.",

@@ -114,6 +114,12 @@ def fixture(directory):
                 require("rejected" in recent[0]["result"] and "guidance" in ctx
                         and "inspect" in ctx["response"], "Missing targeted intervention")
                 action = dict(op="inspect", path=FILE, start=1, end=2, query="")
+            elif goal == "Read the price twice" and recent:
+                require(len(recent) == 1, "An identical span was sent twice")
+                if ctx.get("unchanged_read"):
+                    action = dict(op="finish", answer=ANSWER, refs=[recent[0]["result"]["span"]])
+                else:
+                    action = dict(op="inspect", path=FILE, start=1, end=2, query="")
             elif goal == FIX and recent:
                 if recent[-1]["op"] == "change":
                     action = dict(op="finish", answer="Updated the tax expression.", refs=[])
@@ -380,7 +386,10 @@ def verify(binary, root, env):
         chat.prompt("Explain @./missing.py", None, "exact approved project file")
         chat.prompt(b"\x15Explain @../outside.py\r", None, "exact approved project file")
         require(len(records(root)) == before+2, "Unknown explicit file dispatched")
-    return dict(requests=len(records(root)), references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
+        chat.prompt("Read the price twice", None, ANSWER)
+        require([row["operation"] for row in records(root)[-3:]] == ["inspect", "inspect", "finish"],
+                "Repeated read was skipped, counted as progress or sent twice")
+    return dict(requests=len(records(root)), repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

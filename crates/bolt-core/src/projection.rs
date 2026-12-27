@@ -12,7 +12,7 @@ pub const CONTEXT: usize = 54 * 1024;
 const BODY: usize = 128 * 1024;
 const COUNT: usize = 8;
 
-#[derive(Default)]
+#[derive(Default, Eq, PartialEq)]
 pub enum Tracking {
     #[default]
     None,
@@ -79,6 +79,7 @@ struct Observation {
 pub struct History {
     rows: VecDeque<Observation>,
     bytes: usize,
+    repeated_read: bool,
 }
 
 pub struct Prompt {
@@ -108,12 +109,34 @@ impl History {
     }
 
     pub fn push(&mut self, lookup: impl Into<Tracking>, view: &Value) -> Option<usize> {
-        let lookup = lookup.into();
-        let encoded = serde_json::to_string(view).ok()?.into_boxed_str();
+        self.push_result(lookup.into(), view, false)
+    }
+
+    /// A read still ran, and its full size is charged to the tool. Only the
+    /// projection may move an identical, individually tracked result. Keeping
+    /// it last preserves the mandatory newest result under context pressure.
+    pub fn push_result(&mut self, lookup: Tracking, view: &Value, repeated: bool) -> Option<usize> {
+        let encoded = serde_json::to_string(view).ok()?;
         let length = encoded.len();
         if length > CONTEXT {
             return None;
         }
+        self.repeated_read = false;
+        if repeated
+            && !matches!(lookup, Tracking::None)
+            && view["op"] == "inspect"
+            && view["result"].get("rejected").is_none()
+            && let Some(i) = self
+                .rows
+                .iter()
+                .rposition(|old| old.lookup == lookup && &*old.encoded == encoded.as_str())
+        {
+            let latest = self.rows.remove(i)?;
+            self.rows.push_back(latest);
+            self.repeated_read = true;
+            return Some(length);
+        }
+        let encoded = encoded.into_boxed_str();
         while self.rows.len() >= COUNT || self.bytes + self.rows.len() + length > CONTEXT {
             self.evict();
         }
@@ -126,6 +149,7 @@ impl History {
     /// decoded again. Discard untracked results and reissue current handles.
     pub fn refresh(&mut self, mut update: impl FnMut(usize, &mut Value) -> bool) {
         self.bytes = 0;
+        self.repeated_read = false;
         self.rows.retain_mut(|row| {
             if matches!(row.lookup, Tracking::None) {
                 return false;
@@ -158,6 +182,9 @@ impl History {
         optional: impl FnOnce(&mut Value, usize),
     ) -> Option<Prompt> {
         fields.as_object_mut()?.insert("recent".into(), json!([]));
+        if self.repeated_read {
+            fields["unchanged_read"] = true.into();
+        }
         let mut base = Length(0);
         serde_json::to_writer(&mut base, &fields).ok()?;
         let capacity = CONTEXT.checked_sub(base.0)?;
@@ -414,6 +441,77 @@ mod tests {
                 assert_eq!(row["result"]["ranges"].as_array().unwrap().len(), 3 - rev);
                 assert_eq!(row["result"]["ranges"][0], format!("new 4 on {rev}"));
             }
+        }
+    }
+
+    #[test]
+    fn an_identical_reread_is_current_once_without_displacing_other_evidence() {
+        let mut h = History::default();
+        let big =
+            json!({"op":"inspect","base":"r1","result":{"span":"s1","text":"☄".repeat(8000)}});
+        let n = h.push(Some(1), &big).unwrap();
+        let other = json!({"op":"inspect","base":"r1","result":{"text":"a".repeat(16000)}});
+        h.push(Some(2), &other).unwrap();
+        let bytes = h.payload();
+        let mut previous = String::new();
+        for _ in 0..10 {
+            assert_eq!(h.push_result(Tracking::Single(1), &big, true), Some(n));
+            let prompt = h.render(json!({}), "policy", |_, _| {}).unwrap();
+            let parsed: Value = serde_json::from_str(prompt.content()).unwrap();
+            assert_eq!(parsed["recent"], json!([other, big]));
+            assert_eq!(parsed["unchanged_read"], true);
+            assert_eq!(h.payload(), bytes);
+            if !previous.is_empty() {
+                assert_eq!(prompt.content(), previous);
+            }
+            previous = prompt.content().into();
+        }
+        h.refresh(|_, _| false);
+        assert_eq!(
+            render(&mut h, json!({})).unwrap(),
+            "policy\n{\"recent\":[]}\n"
+        );
+    }
+
+    #[test]
+    fn only_equal_tracked_successful_reads_can_collapse() {
+        let a =
+            json!({"op":"inspect","base":"r1","result":{"ranges":[{"span":"s1"},{"span":"s2"}]}});
+        let mut h = History::default();
+        h.push(Tracking::Ranges(vec![1, 2]), &a).unwrap();
+        h.push_result(Tracking::Ranges(vec![1, 2]), &a, true)
+            .unwrap();
+        assert_eq!(h.rows.len(), 1);
+        h.push_result(Tracking::Ranges(vec![2, 1]), &a, true)
+            .unwrap();
+        let mut b = a.clone();
+        b["base"] = json!("r2");
+        h.push_result(Tracking::Ranges(vec![1, 2]), &b, true)
+            .unwrap();
+        b["result"]["ranges"][1]["span"] = json!("s3");
+        h.push_result(Tracking::Ranges(vec![1, 2]), &b, true)
+            .unwrap();
+        h.push_result(Tracking::Ranges(vec![1, 2]), &b, false)
+            .unwrap();
+        assert_eq!(h.rows.len(), 5);
+        assert!(!h.repeated_read);
+        for payload in [
+            json!({"op":"inspect","result":{"rejected":"read"}}),
+            json!({"op":"run","result":123}),
+            json!({"op":"change","result":false}),
+            a,
+        ] {
+            let mut h = History::default();
+            for _ in 0..2 {
+                let lookup = if payload.get("base").is_some() {
+                    Tracking::None
+                } else {
+                    Tracking::Single(1)
+                };
+                h.push_result(lookup, &payload, true).unwrap();
+            }
+            assert!(!h.repeated_read);
+            assert_eq!(h.rows.len(), 2);
         }
     }
 
