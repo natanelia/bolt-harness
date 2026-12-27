@@ -1,20 +1,24 @@
 # Bolt website
 
-Open [index.html](../website/index.html) directly for the offline preview of **Bolt 5.0.0-alpha.9**. The site needs no build, account or model. Release files are staged separately in `website/downloads/`.
+Open [index.html](../website/index.html) directly to preview the site for **Bolt 5.0.0-alpha.10**. The pages run locally without a build, account or model. They make no third-party requests. Real downloads are staged separately in `website/downloads/`. The primary button shows the selected build and architecture where detectable. Review the platform selector before downloading, especially on ARM64 systems whose browser reports an x86 platform.
+
+The homepage presents Bolt as a terminal AI coding harness. One chat handles questions and edits. Users describe the goal, then the agent decides when to inspect a file, change it or use an approved check. The FAQ explains which operations are available under each [permission](TERMINAL_GOALS.md#project-permissions). Keep Linux guest checks distinct from commands that run directly on the host. Feature descriptions refer to the current preview. Historical results always carry their measured version.
 
 ## Three independent requests
 
-[See Bolt in action](../website/index.html#demo) shows one user request per project. The remaining lines describe Bolt’s work. The browser runs no project code. Without JavaScript, all three examples remain visible.
+[Examples](../website/index.html#demo) shows one request per project. The compact checkout example always opens its matching diff. Choose a task or use the arrow keys, Home and End to explore the other examples. The browser runs no project code. Without JavaScript the examples remain visible, the platform button links to the download section and the raw studies remain available.
 
 - **Fix a bug** shows a checkout repair using a simulated model on Linux. The [alpha.9 record](../evidence/alpha9/offline/repair.json) ties the one-line change to the original failure, corrected $5.50 shipping charge and four passing tests. The independent checker graded the same patch.
 - **Build a feature** shows a two-file catalog change. The [saved receipt](../evidence/mcp-session/catalog-patch/receipt.json) and [seven checks](../examples/catalog/acceptance.json) support the search results. Searching for “cafe” finds Café noir and Ice CAFE while inactive Café latte stays hidden.
 - **Explore code** explains how a slash in a product ID changes a URL. Keep the cited line in [route.mjs](../examples/web/src/route.mjs) and both paths consistent with the [web example](../examples/web/acceptance.json). No files change.
 
+The [bottom bar preview](../website/index.html#workflow) produces a `/statusline` command for the terminal. Select a combination of edits, patch size, time and test runner. The displayed values come from the same simulated alpha.9 checkout repair. The page does not read your terminal, use your clipboard or store settings.
+
 The separate [checkout comparison](../website/checkout.html) uses [alpha.7 rechecks](../evidence/alpha7/pricing/README.md). Both patches passed four original tests. Two of 18 additional cases distinguished them. Edit [the template](../scripts/checkout_template.html) and regenerate the page with `site_evidence.py --write`.
 
 ## Read the benchmarks
 
-[Study](../website/measurements.html#compare) compares Bolt, Codex, Claude Code, Antigravity and Pi. [Tool study](../website/measurements.html#lab) covers startup, six search workloads and eight excerpts from a 32 MiB file. Both selectors start on alpha.9 at `f0a380a` and independently offer alpha.8 and alpha.7. Antigravity lacked a matching offline provider for the read and edit trials. Its rows show why those values are missing. These workloads cannot predict time to a correct fix.
+[Study](../website/measurements.html#compare) compares Bolt, Codex, Claude Code, Antigravity and Pi. [Tool study](../website/measurements.html#lab) covers startup, six search workloads and eight excerpts from a 32 MiB file. Both selectors start on alpha.9 at `f0a380a` and independently offer alpha.8 and alpha.7. None of these measurements describes the alpha.10 download. Antigravity lacked a matching offline provider for the read and edit trials. Its rows show why those values are missing. These workloads cannot predict time to a correct fix.
 
 The homepage and [first prompt table](../website/measurements.html#prompt) use the same 100 default launches with warm caches on Linux x86-64. Median time was 0.59 ms and median proportional set size was 1.05 MiB. No model ran. The five-CLI screen test and the alpha.9 peak RSS read trial use separate launches.
 
@@ -31,15 +35,17 @@ python3 -EsB scripts/site_evidence.py
 python3 -B scripts/check_website.py
 ```
 
-The first three audit alpha.9, alpha.8 and alpha.7 respectively. Add `--write` only to regenerate the corresponding outputs. The website check validates local links, anchors, download names and example evidence. Add `--browser` with Playwright and Chromium installed for offline chart, keyboard, responsive layout and no-script checks. Use `--chromium PATH` to choose a browser. Add `--require-downloads` to verify staged archives against `SHA256SUMS`. Local checksums do not authenticate a publisher.
+The first three audit alpha.9, alpha.8 and alpha.7 respectively. Those releases used a different chat prompt. The auditor validates each driver digest, then uses the historical prompt in a private module for those three data files only. Add `--write` to a site generator only when regenerating its outputs. Test the protocol and release separation from `scripts/` with `python3 -B -m unittest test_package_site test_site_cli test_site_release9`.
 
-Commit reviewed assets and evidence before [packaging verified builds](BUILD.md#package-verified-builds). With the distribution in `dist/alpha9`, choose fresh ZIP names.
+The website check validates local links, anchors, download names and example evidence. With Playwright and Chromium installed, add `--browser` for offline charts, bottom bar interaction, keyboard navigation, forced colors, seven simulated platform hints, 19 responsive layouts and the no-script fallback. Use `--chromium PATH` to choose a browser. Add `--require-downloads` to verify staged archives against `SHA256SUMS`. Local checksums do not authenticate a publisher.
+
+Commit reviewed assets and evidence before [packaging verified builds](BUILD.md#package-verified-builds). With the distribution in `dist/alpha10`, choose fresh ZIP names.
 
 ```sh
 python3 -EsB scripts/site_evidence.py --archive dist/bolt-measurements.zip
-python3 -EsB scripts/package_site.py --distribution dist/alpha9 \
+python3 -EsB scripts/package_site.py --distribution dist/alpha10 \
   --measurements dist/bolt-measurements.zip \
-  --out dist/Bolt-5.0.0-alpha.9-website.zip
+  --out dist/Bolt-5.0.0-alpha.10-website.zip
 ```
 
 The packager compares committed assets and audited reports with the source ZIP, verifies downloads and reads back the finished archive. The local ZIP includes five platform builds, the Linux guest, source, measurements and checksums. Nothing is published.

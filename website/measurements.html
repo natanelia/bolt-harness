@@ -44,7 +44,8 @@
       <div>
         <div class="kicker"><span></span>Recorded studies &nbsp;·&nbsp; Linux x86-64</div>
         <h1>CLI benchmarks<span>.</span></h1>
-        <p>Compare five coding CLIs on one machine. Switch between studies to see timings and memory across 100 runs per condition.</p>
+        <p>Compare time and memory across five coding CLIs. We ran each workload 100 times on one machine, offline with no live model calls.</p>
+        <p class="release-note">These studies cover alpha.7 through alpha.9. The current preview is <a class="evidence-link" href="index.html#download">alpha.10</a>.</p>
         <label class="study" hidden>Study <select id="study" aria-controls="compare"></select></label>
       </div>
       <a class="download" href="downloads/Bolt-5.0.0-alpha.10-preview-source.zip" download>
@@ -106,7 +107,7 @@
               <tr><th scope="row">Memory (PSS)</th><td data-previous="pss">0.98 MiB</td><td data-previous="pss95">0.98 MiB</td></tr>
             </tbody>
           </table>
-          <p>These launches paired alpha.8 with alpha.7. See <code>evidence/alpha8/terminal/start.jsonl</code>. Choose the latest tool study below for the new alpha.9 and alpha.8 pairs.</p>
+          <p>These launches paired alpha.8 with alpha.7. See <code>evidence/alpha8/terminal/start.jsonl</code>. Choose the alpha.9 tool study below for its comparison with alpha.8.</p>
         </details>
       </div>
     </section>
@@ -114,7 +115,8 @@
       <div class="tools-heading">
         <h2 id="tools-title">Inside Bolt<span>.</span></h2>
         <p>Explore startup, search and reads. Pick a build here without changing the CLI comparison.
-          <label class="study" hidden>Tool study <select id="tool-study" aria-controls="lab"></select></label></p>
+          <p class="release-note">These studies cover alpha.7 through alpha.9. The current preview is <a class="evidence-link" href="index.html#download">alpha.10</a>.</p>
+        <label class="study" hidden>Tool study <select id="tool-study" aria-controls="lab"></select></label></p>
       </div>
       <div class="lab">
         <div class="toolbar">

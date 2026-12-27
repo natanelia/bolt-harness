@@ -7,6 +7,8 @@ h1 span,.evidence-link,.scope span { color: var(--accent); }
 .intro p,.method p,.context p,.tools-heading p { color: #c1cfdd; max-width: 65ch; line-height: 1.6; letter-spacing: -.012em; text-wrap: pretty; }
 .intro p { font-size: clamp(16px,1.3vw,19px); max-width: 60ch; }
 .intro .study { margin-top: 16px; }
+.intro p.release-note { font-size: 14px; letter-spacing: -.01em; color: var(--muted); margin-top: 9px; max-width: 80ch; }
+.release-note .evidence-link { text-decoration: underline; text-underline-offset: .18em; }
 #study,#tool-study { font: 440 12px/1.55 var(--mono); min-height: 37px; margin-inline-start: 6px; max-width: calc(100% - 6px); }
 #compare { scroll-margin-top: 80px; }
 #prompt { padding-bottom: 0; }

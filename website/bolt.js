@@ -26,16 +26,18 @@
     primary.setAttribute("download", "");
     primary.setAttribute("aria-label", "Download Bolt for " + system + " · " + chip);
     primary.title = system + " · " + chip;
+    document.querySelector("#preview-build span").textContent = " · " + chip;
     primary.querySelector("span").textContent = "Download for " + system;
+    primary.querySelector("svg").classList.add("plat");
     primary.querySelector("use").setAttribute("href", "#" + system.toLowerCase());
   }
   const matches = links.filter(link => link.dataset.os === os);
-  const arm = /arm64|aarch64/i.test(platform);
+  // User-Agent Client Hints often strip the architecture from the OS name.
+  const arm = /arm64|aarch64/i.test([platform, navigator.platform, navigator.userAgent].join(" "));
   if (!device && matches.length) {
     selectPlatform(matches.find(link => arm === /arm64/i.test(link.textContent)) || matches[0]);
   } else {
     primary.querySelector("span").textContent = "Downloads";
-    primary.querySelector("svg").classList.remove("plat");
   }
   const choices = links.map(link => {
     const item = link.cloneNode(false);
@@ -81,6 +83,20 @@
     });
   }
 
+  // Assemble one valid TUI command from known fields and the sample repair.
+  // This preview never reads the visitor's terminal, clipboard or preferences.
+  const preview = document.querySelector(".bar-preview");
+  function showBar() {
+    const fields = Array.from(preview.querySelectorAll("input:checked"));
+    preview.querySelector("#bar-command").textContent =
+      ["/statusline", "provider", ...fields.map(field => field.value)].join(" ");
+    preview.querySelector("output").value =
+      ["Local", ...fields.map(field => field.dataset.sample)].join(" · ");
+  }
+  preview.addEventListener("change", showBar);
+  showBar();
+  preview.hidden = false;
+
   // The demo is a finite tour. It accepts no text and makes no requests.
   const steps = document.querySelector(".stops");
   const tabs = Array.from(steps.children);
@@ -93,7 +109,10 @@
       panels[i].hidden = i !== index;
     });
     document.querySelector(".t-bar span").textContent = "~/" + panels[index].dataset.project;
-    if (moveFocus) tabs[index].focus({preventScroll: true});
+    if (moveFocus) {
+      tabs[index].focus({preventScroll: true});
+      steps.scrollIntoView({block: "nearest"});
+    }
   }
   tabs.forEach((tab, index) => {
     tab.setAttribute("role", "tab");
@@ -130,6 +149,7 @@
     if (index >= 0) change(index, false);
     if (location.hash === "#tools") document.getElementById("tools").open = true;
   }
+  document.querySelector(".sample").addEventListener("click", () => change(0, false));
   change(0, false);
   visit();
   window.addEventListener("hashchange", visit);

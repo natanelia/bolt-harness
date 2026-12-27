@@ -13,9 +13,9 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "website"
 PAGES = ("index.html", "measurements.html", "checkout.html")
-HEADLINE = "Keep building. Bolt’s on it."
-EXAMPLES = (("find", "checkout", "/fix", "Fix a bug"),
-            ("fix", "catalog", "/fix", "Build a feature"),
+HEADLINE = "Your model, ready to code."
+EXAMPLES = (("find", "checkout", "A", "Fix a bug"),
+            ("fix", "catalog", "Let", "Build a feature"),
             ("review", "web", "Why", "Explore code"))
 
 
@@ -95,6 +95,8 @@ class Markup(HTMLParser):
 
 def downloads(names, required):
     version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT/"Cargo.toml").read_text(), re.M)[1]
+    require(f'Unsigned preview · {version}<span>' in (SITE/"index.html").read_text(encoding="utf-8"),
+            "Homepage must disclose the signed status and version of the direct download")
     artifacts = ("linux-x86_64.tar.gz", "linux-arm64.tar.gz", "macos-universal.tar.gz",
                  "windows-x86_64.zip", "windows-arm64.zip", "source.zip", "linux-guest.tar.gz")
     expected = {f"Bolt-{version}-preview-{name}" for name in artifacts}
@@ -137,8 +139,14 @@ def check_examples(pages):
     page = pages["index.html"]
     home = " ".join("".join(page.parts).split())
     require([" ".join("".join(parts).split()) for parts in page.headlines] == [HEADLINE]
-            and "AI coding agent for your terminal" in home, "Missing Bolt headline or agent description")
+            and "AI coding harness for your terminal" in home, "Missing Bolt headline or harness description")
     require("checkout fix used a simulated model on Linux" in home, "Missing checkout evidence disclosure")
+    require(all(term in home for term in (
+        "4 tests passed", "A $30 voucher leaves $5.50 to pay.", "shop/pricing.py +1 −1")),
+        "The homepage sample must match the checkout example")
+    require(all(term in home for term in (
+        "Read only", "Trusted", "Full access", "delete files", "network", "this chat only")),
+        "The permissions summary must disclose the scope of direct commands")
     require(not re.search(r"(?<![\w/])/(?:read|file|test|review|check|run)\b", home, re.I),
             "Agent activity must not be presented as a chain of user commands")
     require(len(page.examples) == len(EXAMPLES), "Expected three independent project examples")
@@ -148,7 +156,7 @@ def check_examples(pages):
         require({"cmd", "diff", "passed"} <= data.keys(), f"Missing request, excerpt or outcome for {project}")
         example = {key: " ".join("".join(data[key]).split()) for key in ("cmd", "diff", "passed", "body")}
         commands = re.findall(r"(?<![\w/])/[a-z][\w-]*(?![\w/-])", example["body"], re.I)
-        require(example["cmd"].startswith(prompt + " ") and commands == (["/fix"] if prompt == "/fix" else []),
+        require(example["cmd"].startswith(prompt + " ") and not commands,
                 f"{project} must take one request without user tool calls")
         checks[project](**example)
 
@@ -287,6 +295,29 @@ def check_active_example(page, number):
             f"{project} example overflow at {page.viewport_size['width']}px")
 
 
+def check_bar_preview(page):
+    """Generate valid TUI field names and use only values from the saved local example."""
+    receipt = json.loads((ROOT / "evidence/alpha9/offline/repair.json").read_bytes())["fix"]
+    require(receipt["provider"] == "local" and receipt["usage"]["edits"] == 1 and
+            receipt["guest_profile"].startswith("linux-amd64/"), "Unexpected status line sample")
+    fields = {"edits": "1 edit", "patch": f"{receipt['patch_bytes']} B patch",
+              "elapsed": f"{receipt['elapsed_us']/1e6:.2f}s", "sandbox": "Linux guest"}
+    source = (ROOT / "src/chat/statusline.rs").read_text(encoding="utf-8")
+    require(all(f'"{field}"' in source for field in ("provider", *fields)), "Unknown TUI field")
+    form = page.locator(".bar-preview")
+    require(form.locator("input:checked").evaluate_all("inputs => inputs.map(i => i.value)") == ["edits", "patch"],
+            "Unexpected default bottom bar example")
+    # Start with all four, clear the bar down to the provider, then restore its original state.
+    selected = {"edits", "patch"}
+    for name in ("elapsed", "sandbox", *fields, "edits", "patch"):
+        form.locator(f'input[value="{name}"]').press("Space")
+        selected.symmetric_difference_update([name])
+        command = " ".join(["/statusline provider"] + [key for key in fields if key in selected])
+        preview = " · ".join(["Local"] + [fields[key] for key in fields if key in selected])
+        require(form.locator("#bar-command").inner_text() == command
+                and form.locator("output").inner_text() == preview, f"Wrong preview for {command}")
+
+
 def check_home(page):
     """Select each project and exercise the download menu without network or timers."""
     page.goto(ORIGIN + "index.html")
@@ -305,6 +336,11 @@ def check_home(page):
         check_active_example(page, following)
         require(page.locator(f"#step-{following}").evaluate("e => document.activeElement === e"),
                 "Next example must move keyboard focus to its own tab")
+    page.locator("#step-3").click()
+    page.locator("a.sample").click()
+    page.wait_for_url(ORIGIN + "index.html#demo")
+    check_active_example(page, 1)
+    check_bar_preview(page)
     choose = page.locator("#choose")
     choose.focus()
     page.keyboard.press("ArrowDown")
@@ -323,8 +359,8 @@ def check_home(page):
     else:
         require(primary.get_attribute("href") == "#download", "Missing manual platform choice")
 
-    for width, height in ((1440, 900), (1197, 789), (1024, 768), (928, 700), (834, 1194), (768, 1024),
-                          (720, 640), (640, 820), (540, 940), (430, 932), (390, 844), (375, 667),
+    for width, height in ((1920, 1080), (1440, 900), (1366, 768), (1280, 720), (1197, 789), (1024, 768), (928, 700), (834, 1194), (768, 1024),
+                          (820, 700), (720, 640), (640, 820), (640, 360), (540, 940), (430, 932), (390, 844), (375, 667),
                           (360, 740), (320, 640)):
         page.set_viewport_size(dict(width=width, height=height))
         page.evaluate("window.scrollTo(0, 0)")
@@ -336,6 +372,9 @@ def check_home(page):
                                          (".hero-actions", ".hero", "h1", ".header-inner")]
         require(action["y"] + action["height"] < hero["height"] - 40
                 and headline["y"] > header["height"] + header["y"], f"Clipped hero content at {width}px")
+        if width >= 1280:
+            sample = page.locator(".sample").bounding_box()
+            require(sample["y"] + sample["height"] <= height, f"Example obscured at {width}px")
         choose.click()
         panel = menu.bounding_box()
         require(panel and panel["x"] >= 0 and panel["x"] + panel["width"] <= width,
@@ -354,6 +393,11 @@ def check_home(page):
         page.locator("#review .advance").click()
         require(page.locator("#find").is_visible() and page.locator("#step-1").evaluate(
             "e => document.activeElement === e"), "First example button lost focus or selected the wrong project")
+        require(page.locator(".stops").evaluate("""e => {
+            const box = e.getBoundingClientRect();
+            return box.top >= document.querySelector(".header-inner").getBoundingClientRect().bottom &&
+                   box.bottom <= innerHeight;
+        }"""), "Example navigation left keyboard focus out of view")
         for key, target in (("ArrowRight", "fix"), ("End", "review"), ("Home", "find")):
             page.keyboard.press(key)
             require(page.locator("#" + target).is_visible(), f"Could not select {target} by keyboard")
@@ -372,6 +416,52 @@ def check_downloads(page):
     fits(page, "download list")
 
 
+def check_accessibility(page):
+    """Exercise focus without a pointer or decorative artwork."""
+    page.emulate_media(forced_colors="active", reduced_motion="reduce")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(ORIGIN + "index.html")
+    require(not page.locator(".hero picture").is_visible() and not page.locator(".nav-glass").count(),
+            "Decorative media in forced colors")
+    page.keyboard.press("Tab")
+    require(page.locator(".skip-link:focus").is_visible(), "Keyboard navigation must start at skip link")
+    toggle = page.get_by_role("button", name="Open navigation")
+    toggle.press("Enter")
+    require(page.locator("#nav a:focus").inner_text() == "Examples", "Menu did not focus first item")
+    page.keyboard.press("Escape")
+    require(toggle.evaluate("e => document.activeElement === e"), "Menu failed to restore keyboard focus")
+    for _, _, _, label in EXAMPLES:
+        require(page.get_by_role("tab", name=label).is_visible(), f"Missing accessible tab for {label}")
+    for name in ("Edits", "Patch size", "Time", "Test runner"):
+        require(page.get_by_role("checkbox", name=name, exact=True).is_visible(),
+                f"Missing accessible control for {name}")
+    fits(page, "forced colors")
+    page.emulate_media(forced_colors="none", reduced_motion="reduce")
+
+
+def check_platforms(context):
+    """Browser identity hints choose real download links, never synthesize URLs."""
+    for platform, family, agent, expected in (
+            ("MacIntel", "macOS", "macOS", "macos-universal.tar.gz"),
+            ("Win32", "Windows", "Win64", "windows-x86_64.zip"),
+            ("Win32", "Windows", "Windows ARM64", "windows-arm64.zip"),
+            ("Linux x86_64", "Linux", "Linux", "linux-x86_64.tar.gz"),
+            ("Linux aarch64", "Linux", "Linux", "linux-arm64.tar.gz"),
+            ("iPhone", "iOS", "iPhone", "#download"),
+            ("Linux aarch64", "Linux", "Android", "#download")):
+        page = context.new_page()
+        identity = {"platform": platform, "userAgentData": {"platform": family}, "userAgent": agent}
+        page.add_init_script("for (const [name, value] of Object.entries(" + json.dumps(identity) +
+                             ")) Object.defineProperty(navigator, name, {value});")
+        page.goto(ORIGIN + "index.html")
+        primary = page.locator("#download-now")
+        require(primary.get_attribute("href").endswith(expected), f"Wrong download for {platform} {agent}")
+        if expected != "#download":
+            chip = page.locator(f'.systems a[href$="{expected}"]').inner_text().strip()
+            require(page.locator("#preview-build").inner_text().endswith(chip), "Missing architecture hint")
+        page.close()
+
+
 def check_plain(page):
     page.set_viewport_size({"width": 320, "height": 810})
     page.goto(ORIGIN + "index.html")
@@ -382,6 +472,7 @@ def check_plain(page):
     require(page.locator("#demo .advance:visible").count() == 0, "Inactive example buttons without scripts")
     fits(page, "homepage without scripts")
     require(not page.locator("#choose").is_visible(), "Unusable platform-menu trigger without scripts")
+    require(not page.locator(".bar-preview").is_visible(), "Inactive bottom bar configurator without scripts")
     primary = page.locator("#download-now")
     require(primary.get_attribute("href") == "#download", "Missing download fallback")
     primary.press("Enter")
@@ -804,6 +895,8 @@ def browser_checks(executable):
         page.on("console", lambda msg: issues.append(msg.text) if msg.type == "error" else None)
         check_interactions(page)
         check_checkout(page)
+        check_accessibility(page)
+        check_platforms(context)
         context.close()
 
         plain = instance.new_context(java_script_enabled=False, service_workers="block")
@@ -815,7 +908,7 @@ def browser_checks(executable):
         plain.close()
         instance.close()
     require(not issues, "\n".join(issues))
-    print("Passed isolated Chromium checks for three agent examples, benchmark charts, keyboard and 14 layouts.")
+    print("Passed isolated Chromium checks for three agent examples, benchmark charts, keyboard, forced colors, 7 platform hints and 19 layouts.")
 
 
 def main():
