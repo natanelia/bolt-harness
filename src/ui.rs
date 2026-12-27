@@ -802,6 +802,9 @@ impl Ui {
                     &format!("Repeated question · opened the previously cited range again · {} bytes · {} μs · no extra model requests",
                     span.metrics.bytes_out,span.finish_us-span.start_us))?;
             }
+            if let Some(note) = r.usage.coaching {
+                self.progress("intervention", json!(note), &note.display())?;
+            }
             for note in &r.usage.help {
                 self.progress("intervention", note.public(), &note.display())?;
             }

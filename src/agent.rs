@@ -67,6 +67,7 @@ struct Agent<'a> {
     reads: crate::host::Reads,
     conversation: Option<Value>,
     learned_read: Option<crate::edit::LineRange>,
+    prior_difficulty: bool,
     finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
     addons: Option<std::sync::Arc<crate::addons::Loaded>>,
@@ -610,6 +611,7 @@ pub(crate) fn run_planned(
     let mut conversation = None;
     let mut follow_up = None;
     let mut learned_read = None;
+    let mut prior_difficulty = false;
     if let Some(preview) = preview {
         // Approve the exact route already bound to this private snapshot.
         // No task journal, provider request or guest is open at this point.
@@ -623,6 +625,7 @@ pub(crate) fn run_planned(
             if let Some(prior) = &conversation {
                 r.goal_digest = hash_json("bolt.conversation/1", &(&r.goal_digest, prior));
             }
+            prior_difficulty = memory.learning.consume_difficulty(&r);
             learned_read = memory.learning.prepare(&r, conversation.is_some());
             follow_up = Some((memory, req.goal.clone()));
             trust = Some(access);
@@ -800,6 +803,7 @@ pub(crate) fn run_planned(
         reads: Default::default(),
         conversation,
         learned_read,
+        prior_difficulty,
         finished_unchecked: false,
         trust,
         addons,
@@ -1934,7 +1938,13 @@ impl Agent<'_> {
         let prompt = self
             .recent
             .render(context, provider::policy(self.tools()), |view, free| {
-                guidance::attach(&mut self.r, view, free)
+                guidance::project(
+                    &mut self.r,
+                    &self.workspace,
+                    self.prior_difficulty,
+                    view,
+                    free,
+                )
             })
             .ok_or_else(|| {
                 Problem::exhausted("The active observation cannot fit the model context.")

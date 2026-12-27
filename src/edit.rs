@@ -167,6 +167,19 @@ impl Workspace {
             patch: String::new(),
         }
     }
+    /// A hint may name only a current, unambiguous handle. The normal parser
+    /// and workspace still check the handle before any action.
+    pub(crate) fn only_span(&self) -> Option<(&str, bool)> {
+        let mut iter = self
+            .spans
+            .iter()
+            .filter(|(_, s)| s.revision == self.revision);
+        let (id, s) = iter.next()?;
+        if iter.next().is_some() {
+            return None;
+        }
+        Some((id, self.scope.entries.get(&s.path)?.editable()))
+    }
     pub fn alias(&self) -> String {
         format!("r{}", self.generation)
     }

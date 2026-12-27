@@ -38,6 +38,7 @@ enum Trial {
 #[derive(Default)]
 pub(crate) struct Learner {
     off: bool,
+    difficulty: [Option<u64>; 3],
     skill: Option<Box<Example>>,
     pending: Trial,
     last: Option<&'static str>,
@@ -135,6 +136,33 @@ impl Learner {
         ))
     }
 
+    // Session-local, keyed by the enclosing grant and type of work. Do not
+    // assume model capability from its name or release date. Offer one trial,
+    // then challenge by omission. A model cannot change its own setting.
+    fn family(r: &Receipt) -> Option<usize> {
+        if r.host_commands.is_some() || !r.limits.help_level.auto() {
+            return None;
+        }
+        match r.intent.as_str() {
+            "ask" => Some(0),
+            "chat" => Some(1),
+            "fix" => Some(2),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn consume_difficulty(&mut self, r: &Receipt) -> bool {
+        let Some(family) = Self::family(r) else {
+            return false;
+        };
+        !self.off
+            && self.difficulty[family].take().is_some_and(|then| {
+                r.started_ms
+                    .checked_sub(then)
+                    .is_some_and(|age| age < LIFETIME_MS)
+            })
+    }
+
     /// Before a task. Hardware, source and grants are rechecked normally.
     /// Even a matching question never bypasses a read or a provider decision.
     pub(crate) fn prepare(&mut self, r: &Receipt, contextual: bool) -> Option<LineRange> {
@@ -201,6 +229,14 @@ impl Learner {
     /// After a settled task. An equal answer is a regression guard only.
     /// It never changes the verdict or establishes that the answer is right.
     pub(crate) fn settle(&mut self, r: &Receipt) {
+        if !self.off
+            && let Some(index) = Self::family(r)
+            && crate::guidance::recovered_operation(r)
+        {
+            self.difficulty[index] = Some(r.started_ms);
+            self.last =
+                Some("An operation failed. Try a focused example on the next matching task.");
+        }
         let trial = std::mem::take(&mut self.pending);
         if trial == Trial::Skip {
             return;

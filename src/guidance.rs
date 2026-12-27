@@ -131,12 +131,14 @@ pub fn remember(r: &mut Receipt, reason: Reason) {
     if r.usage.help.iter().any(|n| n.reason == reason) {
         return;
     }
+    let auto = adaptive(r);
     r.usage.help.push(Note {
         decision: r.usage.decisions,
         revision: r.revision.clone(),
         reason,
         action: match r.limits.help_level {
             Level::Minimal => Action::Minimal,
+            Level::Auto if auto => Action::NoNextRequest,
             Level::Auto => Action::Uncalibrated,
             Level::Guided => Action::NoNextRequest,
         },
@@ -162,7 +164,8 @@ pub fn attach(r: &mut Receipt, context: &mut Value, remaining: usize) {
 
 pub fn valid(r: &Receipt) -> bool {
     let notes = &r.usage.help;
-    notes.len() <= 5
+    r.usage.coaching.is_none_or(|c| c.valid(r))
+        && notes.len() <= 5
         && notes.iter().enumerate().all(|(i, n)| {
             (1..=r.usage.decisions).contains(&n.decision)
                 && valid_hex(&n.revision, 64)
@@ -170,7 +173,14 @@ pub fn valid(r: &Receipt) -> bool {
                     .iter()
                     .all(|prev| prev.decision < n.decision && prev.reason != n.reason)
                 && match r.limits.help_level {
-                    Level::Auto => n.action == Action::Uncalibrated,
+                    Level::Auto => {
+                        n.action == Action::Uncalibrated
+                            || (adaptive(r)
+                                && matches!(
+                                    n.action,
+                                    Action::Capacity | Action::Included | Action::NoNextRequest
+                                ))
+                    }
                     Level::Minimal => n.action == Action::Minimal,
                     Level::Guided => matches!(
                         n.action,
@@ -178,6 +188,170 @@ pub fn valid(r: &Receipt) -> bool {
                     ),
                 }
         })
+}
+
+/// One typed example in the changing tail. Never include source, a generated
+/// completion, an old handle, a user-controlled tool name or a proposed result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Shape {
+    Read,
+    Cite,
+    Edit,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Trigger {
+    Guided,
+    Recovery,
+    PriorDifficulty,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Coaching {
+    shape: Shape,
+    trigger: Trigger,
+    decision: u32,
+    context_bytes: usize,
+}
+
+impl Coaching {
+    fn valid(self, r: &Receipt) -> bool {
+        (1..=r.usage.decisions.saturating_add(1)).contains(&self.decision)
+            && (1..=1024).contains(&self.context_bytes)
+            && (self.shape != Shape::Edit || (r.intent == "fix" && r.host_commands.is_none()))
+            && adaptive(r)
+            && match self.trigger {
+                Trigger::Guided => r.limits.help_level == Level::Guided,
+                Trigger::Recovery => {
+                    r.limits.help_level.auto()
+                        && r.usage
+                            .help
+                            .iter()
+                            .any(|hint| hint.decision < self.decision)
+                }
+                Trigger::PriorDifficulty => r.limits.help_level.auto(),
+            }
+    }
+    pub fn display(self) -> String {
+        let why = match self.trigger {
+            Trigger::Guided => "Guided help",
+            Trigger::Recovery => "A failed operation in this task",
+            Trigger::PriorDifficulty => "A failed operation on an earlier task in this chat",
+        };
+        let shape = match self.shape {
+            Shape::Read => "inspect",
+            Shape::Cite => "finish",
+            Shape::Edit => "change",
+        };
+        format!(
+            "{why} · {shape} example for turn {} · {} context bytes · no extra call",
+            self.decision, self.context_bytes
+        )
+    }
+}
+
+fn adaptive(r: &Receipt) -> bool {
+    matches!(r.provider.as_str(), "local" | "chatgpt")
+        && r.host_commands.is_none()
+        && r.addons.is_none()
+}
+
+pub(crate) fn recovered_operation(r: &Receipt) -> bool {
+    adaptive(r)
+        && matches!(
+            r.status,
+            crate::problem::Status::Answered | crate::problem::Status::Verified
+        )
+        && r.usage
+            .coaching
+            .is_none_or(|coaching| coaching.trigger == Trigger::Recovery)
+        && !r.usage.help.is_empty()
+        && r.limits.help_level.auto()
+        && !r.outstanding()
+        && r.usage.attempts() == u64::from(r.usage.reported_turns)
+}
+
+pub(crate) fn project(
+    r: &mut Receipt,
+    ws: &crate::edit::Workspace,
+    earlier: bool,
+    view: &mut Value,
+    free: usize,
+) {
+    let before = r
+        .usage
+        .help
+        .last()
+        .is_some_and(|n| n.action == Action::NoNextRequest);
+    attach(r, view, free);
+    if !adaptive(r)
+        || r.usage.coaching.is_some()
+        || r.usage.edits != 0
+        || r.limits.help_level == Level::Minimal
+    {
+        return;
+    }
+    let trigger = if r.limits.help_level == Level::Guided {
+        Trigger::Guided
+    } else if !r.usage.help.is_empty() {
+        Trigger::Recovery
+    } else if earlier {
+        Trigger::PriorDifficulty
+    } else {
+        return;
+    };
+    let spent = if before
+        && let Some(note) = r.usage.help.last()
+        && note.action == Action::Included
+    {
+        note.reason.bytes()
+    } else {
+        0
+    };
+    let (shape, text) = if let Some((id, editable)) = ws.only_span() {
+        match r.intent.as_str() {
+            "ask" => (
+                Shape::Cite,
+                format!(
+                    r#"When the evidence answers the question, finish now. Match the requested format. A string's value excludes its surrounding code quotes. Cite the span ID, e.g. {{"action":{{"op":"finish","answer":"<answer>","refs":["{id}"]}}}}."#
+                ),
+            ),
+            "fix" if editable => (
+                Shape::Edit,
+                format!(
+                    r#"If the text contains the requested edit target, change now. Return {{"action":{{"op":"change","base":"{}","edits":[{{"span":"{id}","old":"<exact substring>","new":"<replacement>"}}]}}}}."#,
+                    ws.alias()
+                ),
+            ),
+            _ => return,
+        }
+    } else if r.lookups.is_empty() && r.scope.entries.len() == 1 {
+        let path = r.scope.entries.first_key_value().unwrap().0;
+        let read = json!({"action":{"op":"inspect","path":path,"start":1,"end":0,"query":""}});
+        (
+            Shape::Read,
+            format!("Inspect the file first when you need evidence. Use {read}."),
+        )
+    } else {
+        return;
+    };
+    let context_bytes = serde_json::to_vec(&json!({"response":&text}))
+        .unwrap()
+        .len()
+        - 1;
+    if context_bytes > 1024 || context_bytes > free.saturating_sub(spent) {
+        return;
+    }
+    view["response"] = Value::String(text);
+    r.usage.coaching = Some(Coaching {
+        shape,
+        trigger,
+        decision: r.usage.decisions.saturating_add(1),
+        context_bytes,
+    });
 }
 
 #[cfg(test)]

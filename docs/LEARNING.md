@@ -1,5 +1,11 @@
 # How Bolt adapts
 
+## Model guidance
+
+Auto starts with short instructions. The model's name, price and size never authorize more tools. After an invalid action, edit conflict, duplicate read, unchanged check or repeated failure, an already needed request can carry one targeted hint per failure class. A single relevant file or current span can supply one response example in the changing tail. No new provider request is created. Identical instructions and tool definitions remain reusable. An unconsumed offer is distinct from a sent request.
+
+After a successful recovery, ordinary chat can try a single example on the next task of the same family within 30 minutes and then withhold it. This is a session experiment. Use `/why` for the trigger and bytes, `/learning off` to disable reuse across tasks, and `/help-level minimal` to suppress optional guidance. `/help-level guided` selects the longer reference and examples. Required safety messages, schema validation and grants stay in force. In this preview the automatic response examples apply to direct ChatGPT and local project work. Live commands, add-ons and the legacy attached client stay outside that adaptation.
+
 ## A fresh read for an identical question
 
 During ordinary **Read only** chat with automatic help, Bolt can remember how to start one recurring investigation. Ask about a definition. If the model chose one small read, cited that range in an answer and reported its token counts, Bolt can open that exact range first the next time you ask the same question. The model must still answer from current evidence. There are no background model calls.

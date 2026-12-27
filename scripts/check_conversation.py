@@ -87,7 +87,14 @@ def fixture(directory):
             if goal == CLEAR:
                 require(not prior, "History survived /forget or a new session")
             recent = ctx["recent"]
-            if goal == FIX and recent:
+            if goal == "Recover from invalid action" and not recent:
+                require("guidance" not in ctx and "response" not in ctx, "Extra first-turn help")
+                action = dict(op="no-such-action")
+            elif goal == "Recover from invalid action" and len(recent) == 1:
+                require("rejected" in recent[0]["result"] and "guidance" in ctx
+                        and "inspect" in ctx["response"], "Missing targeted intervention")
+                action = dict(op="inspect", path=FILE, start=1, end=2, query="")
+            elif goal == FIX and recent:
                 if recent[-1]["op"] == "change":
                     action = dict(op="finish", answer="Updated the tax expression.", refs=[])
                 else:
@@ -101,6 +108,11 @@ def fixture(directory):
                 action = dict(op="finish", answer=ANSWER, refs=[recent[-1]["result"]["span"]])
             if (directory / "diverge").exists() and action["op"] == "finish":
                 action["answer"] = "A different answer."
+            if goal in ("Trial more help", "Guided question", "No carryover"):
+                require(("response" in ctx) == (not recent and goal != "No carryover"),
+                        "Temporary help was duplicated or lost")
+                if not recent and goal != "No carryover":
+                    require(FILE in ctx["response"], "Example used a stale file")
             static = json.dumps([prefix, request["response_schema"]], ensure_ascii=False)
             with (directory / "records").open("a") as stream:
                 # Synthetic test only. The controller must never persist this namespace.
@@ -274,7 +286,21 @@ def verify(binary, root, env):
         expect(one)
         chat.prompt("/help-level minimal", None)
         expect(both)
-    return dict(requests=len(records(root)), cache_reports="synthetic", follow_up="passed", learning="passed",
+    with terminal(binary, root, env) as chat:
+        chat.prompt("/help-level auto", None)
+        before = len(records(root))
+        chat.prompt("Recover from invalid action", None, ANSWER)
+        chat.prompt("/why", None, "inspect example for turn 2")
+        chat.prompt("Trial more help", None, ANSWER)
+        chat.prompt("/why", None, "earlier task in this chat")
+        chat.prompt("No carryover", None, ANSWER)
+        require(len({row["prefix"] for row in records(root)[before:]}) == 1,
+                "Targeted help invalidated the stable prefix")
+        chat.prompt("/help-level guided", None)
+        chat.prompt("Guided question", None, ANSWER)
+        chat.prompt("/why", None, "Guided help")
+        require(len(records(root)) - before == 9, "Intervention added an inference")
+    return dict(requests=len(records(root)), cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

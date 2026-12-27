@@ -483,6 +483,8 @@ pub struct Usage {
     pub estimates: Vec<meter::Line>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub help: Vec<crate::guidance::Note>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coaching: Option<crate::guidance::Coaching>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Parent {
