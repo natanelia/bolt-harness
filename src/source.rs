@@ -23,21 +23,81 @@ use std::{
     path::{Path, PathBuf},
 };
 
+// Three 256-bit identities per file otherwise keep three separate heap
+// allocations for the entire live task. Keep every bit inline and preserve
+// the lowercase hexadecimal representation at every serialization boundary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FileHash([u8; 32]);
+
+impl FileHash {
+    fn from_digest(text: &str) -> Self {
+        let mut bytes = [0; 32];
+        hex::decode_to_slice(text, &mut bytes).expect("internal digest is hexadecimal");
+        Self(bytes)
+    }
+
+    fn encoded(self) -> [u8; 64] {
+        let mut text = [0; 64];
+        hex::encode_to_slice(self.0, &mut text).expect("fixed-size digest");
+        text
+    }
+}
+
+impl Serialize for FileHash {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer
+            .serialize_str(std::str::from_utf8(&self.encoded()).expect("hexadecimal is ASCII"))
+    }
+}
+
+impl<'de> Deserialize<'de> for FileHash {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        if !crate::problem::valid_hex(&text, 64) {
+            return Err(serde::de::Error::custom("Invalid file digest"));
+        }
+        Ok(Self::from_digest(&text))
+    }
+}
+
+impl From<FileHash> for String {
+    fn from(hash: FileHash) -> Self {
+        hex::encode(hash.0)
+    }
+}
+
+impl PartialEq<FileHash> for String {
+    fn eq(&self, other: &FileHash) -> bool {
+        self.as_bytes() == other.encoded()
+    }
+}
+
+impl PartialEq<String> for FileHash {
+    fn eq(&self, other: &String) -> bool {
+        other == self
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Manifest {
     pub present: bool,
     pub path: String,
     pub bytes: usize,
     pub mode: u32,
-    pub content: String,
-    pub revision: String,
+    pub content: FileHash,
+    pub revision: FileHash,
 }
 
 impl Manifest {
     /// Distinct from the manifest of an existing, zero-byte file.
     fn absent(path: &str) -> Self {
         let mut absent = Self::new(path, 0o644, "");
-        absent.revision = digest("bolt.absence/1", &[path.as_bytes()]);
+        absent.revision = FileHash::from_digest(&digest("bolt.absence/1", &[path.as_bytes()]));
         absent.present = false;
         absent
     }
@@ -57,8 +117,8 @@ impl Manifest {
             path: path.into(),
             bytes: source.len(),
             mode,
-            content,
-            revision,
+            content: FileHash::from_digest(&content),
+            revision: FileHash::from_digest(&revision),
         }
     }
 }
@@ -608,11 +668,11 @@ pub type Files = BTreeMap<String, std::sync::Arc<str>>;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Entry {
     pub manifest: Manifest,
-    id: String,
+    id: FileHash,
     pub writable: bool,
     /// The selected parent/name identity. A normal edit never implies deletion.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    deletion_slot: Option<String>,
+    deletion_slot: Option<Box<str>>,
 }
 
 impl Entry {
@@ -663,6 +723,45 @@ fn stale_source() -> Problem {
     Problem::stale("Selected source, file identity or mode changed. Start a fresh task.")
 }
 
+// Small explicit grants keep the one-pass serializer. A whole project
+// must not pin an extra JSON-sized buffer in the controller.
+fn tree_hash(domain: &str, value: &impl Serialize, count: usize) -> String {
+    if count > 512 {
+        crate::problem::streamed_digest(domain, value).expect("typed selection is serializable")
+    } else {
+        hash_json(domain, value)
+    }
+}
+
+struct SealedNodes<'a>(&'a BTreeMap<String, Entry>);
+
+impl Serialize for SealedNodes<'_> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.values().map(|e| (&e.manifest, e.writable)))
+    }
+}
+
+// The selected paths already form an exact, unique set. Only a spelling
+// containing an uppercase letter can introduce another ASCII case alias.
+fn unique_spellings(paths: &BTreeMap<String, bool>) -> Result<()> {
+    let mut folded = BTreeSet::new();
+    for path in paths
+        .keys()
+        .filter(|p| p.bytes().any(|b| b.is_ascii_uppercase()))
+    {
+        let lower = path.to_ascii_lowercase();
+        if paths.contains_key(&lower) || !folded.insert(lower) {
+            return Err(Problem::blocked(
+                "Duplicate or case-aliased path in the selected scope.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl Scope {
     /// The caller can issue different permissions on the new task. The same
     /// project, file, bytes and mode must still occupy this exact path.
@@ -697,24 +796,23 @@ impl Scope {
             ));
         }
         let selected = grant.select(&dir, expected.is_some())?;
-        let mut entries = BTreeMap::new();
-        let mut current = Files::new();
-        let mut paths = BTreeSet::new();
-        let mut ids = BTreeSet::new();
+        unique_spellings(&selected.paths)?;
+        // Consuming the sorted selection transfers one copy of each path
+        // and frees its old nodes as we read. Bulk collection keeps the two
+        // immutable maps dense even when the input is already sorted.
+        let count = selected.paths.len().min(8192);
+        let mut entries = Vec::with_capacity(count);
+        let mut current = Vec::with_capacity(count);
+        let mut ids = std::collections::HashSet::with_capacity(count);
         let mut total = 0;
-        for (path, &writable) in &selected.paths {
-            if !paths.insert(path.to_ascii_lowercase()) {
-                return Err(Problem::blocked(
-                    "Duplicate or case-aliased path in the selected scope.",
-                ));
-            }
+        for (path, writable) in selected.paths {
             let deletion_slot = selected
                 .deletions
-                .contains(path)
-                .then(|| selection::slot(&dir, path))
+                .contains(&path)
+                .then(|| selection::slot(&dir, &path))
                 .transpose()?;
             let view = if let Some(slot) = &deletion_slot {
-                let view = selection::observe_slot(&dir, path, slot)?;
+                let view = selection::observe_slot(&dir, &path, slot)?;
                 if !writable
                     || !view.manifest.present
                     || view.source.is_empty()
@@ -726,12 +824,13 @@ impl Scope {
                     ));
                 }
                 view
-            } else if selected.new_files.contains(path) {
-                selection::absent(&dir, path)?
+            } else if selected.new_files.contains(&path) {
+                selection::absent(&dir, &path)?
             } else {
-                read_selected(&dir, path)?
+                read_selected(&dir, &path)?
             };
-            if !ids.insert(view.id.clone()) {
+            let id = FileHash::from_digest(&view.id);
+            if !ids.insert(id) {
                 return Err(Problem::blocked("Aliased file in the selected scope."));
             }
             total += view.source.len();
@@ -742,17 +841,20 @@ impl Scope {
                     "The selected sources exceed 384 KiB."
                 }));
             }
-            entries.insert(
-                path.clone(),
+            current.push((path.clone(), std::sync::Arc::<str>::from(view.source)));
+            entries.push((
+                path,
                 Entry {
                     manifest: view.manifest,
-                    id: view.id,
+                    id,
                     writable,
-                    deletion_slot,
+                    deletion_slot: deletion_slot.map(String::into_boxed_str),
                 },
-            );
-            current.insert(path.clone(), view.source.into());
+            ));
         }
+        drop(ids);
+        let current = current.into_iter().collect();
+        let entries = entries.into_iter().collect();
         let mut scope = Scope {
             root,
             root_id,
@@ -761,12 +863,7 @@ impl Scope {
             revision: String::new(),
         };
         // read_selected has already checked the contents and built each manifest.
-        let nodes: Vec<_> = scope
-            .entries
-            .values()
-            .map(|e| (&e.manifest, e.writable))
-            .collect();
-        scope.revision = scope.hash_nodes(&nodes);
+        scope.revision = scope.hash_nodes(&SealedNodes(&scope.entries));
         let original = Original {
             revision: scope.revision.clone(),
             files: current,
@@ -785,9 +882,9 @@ impl Scope {
             .map(|e| &e.manifest.revision)
             .collect::<Vec<_>>();
         if removals.is_empty() {
-            hash_json("bolt.project/1", nodes)
+            tree_hash("bolt.project/1", nodes, self.entries.len())
         } else {
-            hash_json("bolt.project/2", &(nodes, removals))
+            tree_hash("bolt.project/2", &(nodes, removals), self.entries.len())
         }
     }
     pub fn allows_deletion(&self) -> bool {
@@ -806,7 +903,7 @@ impl Scope {
         if files.len() != self.entries.len() {
             return Err(Problem::blocked("Cannot expand a sealed scope."));
         }
-        let mut nodes = vec![];
+        let mut nodes = Vec::with_capacity(self.entries.len());
         let mut bytes = 0usize;
         for (path, entry) in &self.entries {
             let text = files
@@ -819,13 +916,13 @@ impl Scope {
             let meta = if (!entry.manifest.present && text.is_empty())
                 || original.and_then(|o| o.get(path)) == Some(text)
             {
-                entry.manifest.clone()
+                std::borrow::Cow::Borrowed(&entry.manifest)
             } else {
                 safe_text(text)?;
-                entry.image(text)
+                std::borrow::Cow::Owned(entry.image(text))
             };
             if entry.removable()
-                && (meta.present && meta != entry.manifest
+                && (meta.present && *meta != entry.manifest
                     || !entry.manifest.present
                     || entry.manifest.bytes == 0
                     || !entry.writable)
@@ -834,7 +931,7 @@ impl Scope {
                     "A removal grant cannot edit or create a file.",
                 ));
             }
-            if !entry.writable && meta != entry.manifest {
+            if !entry.writable && *meta != entry.manifest {
                 return Err(Problem::blocked("Read-only input cannot change."));
             }
             nodes.push((meta, entry.writable));
@@ -963,7 +1060,7 @@ impl Scope {
             } else if entry.manifest.present {
                 read_selected(&dir, path)
             } else {
-                selection::observe_slot(&dir, path, &entry.id)
+                selection::observe_slot(&dir, path, &hex::encode(entry.id.0))
             }
             .map_err(|_| stale_source())?;
             if entry.removable() {

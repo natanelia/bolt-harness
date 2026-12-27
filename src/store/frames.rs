@@ -72,31 +72,16 @@ impl Write for Encoder {
     }
 }
 
-struct Space(usize);
-
-impl Write for Space {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0 = self
-            .0
-            .checked_sub(bytes.len())
-            .ok_or(io::ErrorKind::FileTooLarge)?;
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
+pub(super) use crate::problem::streamed_digest;
 
 fn encoded_len(record: &impl Serialize, limit: usize, exhausted: fn() -> Problem) -> Result<usize> {
-    let mut space = Space(limit);
-    serde_json::to_writer(&mut space, record).map_err(|error| {
+    crate::problem::json_bytes(record, limit).map_err(|error| {
         if error.io_error_kind() == Some(io::ErrorKind::FileTooLarge) {
             exhausted()
         } else {
             damaged()
         }
-    })?;
-    Ok(limit - space.0)
+    })
 }
 
 pub(super) fn check_delivery_space(record: &impl Serialize) -> Result<()> {
@@ -104,25 +89,6 @@ pub(super) fn check_delivery_space(record: &impl Serialize) -> Result<()> {
         Problem::exhausted("Receipt space is low. Stopped before the next model request.")
     })?;
     Ok(())
-}
-
-// The old wire hash includes the JSON length *before* its bytes. Count the
-// canonical bytes first, then hash them through a fixed buffer. A project
-// receipt can have more logical bytes than its journal (including duplicate
-// map keys). Neither pass allocates a contiguous serialized project.
-pub(super) fn streamed_digest(domain: &str, value: &impl Serialize) -> Result<String> {
-    use sha2::{Digest, Sha256};
-    let len = encoded_len(value, usize::MAX, full)?;
-    let mut hash = Sha256::new();
-    hash.update((domain.len() as u64).to_le_bytes());
-    hash.update(domain.as_bytes());
-    hash.update((len as u64).to_le_bytes());
-    {
-        let mut writer = io::BufWriter::with_capacity(WINDOW, &mut hash);
-        serde_json::to_writer(&mut writer, value).map_err(|_| damaged())?;
-        writer.flush().map_err(|_| damaged())?;
-    }
-    Ok(hex::encode(hash.finalize()))
 }
 
 fn full() -> Problem {

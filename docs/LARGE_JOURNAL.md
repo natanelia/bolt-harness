@@ -61,4 +61,32 @@ The nested fixture crossed the [32 MiB investigation threshold](PRD.md) during s
 
 An earlier implementation rebuilt a second file map during commit. We alternated three fresh runs of each test executable per layout. The median PSS increase between opening and committing fell from 2,952 to 1,184 KiB on the flat tree and from 1,676 to 1,244 KiB on the nested tree. The builds also differed in unrelated scanner code. Treat these figures as diagnostic observations. Host load varied enough to make speed comparisons unreliable.
 
-The final optimized test executable’s SHA-256 was `97c0d73ca2b1f148231a0faca4762a5f3e125f5e35ab2f1e0ee86ef7d8f19d61`.
+The optimized journal test executable’s SHA-256 before the source sealing follow-up was `97c0d73ca2b1f148231a0faca4762a5f3e125f5e35ab2f1e0ee86ef7d8f19d61`.
+
+## Source sealing follow-up
+
+The earlier nested fixture crossed the process memory investigation threshold even before the journal opened. The seal held a separate set of lowercased names, cloned hex identities, sparse maps built in key order and a second full JSON representation for hashing.
+
+The updated seal consumes the sorted selection, checks mixed-case aliases before reading, keeps file identities and digests as 32-byte values and bulk-builds the immutable maps. A fresh directory walk can borrow identical keys from the approved view. It still enumerates every directory, checks identities and modes, compares all source bytes and rejects unexpected members. The wire representation remains lowercase hexadecimal. Tests compare canonical manifest bytes, inventory membership, deletion-aware revisions, explicit read-only paths and post-approval changes.
+
+Every compact selection used less than 26 MiB of process PSS after sealing. The 16 MiB of approved source is included. The overhead column subtracts that exact input size from median process PSS, retaining the cost of executable pages, metadata and allocator slack.
+
+| Layout | Build | Min KiB | Median KiB | Max KiB | Median overhead KiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Flat | prior | 30,271 | 30,335 | 30,407 | 13,951 |
+| Flat | compact | 24,275 | 24,344 | 24,666 | 7,960 |
+| Nested | prior | 33,799 | 33,870 | 33,998 | 17,486 |
+| Nested | compact | 25,834 | 25,972 | 26,163 | 9,588 |
+
+We ran the same two optimized tests above in 11 fresh processes per build per layout. The following samples show PSS in KiB after sealing and before the journal opened. Order alternated between the builds. The first six trials per build used normal scheduling. The last five used Linux CPU 0, shared with other work.
+
+```text
+Flat prior      30279 30404 30336 30282 30286 30350 30335 30407 30339 30275 30271
+Flat compact    24275 24344 24404 24474 24666 24606 24275 24339 24407 24339 24279
+Nested prior    33860 33923 33860 33998 33934 33870 33867 33799 33863 33931 33991
+Nested compact  25844 25972 25834 25910 25974 25978 26163 26035 25903 26163 25843
+```
+
+The last five trials per build also measured processor time with `getrusage(RUSAGE_CHILDREN)`, one child at a time. Median total CPU for the whole fixture including setup and cleanup moved from 781 to 768 ms flat and 882 to 728 ms nested. Median independent read wall time in that subset increased from 57.8 to 60.6 ms flat and 64.7 to 69.2 ms nested. Timing varied substantially on the shared machine. These measurements support a memory reduction and leave the latency trade-off open. They do not cover an interactive model session.
+
+The test executable hashes were `c812f76dd34d2708f34260de08c4d38213f55b56bd5094d0490f6a0b27debd32` before the change and `908930f7856ec6fd7b4626144f39031af90751a6d2a8849b99ade8fb893fe1ae` after it.

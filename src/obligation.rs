@@ -37,9 +37,9 @@ fn identity(workspace: &Workspace, path: &str) -> String {
     let f = &workspace.files[path];
     let manifest = &workspace.scope.entries[path].manifest;
     if Arc::ptr_eq(f, &workspace.original[path]) {
-        manifest.revision.clone()
+        manifest.revision.into()
     } else {
-        workspace.scope.entries[path].image(f).revision
+        workspace.scope.entries[path].image(f).revision.into()
     }
 }
 

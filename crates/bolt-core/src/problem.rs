@@ -115,6 +115,45 @@ pub fn hash_json<T: Serialize>(domain: &str, thing: &T) -> String {
         &[&serde_json::to_vec(thing).expect("typed value is serializable")],
     )
 }
+/// Count exact serialized bytes, including escaping, without retaining the body.
+pub fn json_bytes(value: &impl Serialize, limit: usize) -> serde_json::Result<usize> {
+    struct Space(usize);
+    impl std::io::Write for Space {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 = self
+                .0
+                .checked_sub(bytes.len())
+                .ok_or(std::io::ErrorKind::FileTooLarge)?;
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut space = Space(limit);
+    serde_json::to_writer(&mut space, value)?;
+    Ok(limit - space.0)
+}
+
+/// Match hash_json for immutable, deterministically serialized values. The
+/// canonical hash prefixes each part with its length, so count first and
+/// hash the second pass through a fixed buffer instead of a project-sized Vec.
+pub fn streamed_digest(domain: &str, value: &impl Serialize) -> Result<String> {
+    use std::io::{BufWriter, Write};
+    let failed = || Problem::recovery("Cannot serialize immutable evidence for its digest.");
+    let len = json_bytes(value, usize::MAX).map_err(|_| failed())?;
+    let mut hash = Sha256::new();
+    hash.update((domain.len() as u64).to_le_bytes());
+    hash.update(domain.as_bytes());
+    hash.update((len as u64).to_le_bytes());
+    {
+        let mut writer = BufWriter::with_capacity(16 * 1024, &mut hash);
+        serde_json::to_writer(&mut writer, value).map_err(|_| failed())?;
+        writer.flush().map_err(|_| failed())?;
+    }
+    Ok(hex::encode(hash.finalize()))
+}
+
 pub fn valid_hex(id: &str, length: usize) -> bool {
     id.len() == length
         && id

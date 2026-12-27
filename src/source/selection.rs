@@ -239,7 +239,7 @@ pub struct Inventory {
 }
 
 #[derive(Default)]
-struct Walk {
+struct Walk<'a> {
     project: bool,
     // Each handle releases its scratch when recursion returns. Only a
     // 16 KiB buffer per active depth is needed on Linux (at most 16).
@@ -247,6 +247,9 @@ struct Walk {
     entries: usize,
     omitted: usize,
     paths: BTreeMap<String, bool>,
+    // A guard has the pinned keys. Still visit every directory and check
+    // every occurrence, but borrow the exact approved spelling on a hit.
+    observed: BTreeMap<&'a str, bool>,
     dirs: BTreeMap<String, String>,
     directory_bytes: usize,
 }
@@ -391,14 +394,14 @@ pub(super) fn select_dir(root: &Dir, path: &str) -> Result<Dir> {
     Ok(selected)
 }
 
-impl Walk {
+impl<'a> Walk<'a> {
     fn visit(
         &mut self,
         dir: &Dir,
         prefix: &str,
         allow: bool,
         globs: &Globs,
-        approved: Option<&Original>,
+        approved: Option<&'a Original>,
     ) -> Result<()> {
         let id = identity(
             &dir.dir_metadata()
@@ -452,19 +455,19 @@ impl Walk {
                 // Only the identical name from this live seal can reuse its
                 // path and disclosure checks. Still enumerate the whole tree,
                 // check entry types, and reconstruct the membership digest.
-                if let Some(original) = approved {
-                    if !original.contains_key(&path) {
-                        return Err(stale_source());
-                    }
+                let duplicate = if let Some(original) = approved {
+                    let (name, _) = original.get_key_value(&path).ok_or_else(stale_source)?;
+                    self.observed.insert(name.as_str(), allow && !protected(name))
                 } else {
                     valid_path(&path)?;
                     safe_text(&path)?;
-                }
-                let writable = allow && !protected(&path);
-                if self.paths.insert(path, writable).is_some() {
+                    let writable = allow && !protected(&path);
+                    self.paths.insert(path, writable)
+                };
+                if duplicate.is_some() {
                     return Err(Problem::blocked("Duplicate directory entry."));
                 }
-                if !self.project && self.paths.len() > PATH_CAP {
+                if !self.project && self.paths.len() + self.observed.len() > PATH_CAP {
                     return Err(Problem::exhausted(
                         "Directory selection exceeds 64 source files. Narrow the scope or add --glob.",
                     ));
@@ -477,7 +480,7 @@ impl Walk {
     }
 }
 impl Inventory {
-    fn walk(&self, dir: &Dir, approved: Option<&Original>) -> Result<(Walk, String)> {
+    fn walk<'a>(&self, dir: &Dir, approved: Option<&'a Original>) -> Result<(Walk<'a>, String)> {
         let mut walk = Walk {
             project: self.project,
             ..Default::default()
@@ -485,7 +488,19 @@ impl Inventory {
         for (path, allow) in &self.directories {
             walk.visit(&select_dir(dir, path)?, path, *allow, &self.globs, approved)?;
         }
-        let id = hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted));
+        let id = if approved.is_some() {
+            tree_hash(
+                "bolt.inventory/1",
+                &(&walk.dirs, &walk.observed, walk.omitted),
+                walk.observed.len(),
+            )
+        } else {
+            tree_hash(
+                "bolt.inventory/1",
+                &(&walk.dirs, &walk.paths, walk.omitted),
+                walk.paths.len(),
+            )
+        };
         Ok((walk, id))
     }
     /// Reconstruct the original inventory from only the approved file
@@ -528,7 +543,11 @@ impl Inventory {
                 walk.omitted += 1;
             }
         }
-        hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted)) == self.membership
+        tree_hash(
+            "bolt.inventory/1",
+            &(&walk.dirs, &walk.paths, walk.omitted),
+            walk.paths.len(),
+        ) == self.membership
     }
     pub(super) fn current(&self, dir: &Dir, approved: Option<&Original>) -> bool {
         self.walk(dir, approved)
@@ -904,5 +923,106 @@ mod tests {
         a.add("context", "dir0").unwrap();
         assert!(a.add("read", "another.py").is_err());
         assert_eq!(a.summary().len(), 64);
+    }
+
+    #[test]
+    fn compact_manifest_preserves_canonical_json_and_rejects_invalid_digests() {
+        let path = "src/item.py";
+        let body = "n = 1\n";
+        let content = digest("bolt.file/1", &[body.as_bytes()]);
+        let revision = digest(
+            "bolt.working/1",
+            &[
+                path.as_bytes(),
+                b"file",
+                &0o644_u32.to_be_bytes(),
+                content.as_bytes(),
+            ],
+        );
+        let old = format!(
+            r#"{{"present":true,"path":"{path}","bytes":6,"mode":420,"content":"{content}","revision":"{revision}"}}"#
+        );
+        let m = Manifest::new(path, 0o644, body);
+        assert_eq!(serde_json::to_string(&m).unwrap(), old);
+        assert_eq!(serde_json::from_str::<Manifest>(&old).unwrap(), m);
+        for invalid in [
+            String::new(),
+            content.to_uppercase(),
+            "g".repeat(64),
+            "0".repeat(63),
+        ] {
+            assert!(serde_json::from_str::<Manifest>(&old.replace(&content, &invalid)).is_err());
+        }
+        let absent = Manifest::absent(path);
+        assert_eq!(
+            absent.revision,
+            digest("bolt.absence/1", &[path.as_bytes()])
+        );
+    }
+
+    #[test]
+    fn folded_aliases_cover_uppercase_collisions_without_a_lowercase_name() {
+        for pair in [
+            ["src/foo.py", "src/Foo.py"],
+            ["src/Foo.py", "SRC/foo.py"],
+            ["Src/Foo.py", "sRC/fOo.py"],
+        ] {
+            let paths = pair.map(|key| (key.to_owned(), true)).into_iter().collect();
+            assert!(unique_spellings(&paths).is_err());
+        }
+        let paths = ["src/Foo.py", "Src/bar.py", "src/item.py"]
+            .map(|key| (key.to_owned(), true))
+            .into_iter()
+            .collect();
+        unique_spellings(&paths).unwrap();
+    }
+
+    #[test]
+    fn borrowed_walk_and_sealed_nodes_match_the_inline_digests_and_recheck_changes() {
+        let temp = tempfile::tempdir().unwrap();
+        let (project, dir) = root(temp.path()).unwrap();
+        let id = directory_id(&dir).unwrap();
+        for i in 0..514 {
+            fs::write(project.join(format!("widget.{i}.py")), "a = 1\n").unwrap();
+        }
+        let mut grant = Approval::default();
+        grant.add("scope", ".").unwrap();
+        grant.add("read", "widget.1.py").unwrap();
+        grant.add("create", "later.py").unwrap();
+        grant.add("delete", "widget.2.py").unwrap();
+        let (scope, original) = Scope::seal_at(&project, &grant, Some((&project, &id))).unwrap();
+        let inv = &scope.inventory;
+        let (walk, _) = inv.walk(&dir, None).unwrap();
+        let old = hash_json("bolt.inventory/1", &(&walk.dirs, &walk.paths, walk.omitted));
+        assert_eq!(inv.membership, old);
+        let (guard, replay) = inv.walk(&dir, Some(&original)).unwrap();
+        assert_eq!(replay, old);
+        assert_eq!(guard.observed.len(), walk.paths.len());
+        assert!(guard.paths.is_empty());
+        let nodes: Vec<_> = scope
+            .entries
+            .values()
+            .map(|e| (&e.manifest, e.writable))
+            .collect();
+        let removed = [scope.entries["widget.2.py"].manifest.revision];
+        assert_eq!(
+            scope.revision,
+            hash_json("bolt.project/2", &(nodes, removed))
+        );
+        assert_eq!(scope.version(&original).unwrap(), scope.revision);
+        let mut changed = original.files.clone();
+        changed.insert("widget.0.py".into(), "a = 2\n".into());
+        assert_eq!(
+            scope.version(&changed).unwrap(),
+            scope.private_id(&changed, &original).unwrap()
+        );
+        changed.insert("widget.1.py".into(), "a = 2\n".into());
+        assert!(scope.private_id(&changed, &original).is_err());
+        fs::write(project.join("widget.513.py"), "a = 2\n").unwrap();
+        assert!(scope.guard(&original).is_err());
+        fs::write(project.join("widget.513.py"), "a = 1\n").unwrap();
+        scope.guard(&original).unwrap();
+        fs::write(project.join("other.py"), "a = 1\n").unwrap();
+        assert!(scope.guard(&original).is_err());
     }
 }
