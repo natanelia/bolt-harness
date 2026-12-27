@@ -449,14 +449,6 @@ impl Store {
         if let Some(index) = r.install_index.as_deref() {
             if r.host == Some(true)
                 && r.install_identity.is_some()
-                && matches!(
-                    retention::exists(&self.dir, &format!("{task}.install")),
-                    Ok(false)
-                )
-                && matches!(
-                    retention::exists(&self.dir, &format!("{task}.installed")),
-                    Ok(false)
-                )
                 && self.validate_originals(r, index).is_ok()
             {
                 return;
@@ -1254,6 +1246,7 @@ pub enum JournalRecord<R> {
     },
     Installed {
         identity: String,
+        timing: crate::runtime::SaveTiming,
     },
 }
 
@@ -1323,6 +1316,12 @@ impl Journal {
         )?;
         if replay.complete()?.0 != *receipt {
             return Err(damaged());
+        }
+        if let Some(index) = &receipt.install_index {
+            // The same check runs before the first swap, after settlement
+            // sync and on every later review. A final failure withdraws only
+            // the settlement, leaving the original intent on hold.
+            store.validate_originals(receipt, index)?;
         }
         Ok(())
     }
@@ -1540,12 +1539,10 @@ fn replay_frames(
         visit(&record);
         if let Some(mut released) = delivered.take() {
             if released.install_index.is_some() {
-                if let Record::Installed { identity } = record
+                if let Record::Installed { identity, timing } = record
                     && data.is_empty()
-                    && valid_hex(&identity, 64)
                 {
-                    released.install_identity = Some(identity);
-                    released.host = Some(true);
+                    released.saved(identity, timing)?;
                     return Ok(Replay::Complete(Box::new(released), dispatch));
                 }
                 return Err(damaged());

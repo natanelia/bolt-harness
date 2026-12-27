@@ -256,6 +256,37 @@ impl Access {
 }
 
 impl Receipt {
+    pub(super) fn saved(
+        &mut self,
+        identity: String,
+        timing: crate::runtime::SaveTiming,
+    ) -> Result<()> {
+        if !valid_hex(&identity, 64)
+            || timing.elapsed_us < self.elapsed_us
+            || self.install_index.is_none()
+            || self.host.is_some()
+        {
+            return Err(damaged());
+        }
+        self.trace.saved(&self.task, &self.revision, timing);
+        self.trace.validate(&self.task, timing.elapsed_us)?;
+        self.elapsed_us = timing.elapsed_us;
+        match timing.stop {
+            Some(Status::Cancelled) => self.issue(Problem::new(
+                Status::Cancelled,
+                "Cancelled as the project save finished. Files were saved.",
+            )),
+            Some(Status::Exhausted) => self.issue(Problem::exhausted(
+                "Deadline reached or unavailable as the project save finished. Files were saved.",
+            )),
+            None if !self.limits.expired(timing.elapsed_us) => (),
+            _ => return Err(damaged()),
+        }
+        self.install_identity = Some(identity);
+        self.host = Some(true);
+        Ok(())
+    }
+
     pub(super) fn installable(&self) -> bool {
         !self.patch.is_empty()
             && self.scope.inventory.project
@@ -277,6 +308,11 @@ impl Store {
     /// match the ordered, hashed list from the journal. Read numbered leaves
     /// one at a time and compare each body to the original sealed manifest.
     pub(super) fn validate_originals(&self, r: &Receipt, expected: &str) -> Result<()> {
+        for suffix in ["install", "installed"] {
+            if retention::exists(&self.dir, &format!("{}.{suffix}", r.task))? {
+                return Err(damaged());
+            }
+        }
         let dir = self
             .dir
             .open_dir_nofollow(format!("{}-original", r.task))
@@ -332,6 +368,7 @@ impl Access {
         if LIMIT.saturating_sub(journal.written) < 1024 {
             return Err(Problem::exhausted("Journal space is low. No project save."));
         }
+        let mark = r.trace.start(clock, "project_save", &r.revision);
         self.check_task(r, clock)?;
         r.current_with(Some(original))?;
         if r.scope.private_id(files, original)? != r.revision {
@@ -374,7 +411,6 @@ impl Access {
         }
         put(&backup, "paths.json", &list)?;
         let originals = original_index(&list);
-        store.validate_originals(r, &originals)?;
         r.scope.guard(original)?;
         check()?;
         let mut staged = std::collections::BTreeMap::new();
@@ -391,11 +427,11 @@ impl Access {
             staged.insert(path.as_str(), identity);
         }
         let (_, identity) = r.scope.observe_postimage(&r.revision, Some(&staged))?;
+        let timing = mark.saved(clock);
         let cut = journal.written as u64;
-        r.install_identity = Some(identity.clone());
-        r.host = Some(true);
+        r.saved(identity.clone(), timing)?;
         if journal
-            .append(&Record::Installed { identity })
+            .append(&Record::Installed { identity, timing })
             .and_then(|_| journal.validate(&store, r))
             .is_err()
         {

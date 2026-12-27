@@ -496,6 +496,35 @@ pub struct Mark {
     start: u64,
     cpu: Option<u64>,
 }
+/// A journaled save finishes after the private receipt was sealed. Keep
+/// monotonic span times separate from the suspend-aware task deadline.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveTiming {
+    start_us: u64,
+    finish_us: u64,
+    cpu_us: Option<u64>,
+    pub elapsed_us: u64,
+    pub stop: Option<Status>,
+}
+
+impl Mark {
+    pub fn saved(self, clock: &Clock) -> SaveTiming {
+        let finish_us = clock.elapsed();
+        let cpu_us = controller_cpu()
+            .zip(self.cpu)
+            .map(|(end, start)| end.saturating_sub(start));
+        let (elapsed_us, guard) = clock.observation();
+        SaveTiming {
+            start_us: self.start,
+            finish_us,
+            cpu_us,
+            elapsed_us,
+            stop: guard.err().map(|p| p.status),
+        }
+    }
+}
+
 impl Trace {
     pub fn new() -> Self {
         Self {
@@ -525,13 +554,6 @@ impl Trace {
         let cpu = controller_cpu()
             .zip(mark.cpu)
             .map(|(end, start)| end.saturating_sub(start));
-        let seq = self.spans.len() + 1;
-        let parents = mark.parents;
-        let ready = parents
-            .iter()
-            .map(|i| self.spans[i - 1].finish_us)
-            .max()
-            .unwrap_or(0);
         // The memory probes perform their own I/O. Avoid redundant scans at
         // adjacent bookkeeping spans. Sample the actual producer, then exit.
         if !matches!(
@@ -547,6 +569,41 @@ impl Trace {
         ) {
             self.memory.sample(&metrics);
         }
+        self.record(task, mark, metrics, problem, (finish_us, cpu));
+    }
+
+    pub(crate) fn saved(&mut self, task: &str, revision: &str, timing: SaveTiming) {
+        let mark = Mark {
+            parents: self.frontier(),
+            op: "project_save",
+            revision: revision.into(),
+            start: timing.start_us,
+            cpu: None,
+        };
+        self.record(
+            task,
+            mark,
+            Metrics::default(),
+            None,
+            (timing.finish_us, timing.cpu_us),
+        );
+    }
+
+    fn record(
+        &mut self,
+        task: &str,
+        mark: Mark,
+        metrics: Metrics,
+        problem: Option<&Problem>,
+        (finish_us, cpu): (u64, Option<u64>),
+    ) {
+        let seq = self.spans.len() + 1;
+        let parents = mark.parents;
+        let ready = parents
+            .iter()
+            .map(|i| self.spans[i - 1].finish_us)
+            .max()
+            .unwrap_or(0);
         let memory_scope = if metrics.qemu_elapsed_us.is_some() {
             "controller, QEMU and worker measured separately"
         } else {

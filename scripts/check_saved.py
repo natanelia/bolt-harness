@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
@@ -127,6 +128,29 @@ def exercise(binary, home, secret, checked, wide=False):
         return rows
 
     normal = 0 if checked else 5
+    # Synthesize a stop observed *after* the last swap but before its
+    # settlement. Preserve the prior chain, and recompute the frame CRC.
+    def sample(**changes):
+        record = dict(finish[1], timing=dict(finish[1]["timing"], **changes))
+        body = json.dumps(record, separators=(",", ":")).encode()
+        header = bytearray(data[finish[0]:finish[0]+44])
+        header[8:12] = len(body).to_bytes(4, "little")
+        frame = header+body
+        journal.write_bytes(data[:finish[0]]+frame+zlib.crc32(frame).to_bytes(4, "little"))
+
+    for stop, code in [("cancelled", 130), ("exhausted", 3)]:
+        sample(stop=stop)
+        late = run("review", task, code=code)[-1]["receipt"]
+        require(late["status"] == stop and late["host_changes"] is True and
+                not late["unresolved_effects"], "A late stop hid the save or retained verification")
+        recovery = run("recover", task)[-1]["result"]
+        require(recovery["recorded"] == stop and recovery["pending"] is None,
+                "Late stop did not survive replay")
+    for change in [dict(stop="verified"), dict(finish_us=0), dict(elapsed_us=0)]:
+        sample(**change)
+        require("receipt" not in run("review", task, code=6)[-1],
+                "Malformed settlement received a delivery")
+    journal.write_bytes(data)
     rows = run("review", task, code=normal)
     receipt = rows[-1]["receipt"]
     impact, = [r["data"] for r in rows if r.get("operation") == "impact"]
@@ -181,7 +205,16 @@ def exercise(binary, home, secret, checked, wide=False):
             text = receive(fd, PLAIN)
             require(b"Exported verified patch and inverse" in text, text[-440:])
         os.write(fd, b"/exit\r")
-    final = run("explain", task, code=normal)[-1]["receipt"]
+    explained = run("explain", task, code=normal)
+    final = explained[-1]["receipt"]
+    save, = [r["data"] for r in explained if r.get("operation") == "timing"
+             and r["data"]["operation"] == "project_save"]
+    timing = finish[1]["timing"]
+    require(save["revision"] == receipt["candidate"]
+            and 0 < save["start_us"] == timing["start_us"] < save["finish_us"] == timing["finish_us"]
+            <= final["elapsed_us"] == timing["elapsed_us"]
+            and save["controller_cpu_us"] == timing["cpu_us"] and timing["stop"] is None,
+            "Installation was omitted from receipt timing")
     require(final["status"] == receipt["status"] and final["review"]["action"] == "accept",
             "Approval changed the automatic verdict")
     if checked:
@@ -279,7 +312,7 @@ def exercise(binary, home, secret, checked, wide=False):
     require(source.read_bytes() == AFTER and (before_dir/"0.before").read_bytes() == BODY,
             "Changed checkout or backup")
     return dict(status=receipt["status"], review="accept", protected=PROTECTED if wide else int(checked),
-                seal="matched", interruptions=len(cases)+8, changed_identity="rejected")
+                seal="matched", interruptions=len(cases)+8, late_stops=2, malformed=3, changed_identity="rejected")
 
 
 def run(binary, checked):
