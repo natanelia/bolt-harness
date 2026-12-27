@@ -661,8 +661,8 @@ pub(crate) fn run_planned(
         r.authority()?;
         // Interactive reviews waited for a human and must reopen the
         // selection here. A saved project grant confirmed the very seal
-        // we just checked, with no wait. execute() reopens it again after
-        // local bookkeeping, before any operation can use the source.
+        // we just checked, with no wait. Reopen after local bookkeeping
+        // at the first operation or disclosure boundary.
         if trust.is_none() || live {
             scope.guard(&base)?;
         }
@@ -905,7 +905,11 @@ pub(crate) fn run_planned(
         ));
     }
     r.trace.memory.close();
-    r.refresh(clock, &agent.workspace.original);
+    if agent.trust.is_some() && agent.log.is_some() {
+        r.prepare_delivery(clock, &agent.workspace.original);
+    } else {
+        r.refresh(clock, &agent.workspace.original);
+    }
     if r.problems.is_empty() && !matches!(r.status, Status::Answered | Status::Verified) {
         r.issue(Problem::partial("No accepted result was produced."));
     }
@@ -1675,14 +1679,22 @@ impl Agent<'_> {
         materialized: Option<String>,
         focus: Option<Focus>,
     ) -> Result<()> {
-        // A local read-only client gets a prompt for the already sealed
-        // revision. It cannot see source or run an action until the guard
-        // after input. Do not rescan solely to ask it for that input.
-        if self.attached_read() && req.patch.is_none() && seed.is_none() && self.r.frozen.is_none()
+        // This stage only selects the driver. An attached client still
+        // gets no source before its response. Project chat rechecks the
+        // seal after any account wait and before each opening operation
+        // or model dispatch. No restore, patch or baseline can take this path.
+        let deferred = self.trust.is_some()
+            && self.r.host_commands.is_none()
+            && matches!(req.intent, "ask" | "chat")
+            && matches!(req.provider, Some(Route::Local | Route::ChatGpt))
+            && (req.intent == "chat" || self.r.frozen.is_none());
+        if (deferred || (self.attached_read() && self.r.frozen.is_none()))
+            && req.patch.is_none()
+            && seed.is_none()
+            && materialized.is_none()
         {
-            self.clock.guard()?;
-            self.r.authority()?;
-            self.recheck_addons()?;
+            self.ready()?;
+            self.permissions()?;
         } else {
             self.guard()?;
         }

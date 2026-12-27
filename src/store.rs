@@ -758,13 +758,41 @@ impl Receipt {
             .min_by_key(|s| s.priority())
             .unwrap();
     }
+    /// After the post-response guard a cited project answer only needs
+    /// validation against the immutable bytes to write Prepared. This frame
+    /// cannot deliver an answer. These providers always perform both fresh
+    /// checks in Journal::commit, before and after durable Delivery.
+    pub(crate) fn prepare_delivery(&mut self, clock: &Clock, original: &Original) {
+        if self.status == Status::Answered
+            && self.problems.is_empty()
+            && self.scope.inventory.project
+            && self.host_commands.is_none()
+            && matches!(self.provider.as_str(), "local" | "chatgpt")
+            && self.revision == self.scope.revision
+            && self.patch.is_empty()
+            && self.usage.edits == 0
+            && self.usage.checks == 0
+        {
+            self.check_delivery(clock, |r| {
+                r.basis()?;
+                r.validate_evidence(original, Some(original))
+            });
+        } else {
+            self.refresh(clock, original);
+        }
+    }
+
     pub fn refresh(&mut self, clock: &Clock, original: &Original) {
+        self.check_delivery(clock, |r| r.current_with(Some(original)));
+    }
+
+    fn check_delivery(&mut self, clock: &Clock, validate: impl FnOnce(&Self) -> Result<()>) {
         let (elapsed, guard) = clock.observation();
         self.elapsed_us = self.elapsed_us.max(elapsed);
         if let Err(p) = guard {
             self.issue(p);
         }
-        if let Err(p) = self.current_with(Some(original)) {
+        if let Err(p) = validate(self) {
             self.issue(p);
         }
         let (elapsed, guard) = clock.observation();
