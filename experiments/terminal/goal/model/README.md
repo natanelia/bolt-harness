@@ -2,11 +2,11 @@
 
 ## Trust a project
 
-[ProjectTrust.tla](ProjectTrust.tla) models two ordinary requests across a restart. It checks that a one-time decision cannot survive the restart, buffered input cannot approve a task, and dispatch requires the same folder, destination and policy. A different terminal can revoke saved trust and issue a new grant for the same project. The original request must still stop.
+[ProjectTrust.tla](ProjectTrust.tla) models two ordinary requests across a restart. It checks that full access cannot survive the restart, buffered input cannot approve a task, and dispatch requires the same folder, destination and policy. A different terminal can revoke saved trust and issue a new grant for the same project. The original request must still stop.
 
 The model treats the binding and generation as opaque identifiers and assumes a reliable private store. It does not model terminal byte parsing or filesystem operations. Run `python3 scripts/check_chat_goal.py /path/to/bh` on Linux to exercise the real input loop, changed model, folder replacement and a second terminal revoking access during an offline provider call.
 
-From the repository root, run the following check with the pinned TLC jar and installed tla-ts package. Both engines explored 776 distinct states in this bounded model. Omitting the generation comparison deliberately fails `Authorized` after six states.
+From the repository root, run the following check with the pinned TLC jar and installed tla-ts package. Both engines explored 906 distinct states in this bounded model. Omitting the generation comparison deliberately fails `Authorized` after six states.
 
 ```sh
 python3 -EsB - <<'PY'

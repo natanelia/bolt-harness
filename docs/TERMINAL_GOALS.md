@@ -48,11 +48,11 @@ Check the folder and model when Bolt asks **Trust this project?** Choose a lette
 
 | Choice | What Bolt can do | Lifetime |
 | --- | --- | --- |
-| **r · Keep this project read-only** | Inspect supported source and answer questions. No edits or project tests. | Saved for this folder and model |
+| **r · Read only** | Inspect supported source and answer questions. No edits or project tests. | Saved for this folder and model |
 | **y · Trusted** | Inspect the project, run supported checks in isolation and save changes to eligible existing source files. | Saved for this folder and model |
 | **f · Full access** | Same direct edits, plus `/project PATH` to switch to another folder you name. Bolt checks access in the new folder before reading its code. | Current terminal only |
 
-**o · Read only for this request** lets Bolt answer once. Bolt asks again on your next request. **n** cancels. Every mode can send prompts, supported code including untracked files, and tool results to the selected model. Full access keeps the isolated runner and managed restrictions. It does not give the model an unrestricted host shell. Any old approval for private edits needs a fresh decision.
+**n** cancels. Every mode can send prompts, supported code including untracked files, and tool results to the selected model. Full access keeps the isolated runner and managed restrictions. It does not give the model an unrestricted host shell. Any old approval for private edits needs a fresh decision.
 
 ### Direct changes
 

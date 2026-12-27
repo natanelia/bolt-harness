@@ -512,15 +512,15 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
                 unchanged()
                 guest_results.append(dict(status=status, runs=runs))
             send(b"/exit\r")
-    # Exercise persistent and single-use grants through the real terminal.
+    # Exercise the three modes through the real terminal.
     suite.unlink(missing_ok=True)
     source.write_bytes(BODY)
     initial = tree(project)
     def offer():
         send(ASK + b"\r")
         data = receive(fd, b"then Enter")
-        require(b"Trust this project?" in data and b"Read only for this request" in data
-                and b"Keep this project read-only" in data
+        require(b"Trust this project?" in data and b"[o]" not in data
+                and all(label in data for label in (b"[r] Read only", b"[y] Trusted", b"[f] Full access"))
                 and b"untracked" in data and b"Type " not in data and SOURCE.encode() not in data,
                 "Expected one compact prompt before reading files")
 
@@ -548,8 +548,8 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
                     "A cancelled, pasted or batched choice authorized work")
         offer()
         type_code(proc, fd, b"o")
-        answer()
-        require(not grants(), "One-time approval persisted")
+        require(b"cancelled" in read() and not grants() and (trace(), journals()) == before,
+                "The removed shortcut granted access")
         offer()
         type_code(proc, fd, b"y")
         answer()
@@ -705,7 +705,7 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
         require(source.read_bytes() == external and b"Saved to project" not in failed,
                 "The agent overwrote a competing save")
         send(b"/exit\r")
-    return dict(project_trust="single-use, persistent, restart, changed policy, changed model, bare, replaced folder, concurrent revocation",
+    return dict(project_trust="read only, trusted, full access, restart, changed policy, changed model, bare, replaced folder, concurrent revocation",
                 schema="bolt.terminal-goal/2", binary=sha(binary), script=sha(HERE),
                 inference=False, transport="authenticated Unix fixture socket",
                 rejected_before_dispatch=cases, investigation=investigation, proposal=proposal,

@@ -13,7 +13,7 @@ pub(super) enum Mode {
 }
 
 enum Gate<'a> {
-    Project(&'a mut u8, bool),
+    Project(&'a mut u8),
     Preview,
     Request(&'static str),
 }
@@ -34,22 +34,10 @@ pub(super) fn preview(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut boo
     collect(ui, clock, plain, pending, Gate::Preview).map(|_| ())
 }
 
-pub(super) fn project(
-    ui: &mut Ui,
-    clock: &Clock,
-    plain: bool,
-    pending: &mut bool,
-    force: bool,
-) -> Result<u8> {
-    let mut remember = 0;
-    collect(
-        ui,
-        clock,
-        plain,
-        pending,
-        Gate::Project(&mut remember, force),
-    )?;
-    Ok(remember)
+pub(super) fn project(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool) -> Result<u8> {
+    let mut mode = 0;
+    collect(ui, clock, plain, pending, Gate::Project(&mut mode))?;
+    Ok(mode)
 }
 
 fn collect(
@@ -87,16 +75,10 @@ fn collect(
     let prefix = if plain { "" } else { "\x1b[?2004h" };
     let answer = (|| {
         let instruction = format!("Type {challenge} and press Enter.");
-        let prompt = if let Gate::Project(_, force) = &gate {
+        let prompt = if matches!(gate, Gate::Project(_)) {
             format!(
-                "{prefix}\n  [r] Keep this project read-only    {}    [f] Full access\n  {}    {}   {}",
-                ui.style("[y] Trust project", "1;38;5;75"),
-                if *force {
-                    String::new()
-                } else {
-                    ui.style("[o] Read only for this request", "1")
-                },
-                "[n] Cancel",
+                "{prefix}\n  [r] Read only    {}    [f] Full access\n  [n] Cancel    {}",
+                ui.style("[y] Trusted", "1;38;5;75"),
                 ui.style("then Enter", "2")
             )
         } else if ui.inline() {
@@ -124,14 +106,14 @@ fn collect(
                 continue;
             }
             *pending = true;
-            if let Gate::Project(remember, _) = &mut gate
+            if let Gate::Project(mode) = &mut gate
                 && !line.rejected
                 && n == 1
                 && line.next == b"y"
             {
                 match keys[0].to_ascii_lowercase() {
-                    choice @ (b'o' | b'y' | b'f' | b'r') => {
-                        **remember = choice;
+                    choice @ (b'y' | b'f' | b'r') => {
+                        **mode = choice;
                         keys[0] = b'y';
                     }
                     // A decline can never become approval, even with a suffix.

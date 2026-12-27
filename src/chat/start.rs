@@ -74,44 +74,32 @@ impl Session {
             );
             ui.event("trust", json!({}), &description)?;
             ui.confirm_notice(clock)?;
-            let remember = confirm::project(
-                ui,
-                clock,
-                self.plain,
-                &mut self.unfinished_confirmation,
-                force,
-            )?;
+            let choice =
+                confirm::project(ui, clock, self.plain, &mut self.unfinished_confirmation)?;
             clock.guard()?;
             if access != inspect()? {
                 return Err(Problem::stale(
                     "The project or model changed. Please try again.",
                 ));
             }
-            if force && remember == b'o' {
-                return Err(Problem::blocked(
-                    "One-time read access is available when you send a request. Access unchanged.",
-                ));
-            }
-            access.mode = remember;
-            if matches!(remember, b'y' | b'f') {
+            access.mode = choice;
+            if matches!(choice, b'y' | b'f') {
                 clock
                     .limits
                     .permit(Some(base), &[Right::Edit, Right::Publish])?;
             }
-            if remember != b'o' {
-                access.save()?;
-                ui.event(
-                    "trusted",
-                    json!({}),
-                    match remember {
-                        b'r' => "  Read only. Use /mode to switch.",
-                        b'f' => "  Full access this session. Use /project PATH to switch folders.",
-                        _ => "  Trusted. Use /untrust to revoke.",
-                    },
-                )?;
-            }
+            access.save()?;
+            ui.event(
+                "trusted",
+                json!({}),
+                match choice {
+                    b'r' => "  Read only. Use /mode to switch.",
+                    b'f' => "  Full access this session. Use /project PATH to switch folders.",
+                    _ => "  Trusted. Use /untrust to revoke.",
+                },
+            )?;
         }
-        self.access_mode = if access.mode == b'o' { 0 } else { access.mode };
+        self.access_mode = access.mode;
         self.full_token = if access.mode == b'f' {
             access.token().map(Vec::from)
         } else {
@@ -177,9 +165,7 @@ impl Session {
             confirm::preview(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
             None
         };
-        let read_only = access
-            .as_ref()
-            .is_some_and(|a| matches!(a.mode, b'r' | b'o'));
+        let read_only = access.as_ref().is_some_and(|a| a.mode == b'r');
         if read_only && mode == confirm::Mode::Fix {
             return Err(Problem::blocked(
                 "Read only. Use /mode to change permissions.",
