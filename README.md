@@ -2,7 +2,7 @@
 
 **An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.10 (development build)
 
-**[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. Review access, then get a cited answer or a private patch. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
+**[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. On the first request, choose **Trust project** to keep chatting across restarts or **Just once** for a single request. Use `/untrust` to forget the project. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
 
 Chat starts with **No task limit**. Choose a deadline or decision and edit limits when you need them. Managed restrictions, resource and spending controls still apply. Press **Ctrl+C** to stop.
 

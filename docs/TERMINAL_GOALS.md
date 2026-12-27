@@ -42,13 +42,17 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 > Make vouchers cover items only. Keep shipping free when the original subtotal is at least $50.
 
-1. Check the folder. Type **y** and press Enter to preview it locally. This allows a local preview of up to 64 supported files totaling 384 KiB, including untracked code.
-2. Review the file list, proposed test, provider and limits. **Read** means Bolt may inspect the file. **Edit copy** also permits a private edit. The provider can receive your request, selected code and tool results.
-3. Type the fresh code and press Enter to approve this request. Pasting is disabled. Press **Ctrl+C** to cancel. Bolt checks that the files and permissions still match before it starts.
+When Bolt asks **Trust this project?**, check the folder and model. Press **y** then **Enter** to trust the project, **o** then **Enter** for just this request, or **Ctrl+C** to cancel. After trusting it, type the next question or change directly. Closing and reopening Bolt keeps your choice.
 
-Bolt should find the calculation in `shop/pricing.py`. After the fix, the customer still owes **$5.50** for shipping. For a checked repair, look for `tests/test_checkout.py` in the preview.
+Trust lets Bolt share your prompts, supported code (including untracked files) and tool results with the selected model. Bolt selects up to 64 files totaling 384 KiB per request and checks their current contents each time. It can propose private changes and use isolated tests. The permission does not cover writing to your checkout or exporting a patch.
 
-Project tests require the [Linux x86-64 test guest](RUNNER.md#install-the-separate-guest). If a required test can’t run, Bolt stops. If the preview says **unverified proposal only**, you can inspect an edit without a passing test result.
+Use `/untrust` to remove saved access for this folder. Bolt keeps the preference outside the project in its private state directory. A different folder, model, account session or managed policy requires a new decision. Explicit file selections have their own scope. Use `/clear` to remove those selections.
+
+Project trust is available for ordinary ChatGPT and local model chats. Use `--bare` for a detailed file preview and one-request confirmation every time. No-history mode, metered Bedrock, the external Codex adapter and enabled add-ons also keep the detailed flow.
+
+Bolt should find the calculation in `shop/pricing.py`. After the fix, the customer still owes **$5.50** for shipping. Use `/why` to see whether Bolt ran `tests/test_checkout.py`.
+
+Project tests require the [Linux x86-64 test guest](RUNNER.md#install-the-separate-guest). If a required test can’t run, Bolt stops. An **Unverified patch** is a proposal without a passing check.
 
 In ordinary chat, Bolt waits for a proposed edit before running the baseline check. A question can finish with references without starting the Linux guest. For a repair, the original behavior must match the baseline before the edit can proceed. Bolt checks each candidate against the same expectations.
 
