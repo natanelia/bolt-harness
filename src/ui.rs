@@ -863,7 +863,7 @@ impl Ui {
             }
         }
         self.event("terminal", data, &msg)?;
-        if self.inline() {
+        if self.chat != Chat::Off {
             self.summary = Some(Box::new(crate::chat::statusline::Summary::capture(r)));
         }
         self.patch_shown = self.inline()

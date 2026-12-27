@@ -38,6 +38,8 @@ struct Counts {
     cached: u64,
     reasoning: u64,
     cache_reports: u32,
+    cache_input: u64,
+    cache_hits: u32,
     reasoning_reports: u32,
 }
 
@@ -52,6 +54,8 @@ impl Counts {
         if let Some(c) = t.cached_input {
             self.cached += c;
             self.cache_reports += 1;
+            self.cache_input += t.input;
+            self.cache_hits += u32::from(c != 0);
         }
         if let Some(r) = t.reasoning {
             self.reasoning += r;
@@ -151,6 +155,21 @@ impl Usage {
         public["reasoning_tokens"] = json!(reasoning.then_some(counts.reasoning));
         public["non_reasoning_output_tokens"] =
             json!(reasoning.then(|| counts.output - counts.reasoning));
+        let attempts = self.attempts();
+        // A missing counter isn't a miss. Compare quantities only on the
+        // same observed subset. Positive reads don't prove eligibility.
+        let covered = all && counts.cache_reports != 0;
+        let ratio = |n: u64, d: u64| (d != 0).then(|| n as f64 / d as f64);
+        public["cache"] = json!({
+            "reporting_turns":counts.cache_reports,
+            "coverage":if provider(route) {ratio(u64::from(counts.cache_reports),attempts)} else {None},
+            "positive_reads":covered.then_some(counts.cache_hits),
+            "observed_hit_rate":covered.then(||ratio(u64::from(counts.cache_hits),u64::from(counts.cache_reports))),
+            "covered_input_tokens":covered.then_some(counts.cache_input),
+            "covered_cached_tokens":covered.then_some(counts.cached),
+            "observed_share":covered.then(||ratio(counts.cached,counts.cache_input)),
+            "eligible_hit_rate":Value::Null
+        });
         public["token_coverage"] = json!({
             "attempts":provider(route).then(|| self.attempts()),"reported":reports,
             "complete":complete,"cache_reports":counts.cache_reports,
@@ -274,6 +293,48 @@ mod tests {
         assert_eq!(view["output_tokens"], 60);
         assert_eq!(view["non_reasoning_output_tokens"], 36);
         assert!(view["billed_microusd"].is_null());
+    }
+
+    #[test]
+    fn cache_coverage_is_distinct_from_incidence_and_weighted_share() {
+        let (u, t, _) = observe(&[
+            Some(REPORT),
+            Some(Tokens {
+                input: 900,
+                cached_input: Some(0),
+                ..REPORT
+            }),
+            Some(Tokens {
+                input: 300,
+                cached_input: None,
+                ..REPORT
+            }),
+            None,
+        ]);
+        let v = project(&u, &t);
+        let c = &v["cache"];
+        assert_eq!(c["reporting_turns"], 2);
+        assert_eq!(c["coverage"], 0.5);
+        assert_eq!(c["covered_input_tokens"], 1000);
+        assert_eq!(c["covered_cached_tokens"], 75);
+        assert_eq!(c["observed_share"], 0.075);
+        assert_eq!(c["observed_hit_rate"], 0.5);
+        assert_eq!(c["positive_reads"], 1);
+        assert!(c["eligible_hit_rate"].is_null());
+        assert!(v["cached_input_tokens"].is_null());
+        for reports in [
+            vec![None],
+            vec![Some(Tokens {
+                cached_input: None,
+                ..REPORT
+            })],
+        ] {
+            let (u, t, _) = observe(&reports);
+            let v = project(&u, &t);
+            assert_eq!(v["cache"]["coverage"], 0.0);
+            assert!(v["cache"]["observed_hit_rate"].is_null());
+            assert!(v["cache"]["observed_share"].is_null());
+        }
     }
 
     #[test]

@@ -63,7 +63,7 @@ fn failure(code: Option<&str>, status: u16) -> Problem {
 
 fn template(model: &str, tools: crate::provider::ToolSet) -> Value {
     json!({
-        "model":model,"store":false,"stream":true,"instructions":crate::host::instructions(tools),
+        "model":model,"store":false,"stream":true,"instructions":provider::policy(tools),
         "input":[{"role":"user","content":null}],
         "text":{"format":{"type":"json_schema","name":"bolt_decision","strict":true,
                          "schema":provider::schema(tools)}}

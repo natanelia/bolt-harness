@@ -1540,6 +1540,7 @@ impl Agent<'_> {
         let mut tools =
             provider::ToolSet::new(self.r.intent == "ask", self.r.scope.allows_deletion());
         tools.project_chat = self.trust.is_some();
+        tools.guided = self.r.limits.help_level == guidance::Level::Guided;
         if let Some(plan) = &self.r.addons {
             plan.enable(&mut tools);
         }
@@ -1891,11 +1892,9 @@ impl Agent<'_> {
         }
         let prompt = self
             .recent
-            .render(
-                context,
-                crate::host::instructions(self.tools()),
-                |view, free| guidance::attach(&mut self.r, view, free),
-            )
+            .render(context, provider::policy(self.tools()), |view, free| {
+                guidance::attach(&mut self.r, view, free)
+            })
             .ok_or_else(|| {
                 Problem::exhausted("The active observation cannot fit the model context.")
             })?;

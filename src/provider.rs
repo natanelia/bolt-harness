@@ -3,6 +3,8 @@
 pub mod bedrock;
 pub mod chatgpt;
 mod https;
+mod instructions;
+pub use instructions::policy;
 mod legacy;
 pub mod local;
 use crate::{

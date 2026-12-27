@@ -73,6 +73,7 @@ fields! {
     Guidance "guidance" "Guidance" "Active help level";
     History "history" "History" "Whether task receipts are kept";
     Keys "shortcuts" "Shortcuts" "Keyboard help hint";
+    CacheShare "cache-share" "Cache share" "Cached / reported input · * partial";
 }
 
 const DEFAULT: &[Field] = &[Model, Project, Keys];
@@ -271,6 +272,7 @@ impl Session {
             Input => t.tokens("in", t.input, t.reports),
             Output => t.tokens("out", t.output, t.reports),
             Cached => t.tokens("cached", t.cached, t.cache_reports),
+            CacheShare => t.cache_share(),
             Reasoning => t.tokens("reasoning", t.reasoning, t.reasoning_reports),
             LastPrompt => r
                 .and_then(|s| s.last_input)
@@ -387,6 +389,16 @@ impl Session {
                 .collect::<Vec<_>>()
                 .join("  ·  ");
             println!("  {title:<12}{row}");
+        }
+        let totals = &self.bar.totals;
+        if totals.cache_reports > 0 {
+            println!(
+                "  Cache       {} · {} of {} requests reported · {} with a hit",
+                totals.cache_share(),
+                totals.cache_reports,
+                totals.requests,
+                totals.positive_reads
+            );
         }
         if let Some(s) = self.bar.sample {
             println!(

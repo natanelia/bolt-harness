@@ -13,6 +13,8 @@ pub(super) struct Totals {
     pub output: u64,
     pub cached: u64,
     pub cache_reports: u64,
+    pub covered_input: u64,
+    pub positive_reads: u64,
     pub reasoning: u64,
     pub reasoning_reports: u64,
 }
@@ -27,9 +29,26 @@ impl Totals {
             output,
             cached,
             cache_reports,
+            covered_input,
+            positive_reads,
             reasoning,
             reasoning_reports
         );
+    }
+    pub fn cache_share(&self) -> String {
+        if self.covered_input == 0 {
+            return "cache —".into();
+        }
+        // Never round a nearly complete prefix to 100%.
+        let percent = u128::from(self.cached) * 100 / u128::from(self.covered_input);
+        format!(
+            "{percent}% cached{}",
+            if self.cache_reports < self.requests {
+                "*"
+            } else {
+                ""
+            }
+        )
     }
     pub fn tokens(&self, name: &str, count: u64, reports: u64) -> String {
         if reports == 0 {
@@ -93,6 +112,8 @@ impl Summary {
                 if let Some(n) = tokens.cached_input {
                     totals.cache_reports += 1;
                     totals.cached += n;
+                    totals.covered_input += tokens.input;
+                    totals.positive_reads += u64::from(n > 0);
                 }
                 if let Some(n) = tokens.reasoning {
                     totals.reasoning_reports += 1;
@@ -137,6 +158,26 @@ impl Summary {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cache_share_uses_the_covered_input_and_never_rounds_up() {
+        let mut t = Totals::default();
+        assert_eq!(t.cache_share(), "cache —");
+        t.add(Totals {
+            covered_input: 1001,
+            cached: 1000,
+            cache_reports: 1,
+            requests: 1,
+            ..Default::default()
+        });
+        assert_eq!(t.cache_share(), "99% cached");
+        t.add(Totals {
+            input: 4000,
+            requests: 1,
+            ..Default::default()
+        });
+        assert_eq!(t.cache_share(), "99% cached*");
+    }
+
     #[test]
     fn session_counts_missing_reports_and_inclusive_token_categories() {
         let mut t = Totals::default();

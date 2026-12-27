@@ -1258,7 +1258,7 @@ pub fn run(
             })?;
         let started = ui.current_task().is_some();
         let proposal = ui.patch_shown && outcome == Status::Partial;
-        if goal && !plain {
+        if goal && started {
             session.bar.sample = ui.chatgpt_status.take();
             session.bar.observe(ui.summary.take());
         }

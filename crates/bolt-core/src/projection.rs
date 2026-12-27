@@ -243,6 +243,7 @@ impl Write for Length {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ToolSet {
     pub project_chat: bool,
+    pub guided: bool,
     pub read_only: bool,
     pub deletion: bool,
     pub code: bool,
@@ -255,6 +256,7 @@ impl ToolSet {
         Self {
             read_only,
             project_chat: false,
+            guided: false,
             deletion: deletion && !read_only,
             code: false,
             extensions: false,
