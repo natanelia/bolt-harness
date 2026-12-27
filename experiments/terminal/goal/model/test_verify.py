@@ -15,9 +15,9 @@ import verify
 class Static(unittest.TestCase):
     def test_prefixes_and_mutation_sites(self):
         rows = list(verify.variants(verify.MODEL.read_text(), verify.CONFIG.read_text()))
-        self.assertEqual(verify.coverage(), (346, 189, 11))
-        self.assertEqual((len(verify.MUTATIONS), len(verify.PROBES)), (58, 18))
-        self.assertEqual(len({row[2] for row in rows}), 76)
+        self.assertEqual(verify.coverage(), (629, 344, 11))
+        self.assertEqual((len(verify.MUTATIONS), len(verify.PROBES)), (62, 21))
+        self.assertEqual(len({row[2] for row in rows}), 83)
         self.assertIn(r'/\ (q.after = "full" \/ q.after = "missing")',
                       verify.MUTATIONS["grade_missing"][1])
         with self.assertRaisesRegex(ValueError, "Invalid"):
@@ -28,7 +28,7 @@ class Static(unittest.TestCase):
         # Fake metadata is kept in memory and exercises only the parser.
         base = dict(model=hashlib.sha256(verify.MODEL.read_bytes()).hexdigest(),
                     config=hashlib.sha256(verify.CONFIG.read_bytes()).hexdigest(),
-                    generated=346, distinct=189, depth=11, mutations={}, witnesses={})
+                    generated=629, distinct=344, depth=11, mutations={}, witnesses={})
         for kind, name, _, rule in verify.variants(verify.MODEL.read_text(), verify.CONFIG.read_text()):
             base[kind][name] = {"steps": 3, "violated": rule}
         raw = Path.open
@@ -44,7 +44,7 @@ class Static(unittest.TestCase):
 
         reports = {"report.json": dict(engine="tla-ts", version="0.0.24", **copy.deepcopy(base)),
                    "report-tlc.json": dict(engine="tlc", version="1.8.0", **copy.deepcopy(base))}
-        self.assertEqual(audit(reports)["states"], 189)
+        self.assertEqual(audit(reports)["states"], 344)
         for damage in (
             lambda r: r.update(distinct=1),
             lambda r: r.update(model="x"),

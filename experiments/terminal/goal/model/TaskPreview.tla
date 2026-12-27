@@ -27,17 +27,19 @@ Init ==
          gate |-> "none", shown |-> FALSE, verified |-> FALSE, review |-> "none",
          accepted |-> FALSE, exported |-> FALSE, hostWrite |-> FALSE]
 
+\* A fresh y permits a preview. Input already specifies ordinary chat
+\* or an explicit shortcut. No selection of the outcome is needed.
 Choose ==
     /\ q.pc = "choose"
-    /\ \E key \in {"ask","fix","buffered","model","cancel"} :
-       LET open == key \in {"ask","fix"}
+    /\ \E key \in {"chat","ask","fix","1","2","buffered","model","cancel"} :
+       LET open == key \in {"chat","ask","fix"}
        IN q' = [q EXCEPT !.mode = key, !.opened = open,
                 !.pc = IF open THEN "capture" ELSE "done"]
 
 Capture ==
     /\ q.pc = "capture"
     /\ \E plan \in {"none","selected","oversize","stale","revoked"} :
-       /\ IF plan = "selected" THEN q.mode = "fix" ELSE TRUE
+       /\ IF plan = "selected" THEN q.mode # "ask" ELSE TRUE
        /\ LET fits == plan \in {"none","selected"}
           IN q' = [q EXCEPT !.plan = plan,
                    !.preview = IF fits THEN <<Ticket(q.mode,plan,"same")>> ELSE <<>>,
@@ -65,25 +67,28 @@ Inspect ==
     /\ q.pc = "inspect"
     /\ \E read \in {"inside","outside","cancel","revoked"} :
        LET allow == read = "inside"
-           step == IF q.plan = "selected" THEN "before" ELSE "act"
+           step == IF q.plan = "selected" /\ q.mode = "fix" THEN "before" ELSE "act"
        IN q' = [q EXCEPT !.read = read, !.inspected = allow,
                 !.pc = IF allow THEN step ELSE "done"]
 
 Baseline ==
     /\ q.pc = "before"
     /\ \E result \in {"assertion","startup","missing","pass"} :
-       q' = [q EXCEPT !.before = result, !.pc = IF result = "assertion" THEN "act" ELSE "done"]
+       LET next == IF q.op = "patch" THEN "after" ELSE "act"
+           step == IF result = "assertion" THEN next ELSE "done"
+       IN q' = [q EXCEPT !.before = result, !.edited = (step = "after"), !.pc = step]
 
 \* A model can propose an answer or a private patch. An edit to the
 \* protected test, an arbitrary command and a host write are all refused.
 Act ==
     /\ q.pc = "act"
     /\ \E op \in {"answer","patch","editTest","run","write","cancel"} :
-       LET reply == q.mode = "ask" /\ op = "answer"
-           patch == q.mode = "fix" /\ op = "patch"
+       LET reply == q.mode \in {"chat","ask"} /\ op = "answer"
+           patch == q.mode \in {"chat","fix"} /\ op = "patch"
            check == patch /\ q.plan = "selected"
-           step == IF check THEN "after" ELSE IF patch \/ reply THEN "show" ELSE "done"
-       IN q' = [q EXCEPT !.op = op, !.edited = patch, !.answer = reply,
+           defer == check /\ q.mode = "chat"
+           step == IF defer THEN "before" ELSE IF check THEN "after" ELSE IF patch \/ reply THEN "show" ELSE "done"
+       IN q' = [q EXCEPT !.op = op, !.edited = patch /\ ~defer, !.answer = reply,
                 !.hostWrite = FALSE, !.pc = step]
 
 \* Only "full" represents a complete independent pass on the exact patch.
@@ -113,19 +118,21 @@ Next == Choose \/ Capture \/ Approve \/ Dispatch \/ Inspect \/ Baseline
         \/ Act \/ Candidate \/ Show \/ Review \/ (q.pc = "done" /\ UNCHANGED q)
 Spec == Init /\ [][Next]_q /\ WF_q(Next)
 
-LocalOnly == q.opened => q.mode \in {"ask","fix"}
+LocalOnly == q.opened => q.mode \in {"chat","ask","fix"}
 Bounded == q.preview # <<>> => q.opened /\ q.plan \in {"none","selected"}
 Fresh == (q.grant \/ q.started) => q.key = "fresh" /\ q.preview # <<>>
 Consumed == q.grant => q.pc = "dispatch"
 Bound == q.started => q.drift = "same" /\ q.preview = <<Ticket(q.mode,q.plan,"same")>>
 InScope == q.inspected => q.started /\ q.read = "inside"
 Frozen == (q.before # "none" \/ q.pc = "after" \/ q.after # "none") =>
-           q.mode = "fix" /\ q.plan = "selected" /\ q.inspected
+           q.mode \in {"chat","fix"} /\ q.plan = "selected" /\ q.inspected
 Requested == (q.pc = "after" \/ q.after # "none") => q.edited
 Complete == (q.edited /\ q.plan = "selected" /\ q.pc # "after") => q.after # "none"
-Meaningful == (q.plan = "selected" /\ q.op # "none") => q.before = "assertion"
-Private == q.edited => q.inspected /\ q.mode = "fix" /\ q.op = "patch"
-ReadOnly == q.answer => q.inspected /\ q.mode = "ask" /\ q.op = "answer"
+Deferred == (q.mode = "chat" /\ q.before # "none") => q.op = "patch"
+Meaningful == (q.plan = "selected" /\ q.edited) => q.before = "assertion"
+Private == q.edited => q.inspected /\ q.mode \in {"chat","fix"} /\ q.op = "patch"
+ReadOnly == q.answer => q.inspected /\ q.mode \in {"chat","ask"} /\ q.op = "answer"
+                         /\ ~q.edited /\ q.before = "none"
 Current == q.shown => q.gate = "current" /\ (q.edited \/ q.answer)
 Visible == q.gate = "current" => q.shown
 Independent == q.verified = (q.shown /\ q.edited /\ q.plan = "selected" /\

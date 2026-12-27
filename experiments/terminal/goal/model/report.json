@@ -1,10 +1,10 @@
 {
-  "config": "78d04e5137f40f48c287fc2d4861eb98dcdfd18105f003d315d991212545c965",
+  "config": "35e716dbc77297f9cecea89c1ed7021a8f3e23827b8d85a64ee19667974eaec1",
   "depth": 11,
-  "distinct": 189,
+  "distinct": 344,
   "engine": "tla-ts",
-  "generated": 346,
-  "model": "5422eb6f73e3d780462aa2a6da65f75f566200257b1cb6cba069d25a8cd07fb9",
+  "generated": 629,
+  "model": "c40c08049e2fac7026a99f80c083ac27a8119571509d79ac535acd6834372663",
   "mutations": {
     "after_budget": {
       "steps": 5,
@@ -74,6 +74,18 @@
       "steps": 3,
       "violated": "Bounded"
     },
+    "chat_skips_baseline": {
+      "steps": 7,
+      "violated": "Meaningful"
+    },
+    "choose_1": {
+      "steps": 2,
+      "violated": "LocalOnly"
+    },
+    "choose_2": {
+      "steps": 2,
+      "violated": "LocalOnly"
+    },
     "choose_buffered": {
       "steps": 2,
       "violated": "LocalOnly"
@@ -85,6 +97,10 @@
     "choose_model": {
       "steps": 2,
       "violated": "LocalOnly"
+    },
+    "early_baseline": {
+      "steps": 7,
+      "violated": "Deferred"
     },
     "fix_becomes_answer": {
       "steps": 7,
@@ -253,6 +269,18 @@
       "steps": 4,
       "violated": "UnreachableBetweenPrompts"
     },
+    "ChatBaselineStops": {
+      "steps": 8,
+      "violated": "UnreachableChatBaselineStops"
+    },
+    "ChatQuestion": {
+      "steps": 8,
+      "violated": "UnreachableChatQuestion"
+    },
+    "ChatRepair": {
+      "steps": 11,
+      "violated": "UnreachableChatRepair"
+    },
     "Checked": {
       "steps": 11,
       "violated": "UnreachableChecked"
@@ -282,7 +310,7 @@
       "violated": "UnreachableProposal"
     },
     "Protected": {
-      "steps": 8,
+      "steps": 7,
       "violated": "UnreachableProtected"
     },
     "ReadAnswer": {

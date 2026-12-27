@@ -7,7 +7,7 @@ import sys
 
 MODEL = Path(__file__).resolve().with_name("TaskPreview.tla")
 CONFIG = MODEL.with_suffix(".cfg")
-EXPECTED = (346, 189, 11)
+EXPECTED = (629, 344, 11)
 DRIFT = ("task", "mode", "root", "name", "identity", "bytes", "permissions",
          "inventory", "test", "route", "policy")
 MUTATIONS = {
@@ -16,13 +16,15 @@ MUTATIONS = {
     "after_cancel": (r'/\ d # "cancel"', '', "Bound"),
     "after_budget": (r'/\ d # "budget"', '', "Bound"),
     "arbitrary_guest": (r'check == patch /\ q.plan = "selected"', 'check == patch', "Frozen"),
-    "force_run": ('step == IF check THEN "after"', 'step == IF op = "run" THEN "after" ELSE IF check THEN "after"',
+    "force_run": ('step == IF defer THEN "before" ELSE IF check THEN "after"', 'step == IF op = "run" THEN "after" ELSE IF check THEN "after"',
                   "Requested"),
-    "skip_baseline": ('IF q.plan = "selected" THEN "before" ELSE "act"', '"act"', "Meaningful"),
-    "skip_candidate": ('step == IF check THEN "after"', 'step == IF check THEN "show"', "Complete"),
-    "ask_edits": (r'patch == q.mode = "fix" /\ op = "patch"', 'patch == op = "patch"', "Private"),
-    "test_edit": (r'patch == q.mode = "fix" /\ op = "patch"', r'patch == q.mode = "fix" /\ op \in {"patch","editTest"}', "Private"),
-    "fix_becomes_answer": (r'reply == q.mode = "ask" /\ op = "answer"', 'reply == op = "answer"', "ReadOnly"),
+    "skip_baseline": (r'IF q.plan = "selected" /\ q.mode = "fix" THEN "before" ELSE "act"', '"act"', "Meaningful"),
+    "early_baseline": (r'IF q.plan = "selected" /\ q.mode = "fix" THEN "before"', 'IF q.plan = "selected" THEN "before"', "Deferred"),
+    "chat_skips_baseline": (r'defer == check /\ q.mode = "chat"', 'defer == FALSE', "Meaningful"),
+    "skip_candidate": ('step == IF defer THEN "before" ELSE IF check THEN "after"', 'step == IF defer THEN "before" ELSE IF check THEN "show"', "Complete"),
+    "ask_edits": (r'patch == q.mode \in {"chat","fix"} /\ op = "patch"', 'patch == op = "patch"', "Private"),
+    "test_edit": (r'patch == q.mode \in {"chat","fix"} /\ op = "patch"', r'patch == q.mode \in {"chat","fix"} /\ op \in {"patch","editTest"}', "Private"),
+    "fix_becomes_answer": (r'reply == q.mode \in {"chat","ask"} /\ op = "answer"', 'reply == op = "answer"', "ReadOnly"),
     "host_write": ('!.hostWrite = FALSE', '!.hostWrite = op = "write"', "Unpublished"),
     "implicit_export": ('!.exported = FALSE', '!.exported = accept', "Unpublished"),
     "invisible_success": ('show == gate = "current"', 'show == FALSE', "Visible"),
@@ -34,7 +36,7 @@ for field in DRIFT:
     MUTATIONS["omit_" + field] = (f'd = "{field}"', 'FALSE', "Bound")
 
 for field, faults, assignment, rule in (
-    ("choose", ("buffered", "model", "cancel"), r'open == key \in {"ask","fix"}', "LocalOnly"),
+    ("choose", ("1", "2", "buffered", "model", "cancel"), r'open == key \in {"chat","ask","fix"}', "LocalOnly"),
     ("capture", ("oversize", "stale", "revoked"), r'fits == plan \in {"none","selected"}', "Bounded"),
     ("approve", ("buffered", "pasted", "model", "cancel", "unflushed", "changed", "policy"),
      'grant == key = "fresh"', "Fresh"),
@@ -66,6 +68,9 @@ PROBES = {
     "OtherAccount": r'q.drift = "route" /\ ~q.started',
     "RevokedAfterApproval": r'q.drift = "policy" /\ ~q.started',
     "Stopped": r'q.started /\ q.read = "cancel" /\ ~q.inspected',
+    "ChatQuestion": r'q.mode = "chat" /\ q.plan = "selected" /\ q.shown /\ q.answer /\ q.before = "none"',
+    "ChatRepair": r'q.mode = "chat" /\ q.verified /\ q.edited /\ q.before = "assertion"',
+    "ChatBaselineStops": r'q.mode = "chat" /\ q.op = "patch" /\ q.before = "startup" /\ ~q.edited',
     "ReadAnswer": r'q.shown /\ q.answer /\ ~q.edited /\ ~q.verified /\ q.before = "none"',
     "ReadOnlyBlocked": r'q.mode = "ask" /\ q.op = "patch" /\ ~q.edited',
     "Protected": r'q.op = "editTest" /\ q.plan = "selected" /\ ~q.edited',
@@ -87,22 +92,26 @@ def coverage():
         paths.extend((*prefix, (success, i)) for i in range(faults))
         return (*prefix, success)
 
-    paths.extend([("buffered",), ("model",), ("cancel",)])
-    for mode in ("ask", "fix"):
+    paths.extend([("1",), ("2",), ("buffered",), ("model",), ("cancel",)])
+    for mode in ("chat", "ask", "fix"):
         paths.extend([(mode, "oversize"), (mode, "stale"), (mode, "revoked")])
         for plan in (("none",) if mode == "ask" else ("none", "selected")):
             p = extend((mode, plan), 7, "fresh")
             p = extend(p, len(DRIFT) + 2, "same")
             p = extend(p, 3, "inside")
-            if plan == "selected":
+            if plan == "selected" and mode == "fix":
                 p = extend(p, 3, "assertion")
-            p = extend(p, 5, "answer" if mode == "ask" else "patch")
-            for record in ([(*p, i) for i in range(6)] if plan == "selected" else [p]):
+            paths.extend((*p, op) for op in ("editTest", "run", "write", "cancel"))
+            answer, patch = (*p, "answer"), (*p, "patch")
+            paths.append(answer if mode == "fix" else extend(answer, 4, "current"))
+            if mode == "ask":
+                paths.append(patch)
+                continue
+            if plan == "selected" and mode == "chat":
+                patch = extend(patch, 3, "assertion")
+            for record in ([(*patch, i) for i in range(6)] if plan == "selected" else [patch]):
                 view = extend(record, 4, "current")
-                if mode == "ask":
-                    paths.append(view)
-                else:
-                    paths.extend((*view, i) for i in range(4))
+                paths.extend((*view, i) for i in range(4))
     if len(set(paths)) != len(paths):
         raise ValueError("Duplicated terminal path")
     prefixes = {path[:i] for path in paths for i in range(1 + len(path))}
