@@ -30,6 +30,12 @@ QUESTION = "Where is the price calculated?"
 ANSWER = "The price is in cart.py."
 BODY = b"def price(items, tax):\n    return sum(items) + tax\n"
 FILE = "cart.py"
+DETAIL = "Which term handles the tax?"
+STALE = "Explain the revised function"
+FIX = "Fix it and preserve my comment"
+CLEAR = "What can you see here?"
+SAVED = b"# user change\n"
+
 
 
 def fixture(directory):
@@ -63,8 +69,33 @@ def fixture(directory):
                 (directory / "profile.json").write_text(json.dumps(dict(profile, model_sha256="b"*64)))
             if ctx["goal"] == "Report invalid counters":
                 cached = 101
+            prior = ctx.get("conversation", {}).get("previous", [])
+            require(len(prior) <= 2, "Unbounded import of earlier requests")
+            goal = ctx["goal"]
+            if goal == DETAIL:
+                require(prior[-1] == {"request": QUESTION, "reply": ANSWER, "outcome": "answered",
+                                      "previous_locations": [{"path": FILE, "line": 1}]},
+                        "Missing follow-up context")
+            if goal == STALE:
+                require(len(prior) == 2 and all("reply" not in turn for turn in prior),
+                        "Answer repeated after a source change")
+            if goal == FIX:
+                require([turn["request"] for turn in prior] == [DETAIL, STALE]
+                        and prior[-1]["previous_locations"] == [{"path": FILE, "line": 1}],
+                        "Changing permission lost the requested follow-up")
+                require(ctx["permissions"]["project_edits"], "Missing authority for follow-up")
+            if goal == CLEAR:
+                require(not prior, "History survived /forget or a new session")
             recent = ctx["recent"]
-            if not recent:
+            if goal == FIX and recent:
+                if recent[-1]["op"] == "change":
+                    action = dict(op="finish", answer="Updated the tax expression.", refs=[])
+                else:
+                    span = recent[-1]["result"]
+                    require(span["text"].encode() == BODY, "The agent received stale evidence")
+                    action = dict(op="change", base=ctx["base"],
+                                  edits=[dict(span=span["span"], old="+ tax", new="+ max(0, tax)")])
+            elif not recent:
                 action = dict(op="inspect", path=FILE, start=1, end=2, query="")
             else:
                 action = dict(op="finish", answer=ANSWER, refs=[recent[-1]["result"]["span"]])
@@ -173,7 +204,28 @@ def verify(binary, root, env):
     for row in records(root):
         require(all(row["key"].encode() not in b for b in bodies), "Persisted namespace")
     require((root / "project" / FILE).read_bytes() == BODY, "User work changed")
-    return dict(requests=len(records(root)), cache_reports="synthetic",
+    source = root / "project" / FILE
+    with terminal(binary, root, env) as chat:
+        chat.prompt(QUESTION, None, ANSWER)
+        chat.prompt(DETAIL, None, ANSWER)
+        source.write_bytes(BODY + SAVED)
+        chat.prompt(STALE, None, ANSWER)
+        authorize(chat, "y")
+        chat.prompt(FIX, None)
+        require(source.read_bytes() == BODY.replace(b"+ tax", b"+ max(0, tax)") + SAVED,
+                "Follow-up failed or discarded user changes")
+        require([row["operation"] for row in records(root)[-3:]] == ["inspect", "change", "finish"],
+                "Follow-up edited without a fresh read")
+        chat.prompt("/forget", None)
+        chat.prompt(CLEAR, None, ANSWER)
+    with terminal(binary, root, env) as chat:
+        chat.prompt(CLEAR, None, ANSWER)
+    for path in (root / "state").rglob("*"):
+        if path.is_file():
+            raw = path.read_bytes()
+            require(all(text.encode() not in raw for text in (QUESTION, DETAIL, STALE, FIX)),
+                    "Prior request text persisted")
+    return dict(requests=len(records(root)), cache_reports="synthetic", follow_up="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

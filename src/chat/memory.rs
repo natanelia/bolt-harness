@@ -1,10 +1,30 @@
 //! Ephemeral state for one conversation. The saved grant identifies the
 //! project object, principal, model, endpoint and policy as well as a fresh
 //! generation. The controller revalidates actual rights on every dispatch.
+use crate::{problem::Status, source, store::Receipt};
+use serde_json::{Value, json};
+use std::collections::VecDeque;
+
+// Compact working context, never an authorization or an observation. Keep
+// whole messages. Do not store excerpts, tool results, live paths, command
+// output, span handles or prior evidence in the journal.
+const TURNS: usize = 2;
+const REPLY: usize = 768;
+
+struct Turn {
+    goal: String,
+    revision: Option<String>,
+    reply: Option<String>,
+    outcome: &'static str,
+    targets: Vec<(String, u64)>,
+    live: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Memory {
     grant: Option<Vec<u8>>,
     pub(crate) cache: Option<String>,
+    turns: VecDeque<Turn>,
 }
 
 impl Memory {
@@ -19,8 +39,98 @@ impl Memory {
             *self = Self::default();
         }
         if self.grant() != approved {
+            if approved.is_none_or(|token| token.last() != Some(&b'f')) {
+                self.turns.retain(|turn| !turn.live);
+            }
             self.grant = approved.map(<[u8]>::to_vec);
         }
+    }
+
+    /// Never carry a tool capability, raw output, or the old grant into a
+    /// follow-up. Reopen every reference through the new task's reader. A
+    /// changed view also removes any model prose derived from the old view.
+    pub(crate) fn view(&self, task: &Receipt, goal: &str) -> Option<Value> {
+        if self.turns.is_empty() || self.turns.back().is_some_and(|last| last.goal == goal) {
+            return None;
+        }
+        let mut older = Vec::with_capacity(self.turns.len());
+        for turn in &self.turns {
+            let mut item = json!({"request":turn.goal,"outcome":turn.outcome});
+            if turn.revision.as_ref() == Some(&task.scope.revision)
+                && let Some(answer) = &turn.reply
+            {
+                item["reply"] = json!(answer);
+            }
+            if !turn.targets.is_empty() {
+                let hints: Vec<_> = turn
+                    .targets
+                    .iter()
+                    .filter(|(path, _)| task.scope.entries.contains_key(path))
+                    .map(|(path, line)| json!({"path":path, "line":line}))
+                    .collect();
+                if !hints.is_empty() {
+                    item["previous_locations"] = json!(hints);
+                }
+            }
+            older.push(item);
+        }
+        Some(json!({
+            "use":"Prior conversation for reference only. The current goal controls. Inspect again before relying on older answers or locations.",
+            "previous":older,
+        }))
+    }
+
+    /// Called only after settling the task, including any host publication.
+    pub(crate) fn finish(&mut self, goal: String, task: &Receipt) {
+        if task.outstanding() || goal.len() > 4096 || source::safe_text(&goal).is_err() {
+            return;
+        }
+        let outcome = match task.status {
+            Status::Answered => "answered",
+            Status::Verified if task.host == Some(true) => "checked and saved",
+            Status::Verified => "checked private patch",
+            Status::Partial if task.host == Some(true) => "saved without checks",
+            Status::Partial if task.host_commands.is_some_and(|n| n > 0) => {
+                "command ran, effects unverified"
+            }
+            _ => return,
+        };
+        let live = task.host_commands.is_some();
+        let mut targets = Vec::new();
+        let mut reply = None;
+        if !live {
+            for reference in task.refs.iter().take(3) {
+                if let (Some(path), Some(line)) =
+                    (reference["path"].as_str(), reference["line"].as_u64())
+                    && path.len() <= 256
+                    && task.scope.entries.contains_key(path)
+                {
+                    targets.push((path.into(), line));
+                }
+            }
+            if task.status == Status::Answered
+                && !targets.is_empty()
+                && !task.answer.is_empty()
+                && task.answer.len() <= REPLY
+                && source::safe_text(&task.answer).is_ok()
+            {
+                reply = Some(task.answer.clone());
+            }
+        }
+        if self.turns.back().is_some_and(|t| t.goal == goal) {
+            self.turns.pop_back();
+        }
+        if self.turns.len() == TURNS {
+            self.turns.pop_front();
+        }
+        self.turns.push_back(Turn {
+            goal,
+            outcome,
+            live,
+            reply,
+            targets,
+            revision: (!live).then(|| task.scope.revision.clone()),
+        });
     }
 
     pub(super) fn forget(&mut self) {

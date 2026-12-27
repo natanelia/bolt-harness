@@ -65,6 +65,7 @@ enum Driver {
 }
 struct Agent<'a> {
     reads: crate::host::Reads,
+    conversation: Option<Value>,
     finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
     addons: Option<std::sync::Arc<crate::addons::Loaded>>,
@@ -605,6 +606,8 @@ pub(crate) fn run_planned(
         launcher: None,
     };
     let mut trust = None;
+    let mut conversation = None;
+    let mut follow_up = None;
     if let Some(preview) = preview {
         // Approve the exact route already bound to this private snapshot.
         // No task journal, provider request or guest is open at this point.
@@ -614,6 +617,11 @@ pub(crate) fn run_planned(
             if let Some(client) = local.as_mut() {
                 client.bind_chat(&mut memory.cache);
             }
+            conversation = memory.view(&r, &req.goal);
+            if let Some(prior) = &conversation {
+                r.goal_digest = hash_json("bolt.conversation/1", &(&r.goal_digest, prior));
+            }
+            follow_up = Some((memory, req.goal.clone()));
             trust = Some(access);
         }
         r.trace.finish(clock, &task, mark, Metrics::default(), None);
@@ -787,6 +795,7 @@ pub(crate) fn run_planned(
     };
     let mut agent = Agent {
         reads: Default::default(),
+        conversation,
         finished_unchecked: false,
         trust,
         addons,
@@ -867,6 +876,9 @@ pub(crate) fn run_planned(
         } else {
             r.issue(problem);
         }
+    }
+    if let Some((memory, goal)) = follow_up {
+        memory.finish(goal, r);
     }
     agent.ui.deliver(r.status, |ui| {
         r.authority()?;
@@ -1863,6 +1875,9 @@ impl Agent<'_> {
             "remaining_edits":self.r.limits.max_changes.map(|n| n.saturating_sub(self.r.host_commands.unwrap_or(self.r.usage.edits))),
             "checks":self.describe("checks")?,
         });
+        if let Some(prior) = &self.conversation {
+            context["conversation"] = prior.clone();
+        }
         if self.r.intent == "chat" {
             context["instructions"] = json!(
                 "Answer questions by inspecting and finishing with current citations. Only change code when the developer requests a change. Approved checks run automatically before the first change and after edits. A null remaining count means no task cap."

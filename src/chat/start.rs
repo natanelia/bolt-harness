@@ -69,7 +69,7 @@ impl Session {
                 "1",
             );
             let description = format!(
-                "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Trusted writes project files directly, even without tests.\n  Full access runs unsandboxed commands as you, with network access.\n  It can read, change or delete files anywhere without further approval.",
+                "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Follow-ups can include the last two requests and short replies. /forget clears them.\n  Trusted writes project files directly, even without tests.\n  Full access runs unsandboxed commands as you, with network access.\n  It can read, change or delete files anywhere without further approval.",
                 printable(root),
                 printable(&access.label())
             );
