@@ -98,9 +98,22 @@ def exercise(binary, home, secret, checked, wide=False):
     task = journal.stem
     before_dir = state/(task+"-original")
     intent, done = [state/(task+suffix) for suffix in (".install", ".installed")]
+    # The complete write protocol lives in the same hash-chained BH3
+    # journal. Read the framing and use only intact prefixes in restart tests.
+    data = journal.read_bytes()
+    offset, frames = 0, []
+    while offset < len(data):
+        length = int.from_bytes(data[offset+8:offset+12], "little")
+        end = offset + 48 + length
+        require(data[offset:offset+4] == b"BH3\0" and end <= len(data), "Damaged journal")
+        frames.append((offset, json.loads(data[offset+44:end-4])))
+        offset = end
+    plan, finish = frames[-2:]
     require((before_dir/"0.before").read_bytes() == BODY and
             json.loads((before_dir/"paths.json").read_bytes()) == [SOURCE] and
-            done.read_text().startswith("v2:"+intent.read_text()+":"), "Invalid recovery records")
+            not intent.exists() and not done.exists() and
+            [v["event"] for _, v in frames[-3:]] == ["delivery", "installing", "installed"]
+            and len(plan[1]["originals"]) == len(finish[1]["identity"]) == 64, "Invalid recovery records")
     expected = tree(project)
 
     def run(*args, code=0):
@@ -198,13 +211,7 @@ def exercise(binary, home, secret, checked, wide=False):
     hold, = run("gc", "--task", task, "--forget")[-1]["result"]["tasks"]
     require(hold["hold"] == "project save and private originals" and hold["confirm"] is None,
             "Cleanup could silently strand backups")
-    for marker, replace in [(intent, None), (done, None), (done, b"v2:broken"),
-                            (intent, b"8"*64), (done, b"X"*134)]:
-        saved = marker.read_bytes()
-        if replace is None:
-            marker.unlink()
-        else:
-            marker.write_bytes(replace)
+    def recovery_hold():
         broken = run("review", task, code=6)[-1]["receipt"]
         require(broken["host_changes"] is None and broken["unresolved_effects"] == [task],
                 "Incomplete effect considered resolved")
@@ -215,8 +222,49 @@ def exercise(binary, home, secret, checked, wide=False):
         hold, = run("gc", "--task", task, "--forget")[-1]["result"]["tasks"]
         require(hold["hold"] == "unresolved effect" and hold["action"] == "keep" and
                 hold["confirm"] is None, "Unresolved task could be deleted")
+    cases = [(journal, data[:finish[0]]), (journal, data[:finish[0]+1]),
+             (journal, data[:-1]), (journal, data[:plan[0]]),
+             (before_dir/"0.before", BODY.replace(b"Grey", b"Pink")),
+             (before_dir/"0.before", None), (before_dir/"paths.json", b"[]")]
+    for target, replacement in cases:
+        saved = target.read_bytes()
+        if replacement is None:
+            target.unlink()
+        else:
+            target.write_bytes(replacement)
+        recovery_hold()
+        target.write_bytes(saved)
+        target.chmod(0o600)
+    hidden = state/"held-aside"
+    before_dir.rename(hidden)
+    recovery_hold()
+    hidden.rename(before_dir)
+    # Previous versions used detached intent and completion files. Also
+    # refuse old sidecars that collide with the new journal controls.
+    revision = plan[1]["revision"].encode()
+    intent.write_bytes(revision)
+    done.write_bytes(b"v2:"+revision+b":"+finish[1]["identity"].encode())
+    intent.chmod(0o600)
+    done.chmod(0o600)
+    recovery_hold()
+    journal.write_bytes(data[:plan[0]])
+    legacy = run("review", task, code=normal)[-1]["receipt"]
+    require(legacy["host_changes"] and legacy["candidate"] == receipt["candidate"],
+            "Could not load previous installation records")
+    for marker, replacement in [(intent, None), (done, None), (done, b"v2:broken"),
+                                (intent, b"8"*64), (done, b"X"*134)]:
+        saved = marker.read_bytes()
+        if replacement is None:
+            marker.unlink()
+        else:
+            marker.write_bytes(replacement)
+        recovery_hold()
         marker.write_bytes(saved)
         marker.chmod(0o600)
+    intent.unlink()
+    done.unlink()
+    recovery_hold()
+    journal.write_bytes(data)
     run("verify-export", task, "--dir", folder)
     # A new identity with identical bytes must still expire the saved binding.
     sibling = project/"src/tmp"
@@ -231,7 +279,7 @@ def exercise(binary, home, secret, checked, wide=False):
     require(source.read_bytes() == AFTER and (before_dir/"0.before").read_bytes() == BODY,
             "Changed checkout or backup")
     return dict(status=receipt["status"], review="accept", protected=PROTECTED if wide else int(checked),
-                seal="matched", interruptions=5, changed_identity="rejected")
+                seal="matched", interruptions=len(cases)+8, changed_identity="rejected")
 
 
 def run(binary, checked):

@@ -441,16 +441,48 @@ impl Store {
         Ok(r)
     }
 
-    // The task journal is durable before the separate project write. Read
-    // both markers independently so either surviving half remains a hold.
+    // Current saves keep the intent and settlement in the original locked
+    // journal. Older tasks used two sidecars. A remaining private backup is
+    // also a recovery hold when neither marker survives.
     fn observe_install(&self, r: &mut Receipt) {
         let task = &r.task;
+        if let Some(index) = r.install_index.as_deref() {
+            if r.host == Some(true)
+                && r.install_identity.is_some()
+                && matches!(
+                    retention::exists(&self.dir, &format!("{task}.install")),
+                    Ok(false)
+                )
+                && matches!(
+                    retention::exists(&self.dir, &format!("{task}.installed")),
+                    Ok(false)
+                )
+                && self.validate_originals(r, index).is_ok()
+            {
+                return;
+            }
+            r.host = None;
+            r.install_identity = None;
+            r.issue(Problem::recovery(
+                "Installation interrupted or originals inconsistent. Inspect the checkout and private backups.",
+            ));
+            return;
+        }
         let intent = retention::bytes(&self.dir, &format!("{task}.install"), 64);
         let done = retention::bytes(&self.dir, &format!("{task}.installed"), 132);
         r.host = Some(false);
         r.install_identity = None;
         match (intent, done) {
-            (Ok(None), Ok(None)) => return,
+            (Ok(None), Ok(None))
+                if r.patch.is_empty()
+                    || !r.scope.inventory.project
+                    || matches!(
+                        retention::exists(&self.dir, &format!("{task}-original")),
+                        Ok(false)
+                    ) =>
+            {
+                return;
+            }
             (Ok(Some(expected)), Ok(Some(value)))
                 if expected == r.revision.as_bytes()
                     && !r.patch.is_empty()
@@ -566,6 +598,8 @@ pub struct Receipt {
     pub(crate) host: Option<bool>,
     #[serde(skip)]
     pub(crate) install_identity: Option<String>,
+    #[serde(skip)]
+    pub(crate) install_index: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) host_commands: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1214,6 +1248,13 @@ pub enum JournalRecord<R> {
         issues: Vec<Problem>,
         digest: String,
     },
+    Installing {
+        revision: String,
+        originals: String,
+    },
+    Installed {
+        identity: String,
+    },
 }
 
 fn decode_record(body: &[u8]) -> Result<Record> {
@@ -1295,7 +1336,7 @@ impl Journal {
         clock: &Clock,
         store: &Store,
         original: &Original,
-    ) -> Result<File> {
+    ) -> Result<Self> {
         // A crash before Delivery is never an authorization to use Prepared.
         // Only a successful pure lookup with exactly the Start frame may
         // share this barrier. It was just validated by run(). Nothing is
@@ -1353,7 +1394,7 @@ impl Journal {
             // Keep exactly the elapsed value sealed into the delivered receipt.
             r.elapsed_us = elapsed;
         }
-        Ok(self.file)
+        Ok(self)
     }
 }
 
@@ -1454,7 +1495,7 @@ fn replay_frames(
     let mut checked = std::collections::BTreeMap::new();
     let mut prepared = None;
     let mut effects = std::collections::BTreeSet::new();
-    let mut delivered = None;
+    let mut delivered: Option<Receipt> = None;
     let mut revisions = std::collections::BTreeSet::new();
     let mut orders = order::Orders::default();
     let mut guest_groups = std::collections::BTreeMap::<String, String>::new();
@@ -1475,6 +1516,12 @@ fn replay_frames(
         let body = match frames::decode(raw, physical, &previous) {
             Ok(frame) => frame,
             Err(_) if physical > 1 && watermark::truncated(raw, physical, &previous) => {
+                if let Some(r) = delivered.take()
+                    && r.install_index.is_some()
+                {
+                    // A torn settlement can never release an intact intent.
+                    return Ok(Replay::Complete(Box::new(r), dispatch));
+                }
                 return Ok(Replay::Prefix {
                     pending,
                     launcher: holds.held().map(|l| l.effect.clone()),
@@ -1492,6 +1539,36 @@ fn replay_frames(
         pages.restore(&mut record)?;
         visit(&record);
         if let Some(mut released) = delivered.take() {
+            if released.install_index.is_some() {
+                if let Record::Installed { identity } = record
+                    && data.is_empty()
+                    && valid_hex(&identity, 64)
+                {
+                    released.install_identity = Some(identity);
+                    released.host = Some(true);
+                    return Ok(Replay::Complete(Box::new(released), dispatch));
+                }
+                return Err(damaged());
+            }
+            if let Record::Installing {
+                revision,
+                originals,
+            } = record
+            {
+                if !released.installable()
+                    || revision != released.revision
+                    || !valid_hex(&originals, 64)
+                {
+                    return Err(damaged());
+                }
+                released.host = None;
+                released.install_index = Some(originals);
+                if data.is_empty() {
+                    return Ok(Replay::Complete(Box::new(released), dispatch));
+                }
+                delivered = Some(released);
+                continue;
+            }
             if let Record::Withheld {
                 elapsed_us,
                 issues,
@@ -1903,6 +1980,7 @@ mod project_journals {
         let receipt = Receipt {
             host: Some(false),
             install_identity: None,
+            install_index: None,
             host_commands: None,
             addons: None,
             pins: vec![],

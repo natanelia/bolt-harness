@@ -104,6 +104,8 @@ impl Store {
                 Record::Prepared { .. } => "prepared",
                 Record::Delivery { .. } => "delivery",
                 Record::Withheld { .. } => "withheld",
+                Record::Installing { .. } => "installing",
+                Record::Installed { .. } => "installed",
             };
             if watermark <= after || rows.len() >= 32 {
                 return;

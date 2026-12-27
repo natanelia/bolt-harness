@@ -255,6 +255,59 @@ impl Access {
     }
 }
 
+impl Receipt {
+    pub(super) fn installable(&self) -> bool {
+        !self.patch.is_empty()
+            && self.scope.inventory.project
+            && self.host_commands.is_none()
+            && !self.outstanding()
+            && ((self.status == Status::Verified && self.problems.is_empty())
+                || (self.status == Status::Partial
+                    && self.frozen.is_none()
+                    && self.problems.len() == 1))
+    }
+}
+
+fn original_index(bytes: &[u8]) -> String {
+    crate::problem::digest("bolt.saved-originals/1", &[bytes])
+}
+
+impl Store {
+    /// A list supplied by a backup never selects a filesystem path. It must
+    /// match the ordered, hashed list from the journal. Read numbered leaves
+    /// one at a time and compare each body to the original sealed manifest.
+    pub(super) fn validate_originals(&self, r: &Receipt, expected: &str) -> Result<()> {
+        let dir = self
+            .dir
+            .open_dir_nofollow(format!("{}-original", r.task))
+            .map_err(|_| damaged())?;
+        private(&dir)?;
+        let list = read_checked(&dir, "paths.json", FRAME_LIMIT)?;
+        if original_index(&list) != expected {
+            return Err(damaged());
+        }
+        let paths: Vec<String> = serde_json::from_slice(&list).map_err(|_| damaged())?;
+        if paths.is_empty()
+            || paths.len() > r.scope.entries.len()
+            || paths.windows(2).any(|p| p[0] >= p[1])
+        {
+            return Err(damaged());
+        }
+        for (i, path) in paths.iter().enumerate() {
+            let e = r.scope.entries.get(path).ok_or_else(damaged)?;
+            if !e.editable() || !e.manifest.present || e.manifest.bytes > bolt_core::FILE_CAP {
+                return Err(damaged());
+            }
+            let bytes = read_checked(&dir, &format!("{i}.before"), e.manifest.bytes)?;
+            let source = std::str::from_utf8(&bytes).map_err(|_| damaged())?;
+            if e.image(source) != e.manifest {
+                return Err(damaged());
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Access {
     /// The private task has already been committed. Installation is a separate
     /// effect. Preserve all preimages and record intent before the first swap.
@@ -264,19 +317,20 @@ impl Access {
         original: &Original,
         files: &Files,
         finished_unchecked: bool,
+        journal: Option<&mut Journal>,
         clock: &Clock,
     ) -> Result<()> {
-        let complete = r.status == Status::Verified && r.problems.is_empty();
-        let unchecked = r.status == Status::Partial
-            && r.frozen.is_none()
-            && finished_unchecked
-            && r.problems.len() == 1;
         if self.permissions != b'y'
-            || r.patch.is_empty()
-            || !(complete || unchecked)
-            || r.outstanding()
+            || !r.installable()
+            || (r.status == Status::Partial && !finished_unchecked)
         {
             return Ok(());
+        }
+        let journal = journal.ok_or_else(damaged)?;
+        // Both frames have fixed-width identities. Reserve their full space
+        // before creating backups or touching any project file.
+        if LIMIT.saturating_sub(journal.written) < 1024 {
+            return Err(Problem::exhausted("Journal space is low. No project save."));
         }
         self.check_task(r, clock)?;
         r.current_with(Some(original))?;
@@ -303,7 +357,14 @@ impl Access {
         for path in &paths {
             crate::source::can_install(&r.scope, path)?;
         }
+        let list = serde_json::to_vec(&paths).map_err(|_| damaged())?;
+        if list.len() > FRAME_LIMIT {
+            return Err(Problem::exhausted(
+                "The original file list exceeds the save limit.",
+            ));
+        }
         let backup = create_directory(&store.dir, &format!("{}-original", r.task))?;
+        r.host = None;
         for (index, path) in paths.iter().enumerate() {
             put(
                 &backup,
@@ -311,21 +372,18 @@ impl Access {
                 original[*path].as_bytes(),
             )?;
         }
-        put(
-            &backup,
-            "paths.json",
-            &serde_json::to_vec(&paths).map_err(|_| damaged())?,
-        )?;
+        put(&backup, "paths.json", &list)?;
+        let originals = original_index(&list);
+        store.validate_originals(r, &originals)?;
         r.scope.guard(original)?;
         check()?;
         let mut staged = std::collections::BTreeMap::new();
-        // Even an error from put can leave a readable but unsynced intent.
-        r.host = None;
-        put(
-            &store.dir,
-            &format!("{}.install", r.task),
-            r.revision.as_bytes(),
-        )?;
+        journal.append(&Record::Installing {
+            revision: r.revision.clone(),
+            originals: originals.clone(),
+        })?;
+        r.install_index = Some(originals);
+        journal.validate(&store, r)?;
         for path in paths {
             check()?;
             let identity =
@@ -333,13 +391,20 @@ impl Access {
             staged.insert(path.as_str(), identity);
         }
         let (_, identity) = r.scope.observe_postimage(&r.revision, Some(&staged))?;
-        put(
-            &store.dir,
-            &format!("{}.installed", r.task),
-            format!("v2:{}:{identity}", r.revision).as_bytes(),
-        )?;
-        r.install_identity = Some(identity);
+        let cut = journal.written as u64;
+        r.install_identity = Some(identity.clone());
         r.host = Some(true);
+        if journal
+            .append(&Record::Installed { identity })
+            .and_then(|_| journal.validate(&store, r))
+            .is_err()
+        {
+            // A failed sync may leave the whole final frame readable. Keep
+            // the durable intent, never announce or infer successful delivery.
+            r.host = None;
+            r.install_identity = None;
+            return Err(journal.withdraw(cut));
+        }
         Ok(())
     }
 }

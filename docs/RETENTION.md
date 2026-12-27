@@ -13,7 +13,7 @@ The default windows are measured from the recorded end of the task. Beginning at
 
 ## What stays
 
-- A Trusted save keeps an ordered backup of original file bytes in `TASK_ID-original/`, plus installation markers. Maintenance shows a **project save and private originals** hold while these recovery files exist. They can outlive the ordinary evidence window. An interrupted installation gets an unresolved effect hold. Inspect the task with `bh recover TASK_ID` and keep the records together. Ordinary history cleanup cannot discard this backup or resolve the installation.
+- A Trusted save keeps an ordered backup of original file bytes in `TASK_ID-original/`. Save records are part of the task journal. Older versions also used separate installation markers. Maintenance shows a **project save and private originals** hold while these recovery files exist. They can outlive the ordinary evidence window. An interrupted installation gets an unresolved effect hold. Inspect the task with `bh recover TASK_ID` and keep the records together. Ordinary history cleanup cannot discard this backup or resolve the installation.
 
 - An optional [session checkpoint](SESSIONS.md) holds its latest task. Preview `bh session SESSION_ID --forget` to remove the list separately. An inconsistent checkpoint prevents deletion until recovery is understood.
 

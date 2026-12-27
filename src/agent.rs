@@ -569,6 +569,7 @@ pub(crate) fn run_planned(
         host_commands: live.then_some(0),
         host: Some(false),
         install_identity: None,
+        install_index: None,
         addons: addons.as_ref().map(|v| Box::new(v.plan.clone())),
         bedrock_pin,
         registration,
@@ -910,7 +911,7 @@ pub(crate) fn run_planned(
     }
     // The only volatile delivery is an explicitly selected, effect-free
     // lookup. All other outcomes pass the receipt's durability barrier.
-    let delivery_lock = match (agent.log, store.as_ref()) {
+    let mut delivery_lock = match (agent.log, store.as_ref()) {
         (Some(log), Some(store)) => Some(log.commit(r, clock, store, &agent.workspace.original)?),
         (None, None) if r.limits.no_history && r.local_read() => None,
         _ => return Err(Problem::recovery("Missing required task journal.")),
@@ -921,6 +922,7 @@ pub(crate) fn run_planned(
             &agent.workspace.original,
             &agent.workspace.files,
             agent.finished_unchecked,
+            delivery_lock.as_mut(),
             clock,
         )
     {
