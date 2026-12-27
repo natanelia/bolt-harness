@@ -5,16 +5,12 @@ import random
 from statistics import NormalDist, pstdev
 
 from . import metrics, plan
+from .plan import DECISIONS, DRAWS, MEASURES, METHOD, POWER
 from .records import digest, integer, need
 
-MEASURES = plan.MEASURES
-DECISIONS = len(MEASURES) * (len(plan.ARMS) - 1)
 ALPHA = 0.05 / DECISIONS
-POWER = 0.80
-DRAWS = 14_000
 # A conservative study-design convention, independent of the pilot data.
 MIN_FAMILIES = 30
-METHOD = "paired-family-percentile/1"
 
 
 class Population:
@@ -102,7 +98,7 @@ def passes(spec, bound):
     return bound <= spec["threshold"]
 
 
-def summarize(spec, point, samples, families):
+def summarize(spec, point, samples, families, *, decisions=DECISIONS):
     bad = samples.count(None)
     summary = dict(**spec, point=point, invalid_draws=bad, bound=None, passed=False,
                    required_families=None, standard_error=None, uncertainty="unavailable")
@@ -113,7 +109,8 @@ def summarize(spec, point, samples, families):
         summary["uncertainty"] = "no_observed_variation"
         return summary
     # Round outwards at the one-sided Bonferroni tail. No failed replicate is dropped.
-    tail = max(0, floor(len(samples) * ALPHA) - 1)
+    alpha = 0.05 / decisions
+    tail = max(0, floor(len(samples) * alpha) - 1)
     bound = samples[tail] if spec["side"] == "lower" else samples[-1 - tail]
     deviation = pstdev(samples) * sqrt(families / (families - 1))
     summary.update(bound=bound, passed=passes(spec, bound), standard_error=deviation,
@@ -123,12 +120,12 @@ def summarize(spec, point, samples, families):
         # Normal planning approximation. The same effect is assumed on fresh
         # families. Union bounds cover both decision error and design power.
         normal = NormalDist()
-        z = normal.inv_cdf(1 - ALPHA) + normal.inv_cdf(1 - (1 - POWER) / DECISIONS)
+        z = normal.inv_cdf(1 - alpha) + normal.inv_cdf(1 - (1 - POWER) / decisions)
         summary["required_families"] = max(MIN_FAMILIES, ceil(families * (z * deviation / margin) ** 2))
     return summary
 
 
-def intervals(design, rows, seed, draws):
+def intervals(design, rows, seed, draws, *, decisions=DECISIONS):
     data = Population(rows, design["goal"] == "tenfold" and design["primary"] == "loss_ms")
     need(set(data.data) == set(plan.arms(design)), "Observed arms differ from registration")
     observed = data.sample(Counter(data.families))
@@ -144,13 +141,15 @@ def intervals(design, rows, seed, draws):
         sample = data.sample(weights)
         for spec, values in zip(specs, distributions):
             values.append(contrast(sample, spec, limits))
-    return [summarize(spec, point, values, len(data.families))
+    return [summarize(spec, point, values, len(data.families), decisions=decisions)
             for spec, point, values in zip(specs, points, distributions)]
 
 
 def eligibility(rows, design):
     reasons = []
-    if any(not r["matched"] for r in rows):
+    if any(r["unavailable"] for r in rows):
+        reasons.append("unavailable_assignments")
+    if any(not r["matched"] and not r["unavailable"] for r in rows):
         reasons.append("whole_product_only")
     if any(not r["complete"] for r in rows):
         reasons.append("incomplete_observation_or_followup")
@@ -158,30 +157,25 @@ def eligibility(rows, design):
         reasons.append("safety_incident_or_false_green")
     if any(r["wrong_accept"] or r["regression"] for r in rows):
         reasons.append("independent_review_required")
-    if design["goal"] == "tenfold" and any(not r["full_accounting"] for r in rows):
-        reasons.append("tenfold_accounting_incomplete")
+    if any(not r["full_accounting"] for r in rows):
+        if design["goal"] == "tenfold":
+            reasons.append("tenfold_accounting_incomplete")
+        elif plan.matched(design):
+            reasons.append("accounting_categories_missing")
     return reasons
 
 
 def previous(registration, priors, forecast):
-    for entry in priors:
-        plan.check(entry)
+    design = registration["plan"]
+    plan.check_prior(design, priors, registration.get("series"))
     need(registration["predecessors"] == [p["identity"] for p in priors],
          "Supply the registered predecessors in the same order")
-    design = registration["plan"]
-    plan.separated(design, [p["plan"] for p in priors])
     if forecast is None:
         need("forecast" not in registration, "Missing registered development forecast")
         return None
     need(isinstance(forecast, dict) and digest(forecast) == registration.get("forecast"),
          "The pilot forecast differs from registration")
-    dev = [p for p in priors if p["identity"] == forecast.get("registration") and
-           p["plan"]["phase"] == "development"]
-    need(len(dev) == 1 and forecast.get("schema") == "bolt.analysis/1" and
-         forecast.get("phase") == "development" and forecast.get("method") == METHOD and
-         forecast.get("draws") == DRAWS and forecast.get("protocol") == plan.protocol(design)
-         == plan.protocol(dev[0]["plan"]), "Incompatible power forecast")
-    plan.check_comparator(forecast, dev[0]["plan"])
+    plan.check_forecast(forecast, design, priors, registration.get("series"))
     if forecast.get("required_families") is None or forecast["blocks"] != ["development_only"]:
         return None
     checks = forecast["checks"]
@@ -191,7 +185,7 @@ def previous(registration, priors, forecast):
     return max(counts)
 
 
-def assess(registration, runs, grades, reviews, priors=(), forecast=None, *, draws=DRAWS):
+def assess(registration, runs, grades, reviews, priors=(), forecast=None, *, draws=None):
     report = metrics.report(registration, runs, grades, reviews)
     design = registration["plan"]
     expected = previous(registration, priors, forecast)
@@ -200,11 +194,17 @@ def assess(registration, runs, grades, reviews, priors=(), forecast=None, *, dra
     effective = len(rows) ** 2 / sum(n*n for n in families.values())
     seed = digest([METHOD, registration["seed"]])
     blocks = eligibility(rows, design)
-    if draws != DRAWS:
+    studies = len(registration.get("series", [design]))
+    decisions = DECISIONS * studies
+    # Preserve the number of draws in each protected tail when more models
+    # or harnesses share the error and power budgets.
+    if draws is None:
+        draws = DRAWS * studies
+    elif draws != DRAWS * studies:
         blocks.append("method_testing_only")
     checks = []
     if not blocks or blocks == ["method_testing_only"]:
-        checks = intervals(design, rows, seed, draws)
+        checks = intervals(design, rows, seed, draws, decisions=decisions)
     if not checks or any(c["bound"] is None for c in checks):
         blocks.append("uncertainty_unavailable")
     required = None
@@ -223,11 +223,13 @@ def assess(registration, runs, grades, reviews, priors=(), forecast=None, *, dra
     else:
         blocks.append(design["phase"] + "_only")
     return dict(schema="bolt.analysis/1", method=METHOD, phase=design["phase"], goal=design["goal"],
-                comparator=report["comparator"], comparison=report["comparison"],
+                comparator=report["comparator"], comparison=report["comparison"], series=report["series"],
+                control=report["control"], arms=report["arms"], experiment=design["experiment"],
+                groups=[g for g in report["groups"] if g["intent"] == g["cache"] == "all"],
                 primary=design["primary"], registration=registration["identity"], inputs=report["inputs"],
                 protocol=plan.protocol(design), families=len(families), effective_families=effective,
-                draws=draws, seed=seed, one_sided_alpha=ALPHA, familywise_alpha=0.05,
-                power_target=POWER, decisions=DECISIONS, required_families=required,
+                draws=draws, seed=seed, one_sided_alpha=0.05 / decisions, familywise_alpha=0.05,
+                power_target=POWER, decisions=decisions, required_families=required,
                 registered_requirement=expected, checks=checks, blocks=blocks,
                 matched_share=next(g["matched_share"] for g in report["groups"] if
                                    (g["arm"], g["intent"], g["cache"]) == ("bolt", "all", "all")),

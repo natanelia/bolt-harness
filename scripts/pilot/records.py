@@ -85,6 +85,10 @@ def load(path, *, lines=False):
              "The selected file changed or exceeded 32 MiB")
     if not lines:
         return parse(data)
+    # An empty review queue is valid if no assignments were dispatched.
+    # The caller still checks the exact number of expected records.
+    if not data:
+        return []
     need(data.endswith(b"\n"), "Incomplete JSON Lines tail")
     rows = data[:-1].split(b"\n")
     need(len(rows) <= 65536 and all(0 < len(x) <= MAX_LINE for x in rows), "Oversized or empty JSON Lines record")

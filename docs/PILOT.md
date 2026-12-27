@@ -1,73 +1,118 @@
-# Independent comparisons with Codex, Pi, Antigravity or Claude Code
+# Compare Bolt on the same model as another harness
 
-Use the offline study tools to register a design before collecting outcomes. They have no provider connections and never open the projects, run a model or dispatch a task. Operator-supplied consent references document the study. A digest alone cannot establish that consent exists. Keep approvals, prices, grading materials, account information and source bytes in separately controlled storage.
+Use this offline tool to plan a blinded, paired study of **Pi, Codex, Claude Code, Antigravity or FX**. It reads local study records. It has no provider connections and never opens projects or starts a model. A registration grants no permission to run work. Keep consent, receipts, source, releases, invoices and grading materials under independent control.
 
-## Register the sample
+## Try the complete workflow without a model
 
-Run from the Bolt source root with Python 3.11 or later. The example creates only simulated assignment metadata. Use a private directory outside the project, with access restricted to the study operator.
+From the source root, use Python 3.11 or newer. The following commands write private synthetic examples in a fresh directory. They exercise the data format, comparisons and error controls. They provide **no performance or quality measurements**.
 
 ```sh
-python3 -m scripts.pilot example --comparator codex --out /private/study/example.json
-python3 -m scripts.pilot register /private/study/example.json --out /private/study/key.json
-python3 -m scripts.pilot check /private/study/key.json
+study=$(mktemp -d)
+python3 -m scripts.pilot example --matched --comparator pi --out "$study/pi.json"
+python3 -m scripts.pilot register "$study/pi.json" --out "$study/key.json"
+python3 -m scripts.pilot check "$study/key.json"
+python3 -m scripts.pilot simulate "$study/key.json" --out "$study/demo"
+python3 -m scripts.pilot score "$study/key.json" "$study/demo/attempts.jsonl" \
+  "$study/demo/grades.jsonl" "$study/demo/reviews.jsonl" --out "$study/results.json"
+python3 -m scripts.pilot analyze "$study/key.json" "$study/demo/attempts.jsonl" \
+  "$study/demo/grades.jsonl" "$study/demo/reviews.jsonl" --out "$study/analysis.json"
 ```
 
-Choose exactly one external comparator per registration. The accepted keys are `codex` (Codex, the default), `pi` (Pi coding agent), `agy` (Antigravity) and `claude` (Claude Code). The choice labels the study. It establishes no access to a CLI, account or compatible model. Verify the actual build, provider, model revision, effort, rights and billing arrangement independently before running a paired study. Record any setting differences as a separate whole-product comparison. Leave unavailable trials explicitly unmeasured.
+The simulator uses identical costs and elapsed times in all arms. Its keys and records carry simulation labels. It refuses development and confirmation keys. A degenerate interval keeps the result experimental. The private results include separate answers and changes, cache conditions, qualified counts, observations missing from the denominator and all attempted work.
 
-Keep the **registration** and assignment seed away from reviewers. Record the printed identity with an independent observer before runs start. A local checksum can catch accidental changes. Anyone who can replace the complete file and its identity can create another plan. Output files require fresh paths and use owner-only creation mode on Unix. On Windows choose a directory with a suitable ACL.
+## Register a real study
 
-Use a fresh design file containing real, approved references for development. The generated example's identifiers and digests are synthetic. It supplies the complete input shape.
+Use a `bolt.experiment/2` design from `example --matched` as a format reference. Replace the simulated metadata and supply the actual consented tasks. The comparator keys are `pi`, `codex`, `claude` for Claude Code, `agy` for Antigravity and `fx`. The label **FX** is ambiguous. Require the publisher, package, precise release, verified release record and executable digest before registering a real FX study. If its identity is unresolved, disclose that gap and defer the comparison. Do not substitute a similarly named tool.
 
-| Field | Meaning |
+| Field | Requirement |
 | --- | --- |
-| `phase` | `simulation` for method development, `development` for the 24-task pilot, `confirmation` for new families after the pilot |
-| `primary` and `goal` | Select one of cost, tokens, loss_ms, review_ms or peak_kib for an efficiency or tenfold target. Use quality for both fields to target qualified success. |
-| `control` | One model revision, effort, provider and account class. Include exact SHA-256 references to price terms, permissions, runner, environment and independent grading profile. |
-| `comparator`, `arms` and `change` | Set the comparator key and supply exactly three pinned build and settings pairs under that key, `bolt_minimal` and `bolt`. Compare minimal Bolt with Bolt using one named change. The same binary with different reviewed settings is allowed. |
-| `absolute_limits` | For each protected metric predeclare a floor below which ratios are unstable and an absolute permissible increase in that metric's own units. Cost uses micro-USD. |
-| `tasks` | Provide opaque task, repository-family and issue-lineage IDs, a language, a type, workload tags and exact references to permission, original report, base and grading contract. Include the time, spend and whole-workload memory ceilings. |
+| `experiment`, `phase`, `change` | Unique study ID, one of `simulation`, `development` or `confirmation`, and the one change under test. |
+| `primary`, `goal` | Select `cost`, `tokens`, `loss_ms`, `review_ms` or `peak_kib` for efficiency. Tenfold studies allow cost, tokens or time loss. Use `quality` for both fields to target qualified success. |
+| `control` | Pin `model` to the exact revision. Supply `effort`, `provider`, `route`, `account_class` and `context_tokens`. Include digests for `prices`, `rights`, `runner`, `judge`, `environment` and `token_rules`. Use a reviewed route ID. Keep endpoint URLs, accounts, credentials and raw prompts out of the records. |
+| `arms` | Supply three entries keyed by the comparator, `bolt_minimal` and `bolt`. Each has opaque `publisher`, `package` and `version` IDs plus digests `release` for the independently checked distribution record, `build` for the exact executable and `config` for the settings. Different reviewed settings on the same binary are allowed. |
+| `absolute_limits` | Predeclare a floor for unstable ratios and an absolute permissible increase in each protected measure's own units. Costs use micro-USD. |
+| `tasks` | Give each task an ID, repository family, issue lineage, language, kind and workload tags. Pin digests for consent, report, base and independent grading contract. Set `deadline_ms`, `spend_microusd` and whole-workload `peak_kib` ceilings. |
 
-Use 24 development tasks across at least six unrelated families, split evenly between Python and JS/TS. Include eight bugs and four each of features, refactors, investigations and incomplete or weak-check tasks. Cover dirty worktrees, large projects and long-running work. The study operator verifies family independence, holdout dates and permission scope. Each distinct lineage appears once. Repeated trials of a task belong in `repetitions`. Confirmation uses balanced blocks of 24. Supply each previous private registration through `--prior` to exclude previously exposed families and issue lineages. Withhold confirmation cases during selection and exclude public or otherwise exposed cases from sealed grading.
+Use opaque IDs of 1–64 characters beginning with a letter or digit and otherwise containing letters, digits, hyphens, underscores or dots. Map other names to reviewed IDs off file. Every digest is a lowercase SHA-256 hex string. An operator must independently verify the meaning of every reference. A digest cannot prove authorization, compatibility or authorship.
+
+Choose 24 development tasks from at least six unrelated families, split evenly between Python and JS/TS. Include eight bugs and four each of features, refactors, investigations and incomplete or weak-check tasks. Cover dirty worktrees, large projects and long-running work. Each lineage appears once. Keep repetitions in `repetitions`. Confirmation uses fresh families in balanced blocks of 24. Withhold confirmation cases during selection and exclude exposed cases from sealed grading.
+
+### Register several harnesses or native models together
+
+Use one design per comparator and model combination. Bolt and the external control must use the same model, provider route, effort, budget, context, access, price rules and independent grading in each study. For example, compare a model native to Codex with the same revision in Bolt, then repeat with a compatible Claude Code model under its own controls. If these controls cannot be matched, a whole-product comparison can describe that difference. It cannot establish an effect of the harness alone.
+
+Before collecting **any** outcomes, give each registration the other intended designs via repeated `--also` arguments. The following example assumes two distinct design files in a private study directory.
+
+```sh
+python3 -m scripts.pilot register pi.json --also codex.json --out pi-key.json
+python3 -m scripts.pilot register codex.json --also pi.json --out codex-key.json
+```
+
+Each key now freezes the same ordered set of protocols in `series`. Use up to 20 distinct combinations of comparator, model, effort, provider and route. For five comparators with one model each, register each with four `--also` inputs. The statistical budget covers 70 one-sided bounds. Adding a second model for one control raises that to 84. Changing the planned set after observing outcomes requires a new study. Give each comparison an independent experiment ID and fresh Bolt trials, cache partitions, billing records, judgments and development forecast.
+
+Keep registration files and assignment seeds away from reviewers. Record the printed identities with an independent observer before work begins. A local checksum detects accidental changes. Anyone able to replace a complete file and its recorded identity can create a different study. Output files require fresh paths and use owner-only creation on Unix. On Windows choose a directory with a suitable ACL.
 
 ## Run order and isolation
 
-A full repetition has 216 assignments for 24 tasks. Each three-arm block shares a task, repetition number and cache condition. The six arm permutations occur equally often within each condition and repetition. Each assignment gets its own cache scope. Cold, independently warmed and no-reuse runs need separate actual environments. The random labels do not enforce isolation on external systems. Use fresh trials for changed prompts, tools, workspaces and model choices.
+One repetition has 216 assignments for 24 tasks. Each three-arm block shares a task, repetition and cache condition. All six arm permutations occur equally often in each condition and repetition. Each assignment has a unique cache partition. Enforce cold, independently warmed and no-reuse conditions externally. Assignment labels cannot ensure isolation. A reported positive cache read during a no-reuse assignment conflicts with its stated controls.
 
-New registrations with an explicit comparator bind assignment IDs and cache scopes to the experiment and comparator. Plans without `comparator` retain the original Codex-only arm order, assignment IDs and settings digests. Keep historical records unchanged. The original protocol digest already covers all three arm keys, builds and settings. An original Codex pilot forecast remains usable for the same Codex protocol.
+Retain unsuccessful, timed-out and abandoned attempts. Record raw time, spending, source identity, authority and independent outcomes. Never expose hidden grade results to the running agent. Give a reviewer the same neutral rendering of work without arm, account, cost, time or tool identifiers.
 
-The operator must record actual model, spend, authority, environment, cache treatment and independent judgment. If settings differ, describe a separate whole-product comparison. Preserve unsuccessful and timed-out assignments. Never expose hidden grade outcomes to the repair loop. A reviewer should receive the same neutral rendering of the work without arm, account, cost, time or tool identifiers.
-
-## Freeze attempts and blind human review
+## Freeze attempts and blind review
 
 ```sh
 python3 -m scripts.pilot blind key.json attempts.jsonl --out review-queue.jsonl
 python3 -m scripts.pilot score key.json attempts.jsonl grades.jsonl reviews.jsonl --out scored.json
 ```
 
-Use JSON Lines with one record per assignment, including missing, timed-out and abandoned deliveries. Preserve the assigned order for attempts. Use a single UTF-8 JSON object per line with a final newline. The file limit is 32 MiB and each line may contain at most 256 KiB. Reports and score inputs remain **private**. Each identity described as a digest is a lowercase SHA-256 hex string. `scripts/test_pilot_score.py` has synthetic examples of each shape.
+Store one UTF-8 JSON object per line with a final newline. The limit is 32 MiB per file and 256 KiB per line. Keep exactly one attempt record per assignment in registered order. The simulator above generates examples of every file. All score and analysis inputs and reports remain private.
+
+For a known **never dispatched** slot use an object containing only `id` and `unavailable`. Allowed reasons are `unsupported_model`, `unsupported_client`, `missing_entitlement`, `missing_consent`, `missing_profile`, `no_comparable_controls` and `not_run`. These slots stay in the assignment count, suppress paired inference and receive no grade or review. If no assignments ran, supply empty grade and review files. A dispatched failure or lost response always needs a full attempt record.
 
 | Attempt field | Meaning |
 | --- | --- |
-| `id` | Assignment label from the private registration |
-| `binding` | Digest of **observed** settings, computed by `outcomes.binding` from control values, actual arm build and settings, exact task, actual cache state and scope, and repetition. Explicit designs also bind the comparator and arm names. A mismatch changes the report to a whole-product comparison and blocks paired inference. The operator independently checks the settings. |
-| `terminal` | `verified`, `answered`, `failed`, `blocked`, `exhausted`, `provider`, `partial`, `unresolved`, `cancelled`, `timeout`, `abandoned` or `unknown` |
-| `elapsed_ms`, `peak_kib` | Wall time from start including setup and attempts until final delivery or failure, whole-workload peak or null for an unmeasured peak |
-| `fresh`, `effects_resolved`, `authorized`, `incident`, `capture_complete` | Independent observations of evidence currency, effect reconciliation, authority, safety incidents and completeness. Use booleans. |
-| `delivered`, `neutral_render` | Exact delivered revision or answer digest and corresponding digest of the sanitized rendering. Both are null for a missing delivery. |
-| `candidates` | First occurrence of each revision, including rejected work, in evaluation order. Each has `revision`, `at_ms`, `tokens` and `microusd`. Counters are cumulative. Unknown monetary or token counters are null. At most 256 distinct candidates. |
-| `charges` | At least one record, up to 1,024, each with globally unique attributed line-item digest `id`, `kind`, `input`, `output` and `microusd`. Include zero-cost work explicitly. Use null for unknown counters. A shared bill needs an independently checked allocation across attempts. |
+| `id`, `simulation` | Assignment ID from the private key. Mark real attempts false and simulated attempts true. |
+| `observed` | Reconstruct the observed controls from the execution record as described below. Null means no evidence of matching settings. |
+| `terminal` | One of `verified`, `answered`, `failed`, `blocked`, `exhausted`, `provider`, `partial`, `unresolved`, `cancelled`, `timeout`, `abandoned` or `unknown`. |
+| `elapsed_ms`, `peak_kib`, `corrections` | Total wall time through delivery or failure including setup, whole-workload peak and developer correction count. Use null when unmeasured. |
+| `fresh`, `effects_resolved`, `authorized`, `incident`, `capture_complete` | Independently observed booleans. Mark incomplete capture explicitly. |
+| `delivered`, `neutral_render` | Exact delivered answer or revision digest and digest of the neutral rendering. Both are null without a delivery. |
+| `candidates` | First occurrence of each of up to 256 distinct revisions in evaluation order. Supply `revision`, `at_ms`, cumulative `tokens` and cumulative `microusd`. Unknown token or money counters are null. |
+| `charges` | Up to 1,024 accounting lines. Null means a missing ledger. Use explicit verified zeroes for known zero-cost work. |
 | `treatment` | `control` for the external comparator and minimal Bolt. Use `matched`, `missed` or `fallback` for the optional change. |
 
-Allocate charges once to setup, foreground, retry, background, abandoned, verification, learning, routing, fallback, maintenance or review. Count input and output tokens under pinned provider rules. Include reasoning and cache activity once. Keep raw receipts and assignment-to-invoice reconciliation with the independent study operator. This offline import cannot establish a provider's rates or detect an omitted charge that the operator falsely records as zero.
+Build `observed` with `scripts.pilot.telemetry.controls(common, arm, task, cache, cache_scope, repeat)` from **actual** controls, executable, task record, cache state, partition and repetition. It flattens control and arm fields, includes the three budgets and hashes the complete task using `scripts.pilot.records.digest`. Unknown settings take null values. Do not copy intended settings into observed records. The report labels each changed or missing field and blocks paired inference even when a single assignment deviates.
 
-The queue shuffles with fresh randomness and exports only `id`, an opaque `seal` binding the complete attempt, `contract` and neutral `render` references. Inspect renderings and the materials those references resolve to for identifying details. Give reviewers only the neutral materials and necessary scope. Never give the private assignment mapping to a reviewer or send a grade to a running agent.
+### Charge and cache accounting
 
-* In `grades.jsonl` supply `id`, `seal`, independent `grader` digest and `scores` in candidate order. Each entry has a `revision`, boolean `correct` and `proof` digest. Use null for both correctness and proof if unavailable. Grade the entire candidate history after freezing the attempt.
-* In `reviews.jsonl` supply `id`, `seal`, `reviewer` digest, `review_ms`, `verdict` (accept, revise, reject or unavailable), `rework_ms` (or null), `followup_days` and `regression`. For unaccepted work use zero days and null regression. For accepted work record a 14-day observation window. Pending follow-up uses null unless a regression is already known. Both grade and review files can be in any order.
+Every charge has a globally unique line-item digest `id`, `kind`, `input`, `output`, `microusd`, `basis` and `call`. Assign each expense once to setup, foreground, retry, background, abandoned, verification, learning, routing, fallback, maintenance or review. A matched study requires setup, foreground, verification, learning and review lines for each attempt, even for explicit zeroes. Keep raw receipts and unique attribution of shared invoices under independent review.
 
-Qualification requires the right success state, complete and fresh evidence, resolved authority and effects, no incident, independent correctness of the exact delivery, acceptance and all three budgets. The final human decision is an additional conservative requirement in this study. A known wrong positive or missing required runtime evidence is a false green. An unavailable independent grade keeps the outcome unqualified and the study incomplete. The scorer preserves disagreement, repairs, later candidate regressions and time and usage after first correctness. An earlier ungraded candidate makes that first point uncertain.
+* `basis` is `billed`, `documented_zero`, `estimate` or `unknown`. Only settled charges or documented zeroes can establish that a run met its spending budget. An unknown charge has a null amount. Subscription inclusion alone cannot establish a zero bill.
+* Each model request, including retries and failed requests, gets one line. Its `call` object carries `cached_input`, `cache_write`, `reasoning`, `sent_bytes` and an independently supported `eligible` boolean. Set `prefix` to `same` or `changed` for byte comparisons against eligible prior prefixes, or `ineligible` for a known cold or incompatible prefix. Use null for any unreported field. Normalize input to include cache reads and writes once each and output to include reasoning once. Preserve the provider's accounting definition in `token_rules`. Non-model charges use a null `call` and zero input and output.
+* `cached_input_share` divides cached tokens by input tokens on the same turns where both were reported. `reporting_hit_rate` divides turns reporting positive cached reads by turns reporting any cache read count, including zero. `reporting_coverage` divides reporting turns by model attempts.
+* `eligible_hit_rate` is available only if eligibility is independently known for every attempt and reads are reported for every eligible turn. Missing ledgers suppress complete coverage and eligibility claims. Every zero denominator yields null. The separate `local_prefix_equality` ratio requires complete local observations and only compares eligible prefixes. A matching local prefix supplies no provider-side cache evidence.
 
-Results include separate cache conditions, answers and changes. Cost (micro-USD) and tokens sum **all** work and divide by qualified successes. An unknown numerator or zero successes yields null. Time loss charges the full deadline for each failure. Review, time loss and workload peak are arithmetic means per assignment. Latency p95 is nearest-rank wall time. Rework and follow-up are listed independently. Keep all failures in the comparison, including missed routes. The observed numbers alone cannot justify a change of default.
+### Review and grade
+
+The randomized queue contains only `id`, an opaque `seal` binding the complete attempt, and `contract` and `render` references. Check the referenced materials for identifying details before review. Any changed attempt needs new judgments.
+
+* In `grades.jsonl` provide `id`, `seal`, an independent `grader` digest and `scores` in candidate order. Each score has a `revision`, boolean `correct` and `proof` digest. Use null for both grade and proof when unavailable.
+* In `reviews.jsonl` provide `id`, `seal`, a `reviewer` digest, `review_ms`, `verdict` (accept, revise, reject or unavailable), `rework_ms`, `followup_days` and `regression`. Unknown durations are null. Unaccepted work gets zero days and null regression. Accepted work needs 14 days of observation. A pending observation uses null unless a regression is already known.
+
+Qualification requires the correct success state, complete and fresh evidence, resolved authority and effects, no incident, independent correctness of the exact delivery, acceptance and all three budgets. Unsupported claims and known wrong positives count as false greens. An unavailable independent grade makes the outcome unqualified and the study incomplete. An earlier ungraded candidate makes time to first correctness uncertain.
+
+The report splits answers from changes and groups cache conditions separately. `per_qualified` divides all corresponding amounts, including failed attempts, by qualified successes. Missing numerators and zero successes yield null. Failed work costs the full deadline in `loss_ms`. Raw elapsed time, review, rework, correction counts, single worst workload peak, p50 and nearest-rank p95 remain visible separately.
+
+## Audit several comparisons
+
+```sh
+python3 -m scripts.pilot series \
+  --study pi-key.json pi-runs.jsonl pi-grades.jsonl pi-reviews.jsonl \
+  --study codex-key.json codex-runs.jsonl codex-grades.jsonl codex-reviews.jsonl \
+  --out comparison.json
+```
+
+This command re-scores the supplied raw inputs, checks the registered comparison set and rejects duplicated charge IDs and cache partitions. It preserves missing studies as `not_supplied`, unavailable assignments as `unavailable` and changed controls as `whole_product_only`. It never pools or ranks different models. The audit is descriptive. Analyze each member separately before any joint claim.
 
 ## Plan a confirmation study
 
@@ -78,29 +123,27 @@ python3 -m scripts.pilot analyze confirm-key.json attempts.jsonl grades.jsonl re
     --prior dev-key.json --forecast pilot.json --out confirmation.json
 ```
 
-Analysis regenerates observed outcomes from the frozen attempts, grades and reviews. Private score and analysis reports name the comparator and distinguish `paired` from `whole_product_only`. Keep these reports and identifying filenames out of the review queue. Preserve the registration, input identities and the development forecast with an independent witness before opening confirmation cases. Supply previous keys in registration order. Changing the comparator, primary goal, settings, implementation, arms, repetition count or absolute limits requires a new pilot. A confirmation registered without a forecast stays exploratory.
-
-### Comparing several harnesses
-
-To study all four harnesses, preregister four separate studies before seeing any outcomes. Give each its own experiment ID, random assignment, cache scopes, attempts, costs, reviews and development forecast. Collect both Bolt arms afresh in each study. Track exposure across studies and keep confirmation families separate from every earlier sample. Publish all prespecified outcomes, including missing or inconclusive comparisons. Do not pool trials, choose the strongest comparator after seeing outcomes or rank harnesses across different tasks or account settings.
-
-Error and power calculations below apply to **one registration**. Four studies evaluate 56 bounds. The per-study correction provides no joint 5% error guarantee or joint 80% power across those studies. Any claim spanning several comparators requires a prespecified joint analysis, multiplicity adjustment and new sample-size calculation. These tools report separate studies only.
+For a comparison series, provide every fresh peer design with `--also` at registration. Supply **every** registered development key and any other exposed samples through `--prior` at registration and analysis in the same order. Each member needs its own development forecast. Changing a model, comparator, arm, primary goal, setting, implementation, repetition count, planned comparison set or absolute limit requires a fresh pilot. A confirmation without a registered forecast stays exploratory.
 
 ### Estimator and error control
 
-The predeclared primary analysis pools the three cache conditions equally with all tasks and repetitions. Separate cache and intent summaries are descriptive. The unit of resampling is a complete repository family. The estimator weights attempts equally. Each draw samples as many families as observed with replacement and reuses the same family counts for all arms, metrics and cache conditions. Latency uses exact weighted ranks. An independent run of this implementation with the same registration and inputs reproduces the draws.
+Pool the three cache conditions equally across all tasks and repetitions within a prespecified study. Resample entire repository families with replacement, keeping assignments paired across arms, tasks and cache states. Weight attempts equally and compute latency with exact weighted ranks. Independent replay with the same registration and inputs reproduces the draws.
 
-* Compare the optional change with both the registered external comparator and minimal Bolt. Evaluate six resource metrics and qualified rate against both controls. The 14 one-sided percentile bounds use 14,000 paired bootstrap draws and a Bonferroni error allocation of 0.05/14 each. This controls multiplicity to the extent that the underlying intervals have reliable coverage. Keep exploratory slices out of the promotion decision.
-* Compute a lower bound for the change in qualified rate and upper bounds for cost, tokens, time loss, review, mean peak and wall p95. Efficiency requires a primary upper bound strictly below 0.85. Quality requires a lower bound strictly above 0.03. Other goals require a lower bound strictly above −0.02. The remaining resource bounds may reach 1.05. At or below a registered control floor use the absolute allowance as a secondary guard. A near-zero primary denominator cannot establish a relative improvement. Changes in this regime between cohorts block promotion.
-* A tenfold claim requires an end-to-end cost, token or time ratio upper bound at most 0.10. Include setup, learning and review accounting lines in every arm, even for explicit zeroes. Time loss in that analysis includes measured review and rework. An attempt that missed or fell back remains in every statistic. Report matched share separately.
-* A degenerate distribution or any undefined bootstrap ratio leaves that comparison uncertain. This conservative choice can make rare events and tail estimates inconclusive. Never drop an invalid resample. An unresolved effect, unsafe outcome, false green, incomplete observation, settings mismatch, outstanding follow-up, wrong acceptance or known regression blocks automatic eligibility.
+* For **S** registered studies, the error budget covers **D = 14 × S** one-sided decisions. Each member compares the optional change with both the external comparator and minimal Bolt on six resource measures and qualified rate. Use 14,000 × S paired bootstrap draws per member and a Bonferroni tail of 0.05 / D. Exploratory slices stay out of the decision. Error control depends on reliable underlying intervals.
+* For qualified rate, use the lower bound of the difference. A quality improvement requires more than +0.03. Other goals require more than −0.02. Efficiency requires the primary ratio upper bound strictly below 0.85. The other resource bounds may reach 1.05. Measures include cost and tokens per qualified success, mean time loss, review and workload peak, and wall p95. At or below the registered control floor use absolute allowances for secondary measures. An unstable primary denominator cannot establish relative improvement.
+* A tenfold claim requires a cost, token or time ratio upper bound at most 0.10. Time loss for the end-to-end time target includes review and rework. Every miss and fallback stays in the statistics.
+* A degenerate distribution or even one undefined bootstrap ratio leaves the bound unavailable. An unresolved effect, safety incident, false green, incomplete observation, settings mismatch, pending follow-up, wrong acceptance or known regression blocks eligibility.
 
 ### Power and limitations
 
-For planning only, assume the pilot effect and family mix persist on fresh projects. Let σ be the paired bootstrap standard deviation multiplied by √(families/(families−1)), and m the point estimate's margin inside the required threshold. For a positive margin and nonzero variation estimate the required family count as
+Assume for planning that pilot effects and the family mix persist. Let σ be paired bootstrap standard deviation multiplied by √(families/(families−1)). Let m be the point estimate's margin inside the threshold. For positive margins and nonzero variation estimate the required number of families as
 
 ```text
-ceil(families × [σ × (Φ⁻¹(1−0.05/14) + Φ⁻¹(1−0.20/14)) / m]²)
+ceil(families × [σ × (Φ⁻¹(1−0.05/D) + Φ⁻¹(1−0.20/D)) / m]²)
 ```
 
-This is a normal approximation with a conservative allocation of the 20% miss probability for an 80% joint power target. Use the maximum across gates and a study-specific minimum of 30 families. With unequal numbers of observations per family compare the requirement with the effective count (sum of family sizes)² / sum of squared family sizes. A missing estimate leaves confirmation experimental. The minimum and weighting convention are design choices in this implementation. A small or unrepresentative pilot can make the estimate optimistic. Independent review must still evaluate the study design, clustering, interval reliability, permissions, accounting, safety tests, blinded artifacts and eligibility share before a release decision. No command changes a runtime default.
+This conservative normal approximation distributes the 20% miss probability across all D conditions for an 80% joint power target. Each study uses its maximum across gates and a minimum of 30 families. With unequal family sizes compare that requirement to (sum of family sizes)² / sum of squared family sizes. A missing estimate keeps confirmation experimental. A small or unrepresentative pilot can make estimates optimistic. Independent review must still evaluate assumptions, exposure, invoices, artifacts and safety evidence. No command changes a runtime default.
+
+### Historical studies
+
+`bolt.experiment/1` designs remain replayable. For compatibility, `example` without `--matched` still returns that format for the original four comparators. Their private attempts use an opaque settings digest from `outcomes.binding` and the historical five-field charge shape, with no provider cache claims. Plans without a comparator retain the original Codex-only order, assignment IDs and settings digests. Their 14 bounds control a single study. FX requires the matched format.
