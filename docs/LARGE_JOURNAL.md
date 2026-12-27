@@ -90,3 +90,5 @@ Nested compact  25844 25972 25834 25910 25974 25978 26163 26035 25903 26163 2584
 The last five trials per build also measured processor time with `getrusage(RUSAGE_CHILDREN)`, one child at a time. Median total CPU for the whole fixture including setup and cleanup moved from 781 to 768 ms flat and 882 to 728 ms nested. Median independent read wall time in that subset increased from 57.8 to 60.6 ms flat and 64.7 to 69.2 ms nested. Timing varied substantially on the shared machine. These measurements support a memory reduction and leave the latency trade-off open. They do not cover an interactive model session.
 
 The test executable hashes were `c812f76dd34d2708f34260de08c4d38213f55b56bd5094d0490f6a0b27debd32` before the change and `908930f7856ec6fd7b4626144f39031af90751a6d2a8849b99ade8fb893fe1ae` after it.
+
+The [full project chat measurements](../evidence/development/project-turn/README.md) follow a real terminal question through search, a cited answer and independent receipt inspection across 101, 1,024 and 8,192 files. The peer is scripted.
