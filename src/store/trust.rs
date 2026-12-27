@@ -304,6 +304,19 @@ fn original_index(bytes: &[u8]) -> String {
 }
 
 impl Store {
+    pub(super) fn create_originals(&self, r: &mut Receipt) -> Result<Dir> {
+        let name = format!("{}-original", r.task);
+        let backup = create_directory(&self.dir, &name).inspect_err(|_| {
+            // Creation can succeed before reopen, permission checks or the
+            // directory sync fails. Treat any surviving name just as replay does.
+            if !matches!(retention::exists(&self.dir, &name), Ok(false)) {
+                r.host = None;
+            }
+        })?;
+        r.host = None;
+        Ok(backup)
+    }
+
     /// A list supplied by a backup never selects a filesystem path. It must
     /// match the ordered, hashed list from the journal. Read numbered leaves
     /// one at a time and compare each body to the original sealed manifest.
@@ -400,8 +413,7 @@ impl Access {
                 "The original file list exceeds the save limit.",
             ));
         }
-        let backup = create_directory(&store.dir, &format!("{}-original", r.task))?;
-        r.host = None;
+        let backup = store.create_originals(r)?;
         for (index, path) in paths.iter().enumerate() {
             put(
                 &backup,

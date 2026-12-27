@@ -2043,6 +2043,25 @@ mod project_journals {
     }
 
     #[test]
+    fn surviving_backup_name_blocks_live_delivery_and_replay() {
+        let temp = tempfile::tempdir().unwrap();
+        let (mut r, _) = fixture(temp.path(), 1, false, 64);
+        r.patch = "private fixture".into();
+        let state = temp.path().join("state");
+        let store = Store::open(Some(&state), Some(&r.scope.root), true).unwrap();
+        let mut observed = r.clone();
+        store.observe_install(&mut observed);
+        assert!(!observed.outstanding());
+        let dir = store.create_originals(&mut r).unwrap();
+        put(&dir, "kept", b"original").unwrap();
+        let mut repeated = observed.clone();
+        assert!(store.create_originals(&mut repeated).is_err());
+        store.observe_install(&mut observed);
+        assert!(observed.outstanding() && repeated.outstanding());
+        assert_eq!(read_checked(&dir, "kept", 8).unwrap(), b"original");
+    }
+
+    #[test]
     fn delivery_holds_the_journal_through_the_publication_window() {
         let temp = tempfile::tempdir().unwrap();
         let (mut r, original) = fixture(temp.path(), 1, false, 64);
