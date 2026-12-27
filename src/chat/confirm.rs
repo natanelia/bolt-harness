@@ -89,12 +89,12 @@ fn collect(
         let instruction = format!("Type {challenge} and press Enter.");
         let prompt = if let Gate::Project(_, force) = &gate {
             format!(
-                "{prefix}\n  [r] Read only    {}    [f] Full access\n  {}    {}   {}",
+                "{prefix}\n  [r] Keep this project read-only    {}    [f] Full access\n  {}    {}   {}",
                 ui.style("[y] Trust project", "1;38;5;75"),
                 if *force {
                     String::new()
                 } else {
-                    ui.style("[o] Just once (read only)", "1")
+                    ui.style("[o] Read only for this request", "1")
                 },
                 "[n] Cancel",
                 ui.style("then Enter", "2")

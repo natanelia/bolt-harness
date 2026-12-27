@@ -89,7 +89,7 @@ impl Session {
             }
             if force && remember == b'o' {
                 return Err(Problem::blocked(
-                    "Just once applies to a message. Access unchanged.",
+                    "One-time read access is available when you send a request. Access unchanged.",
                 ));
             }
             access.mode = remember;

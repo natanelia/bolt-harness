@@ -519,7 +519,8 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
     def offer():
         send(ASK + b"\r")
         data = receive(fd, b"then Enter")
-        require(b"Trust this project?" in data and b"Just once" in data
+        require(b"Trust this project?" in data and b"Read only for this request" in data
+                and b"Keep this project read-only" in data
                 and b"untracked" in data and b"Type " not in data and SOURCE.encode() not in data,
                 "Expected one compact prompt before reading files")
 
