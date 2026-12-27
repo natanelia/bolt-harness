@@ -958,7 +958,7 @@ pub(crate) fn run_planned(
     drop(delivery_lock);
     if let Some((memory, goal)) = follow_up {
         memory.learning.settle(r, &goal);
-        memory.finish(goal, r);
+        memory.finish(goal, r, &agent.workspace);
     }
     agent.ui.deliver(r.status, |ui| {
         r.authority()?;

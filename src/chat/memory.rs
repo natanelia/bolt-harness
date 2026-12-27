@@ -10,6 +10,53 @@ use std::collections::VecDeque;
 // output, span handles or prior evidence in the journal.
 const TURNS: usize = 2;
 const REPLY: usize = 768;
+const HINTS: usize = 3;
+
+// A saved line is a suggestion for a fresh read. Use the postimage of the
+// individual file because changing permissions changes the project digest.
+// Nothing here authorizes the new task to see a path, or counts as evidence.
+struct Saved {
+    path: String,
+    revision: source::FileHash,
+    line: usize,
+}
+
+fn first_changed(before: &str, after: &str) -> usize {
+    let mut old = before.split_inclusive('\n');
+    let mut line = 0;
+    for row in after.split_inclusive('\n') {
+        line += 1;
+        if old.next() != Some(row) {
+            break;
+        }
+    }
+    // A deletion at EOF anchors to the last line still present.
+    line
+}
+
+fn saved_lines(ws: &crate::edit::Workspace) -> Vec<Saved> {
+    ws.original
+        .iter()
+        .zip(&ws.files)
+        .filter_map(|((name, before), (path, after))| {
+            if name != path
+                || path.len() > 256
+                || after.is_empty()
+                || std::sync::Arc::ptr_eq(before, after)
+                || before == after
+            {
+                return None;
+            }
+            let entry = ws.scope.entries.get(path)?;
+            Some(Saved {
+                path: path.clone(),
+                revision: entry.image(after).revision,
+                line: first_changed(before, after),
+            })
+        })
+        .take(HINTS)
+        .collect()
+}
 
 struct Turn {
     goal: String,
@@ -17,6 +64,7 @@ struct Turn {
     reply: Option<String>,
     outcome: &'static str,
     targets: Vec<(String, u64)>,
+    saved: Vec<Saved>,
     live: bool,
 }
 
@@ -80,6 +128,21 @@ impl Memory {
                     item["previous_locations"] = json!(hints);
                 }
             }
+            if !turn.saved.is_empty() {
+                let saved: Vec<_> = turn
+                    .saved
+                    .iter()
+                    .filter(|hint| {
+                        task.scope.entries.get(&hint.path).is_some_and(|entry| {
+                            entry.manifest.present && entry.manifest.revision == hint.revision
+                        })
+                    })
+                    .map(|hint| json!({"path":hint.path,"line":hint.line}))
+                    .collect();
+                if !saved.is_empty() {
+                    item["saved_locations"] = json!(saved);
+                }
+            }
             older.push(item);
         }
         Some(json!({
@@ -89,7 +152,7 @@ impl Memory {
     }
 
     /// Called only after settling the task, including any host publication.
-    pub(crate) fn finish(&mut self, goal: String, task: &Receipt) {
+    pub(crate) fn finish(&mut self, goal: String, task: &Receipt, ws: &crate::edit::Workspace) {
         if task.outstanding() || goal.len() > 4096 || source::safe_text(&goal).is_err() {
             return;
         }
@@ -107,7 +170,7 @@ impl Memory {
         let mut targets = Vec::new();
         let mut reply = None;
         if !live {
-            for reference in task.refs.iter().take(3) {
+            for reference in task.refs.iter().take(HINTS) {
                 if let (Some(path), Some(line)) =
                     (reference["path"].as_str(), reference["line"].as_u64())
                     && path.len() <= 256
@@ -137,6 +200,11 @@ impl Memory {
             live,
             reply,
             targets,
+            saved: if !live && task.host == Some(true) && task.revision == ws.revision {
+                saved_lines(ws)
+            } else {
+                Vec::new()
+            },
             revision: (!live).then(|| task.scope.revision.clone()),
         });
     }
@@ -156,6 +224,17 @@ impl Memory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn changed_line_is_in_the_installed_file() {
+        assert_eq!(first_changed("a\nb\nc\n", "a\n"), 1);
+        assert_eq!(first_changed("a\n", "a\nb\n"), 2);
+        assert_eq!(first_changed("a\nb\n", "a\nc\n"), 2);
+        assert_eq!(first_changed("ä\r\nb\r\n", "ä\r\nb\n"), 2);
+        assert_eq!(first_changed("ä\n", "ä"), 1);
+        assert_eq!(first_changed("", "new"), 1);
+        assert_eq!(first_changed("a\n", ""), 0);
+    }
 
     #[test]
     fn intentional_switch_preserves_namespace_but_lost_authority_rotates_it() {

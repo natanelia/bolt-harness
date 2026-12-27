@@ -34,6 +34,8 @@ FILE = "cart.py"
 DETAIL = "Which term handles the tax?"
 STALE = "Explain the revised function"
 FIX = "Fix it and preserve my comment"
+AFTER_SAVE = "Where was that change?"
+STALE_SAVE = "Check the edit after my changes"
 CLEAR = "What can you see here?"
 SAVED = b"# user change\n"
 
@@ -112,6 +114,14 @@ def fixture(directory):
             if goal == STALE:
                 require(len(prior) == 2 and all("reply" not in turn for turn in prior),
                         "Answer repeated after a source change")
+            if goal == AFTER_SAVE:
+                require(not ctx["permissions"]["project_edits"] and prior[-1] == {
+                    "request": FIX, "outcome": "saved without checks",
+                    "saved_locations": [{"path": FILE, "line": 2}]},
+                    "Postimage hints were lost on downgrade or carried stale source")
+            if goal == STALE_SAVE:
+                require(prior[0] == {"request": FIX, "outcome": "saved without checks"}
+                        and "reply" not in prior[-1], "A stale saved line or answer survived")
             if goal == FIX:
                 require([turn["request"] for turn in prior] == [DETAIL, STALE]
                         and prior[-1]["previous_locations"] == [{"path": FILE, "line": 1}],
@@ -424,6 +434,12 @@ def verify(binary, root, env):
                 "Follow-up failed or discarded user changes")
         require([row["operation"] for row in records(root)[-3:]] == ["inspect", "change", "finish"],
                 "Follow-up edited without a fresh read")
+        scope = records(root)[-1]["key"]
+        authorize(chat, "r")
+        chat.prompt(AFTER_SAVE, None, ANSWER)
+        require(records(root)[-1]["key"] == scope, "Reading after saving lost the cache namespace")
+        source.write_bytes(source.read_bytes() + SAVED)
+        chat.prompt(STALE_SAVE, None, ANSWER)
         chat.prompt("/forget", None)
         chat.prompt(CLEAR, None, ANSWER)
     with terminal(binary, root, env) as chat:
@@ -431,7 +447,7 @@ def verify(binary, root, env):
     for path in (root / "state").rglob("*"):
         if path.is_file():
             raw = path.read_bytes()
-            require(all(text.encode() not in raw for text in (QUESTION, DETAIL, STALE, FIX)),
+            require(all(text.encode() not in raw for text in (QUESTION, DETAIL, STALE, FIX, AFTER_SAVE, STALE_SAVE)),
                     "Prior request text persisted")
     with terminal(binary, root, env) as chat:
         authorize(chat, "r")
