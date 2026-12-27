@@ -925,11 +925,18 @@ pub(crate) fn run_planned(
     // The only volatile delivery is an explicitly selected, effect-free
     // lookup. All other outcomes pass the receipt's durability barrier.
     let mut delivery_lock = match (agent.log, store.as_ref()) {
-        (Some(log), Some(store)) => Some(log.commit(r, clock, store, &agent.workspace.original)?),
+        (Some(log), Some(store)) => {
+            Some(log.commit(r, clock, store, &agent.workspace.original, || {
+                agent
+                    .trust
+                    .as_ref()
+                    .map_or(Ok(()), |access| access.current(clock))
+            })?)
+        }
         (None, None) if r.limits.no_history && r.local_read() => None,
         _ => return Err(Problem::recovery("Missing required task journal.")),
     };
-    if let Some(access) = agent.trust
+    if let Some(access) = &agent.trust
         && let Err(problem) = access.publish(
             r,
             &agent.workspace.original,
@@ -955,6 +962,22 @@ pub(crate) fn run_planned(
     }
     agent.ui.deliver(r.status, |ui| {
         r.authority()?;
+        if let Some(access) = &agent.trust {
+            access.guard().map_err(|mut p| {
+                // Never obscure a completed or uncertain host effect when
+                // withholding the answer and inline patch from the terminal.
+                if r.host == Some(true) {
+                    p.reason.push_str(" Project files were saved.");
+                } else if r.host.is_none() {
+                    p.reason.push_str(" Project installation is unresolved.");
+                }
+                if r.host_commands.is_some_and(|n| n != 0) {
+                    p.reason.push_str(" Host commands may have changed files.");
+                }
+                p.reason.push_str(&format!(" Review task {}.", r.task));
+                p
+            })?;
+        }
         if let Some(patch) = ui.inline_patch(&r.patch) {
             ui.diff(&patch)?;
         }

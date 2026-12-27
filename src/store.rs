@@ -1363,6 +1363,7 @@ impl Journal {
         clock: &Clock,
         store: &Store,
         original: &Original,
+        mut grant: impl FnMut() -> Result<()>,
     ) -> Result<Self> {
         // A crash before Delivery is never an authorization to use Prepared.
         // Only a successful pure lookup with exactly the Start frame may
@@ -1382,6 +1383,11 @@ impl Journal {
         let prior = r.problems.len();
         if !grouped {
             r.refresh(clock, original);
+        }
+        // Trust can change while syncing a large prepared receipt or
+        // reading the checkout. Record any revocation before delivery.
+        if let Err(problem) = grant() {
+            r.issue(problem);
         }
         // A failed sync can leave the whole delivery visible in the page
         // cache. Roll back only our own delivery tail before a reader can
@@ -1403,6 +1409,11 @@ impl Journal {
         let prior = r.problems.len();
         let elapsed = r.elapsed_us;
         r.refresh(clock, original);
+        // A later failure gets the same durable Withheld barrier as
+        // source drift. Both readers and publication see the stop.
+        if let Err(problem) = grant() {
+            r.issue(problem);
+        }
         if r.problems.len() != prior {
             let digest =
                 frames::receipt_digest("bolt.withheld/1", r).map_err(|_| self.withdraw(cut))?;
@@ -2090,6 +2101,36 @@ mod project_journals {
     }
 
     #[test]
+    fn project_access_loss_at_either_delivery_barrier_survives_replay() {
+        for revoke_at in [1, 2] {
+            let temp = tempfile::tempdir().unwrap();
+            let (mut r, original) = fixture(temp.path(), 1, false, 64);
+            let state = temp.path().join("state");
+            let store = Store::open(Some(&state), Some(&r.scope.root), true).unwrap();
+            let writer = store.begin(&r, false).unwrap();
+            let clock = Clock::new(r.limits.clone(), Default::default());
+            let mut calls = 0;
+            let denied = Problem::blocked("Project access changed.");
+            let journal = writer
+                .commit(&mut r, &clock, &store, &original, || {
+                    calls += 1;
+                    if calls == revoke_at {
+                        Err(denied.clone())
+                    } else {
+                        Ok(())
+                    }
+                })
+                .unwrap();
+            assert_eq!(calls, 2);
+            assert_eq!(r.problems, vec![denied]);
+            assert_eq!(r.status, Status::Blocked);
+            assert!(!r.installable());
+            drop(journal);
+            assert_eq!(store.read(&r.task).unwrap(), r);
+        }
+    }
+
+    #[test]
     fn delivery_holds_the_journal_through_the_publication_window() {
         let temp = tempfile::tempdir().unwrap();
         let (mut r, original) = fixture(temp.path(), 1, false, 64);
@@ -2097,7 +2138,9 @@ mod project_journals {
         let store = Store::open(Some(&state), Some(&r.scope.root), true).unwrap();
         let writer = store.begin(&r, false).unwrap();
         let clock = Clock::new(r.limits.clone(), Default::default());
-        let locked = writer.commit(&mut r, &clock, &store, &original).unwrap();
+        let locked = writer
+            .commit(&mut r, &clock, &store, &original, || Ok(()))
+            .unwrap();
         assert_eq!(store.read(&r.task).unwrap_err().status, Status::Unresolved);
         put(&store.dir, &format!("{}.install", r.task), b"").unwrap();
         drop(locked);
@@ -2142,7 +2185,9 @@ mod project_journals {
         let store = Store::open(Some(&state), Some(&r.scope.root), true).unwrap();
         let journal = store.begin(&r, false).unwrap();
         let clock = Clock::new(r.limits.clone(), Default::default());
-        journal.commit(&mut r, &clock, &store, &original).unwrap();
+        journal
+            .commit(&mut r, &clock, &store, &original, || Ok(()))
+            .unwrap();
         assert!(r.problems.is_empty(), "{:?}", r.problems);
         assert_eq!(store.read(&r.task).unwrap(), r);
         let mut public = r.public();
@@ -2319,7 +2364,9 @@ mod project_journals {
         writer.admit_decision(&r).unwrap();
         r.usage.decisions = 0;
         let commit = Instant::now();
-        writer.commit(&mut r, &clock, &store, &original).unwrap();
+        writer
+            .commit(&mut r, &clock, &store, &original, || Ok(()))
+            .unwrap();
         let delivered = commit.elapsed();
         let after_commit = pss_kib();
         assert!(r.problems.is_empty(), "{:?}", r.problems);
