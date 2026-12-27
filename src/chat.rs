@@ -5,6 +5,7 @@ mod checks;
 mod confirm;
 mod export;
 mod learning;
+pub(crate) use learning::Opening;
 mod login;
 mod memory;
 mod mentions;

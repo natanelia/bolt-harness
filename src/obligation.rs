@@ -44,6 +44,18 @@ fn identity(workspace: &Workspace, path: &str) -> String {
 }
 
 impl Lookup {
+    /// A scoped search and a whole-project search are different questions.
+    /// Compare the current request with the recorded selector without
+    /// preserving the original search text in a learned routine.
+    pub(crate) fn fresh_literal(&self, revision: &str, query: &str) -> bool {
+        !self.stale
+            && self.revision == revision
+            && self.inputs == revision
+            && self.path.is_none()
+            && matches!(&self.query, Query::Literal { selector, matches: 1 }
+                if *selector == digest("bolt.query/1", &[query.as_bytes()]))
+    }
+
     pub(crate) fn fresh_range(&self, revision: &str) -> Option<crate::edit::LineRange> {
         let Query::Span { start, end } = self.query else {
             return None;

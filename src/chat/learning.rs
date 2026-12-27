@@ -1,6 +1,6 @@
 //! One session-local, reversible built-in skill. It can propose exactly one
-//! fresh, bounded inspect (including a small exact range group). Its hooks cannot add tools, rights, model requests
-//! or checks, run a shell, substitute an answer, or publish a result.
+//! fresh inspect. Its hooks cannot add tools, rights, model requests or
+//! checks, run a shell, substitute an answer, or publish a result.
 use crate::{
     edit::LineRange,
     problem::{Problem, Result, Status, hash_json},
@@ -13,6 +13,31 @@ const CHALLENGE: u8 = 3;
 const MAX_RANGES: usize = 3;
 const MAX_EVIDENCE: u64 = 4096;
 
+pub(crate) enum Opening {
+    Ranges(Vec<LineRange>),
+    Search(String),
+}
+
+// Only an explicit, single identifier from the current user message can
+// request the learned project lookup. Never parse the answer as a query.
+fn identifier(goal: &str) -> Option<&str> {
+    let (before, tail) = goal.split_once('`')?;
+    let (word, after) = tail.split_once('`')?;
+    let first = *word.as_bytes().first()?;
+    (!before.ends_with('\\')
+        && !after.contains('`')
+        && word.len() <= 64
+        && (first.is_ascii_alphabetic() || first == b'_')
+        && word.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
+    .then_some(word)
+}
+
+#[derive(PartialEq, Eq)]
+struct Cited {
+    targets: Vec<LineRange>,
+    search: bool,
+}
+
 struct Example {
     // Project, principal, model, policy, schema and permission generation
     // are already pinned by the enclosing conversation. Reset on any change.
@@ -21,7 +46,7 @@ struct Example {
     created_ms: u64,
     turns: u8,
     next: u8,
-    targets: Vec<LineRange>,
+    cited: Cited,
     decisions: u32,
     answer: String,
     token_cost: u64,
@@ -76,13 +101,12 @@ fn prompt_bytes(r: &Receipt) -> u64 {
         .sum()
 }
 
-// The only generated operation is a read from the approved revision.
-// Reject searches, overlaps and uncited reads. They may carry unstated
-// dependencies that opening one group's line ranges cannot reproduce.
-fn cited_reads(r: &Receipt) -> Option<Vec<LineRange>> {
+// A unique literal lookup records the full search and one line citation.
+// Preserve both obligations. A narrower read cannot reproduce the search.
+fn cited_reads(r: &Receipt, goal: &str) -> Option<Cited> {
     let n = r.refs.len();
     if !(1..=MAX_RANGES).contains(&n)
-        || r.lookups.len() != n
+        || !r.scope.inventory.project
         || r.status != Status::Answered
         || r.answer.is_empty()
         || !r.problems.is_empty()
@@ -106,9 +130,20 @@ fn cited_reads(r: &Receipt) -> Option<Vec<LineRange>> {
     {
         return None;
     }
+    let (search, spans) = match r.lookups.as_slice() {
+        spans if spans.len() == n => (false, spans),
+        [first, spans @ ..]
+            if n == 1
+                && spans.len() == 1
+                && first.fresh_literal(&r.revision, identifier(goal)?) =>
+        {
+            (true, spans)
+        }
+        _ => return None,
+    };
     let mut bytes = 0u64;
     let mut targets = Vec::with_capacity(n);
-    for lookup in &r.lookups {
+    for lookup in spans {
         let target = lookup.fresh_range(&r.revision)?;
         let reference = r
             .refs
@@ -118,13 +153,13 @@ fn cited_reads(r: &Receipt) -> Option<Vec<LineRange>> {
             .as_u64()?
             .checked_sub(reference["from"].as_u64()?)?;
         bytes = bytes.checked_add(size)?;
-        if size == 0 || bytes > MAX_EVIDENCE {
+        if size == 0 || bytes > MAX_EVIDENCE || (search && target.start != target.end) {
             return None;
         }
         targets.push(target);
     }
     crate::edit::validate_ranges(&targets).ok()?;
-    Some(targets)
+    Some(Cited { targets, search })
 }
 
 impl Learner {
@@ -159,7 +194,7 @@ impl Learner {
             self.controls,
             self.token_reduction,
             self.last.unwrap_or(
-                "An identical question can start with a fresh read. No background requests."
+                "An identical question can start with a fresh read or search. No background requests."
             )
         ))
     }
@@ -193,7 +228,7 @@ impl Learner {
 
     /// Before a task. Hardware, source and grants are rechecked normally.
     /// Even a matching question never bypasses a read or a provider decision.
-    pub(crate) fn prepare(&mut self, r: &Receipt, contextual: bool) -> Option<Vec<LineRange>> {
+    pub(crate) fn prepare(&mut self, r: &Receipt, goal: &str, contextual: bool) -> Option<Opening> {
         if self.pending == Trial::Read || self.pending == Trial::Control {
             self.retire("Routine retired after an interrupted trial.");
         }
@@ -214,6 +249,7 @@ impl Learner {
             old.turns += 1;
         }
         if contextual
+            || !r.scope.inventory.project
             || !r.limits.help_level.auto()
             || r.intent != "ask"
             || r.frozen.is_some()
@@ -233,6 +269,7 @@ impl Learner {
         };
         if old.retired
             || old
+                .cited
                 .targets
                 .iter()
                 .any(|target| !r.scope.entries.contains_key(&target.path))
@@ -244,8 +281,13 @@ impl Learner {
             self.controls = self.controls.saturating_add(1);
             return None;
         }
+        let opening = if old.cited.search {
+            Opening::Search(identifier(goal)?.to_owned())
+        } else {
+            Opening::Ranges(old.cited.targets.clone())
+        };
         self.pending = Trial::Read;
-        Some(old.targets.clone())
+        Some(opening)
     }
 
     fn retire(&mut self, reason: &'static str) {
@@ -257,7 +299,7 @@ impl Learner {
 
     /// After a settled task. An equal answer is a regression guard only.
     /// It never changes the verdict or establishes that the answer is right.
-    pub(crate) fn settle(&mut self, r: &Receipt) {
+    pub(crate) fn settle(&mut self, r: &Receipt, goal: &str) {
         if !self.off
             && let Some(index) = Self::family(r)
             && crate::guidance::recovered_operation(r)
@@ -270,18 +312,19 @@ impl Learner {
         if trial == Trial::Skip {
             return;
         }
-        let targets = cited_reads(r);
+        let observed = cited_reads(r, goal);
         if trial == Trial::Observe {
-            if let Some(targets) = targets
-                && (2..=1 + targets.len() as u32).contains(&r.usage.decisions)
+            if let Some(cited) = observed
+                && (2..=1 + cited.targets.len() as u32).contains(&r.usage.decisions)
             {
+                let search = cited.search;
                 self.skill = Some(Box::new(Example {
                     goal: shape(r),
                     revision: r.revision.clone(),
                     created_ms: r.started_ms,
                     turns: 0,
                     next: 0,
-                    targets,
+                    cited,
                     decisions: r.usage.decisions,
                     answer: output(r),
                     token_cost: token_cost(r),
@@ -289,7 +332,9 @@ impl Learner {
                     prompt_bytes: prompt_bytes(r),
                     retired: false,
                 }));
-                self.last = Some(if r.refs.len() == 1 {
+                self.last = Some(if search {
+                    "One named search matched. On a repeat, try searching again first."
+                } else if r.refs.len() == 1 {
                     "One cited read matched. On a repeat, try reading that range first."
                 } else {
                     "Cited ranges matched. On a repeat, try opening them together."
@@ -300,13 +345,13 @@ impl Learner {
         let Some(old) = self.skill.as_mut() else {
             return;
         };
-        if targets.as_ref() != Some(&old.targets)
+        if observed.as_ref() != Some(&old.cited)
             || r.revision != old.revision
             || output(r) != old.answer
         {
             self.retire("Routine retired after a different answer, citation or outcome.");
         } else if trial == Trial::Control {
-            if !(2..=1 + old.targets.len() as u32).contains(&r.usage.decisions) {
+            if !(2..=1 + old.cited.targets.len() as u32).contains(&r.usage.decisions) {
                 self.retire("Routine retired because the control path changed.");
                 return;
             }
@@ -328,11 +373,38 @@ impl Learner {
             self.token_reduction = self
                 .token_reduction
                 .saturating_add(old.token_cost - token_cost(r));
-            self.last = Some(if old.targets.len() == 1 {
+            self.last = Some(if old.cited.search {
+                "A fresh search saved one decision with the same answer and citation."
+            } else if old.cited.targets.len() == 1 {
                 "A fresh read saved one decision with the same answer and citation."
             } else {
                 "One fresh range group took fewer decisions with the same answer and citations."
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::identifier;
+
+    #[test]
+    fn match_only_a_single_explicit_identifier() {
+        assert_eq!(identifier("Locate `_Total42`."), Some("_Total42"));
+        for s in [
+            "price",
+            "``",
+            "`price",
+            "`price` `fee`",
+            "`cart.price`",
+            "`5tax`",
+            "```value```",
+            "`táx`",
+            "`a b`",
+            r"\`hidden`",
+        ] {
+            assert!(identifier(s).is_none(), "{s}");
+        }
+        assert!(identifier(&format!("`{}`", "p".repeat(65))).is_none());
     }
 }

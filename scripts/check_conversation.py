@@ -151,7 +151,21 @@ def fixture(directory):
                 require("next unsent" not in data, "Draft appeared in a provider request")
             if goal == "Delay this answer":
                 require("next unsent" not in data, "Draft appeared in a provider request")
-            if goal in ("Cite both lines", "Only cite one", "Two overlapping ranges", "Expensive repeat"):
+            if goal.startswith("Locate "):
+                if not recent:
+                    action = dict(op="inspect", path=FILE if goal.endswith("here") else "",
+                                  start=0, end=0, query="price")
+                else:
+                    result = recent[0]["result"]
+                    require(len(recent) == 1 and recent[0]["op"] == "inspect"
+                            and result["matches"] == 1 and not result["truncated"]
+                            and result["citation"]["path"] == FILE
+                            and result["citation"]["start"] == result["citation"]["end"] == 1
+                            and result["citation"]["text"] == BODY.decode().splitlines(True)[0]
+                            and result["citation"]["editable"] is False,
+                            "An earlier answer or a narrower read replaced the fresh search")
+                    action = dict(op="finish", answer=ANSWER, refs=[result["citation"]["span"]])
+            elif goal in ("Cite both lines", "Only cite one", "Two overlapping ranges", "Expensive repeat"):
                 if recent and "ranges" in recent[0]["result"]:
                     first, second = recent[0]["result"]["ranges"]
                     require(len(recent)==1 and goal in ("Cite both lines", "Expensive repeat")
@@ -499,6 +513,28 @@ def verify(binary, root, env):
         omitted.unlink()
         chat.prompt("/learning", None, "Routine retired")
         paired("Counters lost", 2)
+        chat.prompt("/forget", None)
+        named = "Locate `price`"
+        paired(named, 2)
+        chat.prompt("/learning", None, "One named search matched")
+        for count in (1, 1, 1, 2, 1):
+            paired(named, count)
+        chat.prompt("/why", None, "searched the approved project again")
+        chat.prompt("/learning", None, "4 fewer decisions")
+        changed = root / "project/unrelated.py"
+        changed.write_bytes(b"number = 1\n")
+        paired(named, 2)  # invalidated by any change in the search scope
+        paired(named, 1)
+        chat.prompt("/forget", None)
+        paired(named, 2)
+        chat.prompt("/learning off", None)
+        paired(named, 2)
+        chat.prompt("/learning auto", None)
+        for case in ("Locate price", "Locate `total`", "Locate `price` here",
+                     "Locate `price` and `tax`", "Locate `price"):
+            chat.prompt("/forget", None)
+            paired(case, 2)
+            paired(case, 2)
     drafts(binary, root, env)
     with terminal(binary, root, env) as chat:
         authorize(chat, "r")
@@ -537,7 +573,7 @@ def verify(binary, root, env):
                 and all(x["common"] >= x["original_common"]+1000 for x in pairs[1::2]),
                 "A new question displaced identical project metadata")
         stats = {field: sum(row[field] for row in pairs) for field in pairs[0]}
-    return dict(requests=len(records(root)), common_prefix_bytes=stats, dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
+    return dict(requests=len(records(root)), common_prefix_bytes=stats, dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", learned_search="passed", coaching="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

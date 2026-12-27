@@ -807,16 +807,18 @@ impl Ui {
             self.result_text(r, feedback.as_ref())
         };
         if explain {
-            if let Some(span) = r
-                .trace
-                .spans
-                .iter()
-                .find(|s| matches!(s.operation.as_str(), "learned_read" | "learned_ranges"))
-            {
-                let action = if span.operation == "learned_read" {
-                    "opened the previously cited range again"
-                } else {
-                    "opened the previously cited ranges together"
+            if let Some(span) = r.trace.spans.iter().find(|s| {
+                matches!(
+                    s.operation.as_str(),
+                    "learned_read" | "learned_ranges" | "learned_search"
+                )
+            }) {
+                let action = match span.operation.as_str() {
+                    "learned_read" => "opened the previously cited range again",
+                    "learned_search" => {
+                        "searched the approved project again for the named identifier"
+                    }
+                    _ => "opened the previously cited ranges together",
                 };
                 self.progress(
                     "intervention",

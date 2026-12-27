@@ -68,7 +68,7 @@ struct Agent<'a> {
     reads: crate::host::Reads,
     conversation: Option<Value>,
     catalog: Option<source::Catalog>,
-    learned_read: Option<Vec<crate::edit::LineRange>>,
+    learned_read: Option<crate::chat::Opening>,
     prior_difficulty: bool,
     finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
@@ -661,7 +661,7 @@ pub(crate) fn run_planned(
                 || req.patch.is_some()
                 || req.from.is_some()
                 || req.fork.is_some();
-            learned_read = memory.learning.prepare(&r, contextual);
+            learned_read = memory.learning.prepare(&r, &req.goal, contextual);
             follow_up = Some((memory, req.goal.clone()));
             trust = Some(access);
         }
@@ -957,7 +957,7 @@ pub(crate) fn run_planned(
     }
     drop(delivery_lock);
     if let Some((memory, goal)) = follow_up {
-        memory.learning.settle(r);
+        memory.learning.settle(r, &goal);
         memory.finish(goal, r);
     }
     agent.ui.deliver(r.status, |ui| {
@@ -1950,24 +1950,40 @@ impl Agent<'_> {
                 self.deliver(&driver, "inspect", value, true)?;
             }
         }
-        if let Some(ranges) = self.learned_read.take() {
+        if let Some(opening) = self.learned_read.take() {
+            use crate::chat::Opening;
             self.guard()?;
-            let op = if ranges.len() == 1 {
-                "learned_read"
-            } else {
-                "learned_ranges"
+            let value = match opening {
+                Opening::Search(query) => {
+                    let result = self.timed("learned_search", |s, m| {
+                        let result = s.workspace.search("", &query, true)?;
+                        m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
+                        Ok(result)
+                    })?;
+                    self.note_search("", &query, &result);
+                    result
+                }
+                Opening::Ranges(ranges) => {
+                    let op = if ranges.len() == 1 {
+                        "learned_read"
+                    } else {
+                        "learned_ranges"
+                    };
+                    let value = self.timed(op, |s, m| {
+                        let result = match ranges.as_slice() {
+                            [range] => {
+                                s.workspace
+                                    .inspect(&range.path, range.start, range.end, "")?
+                            }
+                            group => s.workspace.inspect_ranges(group)?,
+                        };
+                        m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
+                        Ok(result)
+                    })?;
+                    self.note_observation("inspect", &value);
+                    value
+                }
             };
-            let value = self.timed(op, |s, m| {
-                let result = match ranges.as_slice() {
-                    [range] => s
-                        .workspace
-                        .inspect(&range.path, range.start, range.end, "")?,
-                    group => s.workspace.inspect_ranges(group)?,
-                };
-                m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
-                Ok(result)
-            })?;
-            self.note_observation("inspect", &value);
             self.deliver(&driver, "inspect", value, true)?;
         }
         // Unlock and confirm above. Only an ordinary project conversation
