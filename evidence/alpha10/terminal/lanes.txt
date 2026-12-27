@@ -1,0 +1,35 @@
+Bolt   probe   5106d238ad3c
+  Task      2ad4ddc94e5c79954986a47704d55092
+  Goal      Check the bundled stale-link repair in the isolated guest
+  Model     none
+  Exposure  local only
+  Billing   none
+  Boundary  isolated offline Linux guest · no host project execution
+  Limits    120 s · 1024 MiB · 12 decisions · 4 edits
+  Edit      graph.py
+  Contract  04866d691375 · graph.py · remove_lanes · repair · 6 examples
+  Mode      bare · implicit account discovery disabled
+  Checkout  untouched · no host apply
+  baseline    5106d238ad3c · checking required examples
+  evidence    6 cases · remove B and preserve AC · observed [["A","B"],["A","C"]] · expected [["A","C"]]
+  change      r1 · b48ff6a2206f · private patch 334 bytes
+  candidate   b48ff6a2206f · checking required examples
+  evidence    6 of 6 passed · no skips
+--- a/graph.py
++++ b/graph.py
+@@ -4,4 +4,4 @@
+ def remove_lanes(links, removed):
+     """Keep the remaining connections in order. Preserve the previous snapshot."""
+     gone = set(removed)
+-    return [edge for edge in links if edge[0] not in gone]
++    return [edge for edge in links if edge[0] not in gone and edge[1] not in gone]
+
+Verified for this contract   b48ff6a2206f
+  Task      2ad4ddc94e5c79954986a47704d55092
+  Before    remove B and preserve AC · observed [["A","B"],["A","C"]] · expected [["A","C"]]
+  Required  6 / 6 passed · 0 skipped · function examples · offline guest · host comparison
+  Scope     Supplied examples only. Calls share a guest process. Host compares typed outputs. No general project suite.
+  Usage     8.751 s · 0 decisions · 1 edit · 2 guest runs
+  Private   334 patch bytes · checkout untouched
+  Review    bh review 2ad4ddc94e5c79954986a47704d55092
+  Revision  b48ff6a2206fab0ea6243d6a7eb0b100ad0d123f0a3334c89b55c352284cb9fd

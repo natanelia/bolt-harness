@@ -1,0 +1,11 @@
+{
+  "modules": 98,
+  "llvm": "23.1.5",
+  "triple": "x86_64-unknown-linux-musl",
+  "sha256": "939b7635b5afd28370a903e01967d992bfa0157dc941dfbac9ef3aecb5966004",
+  "manifest_sha256": "3654fd0a63d7a8a7a98479eba91eef4a412025c95914ee1d1eb09038edbed1f3",
+  "controller_sha256": "203f896851d571436601c323dffb1bdf75bda939092282c9eb5507e253a0f0f2",
+  "controller_bytes": 148458811,
+  "definitions": 2939,
+  "declarations": 430
+}

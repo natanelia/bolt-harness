@@ -1,0 +1,51 @@
+{
+  "schema": "bolt.terminal-goal/1",
+  "binary": "8ff4f203b9a5b3c98384353584af3b39c484da65fec63e824483fdd5900a551e",
+  "script": "1be98e0bb15400dc3ce1a5d5e935769d11011b076116d21d03f884fd83e1a1e9",
+  "inference": false,
+  "transport": "authenticated Unix fixture socket",
+  "rejected_before_dispatch": [
+    "mismatched_slash_ask",
+    "cancel_slash_ask",
+    "mismatched_slash_fix",
+    "cancel_slash_fix",
+    "buffered_choice",
+    "restored_goal",
+    "pasted_choice",
+    "cancelled_preview",
+    "pasted_confirmation",
+    "expired_confirmation",
+    "cancelled_test_preview",
+    "revoked_policy",
+    "changed_content",
+    "replaced_identity",
+    "changed_mode",
+    "expanded_grant",
+    "changed_inventory"
+  ],
+  "investigation": {
+    "intent": "ask",
+    "status": "answered",
+    "actions": [
+      "inspect",
+      "finish"
+    ],
+    "checks": 0,
+    "edits": 0,
+    "host_changes": false,
+    "review": "pending"
+  },
+  "proposal": {
+    "intent": "fix",
+    "status": "partial",
+    "actions": [
+      "inspect",
+      "change",
+      "finish"
+    ],
+    "checks": 0,
+    "edits": 1,
+    "host_changes": false,
+    "review": "pending"
+  }
+}

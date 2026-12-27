@@ -1,0 +1,1 @@
+{"passed": ["read-only and invalid commands", "picker navigation, reorder and cancel", "bare isolation", "restart, no color, preset and reset", "explicit Git selection and fresh branch label", "unknown usage and session-only context", "hidden footer and narrow window", "minimum picker size and tiny terminal fallback", "invalid preference recovery"], "fixture": "offline PTY"}
