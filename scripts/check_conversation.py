@@ -88,6 +88,15 @@ def fixture(directory):
             if goal == CLEAR:
                 require(not prior, "History survived /forget or a new session")
             recent = ctx["recent"]
+            if goal in ("Read cart.py and find the price.", "Explain @cart.py:1"):
+                require(len(recent) == 1 and recent[0]["op"] == "inspect", "Missing initial file")
+                view = recent[0]["result"]
+                require(view["path"] == FILE and view["span"] == "s1"
+                        and view["start"] == 1 and view["editable"] is False,
+                        "Missing current citation or incorrect permission")
+                if "@" in goal:
+                    require(view["end"] == 1 and view["text"] == BODY.decode().splitlines(True)[0],
+                            "Requested line was not exact")
             if goal == "Delay this answer" and not recent:
                 ready = directory / "running"
                 ready.touch(exist_ok=False)
@@ -361,7 +370,17 @@ def verify(binary, root, env):
         chat.prompt("/why", None, "Guided help")
         require(len(records(root)) - before == 9, "Intervention added an inference")
     drafts(binary, root, env)
-    return dict(requests=len(records(root)), drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "r")
+        before = len(records(root))
+        chat.prompt("Read cart.py and find the price.", None, ANSWER)
+        chat.prompt("Explain @cart.py:1", None, ANSWER)
+        require([row["operation"] for row in records(root)[before:]] == ["finish", "finish"],
+                "Chooser was not eliminated")
+        chat.prompt("Explain @./missing.py", None, "exact approved project file")
+        chat.prompt(b"\x15Explain @../outside.py\r", None, "exact approved project file")
+        require(len(records(root)) == before+2, "Unknown explicit file dispatched")
+    return dict(requests=len(records(root)), references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

@@ -298,6 +298,9 @@ impl Session {
         } else {
             "chat"
         };
+        if access.is_some() {
+            setup.focus = mentions::selected(&scope, &goal)?;
+        }
         let mut request = setup.request(intent, goal);
         clock.limits.authorize_request(&request)?;
         if let Some(access) = access {

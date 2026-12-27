@@ -639,7 +639,9 @@ pub(crate) fn run_planned(
                 r.goal_digest = hash_json("bolt.conversation/1", &(&r.goal_digest, prior));
             }
             prior_difficulty = memory.learning.consume_difficulty(&r);
-            learned_read = memory.learning.prepare(&r, conversation.is_some());
+            learned_read = memory
+                .learning
+                .prepare(&r, conversation.is_some() || req.focus.is_some());
             follow_up = Some((memory, req.goal.clone()));
             trust = Some(access);
         }

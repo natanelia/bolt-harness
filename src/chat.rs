@@ -7,6 +7,7 @@ mod export;
 mod learning;
 mod login;
 mod memory;
+mod mentions;
 pub(crate) use memory::Memory;
 mod palette;
 mod pick;
