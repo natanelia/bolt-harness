@@ -17,6 +17,21 @@ Layout’s four questions proposed inspections, but none yielded a correct cited
 
 Times sum all attempts, including failed work. Peer launches took 7.380 and 7.259 seconds separately. Maximum sampled controller PSS was 6,795 and 6,728 KiB respectively. Peer VmHWM reached 2,403,864 and 2,413,760 KiB. These are separate process observations on a shared machine, with no whole-workload memory or latency claim. Some controls overlapped unrelated work and the Pi scripted preflight. Usage is incomplete in both arms. Cost or time per successful outcome is undefined.
 
+## One extra search example
+
+[Search](search.jsonl) delivered **one exact cited answer and no saves**. Layout delivered neither. The original first controller prompt had the same digest in all three arms for each corresponding task. Appending a 135–140 byte example to Layout made the model first propose the named literal in all eight attempts, versus zero first proposals containing that literal in the two controls. The original instructions, tool schema and controller were unchanged. A proposal alone establishes neither a successful lookup nor delivery.
+
+| Project | Question | Repair |
+| --- | --- | --- |
+| Sensor witness | Blocked after two decisions | Blocked after two decisions |
+| Fresh Python | Partial, no answer | Partial, no patch |
+| TypeScript | Exact answer and reference | Exact private patch, budget exhausted |
+| JavaScript | Partial, no answer | Exact private patch, budget exhausted |
+
+The TypeScript repair reached the correct patch on its fourth decision. The JavaScript repair proposed two changes, one of which was installed privately. Both retained the expected private revision and diff but exhausted the decision budget before delivery. Neither changed the temporary checkout. A candidate alone cannot count as an accepted or saved result.
+
+All 27 requests reported usage, totaling 13,807 input and 1,208 output tokens. The eight attempts took 684.715 seconds combined, with a separate 10.343-second peer launch. Peak sampled controller PSS was 6,843 KiB and peer VmHWM reached 2,410,932 KiB. The target identifier occurred exactly once in each tiny project. These related, single-observation cases do not justify enabling the example by default or inferring lower total token use.
+
 ## Fixed before inference
 
 - The controller is a copy of the Linux x86-64 development build from the deferred-scan work. SHA-256 `ce812a1b48d9c67b1f7f3c79cd2a31012403bf8790f66b430e711096e73c6510`. The interpreter runs llama-cpp-python 0.3.19 CPU with Qwen2.5-Coder-1.5B-Instruct Q4_K_M, temperature zero, two threads, 512-token batches and no prefix reuse. CPU affinity is 2 and 3. Model, peer and script hashes are in each archive. No downloads occur.
