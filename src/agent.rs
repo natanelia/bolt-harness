@@ -648,7 +648,13 @@ pub(crate) fn run_planned(
         r.trace.finish(clock, &task, mark, Metrics::default(), None);
         clock.guard()?;
         r.authority()?;
-        scope.guard(&base)?;
+        // Interactive reviews waited for a human and must reopen the
+        // selection here. A saved project grant confirmed the very seal
+        // we just checked, with no wait. execute() reopens it again after
+        // local bookkeeping, before any operation can use the source.
+        if trust.is_none() || live {
+            scope.guard(&base)?;
+        }
         if let Some(client) = &local {
             client.guard()?;
         }
@@ -925,7 +931,7 @@ pub(crate) fn run_planned(
 }
 
 impl Agent<'_> {
-    fn guard(&self) -> Result<()> {
+    fn ready(&self) -> Result<()> {
         self.clock.guard()?;
         if let Some(problem) = &self.launch_error {
             return Err(problem.clone());
@@ -935,20 +941,30 @@ impl Agent<'_> {
                 "Resolve pending work before any new dispatch.",
             ));
         }
+        Ok(())
+    }
+
+    fn guard(&self) -> Result<()> {
+        self.ready()?;
         self.recheck()
     }
+
     fn recheck_addons(&self) -> Result<()> {
         if let Some(addons) = &self.addons {
             addons.current(&self.r.scope.root)?;
         }
         Ok(())
     }
-    fn recheck(&self) -> Result<()> {
+    fn permissions(&self) -> Result<()> {
         if let Some(access) = &self.trust {
             access.current(self.clock)?;
         }
         self.r.authority()?;
-        self.recheck_addons()?;
+        self.recheck_addons()
+    }
+
+    fn recheck(&self) -> Result<()> {
+        self.permissions()?;
         self.r.scope.guard(&self.workspace.original)?;
         if let Some(f) = &self.r.frozen {
             f.current(&self.workspace.original)?;
@@ -2009,6 +2025,16 @@ impl Agent<'_> {
             self.clock.guard()?;
             self.r.authority()?;
             self.recheck_addons()?;
+        } else if self.trust.is_some()
+            && self.r.host_commands.is_none()
+            && matches!(driver, Driver::Local(_) | Driver::ChatGpt(_))
+        {
+            // Only construct a request from the immutable project seal.
+            // Preparing the client can wait for a credential or an endpoint,
+            // but sends no project data. Recheck every file and the frozen
+            // contract in intent(), after that wait and before dispatch.
+            self.ready()?;
+            self.permissions()?;
         } else {
             self.guard()?;
         }

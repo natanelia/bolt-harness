@@ -43,6 +43,25 @@ def fixture(directory):
     sys.path.insert(0, str(HERE.parents[1] / "integrations" / "local"))
     import peer
 
+    original_exchange = peer.exchange
+
+    def simulate_editor(*args):
+        # Trigger after the controller has built its request, while it is
+        # waiting for a local peer. Reuse length and mtime intentionally.
+        trigger = directory / "save-during-setup"
+        if trigger.exists():
+            source = directory.parent / "project" / FILE
+            before = source.stat()
+            value = source.read_bytes()
+            newer = value.replace(b"return", b"RETURN", 1)
+            require(value != newer and len(value)==len(newer), "Invalid mutation")
+            source.write_bytes(newer)
+            os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns))
+            trigger.unlink()
+        return original_exchange(*args)
+
+    peer.exchange = simulate_editor
+
     class Instrumented(peer.PrefixSession):
         def __init__(self):
             self.key = self.expiry = None
@@ -389,7 +408,16 @@ def verify(binary, root, env):
         chat.prompt("Read the price twice", None, ANSWER)
         require([row["operation"] for row in records(root)[-3:]] == ["inspect", "inspect", "finish"],
                 "Repeated read was skipped, counted as progress or sent twice")
-    return dict(requests=len(records(root)), repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "r")
+        count = len(records(root))
+        original = source.read_bytes()
+        trigger = root / "model/save-during-setup"
+        trigger.touch()
+        chat.prompt("Explain @cart.py:1", None, "Selected source")
+        require(not trigger.exists() and len(records(root))==count and source.read_bytes()!=original,
+                "Source changed during preparation but a request escaped or an edit was lost")
+    return dict(requests=len(records(root)), dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 
