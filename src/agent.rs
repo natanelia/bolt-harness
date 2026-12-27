@@ -1927,6 +1927,13 @@ impl Agent<'_> {
                 Ok(provider::session_schema(self.tools()))
             }
             "tools" => Ok(provider::schema(self.tools())),
+            name if self.r.provider != "session" && name.starts_with("skill-") => self
+                .addons
+                .as_ref()
+                .and_then(|a| a.discover_skill(name))
+                .ok_or_else(|| {
+                    Problem::partial("Use a skill slot listed in the current selection.")
+                }),
             _ => Err(Problem::partial(
                 "Discover one of workspace, tools or checks.",
             )),
@@ -1979,7 +1986,12 @@ impl Agent<'_> {
             }
         }
         if let Some(addons) = &self.addons {
-            addons.project(&mut context);
+            addons.project(&mut context, Some(goal));
+            if self.trust.is_some() && self.tools().code {
+                context["addons"]["builtins"]["workspace"] = json!(
+                    "return await tools.workspace({path_contains:'',offset:0}); Follow next until null. Search covers all selected files."
+                );
+            }
         }
         if self.r.scope.allows_deletion() {
             context["removal"] = json!(
@@ -2056,7 +2068,7 @@ impl Agent<'_> {
                 if turn == 1
                     && let Some(addons) = &self.addons
                 {
-                    addons.project(&mut msg);
+                    addons.project(&mut msg, None);
                     source::safe_text(&msg.to_string())?;
                 }
                 guidance::attach(&mut self.r, &mut msg, 512);

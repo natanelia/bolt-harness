@@ -46,6 +46,15 @@ struct Named {
     input: Value,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProjectPage {
+    #[serde(default)]
+    offset: usize,
+    #[serde(default)]
+    path_contains: String,
+}
+
 fn denied() -> Problem {
     Problem::blocked("Choose a user-selected tool. Code Mode can read selected inputs only.")
 }
@@ -76,6 +85,22 @@ pub(crate) fn builtin(
             let result = workspace.search(&path, &query, false)?;
             let lookup = Lookup::literal(workspace, &path, &query, &result);
             Ok((result, Some(lookup)))
+        }
+        "workspace" if workspace.scope.inventory.project && args.is_object() => {
+            // A bounded workspace primitive can never pretend a page of
+            // locations describes the complete project. Search stays global.
+            let page: ProjectPage = serde_json::from_value(args).map_err(|_| malformed())?;
+            let mut listing = source::Catalog::page(
+                &workspace.scope,
+                &workspace.files,
+                &page.path_contains,
+                page.offset,
+            )?;
+            listing["partial"] = json!(page.offset != 0 || !listing["next"].is_null());
+            listing["inventory"] = json!(workspace.scope.inventory);
+            listing["base"] = json!(workspace.alias());
+            listing["revision"] = json!(workspace.revision);
+            Ok((listing, None))
         }
         "workspace" if empty => Ok((
             json!({"paths":workspace.scope.current_paths(&workspace.files),

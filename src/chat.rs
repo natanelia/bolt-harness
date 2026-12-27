@@ -166,6 +166,13 @@ impl Session {
         }
     }
 
+    fn selection_changed(&mut self) {
+        self.memory.clear();
+        if self.permissions != b'r' {
+            self.permissions = 0;
+        }
+    }
+
     fn permission_label(&self) -> &'static str {
         match self.permissions {
             b'y' => "Trusted",
@@ -427,6 +434,9 @@ impl Session {
                 self.setup
                     .addons
                     .update(op, arg, &setup.scope.base, &self.limits)?;
+                if setup.addons != self.setup.addons {
+                    self.selection_changed();
+                }
                 println!(
                     "{}",
                     self.setup
@@ -540,6 +550,9 @@ impl Session {
             "clear" if arg.is_empty() => {
                 self.setup.scope.clear_checks();
                 self.setup.scope.grant = Default::default();
+                if self.setup.addons.pinned().is_some() {
+                    self.selection_changed();
+                }
                 self.setup.addons = Default::default();
                 self.required.clear();
                 self.setup.focus = None;

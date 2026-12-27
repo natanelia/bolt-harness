@@ -62,6 +62,8 @@ Check the folder and model when Bolt asks **Trust this project?** Choose a lette
 
 **Follow-ups.** Ordinary project chat keeps up to two earlier requests in memory. On the same view Bolt can include a short prior answer and the locations it cited. These are hints for fresh inspection. They cannot authorize another action. Changing the source drops the old answer from the next request. Leaving Full access removes live turns. Changing project, account or external grant clears this memory. Type `/forget` to clear it yourself.
 
+Use `/skill PATH`, `/extension PATH` or `/code-mode on` to select reviewed, read-only add-ons. Approve the exact selection once with your project permissions. Repeated messages can use the same selection. A different tool list or changed document needs a fresh decision. Full access pauses these add-ons. A launcher-provided MCP connection keeps its separate review and one-call limit.
+
 Use `/learning` to inspect the [repeated-question routine](LEARNING.md). Add **Cache share** to the status line to see the share of input tokens read from cache on turns that report it. A star means partial coverage. A missing value stays unknown. A compatible, explicitly enabled [local CPU peer](../integrations/local/README.md) can reuse one prompt prefix. An intentional permission change keeps its namespace within this chat. Every new action is checked against the current permission.
 
 | Choice | What Bolt can do | Lifetime |
@@ -88,7 +90,7 @@ Direct installation uses file exchange on Linux and macOS. Only Linux x86-64 has
 
 With Read only or Trusted, ordinary ChatGPT and local chat select supported source across the project. There is no 64-file cutoff for this path. The current implementation captures complete working bytes for comparison and isolated checks. It has a 16 MiB aggregate snapshot budget and a 128 KiB individual file limit. Directory traversal, provider input and journal size have independent limits. Unsupported files, nested repositories, sensitive paths and link aliases remain restricted. A large project can still require a narrower selection.
 
-The detailed per-request path remains available with `--bare`. No-history mode, metered Bedrock, the external Codex adapter and enabled add-ons also keep the detailed flow. Explicit CLI selections retain the smaller snapshot limits.
+The detailed per-request path remains available with `--bare`. No-history requests, metered Bedrock, the external Codex adapter and a launcher-selected MCP connection also keep the detailed flow. Explicit CLI selections retain the smaller snapshot limits.
 
 ### Check the result
 

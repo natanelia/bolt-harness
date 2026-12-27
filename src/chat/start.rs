@@ -37,7 +37,7 @@ impl Session {
     ) -> Result<Box<Access>> {
         let setup = &self.setup;
         let base = &setup.scope.base;
-        if clock.limits.bare || clock.limits.no_history || setup.addons.summary().is_some() {
+        if clock.limits.bare || clock.limits.no_history || setup.addons.uses_mcp() {
             return Err(Problem::blocked(
                 "This configuration requires per-request review.",
             ));
@@ -69,11 +69,15 @@ impl Session {
                 },
                 "1",
             );
-            let description = format!(
+            let mut description = format!(
                 "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Follow-ups can include the last two requests and short replies. /forget clears them.\n  Trusted writes project files directly, even without tests.\n  Full access runs unsandboxed commands as you, with network access.\n  It can read, change or delete files anywhere without further approval.",
                 printable(root),
                 printable(&access.label())
             );
+            if let Some(addons) = setup.addons.summary() {
+                description.push_str("\n  Share selected advice and read-only tool results. Full access pauses these add-ons.\n");
+                description.push_str(&addons);
+            }
             ui.event("trust", json!({}), &description)?;
             ui.confirm_notice(clock)?;
             let choice =
@@ -135,7 +139,7 @@ impl Session {
         }
 
         let access = if matches!(setup.provider, Route::ChatGpt | Route::Local)
-            && setup.addons.summary().is_none()
+            && !setup.addons.uses_mcp()
             && !clock.limits.bare
             && !clock.limits.no_history
         {
@@ -175,6 +179,9 @@ impl Session {
             } else {
                 "chat"
             };
+            // These tools are defined only on a sealed workspace. Keep
+            // the user's selection for a later return to project access.
+            setup.addons = Default::default();
             let request = setup.request(intent, goal);
             return crate::agent::run_planned(
                 request,

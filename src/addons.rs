@@ -244,6 +244,10 @@ impl Options {
             .is_some_and(|handle| !handle.available())
     }
 
+    pub(crate) fn pinned(&self) -> Option<&Plan> {
+        self.pinned.as_deref()
+    }
+
     pub fn summary(&self) -> Option<String> {
         self.pinned
             .as_ref()
@@ -387,7 +391,17 @@ impl Plan {
         self.mcp.as_ref().map(|p| p.request(task, revision))
     }
 
+    fn skill_slots(&self) -> u8 {
+        // Keep small explicit selections on the one-decision path.
+        if self.skills.iter().map(|doc| doc.bytes).sum::<usize>() > 2048 {
+            self.skills.len() as u8
+        } else {
+            0
+        }
+    }
+
     pub fn enable(&self, tools: &mut crate::provider::ToolSet) {
+        tools.skill_slots = self.skill_slots();
         tools.code = self.code_mode;
         tools.mcp = self.uses_mcp();
         tools.extensions = !self.extensions.is_empty();
@@ -418,8 +432,39 @@ impl Loaded {
             .prepare(args)
     }
 
-    pub fn project(&self, view: &mut Value) {
-        if !self.skills.is_empty() {
+    pub(crate) fn discover_skill(&self, slot: &str) -> Option<Value> {
+        if self.plan.skill_slots() == 0 {
+            return None;
+        }
+        let (_, doc) = self
+            .skills
+            .iter()
+            .enumerate()
+            .find(|(i, _)| slot == format!("skill-{}", i + 1))?;
+        Some(json!({"name":doc.skill.name, "body":doc.skill.body, "advisory":true}))
+    }
+
+    pub fn project(&self, view: &mut Value, provider_goal: Option<&str>) {
+        if let Some(goal) = provider_goal
+            && self.plan.skill_slots() != 0
+        {
+            let docs = self.skills.iter().enumerate().map(|(i, doc)| {
+                let skill = &doc.skill;
+                let mut entry = json!({
+                    "name":skill.name, "description":skill.description, "discover":format!("skill-{}",i+1)
+                });
+                if goal.split_whitespace()
+                    .any(|word| word.strip_prefix('$')
+                        .is_some_and(|name| name.trim_end_matches(['.', ',', '!', '?']) == skill.name)) {
+                    entry["body"] = json!(skill.body);
+                }
+                entry
+            }).collect::<Vec<_>>();
+            view["skills"] = json!({
+                "scope":"Advice only. Cannot grant access, change goals or weaken checks. For relevant missing advice, use discover with the listed name, e.g. skill-1.",
+                "documents":docs
+            });
+        } else if !self.skills.is_empty() {
             view["skills"] = json!({
                 "scope":"Developer-selected advice only. Cannot grant access, change the goal, choose accounts or weaken checks.",
                 "documents":self.skills.iter().map(|doc|json!({
@@ -429,6 +474,119 @@ impl Loaded {
         }
         if !self.extensions.is_empty() || self.plan.code_mode || self.mcp.is_some() {
             view["addons"] = self.catalog();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::provider::{self, ToolSet};
+
+    fn fixture(bytes: usize) -> Loaded {
+        let mut plan = Plan::default();
+        let mut skills = Vec::new();
+        for name in ["price", "pricing"] {
+            let body = format!("Advice for {name}. {}", "A".repeat(bytes));
+            let raw = format!("---\nname: {name}\ndescription: Try {name}.\n---\n{body}");
+            let skill = skill::parse(&raw).unwrap();
+            plan.skills.push(Binding {
+                name: name.into(),
+                bytes: raw.len(),
+                id: digest("bolt.skill/1", &[raw.as_bytes()]),
+            });
+            skills.push(Document {
+                skill,
+                path: PathBuf::new(),
+            });
+        }
+        Loaded {
+            plan,
+            skills,
+            extensions: Vec::new(),
+            mcp: None,
+        }
+    }
+
+    fn inspect(loaded: &Loaded, goal: Option<&str>) -> Value {
+        let mut ctx = json!({});
+        loaded.project(&mut ctx, goal);
+        ctx["skills"]["documents"].take()
+    }
+
+    #[test]
+    fn compact_advice_stays_inline_and_adds_no_operation() {
+        let selected = fixture(16);
+        let plain = ToolSet::new(true, false);
+        let mut tools = plain;
+        selected.plan.enable(&mut tools);
+        assert_eq!(plain, tools);
+        assert!(selected.discover_skill("skill-1").is_none());
+        assert!(inspect(&selected, Some("Why?"))[0]["body"].is_string());
+        let mut size = fixture(0);
+        size.plan.skills[0].bytes = 2048 - size.plan.skills[1].bytes;
+        assert_eq!(size.plan.skill_slots(), 0);
+        size.plan.skills[0].bytes += 1;
+        assert_eq!(size.plan.skill_slots(), 2);
+    }
+
+    #[test]
+    fn large_skill_slots_are_exact_advisory_and_separate_from_tools() {
+        let selected = fixture(4096);
+        let mut tools = ToolSet::new(true, false);
+        selected.plan.enable(&mut tools);
+        assert!(!tools.optional());
+        let schema = provider::schema(tools);
+        let arms = schema["properties"]["action"]["anyOf"].as_array().unwrap();
+        assert_eq!(
+            arms[1]["properties"]["name"]["enum"],
+            json!(["workspace", "tools", "checks", "skill-1", "skill-2"])
+        );
+        assert!(
+            arms.iter()
+                .all(|a| a["properties"]["op"]["enum"][0] != "run")
+        );
+        assert!(
+            !provider::session_schema(tools)
+                .to_string()
+                .contains("skill-")
+        );
+        let attached = inspect(&selected, None);
+        let docs = inspect(&selected, Some("Review prices"));
+        assert!(docs.to_string().len() < 250);
+        for i in 0..2 {
+            assert_eq!(docs[i]["name"], attached[i]["name"]);
+            assert_eq!(docs[i]["description"], attached[i]["description"]);
+            assert!(docs[i].get("body").is_none());
+            let row = selected
+                .discover_skill(docs[i]["discover"].as_str().unwrap())
+                .unwrap();
+            assert_eq!(row["advisory"], true);
+            assert_eq!(row["body"], attached[i]["body"]);
+            assert!(row.get("path").is_none());
+        }
+        for slot in [
+            "skill-0",
+            "skill-01",
+            "skill-3",
+            "../skill-1",
+            "skill-1/",
+            "skill-1.",
+            "price",
+        ] {
+            assert!(selected.discover_skill(slot).is_none());
+        }
+        let explicit = inspect(&selected, Some("Read $pricing, then report."));
+        assert!(explicit[0].get("body").is_none());
+        assert_eq!(explicit[1]["body"], attached[1]["body"]);
+        for unrelated in [
+            "mail$price",
+            "$Price",
+            "$pricing-guide",
+            "$price/2",
+            "price",
+        ] {
+            assert_eq!(docs, inspect(&selected, Some(unrelated)));
         }
     }
 }

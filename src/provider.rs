@@ -327,6 +327,14 @@ fn action_schema(tools: ToolSet, session: bool) -> Value {
         actions.push(object(json!({"op":op("run"),"name":op("host"),"cwd":text,
             "argv":{"type":"array","items":text,"minItems":1,"maxItems":256}})));
     }
+    if !session && tools.skill_slots > 0 {
+        // Slot names keep the grammar free of external text and cannot
+        // refer to a file outside the immutable selection.
+        actions[1]["properties"]["name"]["enum"]
+            .as_array_mut()
+            .unwrap()
+            .extend((1..=tools.skill_slots).map(|n| json!(format!("skill-{n}"))));
+    }
     if tools.optional() {
         let mut names = Vec::new();
         if tools.code {

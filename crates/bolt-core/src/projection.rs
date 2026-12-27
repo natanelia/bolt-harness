@@ -298,6 +298,7 @@ pub struct ToolSet {
     pub code: bool,
     pub extensions: bool,
     pub mcp: bool,
+    pub skill_slots: u8,
 }
 
 impl ToolSet {
@@ -310,6 +311,7 @@ impl ToolSet {
             code: false,
             extensions: false,
             mcp: false,
+            skill_slots: 0,
         }
     }
 

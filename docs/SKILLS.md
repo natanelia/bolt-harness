@@ -37,6 +37,12 @@ bh ask "How is the total calculated?" --base project --read code.py \
 
 `bh ask`, `bh fix`, `bh run` and `bh chat` accept `--skill`. In chat, use `/skill PATH` to select one, `/skills` to review the current selection and `/skills clear` to remove the skills. `/clear` also clears the selection. A managed policy can withhold the `skills` right.
 
+## How much advice the model sees
+
+A small selection of up to 2 KiB in total travels with the question. For larger selections, a provider first sees each skill’s name, description and an identifier such as `skill-1`. It can request the body of a relevant skill with `discover`. Include the exact name as a separate word, for example “Use $review-pricing to check the voucher”, to send that body on the first decision. This works only for skills you have already selected. Select only documents you are comfortable sharing in full with that provider.
+
+The 2 KiB threshold is a starting point. Loading guidance later can cost another model decision. An attached session still receives its full explicit selection once. Bolt rechecks the selected documents on each operation and stops on a change. The identifier has no meaning outside the current selection.
+
 ## Supported file format
 
 Use UTF-8 with LF or CRLF line endings. Start the file with a line containing only `---`. End the front matter with a second such line. Follow it with nonempty Markdown. The Markdown keeps its original indentation and line endings. Including a link to another file or script does not load it or run it.

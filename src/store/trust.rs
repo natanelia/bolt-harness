@@ -50,7 +50,7 @@ enum Target {
     Local(local::Plan),
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(PartialEq)]
 pub(crate) struct Access {
     pub(crate) permissions: u8,
     pub(crate) project: PathBuf,
@@ -58,6 +58,7 @@ pub(crate) struct Access {
     location: PathBuf,
     target: Target,
     local_profile: Option<PathBuf>,
+    selection: Option<Box<crate::addons::Options>>,
     binding: String,
     saved: Option<Vec<u8>>,
 }
@@ -97,10 +98,24 @@ impl Access {
         };
         // Version the exact scope. Never derive the grant from a checkout
         // marker. A different root object, destination or policy must ask.
-        let binding = hash_json(
+        let mut binding = hash_json(
             "bolt.chat.project/2",
             &(&project, &identity, &target, &limits.policy_id),
         );
+        // A tool that can contact a separate process keeps its independent
+        // approval. Pure local selections bind both content and order.
+        if setup.addons.uses_mcp() {
+            return Err(Problem::blocked("MCP needs a separate request review."));
+        }
+        let selection = if let Some(loaded) = setup.addons.load(&project, limits)? {
+            if setup.addons.pinned() != Some(&loaded.plan) {
+                return Err(Problem::blocked("Review the selected add-ons first."));
+            }
+            binding = hash_json("bolt.chat.selection/1", &(&binding, &loaded.plan));
+            Some(Box::new(setup.addons.clone()))
+        } else {
+            None
+        };
         let saved = record(&location, &project)?.filter(|v| {
             v.len() == 97
                 && matches!(v[96], b'r' | b'y' | b'f')
@@ -114,6 +129,7 @@ impl Access {
             location,
             target,
             local_profile: setup.local_profile.clone(),
+            selection,
             binding,
             saved,
         })
@@ -185,7 +201,11 @@ impl Access {
                         .is_some_and(|actual| owner.same_owner(actual))
             }
         };
-        if !same || r.addons.is_some() || r.bedrock.is_some() {
+        let expected = match &self.selection {
+            Some(selection) if self.permissions != b'f' => selection.pinned(),
+            _ => None,
+        };
+        if !same || r.addons.as_deref() != expected || r.bedrock.is_some() {
             return Err(Problem::blocked(
                 "The model or tools changed. Review the project again.",
             ));
@@ -196,6 +216,11 @@ impl Access {
     /// The saved grant and the local account record can change independently.
     /// A pending reply cannot authorize work after either one changes.
     pub(crate) fn current(&self, clock: &Clock) -> Result<()> {
+        if let Some(selection) = &self.selection {
+            // Publication can run after the last model wait. Reopen advice
+            // here too, and reject any change to the approved selection.
+            selection.load(&self.project, &clock.limits)?;
+        }
         let matches = match &self.target {
             Target::Local(plan) => match &self.local_profile {
                 Some(path) => *plan == local::Plan::inspect(path, &self.project)?,

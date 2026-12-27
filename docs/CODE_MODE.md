@@ -2,6 +2,8 @@
 
 Code Mode lets one request use the answer from one tool to decide what to ask the next tool. A small Rust interpreter evaluates a limited JavaScript syntax over JSON values. Bolt controls the available tools, the project selection and permission for every call.
 
+In an ordinary Read only or Trusted project chat, `tools.workspace({})` lists the first page. Supply `path_contains` and `offset` to narrow the list and follow `next` until it is null. Each page contains up to 24 paths and 2 KiB of names. A partial page cannot establish that a file is missing. Literal searches cover the entire approved selection. The explicitly selected files in standalone tools retain their existing listing format.
+
 ## Read the definition of a function
 
 Start in the extracted Linux or macOS package. If you built Bolt from source, run from the repository root and replace `./bh` with the path to your binary. This local command uses no model. It grants read access to one file.
