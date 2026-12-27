@@ -46,7 +46,8 @@ Replay requires only Python 3.11 or later and this source checkout. For new mode
 
 ```sh
 python3 -IB scripts/test_local_transfer.py
-python3 -IB scripts/local_transfer.py --audit evidence/development/local-transfer/scripted.jsonl
+python3 -IB scripts/test_local_transfer_evidence.py
+python3 -IB scripts/test_local_transfer_evidence.py --report
 ```
 
 To run the fixed trials again, supply the pinned Linux executable, trusted Python environment, approved weights and an unused private temporary directory. A successful preflight is required. The commands use no real credentials. Each capture refuses to overwrite an existing file. Keep partial output if collection stops.
@@ -71,6 +72,8 @@ The additional probe uses the same eight tasks, source bytes, checks of the deli
 The local Messages adapter permits listing the workspace and reading a generated file. Repairs additionally allow an edit to a previously read file. No command or general path is admitted. The worker validates that the next model request contains a linked, successful tool result and that a read returned the entire file. It never supplies a target path to the model on its own. The adapter asks for the model’s answer and references separately and displays each supplied reference on a new line. Exact answers require the right bytes, a reference to the correct assignment line, a confirmed read and an unchanged project. A repair needs a confirmed read and edit of the right file, the exact resulting project and successful delivery through the CLI.
 
 [Scripted](pi-scripted.jsonl) and [tokenizer-only](pi-tokenize.jsonl) controls passed all eight tasks. The latter measured 960–1,540 input tokens per scripted decision without generating a token. Pi runs in non-interactive print form, starts with no automatic path list and uses a different tool schema, adapter and citation format. Pi’s edit has no Bolt receipt, separate backup or private revision. Its timing includes starting the CLI. The original npm module tree was restaged as documented in the CLI lab. This comparison tests compatibility on one model. It cannot rank these products.
+
+[Real CPU inference](pi-inference.jsonl) delivered zero qualifying answers or edits. The adapter rejected five first actions outside the allowlist, comprising two list requests, a read and two edits. The other three attempts delivered text without a confirmed source read or edit. One of them listed the directory first. Only action classes are retained, so the exact unsupported paths are unknown. All nine calls reported usage, totaling 10,289 input and 579 output tokens. The eight attempts took 475.860 seconds combined with a separate 13.824-second model setup. These failures describe this constrained adapter and the small model. No comparison of speed or general task quality is supported.
 
 Use the staged Pi distribution, pinned Node path and interpreter described above to repeat the local boundary. The Linux namespace and package identity checks must succeed. There is no unsandboxed fallback.
 
