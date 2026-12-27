@@ -689,7 +689,7 @@ pub(super) fn observe_slot(dir: &Dir, path: &str, expected: &str) -> Result<File
     match parent.symlink_metadata(leaf) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let view = absent(dir, path)?;
-            return if view.id == expected {
+            return if view.id.encoded() == expected.as_bytes() {
                 Ok(view)
             } else {
                 Err(stale_source())
@@ -764,7 +764,7 @@ pub(super) fn absent(dir: &Dir, path: &str) -> Result<FileView> {
     let manifest = Manifest::absent(path);
     Ok(FileView {
         manifest,
-        id,
+        id: FileHash::from_digest(&id),
         source: String::new(),
     })
 }

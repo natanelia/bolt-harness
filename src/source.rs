@@ -4,9 +4,17 @@ mod catalog;
 pub(crate) use catalog::Catalog;
 mod glob;
 mod listing;
+#[cfg(all(
+    target_os = "linux",
+    target_arch = "x86_64",
+    target_pointer_width = "64"
+))]
+mod native;
 pub mod scan;
 mod selection;
-use crate::problem::{Problem, Result, digest};
+#[cfg(test)]
+use crate::problem::digest;
+use crate::problem::{Problem, Result, digest_bytes};
 pub(crate) use bolt_core::Screen;
 pub use bolt_core::{FILE_CAP, safe_text};
 use cap_fs_ext::{DirExt, FollowSymlinks, MetadataExt, OpenOptionsFollowExt};
@@ -97,28 +105,28 @@ impl Manifest {
     /// Distinct from the manifest of an existing, zero-byte file.
     fn absent(path: &str) -> Self {
         let mut absent = Self::new(path, 0o644, "");
-        absent.revision = FileHash::from_digest(&digest("bolt.absence/1", &[path.as_bytes()]));
+        absent.revision = FileHash(digest_bytes("bolt.absence/1", &[path.as_bytes()]));
         absent.present = false;
         absent
     }
     pub fn new(path: &str, mode: u32, source: &str) -> Self {
-        let content = digest("bolt.file/1", &[source.as_bytes()]);
-        let revision = digest(
+        let content = FileHash(digest_bytes("bolt.file/1", &[source.as_bytes()]));
+        let revision = FileHash(digest_bytes(
             "bolt.working/1",
             &[
                 path.as_bytes(),
                 b"file",
                 &mode.to_be_bytes(),
-                content.as_bytes(),
+                &content.encoded(),
             ],
-        );
+        ));
         Self {
             present: true,
             path: path.into(),
             bytes: source.len(),
             mode,
-            content: FileHash::from_digest(&content),
-            revision: FileHash::from_digest(&revision),
+            content,
+            revision,
         }
     }
 }
@@ -127,7 +135,7 @@ impl Manifest {
 pub struct FileView {
     pub source: String,
     pub manifest: Manifest,
-    id: String,
+    id: FileHash,
 }
 
 pub(crate) fn directory_id(dir: &Dir) -> Result<String> {
@@ -137,10 +145,14 @@ pub(crate) fn directory_id(dir: &Dir) -> Result<String> {
 }
 
 fn identity(m: &Metadata) -> String {
-    digest(
+    hex::encode(file_identity(m.dev(), m.ino()).0)
+}
+
+fn file_identity(device: u64, inode: u64) -> FileHash {
+    FileHash(digest_bytes(
         "bolt.object/1",
-        &[&m.dev().to_le_bytes(), &m.ino().to_le_bytes()],
-    )
+        &[&device.to_le_bytes(), &inode.to_le_bytes()],
+    ))
 }
 
 fn mode(m: &Metadata) -> u32 {
@@ -366,13 +378,13 @@ fn stable_read<T>(
     name: &str,
     limit: usize,
     consume: impl FnOnce(&mut cap_std::fs::File, usize) -> std::io::Result<T>,
-) -> Result<(T, String, u32)> {
+) -> Result<(T, FileHash, u32)> {
     if !component_ok(name) {
         return Err(Problem::blocked("Unsupported file name or path alias."));
     }
     let (mut file, meta) = checked_leaf(dir, name, limit)?;
     let read = read_handle(dir, name, limit, &mut file, &meta, consume)?;
-    Ok((read, identity(&meta), mode(&meta)))
+    Ok((read, file_identity(meta.dev(), meta.ino()), mode(&meta)))
 }
 
 fn read_handle<T>(
@@ -416,11 +428,11 @@ fn checked_read<T>(
     Ok(read)
 }
 
-fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, String, u32)> {
+fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, FileHash, u32)> {
     stable_read(dir, name, limit, read_bytes)
 }
 
-fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, String, u32)> {
+fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, FileHash, u32)> {
     let (buf, id, mode) = read_leaf(dir, name, limit)?;
     let source =
         String::from_utf8(buf).map_err(|_| Problem::blocked("This path requires UTF-8 text."))?;
@@ -606,6 +618,71 @@ fn guard_siblings(
             .map_err(|_| stale_source())
     };
     if id(&dir)? != id(&fresh)? {
+        return Err(stale_source());
+    }
+    Ok(())
+}
+
+fn compare_bytes(file: &mut impl Read, expected: &[u8], buf: &mut [u8]) -> std::io::Result<bool> {
+    for part in expected.chunks(buf.len()) {
+        file.read_exact(&mut buf[..part.len()])?;
+        if &buf[..part.len()] != part {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+#[cfg(all(
+    target_os = "linux",
+    target_arch = "x86_64",
+    target_pointer_width = "64"
+))]
+fn guard_file(dir: &Dir, name: &str, entry: &Entry, expected: &str, buf: &mut [u8]) -> Result<()> {
+    let leaf = native::Leaf::inspect(dir, name, FILE_CAP).ok_or_else(stale_source)?;
+    let m = &leaf.observed;
+    if leaf.len() != expected.len()
+        || m.st_mode & 0o7777 != entry.manifest.mode
+        || file_identity(m.st_dev, m.st_ino) != entry.id
+    {
+        return Err(stale_source());
+    }
+    leaf.consume(dir, |f| {
+        if !compare_bytes(f, expected.as_bytes(), buf).map_err(|_| stale_source())? {
+            return Err(stale_source());
+        }
+        Ok(())
+    })
+}
+
+#[cfg(not(all(
+    target_os = "linux",
+    target_arch = "x86_64",
+    target_pointer_width = "64"
+)))]
+use portable_guard as guard_file;
+#[cfg(any(
+    test,
+    not(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_pointer_width = "64"
+    ))
+))]
+fn portable_guard(
+    dir: &Dir,
+    name: &str,
+    entry: &Entry,
+    expected: &str,
+    buf: &mut [u8],
+) -> Result<()> {
+    let (same, id, mode) = stable_read(dir, name, FILE_CAP, |file, len| {
+        if len != expected.len() {
+            return Ok(false);
+        }
+        compare_bytes(file, expected.as_bytes(), buf)
+    })?;
+    if !same || entry.id != id || entry.manifest.mode != mode {
         return Err(stale_source());
     }
     Ok(())
@@ -829,7 +906,7 @@ impl Scope {
             } else {
                 read_selected(&dir, &path)?
             };
-            let id = FileHash::from_digest(&view.id);
+            let id = view.id;
             if !ids.insert(id) {
                 return Err(Problem::blocked("Aliased file in the selected scope."));
             }
@@ -988,21 +1065,7 @@ impl Scope {
                         }
                         continue;
                     }
-                    let (same, id, mode) = stable_read(folder, leaf, FILE_CAP, |file, len| {
-                        if len != expected.len() {
-                            return Ok(false);
-                        }
-                        for part in expected.as_bytes().chunks(buf.len()) {
-                            file.read_exact(&mut buf[..part.len()])?;
-                            if &buf[..part.len()] != part {
-                                return Ok(false);
-                            }
-                        }
-                        Ok(true)
-                    })?;
-                    if !same || entry.id != id || entry.manifest.mode != mode {
-                        return Err(stale_source());
-                    }
+                    guard_file(folder, leaf, entry, expected, &mut buf)?;
                 }
                 Ok(())
             })
@@ -1048,7 +1111,7 @@ impl Scope {
     pub(crate) fn observe_postimage(
         &self,
         revision: &str,
-        staged: Option<&BTreeMap<&str, String>>,
+        staged: Option<&BTreeMap<&str, FileHash>>,
     ) -> Result<(Files, String)> {
         let (location, dir) = root(&self.root).map_err(|_| stale_source())?;
         if location != self.root
@@ -1273,7 +1336,7 @@ fn with_install_target<T>(
         #[cfg(target_os = "macos")]
         let attributes =
             unsafe { libc::flistxattr(preimage.as_raw_fd(), std::ptr::null_mut(), 0, 0) };
-        if attributes != 0 || identity(&meta) != entry.id {
+        if attributes != 0 || file_identity(meta.dev(), meta.ino()) != entry.id {
             return Err(Problem::blocked(
                 "File identity or extended metadata requires manual installation.",
             ));
@@ -1303,7 +1366,7 @@ pub(crate) fn install(
     old: &str,
     new: &str,
     check: impl Fn() -> Result<()>,
-) -> Result<String> {
+) -> Result<FileHash> {
     use cap_std::fs::MetadataExt as NativeMetadata;
     use cap_std::fs::PermissionsExt;
     use std::io::Write;
@@ -1387,7 +1450,7 @@ pub(crate) fn install(
     _: &str,
     _: &str,
     _: impl Fn() -> Result<()>,
-) -> Result<String> {
+) -> Result<FileHash> {
     Err(Problem::blocked(
         "Direct installation requires a supported atomic file exchange.",
     ))

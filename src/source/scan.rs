@@ -465,7 +465,7 @@ impl Scan<'_> {
             let meta = dir.symlink_metadata(name).map_err(|_| stale_source())?;
             if !entry.manifest.present
                 || !regular_leaf(&meta, FILE_CAP)
-                || identity(&meta) != entry.id
+                || file_identity(meta.dev(), meta.ino()) != entry.id
                 || mode(&meta) != entry.manifest.mode
                 || text.len() as u64 != meta.len()
             {

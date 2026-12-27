@@ -102,12 +102,17 @@ impl Problem {
 }
 
 pub fn digest(domain: &str, parts: &[&[u8]]) -> String {
+    hex::encode(digest_bytes(domain, parts))
+}
+
+/// Preserve the length-framed identity without an intermediate heap string.
+pub fn digest_bytes(domain: &str, parts: &[&[u8]]) -> [u8; 32] {
     let mut d = Sha256::new();
     for p in std::iter::once(domain.as_bytes()).chain(parts.iter().copied()) {
         d.update((p.len() as u64).to_le_bytes());
         d.update(p);
     }
-    hex::encode(d.finalize())
+    d.finalize().into()
 }
 pub fn hash_json<T: Serialize>(domain: &str, thing: &T) -> String {
     digest(

@@ -3,7 +3,7 @@
 //! for individual files. Only the caller updates the revision and results.
 use super::*;
 use crate::runtime::{CONTROLLER_MIB, headroom_mib};
-use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, Stat, fstat, openat2, statat};
+use crate::source::native::Leaf;
 use std::{
     sync::mpsc::{Receiver, SyncSender, sync_channel},
     thread,
@@ -20,96 +20,6 @@ type Entry = (std::ops::Range<u32>, bool);
 // Match Scan::mark followed by the file size. The byte allowance includes
 // the entire canonical header as well as the file data, path and mode.
 const HEADER: usize = 1 + 8 + 8 + 8 + 4 + 8;
-
-struct Leaf<'a> {
-    name: &'a str,
-    observed: Stat,
-}
-
-fn same(a: &Stat, b: &Stat) -> bool {
-    a.st_dev == b.st_dev
-        && a.st_ino == b.st_ino
-        && a.st_size == b.st_size
-        && a.st_mode == b.st_mode
-        && a.st_nlink == b.st_nlink
-        && a.st_mtime == b.st_mtime
-        && a.st_mtime_nsec == b.st_mtime_nsec
-        && a.st_ctime == b.st_ctime
-        && a.st_ctime_nsec == b.st_ctime_nsec
-}
-
-fn ordinary(m: &Stat, limit: usize) -> bool {
-    FileType::from_raw_mode(m.st_mode) == FileType::RegularFile
-        && m.st_nlink == 1
-        && m.st_mode & 0o7000 == 0
-        && m.st_size as u64 <= limit as u64
-}
-
-impl<'a> Leaf<'a> {
-    fn inspect(dir: &Dir, name: &'a str) -> Option<Self> {
-        let observed = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
-        ordinary(&observed, PAGE).then_some(Self { name, observed })
-    }
-
-    fn len(&self) -> usize {
-        self.observed.st_size as usize
-    }
-
-    // Match the portable reader's regular file, link, mode, timestamp,
-    // identity, length and EOF checks. Never read a changed preimage.
-    fn read(&self, dir: &Dir, clock: &Clock, data: &mut [u8]) -> Result<()> {
-        clock.guard()?;
-        let mut file = match openat2(
-            dir,
-            self.name,
-            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NOCTTY | OFlags::NONBLOCK,
-            Mode::empty(),
-            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
-        ) {
-            Ok(fd) => fs::File::from(fd),
-            Err(rustix::io::Errno::NOSYS) => checked_leaf(dir, self.name, MAX_FILE)?.0.into_std(),
-            Err(e) => {
-                return Err(Problem::io(
-                    "Cannot open the selected file safely",
-                    e.into(),
-                ));
-            }
-        };
-        let actual =
-            fstat(&file).map_err(|e| Problem::io("Cannot identify the selected file", e.into()))?;
-        if !ordinary(&actual, MAX_FILE) {
-            return Err(Problem::blocked(
-                "Special modes, hard links, oversized files and non-regular files are excluded.",
-            ));
-        }
-        if !same(&actual, &self.observed) {
-            return Err(Problem::stale("The file changed during opening."));
-        }
-        if !data.is_empty() {
-            clock.guard()?;
-            file.read_exact(data)
-                .map_err(|e| Problem::io("Cannot read source page", e))?;
-        }
-        if file
-            .read(&mut [0])
-            .map_err(|e| Problem::io("Cannot confirm end of file", e))?
-            != 0
-            || !same(
-                &actual,
-                &fstat(&file)
-                    .map_err(|e| Problem::io("Cannot identify the open file", e.into()))?,
-            )
-            || !same(
-                &actual,
-                &statat(dir, self.name, AtFlags::SYMLINK_NOFOLLOW)
-                    .map_err(|e| Problem::io("Cannot confirm the selected file", e.into()))?,
-            )
-        {
-            return Err(Problem::stale("The selected file changed while reading."));
-        }
-        Ok(())
-    }
-}
 
 // A worker receives a slot only when this entire group fits. All
 // metadata, including the name binding before open, stays on that
@@ -133,7 +43,7 @@ fn reserve<'a>(
         {
             return Ok(false);
         }
-        let Some(leaf) = Leaf::inspect(dir, name) else {
+        let Some(leaf) = Leaf::inspect(dir, name, PAGE) else {
             return Ok(false);
         };
         let Some(next) = available.checked_sub(HEADER + name.len() + leaf.len()) else {
@@ -189,7 +99,15 @@ impl<'a> Frame<'a> {
             let at = frame.len();
             frame.resize(at + leaf.len(), 0);
             let data = &mut frame[at..];
-            leaf.read(dir, clock, data)?;
+            clock.guard()?;
+            leaf.consume(dir, |file| {
+                if !data.is_empty() {
+                    clock.guard()?;
+                    file.read_exact(data)
+                        .map_err(|e| Problem::io("Cannot read source page", e))?;
+                }
+                Ok(())
+            })?;
             self.bytes += data.len() as u64;
             if !verify {
                 let text = source_text(data, true)?;
