@@ -15,6 +15,8 @@ pub(super) struct Totals {
     pub cache_reports: u64,
     pub covered_input: u64,
     pub positive_reads: u64,
+    pub written: u64,
+    pub write_reports: u64,
     pub reasoning: u64,
     pub reasoning_reports: u64,
 }
@@ -31,6 +33,8 @@ impl Totals {
             cache_reports,
             covered_input,
             positive_reads,
+            written,
+            write_reports,
             reasoning,
             reasoning_reports
         );
@@ -49,6 +53,36 @@ impl Totals {
                 ""
             }
         )
+    }
+    pub fn hits(&self) -> String {
+        if self.cache_reports == 0 {
+            return "hits —".into();
+        }
+        let partial = if self.cache_reports < self.requests {
+            "*"
+        } else {
+            ""
+        };
+        format!(
+            "{}/{} hits{partial}",
+            self.positive_reads, self.cache_reports
+        )
+    }
+    pub fn coverage(&self) -> String {
+        if self.requests == 0 {
+            return "reports —".into();
+        }
+        format!("{}/{} reports", self.cache_reports, self.requests)
+    }
+    pub fn new_input(&self) -> String {
+        self.tokens(
+            "new",
+            self.covered_input.saturating_sub(self.cached),
+            self.cache_reports,
+        )
+    }
+    pub fn writes(&self) -> String {
+        self.tokens("written", self.written, self.write_reports)
     }
     pub fn tokens(&self, name: &str, count: u64, reports: u64) -> String {
         if reports == 0 {
@@ -115,6 +149,10 @@ impl Summary {
                     totals.covered_input += tokens.input;
                     totals.positive_reads += u64::from(n > 0);
                 }
+                if let Some(n) = tokens.written_input {
+                    totals.write_reports += 1;
+                    totals.written += n;
+                }
                 if let Some(n) = tokens.reasoning {
                     totals.reasoning_reports += 1;
                     totals.reasoning += n;
@@ -176,6 +214,54 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(t.cache_share(), "99% cached*");
+    }
+
+    #[test]
+    fn cache_reports_distinguish_coverage_hits_and_token_categories() {
+        let mut t = Totals::default();
+        assert_eq!(t.hits(), "hits —");
+        assert_eq!(t.coverage(), "reports —");
+        assert_eq!(t.writes(), "written —");
+        assert_eq!(t.new_input(), "new —");
+        t.add(Totals {
+            requests: 1,
+            ..Default::default()
+        });
+        assert_eq!(t.coverage(), "0/1 reports");
+        assert_eq!(t.hits(), "hits —");
+        t.add(Totals {
+            requests: 1,
+            cache_reports: 1,
+            covered_input: 130,
+            written: 10,
+            write_reports: 1,
+            ..Default::default()
+        });
+        assert_eq!(t.coverage(), "1/2 reports");
+        assert_eq!(t.hits(), "0/1 hits*");
+        assert_eq!(t.writes(), "10+ written");
+        assert_eq!(t.new_input(), "130+ new");
+        t.add(Totals {
+            requests: 1,
+            cache_reports: 1,
+            covered_input: 60,
+            cached: 50,
+            positive_reads: 1,
+            ..Default::default()
+        });
+        assert_eq!(t.hits(), "1/2 hits*");
+        assert_eq!(t.new_input(), "140+ new");
+        assert_eq!(t.writes(), "10+ written");
+        let cold = Totals {
+            requests: 1,
+            cache_reports: 1,
+            write_reports: 1,
+            ..Default::default()
+        };
+        assert_eq!(cold.hits(), "0/1 hits");
+        assert_eq!(cold.writes(), "0 written");
+        assert_eq!(cold.new_input(), "0 new");
+        assert_eq!(cold.cache_share(), "cache —");
     }
 
     #[test]

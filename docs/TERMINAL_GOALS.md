@@ -20,15 +20,17 @@ In a color terminal your requests appear on the right. Bolt shows its work and t
 
 ## Customize the bottom bar
 
-The bottom bar starts with the model, project and shortcut hint. Type `/statusline` and press Enter to preview another layout.
+The bottom bar starts with the model, project and shortcut hint. Your access appears beside the project. Full access moves to the front of the default bar so it stays visible in narrow terminals. Type `/statusline` and press Enter to preview another layout.
 
 - Press **Tab** to cycle through Default, Minimal, Coding, Usage and Off.
-- Type to filter the 39 available fields. Use **↑ ↓** to move, **Space** to add or remove a field, then **← →** to move a selected field earlier or later. **Ctrl+U** clears the filter.
+- Type to filter the 44 available fields. Use **↑ ↓** to move, **Space** to add or remove a field, then **← →** to move a selected field earlier or later. **Ctrl+U** clears the filter.
 - Press **Enter** to save the layout or **Esc** to cancel. On narrow screens put the most important fields first. A trailing ellipsis means more fields are selected than fit.
 
 Try `/statusline model project checks elapsed` for a compact coding view. Use `/statusline list` to see all the field names, `/statusline show` for the current order or `/statusline reset` to restore the default. Type `/status` for a one-time summary. Fields update between turns, so typing does not trigger project scans or network requests.
 
 **What the numbers mean.** A dash means a value is unavailable. A plus after a token total means some calls lacked usage reports. Five-hour and weekly limits appear only if selected and reported on a subsequent ChatGPT response. They are historical samples. Set `/statusline window 128000` to compare the last model input against a 128,000-token reference for this chat. The reference does not change the model or establish its actual capacity. Clear it with `/statusline window off`.
+
+Try `/statusline cache-share cache-hits cache-coverage new-input cache-writes` for a cache breakdown. A hit means one request reused at least one input token. For example, `7/8 hits* · 8/9 reports` means seven reported hits, one reported miss and one unknown. The star marks partial coverage. Cache share counts tokens over the reporting requests. New input includes any tokens written to cache. Cache writes appear only if the provider reports them. These figures cover the current chat, including changes of permission.
 
 **What gets saved.** Bolt saves only the field names and order as a local preference. Bare, plain and no-history modes skip preference storage. To display a Git branch, turn on **Git branch** in the picker for this chat. If it was already saved, toggle it off and back on. This permits a bounded local read of `.git/HEAD` at the project root. It never runs Git. A linked worktree, a detached HEAD or a denied read may show a dash. Bare mode disables branch lookup.
 

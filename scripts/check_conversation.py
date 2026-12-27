@@ -297,8 +297,20 @@ def verify(binary, root, env):
             if n:
                 require(footer.startswith(f"{n} requests · {75*(n-1)} cached · "),
                         f"Lost counters on permission switch: {footer}")
+            if opt == "f":
+                osize = termios.tcgetwinsize(chat.fd)
+                termios.tcsetwinsize(chat.fd, (osize[0], 32))
+                try:
+                    short = chat.prompt("/statusline reset", None)
+                    require(short[-1].startswith("Full access"), "Full access hidden in narrow default bar")
+                finally:
+                    termios.tcsetwinsize(chat.fd, osize)
+                chat.prompt("/statusline requests cached cache-share", None)
             n += 2
             chat.prompt(QUESTION, f"{n} requests · {75*(n-1)} cached · {75*(n-1)//n}% cached", ANSWER)
+        chat.prompt("/statusline cache-hits cache-coverage new-input cache-writes",
+                    "7/8 hits · 8/8 reports · 275 new · written —")
+        chat.prompt("/status", None, "8 of 8 requests reported · 7 with a hit")
         rows = records(root)
         require(len(rows) == 8 and len({r["key"] for r in rows}) == 1
                 and len({r["prefix"] for r in rows}) == 1,

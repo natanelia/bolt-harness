@@ -74,6 +74,10 @@ fields! {
     History "history" "History" "Whether task receipts are kept";
     Keys "shortcuts" "Shortcuts" "Keyboard help hint";
     CacheShare "cache-share" "Cache share" "Cached / reported input · * partial";
+    CacheHits "cache-hits" "Cache hits" "Requests with reads / reports · * partial";
+    CacheCoverage "cache-coverage" "Cache coverage" "Cache reports / requests in this chat";
+    NewInput "new-input" "New input" "Uncached input · includes cache writes";
+    CacheWrites "cache-writes" "Cache writes" "New tokens written · only if reported";
 }
 
 const DEFAULT: &[Field] = &[Model, Project, Keys];
@@ -215,9 +219,6 @@ impl Session {
                 64,
             ),
             Provider => layer().into(),
-            Project if self.permissions != 0 && !b.order.contains(&Permission) => {
-                format!("{} · {}", b.project, self.status_cell(Permission))
-            }
             Project => b.project.clone(),
             Directory => {
                 let p = &setup.scope.base;
@@ -273,6 +274,10 @@ impl Session {
             Output => t.tokens("out", t.output, t.reports),
             Cached => t.tokens("cached", t.cached, t.cache_reports),
             CacheShare => t.cache_share(),
+            CacheHits => t.hits(),
+            CacheCoverage => t.coverage(),
+            NewInput => t.new_input(),
+            CacheWrites => t.writes(),
             Reasoning => t.tokens("reasoning", t.reasoning, t.reasoning_reports),
             LastPrompt => r
                 .and_then(|s| s.last_input)
@@ -359,11 +364,25 @@ impl Session {
             let clock = Clock::new(self.limits.clone(), cancel.clone());
             self.bar.branch = self.bar.git.label(&self.setup.scope.base, &clock);
         }
-        self.bar
-            .order
-            .iter()
-            .map(|key| self.status_cell(*key))
-            .collect()
+        self.cells_for(&self.bar.order)
+    }
+    fn cells_for(&self, order: &[Field]) -> Vec<String> {
+        let implicit =
+            self.permissions != 0 && order.contains(&Project) && !order.contains(&Permission);
+        // Keep live machine access visible even when a long model or project
+        // name would occupy the entire default row. Respect explicit layouts.
+        let first = implicit && self.permissions == b'f' && order == DEFAULT;
+        let mut cells = Vec::with_capacity(order.len() + usize::from(implicit));
+        if first {
+            cells.push(self.status_cell(Permission));
+        }
+        for &key in order {
+            cells.push(self.status_cell(key));
+            if implicit && !first && key == Project {
+                cells.push(self.status_cell(Permission));
+            }
+        }
+        cells
     }
 }
 
@@ -398,6 +417,14 @@ impl Session {
                 totals.cache_reports,
                 totals.requests,
                 totals.positive_reads
+            );
+        }
+        if totals.write_reports > 0 {
+            println!(
+                "  Input       {} · {} · {} to cache",
+                self.status_cell(Cached),
+                totals.new_input(),
+                totals.writes()
             );
         }
         if let Some(s) = self.bar.sample {

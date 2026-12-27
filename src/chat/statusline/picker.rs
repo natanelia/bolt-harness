@@ -359,8 +359,7 @@ pub(super) fn choose(
             if dirty || size != old_size {
                 if shown != draft.order {
                     shown.clone_from(&draft.order);
-                    cells.clear();
-                    cells.extend(shown.iter().map(|field| session.status_cell(*field)));
+                    cells = session.cells_for(&shown);
                 }
                 let lines = rows(&draft, &cells, size, color);
                 stdout.write_all(frame.paint(lines, size.0).as_bytes())?;
