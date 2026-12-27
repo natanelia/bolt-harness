@@ -6,6 +6,12 @@ Auto starts with short instructions. The model's name, price and size never auth
 
 After a successful recovery, ordinary chat can try a single example on the next task of the same family within 30 minutes and then withhold it. This is a session experiment. Use `/why` for the trigger and bytes, `/learning off` to disable reuse across tasks, and `/help-level minimal` to suppress optional guidance. `/help-level guided` selects the longer reference and examples. Required safety messages, schema validation and grants stay in force. In this preview the automatic response examples apply to direct ChatGPT and local project work. Live commands, add-ons and the legacy attached client stay outside that adaptation.
 
+## Starting from a name
+
+In guided project chat, one code identifier can supply an exact first observation. A short line resembling an assignment or declaration must contain its only occurrence in the approved project. Try “How long is retryDelay?” or put one name in backticks. An explicitly attached file, an existing conversation, multiple matches, a project add-on or Full access rules out this optional step. Bolt reports the lookup time, bytes and misses under `/why`. A mention can be misleading. The model still decides how to use it, and every edit follows the usual authority checks.
+
+The local GGUF peer also has [optional output guidance](../integrations/local/README.md#limit-decoding-to-useful-actions) for testing constrained choices without changing a reusable prompt. It does not alter the project permission or grant access to a tool.
+
 ## A fresh lookup for an identical question
 
 During ordinary **Read only** chat with automatic help, Bolt can remember how to start one recurring investigation. Ask about a definition. If the model read one to three small ranges, cited every one and reported token counts, Bolt can reopen those exact ranges together before its next answer. The model must still answer from current evidence. There are no background model calls.

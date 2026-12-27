@@ -377,22 +377,139 @@ def render_action_layout(prompt, schema):
     return prompt, schema
 
 
+def _project_spans(state):
+    """Only exact current views can supply a decoder choice. Ignore arbitrary nested objects."""
+    seen = {}
+    base = state["base"]
+    for entry in state["recent"]:
+        if not isinstance(entry, dict) or entry.get("base") != base:
+            continue
+        result = entry.get("result")
+        if not isinstance(result, dict):
+            continue
+        views = []
+        if entry.get("op") == "inspect":
+            views += [result, result.get("citation")]
+            views.extend(result.get("ranges", [])[:8])
+            views.extend(v.get("citation") for v in result.get("results", [])[:4] if isinstance(v, dict))
+        elif entry.get("op") == "change":
+            views.extend(result.get("fresh", [])[:8])
+        for view in views:
+            if (isinstance(view, dict) and view.get("base") == base
+                    and isinstance(view.get("path"), str) and view["path"]
+                    and isinstance(view.get("text"), str)
+                    and isinstance(view.get("span"), str)
+                    and re.fullmatch(r"s[1-9][0-9]{0,9}", view["span"])):
+                ident = view["span"]
+                writable = view.get("editable") is True
+                seen[ident] = seen.get(ident, True) and writable
+    return list(seen)[:16], [key for key in list(seen)[:16] if seen[key]]
+
+
+def guide_actions(prompt, schema):
+    """Narrow only llama.cpp's output grammar. Rust still validates every operation.
+
+    The model's prompt, wire schema, checkpoint and token sequence do not depend
+    on this mask. It is applied to a new schema object for each decode.
+    """
+    try:
+        state = strict_object(prompt.removesuffix("\n").rsplit("\n", 1)[-1])
+        permissions = state.get("permissions", {})
+        write = permissions.get("project_edits")
+        if (type(write) is not bool or permissions.get("live") is not False
+                or permissions.get("host_commands") is not False
+                or state.get("mode") != ("chat" if write else "ask")
+                or state.get("continued") is not False or "addons" in state
+                or not isinstance(state.get("recent"), list)
+                or not isinstance(state.get("files"), list)
+                or not isinstance(state.get("checks"), dict)
+                or not re.fullmatch(r"r[0-9]{1,10}", state.get("base", ""))):
+            return schema
+        refs, edits = _project_spans(state)
+        changed = write and state["base"] != "r0"
+        # User-defined tools have their own input and authorization contract.
+        # Never interpret their bodies as observations or generated grammar.
+        original = schema["properties"]["action"]["anyOf"]
+        if any("input" in branch["properties"] for branch in original):
+            return schema
+        guided = _ordered_fields(schema)
+        options = guided["properties"]["action"]
+        branches = []
+        for branch in options["anyOf"]:
+            props = branch["properties"]
+            kind, = props["op"]["enum"]
+            if kind == "inspect":
+                if "path" in props:
+                    # An empty path is a project search with zero line
+                    # bounds. A file read is the other single-selector form.
+                    lookup = dict(props, path={"type": "string", "enum": [""]},
+                                  query={"type": "string", "minLength": 1, "maxLength": 160},
+                                  start={"type": "integer", "enum": [0]},
+                                  end={"type": "integer", "enum": [0]})
+                    branches.append(dict(branch, properties=lookup))
+                    props["path"] = {"type": "string", "minLength": 1}
+                elif "path_contains" in props and state.get("catalog", {}).get("partial") is True:
+                    pass
+                else:
+                    # A single range and literal suffice for this opt-in
+                    # decoder. The unfiltered route retains compound actions.
+                    continue
+            elif kind == "finish":
+                if not refs and not changed:
+                    continue
+                if refs:
+                    props["refs"]["items"] = {"type": "string", "enum": refs}
+                    props["refs"]["minItems"] = 0 if changed else 1
+                    props["refs"]["maxItems"] = len(refs)
+                else:
+                    props["refs"]["maxItems"] = 0
+            elif kind == "change":
+                if not write or not edits or state.get("remaining_edits") == 0:
+                    continue
+                props["base"]["enum"] = [state["base"]]
+                props["edits"]["minItems"] = 1
+                props["edits"]["maxItems"] = len(edits)
+                for shape in props["edits"]["items"]["anyOf"]:
+                    shape["properties"]["span"]["enum"] = edits
+            elif kind == "run":
+                if (not write or props["name"]["enum"] != ["required"]
+                        or not state["checks"].get("required")):
+                    continue
+            else:
+                continue
+            branches.append(branch)
+        if any("path" in item["properties"] for item in branches):
+            options["anyOf"] = branches
+            return guided
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError, RecursionError):
+        # Unknown protocol shape keeps the original controller grammar.
+        pass
+    return schema
+
+
 def layout_request(request):
     prompt, schema = render_action_layout(request["prompt"], operation_first(request["response_schema"]))
     return dict(request, prompt=prompt, response_schema=schema)
 
 
 def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_eval=False,
-                  reuse_prefix=False, action_layout=False):
+                  reuse_prefix=False, action_layout=False, guide=False):
+    if guide and action_layout:
+        raise SystemExit("Select one experimental decoder presentation.")
     try:
         import llama_cpp
     except ImportError:
+        if guide:
+            raise SystemExit("Action guidance requires a CPU build of llama-cpp-python 0.3.19.") from None
         if action_layout:
             raise SystemExit("Action layout requires a CPU build of llama-cpp-python 0.3.19.") from None
         if reuse_prefix:
             raise SystemExit("Prefix reuse requires a CPU build of llama-cpp-python 0.3.19.") from None
         raise
 
+    if guide and (getattr(llama_cpp, "__version__", None) != "0.3.19"
+                  or getattr(llama_cpp, "llama_supports_gpu_offload", lambda: True)()):
+        raise SystemExit("Action guidance requires a CPU build of llama-cpp-python 0.3.19.")
     if action_layout and (getattr(llama_cpp, "__version__", None) != "0.3.19"
                           or getattr(llama_cpp, "llama_supports_gpu_offload", lambda: True)()):
         raise SystemExit("Action layout requires a CPU build of llama-cpp-python 0.3.19.")
@@ -428,6 +545,10 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_
         schema = request["response_schema"]
         if op_first and not action_layout:
             schema = operation_first(schema)
+        if guide:
+            # Decoder-only selection. Retain and compare the actual input
+            # token prefix under the unchanged incoming schema.
+            schema = guide_actions(request["prompt"], schema)
         if not reuse_prefix:
             model.reset()
         model.checkpoint = checkpoint
@@ -570,13 +691,19 @@ def main():
                         help="Retain one scoped prompt in native memory (Linux CPU, llama-cpp-python 0.3.19)")
     parser.add_argument("--operation-first", action="store_true",
                         help="Emit the operation name before its arguments in the local grammar.")
-    parser.add_argument("--action-layout", action="store_true",
+    layout = parser.add_mutually_exclusive_group()
+    layout.add_argument("--guide-actions", action="store_true",
+                        help="Experimental current action choices for Read only and Trusted chat "
+                             "(CPU, llama-cpp-python 0.3.19).")
+    layout.add_argument("--action-layout", action="store_true",
                         help="Experimental one-file read, cite and edit examples with operation-first grammar "
                              "(CPU, llama-cpp-python 0.3.19).")
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--fixture", action="store_true")
     model.add_argument("--gguf", type=Path)
     args = parser.parse_args()
+    if args.fixture and args.guide_actions:
+        parser.error("--guide-actions requires --gguf.")
     if args.fixture and args.action_layout:
         parser.error("--action-layout requires --gguf.")
     if args.fixture and args.reuse_prefix:
@@ -603,7 +730,7 @@ def main():
         identity, decide = llama_backend(args.gguf.resolve(strict=True), args.threads,
                                          args.batch_tokens, op_first=args.operation_first,
                                          interrupt_eval=args.interrupt_eval, reuse_prefix=args.reuse_prefix,
-                                         action_layout=args.action_layout)
+                                         action_layout=args.action_layout, guide=args.guide_actions)
     served = bytes.fromhex(raw)
     del raw
     serve(args.directory, args.memory_mib, identity, decide, served)

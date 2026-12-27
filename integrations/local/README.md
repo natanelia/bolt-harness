@@ -48,6 +48,14 @@ Use `--batch-tokens N` with `--gguf` to set the maximum number of prompt tokens 
 
 With a CPU build of `llama-cpp-python==0.3.19`, add `--interrupt-eval` to the GGUF peer command to try cancellation inside an evaluation. This version-specific option installs a native callback. After a native abort, the peer waits for the backend, clears its model memory and resets token state before serving another request. It exits on reset failure. Start a new peer if that happens. The default uses only batch boundaries. [Three Linux interruptions and a follow-up repair](../../evidence/development/local/README.md#interrupted-native-inference) illustrate the difference. Other devices and versions require their own checks.
 
+## Limit decoding to useful actions
+
+On a CPU-only GGUF peer using `llama-cpp-python==0.3.19`, `--guide-actions` is an experiment for ordinary Read only and Trusted project chats. Choose at most one of `--guide-actions` and `--action-layout`. The trial used `--operation-first --guide-actions`. Both options are off by default.
+
+The peer restricts the output grammar for each decision. It can offer a literal search or one source read, a path lookup when the file list is partial, a cited answer, and a targeted edit only with a current editable span and project edit rights. It can request the required checks when available. It omits compound reads, optional tools and unrelated commands from that grammar. If the current task does not fit, including Full access, add-ons or a continuation, the normal schema remains available.
+
+No instruction or token is added to the incoming prompt. The controller still validates permission, source freshness, edit bounds and check results for every action. A syntactically valid answer can still be wrong. See [the eight-task comparison](../../evidence/development/decoder/README.md) for the observed failures. This experiment does not establish a preferred setting.
+
 ## Reuse one local prompt prefix
 
 On Linux, add `--reuse-prefix` to the GGUF command to reuse work across nearby decisions in one chat. It needs a CPU build of `llama-cpp-python==0.3.19` and a decoder model with full KV history. The fixture, GPU builds, sliding-window, recurrent, hybrid and encoder models are unsupported. macOS and other platforms lack the validated process identity and expiry checks for this option. Unsupported combinations fail explicitly. With the flag omitted, the profile and responses contain no cache fields.
