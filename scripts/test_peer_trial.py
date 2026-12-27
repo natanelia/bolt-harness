@@ -88,6 +88,41 @@ class TrialAudit(unittest.TestCase):
                     path.write_text("".join(json.dumps(d)+"\n" for d in data))
                     lab.audit(path)
 
+    def test_prefix_read_counters_and_traffic_replay_even_on_a_provider_failure(self):
+        current = ROOT.with_name("adaptive")
+        for name in ("control-fixture", "adaptive-1-peer", "guided-1-peer", "lean-peer", "baseline-peer"):
+            with self.subTest(name=name):
+                h, rows = lab.audit(current/(name+".jsonl"))
+                if name == "guided-1-peer":
+                    self.assertEqual([lab.exact(row) for row in rows], [False, False, True, True])
+                    self.assertEqual(rows[1]["status"], "provider")
+                    self.assertIsNone(rows[1]["cache"]["observed_hit_rate"])
+                if name == "adaptive-1-peer":
+                    self.assertTrue(h["reuse_prefix"])
+                    self.assertEqual(rows[-1]["cache"]["covered_cached_tokens"], 1136)
+
+    def test_reject_unearned_hits_missing_bytes_and_mislabeled_coaching(self):
+        h, rows = lab.audit(ROOT.with_name("adaptive")/"adaptive-1-peer.jsonl")
+        for field, change in (("cache", dict(reporting_turns=True)),
+                              ("cache", dict(eligible_hit_rate=1.0)),
+                              ("cache", dict(observed_hit_rate=1.0)),
+                              ("cache", dict(covered_cached_tokens=1137)),
+                              ("transport", dict(response_bytes_observed=None)),
+                              ("transport", dict(request_bodies=True)),
+                              ("transport", dict(projection_bytes=0)),
+                              ("transport", dict(request_body_bytes=0)),
+                              ("coaching", dict(shape="invented")),
+                              ("coaching", dict(decision=1)),
+                              ("coaching", dict(context_bytes=0)),
+                              ("coaching", dict(trigger="guided"))):
+            row = copy.deepcopy(rows[-1])
+            row[field].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                lab.audit_result(h, row)
+        for patch in (dict(help_level="minimal"), dict(reuse_prefix=False)):
+            with self.assertRaises(ValueError):
+                lab.audit_result(dict(h, **patch), rows[-1])
+
     def test_presentations_must_be_recorded_and_require_real_inference(self):
         rows = list(map(json.loads, (ROOT/"operation-first.jsonl").read_text().splitlines()))
         fixture = list(map(json.loads, (ROOT/"fixture.jsonl").read_text().splitlines()))

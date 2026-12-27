@@ -170,6 +170,28 @@ impl Usage {
             "observed_share":covered.then(||ratio(counts.cached,counts.cache_input)),
             "eligible_hit_rate":Value::Null
         });
+        if matches!(route, "chatgpt" | "bedrock" | "local") {
+            let (mut request, mut response, mut projection) = (0_u64, 0_u64, 0_u64);
+            let mut bodies = 0;
+            for span in &trace.spans {
+                if span.operation == "context" {
+                    projection = projection.saturating_add(span.metrics.bytes_out);
+                } else if span.operation == route {
+                    if span.metrics.bytes_in > 0 {
+                        bodies += 1;
+                    }
+                    request = request.saturating_add(span.metrics.bytes_in);
+                    response = response.saturating_add(span.metrics.bytes_out);
+                }
+            }
+            public["transport"] = json!({
+                "projection_bytes":(projection>0).then_some(projection),
+                "request_body_bytes":(request>0).then_some(request),
+                "request_bodies":bodies,
+                "response_bytes_observed":(response>0).then_some(response),
+                "scope":"serialized bodies on measured attempts, excludes headers and framing"
+            });
+        }
         public["token_coverage"] = json!({
             "attempts":provider(route).then(|| self.attempts()),"reported":reports,
             "complete":complete,"cache_reports":counts.cache_reports,
@@ -224,6 +246,21 @@ mod tests {
         let mut public = json!(usage);
         usage.project_tokens(trace, "chatgpt", &mut public);
         public
+    }
+
+    #[test]
+    fn traffic_counts_measured_serializations_only() {
+        let (u, mut t, _) = observe(&[Some(REPORT), None]);
+        let v = project(&u, &t);
+        assert!(v["transport"]["request_body_bytes"].is_null());
+        assert_eq!(v["transport"]["request_bodies"], 0);
+        t.spans[0].metrics.bytes_in = 1024;
+        t.spans[0].metrics.bytes_out = 302;
+        let v = project(&u, &t);
+        assert_eq!(v["transport"]["request_bodies"], 1);
+        assert_eq!(v["transport"]["request_body_bytes"], 1024);
+        assert_eq!(v["transport"]["response_bytes_observed"], 302);
+        assert!(v["transport"]["projection_bytes"].is_null());
     }
 
     #[test]

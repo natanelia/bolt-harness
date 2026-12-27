@@ -25,7 +25,8 @@ from search_fixtures import record
 
 ROOT = Path(__file__).resolve().parents[1]
 PEER = ROOT / "integrations/local/peer.py"
-SCHEMA = "bolt.peer-trial/4"
+SCHEMA = "bolt.peer-trial/4"  # Retained answer-example audit.
+CURRENT = "bolt.peer-trial/5"
 ORIGINAL_PEER = "9c7986eeb3258b377606f0a042de47b8e405503cc3021788c91e2e6b5c6cbd39"
 FIXTURE = hashlib.sha256(b"bolt.local/1 deterministic fixture").hexdigest()
 TASKS = ("ask", "fix")
@@ -82,6 +83,8 @@ def session(args, root, env, *, service=(PEER,)):
         commands.append("--interrupt-eval")
     if getattr(args, "operation_first", False):
         commands.append("--operation-first")
+    if getattr(args, "reuse_prefix", False):
+        commands.append("--reuse-prefix")
     start = now()
     # Never expose peer diagnostics in the report. Native errors can include
     # prompt text. The driver records only the peer's liveness and protocol.
@@ -94,6 +97,8 @@ def session(args, root, env, *, service=(PEER,)):
         config = json.loads(profile.read_bytes())
         require(config["memory_mib"] == memory and config["model_sha256"] == args.sha256,
                 "Different model or allowance")
+        require(config.get("reuse_prefix", False) is getattr(args, "reuse_prefix", False),
+                "Unexpected prefix reuse setting")
         yield proc, profile, now()-start
     finally:
         if proc.poll() is None:
@@ -117,7 +122,7 @@ def invoke(exe, work, env, argv):
     return rows
 
 
-def trial(exe, work, env, peer, profile, memory, task, mode):
+def trial(exe, work, env, peer, profile, memory, task, mode, *, help_level="auto"):
     argv = [task, GOALS[task], "--provider", "local", "--local-profile", profile,
             "--timeout", "300", "--max-decisions", "4", "--memory-mib", str(memory+1024)]
     if task == "fix":
@@ -126,6 +131,7 @@ def trial(exe, work, env, peer, profile, memory, task, mode):
         argv += ["--read", PATH]
     if mode == "focus":
         argv += ["--focus", PATH]
+    argv.extend(["--help-level", help_level])
     start = now()
     rows = invoke(exe, work, env, argv)
     wall = now()-start
@@ -156,7 +162,8 @@ def trial(exe, work, env, peer, profile, memory, task, mode):
                 provider=r["provider"], model=r["local"]["model"], elapsed_us=r["elapsed_us"],
                 first_eligible_us=r["first_eligible_us"], wall_us=wall,
                 host_changes=r["host_changes"], unresolved=len(r["unresolved_effects"]),
-                usage=usage, checker=r["checker"], base=r["base"], candidate=r["candidate"],
+                usage=usage, cache=r["usage"]["cache"], transport=r["usage"]["transport"],
+                coaching=r["usage"].get("coaching"), checker=r["checker"], base=r["base"], candidate=r["candidate"],
                 correct_answer=answer == "Grey", cited=cited, exact_patch=patch == EXPECTED,
                 empty_patch=not patch, checks_passed=after.get("passed", 0),
                 checks_total=after.get("total", 0), peer_kib=memory_sample,
@@ -185,12 +192,12 @@ def capture(args):
                    BOLT_LOCAL_SECRET=secrets.token_hex(32))
         start = time.time_ns()
         with session(args, root, env) as (proc, profile, launch_us):
-            record(f, dict(schema=SCHEMA, binary=identity, model=args.sha256, runtime=runtime,
+            record(f, dict(schema=CURRENT, binary=identity, model=args.sha256, runtime=runtime,
                            peer=sha(PEER), driver=sha(Path(__file__)), fixture=fixture_id(),
                            tasks=args.tasks, modes=args.modes, memory_mib=memory, threads=args.threads,
                            batch_tokens=None if args.fixture else args.batch_tokens,
                            operation_first=args.operation_first, interrupt_eval=args.interrupt_eval,
-                           answer_example=False,
+                           reuse_prefix=args.reuse_prefix, help_level=args.help_level,
                            started_ns=start, startup_us=launch_us, peer_kib=peer_memory(proc.pid),
                            environment=environment()))
             print(f"Local peer ready in {launch_us/1e6:.3f} s", flush=True)
@@ -201,7 +208,7 @@ def capture(args):
                     work.mkdir(mode=0o700, parents=True)
                     (work/PATH).write_text(SOURCE)
                     (case/"check.json").write_text(json.dumps(CONTRACT))
-                    row = trial(exe, work, env, proc, profile, memory, task, mode)
+                    row = trial(exe, work, env, proc, profile, memory, task, mode, help_level=args.help_level)
                     record(f, row)
                     os.fsync(f.fileno())
                     display(row)
@@ -235,7 +242,7 @@ def batch_size(record, version):
     if record["schema"] == version+"/2":
         require("interrupt_eval" not in record, "Legacy peers did not use native interruption")
     else:
-        current = version == "bolt.peer-trial" and record["schema"] == SCHEMA
+        current = version == "bolt.peer-trial" and record["schema"] in (SCHEMA, CURRENT)
         require((current or record["schema"] == version+"/3") and type(record.get("interrupt_eval")) is bool
                 and (not synthetic or not record["interrupt_eval"]), "Invalid interrupt setting")
     require((size is None if synthetic else type(size) is int and 1 <= size <= 512),
@@ -252,6 +259,12 @@ def audit(path):
     require(("operation_first" not in h if h["schema"].endswith("/1")
              else type(h.get("operation_first")) is bool and
              (not h["operation_first"] or h["model"] != FIXTURE)), "Missing or invalid grammar mode")
+    if h["schema"] == CURRENT:
+        require(h.get("help_level") in ("auto", "minimal", "guided")
+                and type(h.get("reuse_prefix")) is bool and (not h["reuse_prefix"]
+                or h["runtime"] == "0.3.19" and h["model"] != FIXTURE), "Invalid prefix setting")
+    else:
+        require("reuse_prefix" not in h and "help_level" not in h, "Unexpected legacy settings")
     require(h["fixture"] == fixture_id() and h["startup_us"] > 0
             and end["finished_ns"] > h["started_ns"] and h["runtime"] and h["model"]
             and (h["model"] == FIXTURE) == (h["runtime"] == "fixture"), "Different peer or exercise")
@@ -268,6 +281,49 @@ def audit(path):
     for row in rows:
         audit_result(h, row)
     return h, rows
+
+
+def audit_coverage(h, row, local, tokens):
+    cache = row.get("cache")
+    body = row.get("transport")
+    require(isinstance(cache, dict) and isinstance(body, dict), "Missing observation coverage")
+    covered = [t for t in tokens if t.get("cached_input") is not None]
+    require(all(type(t["cached_input"]) is int and 0 <= t["cached_input"] < t["input"] for t in covered)
+            and (len(covered) == len(tokens) if h["reuse_prefix"] else not covered)
+            and (not covered or covered[0]["cached_input"] == 0), "Unexpected local cache counters")
+    reused = sum(t["cached_input"] for t in covered)
+    total = sum(t["input"] for t in covered)
+    hits = sum(t["cached_input"] > 0 for t in covered)
+    require(all(type(cache.get(k)) is int or cache.get(k) is None for k in (
+                "reporting_turns", "positive_reads", "covered_input_tokens", "covered_cached_tokens"))
+            and all(type(cache.get(k)) is float or cache.get(k) is None for k in (
+                "coverage", "observed_hit_rate", "observed_share"))
+            and cache == dict(reporting_turns=len(covered), coverage=len(covered)/len(local),
+                          positive_reads=hits if covered else None,
+                          observed_hit_rate=hits/len(covered) if covered else None,
+                          covered_input_tokens=total if covered else None,
+                          covered_cached_tokens=reused if covered else None,
+                          observed_share=reused/total if total else None, eligible_hit_rate=None)
+            and row["usage"]["cached_input_tokens"] == (reused if covered else None),
+            "Cache coverage differs from native reports")
+    require(all(k in body and (body[k] is None or type(body[k]) is int) for k in (
+                "request_body_bytes", "request_bodies", "response_bytes_observed", "projection_bytes"))
+            and body["response_bytes_observed"] == (sum(s["bytes_out"] or 0 for s in local) or None)
+            and body["request_body_bytes"] == (sum(s["bytes_in"] or 0 for s in local) or None)
+            and body.get("request_bodies") == sum(bool(s["bytes_in"]) for s in local)
+            and body.get("projection_bytes") ==
+                (sum(s["bytes_out"] or 0 for s in row["spans"] if s["op"] == "context") or None),
+            "Request bytes differ from span measurements")
+    help_note = row.get("coaching")
+    require("coaching" in row and (help_note is None or (isinstance(help_note, dict)
+            and h["help_level"] != "minimal"
+            and help_note.get("shape") in ("read", "edit", "cite")
+            and (help_note["shape"] != "edit" or row["task"] == "fix")
+            and type(help_note.get("context_bytes")) is int and 1 <= help_note["context_bytes"] <= 1024
+            and type(help_note.get("decision")) is int and 1 <= help_note["decision"] <= len(local)+1
+            and (help_note.get("trigger") == "guided" if h["help_level"] == "guided" else
+                 help_note.get("trigger") == "recovery" and help_note["decision"] > 1))),
+            "Unexpected example")
 
 
 def audit_result(h, row):
@@ -300,6 +356,8 @@ def audit_result(h, row):
             and all(0 <= t["input"] <= 1048576 and 0 <= t["output"] <= 4096 for t in token_reports)
             and all(sum(t[k] for t in token_reports) == (u[k+"_tokens"] or 0) for k in ("input","output")),
             "Token usage differs from the observed responses")
+    if h["schema"] == CURRENT:
+        audit_coverage(h, row, local, token_reports)
     if row["peer_kib"] is not None:
         p = row["peer_kib"]
         require(0 < p["VmRSS"] <= p["VmHWM"] <= 1024 * h["memory_mib"] and p["VmSwap"] >= 0,
@@ -343,6 +401,8 @@ def main():
     parser.add_argument("--batch-tokens", type=int, default=512)
     parser.add_argument("--operation-first", action="store_true")
     parser.add_argument("--interrupt-eval", action="store_true")
+    parser.add_argument("--reuse-prefix", action="store_true")
+    parser.add_argument("--help-level", choices=("auto", "minimal", "guided"), default="auto")
     parser.add_argument("--memory-mib", type=int, default=4096)
     args = parser.parse_args()
     if args.audit:
@@ -355,7 +415,7 @@ def main():
             parser.error("Supply --binary, --out and the expected --sha256 for a GGUF")
         if len(set(args.tasks)) != len(args.tasks) or len(set(args.modes)) != len(args.modes):
             parser.error("Choose each task and mode once")
-        if args.fixture and (args.operation_first or args.interrupt_eval):
+        if args.fixture and (args.operation_first or args.interrupt_eval or args.reuse_prefix):
             parser.error("Grammar and evaluation experiments require a GGUF")
         if not 1 <= args.batch_tokens <= 512 or (args.fixture and args.batch_tokens != 512):
             parser.error("Use 1–512 batch tokens for a GGUF and the default for fixtures")
