@@ -121,16 +121,36 @@ def exercise(binary, root, count):
             check = subprocess.run([binary, "--json", "--state", state, "review", journal.stem],
                                    env=env, cwd=work, capture_output=True, timeout=45)
             require(check.returncode == 0, f"Failed review {check.returncode}")
-            receipt = json.loads(check.stdout.splitlines()[-1])["receipt"]
+            lines = check.stdout.splitlines()
+            events = list(map(json.loads, lines))
+            require([e["seq"] for e in events] == list(range(1, len(events)+1))
+                    and all(len(line) <= 95 * 1024 for line in lines)
+                    and sum(e["event"] == "terminal" for e in events) == 1
+                    and events[-1]["event"] == "terminal", "Invalid event sequence or budget")
+            receipt = events[-1]["receipt"]
+            pages = [e for e in events if e["event"] == "scope_page"]
+            scope = receipt["scope"]
+            if scope is None:
+                require(receipt["scope_pages"] == dict(count=count, pages=len(pages)), "Missing pages")
+                scope = []
+                for page in pages:
+                    require(page["offset"] == len(scope) and 0<len(page["paths"])<=64 and page["count"]==count
+                            and page["task"] == receipt["task"] and page["base"] == receipt["base"],
+                            "Scope continuity, revision or task mismatch")
+                    scope.extend(page["paths"])
+            else:
+                require(not pages, "Unexpected duplicate scope")
+            require([p["path"] for p in scope] == [member(i) for i in range(count-1)] + [HIDDEN]
+                    and all(not p["editable"] for p in scope), "Incorrect full path set or changed permissions")
             refs = receipt["references"]
-            require(receipt["status"] == "answered" and len(receipt["scope"]) == count
+            require(receipt["status"] == "answered" and len(scope) == count
                     and len(refs) == 1 and refs[0]["path"] == HIDDEN and refs[0]["line"] == 1
                     and receipt["usage"]["local_requests"] == 6 and tree(work) == original,
                     "Incomplete scope, extra decision, broken citation or changed files")
             sizes = list(map(int, (model / "sizes").read_text().splitlines()))
             require(len(sizes) == 6 and sizes[0] < 5500 and max(sizes) < 15000, "Prompt budget exceeded")
             return dict(binary=sha(binary), script=sha(HERE), files=count, prompts_bytes=sizes,
-                        journal_bytes=journal.stat().st_size, original_preserved=True,
+                        journal_bytes=journal.stat().st_size, pages=len(pages), original_preserved=True,
                         scope="offline authenticated fixture, raw UTF-8 prompt, excludes tool schema")
         finally:
             peer.terminate()

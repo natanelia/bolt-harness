@@ -866,7 +866,41 @@ impl Ui {
         }
         let mut data = json!({"status":status,"exit":status.code()});
         if self.json {
-            data["receipt"] = r.public();
+            // A project can have thousands of paths. Bound each event and
+            // avoid building a second copy of the complete manifest. Ordinary
+            // explicit selections (<=64 entries) retain the original wire shape.
+            let count = r.scope.entries.len();
+            let paged = count > 64
+                && r.scope
+                    .entries
+                    .keys()
+                    .map(|p| p.len() * 2 + 128)
+                    .sum::<usize>()
+                    > 48 * 1024;
+            data["receipt"] = r.public_view(!paged);
+            if paged {
+                let mut entries = r.scope.entries.iter();
+                let mut pages = 0;
+                let mut offset = 0;
+                while offset < count {
+                    let paths: Vec<_> = entries
+                        .by_ref()
+                        .take(64)
+                        .map(|(path, e)| crate::source::Scope::describe_entry(path, e, None))
+                        .collect();
+                    let next = offset + paths.len();
+                    self.event(
+                        "scope_page",
+                        json!({"base":r.scope.revision,"offset":offset,
+                        "count":count,"paths":paths,"task":r.task}),
+                        "",
+                    )?;
+                    offset = next;
+                    pages += 1;
+                }
+                data["receipt"]["scope"] = Value::Null;
+                data["receipt"]["scope_pages"] = json!({"pages":pages,"count":count});
+            }
             if let Some(v) = feedback {
                 data["receipt"]["review"] = v;
             }

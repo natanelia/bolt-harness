@@ -1030,7 +1030,7 @@ impl Scope {
             .map(|(p, e)| Self::describe_entry(p, e, files))
             .collect()
     }
-    fn describe_entry(p: &str, e: &Entry, files: Option<&Files>) -> serde_json::Value {
+    pub(crate) fn describe_entry(p: &str, e: &Entry, files: Option<&Files>) -> serde_json::Value {
         let body = files.and_then(|f| f.get(p));
         let mut path = serde_json::json!({"path":p,"editable":e.editable(),
                 "bytes":body.map_or(e.manifest.bytes, |s|s.len()),
