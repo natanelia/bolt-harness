@@ -196,6 +196,8 @@ impl Session {
                 "no account selected"
             } else if setup.local_profile.is_some() {
                 "selected local model peer · no metered dispatch"
+            } else if setup.bedrock_cache {
+                "AWS estimate · default-TTL cache checkpoint · invoice unknown"
             } else if setup.bedrock_budget.is_some() {
                 "shared local AWS estimate · invoice unknown"
             } else if setup.allow_metered {

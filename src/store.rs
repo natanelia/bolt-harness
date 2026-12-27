@@ -988,6 +988,11 @@ impl Receipt {
         }
         let mut total = None;
         let mut observed = (0, 0, 0);
+        let mut attempts = self
+            .trace
+            .spans
+            .iter()
+            .filter(|span| span.operation == "bedrock");
         for line in &self.usage.estimates {
             if !line.validate(rates)
                 || total.is_some_and(|a| a != line.reservation.committed_before_microusd)
@@ -995,6 +1000,12 @@ impl Receipt {
                 return false;
             }
             if let Some(e) = &line.observed {
+                if !attempts.next().is_some_and(|span| {
+                    span.metrics.effect_id.as_ref() == Some(&line.effect)
+                        && span.metrics.tokens.is_some_and(|t| e.matches(t))
+                }) {
+                    return false;
+                }
                 total = Some(line.reservation.committed_before_microusd + e.estimated_microusd);
                 observed.0 += e.input;
                 observed.1 += e.output;

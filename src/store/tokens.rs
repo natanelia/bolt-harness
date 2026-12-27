@@ -14,6 +14,8 @@ pub struct Tokens {
     pub input: u64,
     pub output: u64,
     pub cached_input: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written_input: Option<u64>,
     pub reasoning: Option<u64>,
 }
 
@@ -21,7 +23,11 @@ impl Tokens {
     fn valid(self) -> bool {
         self.input <= u64::from(u32::MAX)
             && self.output <= u64::from(u32::MAX)
-            && self.cached_input.is_none_or(|c| c <= self.input)
+            && self
+                .cached_input
+                .unwrap_or(0)
+                .checked_add(self.written_input.unwrap_or(0))
+                .is_some_and(|n| n <= self.input)
             && self.reasoning.is_none_or(|r| r <= self.output)
     }
 }
@@ -40,6 +46,8 @@ struct Counts {
     cache_reports: u32,
     cache_input: u64,
     cache_hits: u32,
+    cache_write_reports: u32,
+    written: u64,
     reasoning_reports: u32,
 }
 
@@ -56,6 +64,10 @@ impl Counts {
             self.cache_reports += 1;
             self.cache_input += t.input;
             self.cache_hits += u32::from(c != 0);
+        }
+        if let Some(n) = t.written_input {
+            self.written += n;
+            self.cache_write_reports += 1;
         }
         if let Some(r) = t.reasoning {
             self.reasoning += r;
@@ -115,7 +127,9 @@ impl Usage {
                 || !valid_hex(id, 32)
                 || effects.is_some_and(|list| list.get(n) != Some(id))
                 || s.metrics.decision.map(|d| d as usize) != Some(n + 1)
-                || s.metrics.tokens.is_some_and(|t| !counts.add(t))
+                || s.metrics.tokens.is_some_and(|t| {
+                    (t.written_input.is_some() && route != "bedrock") || !counts.add(t)
+                })
             {
                 return false;
             }
@@ -152,6 +166,13 @@ impl Usage {
         let complete = provider(route) && self.attempts() == u64::from(reports);
         public["cached_input_tokens"] = json!(cache.then_some(counts.cached));
         public["new_input_tokens"] = json!(cache.then(|| counts.input - counts.cached));
+        if route == "bedrock" {
+            let writes = all && counts.cache_write_reports == reports;
+            public["cache_write_reports"] = json!(counts.cache_write_reports);
+            public["cache_write_input_tokens"] = json!(writes.then_some(counts.written));
+            public["ordinary_input_tokens"] =
+                json!((cache && writes).then(|| counts.input - counts.cached - counts.written));
+        }
         public["reasoning_tokens"] = json!(reasoning.then_some(counts.reasoning));
         public["non_reasoning_output_tokens"] =
             json!(reasoning.then(|| counts.output - counts.reasoning));
@@ -215,6 +236,7 @@ mod tests {
         input: 100,
         output: 30,
         cached_input: Some(75),
+        written_input: None,
         reasoning: Some(12),
     };
 

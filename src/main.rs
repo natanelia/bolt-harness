@@ -183,6 +183,9 @@ struct Setup {
     /// External AWS rate sheet and shared local estimate limit. Does not cap the provider bill.
     #[arg(long, requires = "allow_metered", value_name = "FILE")]
     bedrock_budget: Option<PathBuf>,
+    /// Request a default-TTL Bedrock cache checkpoint after tools and static instructions. Requires v2 cache prices.
+    #[arg(long, requires = "bedrock_budget")]
+    bedrock_cache: bool,
     /// External profile for an already running authenticated local model peer.
     #[arg(long, value_name = "FILE")]
     local_profile: Option<PathBuf>,
@@ -274,6 +277,7 @@ impl Setup {
             region: None,
             allow_metered: false,
             bedrock_budget: None,
+            bedrock_cache: false,
             local_profile: None,
             addons: Default::default(),
             model: None,
@@ -287,6 +291,7 @@ impl Setup {
             goal,
             explain_change: self.explain_change,
             budget: self.bedrock_budget,
+            bedrock_cache: self.bedrock_cache,
             local_profile: self.local_profile,
             addons: self.addons,
             focus: self.focus,
@@ -508,6 +513,7 @@ impl Selection {
             follow: None,
             explain_change: false,
             budget: None,
+            bedrock_cache: false,
             local_profile: None,
             addons: Default::default(),
             base: self.base,

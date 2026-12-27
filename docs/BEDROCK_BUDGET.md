@@ -34,3 +34,28 @@ bh budget 0123456789abcdef0123456789abcdef --json
 ```
 
 Bolt persists the reservation and the task's effect intent before transmission. A known token count can settle once, even if the proposed action is invalid. A lost reply, usage outside the supplied terms or a response without usage leaves the reservation in place. No automatic retry or refund is available. Investigate the provider records before authorizing further spend. Actual billed charges remain unknown in the receipt.
+
+## Cache reads, writes and checkpoints
+
+Amazon Bedrock can return [separate cache counters](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html) on supported models. Bolt counts Converse input as the sum of ordinary input, cache reads and cache writes. The sum plus output must match the provider total. Incomplete or inconsistent totals cannot authorize a tool action. The JSON receipt shows `ordinary_input_tokens`, `cached_input_tokens`, `cache_write_input_tokens` and `cache_write_reports`. A missing counter stays unknown. `new_input_tokens` includes writes. A provider reporting no reuse has not necessarily received an eligible prompt.
+
+For an account where caching is possible, give the budget a new ID and use `"schema": "bolt.bedrock-budget/2"`. Keep every field from version 1 and merge these cache terms into the same top-level object. These figures illustrate the arithmetic only.
+
+```json
+{
+  "cache": {
+    "read_microusd_per_million": 100000,
+    "write_microusd_per_million": 1500000
+  }
+}
+```
+
+Enter positive prices for the selected model and region. Supply a conservative write price covering every applicable retention interval. Each request reserves the full input allowance at the highest of the three rates. Settlement charges each input token once and rounds the whole request upward. With the sample prices, 42 ordinary input tokens, 100 reads, 30 writes and 17 output tokens settle at 141 micro-USD including the fixed allowance. The reservation is 200,202 micro-USD for the example's 128,000 input tokens.
+
+A version 2 budget requires both cache counters even when zero. A version 1 budget can settle reported zero or absent cache counters. Positive usage without both prices, a missing required counter, a mismatched total or a lost response leaves the full planning reservation open. Inspect `bh budget` before attempting further paid work. The local ledger cannot establish an actual provider bill.
+
+### Optional explicit caching
+
+A rate sheet alone cannot request a Bedrock cache checkpoint. For supported accounts and models, explicitly select `--bedrock-cache` with `--provider bedrock --allow-metered --bedrock-budget FILE` and a version 2 budget. Bolt places a single default-lifetime checkpoint after the stable tool schema and instructions. It sends the changing goal, paths and observations afterward. This placement requests provider retention of the stable prefix and can incur write fees. Check the model's support, eligibility threshold, retention terms and prices before opting in. Bolt does not pad requests, issue keep-alives or silently retry without the checkpoint. Without that option, the provider may still apply its own implicit caching.
+
+The loopback tests use synthetic prices and counters. They cover ordinary, implicit and explicit request shapes, separate token classes, reservation ceilings and replay. Actual entitlement, cache use and prices depend on your approved account.

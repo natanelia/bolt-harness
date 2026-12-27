@@ -30,6 +30,7 @@ pub struct Request {
     pub follow: Option<String>,
     pub explain_change: bool,
     pub budget: Option<PathBuf>,
+    pub bedrock_cache: bool,
     pub local_profile: Option<PathBuf>,
     pub base: PathBuf,
     pub grant: source::Approval,
@@ -312,6 +313,12 @@ pub(crate) fn run_planned(
             "An explicit executable requires --provider codex. Direct ChatGPT never runs it.",
         ));
     }
+    if req.bedrock_cache && (req.budget.is_none() || !matches!(req.provider, Some(Route::Bedrock)))
+    {
+        return Err(Problem::blocked(
+            "Use --bedrock-cache with Bedrock and a version 2 planning budget.",
+        ));
+    }
     let mut bedrock = if matches!(req.provider, Some(Route::Bedrock)) {
         if clock.limits.paid_api_limit_microusd.is_some() {
             return Err(Problem::blocked(
@@ -462,6 +469,8 @@ pub(crate) fn run_planned(
         rates.validate(plan)?;
         rates.fits(0)?;
         plan.rates = Some(rates);
+        plan.checkpoint = req.bedrock_cache;
+        plan.validate()?;
     }
     let addons = req.addons.load(&scope.root, &clock.limits)?;
     let bytes = base.values().map(|s| s.len() as u64).sum();
@@ -805,6 +814,12 @@ pub(crate) fn run_planned(
             rates.limit_microusd,
             rates.ceiling()?
         ));
+        if req.bedrock_cache {
+            preview["billing"] = json!(format!(
+                "{} · AWS cache checkpoint after instructions, default TTL",
+                preview["billing"].as_str().unwrap_or_default()
+            ));
+        }
         preview["committed_before_microusd"] = json!(meter.committed());
         Some(meter)
     } else {
@@ -1071,22 +1086,24 @@ impl Agent<'_> {
                     "No usage breakdown was received. The AWS reservation stays open. No retry.",
                 ));
             }
-            let mut counts = (usage.input_tokens, usage.output_tokens);
-            for prior in usage
-                .estimates
+            // Settle exactly this attempt. Cumulative input cannot tell
+            // us which tokens were charged as reads, writes or fresh input.
+            let report = self
+                .r
+                .trace
+                .spans
                 .iter()
-                .filter_map(|line| line.observed.as_ref())
-            {
-                counts.0 = counts
-                    .0
-                    .checked_sub(prior.input)
-                    .ok_or_else(|| Problem::recovery("Input usage decreased."))?;
-                counts.1 = counts
-                    .1
-                    .checked_sub(prior.output)
-                    .ok_or_else(|| Problem::recovery("Output usage decreased."))?;
-            }
-            let estimate = meter.settle(&effect, counts)?;
+                .rev()
+                .find(|span| {
+                    span.operation == "bedrock" && span.metrics.effect_id.as_ref() == Some(&effect)
+                })
+                .and_then(|span| span.metrics.tokens)
+                .ok_or_else(|| {
+                    Problem::recovery(
+                        "Missing AWS usage for this request. The reservation stays open.",
+                    )
+                })?;
+            let estimate = meter.settle(&effect, report)?;
             usage.estimates.last_mut().unwrap().observed = Some(estimate.clone());
             Some(estimate)
         } else {

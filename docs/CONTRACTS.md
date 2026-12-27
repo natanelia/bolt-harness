@@ -251,7 +251,7 @@ For a provider-backed task, `bh explain` associates each token report with a dec
 - `effective_cached_share` divides reported cached input by total input only with complete reporting and a nonzero denominator. Eligible-hit rate and actual billing stay unknown without an authoritative source. A controller-side match never establishes a provider cache hit.
 - For observed reuse, read `usage.cache`. Coverage is the fraction of attempts that reported a cache count. A reported zero is a miss. A missing value stays unknown. The observed hit rate divides positive reads by reporting turns. The observed share divides reused tokens by input tokens within those turns. Partial observation cannot establish whole-session savings.
 - `usage.transport` distinguishes the bytes in the context from the serialized model request. It counts measured request bodies, their combined size and observed response bytes. It excludes protocol headers and framing. Unknown sizes remain null. It does not estimate tokenization, inference or cost.
-- Bedrock's current route rejects nonzero cache billing fields outside its price model. Local-model counters come from the authenticated peer. These inputs have different origins and pricing terms.
+- Bedrock reports ordinary, cache read and cache write input separately. Version 2 budgets price all three. An unpriced cache category leaves a planning reservation open. Local-model counters come from the authenticated peer. These inputs have different origins and pricing terms.
 
 Older receipts can lack per-attempt details. Use their matching build for contemporary review. The [Bedrock ledger](BEDROCK_BUDGET.md) describes separate spending reservations.
 

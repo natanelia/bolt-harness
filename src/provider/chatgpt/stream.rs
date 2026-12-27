@@ -542,6 +542,7 @@ pub(super) fn decide(
             input: done.input,
             output: done.output,
             cached_input: done.cached,
+            written_input: None,
             reasoning: done.reasoning,
         },
     )?;

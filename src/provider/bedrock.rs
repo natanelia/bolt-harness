@@ -24,6 +24,12 @@ pub struct Plan {
     pub model: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rates: Option<crate::store::meter::Rates>,
+    #[serde(default, skip_serializing_if = "disabled")]
+    pub checkpoint: bool,
+}
+
+fn disabled(value: &bool) -> bool {
+    !*value
 }
 impl Plan {
     pub fn new(region: &str, model: &str) -> Result<Self> {
@@ -31,6 +37,7 @@ impl Plan {
             region: region.into(),
             model: model.into(),
             rates: None,
+            checkpoint: false,
         };
         plan.validate()?;
         Ok(plan)
@@ -68,6 +75,16 @@ impl Plan {
         {
             return Err(Problem::blocked(
                 "Bedrock requires --model with a model or inference profile ID. ARNs and URLs are unsupported.",
+            ));
+        }
+        if self.checkpoint
+            && self
+                .rates
+                .as_ref()
+                .is_none_or(|rates| rates.cache.is_none())
+        {
+            return Err(Problem::blocked(
+                "A Bedrock cache checkpoint needs a version 2 budget with cache prices.",
             ));
         }
         if let Some(rates) = &self.rates {
@@ -153,8 +170,8 @@ pub struct Ready {
     pub body: String,
     pub digest: String,
 }
-fn template(tools: crate::provider::ToolSet) -> Value {
-    json!({
+fn template(tools: crate::provider::ToolSet, checkpoint: bool) -> Value {
+    let mut request = json!({
         "messages":[{"role":"user","content":[{"text":null}]}],
         "inferenceConfig":{"maxTokens":MAX_OUTPUT},
         "toolConfig":{
@@ -165,7 +182,14 @@ fn template(tools: crate::provider::ToolSet) -> Value {
             }}],
             "toolChoice":{"tool":{"name":"bolt_action"}}
         }
-    })
+    });
+    if checkpoint {
+        // Converse orders cache inputs as tools, system, messages. Only
+        // the stable schema and policy are inside the requested checkpoint.
+        request["system"] =
+            json!([{"text":super::policy(tools)},{"cachePoint":{"type":"default"}}]);
+    }
+    request
 }
 impl Client {
     #[inline(never)]
@@ -200,8 +224,12 @@ impl Client {
             .render(
                 tools,
                 "/messages/0/content/0/text",
-                context.as_str(),
-                || template(tools),
+                if self.plan.checkpoint {
+                    context.content()
+                } else {
+                    context.as_str()
+                },
+                || template(tools, self.plan.checkpoint),
             )
             .ok_or_else(|| Problem::exhausted("Bedrock request exceeds its byte budget."))?;
         drop(context);
@@ -308,14 +336,14 @@ fn decode(bytes: &[u8], usage: &mut Usage, metrics: &mut Metrics) -> Result<Stri
             .filter(|&n| n <= u32::MAX as u64)
             .ok_or_else(lost)
     };
-    let input = count("inputTokens")?;
+    let optional = |key: &str| reply["usage"].get(key).map(|_| count(key)).transpose();
+    let cached_input = optional("cacheReadInputTokens")?;
+    let written_input = optional("cacheWriteInputTokens")?;
+    // Converse reports uncached input separately from both cache classes.
+    // Each part fits u32, so this addition cannot overflow u64.
+    let input = count("inputTokens")? + cached_input.unwrap_or(0) + written_input.unwrap_or(0);
     let output = count("outputTokens")?;
-    if output > MAX_OUTPUT
-        || count("totalTokens")? != input + output
-        || ["cacheReadInputTokens", "cacheWriteInputTokens"]
-            .iter()
-            .any(|&k| reply["usage"].get(k).is_some_and(|v| v.as_u64() != Some(0)))
-    {
+    if output > MAX_OUTPUT || count("totalTokens")? != input + output {
         return Err(lost());
     }
     usage.observe(
@@ -323,9 +351,8 @@ fn decode(bytes: &[u8], usage: &mut Usage, metrics: &mut Metrics) -> Result<Stri
         crate::store::Tokens {
             input,
             output,
-            cached_input: reply["usage"]
-                .get("cacheReadInputTokens")
-                .and_then(Value::as_u64),
+            cached_input,
+            written_input,
             reasoning: None,
         },
     )?;
@@ -443,6 +470,58 @@ mod tests {
         );
     }
 
+    #[test]
+    fn separate_cache_classes_must_match_the_normalized_converse_total() {
+        let mut data = response();
+        data["usage"] = json!({"inputTokens":42, "cacheReadInputTokens":100, "cacheWriteInputTokens":30, "outputTokens":17, "totalTokens":189});
+        let (mut usage, mut metrics) = (Usage::default(), Metrics::default());
+        decode(
+            &serde_json::to_vec(&data).unwrap(),
+            &mut usage,
+            &mut metrics,
+        )
+        .unwrap();
+        let t = metrics.tokens.unwrap();
+        assert_eq!(
+            (t.input, t.output, t.cached_input, t.written_input),
+            (172, 17, Some(100), Some(30))
+        );
+        assert_eq!(usage.cached_input_tokens, 100);
+        for (key, value) in [
+            ("totalTokens", json!(59)),
+            ("totalTokens", json!(188)),
+            ("cacheReadInputTokens", json!(-1)),
+            ("cacheWriteInputTokens", json!(null)),
+            ("cacheWriteInputTokens", json!(1_u64 << 32)),
+            ("cacheWriteInputTokens", json!("30")),
+        ] {
+            let mut bad = data.clone();
+            bad["usage"][key] = value;
+            let mut usage = Usage::default();
+            let mut metrics = Metrics::default();
+            assert!(decode(&serde_json::to_vec(&bad).unwrap(), &mut usage, &mut metrics).is_err());
+            assert!(metrics.tokens.is_none());
+            assert_eq!(usage.reported_turns, 0);
+        }
+    }
+
+    #[test]
+    fn requesting_a_checkpoint_always_needs_the_priced_route() {
+        let mut plan = Plan::new("us-east-1", MODEL).unwrap();
+        plan.checkpoint = true;
+        assert!(plan.validate().is_err());
+        let tools = crate::provider::ToolSet::new(false, false);
+        let ordinary = template(tools, false);
+        let cached = template(tools, true);
+        assert!(ordinary.get("system").is_none());
+        assert_eq!(cached["system"][0]["text"], super::super::policy(tools));
+        assert_eq!(
+            cached["system"][1],
+            json!({"cachePoint":{"type":"default"}})
+        );
+        assert_eq!(ordinary["toolConfig"], cached["toolConfig"]);
+    }
+
     // The parent provides only a loopback port and a synthetic credential.
     #[test]
     #[ignore = "requires a loopback socket for the local Bedrock fixture"]
@@ -487,6 +566,7 @@ mod tests {
                 && let crate::Command::Fix(t) = &mut cli.command
             {
                 t.setup.bedrock_budget = Some(std::path::PathBuf::from("../rates.json"));
+                t.setup.bedrock_cache = std::env::var_os("BOLT_TEST_CHECKPOINT").is_some();
             }
             if let Ok(id) = std::env::var("BOLT_TEST_FORK")
                 && let crate::Command::Fix(t) = &mut cli.command
@@ -508,13 +588,16 @@ mod tests {
             );
             return;
         }
-        for (status, code, budget) in [
-            (200, 0, false),
-            (403, 4, false),
-            (503, 6, false),
-            (200, 0, true),
-            (503, 6, true),
-            (403, 6, true),
+        for (status, code, budget, cache, checkpoint) in [
+            (200, 0, false, false, false),
+            (403, 4, false, false, false),
+            (503, 6, false, false, false),
+            (200, 0, true, false, false),
+            (503, 6, true, false, false),
+            (403, 6, true, false, false),
+            (200, 0, true, true, false),
+            (200, 0, true, true, true),
+            (503, 6, true, true, true),
         ] {
             let temp = tempfile::tempdir().unwrap();
             let root = temp.path().join("project");
@@ -527,9 +610,13 @@ mod tests {
             ]});
             std::fs::write(root.join("cases.json"), contract.to_string()).unwrap();
             let now = crate::runtime::wall_ms();
-            let rates = json!({"schema":"bolt.bedrock-budget/1","budget_id":"a".repeat(32),"model":MODEL,"region":"us-east-1","account_label":"fixture",
+            let mut rates = json!({"schema":"bolt.bedrock-budget/1","budget_id":"a".repeat(32),"model":MODEL,"region":"us-east-1","account_label":"fixture",
                 "valid_from_ms":now-1,"expires_ms":now+60000,"limit_microusd":10000,"max_input_tokens":1000,
                 "input_microusd_per_million":1000000,"output_microusd_per_million":2000000,"other_microusd_per_request":10});
+            if cache {
+                rates["schema"] = json!("bolt.bedrock-budget/2");
+                rates["cache"] = json!({"read_microusd_per_million":100000,"write_microusd_per_million":1500000});
+            }
             std::fs::write(temp.path().join("rates.json"), rates.to_string()).unwrap();
             let server = TcpListener::bind("127.0.0.1:0").unwrap();
             let port = server.local_addr().unwrap().port();
@@ -570,13 +657,28 @@ mod tests {
                         .unwrap()
                         .contains("Grey")
                 );
-                let reply = response().to_string();
+                assert_eq!(body.get("system").is_some(), checkpoint);
+                if checkpoint {
+                    assert_eq!(body["system"][1], json!({"cachePoint":{"type":"default"}}));
+                    let user = body["messages"][0]["content"][0]["text"].as_str().unwrap();
+                    assert!(serde_json::from_str::<Value>(user).is_ok());
+                    assert!(!body["system"].to_string().contains("Grey"));
+                }
+                let mut reply = response();
+                if cache {
+                    reply["usage"] = json!({"inputTokens":42,"outputTokens":17,"cacheReadInputTokens":100,"cacheWriteInputTokens":30,"totalTokens":189});
+                }
+                let reply = reply.to_string();
                 write!(socket,"HTTP/1.1 {status} Reply\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",reply.len()).unwrap();
             });
             let mut child = Command::new(std::env::current_exe().unwrap());
             child
                 .env_remove("BOLT_TEST_BUDGET")
-                .env_remove("BOLT_TEST_FORK");
+                .env_remove("BOLT_TEST_FORK")
+                .env_remove("BOLT_TEST_CHECKPOINT");
+            if checkpoint {
+                child.env("BOLT_TEST_CHECKPOINT", "1");
+            }
             if budget {
                 child.env("BOLT_TEST_BUDGET", "1");
             }
@@ -620,13 +722,37 @@ mod tests {
                 assert_eq!(entry["open_reservation"].is_null(), status == 200);
                 assert_eq!(
                     receipt.public()["usage"]["held_microusd"],
-                    if status == 200 { 0 } else { 9202 }
+                    if status == 200 {
+                        0
+                    } else if cache {
+                        9702
+                    } else {
+                        9202
+                    }
                 );
                 assert_eq!(
                     receipt.public()["usage"]["estimated_microusd"],
-                    if status == 200 { 86 } else { 0 }
+                    if status != 200 {
+                        0
+                    } else if cache {
+                        141
+                    } else {
+                        86
+                    }
                 );
                 assert!(receipt.usage.billed_microusd.is_none());
+                let view = receipt.public();
+                if cache && status == 200 {
+                    let usage = &view["usage"];
+                    assert_eq!(usage["input_tokens"], 172);
+                    assert_eq!(usage["new_input_tokens"], 72);
+                    assert_eq!(usage["cached_input_tokens"], 100);
+                    assert_eq!(usage["cache_write_input_tokens"], 30);
+                    assert_eq!(usage["ordinary_input_tokens"], 42);
+                    assert_eq!(usage["cache_write_reports"], 1);
+                    assert_eq!(usage["cache"]["positive_reads"], 1);
+                    assert_eq!(entry["estimated_microusd"], 141);
+                }
             }
             assert_eq!(receipt.limits.paid_api_limit_microusd, None);
             assert_eq!(receipt.bedrock.as_ref().unwrap().model, MODEL);
