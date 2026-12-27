@@ -1,0 +1,574 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 10,
+      "generated": 3768,
+      "mutations": {
+        "accept_cancel": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_changed": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_failedSave": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_hook": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_managedFull": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_pasted": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "copy_peer": {
+          "steps": 2,
+          "violated": "SessionOnly"
+        },
+        "disk_only": {
+          "steps": 3,
+          "violated": "SessionOnly"
+        },
+        "external_read": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "extra_call": {
+          "steps": 6,
+          "violated": "Calls"
+        },
+        "grade_by_claim": {
+          "steps": 7,
+          "violated": "Independent"
+        },
+        "grade_by_exit": {
+          "steps": 9,
+          "violated": "Independent"
+        },
+        "hint_escalation": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "hook_dispatch": {
+          "steps": 6,
+          "violated": "Advisory"
+        },
+        "host_in_project": {
+          "steps": 4,
+          "violated": "Projection"
+        },
+        "host_in_trusted": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "host_on_ask": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "ignore_revocation": {
+          "steps": 10,
+          "violated": "Interrupted"
+        },
+        "implicit_addon": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "invent_hit": {
+          "steps": 5,
+          "violated": "Usage"
+        },
+        "lose_ticket": {
+          "steps": 3,
+          "violated": "Bound"
+        },
+        "lost_ack": {
+          "steps": 9,
+          "violated": "Uncertain"
+        },
+        "lost_hits": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "move_root": {
+          "steps": 8,
+          "violated": "SameChat"
+        },
+        "new_bill": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "new_instructions": {
+          "steps": 4,
+          "violated": "StablePrefix"
+        },
+        "new_login": {
+          "steps": 2,
+          "violated": "SameChat"
+        },
+        "new_schema": {
+          "steps": 4,
+          "violated": "StablePrefix"
+        },
+        "no_budget": {
+          "steps": 5,
+          "violated": "Ready"
+        },
+        "no_intent": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "old_binding": {
+          "steps": 5,
+          "violated": "Ready"
+        },
+        "old_permission": {
+          "steps": 5,
+          "violated": "Ready"
+        },
+        "project_test_or_write": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "regrant": {
+          "steps": 5,
+          "violated": "Ready"
+        },
+        "restart_grant": {
+          "steps": 2,
+          "violated": "SessionOnly"
+        },
+        "retain_full": {
+          "steps": 2,
+          "violated": "Downgraded"
+        },
+        "retain_revoked": {
+          "steps": 2,
+          "violated": "Forgotten"
+        },
+        "retry_lost": {
+          "steps": 9,
+          "violated": "Calls"
+        },
+        "same_generation": {
+          "steps": 2,
+          "violated": "NewGeneration"
+        },
+        "stale_handles": {
+          "steps": 8,
+          "violated": "Expired"
+        },
+        "stale_reply": {
+          "steps": 7,
+          "violated": "Rechecked"
+        },
+        "stale_spawn": {
+          "steps": 9,
+          "violated": "FreshSpawn"
+        },
+        "warmup": {
+          "steps": 2,
+          "violated": "Calls"
+        },
+        "widen_ask_projection": {
+          "steps": 4,
+          "violated": "Projection"
+        }
+      },
+      "states": 1138,
+      "version": "0.0.24",
+      "witnesses": {
+        "AfterIntent": {
+          "steps": 9,
+          "violated": "UnreachableAfterIntent"
+        },
+        "AskCannotRun": {
+          "steps": 6,
+          "violated": "UnreachableAskCannotRun"
+        },
+        "AskRead": {
+          "steps": 7,
+          "violated": "UnreachableAskRead"
+        },
+        "AssistedEdit": {
+          "steps": 7,
+          "violated": "UnreachableAssistedEdit"
+        },
+        "DeniedCommand": {
+          "steps": 6,
+          "violated": "UnreachableDeniedCommand"
+        },
+        "DeniedOutside": {
+          "steps": 6,
+          "violated": "UnreachableDeniedOutside"
+        },
+        "DowngradeAndEdit": {
+          "steps": 7,
+          "violated": "UnreachableDowngradeAndEdit"
+        },
+        "DowngradeAndRead": {
+          "steps": 7,
+          "violated": "UnreachableDowngradeAndRead"
+        },
+        "Forgotten": {
+          "steps": 3,
+          "violated": "UnreachableForgotten"
+        },
+        "LateRegrant": {
+          "steps": 7,
+          "violated": "UnreachableLateRegrant"
+        },
+        "LateRevoke": {
+          "steps": 7,
+          "violated": "UnreachableLateRevoke"
+        },
+        "LiveAsk": {
+          "steps": 7,
+          "violated": "UnreachableLiveAsk"
+        },
+        "LiveInterrupted": {
+          "steps": 9,
+          "violated": "UnreachableLiveInterrupted"
+        },
+        "LiveSucceeded": {
+          "steps": 9,
+          "violated": "UnreachableLiveSucceeded"
+        },
+        "NoAutomaticGrant": {
+          "steps": 2,
+          "violated": "UnreachableNoAutomaticGrant"
+        },
+        "NoAutomaticTool": {
+          "steps": 6,
+          "violated": "UnreachableNoAutomaticTool"
+        },
+        "PeerFullDenied": {
+          "steps": 3,
+          "violated": "UnreachablePeerFullDenied"
+        },
+        "RejectClaim": {
+          "steps": 7,
+          "violated": "UnreachableRejectClaim"
+        },
+        "RenewFull": {
+          "steps": 2,
+          "violated": "UnreachableRenewFull"
+        },
+        "RestartFullDenied": {
+          "steps": 3,
+          "violated": "UnreachableRestartFullDenied"
+        },
+        "RestoredTrusted": {
+          "steps": 7,
+          "violated": "UnreachableRestoredTrusted"
+        },
+        "RunningDowngrade": {
+          "steps": 10,
+          "violated": "UnreachableRunningDowngrade"
+        },
+        "RunningRegrant": {
+          "steps": 10,
+          "violated": "UnreachableRunningRegrant"
+        },
+        "Unsynced": {
+          "steps": 8,
+          "violated": "UnreachableUnsynced"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 10,
+      "generated": 3768,
+      "mutations": {
+        "accept_cancel": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_changed": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_failedSave": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_hook": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_managedFull": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "accept_pasted": {
+          "steps": 2,
+          "violated": "HumanChoice"
+        },
+        "copy_peer": {
+          "steps": 2,
+          "violated": "SessionOnly"
+        },
+        "disk_only": {
+          "steps": 3,
+          "violated": "SessionOnly"
+        },
+        "external_read": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "extra_call": {
+          "steps": 6,
+          "violated": "Calls"
+        },
+        "grade_by_claim": {
+          "steps": 7,
+          "violated": "Independent"
+        },
+        "grade_by_exit": {
+          "steps": 9,
+          "violated": "Independent"
+        },
+        "hint_escalation": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "hook_dispatch": {
+          "steps": 6,
+          "violated": "Advisory"
+        },
+        "host_in_project": {
+          "steps": 4,
+          "violated": "Projection"
+        },
+        "host_in_trusted": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "host_on_ask": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "ignore_revocation": {
+          "steps": 10,
+          "violated": "Interrupted"
+        },
+        "implicit_addon": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "invent_hit": {
+          "steps": 5,
+          "violated": "Usage"
+        },
+        "lose_ticket": {
+          "steps": 3,
+          "violated": "Bound"
+        },
+        "lost_ack": {
+          "steps": 9,
+          "violated": "Uncertain"
+        },
+        "lost_hits": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "move_root": {
+          "steps": 8,
+          "violated": "SameChat"
+        },
+        "new_bill": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "new_instructions": {
+          "steps": 4,
+          "violated": "StablePrefix"
+        },
+        "new_login": {
+          "steps": 2,
+          "violated": "SameChat"
+        },
+        "new_schema": {
+          "steps": 4,
+          "violated": "StablePrefix"
+        },
+        "no_budget": {
+          "steps": 5,
+          "violated": "Ready"
+        },
+        "no_intent": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "old_binding": {
+          "steps": 5,
+          "violated": "Ready"
+        },
+        "old_permission": {
+          "steps": 5,
+          "violated": "Ready"
+        },
+        "project_test_or_write": {
+          "steps": 6,
+          "violated": "Scope"
+        },
+        "regrant": {
+          "steps": 5,
+          "violated": "Ready"
+        },
+        "restart_grant": {
+          "steps": 2,
+          "violated": "SessionOnly"
+        },
+        "retain_full": {
+          "steps": 2,
+          "violated": "Downgraded"
+        },
+        "retain_revoked": {
+          "steps": 2,
+          "violated": "Forgotten"
+        },
+        "retry_lost": {
+          "steps": 9,
+          "violated": "Calls"
+        },
+        "same_generation": {
+          "steps": 2,
+          "violated": "NewGeneration"
+        },
+        "stale_handles": {
+          "steps": 8,
+          "violated": "Expired"
+        },
+        "stale_reply": {
+          "steps": 7,
+          "violated": "Rechecked"
+        },
+        "stale_spawn": {
+          "steps": 9,
+          "violated": "FreshSpawn"
+        },
+        "warmup": {
+          "steps": 2,
+          "violated": "Calls"
+        },
+        "widen_ask_projection": {
+          "steps": 4,
+          "violated": "Projection"
+        }
+      },
+      "states": 1138,
+      "version": "1.8.0",
+      "witnesses": {
+        "AfterIntent": {
+          "steps": 9,
+          "violated": "UnreachableAfterIntent"
+        },
+        "AskCannotRun": {
+          "steps": 6,
+          "violated": "UnreachableAskCannotRun"
+        },
+        "AskRead": {
+          "steps": 7,
+          "violated": "UnreachableAskRead"
+        },
+        "AssistedEdit": {
+          "steps": 7,
+          "violated": "UnreachableAssistedEdit"
+        },
+        "DeniedCommand": {
+          "steps": 6,
+          "violated": "UnreachableDeniedCommand"
+        },
+        "DeniedOutside": {
+          "steps": 6,
+          "violated": "UnreachableDeniedOutside"
+        },
+        "DowngradeAndEdit": {
+          "steps": 7,
+          "violated": "UnreachableDowngradeAndEdit"
+        },
+        "DowngradeAndRead": {
+          "steps": 7,
+          "violated": "UnreachableDowngradeAndRead"
+        },
+        "Forgotten": {
+          "steps": 3,
+          "violated": "UnreachableForgotten"
+        },
+        "LateRegrant": {
+          "steps": 7,
+          "violated": "UnreachableLateRegrant"
+        },
+        "LateRevoke": {
+          "steps": 7,
+          "violated": "UnreachableLateRevoke"
+        },
+        "LiveAsk": {
+          "steps": 7,
+          "violated": "UnreachableLiveAsk"
+        },
+        "LiveInterrupted": {
+          "steps": 9,
+          "violated": "UnreachableLiveInterrupted"
+        },
+        "LiveSucceeded": {
+          "steps": 9,
+          "violated": "UnreachableLiveSucceeded"
+        },
+        "NoAutomaticGrant": {
+          "steps": 2,
+          "violated": "UnreachableNoAutomaticGrant"
+        },
+        "NoAutomaticTool": {
+          "steps": 6,
+          "violated": "UnreachableNoAutomaticTool"
+        },
+        "PeerFullDenied": {
+          "steps": 3,
+          "violated": "UnreachablePeerFullDenied"
+        },
+        "RejectClaim": {
+          "steps": 7,
+          "violated": "UnreachableRejectClaim"
+        },
+        "RenewFull": {
+          "steps": 2,
+          "violated": "UnreachableRenewFull"
+        },
+        "RestartFullDenied": {
+          "steps": 3,
+          "violated": "UnreachableRestartFullDenied"
+        },
+        "RestoredTrusted": {
+          "steps": 7,
+          "violated": "UnreachableRestoredTrusted"
+        },
+        "RunningDowngrade": {
+          "steps": 10,
+          "violated": "UnreachableRunningDowngrade"
+        },
+        "RunningRegrant": {
+          "steps": 10,
+          "violated": "UnreachableRunningRegrant"
+        },
+        "Unsynced": {
+          "steps": 8,
+          "violated": "UnreachableUnsynced"
+        }
+      }
+    }
+  },
+  "files": {
+    "ChatPermissions.cfg": "97caef8fac01e61dc87a55c23fd7d2c4980a25b5e5b3efae4697c12e0a930056",
+    "ChatPermissions.tla": "0fb1dbd1a6a21477c65179625cda4269e670147d3bb0036dce2e619c7957c8fb",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "check_permissions.py": "a33f19b998dd0108354b9d820b86306de14b19e6b5f857aeaa6226da0b3b05a4"
+  }
+}

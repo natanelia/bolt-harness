@@ -2,9 +2,45 @@
 
 Bolt's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
 
-## Terminal task preview
+## Chat permissions in revision 3
 
-The [interactive task model](../experiments/terminal/goal/model/README.md) follows one goal through local file selection, a second approval, automatic work and human review. Its driver shares both pinned checkers with the release suites. The development checks run separately from the historical reports.
+[ChatPermissions](ChatPermissions.tla) models [the three permissions](../docs/PRD.md#3-one-conversation-and-three-permissions) in an ongoing project chat. A fresh selection creates a new grant generation even when the user picks the same permission again. Full access also requires a matching in-memory grant in this terminal. A peer's selection or a restart cannot supply that grant.
+
+| Decision | What the model checks | Related implementation |
+| --- | --- | --- |
+| Change permissions | Preserve the project, account, instruction prefix, tool schema and usage. Send no warm-up request. Keep permission details in the changing observation. | [Chat](../src/chat/start.rs), [usage](../src/chat/statusline/usage.rs), [provider](../src/provider.rs) |
+| Accept a proposal | Recheck the grant generation, binding and budget. Keep read-only requests narrow. A suggestion may influence the proposal, but a hook cannot grant access, dispatch a tool or spend an extra call. | [Grant](../src/store/trust.rs), [agent](../src/agent.rs) |
+| Run a host command | Record intent and expire earlier live spans before launch. Reject a stale grant before spawn. On an observed interruption preserve the unresolved effect. A successful command or model claim cannot verify an edit. | [Host operations](../src/host.rs), [agent](../src/agent.rs) |
+
+The [paired report](ChatPermissions.report.json) records 3,768 generated states, 1,138 distinct states and a maximum search depth of 10 for each engine. Both checked all 21 invariants and termination under weak fairness. Each rejected 44 deliberate changes and found 24 reachable examples. The [driver](check_permissions.py) checks the expected rule and shortest trace length, counting the initial state. The results are separate from the historical release totals below.
+
+From the repository root, audit the saved evidence without running either engine. The audit compares source hashes, pinned versions, graph sizes and every expected result.
+
+```sh
+python3 -ISB formal/check_permissions.py --audit
+python3 -ISB formal/test_permissions.py
+```
+
+For a fresh exploration, install the [locked engines](#run-locally), set `TLC` to the pinned JAR path and choose a new output file.
+
+```sh
+python3 -ISB formal/check_permissions.py --tlc-jar "$TLC" --jobs 2 --out /tmp/new-permissions.json
+python3 -ISB formal/check_permissions.py --audit /tmp/new-permissions.json
+```
+
+The model starts with a representative usage history and takes one permission decision, at most one model request and one proposed operation. A peer can intervene once before the request, after the reply, before launch or during a command. The model treats binding checks, durable saves and independent grades as observations. A failed save represents failure before replacement. It assumes an atomic decision at each check and makes no claim about unobserved changes between checks, operating-system containment or real cache hits. It covers ordinary project chat without explicitly selected extensions.
+
+Run the [Unix terminal test](check_permissions_runtime.py) separately with a built binary and Python 3.11 or newer. It opens local pseudoterminals and a Unix socket, then uses a scripted local provider. Its host commands run a Python interpreter in a disposable sibling folder. No external model or account is used.
+
+```sh
+python3 -ISB formal/check_permissions_runtime.py /absolute/path/to/bh
+```
+
+The test visits all nine ordered permission transitions, including reselecting each permission. It checks the displayed usage, serialized local requests with only the current observation removed, permitted project reads and sibling writes, and stale citations. With two terminals it replaces a grant during a pending reply and during a running child. It checks that the child releases its lock and the receipt still reports one unresolved command after replay. The fixture fixes the help level, supplies synthetic usage and leaves cached tokens unknown. These observations cover the fixture process and local transport only.
+
+## Earlier terminal task preview
+
+The [interactive task model](../experiments/terminal/goal/model/README.md) covers the earlier two-approval workflow for local file selection, automatic work and human review. Its driver shares both pinned checkers with the release suites. The development checks run separately from the historical reports.
 
 ## Alpha.9 model coverage
 
