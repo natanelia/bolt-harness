@@ -8,19 +8,28 @@ import re
 from compare import require
 
 DRIVER = Path(__file__).with_name("bench_welcome.py")
-DRIVER_SHA = "aaa34bd1ad903d61ae051b6997ecefafc935845ef33fa3430a3be9dc8764693d"
-TERMINAL_SHA = "34db1c1d2d98f4b7294889cbc1d9050b6d83ce075948183fe5ed412040f104ca"
+DRIVER_SHA = "ef679d53697c5c43b0d30ab69e9b1723dc850a9e69015b6f0b60454e8e7e9ebf"
+TERMINAL_SHA = "ac66201519fdddabd3b77c22093715e3cc762b98265b1766d6ac29a624118957"
 SCRIPT_SHA = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 require(hashlib.sha256(DRIVER.read_bytes()).hexdigest() == DRIVER_SHA, "Welcome driver changed")
 require(hashlib.sha256(DRIVER.with_name("check_chat.py").read_bytes()).hexdigest() == TERMINAL_SHA,
         "PTY fixture changed")
 
-SCHEMA, CONTINUOUS = "bolt.welcome/3", "bolt.welcome/4"
+SCHEMA, CONTINUOUS = "bolt.welcome/5", "bolt.welcome/6"
+HISTORICAL = ("bolt.welcome/3", "bolt.welcome/4")
 RELEASES = {"control": "5.0.0-alpha.9", "trial": "5.0.0-alpha.10"}
 # check_chat.terminal always launches in home/project, independent of the
 # temporary parent's name. Neither arm receives a custom --base or environment.
 PROTOCOL = dict(script=SCRIPT_SHA, driver=DRIVER_SHA, terminal=TERMINAL_SHA,
                 releases=RELEASES, tty=[24, 90], cwd_name="project")
+
+# Archived measurements predate the shared PTY prompt change. Accept
+# that exact producer triple only on replay. The historical transcripts
+# (including the final cursor positions) still have to match byte for byte.
+ARCHIVE = dict(PROTOCOL,
+               script="a5a01abe4316a09b277f28872faa7eec508b0da7f4509d91163115ccafee02f0",
+               driver="aaa34bd1ad903d61ae051b6997ecefafc935845ef33fa3430a3be9dc8764693d",
+               terminal="34db1c1d2d98f4b7294889cbc1d9050b6d83ce075948183fe5ed412040f104ca")
 
 # The Linux PTY retains OPOST/ONLCR. The header writes LF. The composer
 # explicitly writes CRLF, so the observed bytes there include two CRs.
@@ -61,7 +70,7 @@ _legacy_expected, _record, _take = _driver.expected, _driver.record, _driver.tak
 _visits = {"control": _driver.visit, "trial": _trial.visit}
 
 
-def expected(revision, release):
+def archived_expected(revision, release):
     require(release in RELEASES.values(), "Unsupported editor release")
     original = _legacy_expected(revision, release)
     if release == RELEASES["control"]:
@@ -76,6 +85,19 @@ def expected(revision, release):
         return ECHO10 + command + END.encode() + newline + body + READY
 
     return BANNER + READY, reply(original[1]), reply(original[2])
+
+
+def expected(revision, release):
+    original = archived_expected(revision, release)
+    if release == RELEASES["control"]:
+        return original
+    # Ordinary chat no longer imposes a per-task clock or edit count.
+    old = "  Per task   600 s  ·  1024 MiB  ·  12 decisions  ·  4 edits\r\n".encode()
+    new = "  Limits     No task limit · 1024 MiB\r\n".encode()
+    header = original[1].replace(old, new).replace(
+        b"/fix can only propose a patch", b"patches will be unverified")
+    require(new in header and b"patches will be unverified" in header, "Grant changed")
+    return original[0], header, original[2]
 
 
 def trial_start(greeting, revision):
@@ -93,10 +115,11 @@ def visit(exe, home, form, revision, continuous=False):
     return _visits[match[1]](exe, home, form, revision, continuous)
 
 
-def check(row):
+def check(row, replay=False):
     if "schema" in row:
-        require(row["schema"] in (SCHEMA, CONTINUOUS)
-                and all(row.get(key) == value for key, value in PROTOCOL.items()),
+        identity = {key: row.get(key) for key in PROTOCOL}
+        require((row["schema"] in (SCHEMA, CONTINUOUS) and identity == PROTOCOL)
+                or (replay and row["schema"] in HISTORICAL and identity == ARCHIVE),
                 "Unexpected welcome protocol or driver")
     if "arm" in row:
         require(row["arm"] in RELEASES and row.get("release") == RELEASES[row["arm"]],
@@ -113,7 +136,7 @@ def record(sink, row):
 
 def take(source):
     row = _take(source)
-    check(row)
+    check(row, replay=True)
     return row
 
 
@@ -121,7 +144,22 @@ _trial.READY, _trial.check_start = READY, trial_start
 _driver.SCHEMA, _driver.CONTINUOUS = SCHEMA, CONTINUOUS
 _driver.expected, _driver.record, _driver.take, _driver.visit = expected, record, take, visit
 _driver.__doc__ = __doc__
-measure, audit, report = _driver.measure, _driver.audit, _driver.report
+measure, _current, report = _driver.measure, _driver.audit, _driver.report
+_archive = driver("historical")
+_archive.SCHEMA, _archive.CONTINUOUS = HISTORICAL
+_archive.expected, _archive.take = archived_expected, take
+
+
+def audit(path, require_continuous=False):
+    # The reader selected by the header validates that header again, the
+    # complete hash triple, every transcript, both clock forms and EOF.
+    with Path(path).open("rb") as stream:
+        archived = take(stream).get("schema") in HISTORICAL
+    read = _archive.audit if archived else _current
+    return read(path, require_continuous)
+
+
+_driver.audit = audit
 order, transcript, fields = _driver.order, _driver.transcript, _driver.fields
 ARMS, FORMS, STAGES, SEED = _driver.ARMS, _driver.FORMS, _driver.STAGES, _driver.SEED
 

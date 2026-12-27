@@ -13,6 +13,20 @@ from test_bench_welcome import counters
 
 
 class Welcome10(unittest.TestCase):
+    def test_historical_identities_only_replay_as_a_complete_set(self):
+        old = dict(bench.ARCHIVE, schema=bench.HISTORICAL[1])
+        bench.check(old, replay=True)
+        with self.assertRaises(ValueError):
+            bench.check(old)
+        with self.assertRaises(ValueError):
+            bench.check(dict(old, schema=bench.CONTINUOUS), replay=True)
+        with self.assertRaises(ValueError):
+            bench.check(dict(bench.PROTOCOL, schema=bench.HISTORICAL[0]), replay=True)
+        for component in ("terminal", "driver", "script"):
+            mixed = dict(old, **{component: bench.PROTOCOL[component]})
+            with self.assertRaises(ValueError):
+                bench.check(mixed, replay=True)
+
     def test_whole_transcripts_and_historical_isolation(self):
         revision = "f" * 64
         self.assertEqual(historical.SCHEMA, "bolt.welcome/1")
@@ -32,12 +46,17 @@ class Welcome10(unittest.TestCase):
         self.assertEqual(bench.READY.count(("─" * 87).encode()), 2)
         self.assertEqual(bench.READY.count(b"\r\r\n"), 4)
         self.assertTrue(bench.READY.endswith(b"\x1b[3A\r\x1b[3C"))
-        for before, after in zip(old[1:], new[1:], strict=True):
+        archived = bench.archived_expected(revision, "5.0.0-alpha.10")
+        self.assertEqual((new[0], new[2]), (archived[0], archived[2]))
+        self.assertIn(b"No task limit", new[1])
+        self.assertIn(b"patches will be unverified", new[1])
+        self.assertNotIn(b"12 decisions", new[1])
+        for before, after in zip(old[1:], archived[1:], strict=True):
             command, body = before.removeprefix(bench.ECHO9).removesuffix(historical.READY).split(b"\r\n", 1)
             echo, result = after.removesuffix(bench.READY).split(b"\r\n", 1)
             self.assertEqual(echo, b"\r\x1b[1A\x1b[J\x1b[?2004l  \x1b[2m" + command + b"\x1b[0m")
             self.assertEqual(result, body)
-        self.assertEqual([hashlib.sha256(part).hexdigest() for part in (*old, *new)], [
+        self.assertEqual([hashlib.sha256(part).hexdigest() for part in (*old, *archived)], [
             "f65afaf431e986461428f077c5ac34df641a6a5e938af64d4772bd09f1fdfeca",
             "5b8461651f656b6793d931b8be852229b67101230dcf6a242b14b92f381e16ce",
             "28c2197ebb1fd4ce09e7624fae2e9759b5311b7871f68c920da068a240871fbb",

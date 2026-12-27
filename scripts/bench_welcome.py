@@ -16,7 +16,7 @@ from bench_churn import ambient
 from bench_layout import ARMS, BODY, consistent, snapshot
 from bench_residency import FIELDS
 from bench_tree import digest
-from check_chat import PROMPT, receive, terminal
+from check_chat import receive, terminal
 from check_port_safety import image, version
 from compare import distribution, require
 
@@ -28,7 +28,9 @@ STAGES = ("prompt", "preview")
 TIMINGS = ("start_ns", "grant_ns", "view_ns")
 MEMORY = (*FIELDS, "fds", "threads", "approx_hwm_kib", "initial_pss", "text", "data", "other")
 FILE = "fee.py"
-READY = PROMPT + "› \r\x1b[6C".encode()  # Wait through the final cursor move.
+# The control still writes the historical prompt. The current general
+# PTY helper waits for bracketed paste without assuming a composer.
+READY = b"\x1b[?2004hask " + "› \r\x1b[6C".encode()  # Wait through the final cursor move.
 BANNER = b"\r\n  \x1b[1;36mBolt\x1b[0m   "
 RELEASE = rb"[0-9][a-zA-Z0-9.+-]{0,63}"
 MAX_RECORD = 64 * 1024
