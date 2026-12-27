@@ -22,6 +22,7 @@ struct Turn {
 
 #[derive(Default)]
 pub(crate) struct Memory {
+    pub(crate) learning: super::learning::Learner,
     grant: Option<Vec<u8>>,
     pub(crate) cache: Option<String>,
     turns: VecDeque<Turn>,
@@ -36,9 +37,10 @@ impl Memory {
     /// Never bridge a revocation, regrant from another client or route change.
     pub(super) fn observe(&mut self, observed: Option<&[u8]>, approved: Option<&[u8]>) {
         if self.grant() != observed || observed.is_none() || approved.is_none() {
-            *self = Self::default();
+            self.clear();
         }
         if self.grant() != approved {
+            self.learning.forget();
             if approved.is_none_or(|token| token.last() != Some(&b'f')) {
                 self.turns.retain(|turn| !turn.live);
             }
@@ -50,11 +52,17 @@ impl Memory {
     /// follow-up. Reopen every reference through the new task's reader. A
     /// changed view also removes any model prose derived from the old view.
     pub(crate) fn view(&self, task: &Receipt, goal: &str) -> Option<Value> {
-        if self.turns.is_empty() || self.turns.back().is_some_and(|last| last.goal == goal) {
+        // A repeated follow-up such as "fix it" can still need the older turn.
+        let repeat = self
+            .turns
+            .back()
+            .is_some_and(|last| last.goal == goal && last.outcome == "answered");
+        let keep = self.turns.len() - usize::from(repeat);
+        if keep == 0 {
             return None;
         }
-        let mut older = Vec::with_capacity(self.turns.len());
-        for turn in &self.turns {
+        let mut older = Vec::with_capacity(keep);
+        for turn in self.turns.iter().take(keep) {
             let mut item = json!({"request":turn.goal,"outcome":turn.outcome});
             if turn.revision.as_ref() == Some(&task.scope.revision)
                 && let Some(answer) = &turn.reply
@@ -134,11 +142,14 @@ impl Memory {
     }
 
     pub(super) fn forget(&mut self) {
-        let grant = self.grant.take();
-        *self = Self {
-            grant,
-            ..Self::default()
-        };
+        self.cache = None;
+        self.turns.clear();
+        self.learning.forget();
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.grant = None;
+        self.forget();
     }
 }
 

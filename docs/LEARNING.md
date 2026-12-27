@@ -1,4 +1,15 @@
-# Opt-in local suggestions
+# How Bolt adapts
+
+## A fresh read for an identical question
+
+During ordinary **Read only** chat with automatic help, Bolt can remember how to start one recurring investigation. Ask about a definition. If the model chose one small read, cited that range in an answer and reported its token counts, Bolt can open that exact range first the next time you ask the same question. The model must still answer from current evidence. There are no background model calls.
+
+* **Controls** — `/learning` shows the latest decision, `/learning off` clears and disables the routine for this chat, `/learning auto` enables it again, and `/learning reset` drops its observations. `/why` on a trial shows the bytes and time of the fresh read. `/forget` clears the conversation memory as well.
+* **Scope** — A candidate is limited to one ordinary, self-contained, read-only question, a single cited span of up to 100 lines and 4 KiB, the same checkout revision, route, grant and tool schema. The controller repeats the approved inspection through its usual checks. The session retains the selector and digests. No raw excerpt becomes a skill. A contextual follow-up, a new grant, explicit scope or live command cannot borrow that selector.
+* **Evaluation** — After three successful shortcuts Bolt withholds the shortcut once for a control. It stops using the routine if the answer or citations change, the request is interrupted, or the trial fails to reduce decisions, total reported tokens and projected prompt bytes. The skill expires after 12 subsequent tasks or 30 minutes. A source change, permission change, negative review or switch of help level invalidates it. No automatic installation or persistent promotion occurs.
+* **Limits** — Matching a previous answer cannot prove that it was correct. Counts are observations in this chat. They say nothing about billed savings or quality on other tasks. The terminal [regression suite](../scripts/check_conversation.py) uses synthetic provider reports to exercise invalidation by source change, challenge, regression, removal and reauthorization.
+
+## Opt-in local suggestions
 
 The first proposal type records a reviewed import redirect. This can help a developer identify a repeated operation and test whether it eliminates work. No model or guest is called by `learn`. Suggestions are never injected into prompts, executed automatically or promoted to a default.
 
@@ -14,7 +25,7 @@ bh learn compare TASK --control CONTROL_TASK
 bh learn revert TASK
 ```
 
-The suggestion ID is its originating task ID. `/suggest TASK` and `/forget TASK` show and revoke suggestions from chat. Plain `/forget` clears only the in-memory prompt history. Reverting preserves the patch and human judgment. A durable revocation prevents recreating the suggestion from that task. GC removes validated derived files with their origin. The maximum lifetime is seven days, also capped by the original evidence window. Managed environments must grant `learn` for proposals, lookups and comparisons. Changes require the Unix private-state lease.
+The suggestion ID is its originating task ID. `/suggest TASK` and `/forget TASK` show and revoke suggestions from chat. Plain `/forget` clears the in-memory conversation, optional session routine and future local prefix reuse. Task receipts stay available. Reverting preserves the patch and human judgment. A durable revocation prevents recreating the suggestion from that task. GC removes validated derived files with their origin. The maximum lifetime is seven days, also capped by the original evidence window. Managed environments must grant `learn` for proposals, lookups and comparisons. Changes require the Unix private-state lease.
 
 ## Interpreting the comparison
 

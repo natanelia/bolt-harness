@@ -4,6 +4,7 @@ mod branch;
 mod checks;
 mod confirm;
 mod export;
+mod learning;
 mod login;
 mod memory;
 pub(crate) use memory::Memory;
@@ -80,7 +81,8 @@ const GUIDE: &str =
   /base         select the working view         /why [ID]     guidance, evidence and timing
   /suggest ID   show reviewed suggestion         /forget ID    revoke a suggestion
   /stop         cancel active work
-  /help-level auto|minimal|guided                /forget       drop local prompt history
+  /learning [auto|off|reset]   manage local routines for repeated questions
+  /help-level auto|minimal|guided                /forget       clear chat memory
   /edit         recall previous input            /exit         leave Bolt";
 
 struct Session {
@@ -322,7 +324,7 @@ impl Session {
         }
         if op == "untrust" && arg.is_empty() {
             self.permissions = 0;
-            self.memory = Memory::default();
+            self.memory.clear();
             if crate::store::trust::revoke(self.state.as_deref(), &self.setup.scope.base)? {
                 println!("  Project trust removed.");
             } else {
@@ -447,6 +449,10 @@ impl Session {
                 self.show();
                 return Ok(Action::Done);
             }
+            "learning" => {
+                println!("  {}", self.memory.learning.command(arg)?);
+                return Ok(Action::Done);
+            }
             "help-level" => {
                 self.limits.help_level = match arg {
                     "guided" => Level::Guided,
@@ -454,6 +460,7 @@ impl Session {
                     "minimal" => Level::Minimal,
                     _ => return Err(Problem::blocked("Use /help-level auto, minimal or guided.")),
                 };
+                self.memory.learning.forget();
                 println!(
                     "  Help · {} · no additional model requests",
                     self.limits.help_level.label()
@@ -724,6 +731,9 @@ impl Session {
             },
             "preview" => Command::Apply(crate::store::Apply::preview(self.select_id(arg)?)),
             "accept" | "reject" | "revise" => {
+                if op != "accept" {
+                    self.memory.learning.forget();
+                }
                 let action = match op {
                     "accept" => crate::Judgment::Accept,
                     "revise" => crate::Judgment::Revise,
@@ -844,7 +854,7 @@ impl Session {
         self.cursor = None;
         self.last_scan = None;
         self.permissions = 0;
-        self.memory = Memory::default();
+        self.memory.clear();
         self.bar = statusline::Bar::open(
             &self.setup.scope.base,
             self.limits.bare || self.limits.no_history,

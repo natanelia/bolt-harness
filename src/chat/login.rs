@@ -28,7 +28,7 @@ impl Session {
             ));
         }
         if matches!(request, Request::Connect) {
-            self.memory = Memory::default();
+            self.memory.clear();
             self.permissions = 0;
         }
         let plain = self.plain;

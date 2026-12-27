@@ -46,6 +46,10 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/permissions` to change access or `/untrust` to remove the saved decision. The default bottom bar shows your selection. Change permissions between messages to keep the chat, sign-in and usage totals. This sends no model request. Provider cache reuse is never guaranteed.
 
+**Follow-ups.** Ordinary project chat keeps up to two earlier requests in memory. On the same view Bolt can include a short prior answer and the locations it cited. These are hints for fresh inspection. They cannot authorize another action. Changing the source drops the old answer from the next request. Leaving Full access removes live turns. Changing project, account or external grant clears this memory. Type `/forget` to clear it yourself.
+
+Use `/learning` to inspect the [repeated-question routine](LEARNING.md). Add **Cache share** to the status line to see the share of input tokens read from cache on turns that report it. A star means partial coverage. A missing value stays unknown. A compatible, explicitly enabled [local CPU peer](../integrations/local/README.md) can reuse one prompt prefix. An intentional permission change keeps its namespace within this chat. Every new action is checked against the current permission.
+
 | Choice | What Bolt can do | Lifetime |
 | --- | --- | --- |
 | **r · Read only** | Inspect supported source and answer questions. No edits or project tests. | Saved for this folder and model |

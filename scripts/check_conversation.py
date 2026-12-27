@@ -99,6 +99,8 @@ def fixture(directory):
                 action = dict(op="inspect", path=FILE, start=1, end=2, query="")
             else:
                 action = dict(op="finish", answer=ANSWER, refs=[recent[-1]["result"]["span"]])
+            if (directory / "diverge").exists() and action["op"] == "finish":
+                action["answer"] = "A different answer."
             static = json.dumps([prefix, request["response_schema"]], ensure_ascii=False)
             with (directory / "records").open("a") as stream:
                 # Synthetic test only. The controller must never persist this namespace.
@@ -225,7 +227,54 @@ def verify(binary, root, env):
             raw = path.read_bytes()
             require(all(text.encode() not in raw for text in (QUESTION, DETAIL, STALE, FIX)),
                     "Prior request text persisted")
-    return dict(requests=len(records(root)), cache_reports="synthetic", follow_up="passed",
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "r")
+        chat.prompt("/help-level auto", None)
+
+        def expect(actions, answer=ANSWER):
+            before = len(records(root))
+            chat.prompt(QUESTION, None, answer)
+            seen = [row["operation"] for row in records(root)[before:]]
+            require(seen == actions, f"Expected {actions}, got {seen}")
+
+        both = ["inspect", "finish"]
+        one = ["finish"]
+        expect(both)
+        chat.prompt("/learning", None, "One cited read matched")
+        for _ in range(3):
+            expect(one)
+        chat.prompt("/learning", None, "3 fewer decisions")
+        chat.prompt("/why", None, "opened the previously cited range again")
+        expect(both)  # periodically withhold the learned opening read
+        chat.prompt("/learning", None, "Control completed")
+        expect(one)
+        flag = root / "model/diverge"
+        flag.touch()
+        expect(one, "A different answer.")
+        flag.unlink()
+        chat.prompt("/learning", None, "Routine retired")
+        expect(both)
+        expect(both)
+        chat.prompt("/learning reset", None)
+        expect(both)
+        expect(one)
+        source.write_bytes(source.read_bytes() + b"# invalidate\n")
+        expect(both)
+        expect(one)
+        authorize(chat, "r")
+        expect(both)
+        expect(one)
+        chat.prompt("/learning off", None, "Learning off")
+        expect(both)
+        chat.prompt("/forget", None)
+        expect(both)
+        chat.prompt("/learning", None, "Learning off")
+        chat.prompt("/learning auto", None)
+        expect(both)
+        expect(one)
+        chat.prompt("/help-level minimal", None)
+        expect(both)
+    return dict(requests=len(records(root)), cache_reports="synthetic", follow_up="passed", learning="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

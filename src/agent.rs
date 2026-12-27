@@ -66,6 +66,7 @@ enum Driver {
 struct Agent<'a> {
     reads: crate::host::Reads,
     conversation: Option<Value>,
+    learned_read: Option<crate::edit::LineRange>,
     finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
     addons: Option<std::sync::Arc<crate::addons::Loaded>>,
@@ -608,6 +609,7 @@ pub(crate) fn run_planned(
     let mut trust = None;
     let mut conversation = None;
     let mut follow_up = None;
+    let mut learned_read = None;
     if let Some(preview) = preview {
         // Approve the exact route already bound to this private snapshot.
         // No task journal, provider request or guest is open at this point.
@@ -621,6 +623,7 @@ pub(crate) fn run_planned(
             if let Some(prior) = &conversation {
                 r.goal_digest = hash_json("bolt.conversation/1", &(&r.goal_digest, prior));
             }
+            learned_read = memory.learning.prepare(&r, conversation.is_some());
             follow_up = Some((memory, req.goal.clone()));
             trust = Some(access);
         }
@@ -796,6 +799,7 @@ pub(crate) fn run_planned(
     let mut agent = Agent {
         reads: Default::default(),
         conversation,
+        learned_read,
         finished_unchecked: false,
         trust,
         addons,
@@ -878,6 +882,7 @@ pub(crate) fn run_planned(
         }
     }
     if let Some((memory, goal)) = follow_up {
+        memory.learning.settle(r);
         memory.finish(goal, r);
     }
     agent.ui.deliver(r.status, |ui| {
@@ -1833,6 +1838,18 @@ impl Agent<'_> {
                 self.note_observation("inspect", &value);
                 self.deliver(&driver, "inspect", value, true)?;
             }
+        }
+        if let Some(range) = self.learned_read.take() {
+            self.guard()?;
+            let value = self.timed("learned_read", |s, m| {
+                let result = s
+                    .workspace
+                    .inspect(&range.path, range.start, range.end, "")?;
+                m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
+                Ok(result)
+            })?;
+            self.note_observation("inspect", &value);
+            self.deliver(&driver, "inspect", value, true)?;
         }
         self.agent_loop(&req.goal, &mut driver)
     }

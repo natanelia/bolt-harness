@@ -44,6 +44,24 @@ fn identity(workspace: &Workspace, path: &str) -> String {
 }
 
 impl Lookup {
+    pub(crate) fn fresh_range(&self, revision: &str) -> Option<crate::edit::LineRange> {
+        let Query::Span { start, end } = self.query else {
+            return None;
+        };
+        if self.stale
+            || self.revision != revision
+            || start == 0
+            || end < start
+            || end - start >= 100
+        {
+            return None;
+        }
+        Some(crate::edit::LineRange {
+            path: self.path.clone()?,
+            start,
+            end,
+        })
+    }
     fn new(ws: &Workspace, path: &str, query: Query) -> Self {
         let inputs = identity(ws, path);
         let evidence = hash_json("bolt.lookup/1", &(&inputs, &query));
