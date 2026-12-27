@@ -13,7 +13,7 @@ pub(super) enum Mode {
 }
 
 enum Gate<'a> {
-    Project(&'a mut bool),
+    Project(&'a mut u8, bool),
     Preview,
     Request(&'static str),
 }
@@ -34,9 +34,21 @@ pub(super) fn preview(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut boo
     collect(ui, clock, plain, pending, Gate::Preview).map(|_| ())
 }
 
-pub(super) fn project(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool) -> Result<bool> {
-    let mut remember = true;
-    collect(ui, clock, plain, pending, Gate::Project(&mut remember))?;
+pub(super) fn project(
+    ui: &mut Ui,
+    clock: &Clock,
+    plain: bool,
+    pending: &mut bool,
+    force: bool,
+) -> Result<u8> {
+    let mut remember = 0;
+    collect(
+        ui,
+        clock,
+        plain,
+        pending,
+        Gate::Project(&mut remember, force),
+    )?;
     Ok(remember)
 }
 
@@ -48,7 +60,7 @@ fn collect(
     mut gate: Gate<'_>,
 ) -> Result<u64> {
     let purpose = match &gate {
-        Gate::Project(_) => "Project access",
+        Gate::Project(..) => "Project access",
         Gate::Preview => "Local preview",
         Gate::Request(purpose) => *purpose,
     };
@@ -66,7 +78,7 @@ fn collect(
     // the entire review has been delivered and the normal editor is gone.
     let id;
     let challenge = match &gate {
-        Gate::Project(_) | Gate::Preview => "y",
+        Gate::Project(..) | Gate::Preview => "y",
         Gate::Request(_) => {
             id = store::id()?;
             &id[..8]
@@ -75,11 +87,15 @@ fn collect(
     let prefix = if plain { "" } else { "\x1b[?2004h" };
     let answer = (|| {
         let instruction = format!("Type {challenge} and press Enter.");
-        let prompt = if matches!(gate, Gate::Project(_)) {
+        let prompt = if let Gate::Project(_, force) = &gate {
             format!(
-                "{prefix}\n  {}    {}    {}   {}",
+                "{prefix}\n  [r] Read only    {}    [f] Full access\n  {}    {}   {}",
                 ui.style("[y] Trust project", "1;38;5;75"),
-                ui.style("[o] Just once", "1"),
+                if *force {
+                    String::new()
+                } else {
+                    ui.style("[o] Just once (read only)", "1")
+                },
                 "[n] Cancel",
                 ui.style("then Enter", "2")
             )
@@ -108,17 +124,16 @@ fn collect(
                 continue;
             }
             *pending = true;
-            if let Gate::Project(remember) = &mut gate
+            if let Gate::Project(remember, _) = &mut gate
                 && !line.rejected
                 && n == 1
                 && line.next == b"y"
             {
                 match keys[0].to_ascii_lowercase() {
-                    b'o' => {
-                        **remember = false;
+                    choice @ (b'o' | b'y' | b'f' | b'r') => {
+                        **remember = choice;
                         keys[0] = b'y';
                     }
-                    b'y' => keys[0] = b'y',
                     // A decline can never become approval, even with a suffix.
                     b'n' => line.rejected = true,
                     _ => (),

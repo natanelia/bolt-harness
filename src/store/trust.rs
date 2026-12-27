@@ -52,6 +52,7 @@ enum Target {
 
 #[derive(PartialEq, Eq)]
 pub(crate) struct Access {
+    pub(crate) mode: u8,
     pub(crate) project: PathBuf,
     identity: String,
     location: PathBuf,
@@ -96,15 +97,17 @@ impl Access {
         // Version the exact scope. Never derive the grant from a checkout
         // marker. A different root object, destination or policy must ask.
         let binding = hash_json(
-            "bolt.chat.project/1",
+            "bolt.chat.project/2",
             &(&project, &identity, &target, &limits.policy_id),
         );
         let saved = record(&location, &project)?.filter(|v| {
-            v.len() == 96
+            v.len() == 97
+                && matches!(v[96], b'r' | b'y' | b'f')
                 && v.starts_with(binding.as_bytes())
-                && v[64..].iter().all(u8::is_ascii_hexdigit)
+                && v[64..96].iter().all(u8::is_ascii_hexdigit)
         });
         Ok(Self {
+            mode: saved.as_ref().map_or(0, |v| v[96]),
             project,
             identity,
             location,
@@ -124,6 +127,9 @@ impl Access {
         }
     }
 
+    pub(crate) fn token(&self) -> Option<&[u8]> {
+        self.saved.as_deref()
+    }
     pub(crate) fn trusted(&self) -> bool {
         self.saved.is_some()
     }
@@ -136,7 +142,7 @@ impl Access {
             crate::source::checked_leaf(dir, &key, MAX)?;
         }
         // A revocation followed by a fresh grant cannot revive a pending turn.
-        let data = format!("{}{}", self.binding, id()?).into_bytes();
+        let data = format!("{}{}{}", self.binding, id()?, self.mode as char).into_bytes();
         let tmp = format!("trust-{}.tmp", id()?);
         put(dir, &tmp, &data)?;
         if let Err(e) = dir.rename(&tmp, dir, &key) {
@@ -196,6 +202,87 @@ impl Access {
                 "Project trust was revoked or changed. Start a new request.",
             ));
         }
+        Ok(())
+    }
+}
+
+impl Access {
+    /// The private task has already been committed. Installation is a separate
+    /// effect. Preserve all preimages and record intent before the first swap.
+    pub(crate) fn publish(
+        &self,
+        r: &mut Receipt,
+        original: &Original,
+        files: &Files,
+        finished_unchecked: bool,
+        clock: &Clock,
+    ) -> Result<()> {
+        let complete = r.status == Status::Verified && r.problems.is_empty();
+        let unchecked = r.status == Status::Partial
+            && r.frozen.is_none()
+            && finished_unchecked
+            && r.problems.len() == 1;
+        if !matches!(self.mode, b'y' | b'f')
+            || r.patch.is_empty()
+            || !(complete || unchecked)
+            || r.outstanding()
+        {
+            return Ok(());
+        }
+        self.check_task(r, clock)?;
+        r.current_with(Some(original))?;
+        if r.scope.private_id(files, original)? != r.revision {
+            return Err(Problem::stale("Candidate changed."));
+        }
+        let check = || {
+            clock.guard()?;
+            self.guard()?;
+            clock.limits.permit(
+                Some(&self.project),
+                &[crate::policy::Right::Edit, crate::policy::Right::Publish],
+            )
+        };
+        check()?;
+        let store = Store::open(Some(&self.location), Some(&self.project), false)?;
+        let paths: Vec<_> = original
+            .keys()
+            .filter(|p| files.get(*p) != original.get(*p))
+            .collect();
+        if paths.is_empty() {
+            return Err(Problem::stale("Empty candidate."));
+        }
+        let backup = create_directory(&store.dir, &format!("{}-original", r.task))?;
+        for (index, path) in paths.iter().enumerate() {
+            put(
+                &backup,
+                &format!("{index}.before"),
+                original[*path].as_bytes(),
+            )?;
+        }
+        put(
+            &backup,
+            "paths.json",
+            &serde_json::to_vec(&paths).map_err(|_| damaged())?,
+        )?;
+        r.scope.guard(original)?;
+        check()?;
+        put(
+            &store.dir,
+            &format!("{}.install", r.task),
+            r.revision.as_bytes(),
+        )?;
+        r.host = None;
+        for path in paths {
+            check()?;
+            crate::source::install(&r.scope, path, &original[path], &files[path], check)?;
+        }
+        r.scope.postimage(&r.revision)?;
+        put(
+            &store.dir,
+            &format!("{}.installed", r.task),
+            r.revision.as_bytes(),
+        )?;
+        r.host = Some(true);
         Ok(())
     }
 }

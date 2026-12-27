@@ -45,6 +45,10 @@ impl Receipt {
     /// historical diff remains available through ordinary review.
     pub fn impact(&self) -> Result<Option<Impact>> {
         self.basis()?;
+        if self.host == Some(true) {
+            self.scope.postimage(&self.revision)?;
+            return Ok(None);
+        }
         let base = self.scope.revalidate()?;
         let Some(candidate) = self.checked_candidate(&base, None)? else {
             return Ok(None);

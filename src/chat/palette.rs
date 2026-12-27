@@ -58,6 +58,8 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("mcp", "Show or remove the selected MCP tool"),
     ("code-mode", "Turn read-only programs on or off"),
     ("suggest", "Show a reviewed suggestion"),
+    ("mode", "Change project permissions"),
+    ("project", "Switch folders in full access"),
     ("untrust", "Forget project trust"),
     ("forget", "Clear prompts or revoke a suggestion"),
     ("doctor", "Check local setup without going online"),

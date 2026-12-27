@@ -28,6 +28,98 @@ impl Session {
             && setup.focus_queries.is_empty()
     }
 
+    pub(super) fn project_access(
+        &mut self,
+        force: bool,
+        clock: &Clock,
+        ui: &mut Ui,
+    ) -> Result<Box<Access>> {
+        let setup = &self.setup;
+        let base = &setup.scope.base;
+        if clock.limits.bare || clock.limits.no_history || setup.addons.summary().is_some() {
+            return Err(Problem::blocked(
+                "This configuration requires per-request review.",
+            ));
+        }
+        clock.limits.permit(Some(base), &[Right::Read])?;
+        let (project, _) = source::root(base)?;
+        let root = project
+            .to_str()
+            .ok_or_else(|| Problem::blocked("Select a UTF-8 project path."))?;
+        source::safe_text(root)?;
+        if root.contains(['\r', '\n', '\t']) {
+            return Err(Problem::blocked("Select an unambiguous project path."));
+        }
+        let inspect = || Access::inspect(setup, self.state.as_deref(), clock);
+        let mut access = inspect()?;
+        if access.project != project {
+            return Err(Problem::stale("The project folder changed."));
+        }
+        if force
+            || !access.trusted()
+            || (access.mode == b'f' && access.token() != self.full_token.as_deref())
+        {
+            let title = ui.style(
+                if force {
+                    "Project permissions"
+                } else {
+                    "Trust this project?"
+                },
+                "1",
+            );
+            let description = format!(
+                "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Trusted writes changes directly, even without tests.\n  Full access also lets you switch folders this session.",
+                printable(root),
+                printable(&access.label())
+            );
+            ui.event("trust", json!({}), &description)?;
+            ui.confirm_notice(clock)?;
+            let remember = confirm::project(
+                ui,
+                clock,
+                self.plain,
+                &mut self.unfinished_confirmation,
+                force,
+            )?;
+            clock.guard()?;
+            if access != inspect()? {
+                return Err(Problem::stale(
+                    "The project or model changed. Please try again.",
+                ));
+            }
+            if force && remember == b'o' {
+                return Err(Problem::blocked(
+                    "Just once applies to a message. Access unchanged.",
+                ));
+            }
+            access.mode = remember;
+            if matches!(remember, b'y' | b'f') {
+                clock
+                    .limits
+                    .permit(Some(base), &[Right::Edit, Right::Publish])?;
+            }
+            if remember != b'o' {
+                access.save()?;
+                ui.event(
+                    "trusted",
+                    json!({}),
+                    match remember {
+                        b'r' => "  Read only. Use /mode to switch.",
+                        b'f' => "  Full access this session. Use /project PATH to switch folders.",
+                        _ => "  Trusted. Use /untrust to revoke.",
+                    },
+                )?;
+            }
+        }
+        self.access_mode = if access.mode == b'o' { 0 } else { access.mode };
+        self.full_token = if access.mode == b'f' {
+            access.token().map(Vec::from)
+        } else {
+            None
+        };
+        Ok(Box::new(access))
+    }
+
     pub(super) fn start(
         &mut self,
         goal: String,
@@ -58,38 +150,7 @@ impl Session {
             && !clock.limits.bare
             && !clock.limits.no_history
         {
-            let inspect = || Access::inspect(&setup, self.state.as_deref(), &clock);
-            let mut access = inspect()?;
-            if access.project != project {
-                return Err(Problem::stale("The project folder changed."));
-            }
-            if !access.trusted() {
-                let title = ui.style("Trust this project?", "1");
-                let description = format!(
-                    "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Edits stay private. Any tests run in isolation.",
-                    printable(root),
-                    printable(&access.label())
-                );
-                ui.event("trust", json!({}), &description)?;
-                ui.confirm_notice(&clock)?;
-                let remember =
-                    confirm::project(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
-                clock.guard()?;
-                if access != inspect()? {
-                    return Err(Problem::stale(
-                        "The project or model changed. Please try again.",
-                    ));
-                }
-                if remember {
-                    access.save()?;
-                    ui.event(
-                        "trusted",
-                        json!({}),
-                        "  Project trusted. Use /untrust to revoke.",
-                    )?;
-                }
-            }
-            Some(Box::new(access))
+            Some(self.project_access(false, &clock, ui)?)
         } else {
             if matches!(setup.provider, Route::ChatGpt) {
                 chatgpt::chat_ready(
@@ -116,11 +177,20 @@ impl Session {
             confirm::preview(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
             None
         };
-        let mut edit = match mode {
-            confirm::Mode::Chat => clock.limits.chat_can_edit(base, true)?,
-            confirm::Mode::Ask => false,
-            confirm::Mode::Fix => true,
-        };
+        let read_only = access
+            .as_ref()
+            .is_some_and(|a| matches!(a.mode, b'r' | b'o'));
+        if read_only && mode == confirm::Mode::Fix {
+            return Err(Problem::blocked(
+                "Read only. Use /mode to change permissions.",
+            ));
+        }
+        let mut edit = !read_only
+            && match mode {
+                confirm::Mode::Chat => clock.limits.chat_can_edit(base, true)?,
+                confirm::Mode::Ask => false,
+                confirm::Mode::Fix => true,
+            };
         if edit {
             clock
                 .limits

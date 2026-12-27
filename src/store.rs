@@ -421,8 +421,21 @@ impl Store {
         Ok(writer)
     }
     pub fn read(&self, task: &str) -> Result<Receipt> {
-        let (r, _) = self.load(task)?;
+        let (mut r, _) = self.load(task)?;
         r.authority()?;
+        r.host = Some(false);
+        if let Some(intent) = retention::bytes(&self.dir, &format!("{task}.install"), 64)? {
+            if intent != r.revision.as_bytes()
+                || retention::bytes(&self.dir, &format!("{task}.installed"), 64)? != Some(intent)
+            {
+                r.host = None;
+                r.issue(Problem::recovery(
+                    "Installation interrupted. Inspect the checkout and private backups.",
+                ));
+            } else {
+                r.host = Some(true);
+            }
+        }
         Ok(r)
     }
     fn load(&self, task: &str) -> Result<(Receipt, Option<Dispatch>)> {
@@ -438,6 +451,9 @@ impl Store {
     }
 }
 
+fn no_install() -> Option<bool> {
+    Some(false)
+}
 fn zero(n: &u32) -> bool {
     *n == 0
 }
@@ -495,6 +511,8 @@ pub struct ChatGptPlan {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Receipt {
+    #[serde(skip, default = "no_install")]
+    pub(crate) host: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub addons: Option<Box<crate::addons::Plan>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -905,7 +923,7 @@ impl Receipt {
             "scope":self.scope.paths(),"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
             "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
             "before":self.grade(true).ok(),"after":self.grade(false).ok(),"status":self.status,"exit":self.status.code(),
-            "host_changes":false,"reasons":self.problems,"unresolved_effects":self.unresolved_effects(),
+            "host_changes":self.host,"reasons":self.problems,"unresolved_effects":self.unresolved_effects(),
             "elapsed_us":self.elapsed_us,"first_eligible_us":self.trace.first_valid_candidate_us,
             "started_ms":self.started_ms,"limits":self.limits,"usage":usage,"billing":billing,
             "runner":known_guest.then_some(crate::guest::IMAGE),

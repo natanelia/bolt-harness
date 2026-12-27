@@ -39,7 +39,7 @@ use std::{
 
 const GUIDE: &str =
     "  Ask a question or describe a change. You can trust this project once for future chats.
-  /untrust      forget saved access for this project
+  /mode         change permissions    /project PATH  switch folder in full access\n  /untrust      forget saved access for this project
   /statusline   customize the bottom bar        /status  usage and limits
   /login        sign in with ChatGPT            /login status  check locally
   /read PATH    approve one file for reading     /file PATH    allow private editing
@@ -82,6 +82,8 @@ const GUIDE: &str =
   /edit         recall previous input            /exit         leave Bolt";
 
 struct Session {
+    access_mode: u8,
+    full_token: Option<Vec<u8>>,
     bar: statusline::Bar,
     setup: Setup,
     state: Option<PathBuf>,
@@ -96,6 +98,7 @@ struct Session {
 }
 enum Action {
     Done,
+    Permissions,
     Start(String, confirm::Mode),
     Goal(Box<crate::agent::Request>),
     Command(Box<Command>),
@@ -295,7 +298,33 @@ impl Session {
         Ok(id.into())
     }
     fn parse(&mut self, op: &str, arg: &str, ordinary: bool) -> Result<Action> {
+        if op == "project" && !arg.is_empty() {
+            if self.access_mode != b'f' || !self.offer_preview("") || self.setup.session.is_some() {
+                return Err(Problem::blocked("Use Full access in a fresh chat first."));
+            }
+            let (path, _) = source::root(std::path::Path::new(arg))?;
+            self.limits
+                .permit(Some(&path), &[crate::policy::Right::Read])?;
+            self.setup.scope.base = path;
+            self.last = None;
+            self.cursor = None;
+            self.last_scan = None;
+            self.access_mode = 0;
+            self.full_token = None;
+            self.bar = statusline::Bar::open(
+                &self.setup.scope.base,
+                self.limits.bare || self.limits.no_history,
+                self.plain,
+            );
+            println!("  Folder changed. Check permissions on your next request.");
+            return Ok(Action::Done);
+        }
+        if op == "mode" && arg.is_empty() {
+            return Ok(Action::Permissions);
+        }
         if op == "untrust" && arg.is_empty() {
+            self.access_mode = 0;
+            self.full_token = None;
             if crate::store::trust::revoke(self.state.as_deref(), &self.setup.scope.base)? {
                 println!("  Project trust removed.");
             } else {
@@ -726,6 +755,14 @@ impl Session {
                 // submission, even if dispatch fails.
                 self.setup.follow = None;
                 self.setup.focus_queries.clear();
+                if self.access_mode == b'r' {
+                    if op == "fix" {
+                        return Err(Problem::blocked(
+                            "Read only. Use /mode to change permissions.",
+                        ));
+                    }
+                    setup.scope.grant.restrict();
+                }
                 if ordinary
                     && !setup.scope.grant.readonly()
                     && self.limits.chat_can_edit(
@@ -742,7 +779,7 @@ impl Session {
                         setup.request(intent, arg.to_owned()),
                     )));
                 }
-                if op == "ask" {
+                if op == "ask" || self.access_mode == b'r' {
                     setup.explain_change = false;
                     setup.scope.clear_checks();
                     setup.scope.from = None;
@@ -888,6 +925,9 @@ impl Session {
         }
         let clock = Clock::new(limits, cancel.clone());
         let result = match action {
+            Action::Permissions => self
+                .project_access(true, &clock, ui)
+                .map(|_| Status::Answered),
             Action::Start(goal, mode) => self.start(goal, mode, clock, ui),
             Action::Goal(request) => crate::agent::run(*request, self.state.as_deref(), &clock, ui),
             Action::Login(request) => self.login(request, ui, &clock),
@@ -954,6 +994,8 @@ pub fn run(
     let mut writer = None;
     let mut watcher = None;
     let mut session = Session {
+        access_mode: 0,
+        full_token: None,
         bar: statusline::Bar::open(&setup.scope.base, limits.bare || limits.no_history, plain),
         setup,
         state,

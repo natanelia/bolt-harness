@@ -64,6 +64,7 @@ enum Driver {
     Local(Box<local::Client>),
 }
 struct Agent<'a> {
+    finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
     addons: Option<std::sync::Arc<crate::addons::Loaded>>,
     workspace: Workspace,
@@ -525,6 +526,7 @@ pub(crate) fn run_planned(
         None
     };
     let mut r = Receipt {
+        host: Some(false),
         addons: addons.as_ref().map(|v| Box::new(v.plan.clone())),
         bedrock_pin,
         registration,
@@ -763,6 +765,7 @@ pub(crate) fn run_planned(
         None
     };
     let mut agent = Agent {
+        finished_unchecked: false,
         trust,
         addons,
         workspace: Workspace::new(scope, base),
@@ -824,6 +827,24 @@ pub(crate) fn run_planned(
         (Some(log), Some(store)) => log.commit(r, clock, store, &agent.workspace.original)?,
         (None, None) if r.limits.no_history && r.local_read() => (),
         _ => return Err(Problem::recovery("Missing required task journal.")),
+    }
+    if let Some(access) = agent.trust
+        && let Err(problem) = access.publish(
+            r,
+            &agent.workspace.original,
+            &agent.workspace.files,
+            agent.finished_unchecked,
+            clock,
+        )
+    {
+        if r.host.is_none() {
+            r.issue(Problem::recovery(format!(
+                "Installation incomplete. Check the checkout and {}-original backups. {}",
+                r.task, problem.reason
+            )));
+        } else {
+            r.issue(problem);
+        }
     }
     agent.ui.deliver(r.status, |ui| {
         r.authority()?;
@@ -2506,6 +2527,7 @@ impl Agent<'_> {
                     self.accept()?;
                 } else {
                     let reason = if self.r.frozen.is_none() && !self.r.patch.is_empty() {
+                        self.finished_unchecked = true;
                         "No test or verification contract was selected."
                     } else {
                         "The model stopped without a complete accepted contract."

@@ -137,6 +137,7 @@ impl Session {
         if matches!(self.setup.provider, Route::ChatGpt) {
             row("/login", "Sign in with ChatGPT", "Sign in");
         }
+        row("/mode", "Change project permissions", "Permissions");
         row("/untrust", "Forget project trust", "Forget trust");
         row(
             "/review",

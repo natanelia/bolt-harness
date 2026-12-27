@@ -214,6 +214,9 @@ impl Session {
                 64,
             ),
             Provider => layer().into(),
+            Project if self.access_mode != 0 && !b.order.contains(&Permission) => {
+                format!("{} · {}", b.project, self.status_cell(Permission))
+            }
             Project => b.project.clone(),
             Directory => {
                 let p = &setup.scope.base;
@@ -241,7 +244,13 @@ impl Session {
             Permission => {
                 let grants = setup.scope.grant.summary();
                 if grants.is_empty() {
-                    "No files selected".into()
+                    match self.access_mode {
+                        b'y' => "Trusted",
+                        b'f' => "Full access",
+                        b'r' => "Read only",
+                        _ => "No files selected",
+                    }
+                    .into()
                 } else if grants
                     .iter()
                     .any(|(mode, _)| matches!(*mode, "edit" | "edit tree" | "create" | "delete"))

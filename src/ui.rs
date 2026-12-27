@@ -1023,7 +1023,11 @@ impl Ui {
         }
         if reviewed {
             if !r.patch.is_empty() {
-                msg.push_str("\n     Checkout untouched  ·  ");
+                msg.push_str(match r.host {
+                    Some(true) => "\n     Saved to project  ·  ",
+                    Some(false) => "\n     Checkout untouched  ·  ",
+                    None => "\n     Check project for partial changes  ·  ",
+                });
                 msg.push_str(&self.style("/review", "1;38;5;75"));
                 msg.push_str(" for full diff");
             }
@@ -1086,7 +1090,12 @@ impl Ui {
             } else {
                 "bh review"
             };
-            msg.push_str(&format!("\n  Private   {} patch bytes · checkout untouched\n  Review    {review} {}\n  Revision  {}",r.patch.len(),r.task,r.revision));
+            let location = match r.host {
+                Some(true) => "saved to project",
+                Some(false) => "checkout untouched",
+                None => "installation unknown",
+            };
+            msg.push_str(&format!("\n  Changes   {} patch bytes · {location}\n  Review    {review} {}\n  Revision  {}",r.patch.len(),r.task,r.revision));
         }
         if let Some(rates) = r.bedrock.as_ref().and_then(|p| p.rates.as_ref()) {
             let estimates = &r.usage.estimates;
