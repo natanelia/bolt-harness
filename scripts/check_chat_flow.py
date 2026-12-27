@@ -27,8 +27,8 @@ SCHEMA = "bolt.chat-flow/1"
 PACK = HERE.parents[1] / "examples/addons/source.json"
 ADVICE = b"---\nname: advice\ndescription: Local example.\n---\nPrivateAdvice\n"
 GOAL = b"Locate label"
-EMPTY = PROMPT + "› \r\x1b[6C".encode()
-RESTORED = PROMPT + "› ".encode() + GOAL + b"\r\x1b[18C"
+EMPTY = b"\r\x1b[3C"
+RESTORED = b"\r\x1b[15C"
 SELECTION = (b"read       label.ts", b"Skills     advisory", b"Extensions read-only", b"Code Mode  read-only")
 FORBIDDEN = (b"PrivateAdvice", b"ExcludedSource", b"\x1b[?1049", b"\x1b[?1047", b"\x1b[?47h",
              b"\x1b[?100", b"\x1b[2J", b"\x1b[3J", b"\x1b]52;")
@@ -127,7 +127,7 @@ def exercise(exe, home, env, peer, profile):
             send(b"\x11")
         outcome = read(RESTORED)
         resumed = time.monotonic_ns() - released
-        require(b"Cancelled" in outcome and b"0 edits" in outcome and b"Answered" not in outcome,
+        require(GOAL in outcome.partition(PROMPT)[2] and b"Cancelled" in outcome and b"0 edits" in outcome and b"Answered" not in outcome,
                 "Missing cancellation or draft")
         require(not termios.tcgetattr(fd)[3] & (termios.ECHO | termios.ICANON), "Editor lost raw mode")
 

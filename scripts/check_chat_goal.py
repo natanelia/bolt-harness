@@ -18,21 +18,28 @@ from check_chat import PLAIN, receive, terminal
 from check_chat_export import QUESTION, type_code
 from compare import require, sha, terminal as events, tree
 
-CHOICE = b"Choose 1 or 2 and press Enter"
+PREVIEW = b"Type y and press Enter."
 CHANGE = b"Correct the label spelling from Grey to Gray"
 ASK = b"Where is the label defined?"
+LONG = b"Read each numbered constant and cite the last declaration."
+MANY = b"Correct all five numbered Grey labels to Gray"
+DEFAULT_READS = 13
 SOURCE = "src/label.ts"
+SUITE = "src/label.test.ts"
 BODY = b"export const color = 'Grey';\nexport const keep = 42;\n"
 
 
-def worker(directory):
+def worker(directory, read_count):
     """Run the bundled authenticated fixture, recording only the operation names."""
     sys.path.insert(0, str(HERE.parents[1] / "integrations/local"))
     import peer
 
     fixture = peer.decide_fixture
+    inspected = {True: 0, False: 0}
+    edits = 0
 
     def decide(request, checkpoint):
+        nonlocal edits
         # Any request to the peer is observable even if the fixture rejects it.
         with (directory / "actions").open("a", encoding="ascii") as log:
             log.write("request ")
@@ -40,13 +47,40 @@ def worker(directory):
             prompt = request["prompt"]
             ctx = peer.strict_object(prompt.removesuffix("\n").rsplit("\n", 1)[-1])
             mode = ctx["mode"]
-            require(ctx["goal"] == {"ask": ASK, "fix": CHANGE}[mode].decode(),
-                    "The submitted goal changed")
-            require([(f["path"], f["editable"]) for f in ctx["files"]]
-                    == [(SOURCE, mode == "fix")], "Unexpected file or access mode")
+            goal = ctx["goal"].encode()
+            require(goal in {"ask": (ASK,), "fix": (CHANGE,), "chat": (ASK, CHANGE, LONG, MANY)}[mode],
+                    "Unexpected goal or provider mode")
+            files = [(f["path"], f["editable"]) for f in ctx["files"]]
+            scoped = [(SOURCE, mode != "ask")]
+            require(files == scoped or (mode == "chat" and sorted(files) == sorted(scoped + [(SUITE, False)])),
+                    "Unexpected file or access mode")
+            # Ordinary prompts use one mode. Decide the fixture's action
+            # from the goal, never by rewriting the provider's prompt.
+            recent = ctx["recent"]
+            managed = ctx["remaining_decisions"] is not None
+            if goal == MANY:
+                if not recent or recent[-1]["op"] == "change":
+                    action = dict(op="inspect", path=SOURCE, start=1, end=0, query="")
+                else:
+                    edits += 1
+                    require(edits <= 5, "Expected to finish after five edits")
+                    action = dict(op="change", base=ctx["base"], edits=[
+                        dict(span=recent[-1]["result"]["span"], old=f"Grey{edits}", new=f"Gray{edits}")])
+                response = dict(input_tokens=0, output_tokens=0, action=action)
+            elif goal == LONG and inspected[managed] < read_count:
+                inspected[managed] += 1
+                line = inspected[managed]
+                response = dict(input_tokens=0, output_tokens=0, action=dict(
+                    op="inspect", path=SOURCE, start=line, end=line, query=""))
+            elif recent and goal in (ASK, LONG):
+                span = recent[-1]["result"]["span"]
+                answer = ("The label is defined in the cited file." if goal == ASK else
+                          "The last declaration is in the cited file.")
+                response = dict(input_tokens=0, output_tokens=0,
+                                action=dict(op="finish", answer=answer, refs=[span]))
             # The stock fixture normally ends at a passing contract. This
             # project has none. End after one edit without claiming a pass.
-            if ctx["recent"] and ctx["recent"][-1]["op"] == "change":
+            elif recent and recent[-1]["op"] == "change":
                 response = dict(input_tokens=0, output_tokens=0,
                                 action=dict(op="finish", answer="Proposed a spelling change.", refs=[]))
             else:
@@ -59,7 +93,7 @@ def worker(directory):
     peer.main()
 
 
-def exercise(binary, home, key, profile):
+def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest):
     project, state = home / "project", home / "state"
     source = project / SOURCE
     source.parent.mkdir(parents=True)
@@ -86,20 +120,26 @@ def exercise(binary, home, key, profile):
         require(not any(state.glob("*.review")) and not any(home.rglob("change.patch"))
                 and not any(home.rglob("COMPLETE")), "Unexpected review or publication")
 
-    def inspect(mode, status, exit_code):
+    def replay(exit_code, managed):
+        """Read a single new task through the same receipt path as /why."""
         journal, = journals() - saved
         saved.add(journal)
         require(key.encode() not in journal.read_bytes(), "Fixture secret in the journal")
+        env = dict(HOME=str(home), PATH="")
+        if managed:
+            env["BOLT_MANAGED_POLICY"] = str(policy)
         proc = subprocess.run([binary, "--state", state, "--json", "explain", journal.stem],
-                              env=dict(HOME=str(home), PATH="", BOLT_MANAGED_POLICY=str(policy)),
-                              cwd=project, timeout=10,
-                              capture_output=True)
+                              env=env, cwd=project, timeout=10, capture_output=True)
         require(proc.returncode == exit_code and not proc.stderr and key.encode() not in proc.stdout,
                 "Replay failed or exposed private fixture material")
         outcome = events(proc.stdout, journal.stem)[-1]
+        return outcome
+
+    def inspect(mode, status, exit_code, *, snapshot=original, reads=None, managed=True):
+        outcome = replay(exit_code, managed)
         r = outcome["receipt"]
         usage = r["usage"]
-        prop = mode == "fix"
+        prop = status == "partial"
         require(outcome["status"] == r["status"] == status and outcome["exit"] == r["exit"] == exit_code
                 and r["intent"] == mode and r["provider"] == "local" and r["local"]["fixture"]
                 and r["review"] == "pending" and not r["host_changes"] and not r["unresolved_effects"]
@@ -108,43 +148,64 @@ def exercise(binary, home, key, profile):
                 and usage["edits"] == int(prop) and r["contract"] is None
                 and r["before"] is None and r["after"] is None,
                 "Unexpected authority, verification or review in the saved receipt")
-        require([(f["path"], f["editable"]) for f in r["scope"]] == [(SOURCE, prop)],
+        require([(f["path"], f["editable"]) for f in r["scope"]] == [(SOURCE, mode != "ask")],
                 "Approval differs from the recorded source scope")
+        limits = r["limits"]
+        if managed:
+            require(limits["policy_id"] and limits["seconds"] == baseline["seconds"]
+                    and limits["memory_mib"] == baseline["memory_mib"]
+                    and limits["max_changes"] <= baseline["max_edits"]
+                    and limits["max_model_calls"] == baseline["max_decisions"],
+                    "Managed limits were lost in the recorded task")
+        else:
+            require(not limits.get("policy_id") and limits["memory_mib"] > 0
+                    and all(limits[k] is None for k in ("seconds", "max_changes", "max_model_calls")),
+                    "Unexpected time, edit or decision limit in ordinary chat")
         if prop:
             require(r["candidate"] and r["candidate"] != r["base"] and r["patch_bytes"] > 0
                     and r["first_eligible_us"] is None, "Expected a private, unverified proposal")
+        elif status == "exhausted":
+            require(not r["answer"] and not r["references"] and not r["patch_bytes"]
+                    and usage["decisions"] == (limits["max_model_calls"] if managed else reads),
+                    "Unexpected answer, edit or request after exhaustion")
         else:
-            require(r["candidate"] is None and not r["patch_bytes"] and r["references"],
+            require(r["candidate"] is None and not r["patch_bytes"] and len(r["references"]) == 1
+                    and r["references"][0]["revision"] == r["base"]
+                    and r["references"][0]["path"] == SOURCE
+                    and r["references"][0]["line"] == (reads or 1),
                     "Missing citation or unexpected change in an investigation")
         # An automatically prefetched span can save the first inspect request.
         actual = trace()[len(actions):]
         expected = ["change", "finish"] if prop else ["finish"]
-        if actual and actual[0] == "request " + mode + " inspect":
+        if status == "exhausted":
+            expected = []
+        if reads is not None:
+            expected = ["inspect"] * reads + expected
+        elif actual and actual[0] == "request " + mode + " inspect":
             expected.insert(0, "inspect")
         require(actual == ["request " + mode + " " + op for op in expected]
                 and usage["local_requests"] == len(actual) == usage["decisions"],
                 "Unexpected requests to the local fixture")
         actions.extend(actual)
         unchanged()
-        require(tree(project) == original, "Working source changed")
+        require(tree(project) == snapshot, "Working source changed")
         return dict(intent=mode, status=status, actions=expected, checks=usage["checks"],
                     edits=usage["edits"], host_changes=r["host_changes"], review=r["review"])
 
-    options = ["chat", "--print", "--state", state, "--provider", "local",
-               "--local-profile", profile, "--max-decisions", "4", "--max-edits", "1"]
+    def send(chunk):
+        require(os.write(fd, chunk) == len(chunk), "Short terminal input")
+
+    def read(marker=PLAIN, timeout=10):
+        try:
+            screen = receive(fd, marker, timeout)
+        except TimeoutError:
+            raise TimeoutError("Missing expected chat prompt") from None
+        require(key.encode() not in screen, "Fixture secret displayed")
+        return screen
+
+    options = ["chat", "--print", "--state", state, "--provider", "local", "--local-profile", profile]
     with terminal(binary, home, options, BOLT_LOCAL_SECRET=key,
                   BOLT_MANAGED_POLICY=str(policy)) as (proc, fd, _):
-        def send(chunk):
-            require(os.write(fd, chunk) == len(chunk), "Short terminal input")
-
-        def read(marker=PLAIN):
-            try:
-                screen = receive(fd, marker, 10)
-            except TimeoutError:
-                raise TimeoutError("Missing expected chat prompt") from None
-            require(key.encode() not in screen, "Fixture secret displayed")
-            return screen
-
         def empty():
             send(b"/show\r")
             summary = read()
@@ -152,26 +213,29 @@ def exercise(binary, home, key, profile):
                     "A one-use file selection was retained")
             unchanged()
 
-        def choose(goal=CHANGE, buffered=b""):
-            send(goal + b"\r" + buffered)
+        def local_preview(goal=CHANGE, mode="chat", buffered=b""):
+            prefix = b"" if mode == "chat" else b"/" + mode.encode() + b" "
+            send(prefix + goal + b"\r" + buffered)
             data = read(QUESTION)
-            require(CHOICE in data and b"One request" not in data and SOURCE.encode() not in data,
-                    "Premature source preview")
+            require(PREVIEW in data and not re.search(rb"Choose 1 or 2|Type [12] and press Enter"
+                                                       rb"|\b[12] +(?:Ask a question|Make a change)", data)
+                    and b"One request" not in data and SOURCE.encode() not in data,
+                    "Unexpected mode choice or premature source preview")
             unchanged()
 
-        def preview(kind=b"2"):
-            choose(CHANGE if kind == b"2" else ASK)
-            type_code(proc, fd, kind)
+        def preview(goal=CHANGE, mode="chat"):
+            local_preview(goal, mode)
+            type_code(proc, fd, b"y")
             data = read(QUESTION)
             code, = re.findall(rb"Type ([0-9a-f]{8}) and press Enter", data)
-            goal = CHANGE if kind == b"2" else ASK
-            permission = b"edit copy" if kind == b"2" else b"read"
+            permission = b"read" if mode == "ask" else b"edit copy"
+            edits = b"0" if mode == "ask" else b"1"
             require(code not in challenges and goal in data and b"local model" in data
                     and b"90 s" in data and b"1024 MiB" in data and b"4 decisions" in data
-                    and re.search(rb"\b" + (b"1" if kind == b"2" else b"0") + rb" edits?\b", data)
+                    and re.search(rb"\b" + edits + rb" edits?\b", data)
                     and any(row.strip().split() == permission.split() + [SOURCE.encode()]
                             for row in data.splitlines()),
-                    "Missing intent, file permissions, route, budget or fresh challenge")
+                    "Missing goal, permissions, route, managed limits or fresh challenge")
             challenges.add(code)
             unchanged()
             return code, data
@@ -185,38 +249,24 @@ def exercise(binary, home, key, profile):
             cases.append(name)
 
         require(b"No files selected" in read(), "Expected an empty starting selection")
-        # /ask and /fix narrow the local choice. Neither is a grant, and
-        # a key for the other intent must never silently switch mode.
-        for op, text, selected, other, role in (
-                (b"ask", ASK, b"1", b"2", b"read"),
-                (b"fix", CHANGE, b"2", b"1", b"edit copy")):
-            for digit in (other, selected):
-                send(b"/" + op + b" " + text + b"\r")
-                data = read(QUESTION)
-                require(b"Type " + selected + b" and press Enter" in data and CHOICE not in data
-                        and SOURCE.encode() not in data and b"One request" not in data,
-                        "Slash command opened files or offered a different intent")
-                unchanged()
-                type_code(proc, fd, digit)
-                if digit == selected:
-                    preview_text = read(QUESTION)
-                    require(any(line.strip().split() == role.split() + [SOURCE.encode()]
-                                for line in preview_text.splitlines()),
-                            "The preview had the wrong file permissions")
-                    unchanged()
-                    rejected("cancel_slash_" + op.decode(), b"\x03")
-                else:
-                    require(b"cancel" in read().lower(), "An explicit choice was changed")
-                    empty()
-                    cases.append("mismatched_slash_" + op.decode())
-        choose(buffered=b"2\r")
+        # The previous numeric selectors must never grant access. Explicit
+        # slash commands still narrow the permissions shown after local consent.
+        for mode, text, digit in (("ask", ASK, b"1"), ("fix", CHANGE, b"2")):
+            local_preview(text, mode)
+            type_code(proc, fd, digit)
+            require(b"cancel" in read().lower(), "Legacy numeric input authorized a preview")
+            empty()
+            cases.append("mismatched_slash_" + mode)
+            preview(text, mode)
+            rejected("cancel_slash_" + mode, b"\x03")
+        local_preview(buffered=b"y\r")
         rejected("buffered_choice", b"\x03", True)
         send(b"/edit\r")
         read(PLAIN + CHANGE)
-        choose(b"")
+        local_preview(b"")
         rejected("restored_goal", b"\x03", True)
-        choose()
-        rejected("pasted_choice", b"\x1b[200~2\r/exit\r\x1b[201~\r", True)
+        local_preview()
+        rejected("pasted_choice", b"\x1b[200~y\r/exit\r\x1b[201~\r", True)
         old, _ = preview()
         rejected("cancelled_preview", b"\x03")
         code, _ = preview()
@@ -239,8 +289,9 @@ def exercise(binary, home, key, profile):
                     and b"unverified proposal only" in data and b"Required before" not in data,
                     "An unavailable test needs a visible name and an unverified result")
         else:
-            require(b"Test       src/label.test.ts" in data and b"Required" in data,
-                    "A unique compatible test was not identified")
+            require(b"Test       src/label.test.ts" in data and b"Only for changes" in data
+                    and b"before and after in the isolated Linux guest" in data,
+                    "Missing conditional test or isolated before/after check")
         rejected("cancelled_test_preview", b"\x03")
         suite.unlink()
 
@@ -285,52 +336,201 @@ def exercise(binary, home, key, profile):
                 note.unlink()
             cases.append(name)
 
-        code, _ = preview(b"1")
-        type_code(proc, fd, code)
-        answer = read()
-        require(b"Answered" in answer and b"defined in the cited file" in answer,
-                "The agent did not answer the question")
-        investigation = inspect("ask", "answered", 0)
-        empty()
+        require(len(set(cases)) == len(cases) == 17, "Incomplete confirmation coverage")
 
-        code, _ = preview()
-        type_code(proc, fd, code)
-        result = read()
-        require(all(t in result for t in (b"Grey", b"Gray", b"checkout untouched"))
-                and b"unverified" in result.lower() and b"Verified for" not in result,
-                "The private change or its verification limitation was not shown automatically")
-        proposal = inspect("fix", "partial", 5)
-        empty()
+        def check_proposal(result):
+            require(all(t in result for t in (b"Grey", b"Gray", b"checkout untouched"))
+                    and b"unverified" in result.lower() and b"Verified for" not in result,
+                    "The private change or its verification limitation was not shown automatically")
+
+        def approved(goal, mode="chat"):
+            code, _ = preview(goal, mode)
+            type_code(proc, fd, code)
+            result = read()
+            if goal == ASK:
+                require(b"Answered" in result and b"defined in the cited file" in result
+                        and SOURCE.encode() in result, "The agent did not cite its answer")
+                task = inspect(mode, "answered", 0)
+            else:
+                check_proposal(result)
+                task = inspect(mode, "partial", 5)
+            empty()
+            return task
+
+        investigation = approved(ASK)
+        proposal = approved(CHANGE)
         send(b"/review\r")
         review = read()
         require(b"Grey" in review and b"Gray" in review and b"Verified for" not in review,
                 "The full proposal cannot be reopened")
         unchanged()
+        explicit = {"ask": approved(ASK, "ask"), "fix": approved(CHANGE, "fix")}
+
+        # Existing scope must not expand into a whole-project preview, and
+        # plain text must still be able to use the private edit permission.
+        other = project / "other.ts"
+        other.write_bytes(b"export const unrelated = true;\n")
+        restricted = tree(project)
+        send(b"/file " + SOURCE.encode() + b"\r")
+        selected = read()
+        require(SOURCE.encode() in selected and b"other.ts" not in selected,
+                "Explicit single-file selection failed")
+        unchanged()
+        send(CHANGE + b"\r")
+        result = read()
+        require(QUESTION not in result and b"other.ts" not in result, "Explicit scope expanded")
+        check_proposal(result)
+        preselected = inspect("chat", "partial", 5, snapshot=restricted)
+        send(b"/clear\r")
+        read()
+        empty()
+        other.unlink()
         send(b"/exit\r")
     unchanged()
     require(tree(project) == original, "Working source changed on exit")
-    return dict(schema="bolt.terminal-goal/1", binary=sha(binary), script=sha(HERE),
+
+    # Run the same task with and without the synthetic managed policy.
+    # Only the managed run should stop at four calls.
+    source.write_bytes(b"".join(f"export const value{i} = {i};\n".encode() for i in range(1, read_count + 1)))
+    long_source = tree(project)
+    for managed in (True, False):
+        settings = {"BOLT_MANAGED_POLICY": str(policy)} if managed else {}
+        with terminal(binary, home, options, BOLT_LOCAL_SECRET=key, **settings) as (_, fd, _):
+            greeting = read()
+            require(b"No files selected" in greeting and (b"No task limit" in greeting) == (not managed),
+                    "Unexpected selection or task limits after restart")
+            send(b"/file " + SOURCE.encode() + b"\r")
+            require(SOURCE.encode() in read(), "Cannot select the longer fixture")
+            unchanged()
+            send(LONG + b"\r")
+            answer = read(timeout=max(10, read_count // 4))
+            if managed:
+                require(b"decision limit" in answer.lower(), "Missing managed stop reason")
+                limited = inspect("chat", "exhausted", 3, snapshot=long_source,
+                                  reads=baseline["max_decisions"])
+            elif expect_receipt_stop:
+                done = len(trace()) - len(actions)
+                require(b"Receipt space is low" in answer and 128 < done <= read_count,
+                        f"Expected a clean storage stop after a long chat, got {done} requests")
+                long_task = inspect("chat", "exhausted", 3, snapshot=long_source,
+                                    reads=done, managed=False)
+            else:
+                require(b"Answered" in answer and b"last declaration" in answer,
+                        f"Ordinary chat stopped after {len(trace()) - len(actions)} requests: {answer[-500:]!r}")
+                long_task = inspect("chat", "answered", 0, snapshot=long_source,
+                                    reads=read_count, managed=False)
+            send(b"/exit\r")
+        unchanged()
+        require(tree(project) == long_source, "Working source changed in the longer session")
+    # Same files, same contract, same plain input box. A question needs no
+    # baseline. The repair must try every candidate, including edit five.
+    source.write_bytes(BODY.replace(b"Grey", b"Grey1 Grey2 Grey3 Grey4 Grey5"))
+    numbered = tree(project)
+    contract = home / "labels.json"
+    contract.write_text(json.dumps(dict(kind="text", cases=[
+        dict(name="old", path=SOURCE, literal="Grey", before=5, after=0),
+        dict(name="new", path=SOURCE, literal="Gray", before=0, after=5),
+        dict(name="untouched", path=SOURCE, literal="keep = 42", before=1, after=1)])))
+    scoped = options + ["--file", SOURCE, "--contract", contract]
+    checked = []
+    with terminal(binary, home, scoped, BOLT_LOCAL_SECRET=key) as (_, fd, _):
+        read()
+        for goal, status, checks, edits in [(ASK, "answered", 0, 0), (MANY, "verified", 6, 5)]:
+            send(goal + b"\r")
+            screen = read()
+            require((b"Answered" if not edits else b"Verified for this contract") in screen,
+                    f"Unexpected task result with a selected contract: {screen[-600:]!r}")
+            r = replay(0, False)["receipt"]
+            usage = r["usage"]
+            require(r["intent"] == "chat" and r["status"] == status and r["contract"]
+                    and usage["checks"] == checks and usage["edits"] == edits
+                    and not usage["guest_attempts"] and r["limits"]["max_guest_runs"] is None
+                    and not r["host_changes"] and tree(project) == numbered, "Incorrect chat evidence")
+            require((r["before"] is not None) == (r["after"] is not None) == bool(edits)
+                    and bool(r["patch_bytes"]) == bool(edits), "Unexpected check or patch")
+            actual = trace()[len(actions):]
+            require(len(actual) == usage["decisions"] == usage["local_requests"]
+                    and actual.count("request chat change") == edits, "Unexpected fixture requests")
+            actions.extend(actual)
+            unchanged()
+            checked.append(dict(status=status, checks=checks, edits=edits))
+        send(b"/exit\r")
+    # A contrary baseline is not permission for an unverified change.
+    source.write_bytes(BODY)
+    with terminal(binary, home, scoped, BOLT_LOCAL_SECRET=key) as (_, fd, _):
+        read()
+        send(CHANGE + b"\r")
+        require(b"did not match the required baseline" in read(), "Missing baseline diagnosis")
+        blocked = replay(5, False)["receipt"]
+        require(blocked["status"] == "partial" and blocked["before"] and not blocked["after"]
+                and blocked["usage"]["checks"] == 1 and not blocked["usage"]["edits"]
+                and not blocked["patch_bytes"] and not blocked["host_changes"] and tree(project) == original,
+                "An edit was installed after a mismatched baseline")
+        actions.extend(trace()[len(actions):])
+        unchanged()
+        send(b"/exit\r")
+    guest_results = []
+    if guest:
+        # A real Node assertion runs inside the pinned guest. The earlier
+        # question in the same session must not boot that guest.
+        source.write_bytes(BODY)
+        (project / SUITE).write_text(
+            "import test from 'node:test';\nimport assert from 'node:assert/strict';\n"
+            "import { color, keep } from './label.ts';\n"
+            "test('label', () => assert.equal(color, 'Gray'));\n"
+            "test('keep', () => assert.equal(keep, 42));\n")
+        pinned = tree(project)
+        scoped = options + ["--file", SOURCE, "--test", SUITE, "--focus", SOURCE]
+        with terminal(binary, home, scoped, BOLT_LOCAL_SECRET=key) as (_, fd, _):
+            read()
+            for goal, status, runs in [(ASK, "answered", 0), (CHANGE, "verified", 2)]:
+                send(goal + b"\r")
+                screen = read(timeout=150)
+                require((b"Answered" if not runs else b"Verified for this contract") in screen,
+                        f"Unexpected guest task result: {screen[-700:]!r}")
+                r = replay(0, False)["receipt"]
+                usage = r["usage"]
+                require(r["intent"] == "chat" and r["status"] == status and r["contract"]
+                        and usage["checks"] == usage["guest_attempts"] == runs
+                        and usage["edits"] == int(bool(runs)) and not r["host_changes"]
+                        and bool(r["before"]) == bool(r["after"]) == bool(runs)
+                        and tree(project) == pinned, "Incorrect guest execution or source mutation")
+                actions.extend(trace()[len(actions):])
+                unchanged()
+                guest_results.append(dict(status=status, runs=runs))
+            send(b"/exit\r")
+    return dict(schema="bolt.terminal-goal/2", binary=sha(binary), script=sha(HERE),
                 inference=False, transport="authenticated Unix fixture socket",
-                rejected_before_dispatch=cases, investigation=investigation, proposal=proposal)
+                rejected_before_dispatch=cases, investigation=investigation, proposal=proposal,
+                explicit=explicit, preselected=preselected, limited=limited, long_task=long_task,
+                same_contract=checked, mismatched_baseline=blocked["status"], linux_guest=guest_results)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--guest", action="store_true",
+                        help="Also exercise checked TypeScript edits with the pinned offline Linux guest")
+    parser.add_argument("--long-reads", type=int, default=DEFAULT_READS,
+                        help="Use 128 for a long successful task, 256 to test receipt capacity")
+    parser.add_argument("--expect-receipt-stop", action="store_true",
+                        help="Require a storage stop with a replayable receipt, not a completed answer")
     args = parser.parse_args()
+    if not DEFAULT_READS <= args.long_reads <= 256:
+        parser.error("--long-reads must be in 13..256")
     binary = args.binary.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="bh-goal-") as tmp:
         home = Path(tmp).resolve()
         key = secrets.token_hex(32)
         profile = home / "peer/profile.json"
-        command = [sys.executable, "-ISB", HERE, "--worker", profile.parent]
+        command = [sys.executable, "-ISB", HERE, "--worker", profile.parent, str(args.long_reads)]
         peer = subprocess.Popen(command, cwd=home, env=dict(HOME=str(home), PATH="", BOLT_LOCAL_SECRET=key),
                                 stdout=subprocess.PIPE, text=True)
         try:
             require(select.select([peer.stdout], [], [], 5)[0] and peer.stdout.readline().strip() == str(profile),
                     "The local fixture did not start")
-            result = exercise(binary, home, key, profile)
+            result = exercise(binary, home, key, profile, args.long_reads, args.expect_receipt_stop, args.guest)
         finally:
             peer.terminate()
             peer.wait(timeout=5)
@@ -343,6 +543,6 @@ def main():
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--worker"]:
-        worker(Path(sys.argv[2]))
+        worker(Path(sys.argv[2]), int(sys.argv[3]))
     else:
         main()

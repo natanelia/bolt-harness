@@ -89,6 +89,9 @@ def exercise(exe, root):
                             [r["task"],r["candidate"],"Record "+label, "verdict unchanged", "Grey",
                              "Gray" if r["status"]=="verified" else "Blue"]), "Incomplete review or early write")
                 challenges.add(token)
+                # The receipt records milliseconds. Give the simulated reader a
+                # measurable dwell even when the entire input fits in one tick.
+                time.sleep(.005)
                 return token
 
             send("/accept")

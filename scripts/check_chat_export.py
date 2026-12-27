@@ -85,7 +85,7 @@ def exercise(exe, root):
 
             def challenge(directory):
                 submit("/export "+str(directory))
-                screen = expect(b"Confirm", QUESTION)
+                screen = expect(b"Ctrl+C cancels", QUESTION)
                 code, = re.findall(rb"Type ([0-9a-f]{8}) and press Enter", screen)
                 seal, = re.findall(rb"Package +([0-9a-f]{64})", screen)
                 require(str(directory).encode() in screen and b"Grey" in screen and b"Gray" in screen

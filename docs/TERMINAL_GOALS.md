@@ -1,6 +1,10 @@
 # Your first task in Bolt
 
-Open Bolt in a project folder. At a fresh prompt, describe what you want. Bolt can find the code, edit a private copy and run an approved test. You review the result. Your working files stay where you left them.
+Open Bolt in a project folder and type a question or describe a change. Use the same prompt for both. Bolt can answer with references, or work on an approved private copy and show you the diff. Your checkout stays untouched.
+
+**No task limit** is the default in `bh`, `bh chat` and `bh tui`. Chat has no preset deadline, decision count or edit count. Press **Ctrl+C** to stop. For example, `bh chat --timeout 600 --max-decisions 12 --max-edits 4` sets all three limits. Each flag also works independently.
+
+Managed limits, spending controls, memory and storage budgets, context size and individual operation timeouts still apply. Bolt stops on repeated lack of progress. Longer tasks can use more provider quota. A very long task may stop to leave room for its [receipt](RUNTIME.md). Use `/show` to check your settings.
 
 ## In the terminal
 
@@ -38,7 +42,7 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 > Make vouchers cover items only. Keep shipping free when the original subtotal is at least $50.
 
-1. Check the folder. Type **1** for a read-only answer or **2** for a private change, then press Enter. This allows a local preview of up to 64 supported files totaling 384 KiB, including untracked code.
+1. Check the folder. Type **y** and press Enter to preview it locally. This allows a local preview of up to 64 supported files totaling 384 KiB, including untracked code.
 2. Review the file list, proposed test, provider and limits. **Read** means Bolt may inspect the file. **Edit copy** also permits a private edit. The provider can receive your request, selected code and tool results.
 3. Type the fresh code and press Enter to approve this request. Pasting is disabled. Press **Ctrl+C** to cancel. Bolt checks that the files and permissions still match before it starts.
 
@@ -46,10 +50,12 @@ Bolt should find the calculation in `shop/pricing.py`. After the fix, the custom
 
 Project tests require the [Linux x86-64 test guest](RUNNER.md#install-the-separate-guest). If a required test can’t run, Bolt stops. If the preview says **unverified proposal only**, you can inspect an edit without a passing test result.
 
-If you already know which kind of help you want, start with `/ask` or `/fix` followed by your request. With no files selected, the first confirmation offers only the mode you requested. Both commands still require a separate review before the one-time request can start.
+In ordinary chat, Bolt waits for a proposed edit before running the baseline check. A question can finish with references without starting the Linux guest. For a repair, the original behavior must match the baseline before the edit can proceed. Bolt checks each candidate against the same expectations.
+
+Two optional shortcuts give more specific instructions. Prefix a request with `/ask` to allow only reading, or `/fix` to request a private repair and start the selected checks up front.
 
 ## Review the result
 
 Bolt shows the answer or changed lines automatically. Use `/review` for the full diff and `/why` for evidence and timing. `/accept` records a local decision. To save a verified patch and its inverse, use `/export` with a new directory outside the project and confirm the destination. Neither command installs changes.
 
-For larger projects, narrow the selection with `/context src` for questions or `/scope src` for changes. Explicit selections stay active. Check them with `/show` before submitting. With files selected, a plain question starts an investigation and `/fix` followed by a goal starts a private change. Use `/clear` to clear the selection, checks and add-ons.
+For larger projects, use `/scope src` to allow private edits in one folder or `/context src` to restrict access to reading. Once you select files, plain requests use those permissions directly. The selection stays active. Check it with `/show` before submitting or use `/clear` to clear the selection, checks and add-ons.

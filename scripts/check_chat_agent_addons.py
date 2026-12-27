@@ -20,11 +20,11 @@ import time
 
 import check_agent_addons as demo
 from audit_offline import references
-from check_chat import PROMPT, receive
+from check_chat import receive
 from check_chat_addons import snapshot
 from check_evidence import digest, require
 
-READY = PROMPT + "› \r\x1b[6C".encode()
+READY = b"\r\x1b[3C"
 
 
 def conversation(command, project, env, hidden):

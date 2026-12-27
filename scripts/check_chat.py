@@ -14,8 +14,8 @@ import tempfile
 import termios
 import time
 
-PROMPT = b"\x1b[?2004hask "
-PLAIN = b"ask> "
+PROMPT = b"\x1b[?2004h"
+PLAIN = b"bolt> "
 IDLE = "pseudo-terminal idle, fresh process, warm cache"
 
 
@@ -103,7 +103,7 @@ def managed_launcher(exe):
 def exercise(exe, root):
     with terminal(exe, root, []) as (_, fd, _):
         greeting = receive(fd, PROMPT)
-        assert b"No files selected" in greeting and b"\x1b[?1049h" not in greeting
+        assert b"What should we build?" in greeting and b"\x1b[?1049h" not in greeting
         for command, result in [
             (b"/read sample.py", b"sample.py"),
             (b"/view sample.py", b"def fee"),
