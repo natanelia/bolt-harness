@@ -71,6 +71,37 @@ python3 -ISB formal/check_project_addons.py --audit /tmp/new-project-addons.json
 python3 -EsB scripts/check_project_skills.py /absolute/path/to/bh
 ```
 
+## Saving and reviewing a Trusted edit
+
+[TrustedSave](TrustedSave.tla) follows a project save after the private journal commits. File A can succeed before file B is denied or interrupted. The saved prefix stays visible in the model, the effect remains unresolved and the original files remain on hold. One marker classifier handles both these outcomes and 420 restart cases. The restart cases vary the intent, completion marker, receipt class and presence of private originals independently.
+
+| Boundary | Checked rules | Runtime counterparts |
+| --- | --- | --- |
+| Before the first exchange | `Admitted`, `Exclusive`, `PriorIntent`, `NoEarlyWrite` | [The agent](../src/agent.rs) keeps the journal lock returned by [Journal::commit](../src/store.rs) through publication. [Access::publish](../src/store/trust.rs) checks every selected target before persisting original bytes and the intent. A failed intent sync cannot authorize a swap. |
+| File A and file B | `NoStaleSwap`, `Prefix`, `Bounded`, `FinalIdentity` | [The installer and Scope::observe_postimage](../src/source.rs) check each preimage and repeat the grant and policy check before exchange. Completion requires both staged identities, the expected revision and the unchanged neighbor. Re-selecting Trusted creates a different grant. |
+| Restart | `Private`, `BoundMarker`, `Recognized`, `Unsettled` | [Store::read_records and observe_install](../src/store.rs) check both marker names. An interrupted or inconsistent pair produces an [outstanding effect](../src/store/launcher.rs). The model includes a complete marker whose acknowledgement was lost. |
+| Explicit forget | `Held`, `BackupHold`, `Keep` | [Store::plan_removal](../src/store/retention.rs) withholds confirmation during recovery. A backup directory or marker also prevents ordinary removal after a successful save. This hold permits review of an otherwise current task. |
+| Reuse | `Clear`, `ApplyOnce`, `Explicit` | [Receipt::basis](../src/store.rs) rejects unresolved work. [Apply::run](../src/store/impact.rs) refuses another publication preview for a saved patch. [Transfer](../src/store/publication.rs) permits a partial forward export only with explicit `--unverified`. |
+| Live evidence | `Location`, `Reconstructed`, `Pinned` | [Receipt::checked_postimage](../src/store.rs) reopens the candidate, checks saved identities, recovers the base with the inverse and validates the original evidence. [Impact](../src/store/impact.rs) uses the current base for private work. An externally installed undo requires the current candidate. |
+| Final result | `Reopened`, `NoPhantom`, `NoUpgrade`, `Output` | [Store::note](../src/store/review.rs) and [Material::process](../src/store/publication.rs) recheck the receipt and source. An interruption can leave a draft or a complete but unacknowledged result. A note leaves the checker grade intact. Package verification reports integrity and runs no tests. |
+
+The model assumes a cooperating journal reader, an independently graded private task and atomic observations at the modeled checks. The [chat permissions](ChatPermissions.tla) and [add-on](ProjectAddons.tla) models supply the grant and selection assumptions. A save without a frozen check represents the narrow, explicitly finished partial case. Revocation observed before the next swap blocks that swap. It cannot reverse the first file or prevent an unobserved change after the last check.
+
+After classification the next operation receives just the receipt class and host binding. This merges equal histories in the graph. A v2 marker binds the changed file identity. A legacy marker records only the revision, so the first live read accepts an equal-content replacement of an editable changed file. The model still requires a stable identity through the final recheck. If both marker names disappear, the journal alone looks private. The model assumes a surviving marker or a detectable read error for interrupted effects. It covers no hostile state rewrite, filesystem guarantees, patch parser correctness, backup disposal or general rollback. [Inverse](Inverse.tla), [ReviewNote](ReviewNote.tla) and [Retention](Retention.tla) cover the separate package layout, note withdrawal and removal steps.
+
+The [paired report](TrustedSave.report.json) records 6,741 generated states, 1,830 distinct states and maximum depth 7 per engine. TLC and tla-ts each check 25 invariants and termination under weak fairness. The [driver](check_trusted_save.py) requires each of 62 mutations to violate its designated invariant and each of 37 reachable examples to have the expected shortest trace length, including the initial state. Every invariant has a negative control. These results are separate from the historical release totals.
+
+Audit the report from the repository root. For a fresh run, use the [locked engines](#run-locally), set `TLC` to the pinned JAR and choose a new output file.
+
+```sh
+python3 -ISB formal/check_trusted_save.py --audit
+python3 -ISB formal/test_trusted_save.py
+python3 -ISB formal/check_trusted_save.py --tlc-jar "$TLC" --jobs 2 --out /tmp/new-trusted-save.json
+python3 -ISB formal/check_trusted_save.py --audit /tmp/new-trusted-save.json
+```
+
+The separate [Linux terminal fixture](../scripts/check_saved.py) exercises actual saves, stale review, changed identities, marker damage, recovery holds and package comparisons with a local scripted provider. Its coverage is independent of the state counts above.
+
 ## Earlier terminal task preview
 
 The [interactive task model](../experiments/terminal/goal/model/README.md) covers the earlier two-approval workflow for local file selection, automatic work and human review. Its driver shares both pinned checkers with the release suites. The development checks run separately from the historical reports.
