@@ -1,0 +1,568 @@
+diff --git a/src/source/scan.rs b/src/source/scan.rs
+index fd9af4e..b22ac02 100644
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -26,6 +26,9 @@ use sha2::{Digest, Sha256};
+ const CHAT_PAGE: usize = 12 * 1024;
+ const PAGE: usize = 64 * 1024;
+ const LOOKAHEAD: usize = 256;
++// A split UTF-8 scalar can trim up to three bytes at each end of the
++// lookahead. Keep both trims outside the next full read.
++const CARRY: usize = LOOKAHEAD + 6;
+
+ // Large standalone files cannot enter a private edit scope. Keep the exact
+ // v1 identity for every pinnable input, all trees and names-only listings.
+@@ -37,6 +40,7 @@ const MAX_TOTAL: u64 = 4 * 1024 * 1024 * 1024;
+ const MAX_ENTRIES: usize = 250_000;
+ const NAMES_BUDGET: usize = 1024 * 1024;
+ const HITS: usize = 8;
++type Span = std::ops::Range<u32>;
+
+ #[derive(Args)]
+ pub struct Search {
+@@ -413,12 +417,16 @@ struct Scan<'a> {
+
+ impl Scan<'_> {
+     fn mark(&mut self, kind: u8, path: &str, meta: &Metadata) {
++        self.header(kind, path, meta.dev(), meta.ino(), mode(meta));
++    }
++
++    fn header(&mut self, kind: u8, path: &str, dev: u64, ino: u64, mode: u32) {
+         self.tree.update([kind]);
+         self.tree.update((path.len() as u64).to_le_bytes());
+         self.tree.update(path.as_bytes());
+-        self.tree.update(meta.dev().to_le_bytes());
+-        self.tree.update(meta.ino().to_le_bytes());
+-        self.tree.update(mode(meta).to_le_bytes());
++        self.tree.update(dev.to_le_bytes());
++        self.tree.update(ino.to_le_bytes());
++        self.tree.update(mode.to_le_bytes());
+     }
+
+     fn file(&mut self, dir: &Dir, name: &str, path: &str, single: bool) -> Result<()> {
+@@ -460,9 +468,17 @@ impl Scan<'_> {
+             self.bytes += meta.len();
+             return Ok(());
+         }
++        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
++        if !single
++            && self.input.live()
++            && self.output.is_none()
++            && self.short_leaf(dir, name, path)?
++        {
++            return Ok(());
++        }
+         let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
+         if self.buffer.is_empty() {
+-            self.buffer = vec![0; PAGE].into_boxed_slice();
++            self.buffer = vec![0; PAGE + CARRY].into_boxed_slice();
+         }
+         self.mark(b'f', path, &meta);
+         self.bytes += meta.len();
+@@ -498,7 +514,9 @@ impl Scan<'_> {
+             }
+             while offset < len {
+                 self.clock.guard()?;
+-                let filled = PAGE.min(len - offset);
++                // Feed complete 64 KiB blocks to the large-file hash. An
++                // overlapping search page used to shift every later block.
++                let filled = (PAGE + retained).min(len - offset);
+                 let buf = &mut self.buffer[..filled];
+                 file.read_exact(&mut buf[retained..])
+                     .map_err(|e| Problem::io("Cannot read source page", e))?;
+@@ -570,7 +588,6 @@ impl Scan<'_> {
+         self.mark(b'd', prefix, &meta);
+         // Keep sibling labels in one allocation. The name allowance bounds
+         // every offset, including labels not yet validated for opening.
+-        type Span = std::ops::Range<u32>;
+         const _: () = assert!(NAMES_BUDGET <= u32::MAX as usize);
+         const SPARE: usize = 96 - 4 * size_of::<(Span, bool)>();
+         let mut names = String::new();
+@@ -643,22 +660,37 @@ impl Scan<'_> {
+             path.push('/');
+         }
+         let from = path.len();
+-        for (span, is_dir) in children {
++        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
++        let consumed = if from == 0 {
++            self.batches(dir, &names, &children)?
++        } else {
++            0
++        };
++        #[cfg(not(all(target_os = "linux", target_pointer_width = "64")))]
++        let consumed = 0;
++        for (span, is_dir) in children.into_iter().skip(consumed) {
+             let name = &names[range(&span)];
+-            path.truncate(from);
+-            path.push_str(name);
++            // A root entry already is the complete path. Keep its bytes
++            // in the directory buffer until a result actually needs a copy.
++            let path = if from == 0 {
++                name
++            } else {
++                path.truncate(from);
++                path.push_str(name);
++                path.as_str()
++            };
+             if is_dir {
+                 valid_path(&format!("{path}/file.py"))?;
+-                self.directory(&below(dir, name)?, &path, remaining)?;
++                self.directory(&below(dir, name)?, path, remaining)?;
+             } else {
+                 // Both select_dir and descent validate the entire prefix
+                 // with room for a final component. Check the new component
+                 // plus the full joined length. Screen the complete path.
+-                valid_path_tail(&path, from)?;
++                valid_path_tail(path, from)?;
+                 if !self.verify {
+-                    safe_text(&path)?;
++                    safe_text(path)?;
+                 }
+-                self.file(dir, name, &path, false)?;
++                self.file(dir, name, path, false)?;
+             }
+         }
+         Ok(())
+@@ -862,6 +894,318 @@ impl Scan<'_> {
+     }
+ }
+
++// Only already selected, flat directory leaves are eligible. Read windows
++// are bounded, with exactly one logical writer for revisions and results.
++#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
++mod leaves {
++    use super::*;
++    use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, Stat, fstat, openat2, statat};
++    use std::{sync::mpsc::sync_channel, thread};
++
++    const WIDTH: usize = 128;
++    const MIN_ENTRIES: usize = 4096;
++
++    struct Leaf<'a> {
++        name: &'a str,
++        observed: Stat,
++    }
++
++    fn same(a: &Stat, b: &Stat) -> bool {
++        a.st_dev == b.st_dev
++            && a.st_ino == b.st_ino
++            && a.st_size == b.st_size
++            && a.st_mode == b.st_mode
++            && a.st_nlink == b.st_nlink
++            && a.st_mtime == b.st_mtime
++            && a.st_mtime_nsec == b.st_mtime_nsec
++            && a.st_ctime == b.st_ctime
++            && a.st_ctime_nsec == b.st_ctime_nsec
++    }
++
++    fn ordinary(m: &Stat, limit: usize) -> bool {
++        FileType::from_raw_mode(m.st_mode) == FileType::RegularFile
++            && m.st_nlink == 1
++            && m.st_mode & 0o7000 == 0
++            && m.st_size as u64 <= limit as u64
++    }
++
++    impl<'a> Leaf<'a> {
++        fn inspect(dir: &Dir, name: &'a str) -> Option<Self> {
++            let observed = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
++            ordinary(&observed, PAGE).then_some(Self { name, observed })
++        }
++
++        fn len(&self) -> usize {
++            self.observed.st_size as usize
++        }
++
++        // Match the portable reader's regular file, link, mode, timestamp,
++        // identity, length and EOF checks. Never read a changed preimage.
++        fn read(&self, dir: &Dir, clock: &Clock, data: &mut [u8]) -> Result<()> {
++            let mut file = match openat2(
++                dir,
++                self.name,
++                OFlags::RDONLY
++                    | OFlags::CLOEXEC
++                    | OFlags::NOFOLLOW
++                    | OFlags::NOCTTY
++                    | OFlags::NONBLOCK,
++                Mode::empty(),
++                ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
++            ) {
++                Ok(fd) => fs::File::from(fd),
++                Err(rustix::io::Errno::NOSYS) => {
++                    checked_leaf(dir, self.name, MAX_FILE)?.0.into_std()
++                }
++                Err(e) => {
++                    return Err(Problem::io(
++                        "Cannot open the selected file safely",
++                        e.into(),
++                    ));
++                }
++            };
++            let actual = fstat(&file)
++                .map_err(|e| Problem::io("Cannot identify the selected file", e.into()))?;
++            if !ordinary(&actual, MAX_FILE) {
++                return Err(Problem::blocked(
++                    "Special modes, hard links, oversized files and non-regular files are excluded.",
++                ));
++            }
++            if !same(&actual, &self.observed) {
++                return Err(Problem::stale("The file changed during opening."));
++            }
++            if !data.is_empty() {
++                clock.guard()?;
++                file.read_exact(data)
++                    .map_err(|e| Problem::io("Cannot read source page", e))?;
++            }
++            if file
++                .read(&mut [0])
++                .map_err(|e| Problem::io("Cannot confirm end of file", e))?
++                != 0
++                || !same(
++                    &actual,
++                    &fstat(&file)
++                        .map_err(|e| Problem::io("Cannot identify the open file", e.into()))?,
++                )
++                || !same(
++                    &actual,
++                    &statat(dir, self.name, AtFlags::SYMLINK_NOFOLLOW)
++                        .map_err(|e| Problem::io("Cannot confirm the selected file", e.into()))?,
++                )
++            {
++                return Err(Problem::stale("The selected file changed while reading."));
++            }
++            Ok(())
++        }
++    }
++
++    struct Batch<'a> {
++        files: Vec<Leaf<'a>>,
++        bytes: Box<[u8]>,
++    }
++
++    impl<'a> Batch<'a> {
++        fn new() -> Self {
++            Self {
++                files: Vec::with_capacity(WIDTH),
++                bytes: vec![0; PAGE].into_boxed_slice(),
++            }
++        }
++
++        // The only source reader deducts actual opened lengths in directory
++        // order, before reading any bytes. A changed length fails inside read.
++        // Return true at the first path requiring the portable fallback.
++        fn fill(
++            &mut self,
++            dir: &Dir,
++            clock: &Clock,
++            names: &'a str,
++            pending: &[(Span, bool)],
++            remaining: &mut u64,
++            verify: bool,
++        ) -> Result<bool> {
++            self.files.clear();
++            let mut at = 0;
++            for (span, _) in pending.iter().take(WIDTH) {
++                clock.guard()?;
++                let name = &names[span.start as usize..span.end as usize];
++                if valid_path_tail(name, 0).is_err() || (!verify && safe_text(name).is_err()) {
++                    return Ok(true);
++                }
++                let Some(leaf) = Leaf::inspect(dir, name) else {
++                    return Ok(true);
++                };
++                let end = at + leaf.len();
++                if end > PAGE {
++                    return Ok(false);
++                }
++                *remaining = remaining
++                    .checked_sub(leaf.len() as u64)
++                    .ok_or_else(|| Problem::exhausted("Read-only selection exceeds 4 GiB."))?;
++                leaf.read(dir, clock, &mut self.bytes[at..end])?;
++                self.files.push(leaf);
++                at = end;
++            }
++            Ok(self.files.len() == pending.len())
++        }
++    }
++
++    impl Scan<'_> {
++        fn commit_leaf(&mut self, path: &str, leaf: &Leaf<'_>, data: &[u8]) -> Result<()> {
++            let m = &leaf.observed;
++            self.header(b'f', path, m.st_dev, m.st_ino, m.st_mode & 0o7777);
++            self.tree.update((data.len() as u64).to_le_bytes());
++            self.tree.update(data);
++            self.files += 1;
++            self.bytes += data.len() as u64;
++            if !self.verify {
++                let text = source_text(data, true)?;
++                Screen::default().page(text, data.len())?;
++                for pattern in &mut self.patterns {
++                    pattern.next = 0;
++                    pattern.scan(path, 0, 1, text, text.len());
++                }
++            }
++            Ok(())
++        }
++
++        pub(super) fn short_leaf(&mut self, dir: &Dir, name: &str, path: &str) -> Result<bool> {
++            let Some(leaf) = Leaf::inspect(dir, name) else {
++                return Ok(false);
++            };
++            if self.bytes + leaf.len() as u64 > MAX_TOTAL {
++                return Err(Problem::exhausted("Read-only selection exceeds 4 GiB."));
++            }
++            let mut buffer = std::mem::take(&mut self.buffer);
++            if buffer.is_empty() {
++                buffer = vec![0; PAGE + CARRY].into_boxed_slice();
++            }
++            let data = &mut buffer[..leaf.len()];
++            leaf.read(dir, self.clock, data)?;
++            self.commit_leaf(path, &leaf, data)?;
++            self.buffer = buffer;
++            Ok(true)
++        }
++
++        // The scoped reader owns file operations. The controller owns
++        // disclosure, hashing, matching and ordered errors. Two reusable
++        // pages bound the entire handoff, including any queued work.
++        pub(super) fn batches(
++            &mut self,
++            dir: &Dir,
++            names: &str,
++            entries: &[(Span, bool)],
++        ) -> Result<usize> {
++            use crate::runtime::{CONTROLLER_MIB, headroom_mib};
++            let clock = self.clock;
++            let verify = self.verify;
++            if entries.len() < MIN_ENTRIES
++                || self.paths.is_some()
++                || self.output.is_some()
++                || !self.input.live()
++                || entries.iter().any(|(_, directory)| *directory)
++                || clock.limits.memory_mib < CONTROLLER_MIB + 1
++                || headroom_mib().is_none_or(|n| n < CONTROLLER_MIB + 1)
++                || !thread::available_parallelism().is_ok_and(|n| n.get() > 1)
++            {
++                return Ok(0);
++            }
++            let mut remaining = MAX_TOTAL - self.bytes;
++            thread::scope(|scope| {
++                let (recycle, free) = sync_channel::<Batch<'_>>(2);
++                let (send, receive) = sync_channel(1);
++                for _ in 0..2 {
++                    if recycle.send(Batch::new()).is_err() {
++                        return Ok(0);
++                    }
++                }
++                let worker =
++                    thread::Builder::new()
++                        .stack_size(128 * 1024)
++                        .spawn_scoped(scope, move || {
++                            let mut pending = entries;
++                            while let Ok(mut batch) = free.recv() {
++                                let status =
++                                    batch.fill(dir, clock, names, pending, &mut remaining, verify);
++                                pending = &pending[batch.files.len()..];
++                                let stop = !matches!(status, Ok(false));
++                                if send.send((batch, status)).is_err() || stop {
++                                    break;
++                                }
++                            }
++                        });
++                if worker.is_err() {
++                    return Ok(0);
++                }
++                let started = self.files;
++                loop {
++                    let (batch, status) = receive
++                        .recv()
++                        .map_err(|_| Problem::blocked("Incomplete source batch."))?;
++                    let mut at = 0;
++                    for leaf in &batch.files {
++                        let end = at + leaf.len();
++                        self.commit_leaf(leaf.name, leaf, &batch.bytes[at..end])?;
++                        at = end;
++                    }
++                    // Earlier content errors retain priority over a later
++                    // open failure. The last slot needs no replenishment.
++                    if status? {
++                        return Ok(self.files - started);
++                    }
++                    let _ = recycle.send(batch);
++                }
++            })
++        }
++    }
++
++    #[test]
++    fn stale_lengths_and_cancellation_cannot_overrun_a_batch() {
++        use crate::runtime::Limits;
++        use std::sync::{
++            Arc,
++            atomic::{AtomicBool, Ordering},
++        };
++        let project = tempfile::tempdir().unwrap();
++        let a = project.path().join("a.ts");
++        let b = project.path().join("b.ts");
++        let dir = root(project.path()).unwrap().1;
++        let names = "a.tsb.ts";
++        let spans = [(0..4, false), (4..8, false)];
++        let cancel = Arc::new(AtomicBool::new(false));
++        let clock = Clock::new(Limits::new(10, 1024), Arc::clone(&cancel));
++        let mut slot = Batch::new();
++        fs::write(&a, "a").unwrap();
++        fs::write(&b, vec![b'.'; PAGE]).unwrap();
++        let mut remaining = PAGE as u64;
++        assert!(
++            !slot
++                .fill(&dir, &clock, names, &spans, &mut remaining, false)
++                .unwrap()
++        );
++        assert_eq!(slot.files.len(), 1);
++        assert_eq!(remaining, PAGE as u64 - 1);
++        assert!(
++            slot.fill(&dir, &clock, names, &spans[1..], &mut remaining, false)
++                .is_err()
++        );
++        assert_eq!(remaining, PAGE as u64 - 1);
++        assert!(slot.files.is_empty());
++        let observed = Leaf::inspect(&dir, "a.ts").unwrap();
++        fs::write(&a, "longer").unwrap();
++        let mut byte = [0u8];
++        assert!(observed.read(&dir, &clock, &mut byte).is_err());
++        assert_eq!(byte, [0]);
++        cancel.store(true, Ordering::SeqCst);
++        assert!(
++            slot.fill(&dir, &clock, names, &spans, &mut remaining, false)
++                .is_err()
++        );
++        assert!(slot.files.is_empty());
++    }
++}
++
+ fn scanner<'a>(
+     clock: &'a Clock,
+     queries: &'a [String],
+@@ -1155,6 +1499,123 @@ mod tests {
+         }
+     }
+
++    #[test]
++    fn aligned_pages_keep_split_utf8_matches_and_full_revision() {
++        let project = tempfile::tempdir().unwrap();
++        let path = project.path().join("pages.ts");
++        let mut bytes = vec![b' '; LARGE_FILE as usize + 2 * PAGE + 74];
++        let mut hits = Vec::new();
++        for i in 1..=bytes.len() / PAGE {
++            let split = i % 3 + 1;
++            let start = i * PAGE - LOOKAHEAD - split;
++            bytes[start..start + 6].copy_from_slice("📦ok".as_bytes());
++            let end = i * PAGE - split;
++            bytes[end..end + 4].copy_from_slice("🦀".as_bytes());
++            bytes[end + 5] = b'\n';
++            hits.push((start, i));
++        }
++        fs::write(&path, &bytes).unwrap();
++        let clock = Clock::new(Limits::new(20, 1024), Arc::new(AtomicBool::new(false)));
++        let queries = ["📦ok".to_owned(), "🦀".to_owned()];
++        let mut scan = scanner(&clock, &queries, None).unwrap();
++        let first = scan.pass(project.path(), "pages.ts", false).unwrap();
++        for pattern in &scan.patterns {
++            assert_eq!(pattern.matches as usize, hits.len());
++            assert_eq!(pattern.hits.len(), HITS);
++        }
++        for (hit, (byte, line)) in scan.patterns[0].hits.iter().zip(hits) {
++            assert_eq!(hit["byte"], byte);
++            assert_eq!(hit["line"], line);
++        }
++        scan.verify = true;
++        assert_eq!(first, scan.pass(project.path(), "pages.ts", false).unwrap());
++        *bytes.last_mut().unwrap() = b'!';
++        fs::write(&path, &bytes).unwrap();
++        assert_ne!(first, scan.pass(project.path(), "pages.ts", false).unwrap());
++
++        let split = 4 * PAGE - LOOKAHEAD - 3;
++        bytes[split..split + 12].copy_from_slice(b"access_token");
++        fs::write(&path, &bytes).unwrap();
++        assert!(
++            scanner(&clock, &queries, None)
++                .unwrap()
++                .pass(project.path(), "pages.ts", false)
++                .is_err()
++        );
++    }
++
++    #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
++    #[test]
++    fn linux_leaf_preserves_the_portable_reader_and_digest() {
++        use std::os::unix::fs::{PermissionsExt, symlink};
++        let project = tempfile::tempdir().unwrap();
++        let dir = root(project.path()).unwrap().1;
++        let leaf = "A rounded name.ts";
++        let path = project.path().join(leaf);
++        let clock = Clock::new(Limits::new(20, 1024), Arc::new(AtomicBool::new(false)));
++        let queries = ["abc".to_owned(), "bca".to_owned()];
++        let mut fast = scanner(&clock, &queries, None).unwrap();
++        for len in [0, 1, 17, 511, 512, 8192, PAGE - 1, PAGE] {
++            let body = "abcabc\r\n".repeat(len / 8 + 1);
++            fs::write(&path, &body[..len]).unwrap();
++            for verify in [false, true] {
++                let mut portable = scanner(&clock, &queries, None).unwrap();
++                portable.verify = verify;
++                // A single file below LARGE_FILE uses the same v1 identity
++                // and always runs through checked_leaf and checked_read.
++                portable.file(&dir, leaf, leaf, true).unwrap();
++                fast = scanner(&clock, &queries, None).unwrap();
++                fast.verify = verify;
++                assert!(fast.short_leaf(&dir, leaf, leaf).unwrap());
++                assert_eq!((fast.files, fast.bytes), (portable.files, portable.bytes));
++                assert_eq!(fast.tree.clone().finalize(), portable.tree.finalize());
++                for (a, b) in fast.patterns.iter().zip(portable.patterns) {
++                    assert_eq!(a.matches, b.matches);
++                    assert_eq!(a.hits, b.hits);
++                }
++            }
++        }
++        fs::write(&path, vec![b' '; PAGE + 1]).unwrap();
++        assert!(!fast.short_leaf(&dir, leaf, leaf).unwrap());
++        fs::write(&path, "abc").unwrap();
++        fast.bytes = MAX_TOTAL - 2;
++        assert!(fast.short_leaf(&dir, leaf, leaf).is_err());
++        fs::set_permissions(&path, fs::Permissions::from_mode(0o1600)).unwrap();
++        assert!(!fast.short_leaf(&dir, leaf, leaf).unwrap());
++        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
++        symlink(leaf, project.path().join("other.ts")).unwrap();
++        assert!(!fast.short_leaf(&dir, "other.ts", "other.ts").unwrap());
++        fs::hard_link(&path, project.path().join("alias.ts")).unwrap();
++        assert!(!fast.short_leaf(&dir, leaf, leaf).unwrap());
++    }
++
++    #[test]
++    fn name_screening_covers_nonmatching_files() {
++        let project = tempfile::tempdir().unwrap();
++        let clock = Clock::new(Limits::new(20, 1024), Arc::new(AtomicBool::new(false)));
++        let queries = ["visible".to_owned()];
++        for i in 0..65 {
++            fs::write(project.path().join(format!("file_{i}.ts")), "visible").unwrap();
++        }
++        let scan = || {
++            scanner(&clock, &queries, None)
++                .unwrap()
++                .pass(project.path(), ".", true)
++        };
++        assert!(scan().is_ok());
++        for name in [
++            "late_ghp_example.py",
++            "sk-12345678901234567890.ts",
++            "aCCesS_tOken.rs",
++        ] {
++            let path = project.path().join(name);
++            fs::write(&path, "no match").unwrap();
++            assert!(scan().is_err(), "{name}");
++            fs::remove_file(&path).unwrap();
++        }
++        assert!(scan().is_ok());
++    }
++
+     #[test]
+     fn changed_second_walk_exposes_a_different_revision_even_without_a_hit() {
+         let dir = tempfile::tempdir().unwrap();
