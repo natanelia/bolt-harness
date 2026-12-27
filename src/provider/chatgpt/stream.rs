@@ -487,8 +487,9 @@ pub(super) fn decide(
     clock: &Clock,
     metrics: &mut Metrics,
     usage: &mut Usage,
+    collect_status: bool,
     notice: impl FnOnce(u64),
-) -> Result<String> {
+) -> Result<(String, Option<super::StatusSample>)> {
     let access = Zeroizing::new(std::mem::take(&mut prepared.grant.access_token));
     let body = prepared.body;
     let client = prepared.http.clone();
@@ -498,7 +499,7 @@ pub(super) fn decide(
         provider::https::wait_with_notice(clock, 150, notice, move |clock, notify| {
             let mut m = Metrics::default();
             let reply = client
-                .request(Endpoint::Responses, &body, Some(&access))
+                .request(Endpoint::Responses, &body, Some(&access), collect_status)
                 .map_err(|_| lost())?;
             m.headers_us = Some(clock.elapsed().saturating_sub(start));
             if reply.status != 200 {
@@ -517,7 +518,7 @@ pub(super) fn decide(
                 return Err(lost());
             }
             let decoded = read(reply.body.into_reader(), clock, &mut m, start, notify);
-            Ok((decoded, m, false))
+            Ok((decoded.map(|done| (done, reply.reported)), m, false))
         })
         .map_err(|_| lost())?;
     metrics.response_clock = Some(crate::runtime::ResponseClock::HttpBody);
@@ -528,7 +529,7 @@ pub(super) fn decide(
     if disconnected {
         return Err(prepared.lock.disconnected()?);
     }
-    let done = result.map_err(|e| {
+    let (done, reported) = result.map_err(|e| {
         if e.status == Status::Provider {
             e
         } else {
@@ -557,7 +558,9 @@ pub(super) fn decide(
             "The ChatGPT decision did not match the action schema. Return exactly one action.",
         )
     })?;
-    serde_json::to_string(&envelope.action).map_err(|_| lost())
+    let action = serde_json::to_string(&envelope.action).map_err(|_| lost())?;
+    let status = reported.map(|limits| limits.sample(done.input, done.output));
+    Ok((action, status))
 }
 
 #[cfg(test)]

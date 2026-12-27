@@ -3,6 +3,7 @@
 mod browser;
 mod identity;
 mod key;
+mod status;
 mod stream;
 mod vault;
 mod wire;
@@ -17,6 +18,7 @@ use crate::{
 use identity::{Failure, exchange, form, now};
 use key::Key;
 use serde_json::{Value, json};
+pub(crate) use status::StatusSample;
 use std::{
     env,
     io::{self, IsTerminal},
@@ -725,9 +727,10 @@ impl Ready<'_> {
         clock: &Clock,
         metrics: &mut Metrics,
         usage: &mut Usage,
+        collect_status: bool,
         notice: impl FnOnce(u64),
-    ) -> Result<String> {
-        stream::decide(self, clock, metrics, usage, notice)
+    ) -> Result<(String, Option<StatusSample>)> {
+        stream::decide(self, clock, metrics, usage, collect_status, notice)
     }
 }
 

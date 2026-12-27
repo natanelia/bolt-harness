@@ -1,11 +1,11 @@
 //! First paint is local. A route label describes configuration, never a
 //! successful login. No credential lookup or repository walk on startup.
-use super::{Route, Session, chatgpt, terminal};
+use super::{Route, Session, terminal};
 use std::{fmt::Write, path::Path};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-fn label(value: &str, room: usize) -> String {
+pub(super) fn label(value: &str, room: usize) -> String {
     if value.contains(['\r', '\n', '\t', '\u{2028}', '\u{2029}'])
         || bolt_core::safe_text(value).is_err()
     {
@@ -24,89 +24,69 @@ fn label(value: &str, room: usize) -> String {
     value.into()
 }
 
-fn project(base: &Path, width: usize) -> String {
+pub(super) fn project(base: &Path, width: usize) -> String {
     let cwd = if base == Path::new(".") {
         std::env::current_dir().ok()
     } else {
         None
     };
     let base = cwd.as_deref().unwrap_or(base);
-    let name = base.file_name().unwrap_or_else(|| base.as_os_str());
+    let name = base.file_name().unwrap_or(base.as_os_str());
     label(&name.to_string_lossy(), width)
 }
 
 impl Session {
     pub(super) fn welcome(&self, color: bool, profile: Option<&str>) {
         let (width, height) = terminal::size();
-        let (accent, light, strong, dim, end) = if color {
-            (
-                "\x1b[1;38;5;209m",
-                "\x1b[38;5;216m",
-                "\x1b[1m",
-                "\x1b[2m",
-                "\x1b[0m",
-            )
+        let (blue, bold, dim, end) = if color {
+            ("\x1b[1;38;5;75m", "\x1b[1m", "\x1b[2m", "\x1b[0m")
         } else {
-            ("", "", "", "", "")
+            ("", "", "", "")
         };
         let setup = &self.setup;
-        let chat = matches!(setup.provider, Route::ChatGpt);
-        let provider = match setup.provider {
-            Route::ChatGpt => "ChatGPT",
-            Route::Local => "Local model",
-            Route::Codex => "Codex CLI",
-            Route::Bedrock => "Amazon Bedrock",
-            Route::Session => "Session",
-        };
-        let model = setup.model.as_deref().unwrap_or(if chat {
-            chatgpt::DEFAULT_MODEL
-        } else {
-            "default"
-        });
         let fresh = self.offer_preview("");
-        let mut out = String::with_capacity(440);
-        if height < 9 || width < 26 {
-            let _ = writeln!(out, " {accent}Bolt{end}  {dim}{provider}{end}");
+        let width = width.min(113);
+        let mut out = String::with_capacity(300);
+        let title = if setup.session.is_some() {
+            "Session"
         } else {
-            let available = width.saturating_sub(11).min(100);
-            let mut route = provider.to_owned();
-            if available > provider.len() + 6 {
-                route.push_str(" · ");
-                route.push_str(&label(model, available - provider.len() - 3));
-            }
-            let scope = if available > 40 && fresh {
-                "  ·  private patches"
-            } else {
-                ""
-            };
-            let folder = project(&setup.scope.base, available - scope.chars().count());
-            if height >= 14 {
-                out.push('\n');
-            }
-            let _ = write!(out, "  {light} ▗▄█▀{end}   {strong}Bolt{end}");
-            if available >= VERSION.len() + 7 {
-                let _ = write!(out, "  {dim}v{VERSION}{end}");
-            }
+            "New chat"
+        };
+        if width >= 27 && height >= 9 {
             let _ = write!(
                 out,
-                "\n  {accent}▟██▛ {end}   {route}\n  {accent} ▝▛  {end}   {dim}{folder}{scope}{end}\n"
+                "\n  {blue}◈{end} {bold}Bolt{end}  {dim}/  {title}{end}"
             );
-            if height >= 12 && fresh {
-                if height >= 14 {
-                    out.push('\n');
-                }
-                if chat && self.limits.bare && setup.account.is_none() {
-                    let _ = writeln!(out, "  {dim}No profile  ·  /show{end}");
-                } else if chat {
-                    let _ = write!(out, "  {light}/login{end} {dim}sign in{end}");
-                    if width >= 39 {
-                        let _ = write!(out, "    {light}/help{end} {dim}get started{end}");
-                    }
-                    out.push('\n');
-                } else {
-                    let _ = writeln!(out, "  {light}/help{end} {dim}get started{end}");
-                }
+            if width >= 55 {
+                let gap = width.saturating_sub(16 + title.len() + VERSION.len());
+                let _ = write!(out, "{dim}{:gap$}v{VERSION}{end}", "");
             }
+            out.push('\n');
+            if fresh && setup.session.is_none() && height >= 12 {
+                let prompt = if width >= 33 {
+                    "What should we build?"
+                } else {
+                    "Start a task"
+                };
+                let left = width.saturating_sub(prompt.len()) / 2;
+                let _ = writeln!(out, "\n{bold}{:left$}{prompt}{end}", "");
+                let hint = if matches!(setup.provider, Route::ChatGpt)
+                    && self.limits.bare
+                    && setup.account.is_none()
+                {
+                    "/show  Select a profile"
+                } else if matches!(setup.provider, Route::ChatGpt) && width >= 48 {
+                    "/login  Sign in with ChatGPT    /help  Guide"
+                } else if matches!(setup.provider, Route::ChatGpt) {
+                    "/login  Sign in"
+                } else {
+                    "/help  Quick guide"
+                };
+                let left = width.saturating_sub(hint.len()) / 2;
+                let _ = writeln!(out, "{dim}{:left$}{hint}{end}\n", "");
+            }
+        } else {
+            let _ = writeln!(out, " {bold}Bolt{end}");
         }
         print!("{out}");
         if let Some(profile) = profile {
@@ -114,21 +94,23 @@ impl Session {
         }
         // Explicit access, execution and spending choices stay visible.
         if !fresh
+            || setup.session.is_some()
             || self.limits.policy_id.is_some()
             || setup.allow_metered
-            || setup.local_profile.is_some()
             || setup.bedrock_budget.is_some()
             || self.limits.fail_fast
             || setup.addons.summary().is_some()
         {
             self.show();
+        } else if setup.local_profile.is_some() {
+            println!("  {dim}Local model · no metered dispatch · No files selected{end}");
         }
     }
 
     pub(super) fn quick_help(&self) {
         let color = std::env::var_os("NO_COLOR").is_none();
         let (accent, bold, end) = if color {
-            ("\x1b[1;38;5;209m", "\x1b[1m", "\x1b[0m")
+            ("\x1b[1;38;5;75m", "\x1b[1m", "\x1b[0m")
         } else {
             ("", "", "")
         };
@@ -178,6 +160,8 @@ impl Session {
             "All commands",
         );
         row("/tools", "Inspect add-ons and available tools", "Add-ons");
+        row("/statusline", "Customize the bottom bar", "Bottom bar");
+        row("/status", "View usage and limits", "Usage");
         row("/exit", "Leave Bolt", "Quit");
         println!("{text}");
     }

@@ -149,7 +149,7 @@ impl Session {
         let mut lines = if ui.inline() {
             format!(
                 "  {}  {}\n  {request_text}\n  {}\n\n  {}  {} selected · {} omitted · {}",
-                ui.style("Review request", "1;38;5;209"),
+                ui.style("Review request", "1;38;5;75"),
                 ui.style(kind, "1"),
                 printable(root),
                 ui.style("Files", "1"),

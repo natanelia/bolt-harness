@@ -1,4 +1,5 @@
 //! Integrity-framed journals. Persist an effect before dispatch. Never replay it.
+pub(crate) mod display;
 pub mod follow;
 mod frames;
 use frames::Frames;

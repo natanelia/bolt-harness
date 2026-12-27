@@ -94,9 +94,10 @@ fn collect(
         };
         let prompt = if ui.inline() {
             format!(
-                "{prefix}\n  {}  {}\n  Ctrl+C cancels. Pasting is disabled.",
-                ui.style("❯ Confirm", "1;38;5;209"),
-                ui.style(&instruction, "1")
+                "{prefix}\n  {}  {}\n     {}",
+                ui.style("›", "1;38;5;75"),
+                ui.style(&instruction, "1"),
+                ui.style("Ctrl+C cancels. Pasting is disabled.", "2")
             )
         } else {
             format!("{prefix}  Confirm     {instruction} Ctrl+C cancels. Pasting is disabled.")

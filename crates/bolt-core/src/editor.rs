@@ -2,9 +2,12 @@
 //! Normal command output stays in the terminal's native scrollback.
 mod composer;
 mod frame;
+mod status;
+mod transcript;
 use super::terminal;
 use composer::Composer;
 use frame::Frame;
+pub use status::status_line;
 use std::{
     io::{self, Write},
     sync::atomic::{AtomicBool, Ordering},
@@ -17,6 +20,7 @@ const PASTE_END: &[u8] = b"\x1b[201~";
 #[derive(Default)]
 pub struct Editor {
     composer: Composer,
+    status: Vec<String>,
     draft: String,
     cursor: usize,
     previous: String,
@@ -38,6 +42,11 @@ fn safe(c: char) -> bool {
         && !matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{2028}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}')
 }
 impl Editor {
+    /// Supply the display-only values for the next prompt. The ordering
+    /// comes from the user. An empty list hides the status line.
+    pub fn set_status(&mut self, cells: Vec<String>) {
+        self.status = cells;
+    }
     pub fn remember(&mut self, text: String) {
         self.previous = text;
     }
@@ -319,11 +328,7 @@ impl Editor {
                 && crate::safe_text(line).is_ok()
             {
                 if self.composer.enabled() {
-                    if !line.starts_with('/') && self.composer.color {
-                        writeln!(stdout, "\x1b[1;38;5;209m❯\x1b[0m {line}")?;
-                    } else {
-                        writeln!(stdout, "❯ {line}")?;
-                    }
+                    writeln!(stdout, "{}", self.composer.echo(line, size.0))?;
                 } else {
                     writeln!(stdout, "{label} › {line}")?;
                 }

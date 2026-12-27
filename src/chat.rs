@@ -1,5 +1,6 @@
 //! One bounded command at a time, with the same grants and verifier as the CLI.
 //! No shell or argument-string re-parsing. A prompt is never an approval.
+mod branch;
 mod checks;
 mod confirm;
 mod export;
@@ -9,6 +10,7 @@ mod pick;
 mod proposal;
 mod review;
 mod start;
+pub(crate) mod statusline;
 mod welcome;
 use crate::{
     Command, Setup, dispatch,
@@ -37,6 +39,7 @@ use std::{
 
 const GUIDE: &str =
     "  Describe a task in a new chat. Approve a local preview, then review the exact request.
+  /statusline   customize the bottom bar        /status  usage and limits
   /login        sign in with ChatGPT            /login status  check locally
   /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
@@ -78,6 +81,7 @@ const GUIDE: &str =
   /edit         recall previous input            /exit         leave Bolt";
 
 struct Session {
+    bar: statusline::Bar,
     setup: Setup,
     state: Option<PathBuf>,
     limits: Limits,
@@ -936,6 +940,7 @@ pub fn run(
     let mut writer = None;
     let mut watcher = None;
     let mut session = Session {
+        bar: statusline::Bar::open(&setup.scope.base, limits.bare || limits.no_history, plain),
         setup,
         state,
         limits,
@@ -1013,6 +1018,9 @@ pub fn run(
         } else {
             "ask"
         };
+        if !plain && !discard {
+            editor.set_status(session.status_cells(&cancel));
+        }
         let line = match editor
             .prompt(label, plain, &cancel)
             .map_err(|e| Problem::io("Cannot read interactive command", e))?
@@ -1035,8 +1043,17 @@ pub fn run(
         let (op, arg) = split(&line);
         match op {
             "exit" | "quit" if arg.is_empty() => break,
+            "statusline" => {
+                session.configure_status(arg, &cancel, color)?;
+                continue;
+            }
+            "status" if arg.is_empty() => {
+                session.show_status();
+                continue;
+            }
             "forget" if arg.is_empty() => {
                 editor.forget();
+                session.bar.forget();
                 session.question = None;
                 session.setup.scope.expect = None;
                 session.last = None;
@@ -1054,6 +1071,9 @@ pub fn run(
             _ => {}
         }
         let goal = matches!(op, "ask" | "fix");
+        if goal || op == "login" {
+            session.bar.sample = None;
+        }
         let parsed = if goal && !arg.is_empty() && session.offer_preview(arg) {
             session.cursor = None;
             session.last_scan = None;
@@ -1097,6 +1117,7 @@ pub fn run(
             ),
         };
         let mut ui = Ui::chat(plain, writer.take());
+        ui.collect_chatgpt_status = goal && !plain && session.bar.requests_quota();
         ui.watch_cancel(&cancel);
         let outcome = control
             .during(|| session.perform(action, &cancel, &mut ui))
@@ -1105,6 +1126,10 @@ pub fn run(
             })?;
         let started = ui.current_task().is_some();
         let proposal = ui.patch_shown && outcome == Status::Partial;
+        if goal && !plain {
+            session.bar.sample = ui.chatgpt_status.take();
+            session.bar.observe(ui.summary.take());
+        }
         writer = ui.finish_chat();
         if goal && outcome.code() != 0 && !started {
             if session.limits.help_level != Level::Minimal {

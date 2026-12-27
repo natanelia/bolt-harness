@@ -1897,6 +1897,8 @@ impl Agent<'_> {
                 result
             }
             Driver::ChatGpt(client) => {
+                self.ui.chatgpt_status = None;
+                let collect_status = self.ui.inline() && self.ui.collect_chatgpt_status;
                 let context = self.context(goal)?;
                 let ready = self.timed("authorize", |s, _| client.prepare(context, s.clock))?;
                 self.ui.progress(
@@ -1909,7 +1911,7 @@ impl Agent<'_> {
                 self.r.usage.chatgpt_requests += 1;
                 let mut notice = None;
                 let result = self.timed("chatgpt", |s, m| {
-                    ready.decide(s.clock, m, &mut s.r.usage, |us| {
+                    ready.decide(s.clock, m, &mut s.r.usage, collect_status, |us| {
                         notice = Some(s.ui.receiving(turn, us));
                     })
                 });
@@ -1922,7 +1924,9 @@ impl Agent<'_> {
                     }
                     self.r.issue(problem);
                 }
-                result
+                let (action, status) = result?;
+                self.ui.chatgpt_status = status;
+                Ok(action)
             }
             Driver::Codex(codex) => {
                 self.clock.admit_controller(true)?;

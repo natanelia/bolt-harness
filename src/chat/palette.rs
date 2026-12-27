@@ -6,6 +6,8 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("fix", "Ask for a private patch"),
     ("review", "Inspect changes and test results"),
     ("clear", "Reset file access, checks and add-ons"),
+    ("statusline", "Customize the bottom bar"),
+    ("status", "See model, access, limits and usage"),
     ("ask", "Ask about selected code"),
     ("edit", "Recall your previous request"),
     ("show", "See permissions, model and limits"),

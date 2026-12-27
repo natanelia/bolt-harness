@@ -56,7 +56,7 @@ impl Ui {
         };
         let mut out = format!(
             "  {}  {}    {}",
-            self.style("●", "38;5;209"),
+            self.style("●", "38;5;75"),
             self.style(action, "1"),
             self.style("Ctrl+C to stop", "2")
         );
@@ -68,7 +68,7 @@ impl Ui {
                 out,
                 "\n     Required checks · {} · {}",
                 short(&frozen.id),
-                printable(&frozen.plan.limitation())
+                printable(frozen.plan.limitation())
             );
         }
         if let Some(s) = &r.session {
@@ -102,7 +102,7 @@ impl Ui {
         };
         let mut line = format!(
             "  {}  {}",
-            self.style("•", "38;5;209"),
+            self.style("•", "38;5;75"),
             self.style(name, "1")
         );
         if let Some(path) = payload["path"].as_str() {
@@ -122,7 +122,7 @@ impl Ui {
         {
             return format!(
                 "  {}  {}  {bytes} bytes",
-                self.style("•", "38;5;209"),
+                self.style("•", "38;5;75"),
                 self.style("Edited private copy", "1")
             );
         }
@@ -137,7 +137,7 @@ impl Ui {
         };
         format!(
             "  {}  {}  {}",
-            self.style("•", "38;5;209"),
+            self.style("•", "38;5;75"),
             self.style(name, "1"),
             printable(text)
         )
@@ -154,7 +154,13 @@ impl Ui {
         } else {
             r.status.title()
         };
-        format!("\n  {}  {}", self.style(mark, ink), self.style(title, ink))
+        format!(
+            "\n  {}  {}   {} {}",
+            self.style("◈", "38;5;75"),
+            self.style("Bolt", "1"),
+            self.style(mark, ink),
+            self.style(title, ink)
+        )
     }
 
     pub(super) fn economics(&self, r: &Receipt) -> String {

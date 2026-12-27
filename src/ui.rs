@@ -73,7 +73,11 @@ pub struct Ui {
     destination: Destination,
     pub json: bool,
     chat: Chat,
+    pub(crate) summary: Option<Box<crate::chat::statusline::Summary>>,
     pub(crate) patch_shown: bool,
+    // Opt-in terminal display only. Never project these into events or receipts.
+    pub(crate) collect_chatgpt_status: bool,
+    pub(crate) chatgpt_status: Option<crate::provider::chatgpt::StatusSample>,
     color: bool,
     seq: u32,
     task: Option<String>,
@@ -171,7 +175,10 @@ impl Ui {
             destination: Destination::Output(sink),
             json,
             chat: Chat::Off,
+            summary: None,
             patch_shown: false,
+            collect_chatgpt_status: false,
+            chatgpt_status: None,
             color: !plain
                 && !json
                 && std::io::stdout().is_terminal()
@@ -194,7 +201,10 @@ impl Ui {
             },
             json: true,
             chat: Chat::Off,
+            summary: None,
             patch_shown: false,
+            collect_chatgpt_status: false,
+            chatgpt_status: None,
             color: false,
             seq: 0,
             task: None,
@@ -854,6 +864,9 @@ impl Ui {
             }
         }
         self.event("terminal", data, &msg)?;
+        if self.inline() {
+            self.summary = Some(Box::new(crate::chat::statusline::Summary::capture(r)));
+        }
         self.patch_shown = self.inline() && !r.patch.is_empty() && r.pending.is_none();
         Ok(())
     }
@@ -1010,21 +1023,21 @@ impl Ui {
             if !r.patch.is_empty() && bolt_core::terminal::size().0 < 67 {
                 msg.push_str(&format!(
                     "\n\n  {}   {}   {}",
-                    self.style("/review", "1;38;5;209"),
-                    self.style("/why", "1;38;5;209"),
-                    self.style("/edit", "1;38;5;209")
+                    self.style("/review", "1;38;5;75"),
+                    self.style("/why", "1;38;5;75"),
+                    self.style("/edit", "1;38;5;75")
                 ));
             } else if !r.patch.is_empty() {
                 msg.push_str(&format!(
                     "\n\n  {}  full diff    {}  evidence    {}  recall request",
-                    self.style("/review", "1;38;5;209"),
-                    self.style("/why", "1;38;5;209"),
-                    self.style("/edit", "1;38;5;209")
+                    self.style("/review", "1;38;5;75"),
+                    self.style("/why", "1;38;5;75"),
+                    self.style("/edit", "1;38;5;75")
                 ));
             } else {
                 msg.push_str(&format!(
                     "\n     {}  evidence · task {}",
-                    self.style("/why", "1;38;5;209"),
+                    self.style("/why", "1;38;5;75"),
                     short(&r.task)
                 ));
             }

@@ -45,6 +45,7 @@ pub(super) struct Reply {
     pub status: u16,
     pub stream: bool,
     pub body: ureq::Body,
+    pub reported: Option<super::status::Reported>,
 }
 
 impl Reply {
@@ -73,7 +74,13 @@ impl Client {
         Self(crate::provider::https::agent(secure))
     }
 
-    pub fn request(&self, endpoint: Endpoint, data: &str, bearer: Option<&str>) -> Result<Reply> {
+    pub fn request(
+        &self,
+        endpoint: Endpoint,
+        data: &str,
+        bearer: Option<&str>,
+        collect_status: bool,
+    ) -> Result<Reply> {
         use Endpoint::*;
         let url = endpoint.url();
         #[cfg(test)]
@@ -128,6 +135,9 @@ impl Client {
         Ok(Reply {
             status,
             stream,
+            reported: (collect_status && endpoint == Responses && status == 200 && stream).then(
+                || super::status::Reported::capture(response.headers(), crate::runtime::wall_ms()),
+            ),
             body: response.into_body(),
         })
     }
@@ -143,8 +153,12 @@ impl Client {
     ) -> Result<(u16, Zeroizing<Vec<u8>>)> {
         let client = self.clone();
         wait(clock, 25, move |_| {
-            let response =
-                client.request(endpoint, &form, bearer.as_deref().map(String::as_str))?;
+            let response = client.request(
+                endpoint,
+                &form,
+                bearer.as_deref().map(String::as_str),
+                false,
+            )?;
             let status = response.status;
             let limit = if endpoint == Endpoint::Models {
                 2 * 1024 * 1024

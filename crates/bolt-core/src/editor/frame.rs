@@ -59,6 +59,8 @@ impl Frame {
     ) -> String {
         let composer = editor.composer;
         let rails = composer.enabled() && size.0 >= 22 && size.1 >= 6;
+        let width = size.0.min(113);
+        let tools = rails && size.1 >= 10;
         let overflow = editor.overflow;
         let panel = if rails {
             composer.panel(&editor.draft)
@@ -74,7 +76,7 @@ impl Frame {
         let mut out = if full { self.erase() } else { String::new() };
         let mut repaint_panel = full || self.panel != panel;
         if full && rails {
-            composer.rule(&mut out, size.0);
+            composer.rule(&mut out, width, true);
             out.push_str("\r\n");
         }
         for (row, &line) in lines.iter().enumerate() {
@@ -91,7 +93,9 @@ impl Frame {
                 self.position(row, 0, &mut out);
             }
             repaint_panel |= panel != Panel::Idle;
-            if row == 0 {
+            if rails {
+                composer.prefix(&mut out, prefix, false);
+            } else if row == 0 {
                 composer.prefix(&mut out, prefix, true);
             } else if indent >= 2 {
                 for _ in 2..indent {
@@ -103,10 +107,10 @@ impl Frame {
             if ghost {
                 composer.prefix(
                     &mut out,
-                    if size.0 >= 37 {
-                        "Describe a task or ask a question"
+                    if width >= 45 {
+                        "Ask Bolt to build, fix, or explain…"
                     } else {
-                        "Describe a task"
+                        "Ask Bolt…"
                     },
                     false,
                 );
@@ -116,10 +120,13 @@ impl Frame {
             if !full {
                 out.push_str("\x1b[K");
             }
+            if rails {
+                composer.close_row(&mut out, width);
+            }
             self.lines[row].clear();
             self.lines[row].push_str(line);
             self.caret = row;
-            self.column = if !ghost && line.is_ascii() {
+            self.column = if !rails && !ghost && line.is_ascii() {
                 indent + line.len()
             } else {
                 usize::MAX
@@ -144,15 +151,24 @@ impl Frame {
             if !full {
                 out.push_str("\x1b[J");
             }
-            composer.rule(&mut out, size.0);
+            if tools {
+                composer.toolbar(&mut out, width);
+                out.push_str("\r\n");
+            }
+            composer.rule(&mut out, width, false);
             out.push_str("\r\n");
+            let start = out.len();
             let extra = composer.footer(
                 &mut out,
                 &editor.draft,
-                size.0,
-                size.1.saturating_sub(rows + 3),
+                width,
+                size.1.saturating_sub(rows + 3 + usize::from(tools)),
+                &editor.status,
             );
-            self.caret = rows + extra;
+            if extra == 0 {
+                out.truncate(start - 2);
+            }
+            self.caret = rows + extra + usize::from(tools);
             self.column = usize::MAX;
         }
         self.panel = panel;
@@ -203,7 +219,12 @@ impl Editor {
         let line = &mut frame.lines[frame.caret];
         if at_end
             && self.cursor + input.len() <= CAP
-            && frame.column + input.len() < size.0
+            && frame.column + input.len()
+                < if frame.rails {
+                    size.0.min(113) - 3
+                } else {
+                    size.0
+                }
             && self.draft.as_bytes().last().is_none_or(u8::is_ascii)
             && input.iter().all(|b| (32..=126).contains(b))
         {
@@ -238,7 +259,11 @@ impl Editor {
                 line.pop();
                 self.cursor -= 1;
                 frame.column -= 1;
-                Some(b"\x1b[D\x1b[K")
+                if frame.rails {
+                    Some(b"\x1b[D \x1b[D")
+                } else {
+                    Some(b"\x1b[D\x1b[K")
+                }
             }
             _ => None,
         }
@@ -246,20 +271,27 @@ impl Editor {
 
     pub(super) fn render(&self, label: &str, size: (usize, usize), old: &mut Frame) -> String {
         let enabled = self.composer.enabled();
+        let rails = enabled && size.0 >= 22 && size.1 >= 6;
         let label_prefix;
         let prefix = if size.0 < 4 {
             ""
+        } else if rails {
+            "│  "
         } else if enabled {
-            "❯ "
+            "› "
         } else {
             label_prefix = format!("{label} › ");
             &label_prefix
         };
-        let columns = size.0.saturating_sub(prefix.width() + 1).clamp(1, CAP);
+        let columns = if rails {
+            size.0.min(113) - 7
+        } else {
+            size.0.saturating_sub(prefix.width() + 1).clamp(1, CAP)
+        };
         let visible = size
             .1
-            .saturating_sub(if enabled && size.0 >= 22 && size.1 >= 6 {
-                5
+            .saturating_sub(if rails {
+                5 + usize::from(size.1 >= 10)
             } else {
                 3
             })

@@ -48,51 +48,74 @@ impl Composer {
     }
     fn matches(self, draft: &str) -> impl Iterator<Item = &'static Entry> {
         let prefix = draft.strip_prefix('/').unwrap_or(draft);
+        // Keep the selected row consistent with what Enter will submit.
+        // A longer prefix match (e.g. /statusline) may appear first in the catalog.
         self.entries
             .iter()
-            .filter(move |(name, _)| name.starts_with(prefix))
+            .find(|(name, _)| *name == prefix)
+            .into_iter()
+            .chain(
+                self.entries
+                    .iter()
+                    .filter(move |(name, _)| name.len() > prefix.len() && name.starts_with(prefix)),
+            )
     }
     pub fn prefix(self, out: &mut String, marker: &str, accent: bool) {
         if self.color {
-            out.push_str(if accent {
-                "\x1b[1;38;5;209m"
-            } else {
-                "\x1b[2m"
-            });
+            out.push_str(if accent { "\x1b[1;38;5;75m" } else { "\x1b[2m" });
         }
         out.push_str(marker);
         if self.color {
             out.push_str("\x1b[0m");
         }
     }
-    pub fn rule(self, out: &mut String, cols: usize) {
+    pub fn rule(self, out: &mut String, cols: usize, top: bool) {
+        let (left, right) = if top { ('╭', '╮') } else { ('╰', '╯') };
         if self.color {
-            out.push_str("\x1b[2m");
+            out.push_str("\x1b[2m")
         }
-        // Leave the final cell clear to avoid entering wrap-pending mode.
-        for _ in 0..cols.saturating_sub(1).min(160) {
+        out.push(left);
+        for _ in 0..cols.saturating_sub(3) {
             out.push('─');
         }
+        out.push(right);
         if self.color {
-            out.push_str("\x1b[0m");
+            out.push_str("\x1b[0m")
         }
     }
-    pub fn footer(self, out: &mut String, draft: &str, width: usize, available: usize) -> usize {
+    pub fn close_row(self, out: &mut String, cols: usize) {
+        let _ = write!(out, "\x1b[{}G", cols - 1);
+        self.prefix(out, "│", false);
+    }
+    pub fn toolbar(self, out: &mut String, cols: usize) {
+        self.prefix(out, "│  ", false);
+        self.prefix(out, "/ Commands", false);
+        if cols >= 55 {
+            self.prefix(out, "    Ctrl+J New line", false);
+        }
+        if cols >= 34 {
+            let _ = write!(out, "\x1b[{}G", cols - 12);
+            self.prefix(out, "Enter ↵", true);
+        }
+        self.close_row(out, cols);
+    }
+    pub fn footer(
+        self,
+        out: &mut String,
+        draft: &str,
+        width: usize,
+        available: usize,
+        cells: &[String],
+    ) -> usize {
         if available == 0 {
             return 0;
         }
         let columns = width.saturating_sub(1).min(160);
         match self.panel(draft) {
             Panel::Idle => {
-                let hint = if columns >= 62 {
-                    "  ? shortcuts   / commands   Ctrl+J new line   Ctrl+C clear"
-                } else if columns >= 29 {
-                    "  ? shortcuts   / commands"
-                } else {
-                    "  ? shortcuts"
-                };
-                self.prefix(out, hint, false);
-                1
+                let line = super::status_line(cells, width, self.color);
+                out.push_str(&line);
+                usize::from(!line.is_empty())
             }
             Panel::Shortcuts => {
                 const KEYS: &[&str] = &[
@@ -139,9 +162,9 @@ impl Composer {
                     }
                     let active = i == selected;
                     if active && self.color {
-                        out.push_str("\x1b[1;38;5;209m");
+                        out.push_str("\x1b[1;38;5;75m");
                     }
-                    out.push_str(if active { "❯ /" } else { "  /" });
+                    out.push_str(if active { "› /" } else { "  /" });
                     out.push_str(name);
                     if active && self.color {
                         out.push_str("\x1b[0m");
@@ -282,6 +305,17 @@ mod tests {
     }
 
     #[test]
+    fn exact_name_wins_over_longer_prefixes_until_navigation() {
+        let mut e = Editor::interactive(&[("statusline", "Customize"), ("status", "Show")], false);
+        assert_eq!(
+            keys(&mut e, b"/status\r"),
+            Some(Input::Submit("/status".into()))
+        );
+        assert_eq!(keys(&mut e, b"/status\x1b[B\r"), None);
+        assert_eq!(e.draft, "/statusline ");
+    }
+
+    #[test]
     fn navigation_is_only_active_in_a_visible_menu() {
         let mut e = Editor::interactive(COMMANDS, true);
         keys(&mut e, b"/r");
@@ -322,24 +356,21 @@ mod tests {
         let mut frame = Frame::default();
         let size = (80, 24);
         let opening = e.render("ask", size, &mut frame);
-        assert!(opening.ends_with("\r\x1b[2C"));
-        assert_eq!(opening.matches('─').count(), 158);
+        assert!(opening.ends_with("\r\x1b[3C"));
+        assert_eq!(opening.matches('─').count(), 154);
         assert!(e.incremental(b"B", size, &mut frame).is_none());
         e.key(b'B');
         let first = e.render("ask", size, &mut frame);
-        assert!(first.ends_with("B\x1b[K"));
+        assert!(first.contains("B\x1b[K"));
         assert!(!first.contains(['─', '\n']));
         assert_eq!(e.incremental(b"uild", size, &mut frame), Some(&b"uild"[..]));
         assert_eq!(
             e.incremental(b"\x7f", size, &mut frame),
-            Some(&b"\x1b[D\x1b[K"[..])
+            Some(&b"\x1b[D \x1b[D"[..])
         );
         assert_eq!(e.render("ask", size, &mut frame), "");
         e.key(21);
-        assert!(
-            e.render("ask", size, &mut frame)
-                .contains("Describe a task")
-        );
+        assert!(e.render("ask", size, &mut frame).contains("Ask Bolt"));
         assert_eq!(frame.erase(), "\r\x1b[1A\x1b[J");
     }
 
@@ -350,7 +381,9 @@ mod tests {
             for height in 1..=7 {
                 for input in ["", "?", "/", "/re", "/none"] {
                     let mut dest = String::new();
-                    let n = e.composer.footer(&mut dest, input, cols, height);
+                    let n =
+                        e.composer
+                            .footer(&mut dest, input, cols, height, &["model".to_string()]);
                     assert_eq!(dest.lines().count(), n);
                     assert!(n <= height && dest.lines().all(|row| row.width() < cols));
                     assert!(!dest.contains('\x1b'));
