@@ -2,8 +2,24 @@
   "engines": {
     "tla-ts": {
       "depth": 7,
-      "generated": 6741,
+      "generated": 8352,
       "mutations": {
+        "accept_badIdentity": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "accept_duplicate": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "accept_hash": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "accept_trailing": {
+          "steps": 3,
+          "violated": "Structure"
+        },
         "allow_badGrade": {
           "steps": 2,
           "violated": "Admitted"
@@ -16,6 +32,14 @@
           "steps": 2,
           "violated": "Admitted"
         },
+        "allow_indexLimit": {
+          "steps": 2,
+          "violated": "Admitted"
+        },
+        "allow_space": {
+          "steps": 2,
+          "violated": "Admitted"
+        },
         "allow_unfinished": {
           "steps": 2,
           "violated": "Admitted"
@@ -24,9 +48,17 @@
           "steps": 2,
           "violated": "Admitted"
         },
+        "available_corruption": {
+          "steps": 3,
+          "violated": "Quarantined"
+        },
         "displaced_file": {
           "steps": 4,
           "violated": "Prefix"
+        },
+        "export_late": {
+          "steps": 4,
+          "violated": "ReviewOnly"
         },
         "false_private": {
           "steps": 3,
@@ -44,7 +76,15 @@
           "steps": 3,
           "violated": "NoEarlyWrite"
         },
+        "ignore_late_original": {
+          "steps": 6,
+          "violated": "Withdrawal"
+        },
         "ignore_revocation": {
+          "steps": 3,
+          "violated": "NoEarlyWrite"
+        },
+        "index_before_swap": {
           "steps": 3,
           "violated": "NoEarlyWrite"
         },
@@ -71,6 +111,26 @@
         "initial_revision": {
           "steps": 5,
           "violated": "Reconstructed"
+        },
+        "intent_badIndex": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "intent_none": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "intent_torn": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "intent_wrong": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "late_backup": {
+          "steps": 6,
+          "violated": "Reopened"
         },
         "late_destination": {
           "steps": 6,
@@ -116,6 +176,10 @@
           "steps": 3,
           "violated": "Recognized"
         },
+        "lose_stop": {
+          "steps": 7,
+          "violated": "Physical"
+        },
         "lost_swap": {
           "steps": 4,
           "violated": "Prefix"
@@ -131,6 +195,10 @@
         "no_pending_hold": {
           "steps": 3,
           "violated": "Held"
+        },
+        "orphan_originals": {
+          "steps": 3,
+          "violated": "Orphan"
         },
         "premature_ack": {
           "steps": 6,
@@ -159,6 +227,10 @@
         "repeat_save": {
           "steps": 4,
           "violated": "ApplyOnce"
+        },
+        "retain_unsynced": {
+          "steps": 6,
+          "violated": "Withdrawal"
         },
         "rewrite_on_verify": {
           "steps": 6,
@@ -208,13 +280,37 @@
           "steps": 4,
           "violated": "NoStaleSwap"
         },
+        "suppress_stop": {
+          "steps": 3,
+          "violated": "Stopped"
+        },
         "third_file": {
           "steps": 6,
           "violated": "Bounded"
         },
+        "time_badStop": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "time_badTrace": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "time_expired": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "time_regression": {
+          "steps": 3,
+          "violated": "Structure"
+        },
         "torn_done": {
           "steps": 3,
           "violated": "BoundMarker"
+        },
+        "torn_settlement": {
+          "steps": 3,
+          "violated": "Torn"
         },
         "unchecked_export": {
           "steps": 4,
@@ -244,22 +340,78 @@
           "steps": 3,
           "violated": "NoEarlyWrite"
         },
+        "unverified_digest": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_empty": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_fileA": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_fileB": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_missing": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_order": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_oversize": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_protected": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_sideDone": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_sideIntent": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_unknown": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_unsafe": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
         "use_pending": {
           "steps": 4,
           "violated": "Clear"
+        },
+        "wrong_kind": {
+          "steps": 3,
+          "violated": "Structure"
         },
         "wrong_revision": {
           "steps": 3,
           "violated": "BoundMarker"
         }
       },
-      "states": 1830,
+      "states": 2529,
       "version": "0.0.24",
       "witnesses": {
         "BusyReader": {
           "steps": 5,
           "violated": "UnreachableBusyReader"
         },
+        "CancelledReview": {
+          "steps": 6,
+          "violated": "UnreachableCancelledReview"
+        },
         "ChangedMarker_export": {
           "steps": 6,
           "violated": "UnreachableChangedMarker_export"
@@ -271,6 +423,22 @@
         "ChangedMarker_verify": {
           "steps": 6,
           "violated": "UnreachableChangedMarker_verify"
+        },
+        "ChangedOriginals_export": {
+          "steps": 6,
+          "violated": "UnreachableChangedOriginals_export"
+        },
+        "ChangedOriginals_note": {
+          "steps": 6,
+          "violated": "UnreachableChangedOriginals_note"
+        },
+        "ChangedOriginals_verify": {
+          "steps": 6,
+          "violated": "UnreachableChangedOriginals_verify"
+        },
+        "CurrentSave": {
+          "steps": 3,
+          "violated": "UnreachableCurrentSave"
         },
         "ExternalUndo": {
           "steps": 6,
@@ -288,9 +456,37 @@
           "steps": 5,
           "violated": "UnreachableInitialReplaced"
         },
+        "Invalid_fileA": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_fileA"
+        },
+        "Invalid_fileB": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_fileB"
+        },
+        "Invalid_missing": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_missing"
+        },
+        "Invalid_order": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_order"
+        },
+        "Invalid_sideDone": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_sideDone"
+        },
+        "Invalid_sideIntent": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_sideIntent"
+        },
         "KeepPending": {
           "steps": 4,
           "violated": "UnreachableKeepPending"
+        },
+        "LargeIndex": {
+          "steps": 2,
+          "violated": "UnreachableLargeIndex"
         },
         "LegacyChanged": {
           "steps": 6,
@@ -312,6 +508,10 @@
           "steps": 4,
           "violated": "UnreachableLostIntentSync"
         },
+        "LowJournalSpace": {
+          "steps": 2,
+          "violated": "UnreachableLowJournalSpace"
+        },
         "MarkerHold": {
           "steps": 3,
           "violated": "UnreachableMarkerHold"
@@ -319,6 +519,10 @@
         "NoIntent": {
           "steps": 3,
           "violated": "UnreachableNoIntent"
+        },
+        "NoLatePackage": {
+          "steps": 4,
+          "violated": "UnreachableNoLatePackage"
         },
         "NoResult_export": {
           "steps": 6,
@@ -332,9 +536,17 @@
           "steps": 6,
           "violated": "UnreachableNoResult_verify"
         },
+        "NoSwapOnBadList": {
+          "steps": 4,
+          "violated": "UnreachableNoSwapOnBadList"
+        },
         "OnlyIntegrity": {
           "steps": 6,
           "violated": "UnreachableOnlyIntegrity"
+        },
+        "OrphanedBackup": {
+          "steps": 3,
+          "violated": "UnreachableOrphanedBackup"
         },
         "PartialBackup": {
           "steps": 4,
@@ -343,6 +555,10 @@
         "Preview": {
           "steps": 5,
           "violated": "UnreachablePreview"
+        },
+        "Quarantine": {
+          "steps": 3,
+          "violated": "UnreachableQuarantine"
         },
         "RejectReplay": {
           "steps": 4,
@@ -359,6 +575,14 @@
         "SavedUnchecked": {
           "steps": 7,
           "violated": "UnreachableSavedUnchecked"
+        },
+        "Saved_cancelled": {
+          "steps": 7,
+          "violated": "UnreachableSaved_cancelled"
+        },
+        "Saved_deadline": {
+          "steps": 7,
+          "violated": "UnreachableSaved_deadline"
         },
         "Second_cancel": {
           "steps": 6,
@@ -388,6 +612,10 @@
           "steps": 4,
           "violated": "UnreachableShortIntent"
         },
+        "TornSettlement": {
+          "steps": 3,
+          "violated": "UnreachableTornSettlement"
+        },
         "UnacknowledgedNote": {
           "steps": 6,
           "violated": "UnreachableUnacknowledgedNote"
@@ -403,13 +631,41 @@
         "UncheckedExport": {
           "steps": 6,
           "violated": "UnreachableUncheckedExport"
+        },
+        "Withdraw_changedOriginal": {
+          "steps": 7,
+          "violated": "UnreachableWithdraw_changedOriginal"
+        },
+        "Withdraw_mixedFormat": {
+          "steps": 7,
+          "violated": "UnreachableWithdraw_mixedFormat"
+        },
+        "Withdraw_syncFailure": {
+          "steps": 7,
+          "violated": "UnreachableWithdraw_syncFailure"
         }
       }
     },
     "tlc": {
       "depth": 7,
-      "generated": 6741,
+      "generated": 8352,
       "mutations": {
+        "accept_badIdentity": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "accept_duplicate": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "accept_hash": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "accept_trailing": {
+          "steps": 3,
+          "violated": "Structure"
+        },
         "allow_badGrade": {
           "steps": 2,
           "violated": "Admitted"
@@ -422,6 +678,14 @@
           "steps": 2,
           "violated": "Admitted"
         },
+        "allow_indexLimit": {
+          "steps": 2,
+          "violated": "Admitted"
+        },
+        "allow_space": {
+          "steps": 2,
+          "violated": "Admitted"
+        },
         "allow_unfinished": {
           "steps": 2,
           "violated": "Admitted"
@@ -430,9 +694,17 @@
           "steps": 2,
           "violated": "Admitted"
         },
+        "available_corruption": {
+          "steps": 3,
+          "violated": "Quarantined"
+        },
         "displaced_file": {
           "steps": 4,
           "violated": "Prefix"
+        },
+        "export_late": {
+          "steps": 4,
+          "violated": "ReviewOnly"
         },
         "false_private": {
           "steps": 3,
@@ -450,7 +722,15 @@
           "steps": 3,
           "violated": "NoEarlyWrite"
         },
+        "ignore_late_original": {
+          "steps": 6,
+          "violated": "Withdrawal"
+        },
         "ignore_revocation": {
+          "steps": 3,
+          "violated": "NoEarlyWrite"
+        },
+        "index_before_swap": {
           "steps": 3,
           "violated": "NoEarlyWrite"
         },
@@ -477,6 +757,26 @@
         "initial_revision": {
           "steps": 5,
           "violated": "Reconstructed"
+        },
+        "intent_badIndex": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "intent_none": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "intent_torn": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "intent_wrong": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "late_backup": {
+          "steps": 6,
+          "violated": "Reopened"
         },
         "late_destination": {
           "steps": 6,
@@ -522,6 +822,10 @@
           "steps": 3,
           "violated": "Recognized"
         },
+        "lose_stop": {
+          "steps": 7,
+          "violated": "Physical"
+        },
         "lost_swap": {
           "steps": 4,
           "violated": "Prefix"
@@ -537,6 +841,10 @@
         "no_pending_hold": {
           "steps": 3,
           "violated": "Held"
+        },
+        "orphan_originals": {
+          "steps": 3,
+          "violated": "Orphan"
         },
         "premature_ack": {
           "steps": 6,
@@ -565,6 +873,10 @@
         "repeat_save": {
           "steps": 4,
           "violated": "ApplyOnce"
+        },
+        "retain_unsynced": {
+          "steps": 6,
+          "violated": "Withdrawal"
         },
         "rewrite_on_verify": {
           "steps": 6,
@@ -614,13 +926,37 @@
           "steps": 4,
           "violated": "NoStaleSwap"
         },
+        "suppress_stop": {
+          "steps": 3,
+          "violated": "Stopped"
+        },
         "third_file": {
           "steps": 6,
           "violated": "Bounded"
         },
+        "time_badStop": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "time_badTrace": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "time_expired": {
+          "steps": 3,
+          "violated": "Structure"
+        },
+        "time_regression": {
+          "steps": 3,
+          "violated": "Structure"
+        },
         "torn_done": {
           "steps": 3,
           "violated": "BoundMarker"
+        },
+        "torn_settlement": {
+          "steps": 3,
+          "violated": "Torn"
         },
         "unchecked_export": {
           "steps": 4,
@@ -650,21 +986,77 @@
           "steps": 3,
           "violated": "NoEarlyWrite"
         },
+        "unverified_digest": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_empty": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_fileA": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_fileB": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_missing": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_order": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_oversize": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_protected": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_sideDone": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_sideIntent": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_unknown": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
+        "unverified_unsafe": {
+          "steps": 3,
+          "violated": "OriginalsRequired"
+        },
         "use_pending": {
           "steps": 4,
           "violated": "Clear"
+        },
+        "wrong_kind": {
+          "steps": 3,
+          "violated": "Structure"
         },
         "wrong_revision": {
           "steps": 3,
           "violated": "BoundMarker"
         }
       },
-      "states": 1830,
+      "states": 2529,
       "version": "1.8.0",
       "witnesses": {
         "BusyReader": {
           "steps": 5,
           "violated": "UnreachableBusyReader"
+        },
+        "CancelledReview": {
+          "steps": 6,
+          "violated": "UnreachableCancelledReview"
         },
         "ChangedMarker_export": {
           "steps": 6,
@@ -677,6 +1069,22 @@
         "ChangedMarker_verify": {
           "steps": 6,
           "violated": "UnreachableChangedMarker_verify"
+        },
+        "ChangedOriginals_export": {
+          "steps": 6,
+          "violated": "UnreachableChangedOriginals_export"
+        },
+        "ChangedOriginals_note": {
+          "steps": 6,
+          "violated": "UnreachableChangedOriginals_note"
+        },
+        "ChangedOriginals_verify": {
+          "steps": 6,
+          "violated": "UnreachableChangedOriginals_verify"
+        },
+        "CurrentSave": {
+          "steps": 3,
+          "violated": "UnreachableCurrentSave"
         },
         "ExternalUndo": {
           "steps": 6,
@@ -694,9 +1102,37 @@
           "steps": 5,
           "violated": "UnreachableInitialReplaced"
         },
+        "Invalid_fileA": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_fileA"
+        },
+        "Invalid_fileB": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_fileB"
+        },
+        "Invalid_missing": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_missing"
+        },
+        "Invalid_order": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_order"
+        },
+        "Invalid_sideDone": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_sideDone"
+        },
+        "Invalid_sideIntent": {
+          "steps": 3,
+          "violated": "UnreachableInvalid_sideIntent"
+        },
         "KeepPending": {
           "steps": 4,
           "violated": "UnreachableKeepPending"
+        },
+        "LargeIndex": {
+          "steps": 2,
+          "violated": "UnreachableLargeIndex"
         },
         "LegacyChanged": {
           "steps": 6,
@@ -718,6 +1154,10 @@
           "steps": 4,
           "violated": "UnreachableLostIntentSync"
         },
+        "LowJournalSpace": {
+          "steps": 2,
+          "violated": "UnreachableLowJournalSpace"
+        },
         "MarkerHold": {
           "steps": 3,
           "violated": "UnreachableMarkerHold"
@@ -725,6 +1165,10 @@
         "NoIntent": {
           "steps": 3,
           "violated": "UnreachableNoIntent"
+        },
+        "NoLatePackage": {
+          "steps": 4,
+          "violated": "UnreachableNoLatePackage"
         },
         "NoResult_export": {
           "steps": 6,
@@ -738,9 +1182,17 @@
           "steps": 6,
           "violated": "UnreachableNoResult_verify"
         },
+        "NoSwapOnBadList": {
+          "steps": 4,
+          "violated": "UnreachableNoSwapOnBadList"
+        },
         "OnlyIntegrity": {
           "steps": 6,
           "violated": "UnreachableOnlyIntegrity"
+        },
+        "OrphanedBackup": {
+          "steps": 3,
+          "violated": "UnreachableOrphanedBackup"
         },
         "PartialBackup": {
           "steps": 4,
@@ -749,6 +1201,10 @@
         "Preview": {
           "steps": 5,
           "violated": "UnreachablePreview"
+        },
+        "Quarantine": {
+          "steps": 3,
+          "violated": "UnreachableQuarantine"
         },
         "RejectReplay": {
           "steps": 4,
@@ -765,6 +1221,14 @@
         "SavedUnchecked": {
           "steps": 7,
           "violated": "UnreachableSavedUnchecked"
+        },
+        "Saved_cancelled": {
+          "steps": 7,
+          "violated": "UnreachableSaved_cancelled"
+        },
+        "Saved_deadline": {
+          "steps": 7,
+          "violated": "UnreachableSaved_deadline"
         },
         "Second_cancel": {
           "steps": 6,
@@ -794,6 +1258,10 @@
           "steps": 4,
           "violated": "UnreachableShortIntent"
         },
+        "TornSettlement": {
+          "steps": 3,
+          "violated": "UnreachableTornSettlement"
+        },
         "UnacknowledgedNote": {
           "steps": 6,
           "violated": "UnreachableUnacknowledgedNote"
@@ -809,16 +1277,28 @@
         "UncheckedExport": {
           "steps": 6,
           "violated": "UnreachableUncheckedExport"
+        },
+        "Withdraw_changedOriginal": {
+          "steps": 7,
+          "violated": "UnreachableWithdraw_changedOriginal"
+        },
+        "Withdraw_mixedFormat": {
+          "steps": 7,
+          "violated": "UnreachableWithdraw_mixedFormat"
+        },
+        "Withdraw_syncFailure": {
+          "steps": 7,
+          "violated": "UnreachableWithdraw_syncFailure"
         }
       }
     }
   },
   "files": {
-    "TrustedSave.cfg": "58bd07f30d35446067215ffbf460876af0b1d628a1baf5328ede6288db67e2ed",
-    "TrustedSave.tla": "83ad2a65eb5059c81e04912a7e850f674e6d4cc857c4a3a8ea9722c41851c9af",
+    "TrustedSave.cfg": "ac7d0ede89452e54fdbf7577c59c28a7dfa7921708eff1f7e2babf9b41fe264c",
+    "TrustedSave.tla": "87dd58d43ffb5fda012d42d8620f0ba5b4b9d8e14ea536ba46478c24af232d9d",
     "audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
     "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
-    "check_trusted_save.py": "9ddda1ff2c4b7133b531b1ce7317e6ca20e8a90e2d1980680b12f05086c7922b",
+    "check_trusted_save.py": "530f34bd95b88d3dbbdf8ea51335a649657a55cb5bf085e0e85c4de4242f11f8",
     "package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95"
   }
 }

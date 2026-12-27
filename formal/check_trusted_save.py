@@ -16,13 +16,13 @@ MODEL = HERE / "TrustedSave.tla"
 CONFIG = MODEL.with_suffix(".cfg")
 REPORT = MODEL.with_suffix(".report.json")
 VERSIONS = {"tla-ts": "0.0.24", "tlc": "1.8.0"}
-GRAPH = (6741, 1830, 7)  # generated, distinct, complete BFS depth
+GRAPH = (8352, 2529, 7)  # generated, distinct, complete BFS depth
 
 # One changed guard per model. Report the first violating state, counting
 # the initial state as 1. A different failure or length is not a pass.
 MUTANTS = {
     **{f"allow_{g}": (r"ok == g \in Eligible", f'ok == g \\in Eligible \\/ g = "{g}"', "Admitted", 2)
-       for g in ("unfinished", "wrongGrant", "badGrade", "changedBase", "badSecond")},
+       for g in ("unfinished", "wrongGrant", "badGrade", "changedBase", "badSecond", "space", "indexLimit")},
     "release_early": ("!.locked = ok", "!.locked = FALSE", "Exclusive", 3),
     "skip_backup": (r"present == saved /\ e", "present == e", "PriorIntent", 3),
     "ignore_changed_base": ('{"base","revoked","create"}', '{"revoked","create"}', "NoEarlyWrite", 3),
@@ -73,21 +73,48 @@ MUTANTS = {
     **{f"late_{fault}": (r'commit == same /\ whole',
                          f'commit == (same /\\ whole) \\/ e = "{fault}"', "Reopened", 6)
        for fault in ("identity", "source", "marker", "receipt", "policy", "interrupt", "payload",
-                     "destination", "missingSeal", "differentSeal")},
+                     "destination", "missingSeal", "differentSeal", "backup")},
     "premature_ack": (r'!.ack = commit /\ e # "lost"', '!.ack = commit', "NoPhantom", 6),
     "promote_partial": ('THEN "integrity" ELSE s.grade', 'THEN "integrity" ELSE "verified"',
                         "NoUpgrade", 6),
     "promote_match": ('THEN "integrity" ELSE s.grade', 'THEN "verified" ELSE s.grade',
                       "NoUpgrade", 6),
     "rewrite_on_verify": ('THEN "match" ELSE "package"', 'THEN "package" ELSE "package"', "Output", 6),
+    "index_before_swap": (r'{"short","sync"} /\ Originals(fault)', '{"short","sync"}', "NoEarlyWrite", 3),
+    **{f"intent_{bad}": ('intent == s.intent = "exact"', f'intent == s.intent \\in {{"exact","{bad}"}}',
+                          "Structure", 3)
+       for bad in ("wrong", "badIndex", "torn", "none")},
+    "wrong_kind": (r'intent == s.intent = "exact" /\ s.grade \in Eligible', 'intent == s.intent = "exact"',
+                   "Structure", 3),
+    **{f"accept_{tail}": (r'final == s.done \in {"none","torn"}', f'final == s.done \\in {{"none","torn","{tail}"}}',
+                          "Structure", 3)
+       for tail in ("badIdentity", "duplicate", "hash", "trailing")},
+    **{f"time_{bad}": ('timed == s.timing = "ok"', f'timed == s.timing \\in {{"ok","{bad}"}}',
+                        "Structure", 3)
+       for bad in ("regression", "badTrace", "expired", "badStop")},
+    "available_corruption": ("!.hold = keep", r"!.hold = keep /\ ~damaged", "Quarantined", 3),
+    "torn_settlement": ('confirmed == s.done = "v2"', 'confirmed == s.done # "none"', "Torn", 3),
+    "orphan_originals": (r"IF absent /\ ~recover", "IF absent", "Orphan", 3),
+    **{f"unverified_{fault}": (r'confirmed == s.done = "v2" /\ s.backup /\ Originals(s.fault)',
+                               f'confirmed == s.done = "v2" /\\ (s.fault = "{fault}" \\/ (s.backup /\\ Originals(s.fault)))',
+                               "OriginalsRequired", 3)
+       for fault in ("missing", "unsafe", "digest", "empty", "order", "unknown", "protected",
+                     "oversize", "fileA", "fileB", "sideIntent", "sideDone")},
+    "retain_unsynced": (r'validated == e # "syncFailure" /\ Originals(fault)', "validated == Originals(fault)",
+                        "Withdrawal", 6),
+    "ignore_late_original": (r'validated == e # "syncFailure" /\ Originals(fault)', 'validated == e # "syncFailure"',
+                             "Withdrawal", 6),
+    "suppress_stop": ("THEN s.timing ELSE s.grade", "THEN s.grade ELSE s.grade", "Stopped", 3),
+    "lose_stop": (r'!.timing = IF e \in Late THEN e ELSE "ok"', '!.timing = "ok"', "Physical", 7),
+    "export_late": (r"fresh /\ usable", "fresh", "ReviewOnly", 4),
 }
 
 PROBES = {
     "IneligibleSecond": (r's.local /\ s.grade = "badSecond" /\ s.pc = "stop" /\ ~s.armed', 2),
     "BusyReader": (r's.op = "reader" /\ s.confirmed = 1 /\ ~s.ack', 5),
-    "ShortIntent": (r's.edge = "short" /\ s.host = "pending" /\ s.tried = 0', 4),
+    "ShortIntent": (r's.edge = "short" /\ s.host = "unavailable" /\ s.tried = 0', 4),
     "LostIntentSync": (r's.edge = "sync" /\ s.hold /\ s.tried = 0', 4),
-    "PartialBackup": (r's.edge = "backup" /\ s.host = "private" /\ s.hold', 4),
+    "PartialBackup": (r's.edge = "backup" /\ s.host = "pending" /\ s.hold', 4),
     **{f"Second_{fault}": (f's.edge = "{fault}" /\\ s.host = "pending" /\\ s.confirmed = 1 /\\ s.hold', 6)
        for fault in ("revoke", "renew", "cancel", "preimage", "race", "crash")},
     "ReplacedFirst": (r's.edge = "replaced" /\ s.confirmed = 2 /\ s.hold /\ s.host = "pending"', 7),
@@ -113,6 +140,23 @@ PROBES = {
     **{f"NoResult_{op}": (f's.host = "v2" /\\ s.op = "{op}" /\\ s.final = "interrupt" /\\ ~s.ack', 6)
        for op in ("note", "export", "verify")},
     **{f"ChangedMarker_{op}": (f's.host = "v2" /\\ s.op = "{op}" /\\ s.final = "marker" /\\ ~s.ack', 6)
+       for op in ("note", "export", "verify")},
+    "LowJournalSpace": (r's.local /\ s.grade = "space" /\ s.pc = "stop" /\ ~s.backup', 2),
+    "LargeIndex": (r's.local /\ s.grade = "indexLimit" /\ s.pc = "stop" /\ ~s.backup', 2),
+    "NoSwapOnBadList": (r's.edge = "changedList" /\ s.host = "pending" /\ s.tried = 0', 4),
+    "TornSettlement": (r's.frames /\ s.intent = "exact" /\ s.done = "torn" /\ s.host = "pending"', 3),
+    "OrphanedBackup": (r'~s.frames /\ s.intent = "none" /\ s.done = "none" /\ s.host = "pending" /\ s.backup', 3),
+    "Quarantine": (r's.frames /\ s.done = "hash" /\ s.pc = "unavailable" /\ s.hold', 3),
+    "CurrentSave": (r's.frames /\ s.host = "v2" /\ s.pc = "observed" /\ s.grade = "verified" /\ s.ready', 3),
+    **{f"Invalid_{fault}": (f's.frames /\\ s.fault = "{fault}" /\\ s.done = "v2" /\\ s.host = "pending" /\\ s.timing = "ok"', 3)
+       for fault in ("missing", "order", "fileA", "fileB", "sideIntent", "sideDone")},
+    **{f"Withdraw_{fault}": (f's.edge = "{fault}" /\\ s.intent = "exact" /\\ s.done = "none" /\\ s.host = "pending"', 7)
+       for fault in ("syncFailure", "changedOriginal", "mixedFormat")},
+    **{f"Saved_{stop}": (f's.local /\\ s.edge = "{stop}" /\\ s.grade = "{stop}" /\\ s.host = "v2" /\\ s.ready', 7)
+       for stop in ("cancelled", "deadline")},
+    "CancelledReview": (r's.frames /\ s.op = "note" /\ s.label = "cancelled" /\ s.ack', 6),
+    "NoLatePackage": (r's.frames /\ s.grade = "deadline" /\ s.op = "explicit" /\ s.pc = "stop" /\ ~s.ack', 4),
+    **{f"ChangedOriginals_{op}": (f's.frames /\\ s.op = "{op}" /\\ s.final = "backup" /\\ ~s.ack', 6)
        for op in ("note", "export", "verify")},
 }
 

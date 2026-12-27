@@ -17,7 +17,7 @@ class TestTrustedSave(unittest.TestCase):
     def test_every_rule_has_a_negative_control_and_runtime_mapping(self):
         _, config, cases = protocol.inputs()
         rules = config.split("INVARIANTS")[1].split("PROPERTY")[0].split()
-        self.assertEqual(len(rules), 25)
+        self.assertEqual(len(rules), 34)
         self.assertIn("PROPERTY Terminates", config)
         controlled = {rule for group, _, _, rule, _ in cases if group == "mutations"}
         self.assertEqual(controlled, set(rules))
@@ -29,7 +29,7 @@ class TestTrustedSave(unittest.TestCase):
 
     def test_inventory_and_receipts(self):
         summary = protocol.audit(report())
-        self.assertEqual((summary["mutations"], summary["witnesses"]), (62, 37))
+        self.assertEqual((summary["mutations"], summary["witnesses"]), (99, 60))
         self.assertEqual(set(summary["engines"]), {"tla-ts", "tlc"})
         self.assertEqual({item[0] for item in protocol.inputs()[2]}, {"mutations", "witnesses"})
 
@@ -38,11 +38,18 @@ class TestTrustedSave(unittest.TestCase):
             lambda row: row.update(states=float(row["states"])),
             lambda row: row.update(depth=1),
             lambda row: row["mutations"].pop("second_renew"),
+            lambda row: row["mutations"].pop("unverified_fileB"),
+            lambda row: row["mutations"].pop("intent_badIndex"),
+            lambda row: row["mutations"].pop("retain_unsynced"),
             lambda row: row["mutations"]["unpin_v2"].update(steps=True),
             lambda row: row["mutations"]["premature_ack"].update(violated="Held"),
             lambda row: row["witnesses"].pop("SavedUnchecked"),
             lambda row: row["witnesses"]["Second_revoke"].update(steps=1),
             lambda row: row["witnesses"].pop("ChangedMarker_verify"),
+            lambda row: row["witnesses"].pop("ChangedOriginals_verify"),
+            lambda row: row["witnesses"].pop("OrphanedBackup"),
+            lambda row: row["witnesses"].pop("TornSettlement"),
+            lambda row: row["witnesses"]["Saved_cancelled"].update(steps=3),
         ):
             data = report()
             for row in data["engines"].values():
