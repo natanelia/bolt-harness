@@ -68,7 +68,7 @@ struct Agent<'a> {
     reads: crate::host::Reads,
     conversation: Option<Value>,
     catalog: Option<source::Catalog>,
-    learned_read: Option<crate::chat::Opening>,
+    opening: Option<crate::chat::Opening>,
     prior_difficulty: bool,
     finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
@@ -634,7 +634,7 @@ pub(crate) fn run_planned(
     let mut trust = None;
     let mut conversation = None;
     let mut follow_up = None;
-    let mut learned_read = None;
+    let mut opening = None;
     let mut prior_difficulty = false;
     if let Some(preview) = preview {
         // Approve the exact route already bound to this private snapshot.
@@ -661,7 +661,13 @@ pub(crate) fn run_planned(
                 || req.patch.is_some()
                 || req.from.is_some()
                 || req.fork.is_some();
-            learned_read = memory.learning.prepare(&r, &req.goal, contextual);
+            opening = memory
+                .learning
+                .prepare(&r, &req.goal, contextual)
+                .or_else(|| {
+                    guidance::mention::requested(&r, &req.goal, contextual)
+                        .map(crate::chat::Opening::GuidedMention)
+                });
             follow_up = Some((memory, req.goal.clone()));
             trust = Some(access);
         }
@@ -860,7 +866,7 @@ pub(crate) fn run_planned(
         reads: Default::default(),
         conversation,
         catalog,
-        learned_read,
+        opening,
         prior_difficulty,
         finished_unchecked: false,
         trust,
@@ -1950,10 +1956,27 @@ impl Agent<'_> {
                 self.deliver(&driver, "inspect", value, true)?;
             }
         }
-        if let Some(opening) = self.learned_read.take() {
+        if let Some(opening) = self.opening.take() {
             use crate::chat::Opening;
             self.guard()?;
             let value = match opening {
+                Opening::GuidedMention(name) => {
+                    let result = self.timed("guided_mention", |s, m| {
+                        let Some(range) = guidance::mention::locate(&s.workspace.files, &name)
+                        else {
+                            return Ok(None);
+                        };
+                        let result =
+                            s.workspace
+                                .inspect(&range.path, range.start, range.end, "")?;
+                        m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
+                        Ok(Some(result))
+                    })?;
+                    if let Some(read) = &result {
+                        self.note_observation("inspect", read);
+                    }
+                    result
+                }
                 Opening::Search(query) => {
                     let result = self.timed("learned_search", |s, m| {
                         let result = s.workspace.search("", &query, true)?;
@@ -1961,7 +1984,7 @@ impl Agent<'_> {
                         Ok(result)
                     })?;
                     self.note_search("", &query, &result);
-                    result
+                    Some(result)
                 }
                 Opening::Ranges(ranges) => {
                     let op = if ranges.len() == 1 {
@@ -1981,10 +2004,12 @@ impl Agent<'_> {
                         Ok(result)
                     })?;
                     self.note_observation("inspect", &value);
-                    value
+                    Some(value)
                 }
             };
-            self.deliver(&driver, "inspect", value, true)?;
+            if let Some(value) = value {
+                self.deliver(&driver, "inspect", value, true)?;
+            }
         }
         // Unlock and confirm above. Only an ordinary project conversation
         // accepts an unsent follow-up while the model is working.

@@ -131,6 +131,11 @@ def fixture(directory):
             if goal == CLEAR:
                 require(not prior, "History survived /forget or a new session")
             recent = ctx["recent"]
+            if goal.startswith("Describe the function") and recent and recent[0]["result"]["end"] == 1:
+                first = recent[0]["result"]
+                require(first["path"] == FILE and first["start"] == 1 and first["text"] == BODY.decode().splitlines(True)[0]
+                        and first["span"] in ctx["response"] and first["editable"] == ctx["permissions"]["project_edits"],
+                        "Guided opening failed to bind the current definition or permissions")
             if goal.startswith("Guide me through @"):
                 require(len(recent) == 1, "The named span needs one fresh opening")
                 item = recent[0]["result"]
@@ -424,6 +429,35 @@ def verify(binary, root, env):
         require(all(row["key"].encode() not in b for b in bodies), "Persisted namespace")
     require((root / "project" / FILE).read_bytes() == BODY, "User work changed")
     source = root / "project" / FILE
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "r")
+
+        def mentioned(calls, goal="Describe the function `price`", reset=True):
+            if reset:
+                chat.prompt("/forget", None)
+            n = len(records(root))
+            chat.prompt(goal, None, ANSWER)
+            require([a["operation"] for a in records(root)[n:]] == ["inspect"] * (calls-1) + ["finish"],
+                    f"Unexpected guided calls for {goal}")
+
+        chat.prompt("/help-level minimal", None)
+        mentioned(2)
+        chat.prompt("/help-level auto", None)
+        mentioned(2)
+        chat.prompt("/help-level guided", None)
+        mentioned(1)
+        chat.prompt("/why", None, "opened the named symbol's line")
+        mentioned(2, "Describe the function `price` again", reset=False)
+        mentioned(2, "Describe the function `price` and `tax`")
+        mentioned(2, "Describe the function `tax`")
+        duplicate = root / "project" / "duplicate.py"
+        duplicate.write_bytes(b"from cart import price\n")
+        mentioned(2)
+        chat.prompt("/why", None, "no single matching line")
+        duplicate.unlink()
+        authorize(chat, "y")
+        mentioned(1)
+        authorize(chat, "r")
     with terminal(binary, root, env) as chat:
         chat.prompt(QUESTION, None, ANSWER)
         chat.prompt(DETAIL, None, ANSWER)

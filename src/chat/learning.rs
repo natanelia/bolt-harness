@@ -14,6 +14,7 @@ const MAX_RANGES: usize = 3;
 const MAX_EVIDENCE: u64 = 4096;
 
 pub(crate) enum Opening {
+    GuidedMention(String),
     Ranges(Vec<LineRange>),
     Search(String),
 }

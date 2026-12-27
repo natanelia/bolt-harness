@@ -1,5 +1,6 @@
 //! Optional next-turn guidance. No inference, authority, check selection or
 //! retry can originate here. The input is a fixed reason code, never prose.
+pub(crate) mod mention;
 use crate::{problem::valid_hex, store::Receipt};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};

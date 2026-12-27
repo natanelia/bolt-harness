@@ -831,6 +831,28 @@ impl Ui {
                     ),
                 )?;
             }
+            if let Some(span) = r
+                .trace
+                .spans
+                .iter()
+                .find(|s| s.operation == "guided_mention")
+            {
+                let action = if span.metrics.bytes_out == 0 {
+                    "no single matching line"
+                } else {
+                    "opened the named symbol's line"
+                };
+                self.progress(
+                    "intervention",
+                    json!({"class":span.operation, "additional_requests":0,
+                    "bytes":span.metrics.bytes_out, "elapsed_us":span.finish_us-span.start_us}),
+                    &format!(
+                        "Guided lookup · {action} · {} bytes · {} μs · no extra model requests",
+                        span.metrics.bytes_out,
+                        span.finish_us - span.start_us
+                    ),
+                )?;
+            }
             if let Some(note) = r.usage.coaching {
                 self.progress("intervention", json!(note), &note.display())?;
             }
