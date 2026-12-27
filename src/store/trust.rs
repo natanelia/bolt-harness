@@ -300,6 +300,9 @@ impl Access {
         if paths.is_empty() {
             return Err(Problem::stale("Empty candidate."));
         }
+        for path in &paths {
+            crate::source::can_install(&r.scope, path)?;
+        }
         let backup = create_directory(&store.dir, &format!("{}-original", r.task))?;
         for (index, path) in paths.iter().enumerate() {
             put(
@@ -315,22 +318,27 @@ impl Access {
         )?;
         r.scope.guard(original)?;
         check()?;
+        let mut staged = std::collections::BTreeMap::new();
+        // Even an error from put can leave a readable but unsynced intent.
+        r.host = None;
         put(
             &store.dir,
             &format!("{}.install", r.task),
             r.revision.as_bytes(),
         )?;
-        r.host = None;
         for path in paths {
             check()?;
-            crate::source::install(&r.scope, path, &original[path], &files[path], check)?;
+            let identity =
+                crate::source::install(&r.scope, path, &original[path], &files[path], check)?;
+            staged.insert(path.as_str(), identity);
         }
-        r.scope.postimage(&r.revision)?;
+        let (_, identity) = r.scope.observe_postimage(&r.revision, Some(&staged))?;
         put(
             &store.dir,
             &format!("{}.installed", r.task),
-            r.revision.as_bytes(),
+            format!("v2:{}:{identity}", r.revision).as_bytes(),
         )?;
+        r.install_identity = Some(identity);
         r.host = Some(true);
         Ok(())
     }

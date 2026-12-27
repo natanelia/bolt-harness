@@ -436,22 +436,52 @@ impl Store {
         Ok(writer)
     }
     pub fn read(&self, task: &str) -> Result<Receipt> {
-        let (mut r, _) = self.load(task)?;
+        let (r, _) = self.load(task)?;
         r.authority()?;
-        r.host = Some(false);
-        if let Some(intent) = retention::bytes(&self.dir, &format!("{task}.install"), 64)? {
-            if intent != r.revision.as_bytes()
-                || retention::bytes(&self.dir, &format!("{task}.installed"), 64)? != Some(intent)
-            {
-                r.host = None;
-                r.issue(Problem::recovery(
-                    "Installation interrupted. Inspect the checkout and private backups.",
-                ));
-            } else {
-                r.host = Some(true);
-            }
-        }
         Ok(r)
+    }
+
+    // The task journal is durable before the separate project write. Read
+    // both markers independently so either surviving half remains a hold.
+    fn observe_install(&self, r: &mut Receipt) {
+        let task = &r.task;
+        let intent = retention::bytes(&self.dir, &format!("{task}.install"), 64);
+        let done = retention::bytes(&self.dir, &format!("{task}.installed"), 132);
+        r.host = Some(false);
+        r.install_identity = None;
+        match (intent, done) {
+            (Ok(None), Ok(None)) => return,
+            (Ok(Some(expected)), Ok(Some(value)))
+                if expected == r.revision.as_bytes()
+                    && !r.patch.is_empty()
+                    && r.scope.inventory.project
+                    && r.host_commands.is_none()
+                    && !r.outstanding()
+                    && matches!(r.status, Status::Verified | Status::Partial) =>
+            {
+                if value == expected {
+                    // Prior releases wrote just the revision. They still
+                    // require live postimage validation before use.
+                    r.host = Some(true);
+                    return;
+                }
+                if let Ok(text) = std::str::from_utf8(&value)
+                    && let Some((revision, identity)) =
+                        text.strip_prefix("v2:").and_then(|v| v.split_once(':'))
+                    && revision == r.revision
+                    && valid_hex(identity, 64)
+                {
+                    r.host = Some(true);
+                    r.install_identity = Some(identity.to_owned());
+                    return;
+                }
+            }
+            _ => (),
+        }
+        r.host = None;
+        r.issue(Problem::recovery(
+            "Installation interrupted or inconsistent. Inspect the checkout and private backups.",
+        ));
     }
     fn load(&self, task: &str) -> Result<(Receipt, Option<Dispatch>)> {
         self.read_records(task, |_| {})?.complete()
@@ -461,7 +491,11 @@ impl Store {
             return Err(Problem::blocked("Use the full task ID."));
         }
         crate::source::with_journal(&self.dir, &format!("{task}.bolt"), LIMIT, |file, length| {
-            validate_frames(task, Frames::new(file, length), &mut visit)
+            let mut replay = validate_frames(task, Frames::new(file, length), &mut visit)?;
+            if let Replay::Complete(receipt, _) = &mut replay {
+                self.observe_install(receipt);
+            }
+            Ok(replay)
         })
     }
 }
@@ -530,6 +564,8 @@ pub struct ChatGptPlan {
 pub struct Receipt {
     #[serde(skip, default = "no_install")]
     pub(crate) host: Option<bool>,
+    #[serde(skip)]
+    pub(crate) install_identity: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) host_commands: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -748,6 +784,32 @@ impl Receipt {
         }
         Ok(())
     }
+    /// Recover both sides from the current checkout and exact patch. Keep
+    /// current() base-only for forks, regrades and other preimage operations.
+    fn checked_postimage(&self) -> Result<(Files, Files, String)> {
+        self.basis()?;
+        let (files, id) = self.scope.postimage(&self.revision)?;
+        if self
+            .install_identity
+            .as_ref()
+            .is_some_and(|saved| *saved != id)
+        {
+            return Err(Problem::stale("A saved project file changed identity."));
+        }
+        let original = edit::recover_base(&self.scope, &files, &self.patch)?;
+        self.validate_evidence(&original, None)?;
+        Ok((original, files, id))
+    }
+
+    fn review_identity(&self) -> Result<Option<String>> {
+        if self.host == Some(true) {
+            self.checked_postimage().map(|(_, _, id)| Some(id))
+        } else {
+            self.current()?;
+            Ok(None)
+        }
+    }
+
     fn current_with(&self, live: Option<&Original>) -> Result<()> {
         self.basis()?;
         // Each delivery barrier reopens every input. During a live task we
@@ -1200,15 +1262,16 @@ impl Journal {
         Ok(())
     }
 
-    // Consume the writer. Its exclusive lock lasts through replay and the
-    // last freshness check, including any withdrawal or Withheld record.
+    // Leave the caller holding the exclusively locked journal until a
+    // possible Trusted install has settled. A concurrent reader must never
+    // observe a private receipt in the gap before a project write intent.
     pub fn commit(
         mut self,
         r: &mut Receipt,
         clock: &Clock,
         store: &Store,
         original: &Original,
-    ) -> Result<()> {
+    ) -> Result<File> {
         // A crash before Delivery is never an authorization to use Prepared.
         // Only a successful pure lookup with exactly the Start frame may
         // share this barrier. It was just validated by run(). Nothing is
@@ -1266,7 +1329,7 @@ impl Journal {
             // Keep exactly the elapsed value sealed into the delivered receipt.
             r.elapsed_us = elapsed;
         }
-        Ok(())
+        Ok(self.file)
     }
 }
 
@@ -1815,6 +1878,7 @@ mod project_journals {
         assert_eq!(scope.entries.len(), count);
         let receipt = Receipt {
             host: Some(false),
+            install_identity: None,
             host_commands: None,
             addons: None,
             pins: vec![],
@@ -1877,6 +1941,51 @@ mod project_journals {
             journal.extend(frame);
         }
         journal
+    }
+
+    #[test]
+    fn delivery_holds_the_journal_through_the_publication_window() {
+        let temp = tempfile::tempdir().unwrap();
+        let (mut r, original) = fixture(temp.path(), 1, false, 64);
+        let state = temp.path().join("state");
+        let store = Store::open(Some(&state), Some(&r.scope.root), true).unwrap();
+        let writer = store.begin(&r, false).unwrap();
+        let clock = Clock::new(r.limits.clone(), Default::default());
+        let locked = writer.commit(&mut r, &clock, &store, &original).unwrap();
+        assert_eq!(store.read(&r.task).unwrap_err().status, Status::Unresolved);
+        put(&store.dir, &format!("{}.install", r.task), b"").unwrap();
+        drop(locked);
+        let recovered = store.read(&r.task).unwrap();
+        assert!(recovered.host.is_none() && recovered.outstanding());
+        assert_eq!(recovered.status, Status::Unresolved);
+        assert_eq!(recovered.unresolved_effects(), [r.task.as_str()]);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn two_swaps_must_still_be_the_staged_files_at_installation_seal() {
+        let temp = tempfile::tempdir().unwrap();
+        let (r, original) = fixture(temp.path(), 2, false, 64);
+        let mut candidate = (*original).clone();
+        let mut staged = std::collections::BTreeMap::new();
+        for path in original.keys() {
+            let replacement: std::sync::Arc<str> = format!("{}# saved\n", original[path]).into();
+            crate::source::can_install(&r.scope, path).unwrap();
+            let identity =
+                crate::source::install(&r.scope, path, &original[path], &replacement, || Ok(()))
+                    .unwrap();
+            staged.insert(path.as_str(), identity);
+            candidate.insert(path.clone(), replacement);
+        }
+        let revision = r.scope.version(&candidate).unwrap();
+        assert!(r.scope.observe_postimage(&revision, Some(&staged)).is_ok());
+        let path = "item.00000.py";
+        let new = r.scope.root.join("other");
+        let previous = r.scope.root.join(path);
+        fs::copy(&previous, &new).unwrap();
+        fs::rename(&new, &previous).unwrap();
+        assert!(r.scope.postimage(&revision).is_ok());
+        assert!(r.scope.observe_postimage(&revision, Some(&staged)).is_err());
     }
 
     #[test]

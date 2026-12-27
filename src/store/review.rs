@@ -103,7 +103,7 @@ impl Store {
                 "The receipt changed or this candidate already has a review. No note was replaced.",
             ));
         }
-        r.current()?;
+        let identity = r.review_identity()?;
         let note = Note {
             task: r.task.clone(),
             revision: r.revision.clone(),
@@ -139,7 +139,11 @@ impl Store {
             if self.read(&r.task)? != *r {
                 return Err(Problem::stale("The reviewed receipt changed."));
             }
-            r.current()?;
+            if r.review_identity()? != identity {
+                return Err(Problem::stale(
+                    "A saved project file changed during review.",
+                ));
+            }
             clock.guard()?;
             append(&mut file, b"}")?;
             readback(&self.dir, &name, &mut file, &bytes)

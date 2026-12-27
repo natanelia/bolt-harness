@@ -238,6 +238,7 @@ impl VerifyExport {
             _ => return Err(mismatch()),
         };
         let result = transfer(
+            &store,
             &r,
             &path,
             kind,
@@ -247,7 +248,7 @@ impl VerifyExport {
                 expected: self.expected_seal.as_deref(),
             },
         )?;
-        let current = if matches!(kind, Package::Undo) {
+        let current = if matches!(kind, Package::Undo) || r.host == Some(true) {
             "candidate"
         } else {
             "base"
@@ -315,20 +316,28 @@ impl Inverse {
     }
 }
 
-pub fn export(r: &Receipt, path: &Path, kind: Package, clock: &Clock) -> Result<PackageInfo> {
-    transfer(r, path, kind, clock, Target::Write)
+pub fn export(
+    store: &Store,
+    r: &Receipt,
+    path: &Path,
+    kind: Package,
+    clock: &Clock,
+) -> Result<PackageInfo> {
+    transfer(store, r, path, kind, clock, Target::Write)
 }
 
 /// A terminal can request only an inert, verified forward and inverse
 /// package. The callback is one-use and receives the exact destination
 /// and digest of the already assembled bytes.
 pub fn review_export(
+    store: &Store,
     r: &Receipt,
     path: &Path,
     clock: &Clock,
     approve: impl FnOnce(&Path, &str) -> Result<()>,
 ) -> Result<PackageInfo> {
     transfer(
+        store,
         r,
         path,
         Package::Forward {
@@ -341,6 +350,7 @@ pub fn review_export(
 }
 
 fn transfer(
+    store: &Store,
     r: &Receipt,
     path: &Path,
     kind: Package,
@@ -385,20 +395,27 @@ fn transfer(
                 ("change.patch", r.patch.as_bytes()),
                 ("receipt.json", proof.as_slice()),
             ]);
-            if with_undo {
+            inverse = if r.host == Some(true) {
+                let (original, files, id) = r.checked_postimage()?;
+                post_id = Some(id);
+                with_undo
+                    .then(|| Inverse::new(r, &original, &files, true))
+                    .transpose()?
+            } else if with_undo {
                 let original = r.scope.revalidate()?;
                 let files = r.checked_candidate(&original, None)?.ok_or_else(damaged)?;
-                inverse = Some(Inverse::new(r, &original, &files, false)?);
+                Some(Inverse::new(r, &original, &files, false)?)
+            } else {
+                None
+            };
+            if with_undo {
                 "bolt.export-with-undo/1"
             } else {
-                inverse = None;
                 "bolt.export/1"
             }
         }
         Package::Undo => {
-            let (files, id) = r.scope.postimage(&r.revision)?;
-            let original = edit::recover_base(&r.scope, &files, &r.patch)?;
-            r.validate_evidence(&original, None)?;
+            let (original, files, id) = r.checked_postimage()?;
             inverse = Some(Inverse::new(r, &original, &files, true)?);
             post_id = Some(id);
             "bolt.undo-export/1"
@@ -419,15 +436,19 @@ fn transfer(
         artifacts: &artifacts,
     };
     let seal = material.process(target, || {
+        if store.read(&r.task)? != *r {
+            return Err(Problem::recovery(
+                "The private record or installation markers changed during export.",
+            ));
+        }
         if let Some(expected) = &post_id {
-            let (files, current) = r.scope.postimage(&r.revision)?;
+            let (_, _, current) = r.checked_postimage()?;
             if current != *expected {
                 return Err(Problem::stale(
-                    "A postimage changed identity while preparing the inverse.",
+                    "A postimage changed identity while preparing the package.",
                 ));
             }
-            let original = edit::recover_base(&r.scope, &files, &r.patch)?;
-            r.validate_evidence(&original, None)
+            Ok(())
         } else {
             r.current()
         }

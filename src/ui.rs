@@ -780,7 +780,7 @@ impl Ui {
         }
         self.diff(&r.patch)?;
         if let Some(report) = impact {
-            report.show(self)?;
+            report.show(self, r)?;
         }
         Ok(())
     }

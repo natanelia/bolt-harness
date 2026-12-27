@@ -155,6 +155,10 @@ impl Store {
         let (state, recorded, blocked) = match replay {
             Replay::Complete(r, _) => {
                 r.authority()?;
+                if r.host.is_none() && outstanding.is_none() {
+                    outstanding =
+                        Some(json!({"operation":"install","effect":id,"reserved_microusd":null}));
+                }
                 (
                     "complete",
                     Some(r.status),

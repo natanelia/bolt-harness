@@ -707,6 +707,7 @@ fn dispatch(
             let store = store::Store::open(state, None, false)?;
             let receipt = store.read(&id)?;
             let package = store::export(
+                &store,
                 &receipt,
                 &out,
                 store::Package::Forward {
@@ -731,7 +732,7 @@ fn dispatch(
             ui.bind(&id);
             let store = store::Store::open(state, None, false)?;
             let receipt = store.read(&id)?;
-            let package = store::export(&receipt, &out, store::Package::Undo, clock)?;
+            let package = store::export(&store, &receipt, &out, store::Package::Undo, clock)?;
             let bytes = package.undo_bytes;
             ui.answer(&format!("Proposed inverse · {bytes} bytes · checkout untouched · review undo.patch\n  Seal      {}",package.seal),
               json!({"exported":true,"requires":receipt.revision,"restores":receipt.scope.revision,

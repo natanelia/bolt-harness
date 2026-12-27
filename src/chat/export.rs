@@ -29,11 +29,11 @@ impl Session {
                 "Select a verified patch in this project under the current policy with /review TASK_ID.",
             ));
         }
-        let result = store::review_export(&r, path, clock, |destination, seal| {
+        let result = store::review_export(&db, &r, path, clock, |destination, seal| {
             let grade = r.grade(false)?;
             let impact = r
                 .impact()?
-                .ok_or_else(|| Problem::blocked("No private change to export."))?;
+                .ok_or_else(|| Problem::blocked("No patch to export."))?;
             let feedback = db.feedback(&r)?;
             ui.review(&r, Some(impact))?;
             let reviewed = feedback

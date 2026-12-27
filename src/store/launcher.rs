@@ -48,7 +48,7 @@ impl LauncherLease {
 
 impl Receipt {
     pub(crate) fn outstanding(&self) -> bool {
-        self.pending.is_some() || self.launcher.is_some()
+        self.pending.is_some() || self.launcher.is_some() || self.host.is_none()
     }
 
     pub(crate) fn unresolved_effects(&self) -> Vec<&str> {
@@ -56,6 +56,7 @@ impl Receipt {
             .iter()
             .map(String::as_str)
             .chain(self.launcher.iter().map(|lease| lease.effect.as_str()))
+            .chain(self.host.is_none().then_some(self.task.as_str()))
             .collect()
     }
 }

@@ -559,6 +559,7 @@ pub(crate) fn run_planned(
     let mut r = Receipt {
         host_commands: live.then_some(0),
         host: Some(false),
+        install_identity: None,
         addons: addons.as_ref().map(|v| Box::new(v.plan.clone())),
         bedrock_pin,
         registration,
@@ -894,11 +895,11 @@ pub(crate) fn run_planned(
     }
     // The only volatile delivery is an explicitly selected, effect-free
     // lookup. All other outcomes pass the receipt's durability barrier.
-    match (agent.log, store.as_ref()) {
-        (Some(log), Some(store)) => log.commit(r, clock, store, &agent.workspace.original)?,
-        (None, None) if r.limits.no_history && r.local_read() => (),
+    let delivery_lock = match (agent.log, store.as_ref()) {
+        (Some(log), Some(store)) => Some(log.commit(r, clock, store, &agent.workspace.original)?),
+        (None, None) if r.limits.no_history && r.local_read() => None,
         _ => return Err(Problem::recovery("Missing required task journal.")),
-    }
+    };
     if let Some(access) = agent.trust
         && let Err(problem) = access.publish(
             r,
@@ -917,6 +918,7 @@ pub(crate) fn run_planned(
             r.issue(problem);
         }
     }
+    drop(delivery_lock);
     if let Some((memory, goal)) = follow_up {
         memory.learning.settle(r);
         memory.finish(goal, r);

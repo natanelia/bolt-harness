@@ -1043,6 +1043,13 @@ impl Scope {
     /// acquire a new identity. The complete postimage, unchanged neighbors
     /// and the originally selected directories must still match.
     pub(crate) fn postimage(&self, revision: &str) -> Result<(Files, String)> {
+        self.observe_postimage(revision, None)
+    }
+    pub(crate) fn observe_postimage(
+        &self,
+        revision: &str,
+        staged: Option<&BTreeMap<&str, String>>,
+    ) -> Result<(Files, String)> {
         let (location, dir) = root(&self.root).map_err(|_| stale_source())?;
         if location != self.root
             || identity(&dir.dir_metadata().map_err(|_| stale_source())?) != self.root_id
@@ -1083,6 +1090,12 @@ impl Scope {
                     return Err(stale_source());
                 }
                 created.insert(path.as_str());
+            }
+            if let Some(staged) = staged
+                && staged.get(path.as_str())
+                    != (view.manifest != entry.manifest).then_some(&view.id)
+            {
+                return Err(stale_source());
             }
             identities.push(view.id);
             total += view.source.len();
@@ -1230,18 +1243,14 @@ mod live_tests {
     }
 }
 
-/// Swap a staged sibling with the selected file so a competing save never
-/// disappears under an unconditional rename. Check the displaced inode too.
+/// Run the same preflight for every changed file before recording a
+/// write intent, and again on the pinned parent just before staging.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-pub(crate) fn install(
+fn with_install_target<T>(
     scope: &Scope,
     path: &str,
-    old: &str,
-    new: &str,
-    check: impl Fn() -> Result<()>,
-) -> Result<()> {
-    use cap_std::fs::PermissionsExt;
-    use std::io::Write;
+    action: impl FnOnce(&Dir, &str, Metadata) -> Result<T>,
+) -> Result<T> {
     let dir = scope.current_root(None)?;
     let entry = &scope.entries[path];
     let permissions = entry.manifest.mode;
@@ -1255,7 +1264,6 @@ pub(crate) fn install(
     with_selected(&dir, path, |folder, leaf| {
         // Replacing an inode can silently discard ACLs or extended attributes.
         // Refuse files whose metadata the staged copy cannot preserve.
-        use cap_std::fs::MetadataExt as NativeMetadata;
         use std::os::fd::AsRawFd;
         let (preimage, meta) = checked_leaf(folder, leaf, FILE_CAP)?;
         // SAFETY: the descriptor stays open. A zero length asks only for the
@@ -1270,6 +1278,40 @@ pub(crate) fn install(
                 "File identity or extended metadata requires manual installation.",
             ));
         }
+        action(folder, leaf, meta)
+    })
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) fn can_install(scope: &Scope, path: &str) -> Result<()> {
+    with_install_target(scope, path, |_, _, _| Ok(()))
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub(crate) fn can_install(_: &Scope, _: &str) -> Result<()> {
+    Err(Problem::blocked(
+        "Direct installation requires a supported atomic file exchange.",
+    ))
+}
+
+/// Swap a staged sibling with the selected file so a competing save never
+/// disappears under an unconditional rename. Check the displaced inode too.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) fn install(
+    scope: &Scope,
+    path: &str,
+    old: &str,
+    new: &str,
+    check: impl Fn() -> Result<()>,
+) -> Result<String> {
+    use cap_std::fs::MetadataExt as NativeMetadata;
+    use cap_std::fs::PermissionsExt;
+    use std::io::Write;
+    #[cfg(target_os = "macos")]
+    use std::os::fd::AsRawFd;
+    let entry = &scope.entries[path];
+    let permissions = entry.manifest.mode;
+    with_install_target(scope, path, |folder, leaf, meta| {
         let tmp = format!("bolt-{}.tmp", crate::store::id()?);
         let mut file = crate::store::create_file(folder, &tmp, false)?;
         let write =
@@ -1333,7 +1375,8 @@ pub(crate) fn install(
             return Err(write());
         }
         folder.remove_file(&tmp).map_err(|_| write())?;
-        crate::store::sync_dir(folder)
+        crate::store::sync_dir(folder)?;
+        Ok(staged.1)
     })
 }
 
@@ -1344,7 +1387,7 @@ pub(crate) fn install(
     _: &str,
     _: &str,
     _: impl Fn() -> Result<()>,
-) -> Result<()> {
+) -> Result<String> {
     Err(Problem::blocked(
         "Direct installation requires a supported atomic file exchange.",
     ))

@@ -24,11 +24,63 @@ pub struct Apply {
 pub struct Impact {
     report: Value,
     summary: String,
+    protected_count: usize,
 }
 
+const PAGE: usize = 64;
+
 impl Impact {
-    pub fn show(self, ui: &mut Ui) -> Result<()> {
+    pub fn show(mut self, ui: &mut Ui, r: &Receipt) -> Result<()> {
+        if ui.json {
+            if self.protected_count > PAGE {
+                let inputs = r.scope.entries.iter().filter_map(|(path, entry)| {
+                    let role = r.protection(path)?;
+                    Some(json!({"path":path,"role":role,"input":image(&entry.manifest)}))
+                });
+                self.report["protected"] = Value::Null;
+                self.pages(ui, r, "protected", self.protected_count, inputs)?;
+            }
+            if self.report["changed"]
+                .as_array()
+                .is_some_and(|v| v.len() > PAGE)
+            {
+                let Value::Array(items) = self.report["changed"].take() else {
+                    unreachable!()
+                };
+                self.pages(ui, r, "changed", items.len(), items.into_iter())?;
+            }
+        }
         ui.progress("impact", self.report, &self.summary)
+    }
+
+    fn pages(
+        &mut self,
+        ui: &mut Ui,
+        r: &Receipt,
+        group: &str,
+        count: usize,
+        mut items: impl Iterator<Item = Value>,
+    ) -> Result<()> {
+        let mut offset = 0;
+        while offset < count {
+            let paths: Vec<_> = items.by_ref().take(PAGE).collect();
+            let n = paths.len();
+            if n == 0 || offset + n > count {
+                return Err(damaged());
+            }
+            ui.event(
+                "impact_page",
+                json!({"base":r.scope.revision, "candidate":r.revision,
+                "group":group, "offset":offset, "count":count, "paths":paths}),
+                "",
+            )?;
+            offset += n;
+        }
+        if items.next().is_some() {
+            return Err(damaged());
+        }
+        self.report[format!("{group}_pages")] = json!({"pages":count.div_ceil(PAGE),"count":count});
+        Ok(())
     }
 }
 
@@ -41,38 +93,50 @@ fn image(m: &Manifest) -> Value {
 }
 
 impl Receipt {
+    fn protection(&self, path: &str) -> Option<&'static str> {
+        let suite = self
+            .frozen
+            .as_ref()
+            .is_some_and(|f| (0..f.plan.members()).any(|i| f.plan.member(i) == Some(path)));
+        if suite {
+            Some("required_test")
+        } else {
+            protected_role(path)
+        }
+    }
+
     /// Produces no fresh impact claim if a required input is stale. A
     /// historical diff remains available through ordinary review.
     pub fn impact(&self) -> Result<Option<Impact>> {
         self.basis()?;
-        if self.host == Some(true) {
-            self.scope.postimage(&self.revision)?;
-            return Ok(None);
-        }
-        let base = self.scope.revalidate()?;
-        let Some(candidate) = self.checked_candidate(&base, None)? else {
-            return Ok(None);
+        let saved = self.host == Some(true);
+        let (base, candidate) = if saved {
+            let (base, candidate, _) = self.checked_postimage()?;
+            (base, candidate)
+        } else {
+            let base = self.scope.revalidate()?;
+            let Some(candidate) = self.checked_candidate(&base, None)? else {
+                return Ok(None);
+            };
+            (base, candidate)
         };
         let mut changed = vec![];
         let mut protected = vec![];
+        let mut protected_count = 0;
         let mut creates = 0;
         let mut deletions = 0;
         let mut lines = String::new();
         let mut held = String::new();
         for (path, entry) in &self.scope.entries {
-            let suite = self.frozen.as_ref().is_some_and(|f| {
-                (0..f.plan.members()).any(|i| f.plan.member(i) == Some(path.as_str()))
-            });
-            let role = if suite {
-                Some("required_test")
-            } else {
-                protected_role(path)
-            };
+            let role = self.protection(path);
             let old = &entry.manifest;
             if candidate[path] == base[path] {
                 if let Some(role) = role {
-                    protected.push(json!({"path":path,"role":role,"input":image(old)}));
-                    held.push_str(&format!("\n              held    {path}  ({role})"));
+                    protected_count += 1;
+                    if protected_count <= PAGE {
+                        protected.push(json!({"path":path,"role":role,"input":image(old)}));
+                        held.push_str(&format!("\n              held    {path}  ({role})"));
+                    }
                 }
                 continue;
             }
@@ -93,16 +157,34 @@ impl Receipt {
             };
             changed
                 .push(json!({"path":path,"action":action,"before":image(old),"after":image(&new)}));
-            lines.push_str(&format!(
-                "\n              {action:<6}  {path}  {:04o}  {} → {} bytes",
-                old.mode, old.bytes, new.bytes
-            ));
+            if changed.len() <= PAGE {
+                lines.push_str(&format!(
+                    "\n              {action:<6}  {path}  {:04o}  {} → {} bytes",
+                    old.mode, old.bytes, new.bytes
+                ));
+            }
         }
         if changed.is_empty() {
             return Err(damaged());
         }
+        if protected_count > PAGE {
+            held = format!(
+                "\n              {protected_count} protected inputs unchanged · see JSON for all paths"
+            );
+        }
+        if changed.len() > PAGE {
+            lines.push_str(&format!(
+                "\n              {} more changes in the complete diff",
+                changed.len() - PAGE
+            ));
+        }
+        let location = if saved {
+            "saved to project"
+        } else {
+            "no host writes"
+        };
         let summary = format!(
-            "{} changed · {creates} created · {deletions} deleted · {} unchanged · {} omitted during selection{lines}{held}\n              Selected paths only · no mode changes · no host writes",
+            "{} changed · {creates} created · {deletions} deleted · {} unchanged · {} omitted during selection{lines}{held}\n              Selected paths only · no mode changes · {location}",
             changed.len(),
             self.scope.entries.len() - changed.len(),
             self.scope.inventory.omitted
@@ -114,9 +196,13 @@ impl Receipt {
             "unchanged":self.scope.entries.len()-changed.len(),"mode_changes":0,
             "selection_omissions":self.scope.inventory.omitted,
             "scope":"Selected inputs only. Protected roles use frozen tests and path hints.",
-            "host_changes":false
+            "host_changes":saved
         });
-        Ok(Some(Impact { report, summary }))
+        Ok(Some(Impact {
+            report,
+            summary,
+            protected_count,
+        }))
     }
 }
 
@@ -141,6 +227,11 @@ impl Apply {
                 "The selected revision differs from the reviewed candidate.",
             ));
         }
+        if r.host == Some(true) {
+            return Err(Problem::blocked(
+                "The patch was saved to the project. Use review or export.",
+            ));
+        }
         if r.status != Status::Verified || r.patch.is_empty() {
             return Err(Problem::blocked(
                 "Publication preflight requires a verified private patch.",
@@ -161,10 +252,11 @@ impl Apply {
         let review = store.feedback(&r)?;
         ui.progress("behavior", json!(&grade), &ui::witness(&grade))?;
         ui.diff(&r.patch)?;
-        impact.show(ui)?;
+        impact.show(ui, &r)?;
         clock.guard()?;
         let (message, info) = if let Some(path) = self.export_only {
             let info = export(
+                &store,
                 &r,
                 &path,
                 Package::Forward {

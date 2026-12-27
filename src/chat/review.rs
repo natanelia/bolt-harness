@@ -33,9 +33,9 @@ impl Session {
         }
         let impact = r
             .impact()?
-            .ok_or_else(|| Problem::blocked("No private patch to assess."))?;
+            .ok_or_else(|| Problem::blocked("No patch to assess."))?;
         if r.patch.is_empty() {
-            return Err(Problem::blocked("No private patch to assess."));
+            return Err(Problem::blocked("No patch to assess."));
         }
         clock.guard()?;
         ui.review(&r, Some(impact))?;

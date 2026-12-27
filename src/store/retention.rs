@@ -276,10 +276,11 @@ impl Store {
         let mut hold = hold;
         let full = exists(&self.dir, &file)?;
         let summary = if full {
-            let ((r, _), journal_digest) = observe(&self.dir, &file, |file, length| {
+            let ((mut r, _), journal_digest) = observe(&self.dir, &file, |file, length| {
                 validate_frames(task, Frames::new(file, length), &mut |_| {})?.complete()
             })?;
             r.authority()?;
+            self.observe_install(&mut r);
             if r.outstanding() || r.status == Status::Unresolved {
                 hold = Some("unresolved effect");
             }
@@ -317,6 +318,13 @@ impl Store {
         };
         if summary.policy != clock.limits.policy_id {
             return Err(Problem::blocked("The task belongs to another policy."));
+        }
+        if hold.is_none()
+            && (exists(&self.dir, &format!("{task}-original"))?
+                || exists(&self.dir, &format!("{task}.install"))?
+                || exists(&self.dir, &format!("{task}.installed"))?)
+        {
+            hold = Some("project save and private originals");
         }
         for ext in ["cleanup", "resolved"] {
             if exists(&self.dir, &format!("{task}.{ext}"))? {
