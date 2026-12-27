@@ -85,6 +85,26 @@ Direct HTTPS requests go to `api.openai.com/v1/responses` with `store: false` an
 
 Bolt accepts only one complete, consistent action after matching the streamed message, usage and final response. Native tools and partial arguments have no execution authority. The receipt includes the selected model and profile, request count and reported tokens. A lost response can still consume quota. Reported tokens and local timing cannot establish the final bill.
 
+## What can be reused
+
+Bolt sends the fixed policy as the first developer message and the task as a separate user message. A file's text cannot insert a developer message. For one route and help setting, a change between Read only, Trusted and Full access preserves the policy and action schema. The current permissions stay in the task, and Bolt checks them at dispatch. Revoking project access also clears local conversation memory. It cannot recall information already sent.
+
+The [OpenAI prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching/) describes how GPT-6.2 and newer models place top-level instructions after cacheable input. Leading developer messages can participate in automatic reuse. The direct provider uses the standard implicit policy. It does not opt into a longer cache lifetime, add padding, send a cache identifier, store server conversations or force a write. Model minimums, routing, retention, intervening changes and a cold start can prevent hits. The wire tests establish the structure and stable bytes. An actual hit needs a provider report.
+
+Add `cache-hits cache-coverage cache-share cache-writes` to `/statusline` to see usage. Reports and receipts distinguish reads from writes.
+
+| Receipt field | Meaning |
+| --- | --- |
+| `input_tokens` | Total reported input, including reused tokens and writes |
+| `cached_input_tokens` | Input read from cache |
+| `new_input_tokens` | Input minus reads, including cache writes |
+| `cache_write_input_tokens` | Tokens written to cache |
+| `ordinary_input_tokens` | Input minus reads and writes |
+| `cache_write_tokens_details` | Reported 30-minute and 12-hour write counts when every reported turn supplies the split |
+| `cache_write_reports`, `cache_lifetime_reports` | Number of usage records with those optional details |
+
+A missing breakdown stays unknown. Check `token_coverage` for missing attempts before comparing totals. Reported usage does not identify a final charge. Subscription and credit rules depend on the plan. The [preview requirements](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations/) and caching guide were checked on 27 December 2026.
+
 ## Check the integration
 
 The endpoints compiled into this build match the issuer, authorize, token, revocation and key URLs in OpenAI's [public OpenID configuration](https://auth.openai.com/.well-known/openid-configuration) checked on 24 December 2026. The issuer advertises the code flow, S256 and RS256. Bolt uses the [documented public-client registration and plan scopes](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) for this preview. Checking public metadata does not establish access for an account or workspace.

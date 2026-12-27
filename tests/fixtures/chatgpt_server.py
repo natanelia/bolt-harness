@@ -110,13 +110,16 @@ class Service(ThreadingHTTPServer):
                         scope=scopes,token_type="Bearer",expires_in=15 if self.mode.startswith("short") else 3600)
 
     def response(self,request):
-        check(set(request)=={"model","input","stream","store","instructions","text"}
+        check(set(request)=={"model","input","stream","store","text"}
               and request["stream"] is True and request["store"] is False
               and request["model"]==MODEL and request["text"]["format"]["strict"] is True
               and request["text"]["format"]["type"]=="json_schema"
-              and len(request["input"])==1 and request["input"][0]["role"]=="user"
+              and [m["role"] for m in request["input"]]==["developer","user"]
+              and all(set(m)=={"role","content"} for m in request["input"])
+              and "secrets" in request["input"][0]["content"]
+              and "span" in request["input"][0]["content"]
               and SECRET.encode() not in encode(request),"Invalid direct inference request")
-        context=json.loads(request["input"][0]["content"])
+        context=json.loads(request["input"][1]["content"])
         check("secret-fixture" not in json.dumps(context),"Unexpected project access")
         if context["mode"]=="ask":
             shapes=request["text"]["format"]["schema"]["properties"]["action"]["anyOf"]
@@ -135,7 +138,9 @@ class Service(ThreadingHTTPServer):
         item=dict(id="m1",type="message",role="assistant",status="completed",content=[part])
         final=dict(id=identifier,status="completed",error=None,output=[reasoning,item],
                    usage=dict(input_tokens=84,output_tokens=12,total_tokens=96,
-                              input_tokens_details=dict(cached_tokens=5),output_tokens_details=dict(reasoning_tokens=3)))
+                              input_tokens_details=dict(cached_tokens=5,cache_write_tokens=23,
+                                  cache_write_tokens_details=dict(ttl_30m_tokens=20,ttl_12h_tokens=3)),
+                              output_tokens_details=dict(reasoning_tokens=3)))
         data=[]
         def event(name,**fields):
             tag="response."+name

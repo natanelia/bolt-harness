@@ -501,6 +501,7 @@ mod tests {
             output,
             cached_input: None,
             written_input: None,
+            write_lifetimes: None,
             reasoning: None,
         }
     }

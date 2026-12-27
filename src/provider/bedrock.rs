@@ -353,6 +353,7 @@ fn decode(bytes: &[u8], usage: &mut Usage, metrics: &mut Metrics) -> Result<Stri
             output,
             cached_input,
             written_input,
+            write_lifetimes: None,
             reasoning: None,
         },
     )?;

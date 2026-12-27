@@ -276,6 +276,7 @@ impl Ready {
                     output: u64::from(reply.output_tokens),
                     cached_input: reply.cached_input_tokens.map(u64::from),
                     written_input: None,
+                    write_lifetimes: None,
                     reasoning: None,
                 },
             )?;

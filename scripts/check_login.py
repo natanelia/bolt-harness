@@ -254,6 +254,9 @@ def exercise(binary,unit,server,root):
                 and not usage["codex_invocations"] and not usage["api_key_calls"]
                 and usage["cached_input_tokens"]==10 and usage["input_tokens"]==168
                 and usage["new_input_tokens"]==158 and usage["reasoning_tokens"]==6
+                and usage["cache_write_reports"]==usage["cache_lifetime_reports"]==2
+                and usage["cache_write_input_tokens"]==46 and usage["ordinary_input_tokens"]==112
+                and usage["cache_write_tokens_details"]==dict(ttl_30m_tokens=40,ttl_12h_tokens=6)
                 and usage["non_reasoning_output_tokens"]==18 and usage["output_tokens"]==24
                 and usage["token_coverage"]["complete"] and usage["token_coverage"]["effective_cached_share"]==10/168
                 and usage["token_coverage"]["eligible_hit_rate"] is None
@@ -272,6 +275,8 @@ def exercise(binary,unit,server,root):
         require(fixed==reviewed,"Receipt replay mismatch")
         no_details=one("no_details",FIX,0,[RESPONSES])[-1]["receipt"]["usage"]
         require(no_details["cached_input_tokens"] is None and no_details["reasoning_tokens"] is None
+                and no_details["cache_write_input_tokens"] is None and no_details["ordinary_input_tokens"] is None
+                and no_details["cache_write_tokens_details"] is None and no_details["cache_write_reports"]==0
                 and no_details["input_tokens"]==84 and no_details["output_tokens"]==12,
                 "Missing optional usage was treated as a zero")
         one("done",FIX,0,[RESPONSES])

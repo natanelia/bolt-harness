@@ -75,6 +75,7 @@ impl Reply {
                         output: tokens.output_tokens,
                         cached_input: Some(tokens.cached_input_tokens),
                         written_input: None,
+                        write_lifetimes: None,
                         reasoning: None,
                     },
                 )?;

@@ -8,6 +8,21 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+/// Direct Responses may break cache writes down by minimum lifetime.
+/// Preserve the provider counts without inferring a missing split or price.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WriteLifetimes {
+    pub ttl_30m_tokens: u32,
+    pub ttl_12h_tokens: u32,
+}
+
+impl WriteLifetimes {
+    pub fn total(self) -> u64 {
+        u64::from(self.ttl_30m_tokens) + u64::from(self.ttl_12h_tokens)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tokens {
@@ -16,6 +31,8 @@ pub struct Tokens {
     pub cached_input: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub written_input: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub write_lifetimes: Option<WriteLifetimes>,
     pub reasoning: Option<u64>,
 }
 
@@ -28,6 +45,9 @@ impl Tokens {
                 .unwrap_or(0)
                 .checked_add(self.written_input.unwrap_or(0))
                 .is_some_and(|n| n <= self.input)
+            && self
+                .write_lifetimes
+                .is_none_or(|v| self.written_input == Some(v.total()))
             && self.reasoning.is_none_or(|r| r <= self.output)
     }
 }
@@ -47,6 +67,9 @@ struct Counts {
     cache_input: u64,
     cache_hits: u32,
     cache_write_reports: u32,
+    lifetime_reports: u32,
+    ttl_30m: u64,
+    ttl_12h: u64,
     written: u64,
     reasoning_reports: u32,
 }
@@ -68,6 +91,11 @@ impl Counts {
         if let Some(n) = t.written_input {
             self.written += n;
             self.cache_write_reports += 1;
+        }
+        if let Some(split) = t.write_lifetimes {
+            self.lifetime_reports += 1;
+            self.ttl_30m += u64::from(split.ttl_30m_tokens);
+            self.ttl_12h += u64::from(split.ttl_12h_tokens);
         }
         if let Some(r) = t.reasoning {
             self.reasoning += r;
@@ -128,7 +156,9 @@ impl Usage {
                 || effects.is_some_and(|list| list.get(n) != Some(id))
                 || s.metrics.decision.map(|d| d as usize) != Some(n + 1)
                 || s.metrics.tokens.is_some_and(|t| {
-                    (t.written_input.is_some() && route != "bedrock") || !counts.add(t)
+                    (t.written_input.is_some() && !matches!(route, "bedrock" | "chatgpt"))
+                        || (t.write_lifetimes.is_some() && route != "chatgpt")
+                        || !counts.add(t)
                 })
             {
                 return false;
@@ -166,12 +196,21 @@ impl Usage {
         let complete = provider(route) && self.attempts() == u64::from(reports);
         public["cached_input_tokens"] = json!(cache.then_some(counts.cached));
         public["new_input_tokens"] = json!(cache.then(|| counts.input - counts.cached));
-        if route == "bedrock" {
+        if matches!(route, "bedrock" | "chatgpt") {
             let writes = all && counts.cache_write_reports == reports;
             public["cache_write_reports"] = json!(counts.cache_write_reports);
             public["cache_write_input_tokens"] = json!(writes.then_some(counts.written));
             public["ordinary_input_tokens"] =
                 json!((cache && writes).then(|| counts.input - counts.cached - counts.written));
+            if route == "chatgpt" {
+                public["cache_lifetime_reports"] = json!(counts.lifetime_reports);
+                public["cache_write_tokens_details"] =
+                    if writes && counts.lifetime_reports == reports {
+                        json!({"ttl_30m_tokens":counts.ttl_30m,"ttl_12h_tokens":counts.ttl_12h})
+                    } else {
+                        Value::Null
+                    };
+            }
         }
         public["reasoning_tokens"] = json!(reasoning.then_some(counts.reasoning));
         public["non_reasoning_output_tokens"] =
@@ -237,6 +276,7 @@ mod tests {
         output: 30,
         cached_input: Some(75),
         written_input: None,
+        write_lifetimes: None,
         reasoning: Some(12),
     };
 
@@ -302,6 +342,57 @@ mod tests {
         assert_eq!(view["cached_input_tokens"], 19_275);
         trace.spans[256].metrics.decision = Some(1);
         assert!(!usage.reconciled(&trace, "chatgpt", Some(&ids)));
+    }
+
+    #[test]
+    fn replay_charges_reported_writes_once_and_withholds_incomplete_splits() {
+        let split = WriteLifetimes {
+            ttl_30m_tokens: 15,
+            ttl_12h_tokens: 5,
+        };
+        let report = Tokens {
+            written_input: Some(20),
+            write_lifetimes: Some(split),
+            ..REPORT
+        };
+        let (u, mut t, ids) = observe(&[Some(report), Some(report)]);
+        assert!(u.reconciled(&t, "chatgpt", Some(&ids)));
+        let v = project(&u, &t);
+        assert_eq!(v["cache_write_input_tokens"], 40);
+        assert_eq!(
+            v["cache_write_tokens_details"],
+            json!({"ttl_30m_tokens":30,"ttl_12h_tokens":10})
+        );
+        assert_eq!(v["new_input_tokens"], 50);
+        assert_eq!(v["ordinary_input_tokens"], 10);
+        assert_eq!(v["cache_lifetime_reports"], 2);
+        t.spans[0].metrics.tokens.as_mut().unwrap().write_lifetimes = None;
+        assert!(u.reconciled(&t, "chatgpt", Some(&ids)));
+        let v = project(&u, &t);
+        assert!(v["cache_write_tokens_details"].is_null());
+        assert_eq!(v["cache_write_input_tokens"], 40);
+        assert_eq!(v["cache_lifetime_reports"], 1);
+        t.spans[0].metrics.tokens = Some(REPORT);
+        assert!(u.reconciled(&t, "chatgpt", Some(&ids)));
+        let v = project(&u, &t);
+        assert_eq!(v["cache_write_reports"], 1);
+        assert!(v["cache_write_input_tokens"].is_null());
+        assert!(v["ordinary_input_tokens"].is_null());
+        assert_eq!(v["new_input_tokens"], 50);
+        for written in [None, Some(19), Some(26)] {
+            t.spans[0].metrics.tokens = Some(Tokens {
+                written_input: written,
+                ..report
+            });
+            assert!(!u.reconciled(&t, "chatgpt", Some(&ids)));
+        }
+        t.spans[0].metrics.tokens = Some(report);
+        for route in ["bedrock", "codex", "local"] {
+            for span in &mut t.spans {
+                span.operation = route.to_owned();
+            }
+            assert!(!u.reconciled(&t, route, Some(&ids)));
+        }
     }
 
     #[test]

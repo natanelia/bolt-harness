@@ -24,7 +24,7 @@ pub(crate) use review::{Judgment, Timing};
 pub mod session;
 mod tokens;
 pub(crate) mod trust;
-pub use tokens::Tokens;
+pub use tokens::{Tokens, WriteLifetimes};
 mod watermark;
 use crate::{
     contract::{self, Contract, Evidence, Frozen, Grade},
