@@ -1,6 +1,6 @@
 # Your first task in Bolt
 
-Open Bolt in a project folder and type a question or describe a change. Use the same prompt for both. Bolt can answer with references, or work on an approved private copy and show you the diff. Your checkout stays untouched.
+Open Bolt in a project folder and type a question or describe a change. Use the same prompt for both. Select read-only access for investigation. Trusted and Full access can write directly to your checkout.
 
 **No task limit** is the default in `bh`, `bh chat` and `bh tui`. Chat has no preset deadline, decision count or edit count. Press **Ctrl+C** to stop. For example, `bh chat --timeout 600 --max-decisions 12 --max-edits 4` sets all three limits. Each flag also works independently.
 
@@ -42,13 +42,31 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 > Make vouchers cover items only. Keep shipping free when the original subtotal is at least $50.
 
-When Bolt asks **Trust this project?**, check the folder and model. Press **y** then **Enter** to trust the project, **o** then **Enter** for just this request, or **Ctrl+C** to cancel. After trusting it, type the next question or change directly. Closing and reopening Bolt keeps your choice.
+## Project permissions
 
-Trust lets Bolt share your prompts, supported code (including untracked files) and tool results with the selected model. Bolt selects up to 64 files totaling 384 KiB per request and checks their current contents each time. It can propose private changes and use isolated tests. The permission does not cover writing to your checkout or exporting a patch.
+Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/mode` to change access or `/untrust` to remove the saved decision. The default bottom bar shows the active mode after selection.
 
-Use `/untrust` to remove saved access for this folder. Bolt keeps the preference outside the project in its private state directory. A different folder, model, account session or managed policy requires a new decision. Explicit file selections have their own scope. Use `/clear` to remove those selections.
+| Choice | What Bolt can do | Lifetime |
+| --- | --- | --- |
+| **r · Read only** | Inspect supported source and answer questions. No edits or project tests. | Saved for this folder and model |
+| **y · Trusted** | Inspect the project, run supported checks in isolation and save changes to eligible existing source files. | Saved for this folder and model |
+| **f · Full access** | Same direct edits, plus `/project PATH` to switch to another folder you name. Bolt checks access in the new folder before reading its code. | Current terminal only |
 
-Project trust is available for ordinary ChatGPT and local model chats. Use `--bare` for a detailed file preview and one-request confirmation every time. No-history mode, metered Bedrock, the external Codex adapter and enabled add-ons also keep the detailed flow.
+**o** permits one read-only request. **n** cancels. Every mode can send prompts, supported code including untracked files, and tool results to the selected model. Full access keeps the isolated runner and managed restrictions. It does not give the model an unrestricted host shell. Any old approval for private edits needs a fresh decision.
+
+### Direct changes
+
+Trusted and Full access install finished edits directly, **including unverified changes when no check is selected**. A failing required check blocks installation. Confirm the result with `/review`. An edit to the working tree leaves staging and Git refs alone. Each request reads the current working files. Bolt rechecks the original content, file identity, permissions and destination before replacing a file.
+
+Direct installation uses file exchange on Linux and macOS. Only Linux x86-64 has been exercised for this build. Other systems lack the exchange implementation. Multiple files can be installed one at a time. If interrupted, check every changed path before continuing. Original bytes and their ordered paths are kept in the private state folder under `<task>-original/`. Backups require manual recovery and cleanup. Creation, deletion, protected files, private branch work and explicit file selections stay outside automatic installation.
+
+### Scope and limits
+
+Ordinary ChatGPT and local project chat select supported source across the project. There is no 64-file cutoff for this path. The current implementation captures complete working bytes for comparison and isolated checks. It has a 16 MiB aggregate snapshot budget and a 128 KiB individual file limit. Directory traversal, provider input and journal size have independent limits. Unsupported files, nested repositories, sensitive paths and link aliases remain restricted. A large project can still require a narrower selection.
+
+The detailed per-request path remains available with `--bare`. No-history mode, metered Bedrock, the external Codex adapter and enabled add-ons also keep the detailed flow. Explicit CLI selections retain the smaller snapshot limits.
+
+### Check the result
 
 Bolt should find the calculation in `shop/pricing.py`. After the fix, the customer still owes **$5.50** for shipping. Use `/why` to see whether Bolt ran `tests/test_checkout.py`.
 
@@ -56,7 +74,7 @@ Project tests require the [Linux x86-64 test guest](RUNNER.md#install-the-separa
 
 In ordinary chat, Bolt waits for a proposed edit before running the baseline check. A question can finish with references without starting the Linux guest. For a repair, the original behavior must match the baseline before the edit can proceed. Bolt checks each candidate against the same expectations.
 
-Two optional shortcuts give more specific instructions. Prefix a request with `/ask` to allow only reading, or `/fix` to request a private repair and start the selected checks up front.
+Two optional shortcuts give more specific instructions. Prefix a request with `/ask` to allow only reading, or `/fix` to request a repair and start the selected checks up front.
 
 ## Review the result
 

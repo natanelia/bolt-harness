@@ -2,11 +2,11 @@
 
 **An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.10 (development build)
 
-**[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. On the first request, choose **Trust project** to keep chatting across restarts or **Just once** for a single request. Use `/untrust` to forget the project. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
+**[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. Choose **Read only**, **Trusted** or **Full access**. Trusted and Full access can save changes directly, including unchecked edits. Use `/mode` to switch. Use `/untrust` to forget the project. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
 
 Chat starts with **No task limit**. Choose a deadline or decision and edit limits when you need them. Managed restrictions, resource and spending controls still apply. Press **Ctrl+C** to stop.
 
-Give Bolt a task, a set of files and a way to check the result. The agent inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Your checkout, staged work and Git refs stay in place.
+Give Bolt a task, a set of files and a way to check the result. The agent inspects the selected code, proposes a private edit and sees what failed. It can use that evidence to revise the patch. Bolt stops when the selected checks pass or a limit is reached. You get the diff, the evidence and the open risks. Direct project edits update working files. The Git index and refs stay in place.
 
 **[Try Bolt offline](docs/QUICKSTART.md)** — Find a checkout bug, call a reviewed extension and inspect the exact calculation. The examples work from an extracted package without signing in or running project code. Run `./bh tui --bare --base examples/checkout` for the [interactive terminal tour](docs/QUICKSTART.md#try-the-terminal-ui). [Investigate the shipping bug](docs/FIRST_AGENT.md) with two files and an answer you can verify by hand. The guide includes an optional [ChatGPT session](#sign-in-with-chatgpt).
 

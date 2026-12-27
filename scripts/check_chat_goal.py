@@ -60,13 +60,17 @@ def worker(directory, read_count):
                     "Unexpected goal or provider mode")
             files = [(f["path"], f["editable"]) for f in ctx["files"]]
             scoped = [(SOURCE, mode != "ask")]
-            require(files == scoped or (mode == "chat" and sorted(files) == sorted(scoped + [(SUITE, False)])),
+            large = len(files) == 101 and (SOURCE, mode != "ask") in files
+            require(large or files == scoped or (mode == "chat" and sorted(files) == sorted(scoped + [(SUITE, False)])),
                     "Unexpected file or access mode")
             # Ordinary prompts use one mode. Decide the fixture's action
             # from the goal, never by rewriting the provider's prompt.
             recent = ctx["recent"]
             managed = ctx["remaining_decisions"] is not None
-            if goal == MANY:
+            if large and not recent:
+                response = dict(input_tokens=0, output_tokens=0, action=dict(
+                    op="inspect", path=SOURCE, start=1, end=1, query=""))
+            elif goal == MANY:
                 if not recent or recent[-1]["op"] == "change":
                     action = dict(op="inspect", path=SOURCE, start=1, end=0, query="")
                 else:
@@ -549,12 +553,14 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
         type_code(proc, fd, b"y")
         answer()
         grant, = grants()
-        require((grant.stat().st_mode & 0o077) == 0 and grant.stat().st_size == 96,
+        require((grant.stat().st_mode & 0o077) == 0 and grant.stat().st_size == 97,
                 "Unexpected trust record or permissions")
         send(CHANGE + b"\r")
         patch = receive(fd, PLAIN, 8)
         require(b"Gray" in patch and b"Unverified patch" in patch and b"/review" in patch
-                and b"Type " not in patch and tree(project) == initial, "Follow-up was not a private patch")
+                and b"Type " not in patch and b"Saved to project" in patch
+                and source.read_bytes() == BODY.replace(b"Grey",b"Gray"), f"Direct edit failed {patch[-700:]!r}")
+        require(any(p.read_bytes() == BODY for p in state.glob("*-original/*.before")), "Missing backup")
         send(b"/exit\r")
 
     source.write_bytes(BODY + b"// changed in the meantime\n")
@@ -639,6 +645,64 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
         result = receive(fd, PLAIN)
         require(b"trust was revoked" in result and len(trace()) == actions_before + 1 and not grants(),
                 f"An in-flight request reused revoked trust {result[-400:]!r}")
+        send(b"/exit\r")
+    # Permission tests with a working set that exceeds both former caps.
+    for index in range(100):
+        (project / f"extra{index}.ts").write_bytes(b"// " + b"x" * 5000 + b"\n")
+    changed = tree(project)
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (proc, fd, _):
+        read()
+        offer()
+        type_code(proc, fd, b"r")
+        answer()
+        send(b"/fix " + CHANGE + b"\r")
+        require(b"Read only" in read() and tree(project) == changed, "Read-only allowed a fix")
+        send(b"/project " + os.fsencode(home / "replacement") + b"\r")
+        require(b"Full access" in read(), "Read-only changed roots")
+        send(b"/exit\r")
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (proc, fd, _):
+        read()
+        send(ASK + b"\r")
+        answer()
+        require(trace()[-1].startswith("request ask"), "Persisted read-only chat allowed writes")
+        send(b"/mode\r")
+        require(b"Full access" in receive(fd,b"then Enter"), "Missing mode selector")
+        type_code(proc,fd,b"f")
+        read()
+        send(ASK + b"\r")
+        answer()
+        send(b"/project " + os.fsencode(home / "replacement") + b"\r")
+        require(b"Folder changed" in read(), "Explicit folder change failed")
+        send(b"/exit\r")
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (proc, fd, _):
+        read()
+        offer()
+        type_code(proc, fd, b"y")
+        answer()
+        send(CHANGE + b"\r")
+        patch = receive(fd, PLAIN)
+        require(b"Saved to project" in patch and b"Gray" in source.read_bytes(),
+                f"Large trusted edit failed {patch[-500:]!r}")
+        send(b"/review\r")
+        review = receive(fd, PLAIN)
+        require(b"saved to project" in review and b"checkout untouched" not in review
+                and b"Stale evidence" not in review, f"Incorrect review {review[-350:]!r}")
+        source.write_bytes(BODY)
+        (profile.parent / "waiting").unlink()
+        hold.touch()
+        try:
+            send(CHANGE + b"\r")
+            deadline = time.monotonic() + 5
+            while not (profile.parent / "waiting").exists():
+                require(time.monotonic() < deadline, "No request before the competing save")
+                time.sleep(.01)
+            external = BODY + b"// editor save\n"
+            source.write_bytes(external)
+        finally:
+            hold.unlink()
+        failed = receive(fd, PLAIN)
+        require(source.read_bytes() == external and b"Saved to project" not in failed,
+                "The agent overwrote a competing save")
         send(b"/exit\r")
     return dict(project_trust="single-use, persistent, restart, changed policy, changed model, bare, replaced folder, concurrent revocation",
                 schema="bolt.terminal-goal/2", binary=sha(binary), script=sha(HERE),
