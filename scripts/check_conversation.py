@@ -65,9 +65,11 @@ def fixture(directory):
     class Instrumented(peer.PrefixSession):
         def __init__(self):
             self.key = self.expiry = None
+            self.previous = None
 
         def clear(self):
             self.key = None
+            self.previous = None
 
         def retain(self):
             pass
@@ -82,6 +84,17 @@ def fixture(directory):
             prefix, data = request["prompt"].removesuffix("\n").rsplit("\n", 1)
             ctx = peer.strict_object(data)
             cached = 75 if self.key == scope else 0
+            comparison = None
+            if ctx["goal"].startswith("Look up the price"):
+                ordered = request["prompt"].encode()
+                old = (prefix + "\n" + json.dumps(ctx, ensure_ascii=False, sort_keys=True,
+                                                   separators=(",", ":")) + "\n").encode()
+                require(len(ordered) == len(old), "New fields or padding on the wire")
+                if self.previous is not None and cached:
+                    prev, original = self.previous
+                    comparison = dict(current=len(ordered), common=len(os.path.commonprefix([ordered, prev])),
+                                      original_common=len(os.path.commonprefix([old, original])))
+                self.previous = (ordered, old)
             self.key = scope
             if ctx["goal"] == "Wait for another profile":
                 # Simulate a picker in a second terminal switching to another
@@ -162,7 +175,7 @@ def fixture(directory):
             with (directory / "records").open("a") as stream:
                 # Synthetic test only. The controller must never persist this namespace.
                 print(json.dumps(dict(key=scope, prefix=hashlib.sha256(static.encode()).hexdigest(),
-                                      operation=action["op"], cached=cached, pid=pid)), file=stream)
+                                      operation=action["op"], cached=cached, pid=pid, prefix_bytes=comparison)), file=stream)
             return dict(input_tokens=100, cached_input_tokens=cached, output_tokens=4, action=action)
 
     peer.serve(directory, 128, peer.FIXTURE, Instrumented(), bytes.fromhex(os.environ["BOLT_LOCAL_SECRET"]))
@@ -417,7 +430,22 @@ def verify(binary, root, env):
         chat.prompt("Explain @cart.py:1", None, "Selected source")
         require(not trigger.exists() and len(records(root))==count and source.read_bytes()!=original,
                 "Source changed during preparation but a request escaped or an edit was lost")
-    return dict(requests=len(records(root)), dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
+    for index in range(48):
+        (root/"project"/f"item_{index:03}.py").write_text(f"item = {index}\n")
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "r")
+        n = len(records(root))
+        for i in range(8):
+            chat.prompt(f"Look up the price for option {i}", None, ANSWER)
+        projected = records(root)[n:]
+        require(len(projected)==16 and projected[0]["prefix_bytes"] is None,
+                "Missing requests or cross-session prefix")
+        pairs = [row["prefix_bytes"] for row in projected[1:]]
+        require(all(x["common"] >= x["original_common"] for x in pairs)
+                and all(x["common"] >= x["original_common"]+1000 for x in pairs[1::2]),
+                "A new question displaced identical project metadata")
+        stats = {field: sum(row[field] for row in pairs) for field in pairs[0]}
+    return dict(requests=len(records(root)), common_prefix_bytes=stats, dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

@@ -173,8 +173,9 @@ impl History {
     }
 
     /// Keep the complete mandatory state and the most recent observation.
-    /// Each older result is removable only as a complete unit. Member order
-    /// exactly follows serde_json::Value for the unfragmented version.
+    /// Each older result is removable only as a complete unit. Keep the
+    /// original serializer order within each group, and for all clients
+    /// without a project permissions envelope.
     pub fn render(
         &mut self,
         mut fields: Value,
@@ -200,7 +201,28 @@ impl History {
         out.push(b'\n');
         let start = out.len();
         out.push(b'{');
-        for (i, (key, item)) in fields.as_object()?.iter().enumerate() {
+        // In project chat the folder and policy often outlive the goal,
+        // and earlier evidence usually outlives a decision. Appending a
+        // hint or changing a quota must not disturb their common prefix.
+        // Partition without a second map or copying serialized values.
+        let members = fields.as_object()?;
+        let project = members.contains_key("permissions");
+        let group = |key: &str| match key {
+            _ if !project => 0,
+            "conversation" | "goal" => 1,
+            "base" | "checks" | "recent" => 2,
+            "guidance"
+            | "pending"
+            | "remaining_decisions"
+            | "remaining_edits"
+            | "response"
+            | "unchanged_read" => 3,
+            _ => 0,
+        };
+        let groups = if project { 4 } else { 1 };
+        let ordered =
+            (0..groups).flat_map(|i| members.iter().filter(move |(key, _)| group(key) == i));
+        for (i, (key, item)) in ordered.enumerate() {
             if i != 0 {
                 out.push(b',');
             }
@@ -546,6 +568,45 @@ mod tests {
             assert!(h.payload() <= CONTEXT);
             assert_eq!(h.rows.len(), rows.len());
         }
+    }
+
+    #[test]
+    fn chat_preserves_equal_prefixes_without_padding_or_losing_changed_fields() {
+        let fields = json!({
+            "catalog":{"total":300,"partial":true},
+            "files":[{"path":"scope.py","bytes":23,"editable":false}],
+            "mode":"ask","permissions":{"live":false,"project_edits":false},
+            "base":"r0","checks":null,"goal":"What is the limit?","omissions":2,
+            "remaining_decisions":2,"remaining_edits":0,"extra":["☄", "\t", true]
+        });
+        let mut h = History::default();
+        let read = json!({"op":"inspect","result":{"text":"\\\n\"🙂".repeat(900)}});
+        h.push(Some(1), &read).unwrap();
+        let build = |h: &mut History, mut value: Value| {
+            let mut base = value.clone();
+            base["recent"] = json!([read]);
+            let prompt = h.render(value.take(), "policy", |_, _| ()).unwrap();
+            let body = prompt.content();
+            assert_eq!(serde_json::from_str::<Value>(body).unwrap(), base);
+            assert_eq!(body.len(), serde_json::to_vec(&base).unwrap().len());
+            body.to_owned()
+        };
+        let a = build(&mut h, fields.clone());
+        let mut next = fields.clone();
+        next["guidance"] = json!("narrow the question");
+        next["remaining_decisions"] = json!(1);
+        let b = build(&mut h, next);
+        assert!(b.starts_with(a.split_once(r#","remaining_decisions""#).unwrap().0));
+        let mut followup = fields.clone();
+        followup["conversation"] = json!({"previous":[{"request":"Where?"}]});
+        followup["goal"] = json!("Why?");
+        let c = build(&mut h, followup);
+        let before_goal = a.split_once(r#","goal""#).unwrap().0;
+        assert!(before_goal.contains("scope.py") && before_goal.contains("permissions"));
+        assert!(c.starts_with(before_goal));
+        let mut new_rights = fields.clone();
+        new_rights["permissions"]["live"] = true.into();
+        assert!(!build(&mut h, new_rights).starts_with(before_goal));
     }
 
     #[test]
