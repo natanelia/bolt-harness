@@ -112,7 +112,7 @@ def fixture(directory):
                                       "previous_locations": [{"path": FILE, "line": 1}]},
                         "Missing follow-up context")
             if goal == STALE:
-                require(len(prior) == 2 and all("reply" not in turn for turn in prior),
+                require(len(prior) == 2 and all("reply" not in turn and "previous_locations" not in turn for turn in prior),
                         "Answer repeated after a source change")
             if goal == AFTER_SAVE:
                 require(not ctx["permissions"]["project_edits"] and prior[-1] == {
@@ -121,7 +121,8 @@ def fixture(directory):
                     "Postimage hints were lost on downgrade or carried stale source")
             if goal == STALE_SAVE:
                 require(prior[0] == {"request": FIX, "outcome": "saved without checks"}
-                        and "reply" not in prior[-1], "A stale saved line or answer survived")
+                        and "reply" not in prior[-1] and "previous_locations" not in prior[-1],
+                        "A stale saved line or answer survived")
             if goal == FIX:
                 require([turn["request"] for turn in prior] == [DETAIL, STALE]
                         and prior[-1]["previous_locations"] == [{"path": FILE, "line": 1}],

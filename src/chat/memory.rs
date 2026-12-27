@@ -12,10 +12,10 @@ const TURNS: usize = 2;
 const REPLY: usize = 768;
 const HINTS: usize = 3;
 
-// A saved line is a suggestion for a fresh read. Use the postimage of the
+// A cited or saved line is a suggestion for a fresh read. Use the exact image of the
 // individual file because changing permissions changes the project digest.
 // Nothing here authorizes the new task to see a path, or counts as evidence.
-struct Saved {
+struct Location {
     path: String,
     revision: source::FileHash,
     line: usize,
@@ -34,7 +34,7 @@ fn first_changed(before: &str, after: &str) -> usize {
     line
 }
 
-fn saved_lines(ws: &crate::edit::Workspace) -> Vec<Saved> {
+fn saved_lines(ws: &crate::edit::Workspace) -> Vec<Location> {
     ws.original
         .iter()
         .zip(&ws.files)
@@ -48,7 +48,7 @@ fn saved_lines(ws: &crate::edit::Workspace) -> Vec<Saved> {
                 return None;
             }
             let entry = ws.scope.entries.get(path)?;
-            Some(Saved {
+            Some(Location {
                 path: path.clone(),
                 revision: entry.image(after).revision,
                 line: first_changed(before, after),
@@ -58,13 +58,17 @@ fn saved_lines(ws: &crate::edit::Workspace) -> Vec<Saved> {
         .collect()
 }
 
+enum Hints {
+    Cited(Vec<Location>),
+    Installed(Vec<Location>),
+}
+
 struct Turn {
     goal: String,
     revision: Option<String>,
     reply: Option<String>,
     outcome: &'static str,
-    targets: Vec<(String, u64)>,
-    saved: Vec<Saved>,
+    hints: Hints,
     live: bool,
 }
 
@@ -117,31 +121,21 @@ impl Memory {
             {
                 item["reply"] = json!(answer);
             }
-            if !turn.targets.is_empty() {
-                let hints: Vec<_> = turn
-                    .targets
-                    .iter()
-                    .filter(|(path, _)| task.scope.entries.contains_key(path))
-                    .map(|(path, line)| json!({"path":path, "line":line}))
-                    .collect();
-                if !hints.is_empty() {
-                    item["previous_locations"] = json!(hints);
-                }
-            }
-            if !turn.saved.is_empty() {
-                let saved: Vec<_> = turn
-                    .saved
-                    .iter()
-                    .filter(|hint| {
-                        task.scope.entries.get(&hint.path).is_some_and(|entry| {
-                            entry.manifest.present && entry.manifest.revision == hint.revision
-                        })
+            let (key, hints) = match &turn.hints {
+                Hints::Cited(lines) => ("previous_locations", lines),
+                Hints::Installed(lines) => ("saved_locations", lines),
+            };
+            let current: Vec<_> = hints
+                .iter()
+                .filter(|hint| {
+                    task.scope.entries.get(&hint.path).is_some_and(|entry| {
+                        entry.manifest.present && entry.manifest.revision == hint.revision
                     })
-                    .map(|hint| json!({"path":hint.path,"line":hint.line}))
-                    .collect();
-                if !saved.is_empty() {
-                    item["saved_locations"] = json!(saved);
-                }
+                })
+                .map(|hint| json!({"path":hint.path,"line":hint.line}))
+                .collect();
+            if !current.is_empty() {
+                item[key] = json!(current);
             }
             older.push(item);
         }
@@ -169,18 +163,24 @@ impl Memory {
         let live = task.host_commands.is_some();
         let mut targets = Vec::new();
         let mut reply = None;
-        if !live {
+        if !live && task.status == Status::Answered && task.revision == task.scope.revision {
             for reference in task.refs.iter().take(HINTS) {
                 if let (Some(path), Some(line)) =
                     (reference["path"].as_str(), reference["line"].as_u64())
                     && path.len() <= 256
-                    && task.scope.entries.contains_key(path)
+                    && let Some(entry) = task.scope.entries.get(path)
+                    && entry.manifest.present
+                    && line > 0
+                    && let Ok(line) = usize::try_from(line)
                 {
-                    targets.push((path.into(), line));
+                    targets.push(Location {
+                        path: path.into(),
+                        line,
+                        revision: entry.manifest.revision,
+                    });
                 }
             }
-            if task.status == Status::Answered
-                && !targets.is_empty()
+            if !targets.is_empty()
                 && !task.answer.is_empty()
                 && task.answer.len() <= REPLY
                 && source::safe_text(&task.answer).is_ok()
@@ -199,11 +199,10 @@ impl Memory {
             outcome,
             live,
             reply,
-            targets,
-            saved: if !live && task.host == Some(true) && task.revision == ws.revision {
-                saved_lines(ws)
+            hints: if !live && task.host == Some(true) && task.revision == ws.revision {
+                Hints::Installed(saved_lines(ws))
             } else {
-                Vec::new()
+                Hints::Cited(targets)
             },
             revision: (!live).then(|| task.scope.revision.clone()),
         });
