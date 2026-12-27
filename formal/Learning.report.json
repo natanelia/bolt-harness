@@ -1,0 +1,1832 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 14,
+      "generated": 1912,
+      "mutations": {
+        "accept_account": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_lost": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_replace": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_revoke": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_source": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_staleRef": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_uncited": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "answer_without_evidence": {
+          "steps": 7,
+          "violated": "Evidence"
+        },
+        "answer_without_model": {
+          "steps": 7,
+          "violated": "Evidence"
+        },
+        "borrow_addons": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_candidate": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_follow": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_fork": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_live": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_manual": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_pins": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_prior": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_queries": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_recipe": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_session": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_write": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "buy_extra_turn": {
+          "steps": 4,
+          "violated": "FixedRights"
+        },
+        "cached_answer": {
+          "steps": 7,
+          "violated": "Evidence"
+        },
+        "clock_reversal": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "control_after_four": {
+          "steps": 6,
+          "violated": "Cadence"
+        },
+        "control_after_two": {
+          "steps": 5,
+          "violated": "Cadence"
+        },
+        "count_success_only": {
+          "steps": 6,
+          "violated": "Cadence"
+        },
+        "credit_control": {
+          "steps": 6,
+          "violated": "Credit"
+        },
+        "credit_failure": {
+          "steps": 3,
+          "violated": "Credit"
+        },
+        "double_count": {
+          "steps": 3,
+          "violated": "Credit"
+        },
+        "drop_output_cost": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "early_challenge": {
+          "steps": 2,
+          "violated": "Selection"
+        },
+        "empty_range": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "enable_advice": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "enable_forget": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "enable_hook": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "enable_reset": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "equal_bytes": {
+          "steps": 7,
+          "violated": "Regression"
+        },
+        "equal_total": {
+          "steps": 7,
+          "violated": "Regression"
+        },
+        "equal_uncached": {
+          "steps": 7,
+          "violated": "Regression"
+        },
+        "erase_unknown": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "excess_bytes": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "excess_lines": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "expired_hint": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "extra_call": {
+          "steps": 2,
+          "violated": "CurrentOnly"
+        },
+        "extra_decision": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "forget_drops_grant": {
+          "steps": 2,
+          "violated": "Generation"
+        },
+        "four_ranges": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "hint_after_reset": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "hook_grant": {
+          "steps": 2,
+          "violated": "Generation"
+        },
+        "ignore_cached": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "ignore_citation": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_different": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_help": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_interrupt": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_lostUsage": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_newKind": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_newSource": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_off": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "ignore_output": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "ignore_pending": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_policy": {
+          "steps": 8,
+          "violated": "LateRevocation"
+        },
+        "ignore_repeated": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_room": {
+          "steps": 2,
+          "violated": "CurrentOnly"
+        },
+        "ignore_targets": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_unknownCache": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "keep_account": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_baseline": {
+          "steps": 6,
+          "violated": "Baseline"
+        },
+        "keep_forget": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_help": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_model": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_off": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_permissions": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_policy": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_project": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_regrant": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_reject": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_renew": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_reset": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_revise": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_revoke": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_route": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_schema": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "line_replaces_search": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "loop_after_failure": {
+          "steps": 3,
+          "violated": "Bound"
+        },
+        "loop_forever": {
+          "steps": 14,
+          "violated": "Bound"
+        },
+        "more_uncached": {
+          "steps": 7,
+          "violated": "Regression"
+        },
+        "no_cache_data": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        },
+        "no_challenge": {
+          "steps": 2,
+          "violated": "Selection"
+        },
+        "no_saving_possible": {
+          "steps": 2,
+          "violated": "Effort"
+        },
+        "old_evidence": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "old_literal": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "omit_attempts": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        },
+        "omit_delivery_account": {
+          "steps": 7,
+          "violated": "Settlement"
+        },
+        "omit_delivery_io": {
+          "steps": 7,
+          "violated": "Settlement"
+        },
+        "omit_delivery_replace": {
+          "steps": 7,
+          "violated": "Settlement"
+        },
+        "omit_delivery_source": {
+          "steps": 7,
+          "violated": "Settlement"
+        },
+        "omit_prepared_account": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "omit_prepared_io": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "omit_prepared_replace": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "omit_prepared_source": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "open_after_account": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_budget": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_failedRead": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_replace": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_revoke": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_source": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "other_family": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "other_question": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "other_revision": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "partial_coverage": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        },
+        "prefix_after_forget": {
+          "steps": 2,
+          "violated": "Prefix"
+        },
+        "prefix_crosses_accounts": {
+          "steps": 2,
+          "violated": "Prefix"
+        },
+        "present_revoked": {
+          "steps": 8,
+          "violated": "LateRevocation"
+        },
+        "provisional": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "range_extraLookup": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "range_notRange": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "range_oldSpan": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "range_overlap": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "range_wrongCitation": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "reject_boundary": {
+          "steps": 2,
+          "violated": "Completeness"
+        },
+        "replace_on_trial": {
+          "steps": 3,
+          "violated": "Baseline"
+        },
+        "reset_on_renew": {
+          "steps": 2,
+          "violated": "Prefix"
+        },
+        "restart_off": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "resurrect": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "reuse_after_change": {
+          "steps": 7,
+          "violated": "RetireOnChange"
+        },
+        "reuse_hint": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "revive_missing": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "revive_retired": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "revive_unfinishedControl": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "revive_unfinishedRead": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "scoped_lookup": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "search_differentLiteral": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_escaped": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_invalidName": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_longName": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_missingLine": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_multiLine": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_noHit": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_notNamed": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_otherInputs": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_perFile": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_secondName": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_selfOverlap": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_staleHit": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_twoHits": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "self_grant": {
+          "steps": 2,
+          "violated": "FixedRights"
+        },
+        "self_teach": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "send_after_account": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_budget": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_noIntent": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_policy": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_replace": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_revoke": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_source": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "skip_free": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "stale_approval": {
+          "steps": 2,
+          "violated": "Generation"
+        },
+        "stale_savings": {
+          "steps": 7,
+          "violated": "Credit"
+        },
+        "store_prose": {
+          "steps": 2,
+          "violated": "Minimized"
+        },
+        "teach_while_off": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "thirteenth_turn": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "thirty_minutes": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "too_cheap_control": {
+          "steps": 6,
+          "violated": "Regression"
+        },
+        "too_costly_control": {
+          "steps": 6,
+          "violated": "Regression"
+        },
+        "too_many_decisions": {
+          "steps": 2,
+          "violated": "Effort"
+        },
+        "train_attempts": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_coached": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_edit": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_empty": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_help": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_invalid": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_lostUsage": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_noInventory": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_notAnswered": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_pending": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_problems": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_repeated": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_unknownCache": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_while_off": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "unknown_as_zero": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "use_old_span": {
+          "steps": 2,
+          "violated": "CurrentOnly"
+        },
+        "zero_input": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        },
+        "zero_output": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        }
+      },
+      "states": 956,
+      "version": "0.0.24",
+      "witnesses": {
+        "Ambiguous": {
+          "steps": 2,
+          "violated": "UnreachableAmbiguous"
+        },
+        "BlindSearch": {
+          "steps": 2,
+          "violated": "UnreachableBlindSearch"
+        },
+        "ChallengeLimit": {
+          "steps": 14,
+          "violated": "UnreachableChallengeLimit"
+        },
+        "Checked": {
+          "steps": 6,
+          "violated": "UnreachableChecked"
+        },
+        "CitedRanges": {
+          "steps": 8,
+          "violated": "UnreachableCitedRanges"
+        },
+        "Different": {
+          "steps": 2,
+          "violated": "UnreachableDifferent"
+        },
+        "Enabled": {
+          "steps": 2,
+          "violated": "UnreachableEnabled"
+        },
+        "FreshDisagreement": {
+          "steps": 8,
+          "violated": "UnreachableFreshDisagreement"
+        },
+        "FullHit": {
+          "steps": 2,
+          "violated": "UnreachableFullHit"
+        },
+        "HookCannotEnable": {
+          "steps": 2,
+          "violated": "UnreachableHookCannotEnable"
+        },
+        "InterruptedControl": {
+          "steps": 6,
+          "violated": "UnreachableInterruptedControl"
+        },
+        "KnownZero": {
+          "steps": 2,
+          "violated": "UnreachableKnownZero"
+        },
+        "LateStop": {
+          "steps": 8,
+          "violated": "UnreachableLateStop"
+        },
+        "LostResponse": {
+          "steps": 5,
+          "violated": "UnreachableLostResponse"
+        },
+        "MissingCoverage": {
+          "steps": 3,
+          "violated": "UnreachableMissingCoverage"
+        },
+        "NamedLiteral": {
+          "steps": 2,
+          "violated": "UnreachableNamedLiteral"
+        },
+        "NewAccount": {
+          "steps": 2,
+          "violated": "UnreachableNewAccount"
+        },
+        "NewSource": {
+          "steps": 2,
+          "violated": "UnreachableNewSource"
+        },
+        "NoCredit": {
+          "steps": 3,
+          "violated": "UnreachableNoCredit"
+        },
+        "NoDispatch": {
+          "steps": 4,
+          "violated": "UnreachableNoDispatch"
+        },
+        "NoRead": {
+          "steps": 3,
+          "violated": "UnreachableNoRead"
+        },
+        "NoRoom": {
+          "steps": 2,
+          "violated": "UnreachableNoRoom"
+        },
+        "OffForget": {
+          "steps": 2,
+          "violated": "UnreachableOffForget"
+        },
+        "OffReset": {
+          "steps": 2,
+          "violated": "UnreachableOffReset"
+        },
+        "OtherFamily": {
+          "steps": 2,
+          "violated": "UnreachableOtherFamily"
+        },
+        "PartialCache": {
+          "steps": 2,
+          "violated": "UnreachablePartialCache"
+        },
+        "PostControl": {
+          "steps": 7,
+          "violated": "UnreachablePostControl"
+        },
+        "Prepared": {
+          "steps": 6,
+          "violated": "UnreachablePrepared"
+        },
+        "Ranges1": {
+          "steps": 2,
+          "violated": "UnreachableRanges1"
+        },
+        "Ranges2": {
+          "steps": 2,
+          "violated": "UnreachableRanges2"
+        },
+        "Ranges3": {
+          "steps": 2,
+          "violated": "UnreachableRanges3"
+        },
+        "Reenable": {
+          "steps": 2,
+          "violated": "UnreachableReenable"
+        },
+        "Renewal": {
+          "steps": 2,
+          "violated": "UnreachableRenewal"
+        },
+        "Retired": {
+          "steps": 2,
+          "violated": "UnreachableRetired"
+        },
+        "ReversedRange": {
+          "steps": 2,
+          "violated": "UnreachableReversedRange"
+        },
+        "SearchedAgain": {
+          "steps": 8,
+          "violated": "UnreachableSearchedAgain"
+        },
+        "SessionSkip": {
+          "steps": 2,
+          "violated": "UnreachableSessionSkip"
+        },
+        "SuppressCycle": {
+          "steps": 2,
+          "violated": "UnreachableSuppressCycle"
+        },
+        "TooOld": {
+          "steps": 2,
+          "violated": "UnreachableTooOld"
+        },
+        "Twelfth": {
+          "steps": 2,
+          "violated": "UnreachableTwelfth"
+        },
+        "UncachedRise": {
+          "steps": 7,
+          "violated": "UnreachableUncachedRise"
+        },
+        "Withheld": {
+          "steps": 7,
+          "violated": "UnreachableWithheld"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 14,
+      "generated": 1912,
+      "mutations": {
+        "accept_account": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_lost": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_replace": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_revoke": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_source": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_staleRef": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "accept_uncited": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "answer_without_evidence": {
+          "steps": 7,
+          "violated": "Evidence"
+        },
+        "answer_without_model": {
+          "steps": 7,
+          "violated": "Evidence"
+        },
+        "borrow_addons": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_candidate": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_follow": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_fork": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_live": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_manual": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_pins": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_prior": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_queries": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_recipe": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_session": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "borrow_write": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "buy_extra_turn": {
+          "steps": 4,
+          "violated": "FixedRights"
+        },
+        "cached_answer": {
+          "steps": 7,
+          "violated": "Evidence"
+        },
+        "clock_reversal": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "control_after_four": {
+          "steps": 6,
+          "violated": "Cadence"
+        },
+        "control_after_two": {
+          "steps": 5,
+          "violated": "Cadence"
+        },
+        "count_success_only": {
+          "steps": 6,
+          "violated": "Cadence"
+        },
+        "credit_control": {
+          "steps": 6,
+          "violated": "Credit"
+        },
+        "credit_failure": {
+          "steps": 3,
+          "violated": "Credit"
+        },
+        "double_count": {
+          "steps": 3,
+          "violated": "Credit"
+        },
+        "drop_output_cost": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "early_challenge": {
+          "steps": 2,
+          "violated": "Selection"
+        },
+        "empty_range": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "enable_advice": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "enable_forget": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "enable_hook": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "enable_reset": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "equal_bytes": {
+          "steps": 7,
+          "violated": "Regression"
+        },
+        "equal_total": {
+          "steps": 7,
+          "violated": "Regression"
+        },
+        "equal_uncached": {
+          "steps": 7,
+          "violated": "Regression"
+        },
+        "erase_unknown": {
+          "steps": 5,
+          "violated": "ReplyGuard"
+        },
+        "excess_bytes": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "excess_lines": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "expired_hint": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "extra_call": {
+          "steps": 2,
+          "violated": "CurrentOnly"
+        },
+        "extra_decision": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "forget_drops_grant": {
+          "steps": 2,
+          "violated": "Generation"
+        },
+        "four_ranges": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "hint_after_reset": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "hook_grant": {
+          "steps": 2,
+          "violated": "Generation"
+        },
+        "ignore_cached": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "ignore_citation": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_different": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_help": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_interrupt": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_lostUsage": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_newKind": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_newSource": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_off": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "ignore_output": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "ignore_pending": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_policy": {
+          "steps": 8,
+          "violated": "LateRevocation"
+        },
+        "ignore_repeated": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_room": {
+          "steps": 2,
+          "violated": "CurrentOnly"
+        },
+        "ignore_targets": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "ignore_unknownCache": {
+          "steps": 3,
+          "violated": "Regression"
+        },
+        "keep_account": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_baseline": {
+          "steps": 6,
+          "violated": "Baseline"
+        },
+        "keep_forget": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_help": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_model": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_off": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_permissions": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_policy": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_project": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_regrant": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_reject": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_renew": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_reset": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_revise": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_revoke": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_route": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "keep_schema": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "line_replaces_search": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "loop_after_failure": {
+          "steps": 3,
+          "violated": "Bound"
+        },
+        "loop_forever": {
+          "steps": 14,
+          "violated": "Bound"
+        },
+        "more_uncached": {
+          "steps": 7,
+          "violated": "Regression"
+        },
+        "no_cache_data": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        },
+        "no_challenge": {
+          "steps": 2,
+          "violated": "Selection"
+        },
+        "no_saving_possible": {
+          "steps": 2,
+          "violated": "Effort"
+        },
+        "old_evidence": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "old_literal": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "omit_attempts": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        },
+        "omit_delivery_account": {
+          "steps": 7,
+          "violated": "Settlement"
+        },
+        "omit_delivery_io": {
+          "steps": 7,
+          "violated": "Settlement"
+        },
+        "omit_delivery_replace": {
+          "steps": 7,
+          "violated": "Settlement"
+        },
+        "omit_delivery_source": {
+          "steps": 7,
+          "violated": "Settlement"
+        },
+        "omit_prepared_account": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "omit_prepared_io": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "omit_prepared_replace": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "omit_prepared_source": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "open_after_account": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_budget": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_failedRead": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_replace": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_revoke": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "open_after_source": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "other_family": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "other_question": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "other_revision": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "partial_coverage": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        },
+        "prefix_after_forget": {
+          "steps": 2,
+          "violated": "Prefix"
+        },
+        "prefix_crosses_accounts": {
+          "steps": 2,
+          "violated": "Prefix"
+        },
+        "present_revoked": {
+          "steps": 8,
+          "violated": "LateRevocation"
+        },
+        "provisional": {
+          "steps": 6,
+          "violated": "Precommit"
+        },
+        "range_extraLookup": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "range_notRange": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "range_oldSpan": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "range_overlap": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "range_wrongCitation": {
+          "steps": 2,
+          "violated": "Ranges"
+        },
+        "reject_boundary": {
+          "steps": 2,
+          "violated": "Completeness"
+        },
+        "replace_on_trial": {
+          "steps": 3,
+          "violated": "Baseline"
+        },
+        "reset_on_renew": {
+          "steps": 2,
+          "violated": "Prefix"
+        },
+        "restart_off": {
+          "steps": 2,
+          "violated": "Switches"
+        },
+        "resurrect": {
+          "steps": 2,
+          "violated": "Erase"
+        },
+        "reuse_after_change": {
+          "steps": 7,
+          "violated": "RetireOnChange"
+        },
+        "reuse_hint": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "revive_missing": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "revive_retired": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "revive_unfinishedControl": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "revive_unfinishedRead": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "scoped_lookup": {
+          "steps": 3,
+          "violated": "OpeningRead"
+        },
+        "search_differentLiteral": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_escaped": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_invalidName": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_longName": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_missingLine": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_multiLine": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_noHit": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_notNamed": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_otherInputs": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_perFile": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_secondName": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_selfOverlap": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_staleHit": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "search_twoHits": {
+          "steps": 2,
+          "violated": "Literal"
+        },
+        "self_grant": {
+          "steps": 2,
+          "violated": "FixedRights"
+        },
+        "self_teach": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "send_after_account": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_budget": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_noIntent": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_policy": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_replace": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_revoke": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "send_after_source": {
+          "steps": 4,
+          "violated": "Dispatch"
+        },
+        "skip_free": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "stale_approval": {
+          "steps": 2,
+          "violated": "Generation"
+        },
+        "stale_savings": {
+          "steps": 7,
+          "violated": "Credit"
+        },
+        "store_prose": {
+          "steps": 2,
+          "violated": "Minimized"
+        },
+        "teach_while_off": {
+          "steps": 2,
+          "violated": "SingleUse"
+        },
+        "thirteenth_turn": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "thirty_minutes": {
+          "steps": 2,
+          "violated": "Expiry"
+        },
+        "too_cheap_control": {
+          "steps": 6,
+          "violated": "Regression"
+        },
+        "too_costly_control": {
+          "steps": 6,
+          "violated": "Regression"
+        },
+        "too_many_decisions": {
+          "steps": 2,
+          "violated": "Effort"
+        },
+        "train_attempts": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_coached": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_edit": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_empty": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_help": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_invalid": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_lostUsage": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_noInventory": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_notAnswered": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_pending": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_problems": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_repeated": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_unknownCache": {
+          "steps": 2,
+          "violated": "Receipt"
+        },
+        "train_while_off": {
+          "steps": 2,
+          "violated": "Scope"
+        },
+        "unknown_as_zero": {
+          "steps": 2,
+          "violated": "Usage"
+        },
+        "use_old_span": {
+          "steps": 2,
+          "violated": "CurrentOnly"
+        },
+        "zero_input": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        },
+        "zero_output": {
+          "steps": 2,
+          "violated": "CompleteReports"
+        }
+      },
+      "states": 956,
+      "version": "1.8.0",
+      "witnesses": {
+        "Ambiguous": {
+          "steps": 2,
+          "violated": "UnreachableAmbiguous"
+        },
+        "BlindSearch": {
+          "steps": 2,
+          "violated": "UnreachableBlindSearch"
+        },
+        "ChallengeLimit": {
+          "steps": 14,
+          "violated": "UnreachableChallengeLimit"
+        },
+        "Checked": {
+          "steps": 6,
+          "violated": "UnreachableChecked"
+        },
+        "CitedRanges": {
+          "steps": 8,
+          "violated": "UnreachableCitedRanges"
+        },
+        "Different": {
+          "steps": 2,
+          "violated": "UnreachableDifferent"
+        },
+        "Enabled": {
+          "steps": 2,
+          "violated": "UnreachableEnabled"
+        },
+        "FreshDisagreement": {
+          "steps": 8,
+          "violated": "UnreachableFreshDisagreement"
+        },
+        "FullHit": {
+          "steps": 2,
+          "violated": "UnreachableFullHit"
+        },
+        "HookCannotEnable": {
+          "steps": 2,
+          "violated": "UnreachableHookCannotEnable"
+        },
+        "InterruptedControl": {
+          "steps": 6,
+          "violated": "UnreachableInterruptedControl"
+        },
+        "KnownZero": {
+          "steps": 2,
+          "violated": "UnreachableKnownZero"
+        },
+        "LateStop": {
+          "steps": 8,
+          "violated": "UnreachableLateStop"
+        },
+        "LostResponse": {
+          "steps": 5,
+          "violated": "UnreachableLostResponse"
+        },
+        "MissingCoverage": {
+          "steps": 3,
+          "violated": "UnreachableMissingCoverage"
+        },
+        "NamedLiteral": {
+          "steps": 2,
+          "violated": "UnreachableNamedLiteral"
+        },
+        "NewAccount": {
+          "steps": 2,
+          "violated": "UnreachableNewAccount"
+        },
+        "NewSource": {
+          "steps": 2,
+          "violated": "UnreachableNewSource"
+        },
+        "NoCredit": {
+          "steps": 3,
+          "violated": "UnreachableNoCredit"
+        },
+        "NoDispatch": {
+          "steps": 4,
+          "violated": "UnreachableNoDispatch"
+        },
+        "NoRead": {
+          "steps": 3,
+          "violated": "UnreachableNoRead"
+        },
+        "NoRoom": {
+          "steps": 2,
+          "violated": "UnreachableNoRoom"
+        },
+        "OffForget": {
+          "steps": 2,
+          "violated": "UnreachableOffForget"
+        },
+        "OffReset": {
+          "steps": 2,
+          "violated": "UnreachableOffReset"
+        },
+        "OtherFamily": {
+          "steps": 2,
+          "violated": "UnreachableOtherFamily"
+        },
+        "PartialCache": {
+          "steps": 2,
+          "violated": "UnreachablePartialCache"
+        },
+        "PostControl": {
+          "steps": 7,
+          "violated": "UnreachablePostControl"
+        },
+        "Prepared": {
+          "steps": 6,
+          "violated": "UnreachablePrepared"
+        },
+        "Ranges1": {
+          "steps": 2,
+          "violated": "UnreachableRanges1"
+        },
+        "Ranges2": {
+          "steps": 2,
+          "violated": "UnreachableRanges2"
+        },
+        "Ranges3": {
+          "steps": 2,
+          "violated": "UnreachableRanges3"
+        },
+        "Reenable": {
+          "steps": 2,
+          "violated": "UnreachableReenable"
+        },
+        "Renewal": {
+          "steps": 2,
+          "violated": "UnreachableRenewal"
+        },
+        "Retired": {
+          "steps": 2,
+          "violated": "UnreachableRetired"
+        },
+        "ReversedRange": {
+          "steps": 2,
+          "violated": "UnreachableReversedRange"
+        },
+        "SearchedAgain": {
+          "steps": 8,
+          "violated": "UnreachableSearchedAgain"
+        },
+        "SessionSkip": {
+          "steps": 2,
+          "violated": "UnreachableSessionSkip"
+        },
+        "SuppressCycle": {
+          "steps": 2,
+          "violated": "UnreachableSuppressCycle"
+        },
+        "TooOld": {
+          "steps": 2,
+          "violated": "UnreachableTooOld"
+        },
+        "Twelfth": {
+          "steps": 2,
+          "violated": "UnreachableTwelfth"
+        },
+        "UncachedRise": {
+          "steps": 7,
+          "violated": "UnreachableUncachedRise"
+        },
+        "Withheld": {
+          "steps": 7,
+          "violated": "UnreachableWithheld"
+        }
+      }
+    }
+  },
+  "files": {
+    "Learning.cfg": "984a8effe8f43070e2e9f6462943a9a75e65a3079f967d46877421b702e742e6",
+    "Learning.tla": "d9366d1a6ea92aa7bf24ca09604df03b6fc25eb0135ca837d4150588b2e0b05c",
+    "audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "check_learning.py": "113dbd461ae2b5016abede8df01ebf37b8d521270eeea35f7894d08952bd82b5",
+    "package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95"
+  }
+}
