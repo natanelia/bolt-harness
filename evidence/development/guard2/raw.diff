@@ -1,0 +1,92 @@
+--- a/crates/bolt-core/src/problem.rs
++++ b/crates/bolt-core/src/problem.rs
+@@ -104,0 +105,5 @@
++    hex::encode(digest_bytes(domain, parts))
++}
++
++/// Preserve the length-framed identity without an intermediate heap string.
++pub fn digest_bytes(domain: &str, parts: &[&[u8]]) -> [u8; 32] {
+@@ -110 +115 @@
+-    hex::encode(d.finalize())
++    d.finalize().into()
+--- a/src/source.rs
++++ b/src/source.rs
+@@ -9 +9,3 @@
+-use crate::problem::{Problem, Result, digest};
++#[cfg(test)]
++use crate::problem::digest;
++use crate::problem::{Problem, Result, digest_bytes};
+@@ -100 +102 @@
+-        absent.revision = FileHash::from_digest(&digest("bolt.absence/1", &[path.as_bytes()]));
++        absent.revision = FileHash(digest_bytes("bolt.absence/1", &[path.as_bytes()]));
+@@ -105,2 +107,2 @@
+-        let content = digest("bolt.file/1", &[source.as_bytes()]);
+-        let revision = digest(
++        let content = FileHash(digest_bytes("bolt.file/1", &[source.as_bytes()]));
++        let revision = FileHash(digest_bytes(
+@@ -112 +114 @@
+-                content.as_bytes(),
++                &content.encoded(),
+@@ -114 +116 @@
+-        );
++        ));
+@@ -120,2 +122,2 @@
+-            content: FileHash::from_digest(&content),
+-            revision: FileHash::from_digest(&revision),
++            content,
++            revision,
+@@ -130 +132 @@
+-    id: String,
++    id: FileHash,
+@@ -140 +142,5 @@
+-    digest(
++    hex::encode(file_identity(m.dev(), m.ino()).0)
++}
++
++fn file_identity(device: u64, inode: u64) -> FileHash {
++    FileHash(digest_bytes(
+@@ -142,2 +148,2 @@
+-        &[&m.dev().to_le_bytes(), &m.ino().to_le_bytes()],
+-    )
++        &[&device.to_le_bytes(), &inode.to_le_bytes()],
++    ))
+@@ -369 +375 @@
+-) -> Result<(T, String, u32)> {
++) -> Result<(T, FileHash, u32)> {
+@@ -375 +381 @@
+-    Ok((read, identity(&meta), mode(&meta)))
++    Ok((read, file_identity(meta.dev(), meta.ino()), mode(&meta)))
+@@ -419 +425 @@
+-fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, String, u32)> {
++fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, FileHash, u32)> {
+@@ -423 +429 @@
+-fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, String, u32)> {
++fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, FileHash, u32)> {
+@@ -832 +838 @@
+-            let id = FileHash::from_digest(&view.id);
++            let id = view.id;
+@@ -1051 +1057 @@
+-        staged: Option<&BTreeMap<&str, String>>,
++        staged: Option<&BTreeMap<&str, FileHash>>,
+@@ -1276 +1282 @@
+-        if attributes != 0 || identity(&meta) != entry.id {
++        if attributes != 0 || file_identity(meta.dev(), meta.ino()) != entry.id {
+@@ -1306 +1312 @@
+-) -> Result<String> {
++) -> Result<FileHash> {
+@@ -1390 +1396 @@
+-) -> Result<String> {
++) -> Result<FileHash> {
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -468 +468 @@
+-                || identity(&meta) != entry.id
++                || file_identity(meta.dev(), meta.ino()) != entry.id
+--- a/src/source/selection.rs
++++ b/src/source/selection.rs
+@@ -692 +692 @@
+-            return if view.id == expected {
++            return if view.id.encoded() == expected.as_bytes() {
+@@ -767 +767 @@
+-        id,
++        id: FileHash::from_digest(&id),

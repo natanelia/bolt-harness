@@ -1,0 +1,372 @@
+--- a/crates/bolt-core/src/problem.rs
++++ b/crates/bolt-core/src/problem.rs
+@@ -104,0 +105,5 @@
++    hex::encode(digest_bytes(domain, parts))
++}
++
++/// Preserve the length-framed identity without an intermediate heap string.
++pub fn digest_bytes(domain: &str, parts: &[&[u8]]) -> [u8; 32] {
+@@ -110 +115 @@
+-    hex::encode(d.finalize())
++    d.finalize().into()
+--- a/src/source.rs
++++ b/src/source.rs
+@@ -6,0 +7,6 @@
++#[cfg(all(
++    target_os = "linux",
++    target_arch = "x86_64",
++    target_pointer_width = "64"
++))]
++mod native;
+@@ -9 +15,3 @@
+-use crate::problem::{Problem, Result, digest};
++#[cfg(test)]
++use crate::problem::digest;
++use crate::problem::{Problem, Result, digest_bytes};
+@@ -100 +108 @@
+-        absent.revision = FileHash::from_digest(&digest("bolt.absence/1", &[path.as_bytes()]));
++        absent.revision = FileHash(digest_bytes("bolt.absence/1", &[path.as_bytes()]));
+@@ -105,2 +113,2 @@
+-        let content = digest("bolt.file/1", &[source.as_bytes()]);
+-        let revision = digest(
++        let content = FileHash(digest_bytes("bolt.file/1", &[source.as_bytes()]));
++        let revision = FileHash(digest_bytes(
+@@ -112 +120 @@
+-                content.as_bytes(),
++                &content.encoded(),
+@@ -114 +122 @@
+-        );
++        ));
+@@ -120,2 +128,2 @@
+-            content: FileHash::from_digest(&content),
+-            revision: FileHash::from_digest(&revision),
++            content,
++            revision,
+@@ -130 +138 @@
+-    id: String,
++    id: FileHash,
+@@ -140 +148,5 @@
+-    digest(
++    hex::encode(file_identity(m.dev(), m.ino()).0)
++}
++
++fn file_identity(device: u64, inode: u64) -> FileHash {
++    FileHash(digest_bytes(
+@@ -142,2 +154,2 @@
+-        &[&m.dev().to_le_bytes(), &m.ino().to_le_bytes()],
+-    )
++        &[&device.to_le_bytes(), &inode.to_le_bytes()],
++    ))
+@@ -369 +381 @@
+-) -> Result<(T, String, u32)> {
++) -> Result<(T, FileHash, u32)> {
+@@ -375 +387 @@
+-    Ok((read, identity(&meta), mode(&meta)))
++    Ok((read, file_identity(meta.dev(), meta.ino()), mode(&meta)))
+@@ -419 +431 @@
+-fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, String, u32)> {
++fn read_leaf(dir: &Dir, name: &str, limit: usize) -> Result<(Vec<u8>, FileHash, u32)> {
+@@ -423 +435 @@
+-fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, String, u32)> {
++fn read_text(dir: &Dir, name: &str, limit: usize) -> Result<(String, FileHash, u32)> {
+@@ -613,0 +626,50 @@
++fn compare_bytes(file: &mut impl Read, expected: &[u8], buf: &mut [u8]) -> std::io::Result<bool> {
++    for part in expected.chunks(buf.len()) {
++        file.read_exact(&mut buf[..part.len()])?;
++        if &buf[..part.len()] != part {
++            return Ok(false);
++        }
++    }
++    Ok(true)
++}
++
++#[cfg(all(
++    target_os = "linux",
++    target_arch = "x86_64",
++    target_pointer_width = "64"
++))]
++fn guard_file(dir: &Dir, name: &str, entry: &Entry, expected: &str, buf: &mut [u8]) -> Result<()> {
++    let leaf = native::Leaf::inspect(dir, name, FILE_CAP).ok_or_else(stale_source)?;
++    let m = &leaf.observed;
++    if leaf.len() != expected.len()
++        || m.st_mode & 0o7777 != entry.manifest.mode
++        || file_identity(m.st_dev, m.st_ino) != entry.id
++    {
++        return Err(stale_source());
++    }
++    leaf.consume(dir, |f| {
++        if !compare_bytes(f, expected.as_bytes(), buf).map_err(|_| stale_source())? {
++            return Err(stale_source());
++        }
++        Ok(())
++    })
++}
++
++#[cfg(not(all(
++    target_os = "linux",
++    target_arch = "x86_64",
++    target_pointer_width = "64"
++)))]
++fn guard_file(dir: &Dir, name: &str, entry: &Entry, expected: &str, buf: &mut [u8]) -> Result<()> {
++    let (same, id, mode) = stable_read(dir, name, FILE_CAP, |file, len| {
++        if len != expected.len() {
++            return Ok(false);
++        }
++        compare_bytes(file, expected.as_bytes(), buf)
++    })?;
++    if !same || entry.id != id || entry.manifest.mode != mode {
++        return Err(stale_source());
++    }
++    Ok(())
++}
++
+@@ -832 +894 @@
+-            let id = FileHash::from_digest(&view.id);
++            let id = view.id;
+@@ -991,15 +1053 @@
+-                    let (same, id, mode) = stable_read(folder, leaf, FILE_CAP, |file, len| {
+-                        if len != expected.len() {
+-                            return Ok(false);
+-                        }
+-                        for part in expected.as_bytes().chunks(buf.len()) {
+-                            file.read_exact(&mut buf[..part.len()])?;
+-                            if &buf[..part.len()] != part {
+-                                return Ok(false);
+-                            }
+-                        }
+-                        Ok(true)
+-                    })?;
+-                    if !same || entry.id != id || entry.manifest.mode != mode {
+-                        return Err(stale_source());
+-                    }
++                    guard_file(folder, leaf, entry, expected, &mut buf)?;
+@@ -1051 +1099 @@
+-        staged: Option<&BTreeMap<&str, String>>,
++        staged: Option<&BTreeMap<&str, FileHash>>,
+@@ -1276 +1324 @@
+-        if attributes != 0 || identity(&meta) != entry.id {
++        if attributes != 0 || file_identity(meta.dev(), meta.ino()) != entry.id {
+@@ -1306 +1354 @@
+-) -> Result<String> {
++) -> Result<FileHash> {
+@@ -1390 +1438 @@
+-) -> Result<String> {
++) -> Result<FileHash> {
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -468 +468 @@
+-                || identity(&meta) != entry.id
++                || file_identity(meta.dev(), meta.ino()) != entry.id
+--- a/src/source/scan/readers.rs
++++ b/src/source/scan/readers.rs
+@@ -6 +6 @@
+-use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, Stat, fstat, openat2, statat};
++use crate::source::native::Leaf;
+@@ -24,90 +23,0 @@
+-struct Leaf<'a> {
+-    name: &'a str,
+-    observed: Stat,
+-}
+-
+-fn same(a: &Stat, b: &Stat) -> bool {
+-    a.st_dev == b.st_dev
+-        && a.st_ino == b.st_ino
+-        && a.st_size == b.st_size
+-        && a.st_mode == b.st_mode
+-        && a.st_nlink == b.st_nlink
+-        && a.st_mtime == b.st_mtime
+-        && a.st_mtime_nsec == b.st_mtime_nsec
+-        && a.st_ctime == b.st_ctime
+-        && a.st_ctime_nsec == b.st_ctime_nsec
+-}
+-
+-fn ordinary(m: &Stat, limit: usize) -> bool {
+-    FileType::from_raw_mode(m.st_mode) == FileType::RegularFile
+-        && m.st_nlink == 1
+-        && m.st_mode & 0o7000 == 0
+-        && m.st_size as u64 <= limit as u64
+-}
+-
+-impl<'a> Leaf<'a> {
+-    fn inspect(dir: &Dir, name: &'a str) -> Option<Self> {
+-        let observed = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
+-        ordinary(&observed, PAGE).then_some(Self { name, observed })
+-    }
+-
+-    fn len(&self) -> usize {
+-        self.observed.st_size as usize
+-    }
+-
+-    // Match the portable reader's regular file, link, mode, timestamp,
+-    // identity, length and EOF checks. Never read a changed preimage.
+-    fn read(&self, dir: &Dir, clock: &Clock, data: &mut [u8]) -> Result<()> {
+-        clock.guard()?;
+-        let mut file = match openat2(
+-            dir,
+-            self.name,
+-            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NOCTTY | OFlags::NONBLOCK,
+-            Mode::empty(),
+-            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
+-        ) {
+-            Ok(fd) => fs::File::from(fd),
+-            Err(rustix::io::Errno::NOSYS) => checked_leaf(dir, self.name, MAX_FILE)?.0.into_std(),
+-            Err(e) => {
+-                return Err(Problem::io(
+-                    "Cannot open the selected file safely",
+-                    e.into(),
+-                ));
+-            }
+-        };
+-        let actual =
+-            fstat(&file).map_err(|e| Problem::io("Cannot identify the selected file", e.into()))?;
+-        if !ordinary(&actual, MAX_FILE) {
+-            return Err(Problem::blocked(
+-                "Special modes, hard links, oversized files and non-regular files are excluded.",
+-            ));
+-        }
+-        if !same(&actual, &self.observed) {
+-            return Err(Problem::stale("The file changed during opening."));
+-        }
+-        if !data.is_empty() {
+-            clock.guard()?;
+-            file.read_exact(data)
+-                .map_err(|e| Problem::io("Cannot read source page", e))?;
+-        }
+-        if file
+-            .read(&mut [0])
+-            .map_err(|e| Problem::io("Cannot confirm end of file", e))?
+-            != 0
+-            || !same(
+-                &actual,
+-                &fstat(&file)
+-                    .map_err(|e| Problem::io("Cannot identify the open file", e.into()))?,
+-            )
+-            || !same(
+-                &actual,
+-                &statat(dir, self.name, AtFlags::SYMLINK_NOFOLLOW)
+-                    .map_err(|e| Problem::io("Cannot confirm the selected file", e.into()))?,
+-            )
+-        {
+-            return Err(Problem::stale("The selected file changed while reading."));
+-        }
+-        Ok(())
+-    }
+-}
+-
+@@ -136 +46 @@
+-        let Some(leaf) = Leaf::inspect(dir, name) else {
++        let Some(leaf) = Leaf::inspect(dir, name, PAGE) else {
+@@ -192 +102,9 @@
+-            leaf.read(dir, clock, data)?;
++            clock.guard()?;
++            leaf.consume(dir, |file| {
++                if !data.is_empty() {
++                    clock.guard()?;
++                    file.read_exact(data)
++                        .map_err(|e| Problem::io("Cannot read source page", e))?;
++                }
++                Ok(())
++            })?;
+--- a/src/source/selection.rs
++++ b/src/source/selection.rs
+@@ -692 +692 @@
+-            return if view.id == expected {
++            return if view.id.encoded() == expected.as_bytes() {
+@@ -767 +767 @@
+-        id,
++        id: FileHash::from_digest(&id),
+--- /dev/null
++++ b/src/source/native.rs
+@@ -0,0 +1,92 @@
++//! A single validated Linux leaf for both parallel search and comparison
++//! against an already disclosed snapshot. Names cannot contain separators.
++//! A descriptor is never a substitute for rechecking its directory entry.
++use super::*;
++use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, Stat, fstat, openat2, statat};
++
++pub(super) struct Leaf<'a> {
++    pub(super) name: &'a str,
++    pub(super) observed: Stat,
++}
++
++fn same(a: &Stat, b: &Stat) -> bool {
++    a.st_dev == b.st_dev
++        && a.st_ino == b.st_ino
++        && a.st_size == b.st_size
++        && a.st_mode == b.st_mode
++        && a.st_nlink == b.st_nlink
++        && a.st_mtime == b.st_mtime
++        && a.st_mtime_nsec == b.st_mtime_nsec
++        && a.st_ctime == b.st_ctime
++        && a.st_ctime_nsec == b.st_ctime_nsec
++}
++
++fn ordinary(m: &Stat, limit: usize) -> bool {
++    FileType::from_raw_mode(m.st_mode) == FileType::RegularFile
++        && m.st_nlink == 1
++        && m.st_mode & 0o7000 == 0
++        && m.st_size as u64 <= limit as u64
++}
++
++impl<'a> Leaf<'a> {
++    pub(super) fn inspect(dir: &Dir, name: &'a str, limit: usize) -> Option<Self> {
++        if !component_ok(name) {
++            return None;
++        }
++        let observed = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
++        ordinary(&observed, limit).then_some(Self { name, observed })
++    }
++
++    pub(super) fn len(&self) -> usize {
++        self.observed.st_size as usize
++    }
++
++    // Match the portable reader's regular file, link, mode, timestamp,
++    // identity, length and EOF checks. Never read a changed preimage.
++    pub(super) fn consume<T>(
++        &self,
++        dir: &Dir,
++        read: impl FnOnce(&mut fs::File) -> Result<T>,
++    ) -> Result<T> {
++        let mut file = match openat2(
++            dir,
++            self.name,
++            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NOCTTY | OFlags::NONBLOCK,
++            Mode::empty(),
++            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
++        ) {
++            Ok(fd) => fs::File::from(fd),
++            Err(rustix::io::Errno::NOSYS) => checked_leaf(dir, self.name, self.len())?.0.into_std(),
++            Err(e) => {
++                return Err(Problem::io(
++                    "Cannot open the selected file safely",
++                    e.into(),
++                ));
++            }
++        };
++        let actual =
++            fstat(&file).map_err(|e| Problem::io("Cannot identify the selected file", e.into()))?;
++        if !same(&actual, &self.observed) {
++            return Err(Problem::stale("The file changed during opening."));
++        }
++        let value = read(&mut file)?;
++        if file
++            .read(&mut [0])
++            .map_err(|e| Problem::io("Cannot confirm end of file", e))?
++            != 0
++            || !same(
++                &actual,
++                &fstat(&file)
++                    .map_err(|e| Problem::io("Cannot identify the open file", e.into()))?,
++            )
++            || !same(
++                &actual,
++                &statat(dir, self.name, AtFlags::SYMLINK_NOFOLLOW)
++                    .map_err(|e| Problem::io("Cannot confirm the selected file", e.into()))?,
++            )
++        {
++            return Err(Problem::stale("The selected file changed while reading."));
++        }
++        Ok(value)
++    }
++}
