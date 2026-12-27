@@ -24,6 +24,19 @@ class CliStudy(unittest.TestCase):
             cls.views, cls.files = web.inputs()
         cls.chart = web.chart_bytes(cls.views)
 
+    def test_historical_prompt_never_changes_current_terminal_controls(self):
+        import check_chat
+
+        path = self.archive.LAB / "terminal/start.jsonl"
+        with (patch.object(web.bench_welcome, "READY", b"current ready"),
+              patch.object(check_chat, "PROMPT", b"current prompt")):
+            samples = web.archive.archived_prompt_samples(path)
+            self.assertEqual(len(samples["bh", "trial"]), 100)
+            with self.assertRaisesRegex(ValueError, "terminal protocol"):
+                web.archive.archived_prompt_samples(path.parent / "current.jsonl")
+            self.assertEqual(web.bench_welcome.READY, b"current ready")
+            self.assertEqual(check_chat.PROMPT, b"current prompt")
+
     def test_exact_archived_observations(self):
         archived = web.archive.TARGET.read_text().split("const timings = ", 1)[1]
         self.assertEqual(json.loads(archived.removesuffix(";\n")), self.views)

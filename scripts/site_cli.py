@@ -65,7 +65,7 @@ def paired_prompts(lab, expected, versions, revision, control):
             and header["binaries"] == expected and header["script"] == bench_welcome.digest(Path(bench_welcome.__file__))
             and all(header[k] == earlier[k] for k in ("platform", "cpu", "quota")),
             "Different prompt binaries, measurement plan or host")
-    samples = bench_welcome.audit(path)
+    samples = archive.archived_prompt_samples(path)
     for (_, arm), rows in samples.items():
         require(len(rows) == 100 and all(row["release"] == versions[arm] for row in rows), "Wrong prompt release")
     return path, archive.startup_views(samples, revision, control)

@@ -2,6 +2,7 @@
 """Rebuild the interactive charts from audited local measurements. No new timings."""
 import argparse
 import hashlib
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 import re
 from pathlib import Path
@@ -178,6 +179,21 @@ def file_profile(header, reference, driver):
                 "Search host differs")
 
 
+def archived_prompt_samples(path):
+    """Replay only the pinned alpha.7–9 launch studies with their original prompt."""
+    require(path in {ROOT / "evidence" / name / "terminal/start.jsonl" for name in ("alpha7", "alpha8", "alpha9")},
+            "A new study needs its own terminal protocol")
+    # The recorded driver is digest-checked by the caller. It imported the old
+    # check_chat.PROMPT, which changed with unified chat. Keep the live modules
+    # intact, including during a failed or concurrent audit.
+    spec = spec_from_file_location("_archived_welcome", bench_welcome.__file__)
+    replay = module_from_spec(spec)
+    spec.loader.exec_module(replay)
+    replay.PROMPT = b"\x1b[?2004hask "
+    replay.READY = replay.PROMPT + "› \r\x1b[6C".encode()
+    return replay.audit(path)
+
+
 def inputs():
     files = {p / "README.md" for p in (START, BODY, CLI)}
     # Keep the raw checks and follow-up trials cited in the notes alongside
@@ -209,7 +225,7 @@ def inputs():
     require(header["script"] == bench_cli.digest(Path(bench_welcome.__file__))
             and header["binaries"] == {"control": control, "trial": trial}
             and header["cycles"] == 100 and header["copies"] == 8, "Inconsistent startup build")
-    samples = bench_welcome.audit(path)
+    samples = archived_prompt_samples(path)
     results = startup_views(samples, REVISION, CONTROL)
 
     path = CLI / "commands.jsonl"
