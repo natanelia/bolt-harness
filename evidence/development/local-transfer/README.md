@@ -2,6 +2,21 @@
 
 Development protocol, 27 December 2026. The [earlier layout experiment](../local-layout/README.md) found a correctly cited Python answer with the wrong value. The new project keeps that question, assignment and repair, and adds two other files, including a distractor. The other three exercises are fresh Python, TypeScript and JavaScript examples. Each project has three files and each question asks for an exact value with a citation. Each repair asks to change one value while preserving every other byte. All are synthetic. No account or remote provider is involved.
 
+## First two arms
+
+**Neither presentation delivered an exact answer or save in the first eight attempts per arm.** No project file changed. The prior [single-file result](../local-layout/README.md) did not transfer to these ordinary, unscoped project chats. The displayed dates and numbers belong to this development binary and CPU model only.
+
+| Arm | Questions exact | Saves exact | Attempts by terminal status | Calls reporting usage | Reported input / output | Attempt seconds |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| [Default](default.jsonl) | 0/4 | 0/4 | 4 blocked, 3 partial, 1 provider failure | 10/11 | 4,032 / 489 | 212.221 |
+| [Layout](layout.jsonl) | 0/4 | 0/4 | 1 blocked, 6 partial, 1 provider failure | 16/17 | 7,230 / 1,009 | 634.592 |
+
+In Default, all four read-only questions first proposed a change. Bolt blocked them. Three repairs proposed changes without first obtaining a span. The JavaScript repair proposed a run that the experiment withheld. The controller received no usage report for that request.
+
+Layout’s four questions proposed inspections, but none yielded a correct cited answer. Three repeated this action class three times. The recorded `inspect-other` class excludes a plain path read or single literal query and can include structured ranges. It cannot establish which bytes the model saw. Three repairs still proposed changes before an inspection. The witness repair reached the 150-second local transport deadline without a first byte or usage report. These misses meet the predeclared condition for trying a first-turn search example.
+
+Times sum all attempts, including failed work. Peer launches took 7.380 and 7.259 seconds separately. Maximum sampled controller PSS was 6,795 and 6,728 KiB respectively. Peer VmHWM reached 2,403,864 and 2,413,760 KiB. These are separate process observations on a shared machine, with no whole-workload memory or latency claim. Some controls overlapped unrelated work and the Pi scripted preflight. Usage is incomplete in both arms. Cost or time per successful outcome is undefined.
+
 ## Fixed before inference
 
 - The controller is a copy of the Linux x86-64 development build from the deferred-scan work. SHA-256 `ce812a1b48d9c67b1f7f3c79cd2a31012403bf8790f66b430e711096e73c6510`. The interpreter runs llama-cpp-python 0.3.19 CPU with Qwen2.5-Coder-1.5B-Instruct Q4_K_M, temperature zero, two threads, 512-token batches and no prefix reuse. CPU affinity is 2 and 3. Model, peer and script hashes are in each archive. No downloads occur.
@@ -12,7 +27,7 @@ Development protocol, 27 December 2026. The [earlier layout experiment](../local
 
 ## Reproduction
 
-Replay requires only Python 3.11 or later and this source checkout. All paths below start at the repository root.
+Replay requires only Python 3.11 or later and this source checkout. For new model captures use revision `c674b4c` with the pinned peer, before any later controller or presentation work. All paths below start at the repository root.
 
 ```sh
 python3 -IB scripts/test_local_transfer.py
