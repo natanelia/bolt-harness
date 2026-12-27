@@ -1,10 +1,38 @@
 # Searching 8,192 files and reading 32 MiB
 
-**Three concurrent readers cut the 8,192-file search p50 from 92.049 to 55.335 ms.** They used 45.2% more CPU. Four-worker ripgrep from the installed Codex distribution took 29.312 ms. Bolt checked the content twice and screened it for disclosure. The ripgrep comparison covers matching paths, line numbers and byte offsets. It excludes the rest of the Codex harness.
+**The opt-in reader lowered search p50 from 87.301 to 51.680 ms on 8,192 files.** CPU use rose 44.5% and peak RSS rose 256 KiB at p50. Four-worker ripgrep from the installed Codex distribution took 27.415 ms. Bolt checked the content twice and screened it for disclosure. The ripgrep comparison covers matching paths, line numbers and byte offsets. These local measurements exclude the rest of the Codex harness.
 
-**Keep the ordinary reader as the default.** Both parallel experiments improve the p50 for their target searches. Neither meets the [revision 3 criteria](PRD.md) for promotion. CPU cost increased, the 32 MiB excerpt p95 regressed, and all the samples use one generated workload family on a single machine.
+## Try the optional directory reader
 
-## Concurrent readers
+```sh
+bh search --base ./project --context . --parallel "first literal" "second literal"
+```
+
+Use `--parallel` when elapsed time matters more than extra CPU. It applies to an explicit `bh search` on Linux x86-64. The ordinary reader remains the default. Chat, model tool calls and single-file views keep their existing paths. Other platforms and selections outside `--context .` return a clear error for this option. Omit the flag to use those paths.
+
+Three workers can run when at least 4,096 selected files share a flat root, four CPUs are available, both the memory allowance and reported headroom reach 34 MiB and no shared pool limit applies. If those conditions fail, the search continues serially. A group contains up to 96 files. The original revision headers, names and contents must fit within 64 KiB together. The first group that does not fit and all later groups use the ordinary reader. Every file still goes through content and identity checks. The option cannot extend the selected directory or permissions.
+
+Only an opted-in successful answer includes the JSON field `result.parallel`. Its `readers` count is zero when no group completed in parallel. `observed_files` and `rechecked_files` count the files handled by the concurrent readers on each walk. `result.files` still covers the entire selection. The benchmark rejects a timed sample if either walk falls back.
+
+### Same executable, different reader
+
+[100 randomized rounds](../evidence/development/search8192/optional.jsonl) on the 8,192-file fixture used the same executable for both Bolt commands. Every round also ran the direct ripgrep control and two isolated prototypes. One recorded warm-up per arm was excluded from the summary. Each timing includes a fresh process. The [driver](../scripts/bench_parallel_search.py) checks the full answer and compares the identity on every trial. It uses the [nearest-rank percentiles](../scripts/compare.py) throughout.
+
+| Arm | p50 / p95 elapsed ms | p50 CPU ms | p50 peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Ordinary Bolt | 87.301 / 133.781 | 87.284 | 4,956 |
+| Bolt with `--parallel` | 51.680 / 83.038 | 126.129 | 5,212 |
+| Direct four-worker rg | 27.415 / 33.360 | 61.036 | 6,400 |
+| Two-worker prototype | 60.094 / 91.828 | 104.771 | 4,908 |
+| Three-worker prototype | 51.740 / 75.570 | 123.547 | 5,160 |
+
+The option finished before ordinary Bolt in 96 of 100 rounds and before ripgrep in one. Its paired p50 time ratio was 0.6164 against ordinary Bolt. Elapsed time through the first walk fell from 43.716 to 24.992 ms at p50. The independent recheck fell from 38.329 to 22.317 ms. Reducing the prototype from three workers to two saved 15.2% CPU but raised elapsed p50 by 16.1%. Three workers therefore remain the explicit latency option.
+
+All 23 post-run controls passed. They include a single available CPU, tight memory allowances, a nested directory, early and late oversized files, dense and non-ASCII hits, links, a FIFO, changed file contents, modes, object identity and disallowed selections. The same build also passed the [42 general file safety checks](../evidence/development/search8192/optional-safety.json).
+
+**Keep the ordinary reader as the default.** The CPU and peak RSS increases exceed the [revision 3 safeguards](PRD.md). The trials cover one generated workload family on a shared Linux host. The separate streaming experiment below also regressed the p95 for excerpts and remains archived.
+
+## Earlier concurrent reader prototypes
 
 Each row covers 100 randomized rounds on the same machine and CPUs 1–4. Each arm ran once per round as a fresh process after one warm-up. Times are p50 / p95 in milliseconds. Wins and ratios compare the experimental reader to the original Bolt build at `7b28124` in the same round. The ratio column gives the p50 of those individual ratios. All percentiles use [nearest rank](../scripts/compare.py).
 
@@ -128,4 +156,27 @@ taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$TREE
 taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$STREAM" --cycles 100 --cases large ranges --out stream.jsonl
 python3 -ISB "$E/tree-edge.py" "$OLD" "$TREE" tree-edge.json
 python3 -ISB "$E/stream-edge.py" "$OLD" "$STREAM" stream-edge.json
+```
+
+### Reproduce the opt-in experiment
+
+The release binary for both ordinary and opted-in commands used the pinned `7b28124` sources with only the two scanner files from `e4e0bf1` and their build registration. The resulting binary SHA-256 was `b70a5f439646c1befb78fba1a95b007edfd19fa331c1c593d1ecbe1d55c7a177`. This isolates the search change while the rest of Bolt evolves. Build the two- and three-worker prototypes from separate copies using the ordered reader patch above. In the two-worker copy, change only `const WORKERS: usize = 3;` to `const WORKERS: usize = 2;`. Both prototypes dispatch automatically on this fixture.
+
+To prepare the opt-in source in a new disposable directory, run these commands from the repository root.
+
+```sh
+TREE=$(mktemp -d)
+git archive 7b28124 Cargo.toml Cargo.lock build.rs crates src guest tests/fixtures | tar -x -C "$TREE"
+git archive e4e0bf1 src/source/scan.rs src/source/scan/readers.rs | tar -x -C "$TREE"
+git diff e4e0bf1^ e4e0bf1 -- build.rs | (cd "$TREE" && git apply -)
+(cd "$TREE" && CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+  CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 cargo build --release --offline --locked --bin bh)
+```
+
+Set `BH`, `TWO` and `THREE` to the three executable paths and `TMPDIR` to an executable private tmpfs directory. The two prototype arguments are optional for a fresh ordinary-versus-parallel comparison. The audit only inspects the saved evidence.
+
+```sh
+taskset -c 1-4 python3 -ISB scripts/bench_parallel_search.py --bolt "$BH" \
+  --prototypes "$TWO" "$THREE" --cycles 100 --out optional.jsonl
+python3 -ISB scripts/bench_parallel_search.py --audit evidence/development/search8192/optional.jsonl
 ```
