@@ -13,6 +13,12 @@ from compare import require
 NAMES = {"bolt": "Bolt", "codex": "Codex", "agy": "Antigravity", "claude": "Claude Code", "pi": "Pi"}
 
 
+# Keep the original byte-for-byte peer as inert data. A newer chat fixture
+# must never be substituted for the driver that produced an archived result.
+ARCHIVE_PEER = Path(__file__).resolve().parents[1] / "evidence/development/fixtures/local-peer-alpha7-9.py.txt"
+HISTORIC_CLIENTS = {f"bh 5.0.0-alpha.{n}" for n in (7, 8, 9)}
+
+
 def check_commands(header):
     """Bind the command capture to the bundled collector and wait4 source."""
     drivers = header["drivers"]
@@ -37,10 +43,11 @@ def same_tools(header, commands):
             require("pss_header" not in drivers, "Unexpected memory sampling in timing trial")
     else:
         require(schema in (bench_read_task.SCHEMA, bench_edit_task.SCHEMA), "Unknown comparison scenario")
+        local = ARCHIVE_PEER if header["versions"]["bolt"] in HISTORIC_CLIENTS else bench_read_task.LOCAL
         expected = dict(script=common["script"], wait4=common["wait4"],
                         bench=bench_cli.digest(Path(bench_read_task.__file__)),
                         tty=bench_cli.digest(Path(bench_first_screen.__file__)),
-                        simulated=bench_cli.digest(bench_read_task.PEER), local=bench_cli.digest(bench_read_task.LOCAL),
+                        simulated=bench_cli.digest(bench_read_task.PEER), local=bench_cli.digest(local),
                         audit=bench_cli.digest(Path(bench_read_task.oracle.__file__)))
         if schema == bench_edit_task.SCHEMA:
             expected.update(edit_script=bench_cli.digest(bench_edit_task.DRIVER),
@@ -78,10 +85,12 @@ def select_release(historical, *, latest=False):
     if historical or version == audit_platforms.VERSION:
         return audit_platforms
     import audit_platforms8
-    require(version in (audit_platforms8.VERSION, "5.0.0-alpha.9"), "Unsupported Bolt release")
+    import compare_release9
+    # Alpha.10 ships an explicitly historical alpha.9 comparison. The
+    # displayed version and SHAs always come from that audited capture.
+    require(version in (audit_platforms8.VERSION, compare_release9.VERSION, "5.0.0-alpha.10"),
+            "Unsupported Bolt release")
     if latest and version != audit_platforms8.VERSION:
-        import compare_release9
-        require(version == compare_release9.VERSION, "CLI capture belongs to a different release")
         return compare_release9
     return audit_platforms8
 

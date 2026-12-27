@@ -39,7 +39,7 @@ class Comparison(unittest.TestCase):
         read = dict(deepcopy(drivers), runtime={"sh": artifact, "python": artifact}, launcher="5" * 64,
                     python="Python 3.13.1", bench=source("bench_read_task.py"), tty=source("bench_first_screen.py"),
                     simulated=source("read_task_peer.py"), audit=source("read_task_audit.py"),
-                    local=recorded.bench_cli.digest(recorded.bench_read_task.LOCAL))
+                    local=recorded.bench_cli.digest(recorded.ARCHIVE_PEER))
         self.read = dict(schema=recorded.bench_read_task.SCHEMA, host=deepcopy(host), drivers=read,
                          cycles=100, binaries=tools, versions=versions)
         self.edit = deepcopy(self.read)
@@ -116,11 +116,20 @@ class Comparison(unittest.TestCase):
         with patch.object(archived, "version_at", return_value="5.0.0-alpha.9"):
             self.assertIs(recorded.select_release(False), current)
             self.assertIs(recorded.select_release(True), archived)
-        for problem in (FileNotFoundError, ValueError, "5.0.0-alpha.10"):
+        for problem in (FileNotFoundError, ValueError, "5.0.0-alpha.11"):
             with self.subTest(problem=problem), patch.object(archived, "version_at", side_effect=[problem]), \
                     self.assertRaisesRegex(SystemExit, "Cargo.lock"):
                 recorded.main([])
         self.platform.assert_not_called()
+
+    def test_development_replays_only_pinned_historical_peer(self):
+        with patch.object(archived, "version_at", return_value="5.0.0-alpha.10"):
+            self.assertIs(recorded.cli_release(), latest)
+        self.assertEqual(recorded.bench_cli.digest(recorded.ARCHIVE_PEER),
+                         "572a37382c0b1cfb70ff8f089f42a9d1270a2324ebb512a9d2689bcad526a7ac")
+        self.read["drivers"]["local"] = "9" * 64
+        with self.assertRaisesRegex(ValueError, "measurement sources"):
+            recorded.same_tools(self.read, self.commands)
 
     def test_latest_and_named_archive_dispatch(self):
         with patch.object(archived, "version_at", return_value=latest.VERSION):

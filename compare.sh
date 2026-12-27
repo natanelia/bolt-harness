@@ -12,7 +12,7 @@ Usage: ./compare.sh [--local | --codex] [--cycles N]
   --codex      Also run an installed Codex CLI with ripgrep on shared tasks.
   --cycles N   Measured cycles after warm-up, 1 to 1000 (default 3).
                Use 100 for a longer run on a quiet machine.
-  --recorded   Replay this release's five-CLI study offline.
+  --recorded   Replay the pinned alpha.9 five-CLI study offline.
   --recorded-alpha8
                Replay the historical alpha.8 reports offline.
   --recorded-alpha7
