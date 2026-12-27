@@ -99,7 +99,9 @@ def worker(directory, read_count):
                     "Unexpected goal or provider mode")
             files = [(f["path"], f["editable"]) for f in ctx["files"]]
             scoped = [(SOURCE, mode != "ask")]
-            large = len(files) == 101 and (SOURCE, mode != "ask") in files
+            catalog = ctx.get("catalog", {})
+            large = (catalog.get("total") == 101 and catalog.get("partial") is True
+                     and catalog["listed"] == len(files) == 24 and (SOURCE, mode != "ask") in files)
             require(large or files == scoped or (mode == "chat" and sorted(files) == sorted(scoped + [(SUITE, False)])),
                     "Unexpected file or access mode")
             # Ordinary prompts use one mode. Decide the fixture's action

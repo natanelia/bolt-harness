@@ -66,6 +66,7 @@ enum Driver {
 struct Agent<'a> {
     reads: crate::host::Reads,
     conversation: Option<Value>,
+    catalog: Option<source::Catalog>,
     learned_read: Option<crate::edit::LineRange>,
     prior_difficulty: bool,
     finished_unchecked: bool,
@@ -744,7 +745,12 @@ pub(crate) fn run_planned(
     } else {
         None
     };
-    let mut preview = plan(&req, &r);
+    // Reviewed chat emits a compact starting line, never the full CLI plan.
+    let mut preview = if trust.is_some() && !ui.json {
+        json!({})
+    } else {
+        plan(&req, &r)
+    };
     if let Some(focus) = &focus {
         preview["focus"] = focus.plan();
     } else if !req.focus_queries.is_empty() {
@@ -784,6 +790,11 @@ pub(crate) fn run_planned(
         None
     };
     let mark = r.trace.start(clock, "plan", &r.revision);
+    let catalog = if trust.is_some() && r.host_commands.is_none() {
+        source::Catalog::new(&r.scope, &req.goal)
+    } else {
+        None
+    };
     ui.plan(&r, &req.goal, preview)?;
     r.trace
         .finish(clock, &r.task, mark, Metrics::default(), None);
@@ -802,6 +813,7 @@ pub(crate) fn run_planned(
     let mut agent = Agent {
         reads: Default::default(),
         conversation,
+        catalog,
         learned_read,
         prior_difficulty,
         finished_unchecked: false,
@@ -1860,9 +1872,17 @@ impl Agent<'_> {
 
     fn describe(&self, name: &str) -> Result<Value> {
         match name {
-            "workspace" => Ok(
-                json!({"paths":self.r.scope.current_paths(&self.workspace.files),"inventory":self.r.scope.inventory,"revision":self.r.revision,"base":self.workspace.alias()}),
-            ),
+            "workspace" => {
+                let mut view = if self.catalog.is_some() {
+                    source::Catalog::page(&self.r.scope, &self.workspace.files, "", 0)?
+                } else {
+                    json!({"paths":self.r.scope.current_paths(&self.workspace.files)})
+                };
+                view["inventory"] = json!(&self.r.scope.inventory);
+                view["revision"] = json!(self.r.revision);
+                view["base"] = json!(self.workspace.alias());
+                Ok(view)
+            }
             "checks" => Ok(
                 json!({"required":self.r.frozen.as_ref().map(|f|f.plan.describe()),
                 "baseline":self.r.grade(true).ok(),"candidate":self.r.grade(false).ok()}),
@@ -1890,12 +1910,19 @@ impl Agent<'_> {
         })
     }
     fn project(&mut self, goal: &str) -> Result<provider::projection::Prompt> {
+        let files = match &self.catalog {
+            Some(c) => c.initial(&self.r.scope, &self.workspace.files),
+            None => self.r.scope.current_paths(&self.workspace.files),
+        };
         let mut context = json!({
-            "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":self.r.scope.current_paths(&self.workspace.files),"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
+            "goal":goal,"mode":self.r.intent,"continued":self.r.parent.is_some(),"files":files,"omissions":self.r.scope.inventory.omitted,"base":self.workspace.alias(),
             "remaining_decisions":self.r.limits.max_model_calls.map(|n| n.saturating_sub(self.r.usage.decisions)),
             "remaining_edits":self.r.limits.max_changes.map(|n| n.saturating_sub(self.r.host_commands.unwrap_or(self.r.usage.edits))),
             "checks":self.describe("checks")?,
         });
+        if let Some(catalog) = &self.catalog {
+            context["catalog"] = catalog.summary(&self.r.scope);
+        }
         if let Some(prior) = &self.conversation {
             context["conversation"] = prior.clone();
         }
@@ -2513,6 +2540,21 @@ impl Agent<'_> {
         let readonly = self.r.intent == "ask";
         let op = action.name();
         match action {
+            Action::Inspect(Inspection::Catalog {
+                path_contains,
+                offset,
+            }) => self.timed(op, |s, m| {
+                if s.trust.is_none() {
+                    return Err(Problem::blocked(
+                        "Path pages are only available in project chat.",
+                    ));
+                }
+                let mut page =
+                    source::Catalog::page(&s.r.scope, &s.workspace.files, &path_contains, offset)?;
+                page["base"] = json!(s.workspace.alias());
+                m.bytes_out = serde_json::to_vec(&page).unwrap().len() as u64;
+                Ok(Some(Observation::Data(page)))
+            }),
             Action::Inspect(Inspection::Handle { handle }) => {
                 self.timed(op, |s, m| match s.workspace.recall(&handle)? {
                     Recalled::Window(value) => {

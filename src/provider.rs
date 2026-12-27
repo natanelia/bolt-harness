@@ -59,6 +59,10 @@ impl Route {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Inspection {
+    Catalog {
+        path_contains: String,
+        offset: usize,
+    },
     Handle {
         handle: String,
     },
@@ -144,6 +148,9 @@ impl Action {
             Problem::partial(format!("Decision rejected at line {}, column {} ({class}). Use one complete action. Example {{\"op\":\"discover\",\"name\":\"workspace\"}}.",e.line(),e.column()))
         })?;
         match &action {
+            Self::Inspect(Inspection::Catalog { path_contains, .. }) => {
+                source::safe_text(path_contains)?
+            }
             Self::Inspect(Inspection::Handle { handle }) => {
                 if !handle.strip_prefix('s').is_some_and(|n| {
                     (1..=6).contains(&n.len())
@@ -314,6 +321,9 @@ fn action_schema(tools: ToolSet, session: bool) -> Value {
             "include_line":{"type":"boolean"}})));
     }
     if interactive {
+        actions.push(object(
+            json!({"op":op("inspect"),"path_contains":text,"offset":number}),
+        ));
         actions.push(object(json!({"op":op("run"),"name":op("host"),"cwd":text,
             "argv":{"type":"array","items":text,"minItems":1,"maxItems":256}})));
     }

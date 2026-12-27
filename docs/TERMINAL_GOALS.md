@@ -42,6 +42,10 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 > Make vouchers cover items only. Keep shipping free when the original subtotal is at least $50.
 
+## Large projects
+
+A normal project request starts with a shortlist of up to 24 approved files and 2 KiB of path names. Exact path, filename and stem mentions get priority. Bolt labels incomplete lists and the model can page through matching paths or search the entire selected scope for a literal. The shortlist only changes the initial context. Every path and content claim still depends on the sealed selection. Full access uses live inspection instead. [Offline catalog test](../scripts/check_catalog.py)
+
 ## Project permissions
 
 Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/permissions` to change access or `/untrust` to remove the saved decision. The default bottom bar shows your selection. Change permissions between messages to keep the chat, sign-in and usage totals. This sends no model request. Provider cache reuse is never guaranteed.

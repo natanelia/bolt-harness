@@ -1,5 +1,7 @@
 //! Bounded, non-executing workspace reads. Directory handles confine each
 //! operation. There is no repository discovery or evaluation on this path.
+mod catalog;
+pub(crate) use catalog::Catalog;
 mod glob;
 mod listing;
 pub mod scan;
@@ -1025,18 +1027,19 @@ impl Scope {
     fn describe(&self, files: Option<&Files>) -> Vec<serde_json::Value> {
         self.entries
             .iter()
-            .map(|(p, e)| {
-                let body = files.and_then(|f| f.get(p));
-                let mut path = serde_json::json!({"path":p,"editable":e.editable(),
+            .map(|(p, e)| Self::describe_entry(p, e, files))
+            .collect()
+    }
+    fn describe_entry(p: &str, e: &Entry, files: Option<&Files>) -> serde_json::Value {
+        let body = files.and_then(|f| f.get(p));
+        let mut path = serde_json::json!({"path":p,"editable":e.editable(),
                 "bytes":body.map_or(e.manifest.bytes, |s|s.len()),
                 "create":!e.manifest.present && body.is_none_or(|s|s.is_empty())});
-                if e.removable() {
-                    path["deleted"] = serde_json::json!(body.is_some_and(|s| s.is_empty()));
-                    path["deletable"] = serde_json::json!(body.is_none_or(|s| !s.is_empty()));
-                }
-                path
-            })
-            .collect()
+        if e.removable() {
+            path["deleted"] = serde_json::json!(body.is_some_and(|s| s.is_empty()));
+            path["deletable"] = serde_json::json!(body.is_none_or(|s| !s.is_empty()));
+        }
+        path
     }
 }
 
