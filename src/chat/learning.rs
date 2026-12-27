@@ -93,6 +93,13 @@ fn cited_reads(r: &Receipt) -> Option<Vec<LineRange>> {
         || !r.usage.help.is_empty()
         || r.usage.reported_turns != r.usage.decisions
         || r.usage.attempts() != u64::from(r.usage.decisions)
+        // A missing cache report is not a cold input. Require an
+        // observation for every charged decision on both arms.
+        || r.trace
+            .spans
+            .iter()
+            .filter(|s| s.metrics.tokens.is_some_and(|t| t.cached_input.is_some()))
+            .count() != r.usage.decisions as usize
         || r.usage.input_tokens == 0
         || r.usage.output_tokens == 0
         || r.usage.coaching.is_some()
@@ -197,7 +204,7 @@ impl Learner {
         if self.skill.as_ref().is_some_and(|old| {
             old.revision != r.revision
                 || r.started_ms < old.created_ms
-                || r.started_ms - old.created_ms > LIFETIME_MS
+                || r.started_ms - old.created_ms >= LIFETIME_MS
                 || old.turns >= MAX_TURNS
         }) {
             self.skill = None;

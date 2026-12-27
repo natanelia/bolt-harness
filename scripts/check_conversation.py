@@ -207,6 +207,9 @@ def fixture(directory):
                 # Synthetic test only. The controller must never persist this namespace.
                 print(json.dumps(dict(key=scope, prefix=hashlib.sha256(static.encode()).hexdigest(),
                                       operation=action["op"], cached=cached, pid=pid, prefix_bytes=comparison)), file=stream)
+            if (goal == "Incomplete counters" and not recent
+                    or goal == "Counters lost" and (directory / "omit-cache").exists()):
+                return dict(input_tokens=100, output_tokens=4, action=action)
             if goal == "Expensive repeat" and recent and "ranges" in recent[0]["result"]:
                 return dict(input_tokens=200, cached_input_tokens=0, output_tokens=4, action=action)
             return dict(input_tokens=100, cached_input_tokens=cached, output_tokens=4, action=action)
@@ -485,6 +488,17 @@ def verify(binary, root, env):
         paired("Expensive repeat",1)
         chat.prompt("/learning", None, "Routine retired")
         paired("Expensive repeat",3)
+        chat.prompt("/forget", None)
+        paired("Incomplete counters", 2)
+        paired("Incomplete counters", 2)
+        chat.prompt("/forget", None)
+        paired("Counters lost", 2)
+        omitted = root / "model/omit-cache"
+        omitted.touch()
+        paired("Counters lost", 1)
+        omitted.unlink()
+        chat.prompt("/learning", None, "Routine retired")
+        paired("Counters lost", 2)
     drafts(binary, root, env)
     with terminal(binary, root, env) as chat:
         authorize(chat, "r")

@@ -650,9 +650,18 @@ pub(crate) fn run_planned(
                 r.goal_digest = hash_json("bolt.conversation/1", &(&r.goal_digest, prior));
             }
             prior_difficulty = memory.learning.consume_difficulty(&r);
-            learned_read = memory
-                .learning
-                .prepare(&r, conversation.is_some() || req.focus.is_some());
+            // Restore, session and follow-up records are populated after
+            // this preview. Check the request itself before proposing a read.
+            let contextual = conversation.is_some()
+                || req.focus.is_some()
+                || !req.focus_queries.is_empty()
+                || req.session.is_some()
+                || req.follow.is_some()
+                || req.candidate.is_some()
+                || req.patch.is_some()
+                || req.from.is_some()
+                || req.fork.is_some();
+            learned_read = memory.learning.prepare(&r, contextual);
             follow_up = Some((memory, req.goal.clone()));
             trust = Some(access);
         }
