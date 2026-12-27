@@ -1867,6 +1867,9 @@ impl Agent<'_> {
             self.note_observation("inspect", &value);
             self.deliver(&driver, "inspect", value, true)?;
         }
+        // Unlock and confirm above. Only an ordinary project conversation
+        // accepts an unsent follow-up while the model is working.
+        let _draft = self.trust.as_ref().and_then(|_| self.ui.draft_guard());
         self.agent_loop(&req.goal, &mut driver)
     }
 

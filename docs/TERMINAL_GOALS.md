@@ -10,6 +10,10 @@ Managed limits, spending controls, memory and storage budgets, context size and 
 
 Type `/` for commands. Use ↑ and ↓ to choose, Tab to fill in the command, and Esc to close the list. Enter on a partial name fills it in. Press Enter on a complete command to run it. Type `?` in an empty prompt for keyboard shortcuts. Use Ctrl+J for another line, Ctrl+U to clear the draft and ↑ in an empty prompt to recall a request. Ctrl or Alt plus an arrow moves by word in terminals that send these key sequences.
 
+**Type your next message while Bolt works.** In an ordinary project chat on a Unix terminal, your next line appears below the work in progress. Enter holds it as an unsent draft. When the composer comes back, review it and press Enter to send. Use Ctrl+U to clear it. Ctrl+C stops the task. You can also type /stop on its own line. A pasted command cannot grant access. Commands, confirmations and sign-in always need fresh input at their own prompts.
+
+Keep a draft under 4 KiB. An unfinished paste, unsupported text or an oversized draft stays unsent. A failed task is still available through /edit. The plain interface, Windows console and explicit one-shot task flow support cancellation while busy. Wait for their next prompt before typing a new request.
+
 Use `/help` for the essentials or `/help all` for the full reference. `/show` lists the project, model, permissions and limits. The model shown at startup is the requested route. Bolt checks sign-in when you need it.
 
 In a color terminal your requests appear on the right. Bolt shows its work and the result on the left. Your terminal keeps the conversation in its usual scrollback, so selection and search work as usual. Use `NO_COLOR` for an uncolored view or `bh chat --plain` for a line prompt.

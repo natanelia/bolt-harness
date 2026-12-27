@@ -1262,6 +1262,9 @@ pub fn run(
         let mut ui = Ui::chat(plain, writer.take());
         ui.collect_chatgpt_status = goal && !plain && session.bar.requests_quota();
         ui.watch_cancel(&cancel);
+        if !plain && goal {
+            ui.drafts = Some(control.drafts());
+        }
         let outcome = control
             .during(|| session.perform(action, &cancel, &mut ui))
             .map_err(|_| {
@@ -1274,6 +1277,17 @@ pub fn run(
             session.bar.observe(ui.summary.take());
         }
         writer = ui.finish_chat();
+        let pending = if !plain && goal {
+            control
+                .drafts()
+                .restore(&mut editor)
+                .unwrap_or_else(|reason| {
+                    println!("  {reason}");
+                    false
+                })
+        } else {
+            false
+        };
         if goal && outcome.code() != 0 && !started {
             if session.limits.help_level != Level::Minimal {
                 println!("  /edit  recall this request");
@@ -1287,9 +1301,12 @@ pub fn run(
                 };
                 println!("  /why  evidence    /review  changes    {hint}");
             }
-            if !plain {
+            if !plain && !pending {
                 editor.restore();
             }
+        }
+        if pending {
+            println!("  Draft ready · Enter to send · Ctrl+U to clear");
         }
         if outcome == Status::Unresolved {
             return Err(Problem::recovery(

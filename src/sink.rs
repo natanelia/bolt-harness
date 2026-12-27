@@ -4,7 +4,7 @@
 use std::{
     io::{self, Write},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, SyncSender},
     },
@@ -14,8 +14,11 @@ use std::{
 
 const CAPACITY: usize = 256 * 1024;
 const CONTROL: usize = 96 * 1024;
+type Draft = Arc<Mutex<Option<Option<String>>>>;
+
 enum Message {
     Text(Vec<u8>),
+    Redraw(Draft),
     Barrier,
     Stop,
 }
@@ -62,11 +65,47 @@ impl Sink {
             .name("bh-output".into())
             .stack_size(192 * 1024)
             .spawn(move || {
+                let mut line = None::<String>;
+                let clear = b"\r\x1b[2K";
                 for msg in rx {
                     match msg {
                         Message::Text(text) => {
-                            let result = out.write_all(&text).and_then(|_| out.flush());
+                            let result = (|| -> io::Result<()> {
+                                if let Some(overlay) = line.as_ref().filter(|s| !s.is_empty()) {
+                                    out.write_all(clear)?;
+                                    out.write_all(&text)?;
+                                    out.write_all(overlay.as_bytes())?;
+                                } else {
+                                    out.write_all(&text)?;
+                                }
+                                out.flush()
+                            })();
                             count.fetch_sub(text.capacity(), Ordering::Release);
+                            if result.is_err() {
+                                fail.store(true, Ordering::Release);
+                                break;
+                            }
+                        }
+                        Message::Redraw(slot) => {
+                            let next = slot.lock().ok().and_then(|mut s| s.take()).flatten();
+                            let result = (|| -> io::Result<()> {
+                                if line.as_ref().is_some_and(|s| !s.is_empty()) {
+                                    out.write_all(clear)?;
+                                }
+                                if line.is_some() != next.is_some() {
+                                    out.write_all(if next.is_some() {
+                                        b"\x1b[?2004h"
+                                    } else {
+                                        b"\x1b[?2004l"
+                                    })?;
+                                }
+                                if let Some(text) = &next {
+                                    out.write_all(text.as_bytes())?;
+                                }
+                                out.flush()
+                            })();
+                            line = next;
+                            count.fetch_sub(1, Ordering::Release);
                             if result.is_err() {
                                 fail.store(true, Ordering::Release);
                                 break;
@@ -89,6 +128,29 @@ impl Sink {
             broken,
             cancel: None,
             worker: worker.ok(),
+        }
+    }
+    /// One coalesced, ephemeral line beneath the transcript. A key never
+    /// waits on the display or allocates another output queue. The same
+    /// writer owns both redraw and progress, even with a stalled terminal.
+    pub(crate) fn draft_line(&self) -> impl Fn(Option<String>) + Send + 'static {
+        let tx = self.tx.clone();
+        let pending = self.pending.clone();
+        let broken = self.broken.clone();
+        let slot: Draft = Arc::default();
+        move |line| {
+            if broken.load(Ordering::Acquire) {
+                return;
+            }
+            let Ok(mut latest) = slot.lock() else { return };
+            if latest.replace(line).is_some() {
+                return;
+            }
+            pending.fetch_add(1, Ordering::AcqRel);
+            if tx.try_send(Message::Redraw(slot.clone())).is_err() {
+                pending.fetch_sub(1, Ordering::Release);
+                broken.store(true, Ordering::Release);
+            }
         }
     }
     pub fn write(&self, text: String, control: bool) {
@@ -219,6 +281,55 @@ impl Drop for Sink {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn draft_updates_coalesce_behind_a_stalled_writer_and_clear_before_the_receipt() {
+        struct Held {
+            buf: Arc<Mutex<Vec<u8>>>,
+            ready: mpsc::Sender<()>,
+            resume: Option<mpsc::Receiver<()>>,
+        }
+        impl Write for Held {
+            fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+                if let Some(rx) = self.resume.take() {
+                    self.ready.send(()).unwrap();
+                    rx.recv_timeout(Duration::from_secs(5)).unwrap();
+                }
+                self.buf.lock().unwrap().extend_from_slice(data);
+                Ok(data.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let buf: Arc<Mutex<Vec<u8>>> = Arc::default();
+        let (ready, wait) = mpsc::channel();
+        let (resume, pause) = mpsc::channel();
+        let sink = Sink::new(Held {
+            buf: buf.clone(),
+            ready,
+            resume: Some(pause),
+        });
+        let update = sink.draft_line();
+        sink.write("begin".to_string(), true);
+        wait.recv_timeout(Duration::from_secs(2)).unwrap();
+        for n in 0..5000 {
+            update(Some(format!("draft {n}")));
+        }
+        assert!(sink.pending.load(Ordering::Relaxed) < 32);
+        resume.send(()).unwrap();
+        assert!(sink.sync());
+        sink.write("result".to_string(), true);
+        assert!(sink.sync());
+        update(None);
+        sink.write("done".to_string(), true);
+        assert!(sink.sync());
+        assert_eq!(
+            *buf.lock().unwrap(),
+            b"begin\n\x1b[?2004hdraft 4999\r\x1b[2Kresult\ndraft 4999\r\x1b[2K\x1b[?2004ldone\n"
+        );
+        assert!(sink.idle());
+    }
+
     #[test]
     fn shutdown_joins_a_drained_worker_and_detaches_a_stalled_writer() {
         struct Writer {

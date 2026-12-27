@@ -1,8 +1,10 @@
 //! The editor borrows the user's normal screen only while a prompt is active.
 //! The controller and password prompt always run in restored terminal mode.
+use crate::editor::{Editor, ahead::Ahead};
 use std::io;
 #[cfg(windows)]
 use std::io::Read;
+use std::sync::{Arc, MutexGuard};
 use std::sync::{
     Mutex,
     atomic::{AtomicBool, Ordering},
@@ -12,9 +14,17 @@ pub static INPUT: Mutex<()> = Mutex::new(());
 #[cfg(unix)]
 mod native {
     use super::*;
-    pub struct Mode(libc::termios);
+    pub struct Mode(libc::termios, libc::c_int);
     impl Mode {
         pub fn enter() -> io::Result<Self> {
+            Self::configure(libc::TCSAFLUSH)
+        }
+        pub fn capture() -> io::Result<Self> {
+            // Never let a stalled screen block cancellation. This transition
+            // follows completed approvals and does not authorize new work.
+            Self::configure(libc::TCSANOW)
+        }
+        fn configure(action: libc::c_int) -> io::Result<Self> {
             let mut original = std::mem::MaybeUninit::uninit();
             // SAFETY: fd 0 is an open terminal and the output is only read on success.
             if unsafe { libc::tcgetattr(0, original.as_mut_ptr()) } != 0 {
@@ -27,17 +37,20 @@ mod native {
             editing.c_cc[libc::VMIN] = 1;
             editing.c_cc[libc::VTIME] = 0;
             // Discard keys queued during a previous action.
-            if unsafe { libc::tcsetattr(0, libc::TCSAFLUSH, &editing) } != 0 {
+            if action == libc::TCSANOW && unsafe { libc::tcflush(0, libc::TCIFLUSH) } != 0 {
                 return Err(io::Error::last_os_error());
             }
-            Ok(Self(original))
+            if unsafe { libc::tcsetattr(0, action, &editing) } != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(Self(original, action))
         }
     }
     impl Drop for Mode {
         fn drop(&mut self) {
             // SAFETY: restore the same terminal's unmodified settings.
             unsafe {
-                libc::tcsetattr(0, libc::TCSAFLUSH, &self.0);
+                libc::tcsetattr(0, self.1, &self.0);
             }
         }
     }
@@ -88,6 +101,11 @@ mod native {
     use windows_sys::Win32::System::Threading::WaitForSingleObject;
     pub struct Mode(u32, u32);
     impl Mode {
+        pub fn capture() -> io::Result<Self> {
+            // Windows console readiness may signal a resize without any
+            // characters to read. Keep the nonblocking cooked watcher there.
+            Err(io::ErrorKind::Unsupported.into())
+        }
         pub fn enter() -> io::Result<Self> {
             // SAFETY: borrowed console handles. Restore both modes on every exit.
             unsafe {
@@ -151,6 +169,7 @@ pub use native::*;
 /// rendezvous. A completed pause means the worker has left INPUT and will
 /// not poll, read or process any more keys until the next activation.
 pub struct Watcher {
+    drafts: Drafts,
     active: Option<std::sync::mpsc::SyncSender<bool>>,
     worker: Option<std::thread::JoinHandle<()>>,
 }
@@ -159,6 +178,8 @@ impl Watcher {
     pub fn new(stop: std::sync::Arc<AtomicBool>) -> io::Result<Self> {
         use std::sync::mpsc::{self, RecvTimeoutError};
         let (active, events) = mpsc::sync_channel(0);
+        let drafts = Drafts::default();
+        let running = drafts.clone();
         let worker = std::thread::Builder::new()
             .name("bh-cancel".into())
             .stack_size(192 * 1024)
@@ -170,17 +191,26 @@ impl Watcher {
                         watching = state;
                         continue;
                     }
-                    match events.recv_timeout(std::time::Duration::from_millis(20)) {
+                    match events.recv_timeout(std::time::Duration::from_millis(8)) {
                         Ok(state) => watching = state,
-                        Err(RecvTimeoutError::Timeout) => check_stop(&stop),
+                        Err(RecvTimeoutError::Timeout) => {
+                            if !running.poll(&stop) {
+                                check_stop(&stop)
+                            }
+                        }
                         Err(RecvTimeoutError::Disconnected) => break,
                     }
                 }
             })?;
         Ok(Self {
             active: Some(active),
+            drafts,
             worker: Some(worker),
         })
+    }
+
+    pub fn drafts(&self) -> Drafts {
+        self.drafts.clone()
     }
 
     pub fn during<T>(&self, action: impl FnOnce() -> T) -> io::Result<T> {
@@ -248,6 +278,110 @@ fn check_stop(stop: &AtomicBool) {
                     }
                 }
             }
+        }
+    }
+}
+
+/// A single outstanding local draft, disjoint from submitted messages,
+/// confirmations, tool arguments and the durable task record.
+#[derive(Clone, Default)]
+pub struct Drafts(Arc<Mutex<DraftSlot>>);
+
+type Display = Box<dyn Fn(Option<String>) + Send>;
+#[derive(Default)]
+struct DraftSlot {
+    ahead: Ahead,
+    display: Option<Display>,
+    columns: usize,
+}
+
+pub struct DraftGuard {
+    drafts: Drafts,
+    _mode: Mode,
+    _lease: MutexGuard<'static, ()>,
+}
+
+impl DraftSlot {
+    fn poll(&mut self, stop: &AtomicBool) {
+        let Some(draw) = &self.display else { return };
+        let mut dirty = false;
+        let mut buf = [0_u8; 1024];
+        for _ in 0..8 {
+            match ready(0) {
+                Ok(false) => break,
+                Ok(true) => match read(&mut buf) {
+                    Ok(0) | Err(_) => stop.store(true, Ordering::Release),
+                    Ok(n) => {
+                        dirty = true;
+                        if self.ahead.read(&buf[..n]) {
+                            stop.store(true, Ordering::Release);
+                        }
+                    }
+                },
+                Err(_) => stop.store(true, Ordering::Release),
+            }
+            if stop.load(Ordering::Acquire) {
+                return;
+            }
+        }
+        if !dirty && !self.ahead.visible() {
+            return;
+        }
+        let cols = size().0;
+        if dirty || self.columns != cols {
+            self.columns = cols;
+            draw(Some(self.ahead.render(cols)));
+        }
+    }
+}
+
+impl Drafts {
+    /// Start only inside the model loop after any credential and trust
+    /// prompts. The controller owns the terminal lease until guard drop.
+    pub fn start(&self, display: impl Fn(Option<String>) + Send + 'static) -> Option<DraftGuard> {
+        let lease = INPUT.try_lock().ok()?;
+        let mut slot = self.0.lock().ok()?;
+        let mode = Mode::capture().ok()?;
+        display(Some(String::new()));
+        *slot = DraftSlot {
+            display: Some(Box::new(display)),
+            columns: size().0,
+            ..DraftSlot::default()
+        };
+        Some(DraftGuard {
+            drafts: self.clone(),
+            _mode: mode,
+            _lease: lease,
+        })
+    }
+
+    fn poll(&self, stop: &AtomicBool) -> bool {
+        let Ok(mut slot) = self.0.lock() else {
+            stop.store(true, Ordering::Release);
+            return true;
+        };
+        if slot.display.is_none() {
+            return false;
+        }
+        slot.poll(stop);
+        true
+    }
+
+    pub fn restore(&self, editor: &mut Editor) -> Result<bool, &'static str> {
+        let mut slot = self.0.lock().map_err(|_| "Lost the unsent draft.")?;
+        if slot.display.is_some() {
+            return Err("Draft is still active.");
+        }
+        editor.adopt(std::mem::take(&mut slot.ahead))
+    }
+}
+
+impl Drop for DraftGuard {
+    fn drop(&mut self) {
+        if let Ok(mut slot) = self.drafts.0.lock()
+            && let Some(draw) = slot.display.take()
+        {
+            draw(None);
         }
     }
 }

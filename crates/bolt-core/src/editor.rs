@@ -1,5 +1,6 @@
 //! Bounded UTF-8 prompt editor. Only the visible draft is redrawn.
 //! Normal command output stays in the terminal's native scrollback.
+pub(crate) mod ahead;
 mod composer;
 mod frame;
 mod status;

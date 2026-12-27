@@ -19,11 +19,12 @@ import subprocess
 import sys
 import tempfile
 import termios
+import time
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
 from check_chat_export import type_code
-from check_statusline import Chat
+from check_statusline import Chat, START
 from compare import require
 
 QUESTION = "Where is the price calculated?"
@@ -87,6 +88,16 @@ def fixture(directory):
             if goal == CLEAR:
                 require(not prior, "History survived /forget or a new session")
             recent = ctx["recent"]
+            if goal == "Delay this answer" and not recent:
+                ready = directory / "running"
+                ready.touch(exist_ok=False)
+                deadline = time.monotonic()+6
+                while ready.exists():
+                    require(time.monotonic() < deadline, "Missed the in-flight draft deadline")
+                    time.sleep(.01)
+                require("next unsent" not in data, "Draft appeared in a provider request")
+            if goal == "Delay this answer":
+                require("next unsent" not in data, "Draft appeared in a provider request")
             if goal == "Recover from invalid action" and not recent:
                 require("guidance" not in ctx and "response" not in ctx, "Extra first-turn help")
                 action = dict(op="no-such-action")
@@ -158,6 +169,55 @@ def authorize(chat, choice):
 def records(root):
     path = root / "model/records"
     return list(map(json.loads, path.read_text().splitlines())) if path.exists() else []
+
+
+def drafts(binary, root, env):
+    marker = root / "model/running"
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "r")
+        chat.prompt("/learning off", None)
+        def begin():
+            chat.step(b"\x15Delay this answer\r", b"[?2004h")
+            deadline = time.monotonic()+4
+            while not marker.exists():
+                require(time.monotonic()<deadline, "No model dispatch")
+                time.sleep(.01)
+            require(not termios.tcgetattr(chat.fd)[3] & (termios.ECHO | termios.ICANON),
+                    "The editor is unavailable while the agent is working")
+
+        def finish(message):
+            marker.unlink()
+            return chat.prompt(b"", None, message)
+
+        n = len(records(root))
+        begin()
+        chat.step(b"next unsent", b"next unsent")
+        chat.step(b"\r/permissions\rf\r", b"Unsent")
+        rows = finish("Draft ready")
+        require(any("next unsent" in row for row in rows)
+                and not any("/permissions" in row for row in rows),
+                "Buffered command affected draft or follow-up disappeared")
+        require(len(records(root)) == n+2, "A buffered draft dispatched model work")
+        response = chat.step(b"\r", START)
+        require(ANSWER.encode() in response, "Missing answer to the newly submitted draft")
+        require(len(records(root)) == n+4, "The newly confirmed follow-up did not run once")
+        chat.prompt("/forget", None, "cleared")
+        begin()
+        chat.step(b"\x1b[200~/stop\r\x1b[201~\r", b"Unsent")
+        finish("Type commands at the prompt")
+        require(len(records(root)) == n+6, f"Pasted stop changed the task: {len(records(root))-n} requests")
+        begin()
+        chat.step("next unsent 修复".encode(), "修复".encode())
+        marker.unlink()
+        rows = chat.prompt(b"", None, "Draft ready")
+        require(any("next unsent 修复" in row for row in rows), "Lost a Unicode draft")
+        chat.prompt(b"\x15/forget\r", None, "cleared")
+        begin()
+        try:
+            chat.prompt(b"/stop\r/exit\r", None, "Cancelled")
+        finally:
+            marker.unlink(missing_ok=True)
+        chat.prompt(b"\x15/status\r", None)
 
 
 def verify(binary, root, env):
@@ -300,7 +360,8 @@ def verify(binary, root, env):
         chat.prompt("Guided question", None, ANSWER)
         chat.prompt("/why", None, "Guided help")
         require(len(records(root)) - before == 9, "Intervention added an inference")
-    return dict(requests=len(records(root)), cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
+    drafts(binary, root, env)
+    return dict(requests=len(records(root)), drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", coaching="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

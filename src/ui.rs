@@ -71,6 +71,7 @@ enum Destination {
 
 pub struct Ui {
     destination: Destination,
+    pub(crate) drafts: Option<bolt_core::terminal::Drafts>,
     pub json: bool,
     chat: Chat,
     pub(crate) summary: Option<Box<crate::chat::statusline::Summary>>,
@@ -177,6 +178,7 @@ impl Ui {
             chat: Chat::Off,
             summary: None,
             patch_shown: false,
+            drafts: None,
             collect_chatgpt_status: false,
             chatgpt_status: None,
             color: !plain
@@ -203,6 +205,7 @@ impl Ui {
             chat: Chat::Off,
             summary: None,
             patch_shown: false,
+            drafts: None,
             collect_chatgpt_status: false,
             chatgpt_status: None,
             color: false,
@@ -225,6 +228,14 @@ impl Ui {
         if let Destination::Output(sink) = &mut self.destination {
             sink.watch_cancel(cancel);
         }
+    }
+    pub(crate) fn draft_guard(&self) -> Option<bolt_core::terminal::DraftGuard> {
+        if self.inline()
+            && let Destination::Output(sink) = &self.destination
+        {
+            return self.drafts.as_ref()?.start(sink.draft_line());
+        }
+        None
     }
     pub fn session(&mut self) -> Result<Session> {
         match &mut self.destination {
