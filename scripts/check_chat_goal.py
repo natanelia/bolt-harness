@@ -44,6 +44,14 @@ def worker(directory, read_count):
         with (directory / "actions").open("a", encoding="ascii") as log:
             log.write("request ")
             log.flush()
+            if (directory / "hold").exists():
+                # A second terminal can revoke project trust while this first
+                # model request is in flight. Do not dispatch another one.
+                (directory / "waiting").touch()
+                deadline = time.monotonic() + 10
+                while (directory / "hold").exists():
+                    require(time.monotonic() < deadline, "Timed out waiting for revocation")
+                    time.sleep(.01)
             prompt = request["prompt"]
             ctx = peer.strict_object(prompt.removesuffix("\n").rsplit("\n", 1)[-1])
             mode = ctx["mode"]
@@ -204,7 +212,8 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
         return screen
 
     options = ["chat", "--print", "--state", state, "--provider", "local", "--local-profile", profile]
-    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key,
+    # Bare mode keeps the detailed, exact one-request review.
+    with terminal(binary, home, options + ["--bare"], BOLT_LOCAL_SECRET=key,
                   BOLT_MANAGED_POLICY=str(policy)) as (proc, fd, _):
         def empty():
             send(b"/show\r")
@@ -499,7 +508,140 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
                 unchanged()
                 guest_results.append(dict(status=status, runs=runs))
             send(b"/exit\r")
-    return dict(schema="bolt.terminal-goal/2", binary=sha(binary), script=sha(HERE),
+    # Exercise persistent and single-use grants through the real terminal.
+    suite.unlink(missing_ok=True)
+    source.write_bytes(BODY)
+    initial = tree(project)
+    def offer():
+        send(ASK + b"\r")
+        data = receive(fd, b"then Enter")
+        require(b"Trust this project?" in data and b"Just once" in data
+                and b"untracked" in data and b"Type " not in data and SOURCE.encode() not in data,
+                "Expected one compact prompt before reading files")
+
+    def answer():
+        data = receive(fd, PLAIN, 8)
+        require(b"The label is defined" in data and b"Review request" not in data
+                and b"Type " not in data and b"Trust this project?" not in data
+                and b"Local preview" not in data and b"Endpoint" not in data
+                and key.encode() not in data, f"Unexpected chat result {data[-400:]!r}")
+
+    def grants():
+        return list(state.glob("trust-*.v1"))
+
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (proc, fd, _):
+        read()
+        before = trace(), journals()
+        offer()
+        type_code(proc, fd, b"no")
+        require(b"cancelled" in read() and not grants() and (trace(), journals()) == before,
+                "Declining trust with a suffix authorized work")
+        for denied in (b"\x1b[200~y\r\x1b[201~\r", b"y\r", b"\x03"):
+            offer()
+            send(denied)
+            require(b"cancelled" in read() and not grants() and (trace(), journals()) == before,
+                    "A cancelled, pasted or batched choice authorized work")
+        offer()
+        type_code(proc, fd, b"o")
+        answer()
+        require(not grants(), "One-time approval persisted")
+        offer()
+        type_code(proc, fd, b"y")
+        answer()
+        grant, = grants()
+        require((grant.stat().st_mode & 0o077) == 0 and grant.stat().st_size == 96,
+                "Unexpected trust record or permissions")
+        send(CHANGE + b"\r")
+        patch = receive(fd, PLAIN, 8)
+        require(b"Gray" in patch and b"Unverified patch" in patch and b"/review" in patch
+                and b"Type " not in patch and tree(project) == initial, "Follow-up was not a private patch")
+        send(b"/exit\r")
+
+    source.write_bytes(BODY + b"// changed in the meantime\n")
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (_, fd, _):
+        read()
+        send(ASK + b"\r")
+        answer()
+        send(b"/exit\r")
+
+    before = trace(), journals()
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key, BOLT_MANAGED_POLICY=str(policy)) as (_, fd, _):
+        read()
+        offer()
+        send(b"\x03")
+        read()
+        send(b"/exit\r")
+
+    config = profile.read_bytes()
+    try:
+        changed = json.loads(config)
+        changed["model_sha256"] = "a" * 64
+        profile.write_text(json.dumps(changed))
+        with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (proc, fd, _):
+            read()
+            offer()
+            profile.write_bytes(config)
+            type_code(proc, fd, b"y")
+            require(b"model changed" in read(), "A changed model was approved while the dialog was open")
+            send(b"/exit\r")
+    finally:
+        profile.write_bytes(config)
+
+    with terminal(binary, home, options + ["--bare"], BOLT_LOCAL_SECRET=key) as (_, fd, _):
+        read()
+        send(ASK + b"\r")
+        require(PREVIEW in read(QUESTION), "Bare mode reused saved permissions")
+        send(b"\x03")
+        read()
+        send(b"/exit\r")
+
+    project.rename(home / "original")
+    source.parent.mkdir(parents=True)
+    source.write_bytes(BODY)
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (_, fd, _):
+        read()
+        offer()
+        send(b"\x03")
+        read()
+        send(b"/exit\r")
+    project.rename(home / "replacement")
+    (home / "original").rename(project)
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (_, fd, _):
+        read()
+        send(b"/untrust\r")
+        require(b"Project trust removed" in read() and not grants(), "Failed to revoke project trust")
+        offer()
+        send(b"\x03")
+        read()
+        send(b"/exit\r")
+    require((trace(), journals()) == before, "A stale or revoked grant reached the provider")
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (proc, fd, _):
+        read()
+        offer()
+        type_code(proc, fd, b"y")
+        answer()
+        actions_before = len(trace())
+        hold = profile.parent / "hold"
+        hold.touch()
+        try:
+            send(ASK + b"\r")
+            deadline = time.monotonic() + 5
+            while not (profile.parent / "waiting").exists():
+                require(time.monotonic() < deadline, "No in-flight request to revoke")
+                time.sleep(.01)
+            with terminal(binary, home, options, BOLT_LOCAL_SECRET=key) as (_, other, _):
+                receive(other, PLAIN)
+                os.write(other, b"/untrust\r")
+                require(b"Project trust removed" in receive(other, PLAIN), "Concurrent revocation failed")
+                os.write(other, b"/exit\r")
+        finally:
+            hold.unlink()
+        result = receive(fd, PLAIN)
+        require(b"trust was revoked" in result and len(trace()) == actions_before + 1 and not grants(),
+                f"An in-flight request reused revoked trust {result[-400:]!r}")
+        send(b"/exit\r")
+    return dict(project_trust="single-use, persistent, restart, changed policy, changed model, bare, replaced folder, concurrent revocation",
+                schema="bolt.terminal-goal/2", binary=sha(binary), script=sha(HERE),
                 inference=False, transport="authenticated Unix fixture socket",
                 rejected_before_dispatch=cases, investigation=investigation, proposal=proposal,
                 explicit=explicit, preselected=preselected, limited=limited, long_task=long_task,

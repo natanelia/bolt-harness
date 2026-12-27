@@ -1,6 +1,32 @@
 # One goal in Bolt
 
-[TaskPreview.tla](TaskPreview.tla) follows the two approvals in [interactive startup](../../../../src/chat/start.rs). It starts with a question or change request and no selected files. It ends with an answer, a private patch or a stopped task.
+## Trust a project
+
+[ProjectTrust.tla](ProjectTrust.tla) models two ordinary requests across a restart. It checks that a one-time decision cannot survive the restart, buffered input cannot approve a task, and dispatch requires the same folder, destination and policy. A different terminal can revoke saved trust and issue a new grant for the same project. The original request must still stop.
+
+The model treats the binding and generation as opaque identifiers and assumes a reliable private store. It does not model terminal byte parsing or filesystem operations. Run `python3 scripts/check_chat_goal.py /path/to/bh` on Linux to exercise the real input loop, changed model, folder replacement and a second terminal revoking access during an offline provider call.
+
+From the repository root, run the following check with the pinned TLC jar and installed tla-ts package. Both engines explored 776 distinct states in this bounded model. Omitting the generation comparison deliberately fails `Authorized` after six states.
+
+```sh
+python3 -EsB - <<'PY'
+from pathlib import Path
+import os
+import sys
+sys.path.insert(0,'formal')
+import check
+m=Path('experiments/terminal/goal/model/ProjectTrust.tla')
+src=m.read_text()
+for engine,cmd,version in check.engines(Path(os.environ['TLC'])):
+    cfg=m.with_suffix('.cfg').read_text()
+    print(engine,check.run(cmd,m.stem,src,cfg))
+    print(check.run(cmd,m.stem,src.replace('s.ticket = s.generation','TRUE',1),cfg,'Authorized'))
+PY
+```
+
+## Detailed review
+
+[TaskPreview.tla](TaskPreview.tla) covers the detailed, per-request review used with `--bare` in [interactive startup](../../../../src/chat/start.rs). It starts with a question or change request and no selected files. It ends with an answer, a private patch or a stopped task.
 
 | Transition | Decision |
 | --- | --- |

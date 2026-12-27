@@ -73,10 +73,10 @@ def run(exe, root, session=False, follow=False):
             choose("/show","src/label.ts:1,src/label.ts:2-3")
             choose("/clear","Checks, add-ons and branch")
             require(b"src/label.ts" not in choose("/show","No files selected"), "Clear retained removal")
-            # With no grants a request offers a bounded preview. Cancelling
+            # With no grants a request offers project trust. Cancelling
             # must leave the goal editable and avoid any dispatch.
             os.write(fd,b"/fix Correct the spelling\r")
-            require(b"Local preview" in receive(fd,b"Type y and press Enter."), "Missing preview")
+            require(b"Trust this project?" in receive(fd,b"then Enter"), "Missing trust choice")
             choose("n","cancelled","/edit")
             choose("/scope src","edit tree")
             choose("/view src/label.ts","Grey")
