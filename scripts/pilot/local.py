@@ -5,7 +5,6 @@ Usage: python3 -IB scripts/pilot/local.py --binary /trusted/bh --codex /trusted/
 Neither scripted nor tokenizer-only runs measure model performance.
 """
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import resource
@@ -34,11 +33,14 @@ PER_REQUEST = 150
 CAP = 2 * 1024 * 1024
 
 
-def command(root, binary, arm, task, cycle, model, seconds, help_level):
+def command(root, binary, arm, task, cycle, model, seconds, help_level, focus=False):
     native = setup.tty.terminal_command(arm, binary, None, root / "worker")
     index = native.index("--")
-    require(native[index + 1] == "/measure" and "--unshare-all" in native and "--share-net" not in native)
     prefix = native[:index]
+    require(native[index + 1] == "/measure" and (not focus or arm == "bolt")
+            and {"--unshare-all", "--clearenv", "--die-with-parent"} <= set(prefix)
+            and not {"--share-net", "--bind", "--bind-try", "--dev-bind"} & set(prefix)
+            and prefix[prefix.index("--cap-drop") + 1] == "ALL")
     for path, mib in (("/home", 48), ("/tmp", 32), ("/work", 1)):
         at = prefix.index(path) - 1
         require(prefix[at] == "--tmpfs")
@@ -54,14 +56,15 @@ def command(root, binary, arm, task, cycle, model, seconds, help_level):
     for path in setup.runtime():
         prefix += ["--ro-bind", path, path]
     return prefix + ["--", setup.PYTHON, "-ISB", "/measure", arm, task, str(cycle), model,
-                     str(seconds), help_level, *native[index+2:]]
+                     str(seconds), help_level, "focus" if focus else "fresh", *native[index+2:]]
 
 
-def grade(arm, task, cycle, row):
+def grade(arm, task, cycle, row, focus=False):
     if row["status"] != "complete":
         return False
-    require(row["exit"] == row["auxiliary"] == 0 and type(row["fallback"]) is bool
-            and len(row["request_bytes"]) == (3 if (task, arm) == ("edit", "codex") else 2))
+    expected = 1 if focus else (3 if (task, arm) == ("edit", "codex") else 2)
+    require((not focus or arm == "bolt") and row["exit"] == row["auxiliary"] == 0
+            and type(row["fallback"]) is bool and len(row["request_bytes"]) == expected)
     if task == "edit":
         before, after = oracle.texts(cycle)
         if arm == "bolt":
@@ -135,7 +138,8 @@ def timeout(*_):
 def trial(root, binary, arm, task, args, mode, invoke=None):
     cycle, seconds = args.cycle, args.seconds
     model = PIN if mode != "scripted" else peer.FIXTURE
-    argv = command(root, binary, arm, task, cycle, model, seconds, args.help_level)
+    focus = bool(args.focus and arm == "bolt")
+    argv = command(root, binary, arm, task, cycle, model, seconds, args.help_level, focus)
     turns = []
     row = dict(status="worker_error")
     failed = None
@@ -154,7 +158,8 @@ def trial(root, binary, arm, task, args, mode, invoke=None):
                         row = frame["result"]
                         require(not proc.stdout.read(1) and proc.wait(timeout=5) == 0)
                         break
-                    require(set(frame) == {"request"} and turn < (3 if (arm, task) == ("codex", "edit") else 2))
+                    index = turn + int(focus)
+                    require(set(frame) == {"request"} and index < (3 if (arm, task) == ("codex", "edit") else 2))
                     request = frame["request"]
                     require(set(request) == {"prompt", "response_schema", "max_tokens"}
                             and request["max_tokens"] == 4096)
@@ -175,7 +180,7 @@ def trial(root, binary, arm, task, args, mode, invoke=None):
                         else:
                             if mode == "tokenize":
                                 stat["prompt_tokens"] = invoke(request, checkpoint)
-                            reply = scripted(arm, task, cycle, turn)
+                            reply = scripted(arm, task, cycle, index)
                         checkpoint()
                     except Exception:
                         failed = "deadline" if time.monotonic() >= deadline else "backend_error"
@@ -189,7 +194,7 @@ def trial(root, binary, arm, task, args, mode, invoke=None):
                 if proc.poll() is None:
                     proc.kill()
         try:
-            passed = grade(arm, task, cycle, row)
+            passed = grade(arm, task, cycle, row, focus)
         except (ValueError, KeyError, TypeError):
             passed = False
             row["status"] = "wrong_artifact"
@@ -206,9 +211,10 @@ def trial(root, binary, arm, task, args, mode, invoke=None):
         signal.signal(signal.SIGALRM, old)
         setup.cli.reap()
     # Never persist requests, answers, actual project data or CLI logs.
-    keep = {"status", "exit", "fallback", "wall_us", "child_maxrss_kib", "auxiliary", "request_bytes",
+    keep = {"status", "rejected_action", "exit", "fallback", "wall_us", "child_maxrss_kib", "auxiliary", "request_bytes",
             "stdout_bytes", "stderr_bytes"}
-    return dict(arm=arm, task=task, mode=mode, turns=turns, **{k: v for k, v in row.items() if k in keep})
+    return dict(arm=arm, task=task, mode=mode, turns=turns, focus=focus,
+                **{k: v for k, v in row.items() if k in keep})
 
 
 def compare(args, root):
@@ -223,11 +229,14 @@ def compare(args, root):
     (root / "project" / "label.py").write_text(source)
     tasks = ("read", "edit") if args.task == "both" else (args.task,)
     arms = ARMS if args.first == "bolt" else ARMS[::-1]
-    report = dict(schema="bolt.offline-local-pair/1", eligibility="experimental",
-                  cycle=args.cycle, help_level=args.help_level, per_request_seconds=PER_REQUEST,
+    report = dict(schema="bolt.offline-local-pair/2", eligibility="experimental",
+                  starting_evidence="bolt_prefetched_only" if args.focus else "fresh",
+                  cycle=args.cycle, help_level=args.help_level, focus=args.focus,
+                  per_request_seconds=PER_REQUEST, process_address_limit_mib=4096,
                   per_arm_seconds=args.seconds, binaries={k: setup.cli.digest(p) for k, p in paths.items()},
                   drivers={p.name: setup.cli.digest(p) for p in (Path(__file__), WORKER, setup.LOCAL,
-                           Path(read.__file__), Path(edit.__file__), Path(oracle.__file__))})
+                           Path(read.__file__), Path(edit.__file__), Path(oracle.__file__),
+                           Path(setup.__file__), Path(setup.tty.__file__), Path(setup.cli.__file__))})
     checks = [trial(root, paths[arm], arm, task, args, "scripted") for task in tasks for arm in arms]
     report["scripted"] = checks
     if args.scripted or any(row["status"] != "pass" for row in checks):
@@ -251,6 +260,8 @@ def main():
     parser.add_argument("--cycle", type=int, choices=range(501), metavar="0..500", default=17)
     parser.add_argument("--first", choices=ARMS, default="bolt")
     parser.add_argument("--help-level", choices=("minimal", "auto", "guided"), default="minimal")
+    parser.add_argument("--focus", nargs="?", const="label.py", choices=("label.py",),
+                        help="Preload the fixture for Bolt only. A separate treatment.")
     parser.add_argument("--threads", type=int, choices=range(1, 17), metavar="1..16", default=2)
     parser.add_argument("--seconds", type=int, choices=range(10, 601), metavar="10..600", default=300)
     parser.add_argument("--gguf", type=Path)
@@ -263,6 +274,13 @@ def main():
         parser.error("Supply a local --gguf only for --tokenize or --inference.")
     if sys.platform != "linux" or not sys.flags.isolated:
         parser.error("Use an isolated interpreter with -IB on Linux.")
+    # Bound each operator-managed process separately. Never raise an
+    # inherited ceiling or represent this as aggregate memory enforcement.
+    cap = 4096 * 1024 * 1024
+    limits = resource.getrlimit(resource.RLIMIT_AS)
+    if any(limit != resource.RLIM_INFINITY and limit < cap for limit in limits):
+        parser.error("The local pair requires a 4 GiB per-process address space.")
+    resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="local-pair-") as temp:
         os.environ.clear()

@@ -1,4 +1,5 @@
 """Private namespace worker for local.py. No general command or URL input."""
+import hashlib
 import os
 from pathlib import Path
 import resource
@@ -75,6 +76,52 @@ def approved(arm, task, turn, action):
         op="change", base="r0", edits=[dict(span="s1", old=edit.BEFORE, new=edit.AFTER)])
 
 
+def rejection_class(arm, action):
+    """Fixed diagnostics only. Never return a field supplied by the model."""
+    if not isinstance(action, dict):
+        return "shape_invalid"
+    if arm == "codex":
+        if set(action) == {"answer"} and isinstance(action["answer"], str):
+            return "finish"
+        args = action.get("arguments")
+        if (action.get("name") == "exec_command" and isinstance(args, dict)
+                and isinstance(args.get("cmd"), str)):
+            return "unauthorized_command"
+        return "shape_invalid"
+    op = action.get("op")
+    if op == "inspect":
+        for name in ("queries", "handle", "ranges", "files"):
+            if name in action:
+                return "inspect_" + name
+        if isinstance(action.get("query"), str) and action["query"]:
+            return "inspect_query"
+        if isinstance(action.get("path"), str):
+            return "inspect_file"
+    if op == "run":
+        return "unauthorized_command"
+    for label in ("discover", "finish", "change"):
+        if op == label:
+            return label
+    return "shape_invalid"
+
+
+def validate_focus(task, body, cycle):
+    state = decode(body["prompt"].strip().splitlines()[-1])
+    goal, mode = (read.PROMPT, "ask") if task == "read" else (edit.PROMPT, "fix")
+    require(state["goal"] == goal and state["mode"] == mode and state["base"] == "r0")
+    entry, = state["recent"]
+    item = entry["result"]
+    require(entry["op"] == "inspect" and entry["base"] == item["base"] == "r0")
+    if task == "read":
+        require(read.extract("bolt", body) == read.fixture(cycle)[0])
+    else:
+        text = edit.source(cycle)
+        require(item["path"] == read.LABEL.name and item["span"] == "s1" and item["editable"] is True
+                and item["more"] is False and item["new_file"] is False and item["text"] == text
+                and type(item["start"]) is type(item["end"]) is int
+                and (item["start"], item["end"]) == (1, text.count("\n")))
+
+
 def responses(task, turn, result):
     # No model-generated command bytes reach a shell. Materialize the fixed
     # fixture frames only after exact equality. Preserve real answer text.
@@ -100,8 +147,11 @@ def send(payload):
 
 
 class Exchange:
-    def __init__(self, arm, task, cycle, model):
+    def __init__(self, arm, task, cycle, model, focus=False):
+        require(not focus or arm == "bolt")
         self.arm, self.task, self.model = arm, task, model
+        self.focus, self.cycle = focus, cycle
+        self.rejected_action = None
         self.audit = (read if task == "read" else edit).Exchange(arm, cycle)
         self.failed = False
         self.reason = "protocol"
@@ -111,11 +161,15 @@ class Exchange:
     def reply(self, body, size):
         try:
             require(not self.failed and not self.auxiliary and body["model"] == self.model)
-            turn = len(self.request_bytes)
+            turn = len(self.request_bytes) + int(self.focus)
             # This validates the task, linked tool history and exact evidence.
             # The scripted next answer is discarded, including in live trials.
             self.reason = ("invalid_request", "incomplete_read", "missing_edit_ack")[turn]
-            self.audit.reply(body, size)
+            if self.focus:
+                require(turn == 1)
+                validate_focus(self.task, body, self.cycle)
+            else:
+                self.audit.reply(body, size)
             self.reason = "adapter"
             self.request_bytes.append(size)
             send(dict(request=provider_request(self.arm, body)))
@@ -127,6 +181,7 @@ class Exchange:
                 raise ValueError
             if not approved(self.arm, self.task, turn, result["action"]):
                 self.reason = "unsupported_action"
+                self.rejected_action = rejection_class(self.arm, result["action"])
                 raise ValueError
             self.reason = "response"
             if self.arm == "bolt":
@@ -177,7 +232,7 @@ def arguments(exchange, seconds, help_level):
                 ["fix", edit.PROMPT, "--file", read.LABEL.name, "--contract", edit.CHECKS, "--max-edits", "1"])
         return ["--json", "--state", edit.STATE, *task, "--base", str(read.PROJECT), "--provider", "local",
                 *local(exchange), "--max-decisions", "2", "--memory-mib", "5120", "--timeout", str(seconds),
-                "--help-level", help_level]
+                "--help-level", help_level, *(["--focus", read.LABEL.name] if exchange.focus else [])]
     read.CODEX_METADATA_WARNING = read.CODEX_METADATA_WARNING.replace(read.MODEL, exchange.model)
     read.MODEL = exchange.model
     args = (read if exchange.task == "read" else edit).arguments(exchange)
@@ -215,13 +270,36 @@ def launch(command, deadline):
     return code, bytes(out), bytes(err)
 
 
-def export(binary, output, deadline, model):
+def focus_delivery(output, source, answer, model):
+    # The original read oracle requires two decisions. Here the first
+    # observation was supplied by --focus, so require exactly one instead.
+    rows, _ = edit.records(output)
+    task = edit.bolt_events(rows, "answered")
+    receipt = rows[-1]["receipt"]
+    require(receipt["task"] == task and receipt["status"] == "answered" and receipt["exit"] == 0
+            and receipt["answer"] == answer and receipt["host_changes"] is False
+            and receipt["provider"] == "local" and receipt["local"]["model"] == model
+            and receipt["usage"]["local_requests"] == receipt["usage"]["decisions"] == 1
+            and receipt["unresolved_effects"] == [])
+    ref, = receipt["references"]
+    raw = source.encode()
+    digest = hashlib.sha256()
+    for piece in (b"bolt.span/1", raw):
+        digest.update(len(piece).to_bytes(8, "little"))
+        digest.update(piece)
+    require(ref["revision"] == receipt["base"] and ref["content"] == digest.hexdigest()
+            and ref["path"] == read.LABEL.name and all(type(ref[k]) is int for k in ("from", "to", "line"))
+            and (ref["from"], ref["to"], ref["line"]) == (0, len(raw), 1))
+
+
+def export(binary, output, deadline, model, decisions):
     rows, _ = edit.records(output)
     task = edit.bolt_events(rows, "verified")
     receipt = rows[-1]["receipt"]
     require(receipt["provider"] == "local" and receipt["local"]["model"] == model
             and receipt["host_changes"] is False and receipt["unresolved_effects"] == []
-            and receipt["usage"]["checks"] == receipt["usage"]["decisions"] == 2
+            and receipt["usage"]["checks"] == 2
+            and receipt["usage"]["local_requests"] == receipt["usage"]["decisions"] == decisions
             and receipt["usage"]["edits"] == 1)
     proof = {k: receipt[k] for k in ("base", "candidate", "contract", "checker", "patch_digest", "patch_bytes")}
     for key in ("before", "after"):
@@ -238,7 +316,7 @@ def export(binary, output, deadline, model):
                 inverse=edit.bytestream(edit.EXPORT / "undo.patch"), proof=proof)
 
 
-def run(arm, task, cycle, model, seconds, help_level, binary):
+def run(arm, task, cycle, model, seconds, help_level, focus, binary):
     require((arm, binary) in (("bolt", "/app/bh"), ("codex", "/app/bin/codex")) and task in ("read", "edit"))
     os.umask(0o077)
     before, answer = read.fixture(cycle)
@@ -246,7 +324,8 @@ def run(arm, task, cycle, model, seconds, help_level, binary):
         before = edit.source(cycle)
         read.LABEL.write_text(before)
     require(edit.snapshot() == before)
-    exchange = Exchange(arm, task, cycle, model)
+    exchange = Exchange(arm, task, cycle, model, focus)
+    decisions = 1 if focus else (3 if (task, arm) == ("edit", "codex") else 2)
     command = [binary, *arguments(exchange, seconds, help_level)]
     start = time.monotonic_ns()
     deadline = time.monotonic() + seconds
@@ -258,14 +337,18 @@ def run(arm, task, cycle, model, seconds, help_level, binary):
             row["status"] = exchange.reason
         elif code == 0:
             row["status"] = "wrong_delivery"
-            require(not exchange.auxiliary and len(exchange.request_bytes) == (3 if (task, arm) == ("edit", "codex") else 2))
+            require(not exchange.auxiliary and len(exchange.request_bytes) == decisions)
             require(not err or err.strip() == edit.LOG.get(arm))
             if task == "read":
-                _, row["fallback"] = read.answer_line(arm, output, answer)
+                if focus:
+                    focus_delivery(output, before, answer, model)
+                    row["fallback"] = False
+                else:
+                    _, row["fallback"] = read.answer_line(arm, output, answer)
                 require(edit.snapshot() == before)
             else:
                 if arm == "bolt":
-                    row["export"] = export(binary, output, deadline, model)
+                    row["export"] = export(binary, output, deadline, model, decisions)
                     row["fallback"] = False
                 else:
                     _, row["fallback"] = edit.delivery(arm, output, before)
@@ -275,6 +358,8 @@ def run(arm, task, cycle, model, seconds, help_level, binary):
         row["status"] = "timeout"
     except (KeyError, ValueError, TypeError, IndexError, OSError):
         pass
+    if exchange.rejected_action is not None:
+        row["rejected_action"] = exchange.rejected_action
     row.update(wall_us=(time.monotonic_ns() - start) // 1000,
                request_bytes=exchange.request_bytes, auxiliary=exchange.auxiliary,
                child_maxrss_kib=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
@@ -283,7 +368,8 @@ def run(arm, task, cycle, model, seconds, help_level, binary):
 
 if __name__ == "__main__":
     try:
-        a, t, i, m, s, h, exe = sys.argv[1:]
-        run(a, t, int(i), m, int(s), h, exe)
+        a, t, i, m, s, h, focus, exe = sys.argv[1:]
+        require(focus in ("fresh", "focus"))
+        run(a, t, int(i), m, int(s), h, focus == "focus", exe)
     except Exception:
         raise SystemExit("Isolated local worker failed.") from None

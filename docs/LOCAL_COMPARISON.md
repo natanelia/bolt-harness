@@ -28,6 +28,14 @@ Select `--inference` to use the CPU model for every actual decision. This is opt
 
 The default task is `read`. Select `--task edit` or `--task both` to include the single-change fixture. Use `--first codex` to reverse the default Bolt-first order and `--cycle N` to generate another label. These are related examples, unsuitable as independent repository families. Save the full JSON for each attempt, including failures. A nonzero exit indicates missing evidence, failed delivery or a setup error. A scripted success says nothing about model quality.
 
+## Choose a treatment before running
+
+Use `--help-level minimal` for the original control. `--help-level auto` and `--help-level guided` select separate Bolt settings. The report records the requested setting. In automatic help, the controller decides what to include. The provider never edits the resulting prompt.
+
+`--focus label.py` supplies the approved file before Bolt's first decision. The worker verifies the exact preloaded file, span, task and permissions and requires a single Bolt decision. The read still needs the correct answer with a fresh whole-file citation. The edit still needs the checked private patch and inverse. Codex receives its ordinary task and must acquire the evidence itself. The report labels this different starting point `bolt_prefetched_only`. Keep these observations separate from fresh runs.
+
+The version 2 report records a fixed `rejected_action` category when a structured proposal fails the gate. For example, `inspect_query` denotes a requested search and `unauthorized_command` denotes a command outside the allowlist. Arguments, commands, user text and unknown operation names are never recorded. Unparseable provider responses and interrupted requests may have no classified action.
+
 ## What reaches the model
 
 - Both arms use one loaded CPU model with temperature zero, 16,384 context tokens, a 4,096-token response ceiling, no prefix reuse and one model request at a time. The controller and tools run inside disposable namespaces. The trusted model process receives bounded messages over private pipes and has no tool dispatcher.
@@ -36,7 +44,7 @@ The default task is `read`. Select `--task edit` or `--task both` to include the
 
 ## Execution and grading
 
-Each CLI starts with a new synthetic user record, empty home and state, an isolated PID and network namespace, no user credentials and only explicitly mounted runtime files. The HTTP endpoint listens on loopback inside that namespace. Bolt authenticates its socket with a one-run random key generated there. The CLI cannot supply a host destination or a command to the outer driver.
+Each CLI starts with a new synthetic user record, empty home and state, an isolated PID and network namespace, no user credentials and only explicitly mounted runtime files. The version 2 driver sets an inherited 4 GiB address-space limit for each process. This is separate from an aggregate memory limit. The HTTP endpoint listens on loopback inside that namespace. Bolt authenticates its socket with a one-run random key generated there. The CLI cannot supply a host destination or a command to the outer driver.
 
 The read fixture mounts a generated `label.py` read-only. Only the exact fixed Codex read or a bounded Bolt inspection of that file can reach a tool. The edit fixture writes one generated file into a private memory filesystem. The gate admits only the exact literal patch from `scripts/edit_task_peer.py` or the corresponding one-span private change. Model-authored shell strings are never executed. No repository scripts, build, test suite or account endpoints are required.
 
@@ -49,6 +57,8 @@ Each row reports its execution route. `request_bytes` counts the native provider
 The 150-second request ceiling reflects Bolt's local transport. The whole-arm ceiling defaults to 300 seconds. A native evaluation may take time to stop. The CLI interval includes provider work, delivery and in-namespace grading, including private export when applicable. It excludes namespace construction and model loading. The model setup interval is reported separately. `child_maxrss_kib` is the largest child RSS reported by Linux for that namespace worker. `driver_maxrss_kib` is the driver high-water mark across both arms, including the model when loaded. Neither counter measures whole-workload memory. Model residency, page caches, trial order and other machine activity can affect later trials.
 
 ## First development pair
+
+The preserved implementation and record below are from commit `ae8de9b`. That version used a fresh start without `--focus`, omitted rejection categories and did not enforce the version 2 per-process address-space ceiling.
 
 **Neither arm delivered the requested answer.** The read trial used cycle 17, Bolt first, minimal help, the pinned CPU model, two threads and the default ceilings on a shared Linux x86-64 machine. Other builds may have competed for CPU. Both scripted read controls passed. Codex CLI `0.172.0-alpha.2` used its metadata fallback in the control.
 

@@ -1,4 +1,5 @@
 """Offline adapter tests. No subprocess, provider, model or host project access."""
+import hashlib
 import io
 from pathlib import Path
 import sys
@@ -84,6 +85,7 @@ class LocalPair(unittest.TestCase):
             with self.assertRaises(ValueError):
                 exchange.reply(body, len(worker.encode(body)))
             self.assertEqual(exchange.reason, "unsupported_action")
+            self.assertEqual(exchange.rejected_action, "unauthorized_command")
             self.assertTrue(exchange.failed)
             output.assert_not_called()
             self.assertNotIn(worker.read.fixture(17)[1], send.call_args.args[0]["request"]["prompt"])
@@ -138,8 +140,90 @@ class LocalPair(unittest.TestCase):
         with self.assertRaises(ValueError):
             local.grade("codex", "edit", 17, dict(other, checkout=after.replace("Grey", "Gray")))
 
+    def test_rejection_labels_never_copy_unknown_actions_or_arguments(self):
+        private = "do not persist this value"
+        for action, label in [
+            (dict(op="discover", name=private), "discover"),
+            (dict(op="inspect", path=private, query=private), "inspect_query"),
+            (dict(op="inspect", queries=[private]), "inspect_queries"),
+            (dict(op="inspect", path=private), "inspect_file"),
+            (dict(op="inspect", ranges=[private]), "inspect_ranges"),
+            (dict(op="run", name=private), "unauthorized_command"),
+            (dict(op="finish", answer=private), "finish"),
+            (dict(op=private), "shape_invalid"), (dict(op=[private]), "shape_invalid"),
+            (private, "shape_invalid")]:
+            self.assertEqual(worker.rejection_class("bolt", action), label)
+        self.assertEqual(worker.rejection_class("codex", dict(name=private)), "shape_invalid")
+
+    def test_prefetched_scope_requires_real_complete_evidence_and_a_single_decision(self):
+        for task in ("read", "edit"):
+            source = worker.read.fixture(17)[0] if task == "read" else worker.edit.source(17)
+            item = dict(base="r0", span="s1", start=1, end=source.count("\n"), path="label.py",
+                        text=source, more=False, new_file=False, editable=task == "edit")
+            state = dict(base="r0", mode="ask" if task == "read" else "fix",
+                         goal=(worker.read if task == "read" else worker.edit).PROMPT,
+                         recent=[dict(op="inspect", base="r0", result=item)])
+
+            def envelope():
+                return dict(model="local", response_schema={}, max_tokens=4096,
+                            prompt="instructions\n" + worker.encode(state).decode())
+
+            exchange = worker.Exchange("bolt", task, 17, "local", focus=True)
+            decision = local.scripted("bolt", task, 17, 1)
+            fake = types.SimpleNamespace(buffer=io.BytesIO(worker.encode(decision) + b"\n"))
+            with patch.object(worker, "send") as sent, patch.object(sys, "stdin", fake):
+                self.assertEqual(exchange.reply(envelope(), 2048), decision)
+                with self.assertRaises(ValueError):
+                    exchange.reply(envelope(), 2048)
+                sent.assert_called_once()
+            item["text"] = source[:-1]
+            with self.assertRaises(ValueError):
+                worker.validate_focus(task, envelope(), 17)
+        with self.assertRaises(ValueError):
+            worker.Exchange("codex", "read", 17, "local", focus=True)
+
+    def test_pretending_an_unfocused_delivery_was_focused_fails(self):
+        source, answer = worker.read.fixture(17)
+        digest = hashlib.sha256()
+        for piece in (b"bolt.span/1", source.encode()):
+            digest.update(len(piece).to_bytes(8, "little"))
+            digest.update(piece)
+        ref = {"revision": "0" * 64, "path": "label.py", "content": digest.hexdigest(),
+               "from": 0, "to": len(source.encode()), "line": 1}
+        receipt = dict(task="a" * 32, status="answered", exit=0, answer=answer, host_changes=False,
+                       provider="local", local=dict(model="fake"), base=ref["revision"],
+                       references=[ref], unresolved_effects=[], usage=dict(local_requests=1, decisions=1))
+        event = dict(schema="bolt.event/1", task=receipt["task"], seq=1, event="terminal",
+                     exit=0, status="answered", receipt=receipt)
+
+        def check():
+            worker.focus_delivery(worker.encode(event) + b"\n", source, answer, "fake")
+
+        check()
+        receipt["usage"]["decisions"] = 2
+        with self.assertRaises(ValueError):
+            check()
+        receipt["usage"]["decisions"] = 1
+        ref["to"] -= 1
+        with self.assertRaises(ValueError):
+            check()
+
+    def test_focus_and_help_are_visible_only_in_the_bolt_treatment(self):
+        exchange = worker.Exchange("bolt", "read", 17, "local", focus=True)
+        with patch.object(worker, "local", return_value=[]):
+            args = worker.arguments(exchange, 300, "guided")
+        self.assertEqual(args[args.index("--focus") + 1], "label.py")
+        self.assertEqual(args[args.index("--help-level") + 1], "guided")
+        row = dict(status="complete", exit=0, auxiliary=0, fallback=False, request_bytes=[1234])
+        self.assertTrue(local.grade("bolt", "read", 17, row, True))
+        with self.assertRaises(ValueError):
+            local.grade("bolt", "read", 17, row)
+        with self.assertRaises(ValueError):
+            local.grade("codex", "read", 17, row, True)
+
     def test_worker_is_never_invoked_with_live_mounts_or_network(self):
-        fake = ["bwrap", "--unshare-all", "--tmpfs", "/home", "--tmpfs", "/tmp", "--tmpfs", "/work",
+        fake = ["bwrap", "--unshare-all", "--clearenv", "--die-with-parent", "--cap-drop", "ALL",
+                "--tmpfs", "/home", "--tmpfs", "/tmp", "--tmpfs", "/work",
                 "--", "/measure", "/app/bh"]
         with tempfile.TemporaryDirectory() as tmp, patch.object(local.setup.tty, "terminal_command",
                                                                return_value=fake):
