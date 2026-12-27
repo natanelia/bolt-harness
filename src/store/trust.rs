@@ -1,0 +1,201 @@
+//! A local preference for ordinary interactive chat. The project supplies
+//! neither the preference nor the authority to expand the provider's rights.
+use super::*;
+use crate::provider::{Route, chatgpt, local};
+
+const MAX: usize = 128;
+
+fn location(state: Option<&Path>, project: &Path) -> Result<PathBuf> {
+    let path = match state {
+        Some(p) => destination(p)?,
+        None => destination(&default_root()?)?,
+    };
+    if path.starts_with(project) {
+        return Err(Problem::blocked(
+            "Project trust must be stored outside the project.",
+        ));
+    }
+    Ok(path)
+}
+
+fn name(project: &Path) -> String {
+    format!("trust-{}.v1", hash_json("bolt.project.path/1", &project))
+}
+
+fn record(location: &Path, project: &Path) -> Result<Option<Vec<u8>>> {
+    if !location
+        .try_exists()
+        .map_err(|e| Problem::io("Cannot inspect trust settings", e))?
+    {
+        return Ok(None);
+    }
+    let store = Store::open(Some(location), Some(project), false)?;
+    retention::bytes(&store.dir, &name(project), MAX)
+}
+
+pub(crate) fn revoke(state: Option<&Path>, base: &Path) -> Result<bool> {
+    let (project, _) = root(base)?;
+    let location = location(state, &project)?;
+    let Some(data) = record(&location, &project)? else {
+        return Ok(false);
+    };
+    let store = Store::open(Some(&location), Some(&project), false)?;
+    retention::remove(&store.dir, &name(&project), &data, MAX)?;
+    Ok(true)
+}
+
+#[derive(Serialize, PartialEq, Eq)]
+enum Target {
+    ChatGpt(String, String, chatgpt::Registration),
+    Local(local::Plan),
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) struct Access {
+    pub(crate) project: PathBuf,
+    identity: String,
+    location: PathBuf,
+    target: Target,
+    binding: String,
+    saved: Option<Vec<u8>>,
+}
+
+impl Access {
+    pub(crate) fn inspect(
+        setup: &crate::Setup,
+        state: Option<&Path>,
+        clock: &Clock,
+    ) -> Result<Self> {
+        let (project, dir) = root(&setup.scope.base)?;
+        let identity = crate::source::directory_id(&dir)?;
+        let location = location(state, &project)?;
+        let limits = &clock.limits;
+        let target = match setup.provider {
+            Route::ChatGpt => {
+                let profile = limits.account(setup.account.as_deref())?;
+                let model = setup.model.as_deref().unwrap_or(chatgpt::DEFAULT_MODEL);
+                let registration = chatgpt::Registration::inspect_for_chat(
+                    Some(profile),
+                    Some(model),
+                    &project,
+                    "project-trust",
+                    clock,
+                )?;
+                Target::ChatGpt(profile.into(), model.into(), registration)
+            }
+            Route::Local => {
+                limits.permit(Some(&project), &[crate::policy::Right::Local])?;
+                let profile = setup
+                    .local_profile
+                    .as_deref()
+                    .ok_or_else(|| Problem::blocked("Select a local model profile."))?;
+                Target::Local(local::Client::open(profile, &project)?.plan)
+            }
+            _ => return Err(Problem::blocked("This route needs per-request review.")),
+        };
+        // Version the exact scope. Never derive the grant from a checkout
+        // marker. A different root object, destination or policy must ask.
+        let binding = hash_json(
+            "bolt.chat.project/1",
+            &(&project, &identity, &target, &limits.policy_id),
+        );
+        let saved = record(&location, &project)?.filter(|v| {
+            v.len() == 96
+                && v.starts_with(binding.as_bytes())
+                && v[64..].iter().all(u8::is_ascii_hexdigit)
+        });
+        Ok(Self {
+            project,
+            identity,
+            location,
+            target,
+            binding,
+            saved,
+        })
+    }
+
+    pub(crate) fn label(&self) -> String {
+        match &self.target {
+            Target::ChatGpt(profile, model, _) => {
+                format!("ChatGPT ({profile}, {model}), using your plan")
+            }
+            Target::Local(plan) if plan.fixture() => "the offline demo model".into(),
+            Target::Local(_) => "the selected local model".into(),
+        }
+    }
+
+    pub(crate) fn trusted(&self) -> bool {
+        self.saved.is_some()
+    }
+
+    pub(crate) fn save(&mut self) -> Result<()> {
+        let store = Store::open(Some(&self.location), Some(&self.project), true)?;
+        let dir = &store.dir;
+        let key = name(&self.project);
+        if retention::exists(dir, &key)? {
+            crate::source::checked_leaf(dir, &key, MAX)?;
+        }
+        // A revocation followed by a fresh grant cannot revive a pending turn.
+        let data = format!("{}{}", self.binding, id()?).into_bytes();
+        let tmp = format!("trust-{}.tmp", id()?);
+        put(dir, &tmp, &data)?;
+        if let Err(e) = dir.rename(&tmp, dir, &key) {
+            let _ = dir.remove_file(&tmp);
+            return Err(Problem::io("Cannot save project trust", e));
+        }
+        sync_dir(dir)?;
+        self.saved = Some(data);
+        Ok(())
+    }
+
+    pub(crate) fn root(&self) -> (&Path, &str) {
+        (&self.project, &self.identity)
+    }
+
+    pub(crate) fn check_root(&self, scope: &Scope) -> Result<()> {
+        if self.project != scope.root || self.identity != scope.root_id {
+            return Err(Problem::stale(
+                "The project folder changed. Check the folder and try again.",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn check_task(&self, r: &Receipt, clock: &Clock) -> Result<()> {
+        self.check_root(&r.scope)?;
+        let same = match &self.target {
+            Target::Local(plan) => r.local.as_ref() == Some(plan),
+            Target::ChatGpt(profile, model, owner) => {
+                r.chatgpt
+                    .as_ref()
+                    .is_some_and(|p| p.profile == *profile && p.model == *model)
+                    && r.registration
+                        .as_ref()
+                        .is_some_and(|actual| owner.same_owner(actual))
+                    && *owner
+                        == chatgpt::Registration::inspect_for_chat(
+                            Some(profile),
+                            Some(model),
+                            &self.project,
+                            "project-trust",
+                            clock,
+                        )?
+            }
+        };
+        if !same || r.addons.is_some() || r.bedrock.is_some() {
+            return Err(Problem::blocked(
+                "The model or tools changed. Review the project again.",
+            ));
+        }
+        self.guard()
+    }
+
+    pub(crate) fn guard(&self) -> Result<()> {
+        if self.trusted() && record(&self.location, &self.project)? != self.saved {
+            return Err(Problem::blocked(
+                "Project trust was revoked or changed. Start a new request.",
+            ));
+        }
+        Ok(())
+    }
+}

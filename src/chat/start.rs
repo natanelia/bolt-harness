@@ -1,8 +1,8 @@
-//! An unscoped conversational request can start with a local project preview.
-//! A single request may answer or edit. A second fresh input approves
-//! this request's exact files, check, route and limits. No grant is retained.
+//! Ordinary chat asks once per project and model. Detailed reviews remain
+//! available for explicit per-request controls and metered routes.
 use super::*;
 use crate::policy::Right;
+use crate::store::trust::Access;
 use serde_json::json;
 use std::fmt::Write as _;
 
@@ -53,29 +53,69 @@ impl Session {
             return Err(Problem::blocked("Select an unambiguous project path."));
         }
 
-        if matches!(setup.provider, Route::ChatGpt) {
-            chatgpt::chat_ready(
-                setup.account.as_deref(),
-                setup.model.as_deref(),
-                &project,
-                &clock,
-            )?;
-        }
-        let description = if ui.inline() {
-            let title = ui.style("Preview this project", "1");
-            format!(
-                "\n  {title}\n  {}\n  Up to 64 files · 384 KiB · includes untracked code\n  Local reads only. Review before sharing or testing.",
-                printable(root),
-            )
+        let access = if matches!(setup.provider, Route::ChatGpt | Route::Local)
+            && setup.addons.summary().is_none()
+            && !clock.limits.bare
+            && !clock.limits.no_history
+        {
+            let inspect = || Access::inspect(&setup, self.state.as_deref(), &clock);
+            let mut access = inspect()?;
+            if access.project != project {
+                return Err(Problem::stale("The project folder changed."));
+            }
+            if !access.trusted() {
+                let title = ui.style("Trust this project?", "1");
+                let description = format!(
+                    "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Edits stay private. Any tests run in isolation.",
+                    printable(root),
+                    printable(&access.label())
+                );
+                ui.event("trust", json!({}), &description)?;
+                ui.confirm_notice(&clock)?;
+                let remember =
+                    confirm::project(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
+                clock.guard()?;
+                if access != inspect()? {
+                    return Err(Problem::stale(
+                        "The project or model changed. Please try again.",
+                    ));
+                }
+                if remember {
+                    access.save()?;
+                    ui.event(
+                        "trusted",
+                        json!({}),
+                        "  Project trusted. Use /untrust to revoke.",
+                    )?;
+                }
+            }
+            Some(Box::new(access))
         } else {
-            format!(
-                "  Local preview · {}\n  Read up to 64 supported source files (384 KiB) here, including untracked code.\n  No model or tests yet. Review the exact files before anything is sent.",
-                printable(root),
-            )
+            if matches!(setup.provider, Route::ChatGpt) {
+                chatgpt::chat_ready(
+                    setup.account.as_deref(),
+                    setup.model.as_deref(),
+                    &project,
+                    &clock,
+                )?;
+            }
+            let description = if ui.inline() {
+                let title = ui.style("Preview this project", "1");
+                format!(
+                    "\n  {title}\n  {}\n  Up to 64 files · 384 KiB · includes untracked code\n  Local reads only. Review before sharing or testing.",
+                    printable(root),
+                )
+            } else {
+                format!(
+                    "  Local preview · {}\n  Read up to 64 supported source files (384 KiB) here, including untracked code.\n  No model or tests yet. Review the exact files before anything is sent.",
+                    printable(root),
+                )
+            };
+            ui.event("preview", json!({}), &description)?;
+            ui.confirm_notice(&clock)?;
+            confirm::preview(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
+            None
         };
-        ui.event("preview", json!({}), &description)?;
-        ui.confirm_notice(&clock)?;
-        confirm::preview(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
         let mut edit = match mode {
             confirm::Mode::Chat => clock.limits.chat_can_edit(base, true)?,
             confirm::Mode::Ask => false,
@@ -98,12 +138,14 @@ impl Session {
             .grant
             .add(if edit { "scope" } else { "context" }, ".")?;
         clock.guard()?;
-        let (mut scope, mut original) = Scope::seal(&project, &setup.scope.grant).map_err(|p| {
-            Problem::new(
-                p.status,
-                format!("{} Try a smaller folder with /context or /scope.", p.reason),
-            )
-        })?;
+        let expected = access.as_deref().map(Access::root);
+        let (mut scope, mut original) = Scope::seal_at(&project, &setup.scope.grant, expected)
+            .map_err(|p| {
+                Problem::new(
+                    p.status,
+                    format!("{} Try a smaller folder with /context or /scope.", p.reason),
+                )
+            })?;
         clock.guard()?;
         if scope.root != project {
             return Err(Problem::stale("The project changed during the preview."));
@@ -163,7 +205,7 @@ impl Session {
             clock.limits.task_launcher = false;
             clock.limits.fail_fast = false;
             clock.limits.retry_first = false;
-            (scope, original) = Scope::seal(&project, &setup.scope.grant)?;
+            (scope, original) = Scope::seal_at(&project, &setup.scope.grant, expected)?;
             check = "None · read-only answer";
             hint = None;
             skipped = None;
@@ -177,6 +219,18 @@ impl Session {
         };
         let mut request = setup.request(intent, goal);
         clock.limits.authorize_request(&request)?;
+        if let Some(access) = access {
+            access.check_root(&scope)?;
+            request.pins.bind_preview(scope)?;
+            drop(original);
+            return crate::agent::run_planned(
+                request,
+                self.state.as_deref(),
+                &clock,
+                ui,
+                Some(Preview::Project(access)),
+            );
+        }
         let kind = match intent {
             "ask" => "Read only",
             "fix" => "Private change",
@@ -307,7 +361,7 @@ impl Session {
         }
         request.pins.bind_preview(scope)?;
         drop(original);
-        let preview = Preview {
+        let preview = Preview::Review {
             lines,
             plain: self.plain,
             pending: &mut self.unfinished_confirmation,
@@ -316,25 +370,46 @@ impl Session {
     }
 }
 
-/// A one-shot terminal prompt. Both the account and the source have already
-/// been frozen by the same path that will perform the task.
-pub(crate) struct Preview<'a> {
-    lines: String,
-    plain: bool,
-    pending: &'a mut bool,
+/// Bind the frozen task to project trust or to an exact, interactive review.
+pub(crate) enum Preview<'a> {
+    Project(Box<Access>),
+    Review {
+        lines: String,
+        plain: bool,
+        pending: &'a mut bool,
+    },
 }
 
 impl Preview<'_> {
+    pub(crate) fn project_root(&self) -> Option<(&std::path::Path, &str)> {
+        match self {
+            Self::Project(access) => Some(access.root()),
+            Self::Review { .. } => None,
+        }
+    }
+
     pub(crate) fn confirm(
-        mut self,
+        self,
         task: &crate::store::Receipt,
         ui: &mut Ui,
         clock: &Clock,
-    ) -> Result<()> {
+    ) -> Result<Option<Box<Access>>> {
         clock.guard()?;
+        let (mut lines, plain, pending) = match self {
+            Self::Project(access) => {
+                access.check_task(task, clock)?;
+                ui.previewed(task, true);
+                return Ok(Some(access));
+            }
+            Self::Review {
+                lines,
+                plain,
+                pending,
+            } => (lines, plain, pending),
+        };
         if let Some(local) = &task.local {
             let _ = write!(
-                self.lines,
+                lines,
                 "\n  Local      {} · endpoint {} · {} MiB",
                 short(&local.model),
                 short(&local.endpoint),
@@ -345,16 +420,16 @@ impl Preview<'_> {
             && let Some(rates) = &aws.rates
         {
             let _ = write!(
-                self.lines,
+                lines,
                 "\n  Estimate   {} · {} micro-USD shared planning limit",
                 printable(&rates.account_label),
                 rates.limit_microusd
             );
         }
-        ui.event("preview", json!({}), &self.lines)?;
+        ui.event("preview", json!({}), &lines)?;
         ui.confirm_notice(clock)?;
-        confirm::prompt(ui, clock, self.plain, self.pending, "Request")?;
-        ui.previewed(task);
-        Ok(())
+        confirm::prompt(ui, clock, plain, pending, "Request")?;
+        ui.previewed(task, false);
+        Ok(None)
     }
 }

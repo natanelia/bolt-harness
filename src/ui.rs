@@ -542,7 +542,7 @@ impl Ui {
             return self.event("plan", selection, "");
         }
         if self.chat == Chat::Reviewed {
-            let text = self.starting(r, &selection);
+            let text = self.starting();
             return self.event("plan", selection, &text);
         }
         let mut text = format!(
@@ -937,11 +937,8 @@ impl Ui {
         for v in &r.refs {
             if reviewed && v["absent"] != true {
                 let path = printable(v["path"].as_str().unwrap_or(""));
-                msg.push_str(&format!(
-                    "\n     {}  ·  {}",
-                    self.style(&format!("{path}:{}", v["line"]), "36"),
-                    short(&r.revision)
-                ));
+                msg.push_str("\n     ");
+                msg.push_str(&self.style(&format!("{path}:{}", v["line"]), "36"));
                 continue;
             }
             if v["absent"] == true {
@@ -959,7 +956,9 @@ impl Ui {
                 short(&r.revision)
             ));
         }
-        if let Ok(before) = r.grade(true) {
+        if let Ok(before) = r.grade(true)
+            && (!reviewed || !before.not_run.is_empty() || status != Status::Verified)
+        {
             msg.push_str(&format!("\n  Before    {}", witness(&before)));
             if !before.not_run.is_empty() {
                 msg.push_str(&format!(
@@ -969,7 +968,16 @@ impl Ui {
             }
         }
         if let Ok(after) = r.grade(false) {
-            if after.not_run.is_empty() {
+            if reviewed
+                && after.not_run.is_empty()
+                && after.skips == 0
+                && after.passed == after.total
+            {
+                msg.push_str(&format!(
+                    "\n     {} of {} checks passed",
+                    after.passed, after.total
+                ));
+            } else if after.not_run.is_empty() {
                 msg.push_str(&format!(
                     "\n  Required  {} / {} passed · {} skipped · {}",
                     after.passed, after.total, after.skips, after.check
@@ -1015,30 +1023,9 @@ impl Ui {
         }
         if reviewed {
             if !r.patch.is_empty() {
-                msg.push_str("\n     Private copy · checkout untouched");
-            }
-            msg.push_str("\n     ");
-            msg.push_str(&self.style(&self.economics(r), "2"));
-            if !r.patch.is_empty() && bolt_core::terminal::size().0 < 67 {
-                msg.push_str(&format!(
-                    "\n\n  {}   {}   {}",
-                    self.style("/review", "1;38;5;75"),
-                    self.style("/why", "1;38;5;75"),
-                    self.style("/edit", "1;38;5;75")
-                ));
-            } else if !r.patch.is_empty() {
-                msg.push_str(&format!(
-                    "\n\n  {}  full diff    {}  evidence    {}  recall request",
-                    self.style("/review", "1;38;5;75"),
-                    self.style("/why", "1;38;5;75"),
-                    self.style("/edit", "1;38;5;75")
-                ));
-            } else {
-                msg.push_str(&format!(
-                    "\n     {}  evidence · task {}",
-                    self.style("/why", "1;38;5;75"),
-                    short(&r.task)
-                ));
+                msg.push_str("\n     Checkout untouched  ·  ");
+                msg.push_str(&self.style("/review", "1;38;5;75"));
+                msg.push_str(" for full diff");
             }
             return msg;
         }

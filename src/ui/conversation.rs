@@ -1,6 +1,6 @@
 //! Native scrollback for chat. Only approved *display* repetition can be
 //! suppressed. Every outcome, evidence record and request stays intact.
-use super::{Receipt, Status, Ui, Value, printable, short};
+use super::{Receipt, Status, Ui, Value, printable};
 use std::fmt::Write;
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -29,10 +29,10 @@ impl Ui {
         matches!(self.chat, Chat::Inline | Chat::Reviewed)
     }
 
-    /// The signed-off preview already showed the exact files, model, budget,
-    /// limits and ownership boundary. Never infer this from typed input.
-    pub(crate) fn previewed(&mut self, r: &Receipt) {
-        if self.inline()
+    /// Only use the compact transcript for a reviewed request or a checked
+    /// project grant. Explicit integrations retain their full disclosure.
+    pub(crate) fn previewed(&mut self, r: &Receipt, project: bool) {
+        if (self.inline() || (project && self.chat == Chat::Plain))
             && (r.local.is_some() || r.chatgpt.is_some())
             && r.addons.is_none()
             && r.parent.is_none()
@@ -48,33 +48,13 @@ impl Ui {
         }
     }
 
-    pub(super) fn starting(&self, r: &Receipt, selection: &Value) -> String {
-        let action = match r.intent.as_str() {
-            "ask" => "Investigating",
-            "chat" => "Working",
-            _ => "Working on a private copy",
-        };
-        let mut out = format!(
-            "  {}  {}    {}",
+    pub(super) fn starting(&self) -> String {
+        format!(
+            "\n  {}  {}    {}",
             self.style("●", "38;5;75"),
-            self.style(action, "1"),
+            self.style("Working", "1"),
             self.style("Ctrl+C to stop", "2")
-        );
-        if let Some(boundary) = selection["sandbox"].as_str() {
-            let _ = write!(out, "\n     {}", printable(boundary));
-        }
-        if let Some(frozen) = &r.frozen {
-            let _ = write!(
-                out,
-                "\n     Required checks · {} · {}",
-                short(&frozen.id),
-                printable(frozen.plan.limitation())
-            );
-        }
-        if let Some(s) = &r.session {
-            let _ = write!(out, "\n     Session {} · turn {}", s.id, s.turn);
-        }
-        out
+        )
     }
 
     pub(crate) fn activity(&self, op: &str, payload: &Value) -> String {
@@ -112,9 +92,9 @@ impl Ui {
     }
 
     pub(super) fn progress_line(&self, op: &str, meta: &Value, text: &str) -> String {
-        if op == "decision" && self.chat == Chat::Reviewed {
+        if matches!(op, "decision" | "change") && self.chat == Chat::Reviewed {
             // No repeated request packet logs in the transcript. Cost and
-            // actual request counts appear on the result and in /why.
+            // actual request counts appear in /why.
             return String::new();
         }
         if op == "change"
@@ -144,6 +124,13 @@ impl Ui {
     }
 
     pub(super) fn outcome_heading(&self, r: &Receipt) -> String {
+        if r.status == Status::Answered {
+            return format!(
+                "\n  {}  {}",
+                self.style("◈", "38;5;75"),
+                self.style("Bolt", "1")
+            );
+        }
         let (mark, ink) = match r.status {
             Status::Verified | Status::Answered => ("✓", "1;32"),
             Status::Failed | Status::Unresolved => ("×", "1;31"),
@@ -161,34 +148,6 @@ impl Ui {
             self.style(mark, ink),
             self.style(title, ink)
         )
-    }
-
-    pub(super) fn economics(&self, r: &Receipt) -> String {
-        let u = &r.usage;
-        let mut out = format!("{:.3} s", r.elapsed_us as f64 / 1e6);
-        let (n, cost) = if r.local.is_some() {
-            (u.local_requests, "local compute cost unknown")
-        } else {
-            (u.chatgpt_requests, "ChatGPT billing unknown")
-        };
-        let _ = write!(out, " · {n} request{}", if n == 1 { "" } else { "s" });
-        if u.reported_turns > 0 && (u.input_tokens > 0 || u.output_tokens > 0) {
-            let _ = write!(
-                out,
-                " · {} in / {} out tokens",
-                u.input_tokens, u.output_tokens
-            );
-        }
-        if u.attempts() != u64::from(u.reported_turns) {
-            let _ = write!(
-                out,
-                " · usage reported for {}/{}",
-                u.reported_turns,
-                u.attempts()
-            );
-        }
-        let _ = write!(out, " · {cost}");
-        out
     }
 }
 

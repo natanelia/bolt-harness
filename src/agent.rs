@@ -64,6 +64,7 @@ enum Driver {
     Local(Box<local::Client>),
 }
 struct Agent<'a> {
+    trust: Option<Box<crate::store::trust::Access>>,
     addons: Option<std::sync::Arc<crate::addons::Loaded>>,
     workspace: Workspace,
     r: Receipt,
@@ -333,7 +334,10 @@ pub(crate) fn run_planned(
     let task = store::id()?;
     let mut trace = Trace::new();
     let start = trace.start(clock, "snapshot", "working");
-    let (scope, base) = Scope::seal(&req.base, &req.grant)?;
+    let expected = preview
+        .as_ref()
+        .and_then(crate::chat::Preview::project_root);
+    let (scope, base) = Scope::seal_at(&req.base, &req.grant, expected)?;
     // The workspace and receipt refer to one immutable seal. No second
     // allocation of all paths, manifest strings and identity digests.
     let scope = std::sync::Arc::new(scope);
@@ -582,12 +586,13 @@ pub(crate) fn run_planned(
         pending: None,
         launcher: None,
     };
+    let mut trust = None;
     if let Some(preview) = preview {
         // Approve the exact route already bound to this private snapshot.
         // No task journal, provider request or guest is open at this point.
         r.authority()?;
         let mark = r.trace.start(clock, "review_request", &r.revision);
-        preview.confirm(&r, ui, clock)?;
+        trust = preview.confirm(&r, ui, clock)?;
         r.trace.finish(clock, &task, mark, Metrics::default(), None);
         clock.guard()?;
         r.authority()?;
@@ -758,6 +763,7 @@ pub(crate) fn run_planned(
         None
     };
     let mut agent = Agent {
+        trust,
         addons,
         workspace: Workspace::new(scope, base),
         r,
@@ -848,6 +854,9 @@ impl Agent<'_> {
         Ok(())
     }
     fn recheck(&self) -> Result<()> {
+        if let Some(access) = &self.trust {
+            access.guard()?;
+        }
         self.r.authority()?;
         self.recheck_addons()?;
         self.r.scope.guard(&self.workspace.original)?;

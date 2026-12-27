@@ -102,8 +102,6 @@ impl Session {
             || setup.addons.summary().is_some()
         {
             self.show();
-        } else if setup.local_profile.is_some() {
-            println!("  {dim}Local model · no metered dispatch · No files selected{end}");
         }
     }
 
@@ -120,7 +118,9 @@ impl Session {
             if narrow {
                 text.push_str("  Start with a question or a task.\n");
             } else {
-                text.push_str("  Describe the outcome. Review the files before Bolt starts.\n");
+                text.push_str(
+                    "  Describe what you need. Trust this project once to keep chatting.\n",
+                );
                 text.push_str("  Try “Fix the duplicate email on retry.”\n");
             }
         } else {
@@ -137,12 +137,7 @@ impl Session {
         if matches!(self.setup.provider, Route::ChatGpt) {
             row("/login", "Sign in with ChatGPT", "Sign in");
         }
-        row(
-            "/ask",
-            "Investigate with read-only access",
-            "Ask a question",
-        );
-        row("/fix", "Work on a private patch", "Private patch");
+        row("/untrust", "Forget project trust", "Forget trust");
         row(
             "/review",
             "Inspect the diff and test results",

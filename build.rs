@@ -121,6 +121,7 @@ const INPUTS: &[&str] = &[
     "src/store/review.rs",
     "src/store/session.rs",
     "src/store/tokens.rs",
+    "src/store/trust.rs",
     "src/store/watermark.rs",
     "src/ui.rs",
     "src/ui/conversation.rs",

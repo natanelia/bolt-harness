@@ -38,7 +38,8 @@ use std::{
 };
 
 const GUIDE: &str =
-    "  Describe a task in a new chat. Approve a local preview, then review the exact request.
+    "  Ask a question or describe a change. You can trust this project once for future chats.
+  /untrust      forget saved access for this project
   /statusline   customize the bottom bar        /status  usage and limits
   /login        sign in with ChatGPT            /login status  check locally
   /read PATH    approve one file for reading     /file PATH    allow private editing
@@ -215,9 +216,7 @@ impl Session {
         }
         if grants.is_empty() {
             if self.offer_preview("") {
-                println!(
-                    "  No files selected. Describe a task and review the files before Bolt starts."
-                );
+                println!("  No files selected. Describe a task to use this project.");
             } else {
                 println!("  No files selected. Start with /read PATH or /context DIR.");
             }
@@ -296,6 +295,14 @@ impl Session {
         Ok(id.into())
     }
     fn parse(&mut self, op: &str, arg: &str, ordinary: bool) -> Result<Action> {
+        if op == "untrust" && arg.is_empty() {
+            if crate::store::trust::revoke(self.state.as_deref(), &self.setup.scope.base)? {
+                println!("  Project trust removed.");
+            } else {
+                println!("  No saved trust for this project.");
+            }
+            return Ok(Action::Done);
+        }
         if op == "login" {
             return Ok(Action::Login(login::Request::parse(arg)?));
         }

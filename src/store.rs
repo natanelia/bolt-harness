@@ -23,6 +23,7 @@ mod review;
 pub(crate) use review::{Judgment, Timing};
 pub mod session;
 mod tokens;
+pub(crate) mod trust;
 pub use tokens::Tokens;
 mod watermark;
 use crate::{

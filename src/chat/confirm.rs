@@ -12,7 +12,8 @@ pub(super) enum Mode {
     Fix,
 }
 
-enum Gate {
+enum Gate<'a> {
+    Project(&'a mut bool),
     Preview,
     Request(&'static str),
 }
@@ -33,10 +34,23 @@ pub(super) fn preview(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut boo
     collect(ui, clock, plain, pending, Gate::Preview).map(|_| ())
 }
 
-fn collect(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool, gate: Gate) -> Result<u64> {
-    let purpose = match gate {
+pub(super) fn project(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool) -> Result<bool> {
+    let mut remember = true;
+    collect(ui, clock, plain, pending, Gate::Project(&mut remember))?;
+    Ok(remember)
+}
+
+fn collect(
+    ui: &mut Ui,
+    clock: &Clock,
+    plain: bool,
+    pending: &mut bool,
+    mut gate: Gate<'_>,
+) -> Result<u64> {
+    let purpose = match &gate {
+        Gate::Project(_) => "Project access",
         Gate::Preview => "Local preview",
-        Gate::Request(purpose) => purpose,
+        Gate::Request(purpose) => *purpose,
     };
     let cancelled = || {
         Problem::new(
@@ -51,8 +65,8 @@ fn collect(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool, gate: Ga
     // Mode entry flushes pending input. Issue a new challenge only after
     // the entire review has been delivered and the normal editor is gone.
     let id;
-    let challenge = match gate {
-        Gate::Preview => "y",
+    let challenge = match &gate {
+        Gate::Project(_) | Gate::Preview => "y",
         Gate::Request(_) => {
             id = store::id()?;
             &id[..8]
@@ -61,7 +75,15 @@ fn collect(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool, gate: Ga
     let prefix = if plain { "" } else { "\x1b[?2004h" };
     let answer = (|| {
         let instruction = format!("Type {challenge} and press Enter.");
-        let prompt = if ui.inline() {
+        let prompt = if matches!(gate, Gate::Project(_)) {
+            format!(
+                "{prefix}\n  {}    {}    {}   {}",
+                ui.style("[y] Trust project", "1;38;5;75"),
+                ui.style("[o] Just once", "1"),
+                "[n] Cancel",
+                ui.style("then Enter", "2")
+            )
+        } else if ui.inline() {
             format!(
                 "{prefix}\n  {}  {}\n     {}",
                 ui.style("›", "1;38;5;75"),
@@ -86,6 +108,22 @@ fn collect(ui: &mut Ui, clock: &Clock, plain: bool, pending: &mut bool, gate: Ga
                 continue;
             }
             *pending = true;
+            if let Gate::Project(remember) = &mut gate
+                && !line.rejected
+                && n == 1
+                && line.next == b"y"
+            {
+                match keys[0].to_ascii_lowercase() {
+                    b'o' => {
+                        **remember = false;
+                        keys[0] = b'y';
+                    }
+                    b'y' => keys[0] = b'y',
+                    // A decline can never become approval, even with a suffix.
+                    b'n' => line.rejected = true,
+                    _ => (),
+                }
+            }
             let rejected = line.rejected;
             if let Some(confirmed) = line.feed(&keys[..n]) {
                 *pending = false;

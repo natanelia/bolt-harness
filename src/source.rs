@@ -68,6 +68,12 @@ pub struct FileView {
     id: String,
 }
 
+pub(crate) fn directory_id(dir: &Dir) -> Result<String> {
+    dir.dir_metadata()
+        .map(|m| identity(&m))
+        .map_err(|e| Problem::io("Cannot identify root", e))
+}
+
 fn identity(m: &Metadata) -> String {
     digest(
         "bolt.object/1",
@@ -620,7 +626,7 @@ impl Entry {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Scope {
     pub root: PathBuf,
-    root_id: String,
+    pub(crate) root_id: String,
     pub entries: BTreeMap<String, Entry>,
     pub inventory: Inventory,
     pub revision: String,
@@ -660,12 +666,24 @@ impl Scope {
     }
 
     pub fn seal(base: &Path, grant: &Approval) -> Result<(Self, Original)> {
+        Self::seal_at(base, grant, None)
+    }
+
+    /// Compare on the same directory handle used by select, before reading
+    /// any project data. The caller still guards the entire sealed revision.
+    pub(crate) fn seal_at(
+        base: &Path,
+        grant: &Approval,
+        expected: Option<(&Path, &str)>,
+    ) -> Result<(Self, Original)> {
         let (root, dir) = root(base)?;
+        let root_id = directory_id(&dir)?;
+        if expected.is_some_and(|(path, id)| path != root || id != root_id) {
+            return Err(Problem::stale(
+                "The project folder changed. Check the folder and try again.",
+            ));
+        }
         let selected = grant.select(&dir)?;
-        let root_id = identity(
-            &dir.dir_metadata()
-                .map_err(|e| Problem::io("Cannot identify root", e))?,
-        );
         let mut entries = BTreeMap::new();
         let mut current = Files::new();
         let mut paths = BTreeSet::new();
