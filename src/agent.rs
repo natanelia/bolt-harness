@@ -193,7 +193,7 @@ pub(crate) fn run_planned(
     location: Option<&Path>,
     clock: &Clock,
     ui: &mut Ui,
-    preview: Option<crate::chat::Preview<'_>>,
+    mut preview: Option<crate::chat::Preview<'_>>,
 ) -> Result<Status> {
     if clock.limits.no_history
         && (req.intent != "ask"
@@ -352,12 +352,24 @@ pub(crate) fn run_planned(
         req.grant.pin_test(path)?;
     }
     let task = store::id()?;
-    let mut trace = Trace::new();
-    let start = trace.start(clock, "snapshot", "working");
-    let expected = preview
-        .as_ref()
-        .and_then(crate::chat::Preview::project_root);
-    let (scope, base) = Scope::seal_at(&req.base, &req.grant, expected)?;
+    // Project chat already sealed and independently rechecked its working
+    // bytes. Move the same selection into this task, then guard it again
+    // with the route and policy before dispatch. No reuse between goals.
+    let captured = match &mut preview {
+        Some(plan) => plan.transfer(&req)?,
+        None => None,
+    };
+    let (mut trace, start, scope, base) = if let Some(ready) = captured {
+        ready
+    } else {
+        let trace = Trace::new();
+        let start = trace.start(clock, "snapshot", "working");
+        let expected = preview
+            .as_ref()
+            .and_then(crate::chat::Preview::project_root);
+        let (scope, base) = Scope::seal_at(&req.base, &req.grant, expected)?;
+        (trace, start, scope, base)
+    };
     // The workspace and receipt refer to one immutable seal. No second
     // allocation of all paths, manifest strings and identity digests.
     let scope = std::sync::Arc::new(scope);

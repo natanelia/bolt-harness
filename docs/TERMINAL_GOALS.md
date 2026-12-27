@@ -48,7 +48,7 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 ## Large projects
 
-A normal project request starts with a shortlist of up to 24 approved files and 2 KiB of path names. Exact path, filename and stem mentions get priority. Bolt labels incomplete lists and the model can page through matching paths or search the entire selected scope for a literal. The shortlist only changes the initial context. Every path and content claim still depends on the sealed selection. Full access uses live inspection instead. [Offline catalog test](../scripts/check_catalog.py)
+A normal project request starts with a shortlist of up to 24 approved files and 2 KiB of path names. Exact path, filename and stem mentions get priority. Bolt labels incomplete lists and the model can page through matching paths or search the entire selected scope for a literal. The shortlist only changes the initial context. Bolt moves the sealed working files used to select tests into the same task. It checks the selection, contents, directory membership, model and permission again before dispatch. Each new message gets a fresh capture. Every path and content claim still depends on the sealed selection. Full access uses live inspection instead. [Offline catalog test](../scripts/check_catalog.py)
 
 ## Project permissions
 

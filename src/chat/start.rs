@@ -2,6 +2,7 @@
 //! available for explicit per-request controls and metered routes.
 use super::*;
 use crate::policy::Right;
+use crate::runtime::{Mark, Trace};
 use crate::store::trust::Access;
 use serde_json::json;
 use std::fmt::Write as _;
@@ -180,7 +181,7 @@ impl Session {
                 self.state.as_deref(),
                 &clock,
                 ui,
-                access.map(|a| Preview::Project(a, &mut self.memory)),
+                access.map(|a| Preview::Project(a, &mut self.memory, None)),
             );
         }
         let read_only = access.as_ref().is_some_and(|a| a.permissions == b'r');
@@ -213,6 +214,12 @@ impl Session {
             .add(if edit { "scope" } else { "context" }, ".")?;
         clock.guard()?;
         let expected = access.as_deref().map(Access::root);
+        // The first seal is part of the work, including test selection.
+        let started = access.as_ref().map(|_| {
+            let trace = Trace::new();
+            let mark = trace.start(&clock, "snapshot", "working");
+            (trace, mark)
+        });
         let (mut scope, mut original) = Scope::seal_at(&project, &setup.scope.grant, expected)
             .map_err(|p| {
                 Problem::new(
@@ -295,14 +302,21 @@ impl Session {
         clock.limits.authorize_request(&request)?;
         if let Some(access) = access {
             access.check_root(&scope)?;
-            request.pins.bind_preview(scope)?;
-            drop(original);
+            let (trace, mark) = started.expect("timed trusted capture");
+            let handoff = Some(Box::new(Capture {
+                trace,
+                mark,
+                scope,
+                original,
+                grant: request.grant.clone(),
+                base: request.base.clone(),
+            }));
             return crate::agent::run_planned(
                 request,
                 self.state.as_deref(),
                 &clock,
                 ui,
-                Some(Preview::Project(access, &mut self.memory)),
+                Some(Preview::Project(access, &mut self.memory, handoff)),
             );
         }
         let kind = match intent {
@@ -444,9 +458,49 @@ impl Session {
     }
 }
 
+/// Only a fresh project chat can construct this. It owns the actual working
+/// bytes and the unchanged selection, never a journal or an earlier turn.
+pub(crate) struct Capture {
+    trace: Trace,
+    mark: Mark,
+    scope: Scope,
+    original: source::Original,
+    grant: source::Approval,
+    base: PathBuf,
+}
+
+impl Capture {
+    fn take(
+        mut self,
+        request: &crate::agent::Request,
+    ) -> Result<(Trace, Mark, Scope, source::Original)> {
+        let stale = || Problem::stale("Selection changed during capture. Start a fresh request.");
+        if request.base != self.base || !request.regressions.is_empty() {
+            return Err(stale());
+        }
+        // Automatic test selection is allowed to pin an existing protected
+        // test. It cannot add a file, role, or new directory to the seal.
+        if let Some(test) = &request.test {
+            if self
+                .scope
+                .entries
+                .get(test)
+                .is_none_or(|entry| entry.writable || !entry.manifest.present)
+            {
+                return Err(stale());
+            }
+            self.grant.pin_test(test)?;
+        }
+        if self.grant != request.grant {
+            return Err(stale());
+        }
+        Ok((self.trace, self.mark, self.scope, self.original))
+    }
+}
+
 /// Bind the frozen task to project trust or to an exact, interactive review.
 pub(crate) enum Preview<'a> {
-    Project(Box<Access>, &'a mut Memory),
+    Project(Box<Access>, &'a mut Memory, Option<Box<Capture>>),
     Review {
         lines: String,
         plain: bool,
@@ -456,13 +510,27 @@ pub(crate) enum Preview<'a> {
 
 impl<'a> Preview<'a> {
     pub(crate) fn live(&self) -> bool {
-        matches!(self,Self::Project(a, _) if a.permissions == b'f')
+        matches!(self,Self::Project(a, _, _) if a.permissions == b'f')
     }
     pub(crate) fn project_root(&self) -> Option<(&std::path::Path, &str)> {
         match self {
-            Self::Project(access, _) => Some(access.root()),
+            Self::Project(access, _, _) => Some(access.root()),
             Self::Review { .. } => None,
         }
+    }
+
+    pub(crate) fn transfer(
+        &mut self,
+        req: &crate::agent::Request,
+    ) -> Result<Option<(Trace, Mark, Scope, source::Original)>> {
+        let Self::Project(access, _, captured) = self else {
+            return Ok(None);
+        };
+        let Some(bytes) = captured.take() else {
+            return Ok(None);
+        };
+        access.check_root(&bytes.scope)?;
+        bytes.take(req).map(Some)
     }
 
     pub(crate) fn confirm(
@@ -473,7 +541,7 @@ impl<'a> Preview<'a> {
     ) -> Result<Option<(Box<Access>, &'a mut Memory)>> {
         clock.guard()?;
         let (mut lines, plain, pending) = match self {
-            Self::Project(access, memory) => {
+            Self::Project(access, memory, _) => {
                 access.check_task(task, clock)?;
                 ui.previewed(task, true);
                 return Ok(Some((access, memory)));
@@ -508,5 +576,71 @@ impl<'a> Preview<'a> {
         confirm::prompt(ui, clock, plain, pending, "Request")?;
         ui.previewed(task, false);
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod capture_tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn the_working_view_moves_once_and_never_authorizes_a_different_selection() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().to_path_buf();
+        fs::write(base.join("cart.py"), "dirty = 1\n").unwrap();
+        fs::write(base.join("test_cart.py"), "assert True\n").unwrap();
+        let mut grant = source::Approval::default();
+        grant.add("scope", ".").unwrap();
+        let clock = Clock::new(Limits::new(10, 1024), Arc::new(AtomicBool::new(false)));
+        let capture = || {
+            let trace = Trace::new();
+            let mark = trace.start(&clock, "snapshot", "working");
+            let (scope, original) = Scope::seal(&base, &grant).unwrap();
+            Capture {
+                trace,
+                mark,
+                scope,
+                original,
+                grant: grant.clone(),
+                base: base.clone(),
+            }
+        };
+        let request = || {
+            Setup::empty(
+                crate::Selection {
+                    base: base.clone(),
+                    grant: grant.clone(),
+                    ..Default::default()
+                },
+                Route::Local,
+            )
+            .request("chat", "Inspect cart.py".into())
+        };
+        let mut other = request();
+        other.base.push("other");
+        assert!(capture().take(&other).is_err());
+        let mut restricted = request();
+        restricted.grant.restrict();
+        assert!(capture().take(&restricted).is_err());
+        let mut selected = request();
+        selected.test = Some("cart.py".into());
+        selected.grant.pin_test("cart.py").unwrap();
+        assert!(capture().take(&selected).is_err());
+        let mut checked = request();
+        checked.test = Some("test_cart.py".into());
+        checked.grant.pin_test("test_cart.py").unwrap();
+        let c = capture();
+        let bytes = c.original["cart.py"].as_ptr();
+        let (_, _, scope, original) = c.take(&checked).unwrap();
+        assert_eq!(original["cart.py"].as_ptr(), bytes);
+        let (independent, _) = Scope::seal(&base, &checked.grant).unwrap();
+        assert_eq!(scope, independent);
+        scope.guard(&original).unwrap();
+        fs::write(base.join("cart.py"), "dirty = 2\n").unwrap();
+        assert!(scope.guard(&original).is_err());
+        fs::write(base.join("cart.py"), "dirty = 1\n").unwrap();
+        fs::write(base.join("new.py"), "pass\n").unwrap();
+        assert!(scope.guard(&original).is_err());
     }
 }

@@ -4,8 +4,7 @@ use super::glob::Globs;
 use super::listing::{Kind, Listing};
 use super::*;
 
-#[derive(clap::Args, Default, Clone)]
-#[cfg_attr(test, derive(PartialEq))]
+#[derive(clap::Args, Default, Clone, PartialEq, Eq)]
 pub struct Approval {
     /// Approve a named source for inspection and private edits. Repeat as needed.
     #[arg(long = "file", visible_alias = "include", value_name = "PATH")]
