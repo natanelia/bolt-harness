@@ -44,7 +44,7 @@ class Comparison(unittest.TestCase):
                          cycles=100, binaries=tools, versions=versions)
         self.edit = deepcopy(self.read)
         self.edit["schema"] = recorded.bench_edit_task.SCHEMA
-        self.edit["drivers"].update(edit_script=source("bench_edit_task.py"), edit_worker=source("edit_task_peer.py"),
+        self.edit["drivers"].update(edit_script=source("bench_edit_task.py"), edit_worker=recorded.bench_cli.digest(recorded.ARCHIVE_EDIT),
                                     edit_audit=source("edit_task_audit.py"), revision_codec=source("bench_port_session.py"))
 
         def mock(module, result, function="audit"):

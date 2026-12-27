@@ -114,6 +114,16 @@ class NativeToolProtocol(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     reply(exchange, body(arm, 1))
 
+    def test_rounded_zero_duration_keeps_every_other_acknowledgement_check(self):
+        request = body("codex", 2)
+        ack = request["input"][-1]
+        ack["output"] = CODEX_OUTPUT.replace("0.1 seconds", "0 seconds")
+        peer.acknowledgement("codex", request, SOURCE)
+        for wrong in ("", "-0", "1e10", "0 seconds", "0.", "nan", "0\\n"):
+            ack["output"] = CODEX_OUTPUT.replace("0.1 seconds", wrong + " seconds")
+            with self.subTest(wrong=wrong), self.assertRaises(INVALID):
+                peer.acknowledgement("codex", request, SOURCE)
+
     def test_change_requires_complete_authorized_read(self):
         for arm in ARM_NAMES:
             exchange = peer.Exchange(arm, CYCLE)

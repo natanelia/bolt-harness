@@ -141,7 +141,7 @@ def acknowledgement(arm, body, text):
                 and call["name"] == "exec_command" and decode(call["arguments"]) == edit_arguments(arm)
                 and result["type"] == "function_call_output" and call["call_id"] == result["call_id"] == "call_edit")
         require(re.fullmatch(r"Wall time: [0-9]+\.[0-9]+ seconds\nOutput:\nExit code: 0\n"
-                             r"Wall time: [0-9]+\.[0-9]+ seconds\nOutput:\n"
+                             r"Wall time: (?:0|[0-9]+\.[0-9]+) seconds\nOutput:\n"
                              r"Success\. Updated the following files:\nM label\.py\n", result["output"]))
     else:
         *history, call, result = body["messages"]

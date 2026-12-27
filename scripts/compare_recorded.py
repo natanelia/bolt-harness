@@ -16,6 +16,7 @@ NAMES = {"bolt": "Bolt", "codex": "Codex", "agy": "Antigravity", "claude": "Clau
 # Keep the original byte-for-byte peer as inert data. A newer chat fixture
 # must never be substituted for the driver that produced an archived result.
 ARCHIVE_PEER = Path(__file__).resolve().parents[1] / "evidence/development/fixtures/local-peer-alpha7-9.py.txt"
+ARCHIVE_EDIT = ARCHIVE_PEER.with_name("edit-task-peer-alpha7-9.py.txt")
 HISTORIC_CLIENTS = {f"bh 5.0.0-alpha.{n}" for n in (7, 8, 9)}
 
 
@@ -50,8 +51,9 @@ def same_tools(header, commands):
                         simulated=bench_cli.digest(bench_read_task.PEER), local=bench_cli.digest(local),
                         audit=bench_cli.digest(Path(bench_read_task.oracle.__file__)))
         if schema == bench_edit_task.SCHEMA:
+            worker = ARCHIVE_EDIT if header["versions"]["bolt"] in HISTORIC_CLIENTS else bench_edit_task.WORKER
             expected.update(edit_script=bench_cli.digest(bench_edit_task.DRIVER),
-                            edit_worker=bench_cli.digest(bench_edit_task.WORKER),
+                            edit_worker=bench_cli.digest(worker),
                             edit_audit=bench_cli.digest(Path(bench_edit_task.oracle.__file__)),
                             revision_codec=bench_cli.digest(Path(bench_edit_task.revisions.__file__)))
     require(expected.items() <= drivers.items(), "Mismatched scenario measurement sources")
