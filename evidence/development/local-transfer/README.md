@@ -33,3 +33,24 @@ done
 ```
 
 Use the same capture with `--capture search` and a new output path only if the stated lookup condition is met. Task wall time is measured from submission to the restored editor, excluding peer launch, opening the UI, setting permissions and offline replay. The records keep those setup intervals separate. Missing usage remains unknown. The driver records the class of sampled actions, never raw model output.
+
+## Pi compatibility boundary
+
+The additional probe uses the same eight tasks, source bytes, checks of the delivered result, CPU affinity, 16,384-token context, 4,096-token maximum response, per-request and task deadlines, four decisions and two edits. It runs the pinned [Pi 1.12.0 distribution and Node runtime](../../../docs/CLI_LAB10.md) in a disposable Linux user, PID, filesystem and network namespace, with a synthetic home, no credentials and no host network. Only the generated read-only project or a private writable memory filesystem is visible as the workspace. Pi receives its own native tools and system prompt.
+
+The local Messages adapter permits listing the workspace and reading a generated file. Repairs additionally allow an edit to a previously read file. No command or general path is admitted. The worker validates that the next model request contains a linked, successful tool result and that a read returned the entire file. It never supplies a target path to the model on its own. The adapter asks for the model’s answer and references separately and displays each supplied reference on a new line. Exact answers require the right bytes, a reference to the correct assignment line, a confirmed read and an unchanged project. A repair needs a confirmed read and edit of the right file, the exact resulting project and successful delivery through the CLI.
+
+[Scripted](pi-scripted.jsonl) and [tokenizer-only](pi-tokenize.jsonl) controls passed all eight tasks. The latter measured 960–1,540 input tokens per scripted decision without generating a token. Pi runs in non-interactive print form, starts with no automatic path list and uses a different tool schema, adapter and citation format. Pi’s edit has no Bolt receipt, separate backup or private revision. Its timing includes starting the CLI. The original npm module tree was restaged as documented in the CLI lab. This comparison tests compatibility on one model. It cannot rank these products.
+
+Use the staged Pi distribution, pinned Node path and interpreter described above to repeat the local boundary. The Linux namespace and package identity checks must succeed. There is no unsandboxed fallback.
+
+```sh
+python3 -IB scripts/test_local_pi_transfer.py
+taskset -c 2,3 "$PYTHON" -IBu scripts/local_pi_transfer.py --capture scripted \
+  --stage "$CLI_STAGE" --out "$TMPDIR/pi-scripted.jsonl"
+taskset -c 2,3 "$PYTHON" -IBu scripts/local_pi_transfer.py --capture tokenize \
+  --stage "$CLI_STAGE" --gguf "$GGUF" --scripted "$TMPDIR/pi-scripted.jsonl" --out "$TMPDIR/pi-tokenize.jsonl"
+taskset -c 2,3 "$PYTHON" -IBu scripts/local_pi_transfer.py --capture inference \
+  --stage "$CLI_STAGE" --gguf "$GGUF" --scripted "$TMPDIR/pi-scripted.jsonl" \
+  --tokens "$TMPDIR/pi-tokenize.jsonl" --out "$TMPDIR/pi-inference.jsonl"
+```
