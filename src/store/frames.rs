@@ -2,8 +2,12 @@
 //! Keep a single sliding window and only grow it to the largest frame seen.
 //! A short file according to the pinned length is a read error. A short
 //! final frame at that length is handed intact to the recovery classifier.
-use super::{FRAME_LIMIT, HEADER, MAGIC, Problem, Result, damaged};
+use super::{FRAME_LIMIT, HEADER, MAGIC, Problem, Receipt, Record, Result, Scope, damaged};
+use crate::source::Entry;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, btree_map};
 use std::io::{self, Read, Write};
+use std::sync::Arc;
 
 const WINDOW: usize = 16 * 1024;
 
@@ -68,27 +72,57 @@ impl Write for Encoder {
     }
 }
 
-pub(super) fn check_delivery_space(record: &impl serde::Serialize) -> Result<()> {
-    struct Space(usize);
-    impl Write for Space {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.0 = self
-                .0
-                .checked_sub(bytes.len())
-                .ok_or(io::ErrorKind::FileTooLarge)?;
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
+struct Space(usize);
+
+impl Write for Space {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0 = self
+            .0
+            .checked_sub(bytes.len())
+            .ok_or(io::ErrorKind::FileTooLarge)?;
+        Ok(bytes.len())
     }
-    serde_json::to_writer(Space(FRAME_LIMIT - 128 * 1024), record).map_err(|error| {
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn encoded_len(record: &impl Serialize, limit: usize, exhausted: fn() -> Problem) -> Result<usize> {
+    let mut space = Space(limit);
+    serde_json::to_writer(&mut space, record).map_err(|error| {
         if error.io_error_kind() == Some(io::ErrorKind::FileTooLarge) {
-            Problem::exhausted("Receipt space is low. Stopped before the next model request.")
+            exhausted()
         } else {
             damaged()
         }
-    })
+    })?;
+    Ok(limit - space.0)
+}
+
+pub(super) fn check_delivery_space(record: &impl Serialize) -> Result<()> {
+    encoded_len(record, FRAME_LIMIT - 128 * 1024, || {
+        Problem::exhausted("Receipt space is low. Stopped before the next model request.")
+    })?;
+    Ok(())
+}
+
+// The old wire hash includes the JSON length *before* its bytes. Count the
+// canonical bytes first, then hash them through a fixed buffer. A project
+// receipt can have more logical bytes than its journal (including duplicate
+// map keys). Neither pass allocates a contiguous serialized project.
+pub(super) fn streamed_digest(domain: &str, value: &impl Serialize) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let len = encoded_len(value, usize::MAX, full)?;
+    let mut hash = Sha256::new();
+    hash.update((domain.len() as u64).to_le_bytes());
+    hash.update(domain.as_bytes());
+    hash.update((len as u64).to_le_bytes());
+    {
+        let mut writer = io::BufWriter::with_capacity(WINDOW, &mut hash);
+        serde_json::to_writer(&mut writer, value).map_err(|_| damaged())?;
+        writer.flush().map_err(|_| damaged())?;
+    }
+    Ok(hex::encode(hash.finalize()))
 }
 
 fn full() -> Problem {
@@ -113,7 +147,217 @@ fn digest(domain: &str, receipt: &impl serde::Serialize, scratch: Vec<u8>) -> Re
 }
 
 pub(super) fn receipt_digest(domain: &str, receipt: &super::Receipt) -> Result<String> {
-    digest(domain, receipt, Vec::new())
+    if paged(&receipt.scope) {
+        streamed_digest(domain, receipt)
+    } else {
+        digest(domain, receipt, Vec::new())
+    }
+}
+
+// Physical metadata pages extend Start, before any effect can be dispatched.
+// Emit each Entry once. Its manifest path is also the BTreeMap key. No source
+// body belongs in these pages. Existing inline Prepared records stay readable.
+const PAGE_ROWS: usize = 128;
+const PAGE_BYTES: usize = 128 * 1024;
+const PROJECT_ROWS: usize = 65_536;
+
+pub(super) fn paged(scope: &Scope) -> bool {
+    scope.inventory.project && scope.entries.len() > 512
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum PageEvent {
+    ProjectPage,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ProjectPage<E> {
+    event: PageEvent,
+    first: usize,
+    total: usize,
+    entries: E,
+}
+
+pub(super) fn visit_pages(
+    scope: &Scope,
+    mut visit: impl FnMut(&ProjectPage<&[&Entry]>, bool) -> Result<()>,
+) -> Result<()> {
+    let total = scope.entries.len();
+    if total > PROJECT_ROWS {
+        return Err(project_full());
+    }
+    let mut entries = Vec::with_capacity(PAGE_ROWS);
+    let mut first = 0;
+    for (path, entry) in &scope.entries {
+        if *path != entry.manifest.path {
+            return Err(damaged());
+        }
+        entries.push(entry);
+        let end = first + entries.len();
+        if entries.len() == PAGE_ROWS || end == total {
+            visit(
+                &ProjectPage {
+                    event: PageEvent::ProjectPage,
+                    first,
+                    total,
+                    entries: &entries,
+                },
+                end == total,
+            )?;
+            first = end;
+            entries.clear();
+        }
+    }
+    Ok(())
+}
+
+fn project_full() -> Problem {
+    Problem::exhausted(
+        "Project metadata would leave too little journal space. Narrow the selection before starting this task.",
+    )
+}
+
+// A receipt owns an Arc<Scope>. Copy only the bounded receipt fields and
+// tiny scope header, never the entry map. The restored receipt must pass
+// Start.binding and Delivery.digest over the full unmodified logical value.
+pub(super) fn prepared(r: &Receipt) -> std::borrow::Cow<'_, Receipt> {
+    use std::borrow::Cow;
+    if !paged(&r.scope) {
+        return Cow::Borrowed(r);
+    }
+    let mut slim = r.clone();
+    slim.scope = header(&r.scope).into();
+    Cow::Owned(slim)
+}
+
+fn header(scope: &Scope) -> Scope {
+    Scope {
+        root: scope.root.clone(),
+        root_id: scope.root_id.clone(),
+        entries: BTreeMap::new(),
+        inventory: scope.inventory.clone(),
+        revision: scope.revision.clone(),
+    }
+}
+
+pub(super) fn check_project_space(start: &Record, receipt: &Receipt) -> Result<()> {
+    check_delivery_space(&super::JournalRecord::Prepared {
+        receipt: prepared(receipt),
+    })?;
+    let mut available = super::LIMIT
+        - super::DELIVERY_RESERVE
+        - HEADER
+        - CRC
+        - encoded_len(start, FRAME_LIMIT, oversized)?;
+    visit_pages(&receipt.scope, |page, _| {
+        let size = encoded_len(page, PAGE_BYTES, project_full)?;
+        available = available
+            .checked_sub(HEADER + size + CRC)
+            .ok_or_else(project_full)?;
+        Ok(())
+    })
+}
+
+#[derive(Default)]
+pub(super) struct ProjectPages<'a> {
+    total: Option<usize>,
+    entries: BTreeMap<String, Entry>,
+    live: Option<(&'a Arc<Scope>, btree_map::Iter<'a, String, Entry>)>,
+}
+
+impl<'a> ProjectPages<'a> {
+    // During the writer's read-back the immutable approved tree is still
+    // pinned. Check each decoded key and value against it in order. A
+    // later independent reader must rebuild the map from the journal.
+    pub(super) fn checking(scope: &'a Arc<Scope>) -> Self {
+        Self {
+            live: Some((scope, scope.entries.iter())),
+            ..Self::default()
+        }
+    }
+
+    fn len(&self) -> usize {
+        match &self.live {
+            Some((scope, rest)) => scope.entries.len() - rest.len(),
+            None => self.entries.len(),
+        }
+    }
+
+    // An old journal always has logical records here. The new page tag has
+    // one canonical spelling, rejected anywhere except immediately after
+    // Start. Never reserve memory based on a count claimed by the journal.
+    pub(super) fn consume(&mut self, body: &[u8], after_start: bool) -> Result<bool> {
+        if !body.starts_with(br#"{"event":"project_page""#) {
+            return Ok(false);
+        }
+        if !after_start || body.len() > PAGE_BYTES {
+            return Err(damaged());
+        }
+        let page: ProjectPage<Vec<Entry>> = serde_json::from_slice(body).map_err(|_| damaged())?;
+        if page.first != self.len()
+            || page.total > PROJECT_ROWS
+            || page.first >= page.total
+            || page.entries.len() != (page.total - page.first).min(PAGE_ROWS)
+            || *self.total.get_or_insert(page.total) != page.total
+        {
+            return Err(damaged());
+        }
+        if let Some((scope, rest)) = &mut self.live {
+            if page.total != scope.entries.len()
+                || page.entries.iter().any(|e| {
+                    crate::source::valid_path(&e.manifest.path).is_err()
+                        || rest.next() != Some((&e.manifest.path, e))
+                })
+            {
+                return Err(damaged());
+            }
+            return Ok(true);
+        }
+        for entry in page.entries {
+            let path = &entry.manifest.path;
+            if self
+                .entries
+                .last_key_value()
+                .is_some_and(|(prev, _)| path <= prev)
+                || crate::source::valid_path(path).is_err()
+            {
+                return Err(damaged());
+            }
+            self.entries.insert(path.clone(), entry);
+        }
+        Ok(true)
+    }
+
+    pub(super) fn restore(&mut self, record: &mut Record) -> Result<()> {
+        let Some(total) = self.total else {
+            return Ok(());
+        };
+        if self.len() != total {
+            return Err(damaged());
+        }
+        if let Record::Prepared { receipt } = record {
+            if !receipt.scope.inventory.project || !receipt.scope.entries.is_empty() {
+                return Err(damaged());
+            }
+            if let Some((scope, _)) = self.live.take() {
+                // Path equality can normalize separators. The recorded bytes
+                // must agree too before substituting the pinned value.
+                if receipt.scope.root.as_os_str() != scope.root.as_os_str()
+                    || *receipt.scope != header(scope)
+                {
+                    return Err(damaged());
+                }
+                receipt.scope = Arc::clone(scope);
+            } else {
+                let scope = Arc::get_mut(&mut receipt.scope).ok_or_else(damaged)?;
+                scope.entries = std::mem::take(&mut self.entries);
+            }
+            self.total = None;
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn encode(
@@ -177,7 +421,11 @@ impl<R: Read> Frames<R> {
         domain: &str,
         receipt: &super::Receipt,
     ) -> Result<String> {
-        digest(domain, receipt, self.scratch())
+        if paged(&receipt.scope) {
+            streamed_digest(domain, receipt)
+        } else {
+            digest(domain, receipt, self.scratch())
+        }
     }
 
     fn fill(&mut self, need: usize) -> Result<()> {

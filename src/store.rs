@@ -45,6 +45,7 @@ use std::{
 
 const LIMIT: usize = 4 * 1024 * 1024;
 const FRAME_LIMIT: usize = 768 * 1024;
+const DELIVERY_RESERVE: usize = FRAME_LIMIT + 64 * 1024;
 const HEADER: usize = 4 + 4 + 4 + 32;
 const MAGIC: &[u8; 4] = b"BH3\0";
 
@@ -182,7 +183,7 @@ impl Journal {
     /// Leave room for a prepared receipt, delivery and effect settlements.
     /// No model call should consume the last space for recording its result.
     pub(crate) fn admit_decision(&self, receipt: &Receipt) -> Result<()> {
-        if LIMIT.saturating_sub(self.written) < FRAME_LIMIT + 64 * 1024 {
+        if LIMIT.saturating_sub(self.written) < DELIVERY_RESERVE {
             return Err(Problem::exhausted(
                 "Journal space is low. Stopped before the next model request.",
             ));
@@ -192,7 +193,9 @@ impl Journal {
         // journal limits remain enforced at write time for every record.
         let turns = receipt.usage.decisions;
         if turns >= 32 && turns.is_multiple_of(16) {
-            frames::check_delivery_space(&JournalRecord::Prepared { receipt })?;
+            frames::check_delivery_space(&JournalRecord::Prepared {
+                receipt: frames::prepared(receipt),
+            })?;
         }
         Ok(())
     }
@@ -387,6 +390,18 @@ impl Store {
         if r.limits.no_history || !valid_hex(&r.task, 32) {
             return Err(damaged());
         }
+        let pages = frames::paged(&r.scope);
+        let start = Record::Start {
+            task: r.task.clone(),
+            binding: r.binding(),
+            guard: watermark::ManagedRoot::from_receipt(r),
+            base: r.scope.revision.clone(),
+        };
+        if pages {
+            // Fail before creating a journal, attaching a session or sending
+            // a request if the complete frozen selection cannot be recorded.
+            frames::check_project_space(&start, r)?;
+        }
         let file = create_file(&self.dir, &format!("{}.bolt", r.task), true)?.into_std();
         file.try_lock()
             .map_err(|_| Problem::recovery("Cannot lock the new task journal."))?;
@@ -406,15 +421,15 @@ impl Store {
             previous: [0; 32],
             written: 0,
         };
-        writer.write_record(
-            &Record::Start {
-                task: r.task.clone(),
-                binding: r.binding(),
-                guard: watermark::ManagedRoot::from_receipt(r),
-                base: r.scope.revision.clone(),
-            },
-            !local,
-        )?;
+        // Start and the immutable pages share a single durability barrier.
+        // The caller receives a writer only after all metadata fits and any
+        // required file and directory syncs have completed.
+        writer.write_record(&start, !local && !pages)?;
+        if pages {
+            frames::visit_pages(&r.scope, |page, last| {
+                writer.append_value(page, !local && last)
+            })?;
+        }
         if !local {
             sync_dir(&self.dir)?;
         }
@@ -597,20 +612,23 @@ impl Receipt {
             && self.usage.api_key_calls == 0
     }
     fn binding(&self) -> String {
-        let base = hash_json(
-            "bolt.authorized-task/1",
-            &(
-                &self.task,
-                &self.goal_digest,
-                &self.intent,
-                &self.provider,
-                &self.checker,
-                &self.scope,
-                &self.frozen,
-                &self.limits,
-                self.started_ms,
-            ),
+        let task = (
+            &self.task,
+            &self.goal_digest,
+            &self.intent,
+            &self.provider,
+            &self.checker,
+            &self.scope,
+            &self.frozen,
+            &self.limits,
+            self.started_ms,
         );
+        let base = if frames::paged(&self.scope) {
+            frames::streamed_digest("bolt.authorized-task/1", &task)
+                .expect("typed value is serializable")
+        } else {
+            hash_json("bolt.authorized-task/1", &task)
+        };
         let base = if self.host_commands.is_some() {
             hash_json("bolt.host.task/1", &base)
         } else {
@@ -934,6 +952,10 @@ impl Receipt {
             )
     }
     pub fn public(&self) -> Value {
+        self.public_view(true)
+    }
+
+    pub(crate) fn public_view(&self, inline_scope: bool) -> Value {
         let mut usage = json!(self.usage);
         if !self.usage.help.is_empty() {
             usage.as_object_mut().unwrap().remove("help");
@@ -958,7 +980,7 @@ impl Receipt {
         };
         let mut result = json!({"schema":"bolt.receipt/1","history":if self.limits.no_history {"none"} else {"journal"},"task":self.task,"parent":self.parent,"intent":self.intent,"provider":self.provider,
             "policy":contract::POLICY,"recipe":self.recipe,"checker":self.checker,"contract":self.frozen.as_ref().map(|f|&f.id),
-            "scope":self.scope.paths(),"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
+            "scope":if inline_scope { self.scope.paths() } else { Vec::new() },"inventory":self.scope.inventory,"base":self.scope.revision,"candidate":if self.patch.is_empty(){None}else{Some(&self.revision)},
             "patch_bytes":self.patch.len(),"patch_digest":hash_json("bolt.patch/1",&self.patch),
             "before":self.grade(true).ok(),"after":self.grade(false).ok(),"status":self.status,"exit":self.status.code(),
             "host_changes":self.host,"reasons":self.problems,"unresolved_effects":self.unresolved_effects(),
@@ -1163,7 +1185,14 @@ impl Journal {
             &name,
             &mut self.file,
             self.written,
-            |file, length| validate_frames(&receipt.task, Frames::new(file, length), &mut |_| {}),
+            |file, length| {
+                replay_frames(
+                    &receipt.task,
+                    Frames::new(file, length),
+                    &mut |_| {},
+                    frames::ProjectPages::checking(&receipt.scope),
+                )
+            },
         )?;
         if replay.complete()?.0 != *receipt {
             return Err(damaged());
@@ -1189,7 +1218,12 @@ impl Journal {
             && r.status == Status::Answered
             && r.problems.is_empty()
             && r.local_read();
-        self.write_record(&JournalRecord::Prepared { receipt: &*r }, !grouped)?;
+        self.write_record(
+            &JournalRecord::Prepared {
+                receipt: frames::prepared(r),
+            },
+            !grouped,
+        )?;
         let prior = r.problems.len();
         if !grouped {
             r.refresh(clock, original);
@@ -1305,11 +1339,23 @@ enum Replay {
 // reader is invoked on buffer refill and the visitor once per record.
 fn validate_frames(
     task: &str,
+    data: Frames<&mut dyn std::io::Read>,
+    visit: &mut dyn FnMut(&Record),
+) -> Result<Replay> {
+    replay_frames(task, data, visit, frames::ProjectPages::default())
+}
+
+fn replay_frames(
+    task: &str,
     mut data: Frames<&mut dyn std::io::Read>,
     visit: &mut dyn FnMut(&Record),
+    mut pages: frames::ProjectPages<'_>,
 ) -> Result<Replay> {
     let mut managed_root = None;
     let mut dispatch = None;
+    // Pages advance the physical integrity chain, never the logical sequence
+    // seen by the recovery UI or the launcher/effect state machine.
+    let mut physical = 0;
     let mut seq = 0;
     let mut previous = [0; 32];
     let mut binding = None;
@@ -1337,11 +1383,11 @@ fn validate_frames(
     let mut edits = 0;
     let mut first_revision = None;
     while !data.is_empty() {
-        seq += 1;
+        physical += 1;
         let raw = data.next()?;
-        let body = match frames::decode(raw, seq, &previous) {
+        let body = match frames::decode(raw, physical, &previous) {
             Ok(frame) => frame,
-            Err(_) if seq > 1 && watermark::truncated(raw, seq, &previous) => {
+            Err(_) if physical > 1 && watermark::truncated(raw, physical, &previous) => {
                 return Ok(Replay::Prefix {
                     pending,
                     launcher: holds.held().map(|l| l.effect.clone()),
@@ -1350,8 +1396,13 @@ fn validate_frames(
             }
             Err(e) => return Err(e),
         };
-        let record = decode_record(body)?;
         previous = chain(raw);
+        if pages.consume(body, seq == 1)? {
+            continue;
+        }
+        seq += 1;
+        let mut record = decode_record(body)?;
+        pages.restore(&mut record)?;
         visit(&record);
         if let Some(mut released) = delivered.take() {
             if let Record::Withheld {
@@ -1726,4 +1777,329 @@ fn validate_frames(
         launcher: holds.held().map(|l| l.effect.clone()),
         torn: false,
     })
+}
+
+#[cfg(test)]
+mod project_journals {
+    use super::*;
+    use crate::source::{Approval, directory_id};
+    use std::{fs, path::Path, time::Instant};
+
+    fn fixture(root: &Path, count: usize, nested: bool, width: usize) -> (Receipt, Original) {
+        let project = root.join("project");
+        fs::create_dir(&project).unwrap();
+        for i in 0..count {
+            let mut body = format!("VALUE = {i}\n# fixture-source-stays-private");
+            body.push_str(&".".repeat(width - body.len() - 1));
+            body.push('\n');
+            let folder = if nested {
+                let folder = project.join(format!(
+                    "packages/product_{:03}/services/checkout/src/handlers",
+                    i / 128
+                ));
+                if i.is_multiple_of(128) {
+                    fs::create_dir_all(&folder).unwrap();
+                }
+                folder
+            } else {
+                project.clone()
+            };
+            fs::write(folder.join(format!("item.{i:05}.py")), &body).unwrap();
+        }
+        let mut grant = Approval::default();
+        grant.add("scope", ".").unwrap();
+        let (project, dir) = crate::source::root(&project).unwrap();
+        let id = directory_id(&dir).unwrap();
+        let (scope, original) = Scope::seal_at(&project, &grant, Some((&project, &id))).unwrap();
+        assert!(scope.inventory.project);
+        assert_eq!(scope.entries.len(), count);
+        let receipt = Receipt {
+            host: Some(false),
+            host_commands: None,
+            addons: None,
+            pins: vec![],
+            follow: None,
+            session: None,
+            recipe: None,
+            task: super::id().unwrap(),
+            parent: None,
+            goal_digest: "1".repeat(64),
+            intent: "chat".into(),
+            explain_change: false,
+            provider: "none".into(),
+            chatgpt: None,
+            registration: None,
+            bedrock: None,
+            bedrock_pin: None,
+            local: None,
+            checker: contract::checker_id(),
+            revision: scope.revision.clone(),
+            scope: scope.into(),
+            frozen: None,
+            started_ms: wall_ms(),
+            elapsed_us: 0,
+            limits: Limits::new(300, 1024),
+            patch: String::new(),
+            before: None,
+            after: None,
+            first_tests: Default::default(),
+            restored: None,
+            usage: Usage::default(),
+            trace: Trace::new(),
+            status: Status::Partial,
+            problems: vec![],
+            answer: String::new(),
+            refs: vec![],
+            pending: None,
+            launcher: None,
+            lookups: vec![],
+        };
+        (receipt, original)
+    }
+
+    fn replay(mut bytes: &[u8], task: &str) -> Result<Replay> {
+        let len = bytes.len();
+        validate_frames(task, Frames::new(&mut bytes, len), &mut |_| {})
+    }
+
+    // Recompute physical checksums to test semantic validation independently.
+    fn reframe(bodies: &[&[u8]]) -> Vec<u8> {
+        let mut prev = [0; 32];
+        let mut journal = vec![];
+        for (i, body) in bodies.iter().enumerate() {
+            let mut frame = MAGIC.to_vec();
+            frame.extend_from_slice(&(i as u32 + 1).to_le_bytes());
+            frame.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            frame.extend_from_slice(&prev);
+            frame.extend_from_slice(body);
+            frame.extend_from_slice(&crc32fast::hash(&frame).to_le_bytes());
+            prev = chain(&frame);
+            journal.extend(frame);
+        }
+        journal
+    }
+
+    #[test]
+    fn paged_project_replays_legacy_and_rejects_wrong_missing_or_torn_pages() {
+        let temp = tempfile::tempdir().unwrap();
+        let (mut r, original) = fixture(temp.path(), 513, true, 64);
+        let state = temp.path().join("state");
+        let store = Store::open(Some(&state), Some(&r.scope.root), true).unwrap();
+        let journal = store.begin(&r, false).unwrap();
+        let clock = Clock::new(r.limits.clone(), Default::default());
+        journal.commit(&mut r, &clock, &store, &original).unwrap();
+        assert!(r.problems.is_empty(), "{:?}", r.problems);
+        assert_eq!(store.read(&r.task).unwrap(), r);
+        let mut public = r.public();
+        assert_eq!(
+            public["scope"].as_array().unwrap().len(),
+            r.scope.entries.len()
+        );
+        public["scope"] = json!([]);
+        assert_eq!(public, r.public_view(false));
+        let mut logical = 0;
+        store
+            .read_records(&r.task, |_| logical += 1)
+            .unwrap()
+            .complete()
+            .unwrap();
+        assert_eq!(logical, 3);
+        let path = state.join(format!("{}.bolt", r.task));
+        let bytes = fs::read(path).unwrap();
+        assert!(!String::from_utf8_lossy(&bytes).contains("fixture-source-stays-private"));
+        let mut frames = Frames::new(&bytes[..], bytes.len());
+        let mut prev = [0; 32];
+        let mut parts = vec![];
+        while !frames.is_empty() {
+            let frame = frames.next().unwrap();
+            let body = frames::decode(frame, parts.len() as u32 + 1, &prev).unwrap();
+            parts.push(body.to_vec());
+            prev = chain(frame);
+        }
+        let parts = parts.iter().map(Vec::as_slice).collect::<Vec<_>>();
+        assert_eq!(parts.len(), 8);
+        assert_eq!(reframe(&parts), bytes);
+        assert!(
+            parts[1..6]
+                .iter()
+                .all(|p| p.starts_with(br#"{"event":"project_page""#))
+        );
+        assert_eq!(
+            frames::receipt_digest("bolt.delivery/1", &r).unwrap(),
+            hash_json("bolt.delivery/1", &r)
+        );
+        let inline = serde_json::to_vec(&JournalRecord::Prepared { receipt: &r }).unwrap();
+        let old = reframe(&[parts[0], &inline, parts[7]]);
+        assert_eq!(replay(&old, &r.task).unwrap().complete().unwrap().0, r);
+
+        let rejects = |p: &[&[u8]]| {
+            let bytes = reframe(p);
+            assert!(replay(&bytes, &r.task).is_err());
+            assert!(
+                replay_frames(
+                    &r.task,
+                    Frames::new(&mut &bytes[..], bytes.len()),
+                    &mut |_| {},
+                    frames::ProjectPages::checking(&r.scope),
+                )
+                .is_err()
+            );
+        };
+        rejects(&[parts[0], parts[6], parts[7]]);
+        let mut wrong = parts.clone();
+        wrong.swap(2, 3);
+        rejects(&wrong);
+        wrong = parts.clone();
+        wrong.remove(5); // Missing last page.
+        rejects(&wrong);
+        wrong = parts.clone();
+        wrong[2] = wrong[1];
+        rejects(&wrong);
+        wrong = parts.clone();
+        wrong[6] = &inline; // Inline and paged copies cannot coexist.
+        rejects(&wrong);
+        let mut alias = frames::prepared(&r).into_owned();
+        std::sync::Arc::get_mut(&mut alias.scope)
+            .unwrap()
+            .root
+            .push("");
+        let aliased_header =
+            serde_json::to_vec(&JournalRecord::Prepared { receipt: &alias }).unwrap();
+        wrong[6] = &aliased_header;
+        rejects(&wrong);
+        wrong = parts.clone();
+        wrong.push(parts[1]); // No metadata after a delivery.
+        rejects(&wrong);
+        let changed = String::from_utf8(parts[4].to_owned()).unwrap().replacen(
+            r#""writable":true"#,
+            r#""writable":false"#,
+            1,
+        );
+        assert_ne!(changed.as_bytes(), parts[4]);
+        wrong = parts.clone();
+        wrong[4] = changed.as_bytes();
+        rejects(&wrong);
+        let prefix = reframe(&parts[..3]);
+        assert!(matches!(
+            replay(&prefix, &r.task),
+            Ok(Replay::Prefix { torn: false, .. })
+        ));
+        assert!(matches!(
+            replay(&prefix[..prefix.len() - 3], &r.task),
+            Ok(Replay::Prefix { torn: true, .. })
+        ));
+        let effect = "c".repeat(32);
+        let intent = serde_json::to_vec(&Record::Intent {
+            effect: effect.clone(),
+            operation: "local".into(),
+            revision: r.revision.clone(),
+            request: "d".repeat(64),
+            engine: None,
+            reservation: None,
+        })
+        .unwrap();
+        let mut pending = parts[..6].to_vec();
+        pending.push(&intent);
+        pending.push(parts[6]);
+        let interrupted = reframe(&pending);
+        assert!(matches!(
+            replay(&interrupted[..interrupted.len() - 1], &r.task),
+            Ok(Replay::Prefix { pending: Some(id), torn: true, .. }) if id == effect
+        ));
+        // The first effect may not split the metadata or precede a page.
+        pending.swap(1, 6);
+        rejects(&pending);
+        let mut corrupt = prefix;
+        let last = corrupt.len() - 1;
+        corrupt[last] ^= 1;
+        assert!(replay(&corrupt, &r.task).is_err());
+    }
+
+    #[test]
+    fn oversize_project_is_rejected_before_start_or_dispatch() {
+        let temp = tempfile::tempdir().unwrap();
+        let (mut r, _) = fixture(temp.path(), 1, false, 64);
+        let state = temp.path().join("state");
+        let store = Store::open(Some(&state), Some(&r.scope.root), true).unwrap();
+        let scope = std::sync::Arc::get_mut(&mut r.scope).unwrap();
+        let (_, entry) = scope.entries.pop_first().unwrap();
+        let stem = "x".repeat(216);
+        for i in 0..6600 {
+            let mut e = entry.clone();
+            e.manifest.path = format!("{stem}_{i}.py");
+            scope.entries.insert(e.manifest.path.clone(), e);
+        }
+        let error = store.begin(&r, false).err().unwrap();
+        assert_eq!(error.status, Status::Exhausted);
+        assert!(!state.join(format!("{}.bolt", r.task)).exists());
+    }
+
+    fn pss_kib() -> Option<usize> {
+        if !cfg!(target_os = "linux") {
+            return None;
+        }
+        fs::read_to_string("/proc/self/smaps_rollup")
+            .ok()?
+            .lines()
+            .find(|line| line.starts_with("Pss:"))?
+            .split_ascii_whitespace()
+            .nth(1)?
+            .parse()
+            .ok()
+    }
+
+    fn roundtrip(nested: bool) {
+        let temp = tempfile::tempdir().unwrap();
+        let before = pss_kib();
+        let (mut r, original) = fixture(temp.path(), 8192, nested, 2048);
+        let state = temp.path().join("state");
+        let store = Store::open(Some(&state), Some(&r.scope.root), true).unwrap();
+        let clock = Clock::new(r.limits.clone(), Default::default());
+        let sealed = pss_kib();
+        let start = Instant::now();
+        let writer = store.begin(&r, true).unwrap();
+        let opened = start.elapsed();
+        let after_open = pss_kib();
+        r.usage.decisions = 32;
+        writer.admit_decision(&r).unwrap();
+        r.usage.decisions = 0;
+        let commit = Instant::now();
+        writer.commit(&mut r, &clock, &store, &original).unwrap();
+        let delivered = commit.elapsed();
+        let after_commit = pss_kib();
+        assert!(r.problems.is_empty(), "{:?}", r.problems);
+        let load = Instant::now();
+        let loaded = store.read(&r.task).unwrap();
+        let read = load.elapsed();
+        assert_eq!(loaded, r);
+        let after_load = pss_kib();
+        eprintln!(
+            "PSS KiB before={before:?} sealed={sealed:?} opened={after_open:?} committed={after_commit:?} loaded={after_load:?}"
+        );
+        let bytes = fs::metadata(state.join(format!("{}.bolt", r.task)))
+            .unwrap()
+            .len();
+        assert!(bytes <= LIMIT as u64);
+        eprintln!(
+            "nested={nested} files=8192 source_bytes=16777216 journal_bytes={bytes} begin={opened:?} commit={delivered:?} read={read:?}"
+        );
+        #[cfg(target_os = "linux")]
+        if let Ok(status) = fs::read_to_string("/proc/self/status")
+            && let Some(peak) = status.lines().find(|line| line.starts_with("VmHWM:"))
+        {
+            eprintln!("Test process peak including the live project and fixture setup {peak}");
+        }
+    }
+
+    #[test]
+    #[ignore = "16 MiB / 8192-file project, run separately for memory timing"]
+    fn roundtrip_flat_project() {
+        roundtrip(false);
+    }
+
+    #[test]
+    #[ignore = "16 MiB / 8192-file project, run separately for memory timing"]
+    fn roundtrip_nested_project() {
+        roundtrip(true);
+    }
 }

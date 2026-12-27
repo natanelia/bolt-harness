@@ -1,0 +1,64 @@
+# Large project journals
+
+A project chat can now record thousands of approved paths in one task. Bolt writes the file names, content digests, identities, modes and permissions in bounded pages. It adds no source bodies to those pages. A private journal can still contain a patch and other permitted evidence.
+
+## Storage and recovery
+
+- A task journal still has a 4 MiB byte budget. An ordinary frame still has a 768 KiB limit. Project selections above 512 files use metadata pages of up to 128 entries and 128 KiB each. Each page carries its starting index and the total count. Bolt stores the manifest path once, then restores it as the map key.
+- The opener counts the encoded metadata, headers and checksums before creating the journal. It reserves 832 KiB for the prepared receipt, delivery and settlements. The projected receipt must also pass the usual headroom check. An oversized selection fails before Bolt dispatches a model request. Path length and task history affect capacity, so a file count alone cannot guarantee a fit.
+- Pages immediately follow the start record and share its durability barrier. The normal physical sequence, previous-frame digest and checksum cover each page. Recovery reports a single logical start and its original event sequence. A missing, duplicated, mismatched, late or reordered page cannot produce a delivered receipt. A torn final frame keeps the task incomplete and preserves earlier pending effects.
+- At commit, Bolt compares every decoded row with the corresponding entry in its frozen scope. It checks the full scope header before reusing that immutable map. A new reader rebuilds the complete map from disk. Both paths validate the task binding and delivery digest. The two-pass JSON hash counts bytes, then streams the canonical representation through a 16 KiB buffer. It produces the same value as the earlier serializer without allocating a second serialized project. Existing inline journals remain readable. A local digest detects corruption and cannot authenticate the author.
+- The separate JSON Lines interface sends `scope_page` events to UI clients for large selections. The terminal event includes `scope_pages` counts and a null `scope` for those selections. Exported receipts still include the full scope.
+
+## Reproduce
+
+Use the project toolchain and a private temporary directory. The ordinary tests exercise a real 513-file project, an older inline receipt, corruptions with recomputed frame checksums, a lost effect acknowledgement and a selection that exceeds the available space.
+
+```sh
+cargo test --locked --bin bh store::project_journals
+cargo test --locked --bin bh store::frames::tests
+```
+
+Run each 16 MiB case in its own process for meaningful high-water memory measurements. The commands below select the optimized test profile used for this probe.
+
+```sh
+export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+cargo test --locked --release --bin bh store::project_journals::roundtrip_flat_project \
+  -- --ignored --exact --nocapture
+cargo test --locked --release --bin bh store::project_journals::roundtrip_nested_project \
+  -- --ignored --exact --nocapture
+```
+
+Each fixture writes 8,192 distinct synthetic Python files of exactly 2,048 bytes. The nested case spreads them over 64 package trees. Both seal real files and exercise the journal writer, the long-chat space check, two live freshness checks, commit-time replay and an independent load. The tests require exact receipt equality and a complete scope.
+
+The task remains deliberately partial. This probe exercises storage without running a model, guest or project command. It makes no claim about correctness of generated code, whole-agent latency or power-loss behavior on a physical disk.
+
+## Linux smoke measurements
+
+On 27 December 2026 we ran each layout in three fresh processes on a shared Linux x86-64 machine. The optimized Bolt 5.0.0-alpha.10 test binary used Rust 1.100.1, 16 code generation units and no cross-crate LTO. Each process created a fresh tree on tmpfs. Source files were warm by the time the journal opened. The timings exclude fixture setup, sealing and cleanup. A busy host and a small sample make these an engineering check only.
+
+| Layout | Journal bytes | Open ms | Commit ms | Independent read ms |
+| --- | ---: | ---: | ---: | ---: |
+| Flat 1 | 2,631,290 | 29.261 | 176.469 | 53.489 |
+| Flat 2 | 2,631,291 | 22.290 | 216.737 | 45.501 |
+| Flat 3 | 2,631,290 | 16.538 | 222.516 | 44.239 |
+| Nested 1 | 3,057,275 | 34.655 | 205.456 | 49.104 |
+| Nested 2 | 3,057,275 | 42.190 | 276.388 | 64.075 |
+| Nested 3 | 3,057,275 | 46.001 | 233.336 | 68.929 |
+
+Each column below gives a process memory sample in KiB. PSS comes from Linux `smaps_rollup`. The approximate resident high-water mark (`VmHWM`) covers the full process including setup. The read keeps both the original scope and the independently restored copy alive.
+
+| Layout | Before setup | After sealing | After opening | After commit | After read | Peak RSS estimate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flat 1 | 2,589 | 30,214 | 30,854 | 32,038 | 33,802 | 34,480 |
+| Flat 2 | 2,589 | 30,202 | 30,842 | 32,026 | 33,796 | 34,476 |
+| Flat 3 | 2,649 | 30,526 | 30,910 | 32,222 | 33,990 | 34,668 |
+| Nested 1 | 2,585 | 33,734 | 34,310 | 35,554 | 35,922 | 36,600 |
+| Nested 2 | 2,589 | 33,738 | 34,314 | 35,558 | 35,922 | 36,600 |
+| Nested 3 | 2,585 | 33,852 | 34,364 | 35,490 | 35,926 | 36,600 |
+
+The nested fixture crossed the [32 MiB investigation threshold](PRD.md) during sealing, before the journal opened. Both layouts crossed it with two independent receipts in memory. This test process includes the live 16 MiB source snapshot and a unit test runner. These readings cannot establish the idle or interactive footprint of the shipped binary.
+
+An earlier implementation rebuilt a second file map during commit. We alternated three fresh runs of each test executable per layout. The median PSS increase between opening and committing fell from 2,952 to 1,184 KiB on the flat tree and from 1,676 to 1,244 KiB on the nested tree. The builds also differed in unrelated scanner code. Treat these figures as diagnostic observations. Host load varied enough to make speed comparisons unreliable.
+
+The final optimized test executable’s SHA-256 was `97c0d73ca2b1f148231a0faca4762a5f3e125f5e35ab2f1e0ee86ef7d8f19d61`.
