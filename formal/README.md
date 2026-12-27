@@ -38,6 +38,39 @@ python3 -ISB formal/check_permissions_runtime.py /absolute/path/to/bh
 
 The test visits all nine ordered permission transitions, including reselecting each permission. It checks the displayed usage, serialized local requests with only the current observation removed, permitted project reads and sibling writes, and stale citations. With two terminals it replaces a grant during a pending reply and during a running child. It checks that the child releases its lock and the receipt still reports one unresolved command after replay. The fixture fixes the help level, supplies synthetic usage and leaves cached tokens unknown. These observations cover the fixture process and local transport only.
 
+## Project chat with selected add-ons
+
+[ProjectAddons](ProjectAddons.tla) takes one turn of [ChatPermissions](ChatPermissions.tla) with explicitly selected local advice or read-only tools. It starts with an existing read-only project grant for an ordered bundle of two skill documents, a local extension and Code Mode. The mapping below refers to [the project skill workflow](../docs/SKILLS.md) at `571d965` for Local and ChatGPT. A denied project route can still require independent per-request review. [AddonAuthority](AddonAuthority.tla) covers separate MCP approvals.
+
+| Boundary | Checked rules | Runtime counterparts and assertions |
+| --- | --- | --- |
+| Managed rights | `InputRights`, `ReceiptRights` | [Options::permitted and Plan::permitted](../src/addons.rs) compare the selected capabilities against [managed policy](../src/policy.rs). The model checks all 64 pairs of requested and permitted subsets of Skills, Extensions and Code Mode. An unrelated grant cannot substitute for a missing right. An unused right need not be granted. |
+| Selection and trust | `Explicit`, `Selection`, `Human`, `ExactBinding`, `Renewed` | [Options::read and update](../src/addons.rs) check Skills, Extensions and CodeMode rights and the pinned inputs. [Access::inspect](../src/store/trust.rs) binds the plan to the project, account and policy. [Session::selection_changed](../src/chat.rs) clears chat memory. The terminal fixture checks that new tools require review, exact re-selection can reuse the saved grant and altered bytes require review again. |
+| Dispatch and disclosure | `FreshRequest`, `Dispatch`, `Paused`, `PlanBound`, `Inline`, `Mention`, `Catalog` | [Session::start](../src/chat/start.rs) keeps the selected plan but omits project add-ons from a Full access request. [Loaded::project](../src/addons.rs) includes compact advice. Above 2,048 aggregate bytes, an exact `$name` can include the requested body. The terminal fixture also checks that unrequested bodies stay out of the prompt and that tools return after leaving Full access. |
+| Lookup and local operations | `FreshOperation`, `SlotScope`, `Order`, `LocalOnly`, `Authority`, `Advisory` | [Loaded::discover_skill](../src/addons.rs) resolves only current numbered slots. [Agent checks](../src/agent.rs) revalidate grants and inputs before using the result. The Rust tests `compact_advice_stays_inline_and_adds_no_operation` and `large_skill_slots_are_exact_advisory_and_separate_from_tools` check the size boundary, malformed slots and advisory payloads. The terminal fixture changes a skill while the model is replying. |
+| Delivery | `Independent`, `Install` | [Access::check_task, current and publish](../src/store/trust.rs) compare the expected receipt and reopen selected inputs. The model checks that a late replacement holds publication even with a passing check. An eligible unchecked publication cannot acquire a verified label. |
+
+The modeled plan alternatives are the initial bundle, the same bundle selected again after reopening chat, the two slots reversed, revised content, one compact skill and no selection. Clearing advice and changing its content clear the modeled local history. Reusing an identical saved binding does not restore the previous conversation. The prefix flag records local continuity only. Tool schemas and transmitted bytes may change when the selected tools change or pause.
+
+The model explores one permission decision, one request, one proposed operation and at most one external change before dispatch, use or publication. It assumes atomic checks and previously validated paths, file reads, grants, policy decisions and independent grades. An enabled extension or Code Mode call represents a validated read over the sealed view. An explicitly authorized host action represents a separate live operation. An unchecked publication assumes all its other required conditions. The model omits the program interpreter, path resolution, process teardown, filesystem races between observations, provider caching and exact wire serialization. Runtime mappings identify concrete tests where available. They are not a proof that Rust implements the specification.
+
+Each engine explored **7,029 generated states, 1,934 distinct states and depth 7**. Both checked 22 invariants and termination under weak fairness, rejected 63 deliberate mutations and reached 26 positive and negative examples. The [independent driver](check_project_addons.py) checks the exact violated rule and shortest trace length including the initial state. Its [paired evidence](ProjectAddons.report.json) binds the model, configuration, driver, shared runner, audit helper and package lock. Prior permission and release reports are unchanged.
+
+Audit the saved report and its corruption controls from the repository root.
+
+```sh
+python3 -ISB formal/check_project_addons.py --audit
+python3 -ISB formal/test_project_addons.py
+```
+
+For fresh runs use the [locked engines](#run-locally) and set `TLC` to the pinned JAR. The separate [terminal fixture](../scripts/check_project_skills.py) needs a built Linux binary, local Unix sockets and a pseudoterminal. Its assertions are outside the state counts.
+
+```sh
+python3 -ISB formal/check_project_addons.py --tlc-jar "$TLC" --jobs 2 --out /tmp/new-project-addons.json
+python3 -ISB formal/check_project_addons.py --audit /tmp/new-project-addons.json
+python3 -EsB scripts/check_project_skills.py /absolute/path/to/bh
+```
+
 ## Earlier terminal task preview
 
 The [interactive task model](../experiments/terminal/goal/model/README.md) covers the earlier two-approval workflow for local file selection, automatic work and human review. Its driver shares both pinned checkers with the release suites. The development checks run separately from the historical reports.

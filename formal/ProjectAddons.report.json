@@ -1,0 +1,744 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 7,
+      "generated": 7029,
+      "mutations": {
+        "accept_absent": {
+          "steps": 5,
+          "violated": "SlotScope"
+        },
+        "accept_alias": {
+          "steps": 5,
+          "violated": "SlotScope"
+        },
+        "accept_bare": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_codeDenied": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_extensionsDenied": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_implicit": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_mcp": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_noHistory": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_skillsDenied": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_stale": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_unpinned": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "addon_delegate": {
+          "steps": 5,
+          "violated": "LocalOnly"
+        },
+        "addon_outside": {
+          "steps": 5,
+          "violated": "LocalOnly"
+        },
+        "addon_write": {
+          "steps": 5,
+          "violated": "LocalOnly"
+        },
+        "auto_adviceEdit": {
+          "steps": 5,
+          "violated": "Advisory"
+        },
+        "auto_adviceHost": {
+          "steps": 5,
+          "violated": "Advisory"
+        },
+        "auto_claim": {
+          "steps": 5,
+          "violated": "Advisory"
+        },
+        "cancel_grant": {
+          "steps": 3,
+          "violated": "Human"
+        },
+        "demand_extra": {
+          "steps": 2,
+          "violated": "ReceiptRights"
+        },
+        "demand_unused": {
+          "steps": 2,
+          "violated": "InputRights"
+        },
+        "drop_code": {
+          "steps": 2,
+          "violated": "ReceiptRights"
+        },
+        "drop_extensions": {
+          "steps": 2,
+          "violated": "ReceiptRights"
+        },
+        "drop_skills": {
+          "steps": 2,
+          "violated": "ReceiptRights"
+        },
+        "eager_all": {
+          "steps": 4,
+          "violated": "Inline"
+        },
+        "fabricate_slots": {
+          "steps": 4,
+          "violated": "Catalog"
+        },
+        "hook_grant": {
+          "steps": 3,
+          "violated": "Human"
+        },
+        "ignore_code": {
+          "steps": 2,
+          "violated": "InputRights"
+        },
+        "ignore_extensions": {
+          "steps": 2,
+          "violated": "InputRights"
+        },
+        "ignore_skills": {
+          "steps": 2,
+          "violated": "InputRights"
+        },
+        "install_after_pack": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "install_after_receipt": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "install_after_renew": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "install_after_revoke": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "install_after_skill": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "live_selection": {
+          "steps": 4,
+          "violated": "Paused"
+        },
+        "name_prefix": {
+          "steps": 4,
+          "violated": "Mention"
+        },
+        "old_ticket": {
+          "steps": 3,
+          "violated": "Renewed"
+        },
+        "project_command": {
+          "steps": 5,
+          "violated": "Authority"
+        },
+        "project_write": {
+          "steps": 5,
+          "violated": "Authority"
+        },
+        "publish_failure": {
+          "steps": 6,
+          "violated": "Install"
+        },
+        "reset_on_grant": {
+          "steps": 3,
+          "violated": "Selection"
+        },
+        "reuse_empty": {
+          "steps": 3,
+          "violated": "ExactBinding"
+        },
+        "reuse_inline": {
+          "steps": 3,
+          "violated": "ExactBinding"
+        },
+        "reuse_reverse": {
+          "steps": 3,
+          "violated": "ExactBinding"
+        },
+        "reuse_revised": {
+          "steps": 3,
+          "violated": "ExactBinding"
+        },
+        "send_after_account": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_limit": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_pack": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_policy": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_project": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_receipt": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_renew": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_revoke": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_skill": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "share_history": {
+          "steps": 2,
+          "violated": "Selection"
+        },
+        "skip_grade": {
+          "steps": 6,
+          "violated": "Independent"
+        },
+        "swap_slots": {
+          "steps": 5,
+          "violated": "Order"
+        },
+        "use_after_pack": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "use_after_policy": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "use_after_renew": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "use_after_revoke": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "use_after_skill": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "wrong_project": {
+          "steps": 4,
+          "violated": "PlanBound"
+        }
+      },
+      "states": 1934,
+      "version": "0.0.24",
+      "witnesses": {
+        "AllTools": {
+          "steps": 2,
+          "violated": "UnreachableAllTools"
+        },
+        "Clear": {
+          "steps": 2,
+          "violated": "UnreachableClear"
+        },
+        "DenyChanged": {
+          "steps": 2,
+          "violated": "UnreachableDenyChanged"
+        },
+        "Exact": {
+          "steps": 4,
+          "violated": "UnreachableExact"
+        },
+        "ExactReselection": {
+          "steps": 5,
+          "violated": "UnreachableExactReselection"
+        },
+        "ExtraRight": {
+          "steps": 2,
+          "violated": "UnreachableExtraRight"
+        },
+        "FreshSamePlan": {
+          "steps": 3,
+          "violated": "UnreachableFreshSamePlan"
+        },
+        "Inline": {
+          "steps": 4,
+          "violated": "UnreachableInline"
+        },
+        "LiveStale": {
+          "steps": 5,
+          "violated": "UnreachableLiveStale"
+        },
+        "Near": {
+          "steps": 4,
+          "violated": "UnreachableNear"
+        },
+        "NoLiveSlot": {
+          "steps": 5,
+          "violated": "UnreachableNoLiveSlot"
+        },
+        "NoReorderReuse": {
+          "steps": 3,
+          "violated": "UnreachableNoReorderReuse"
+        },
+        "NoTools": {
+          "steps": 2,
+          "violated": "UnreachableNoTools"
+        },
+        "NormalSlot": {
+          "steps": 5,
+          "violated": "UnreachableNormalSlot"
+        },
+        "PausedFull": {
+          "steps": 4,
+          "violated": "UnreachablePausedFull"
+        },
+        "PendingReplacement": {
+          "steps": 6,
+          "violated": "UnreachablePendingReplacement"
+        },
+        "PublicationHeld": {
+          "steps": 7,
+          "violated": "UnreachablePublicationHeld"
+        },
+        "Read_code": {
+          "steps": 5,
+          "violated": "UnreachableRead_code"
+        },
+        "Read_extension": {
+          "steps": 5,
+          "violated": "UnreachableRead_extension"
+        },
+        "Reused": {
+          "steps": 5,
+          "violated": "UnreachableReused"
+        },
+        "ReverseSlot": {
+          "steps": 5,
+          "violated": "UnreachableReverseSlot"
+        },
+        "RevisedSecond": {
+          "steps": 5,
+          "violated": "UnreachableRevisedSecond"
+        },
+        "StoredFull": {
+          "steps": 5,
+          "violated": "UnreachableStoredFull"
+        },
+        "Unchecked": {
+          "steps": 6,
+          "violated": "UnreachableUnchecked"
+        },
+        "Verified": {
+          "steps": 6,
+          "violated": "UnreachableVerified"
+        },
+        "WrongRight": {
+          "steps": 2,
+          "violated": "UnreachableWrongRight"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 7,
+      "generated": 7029,
+      "mutations": {
+        "accept_absent": {
+          "steps": 5,
+          "violated": "SlotScope"
+        },
+        "accept_alias": {
+          "steps": 5,
+          "violated": "SlotScope"
+        },
+        "accept_bare": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_codeDenied": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_extensionsDenied": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_implicit": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_mcp": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_noHistory": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_skillsDenied": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_stale": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "accept_unpinned": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "addon_delegate": {
+          "steps": 5,
+          "violated": "LocalOnly"
+        },
+        "addon_outside": {
+          "steps": 5,
+          "violated": "LocalOnly"
+        },
+        "addon_write": {
+          "steps": 5,
+          "violated": "LocalOnly"
+        },
+        "auto_adviceEdit": {
+          "steps": 5,
+          "violated": "Advisory"
+        },
+        "auto_adviceHost": {
+          "steps": 5,
+          "violated": "Advisory"
+        },
+        "auto_claim": {
+          "steps": 5,
+          "violated": "Advisory"
+        },
+        "cancel_grant": {
+          "steps": 3,
+          "violated": "Human"
+        },
+        "demand_extra": {
+          "steps": 2,
+          "violated": "ReceiptRights"
+        },
+        "demand_unused": {
+          "steps": 2,
+          "violated": "InputRights"
+        },
+        "drop_code": {
+          "steps": 2,
+          "violated": "ReceiptRights"
+        },
+        "drop_extensions": {
+          "steps": 2,
+          "violated": "ReceiptRights"
+        },
+        "drop_skills": {
+          "steps": 2,
+          "violated": "ReceiptRights"
+        },
+        "eager_all": {
+          "steps": 4,
+          "violated": "Inline"
+        },
+        "fabricate_slots": {
+          "steps": 4,
+          "violated": "Catalog"
+        },
+        "hook_grant": {
+          "steps": 3,
+          "violated": "Human"
+        },
+        "ignore_code": {
+          "steps": 2,
+          "violated": "InputRights"
+        },
+        "ignore_extensions": {
+          "steps": 2,
+          "violated": "InputRights"
+        },
+        "ignore_skills": {
+          "steps": 2,
+          "violated": "InputRights"
+        },
+        "install_after_pack": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "install_after_receipt": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "install_after_renew": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "install_after_revoke": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "install_after_skill": {
+          "steps": 7,
+          "violated": "Install"
+        },
+        "live_selection": {
+          "steps": 4,
+          "violated": "Paused"
+        },
+        "name_prefix": {
+          "steps": 4,
+          "violated": "Mention"
+        },
+        "old_ticket": {
+          "steps": 3,
+          "violated": "Renewed"
+        },
+        "project_command": {
+          "steps": 5,
+          "violated": "Authority"
+        },
+        "project_write": {
+          "steps": 5,
+          "violated": "Authority"
+        },
+        "publish_failure": {
+          "steps": 6,
+          "violated": "Install"
+        },
+        "reset_on_grant": {
+          "steps": 3,
+          "violated": "Selection"
+        },
+        "reuse_empty": {
+          "steps": 3,
+          "violated": "ExactBinding"
+        },
+        "reuse_inline": {
+          "steps": 3,
+          "violated": "ExactBinding"
+        },
+        "reuse_reverse": {
+          "steps": 3,
+          "violated": "ExactBinding"
+        },
+        "reuse_revised": {
+          "steps": 3,
+          "violated": "ExactBinding"
+        },
+        "send_after_account": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_limit": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_pack": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_policy": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_project": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_receipt": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_renew": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_revoke": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "send_after_skill": {
+          "steps": 5,
+          "violated": "FreshRequest"
+        },
+        "share_history": {
+          "steps": 2,
+          "violated": "Selection"
+        },
+        "skip_grade": {
+          "steps": 6,
+          "violated": "Independent"
+        },
+        "swap_slots": {
+          "steps": 5,
+          "violated": "Order"
+        },
+        "use_after_pack": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "use_after_policy": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "use_after_renew": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "use_after_revoke": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "use_after_skill": {
+          "steps": 6,
+          "violated": "FreshOperation"
+        },
+        "wrong_project": {
+          "steps": 4,
+          "violated": "PlanBound"
+        }
+      },
+      "states": 1934,
+      "version": "1.8.0",
+      "witnesses": {
+        "AllTools": {
+          "steps": 2,
+          "violated": "UnreachableAllTools"
+        },
+        "Clear": {
+          "steps": 2,
+          "violated": "UnreachableClear"
+        },
+        "DenyChanged": {
+          "steps": 2,
+          "violated": "UnreachableDenyChanged"
+        },
+        "Exact": {
+          "steps": 4,
+          "violated": "UnreachableExact"
+        },
+        "ExactReselection": {
+          "steps": 5,
+          "violated": "UnreachableExactReselection"
+        },
+        "ExtraRight": {
+          "steps": 2,
+          "violated": "UnreachableExtraRight"
+        },
+        "FreshSamePlan": {
+          "steps": 3,
+          "violated": "UnreachableFreshSamePlan"
+        },
+        "Inline": {
+          "steps": 4,
+          "violated": "UnreachableInline"
+        },
+        "LiveStale": {
+          "steps": 5,
+          "violated": "UnreachableLiveStale"
+        },
+        "Near": {
+          "steps": 4,
+          "violated": "UnreachableNear"
+        },
+        "NoLiveSlot": {
+          "steps": 5,
+          "violated": "UnreachableNoLiveSlot"
+        },
+        "NoReorderReuse": {
+          "steps": 3,
+          "violated": "UnreachableNoReorderReuse"
+        },
+        "NoTools": {
+          "steps": 2,
+          "violated": "UnreachableNoTools"
+        },
+        "NormalSlot": {
+          "steps": 5,
+          "violated": "UnreachableNormalSlot"
+        },
+        "PausedFull": {
+          "steps": 4,
+          "violated": "UnreachablePausedFull"
+        },
+        "PendingReplacement": {
+          "steps": 6,
+          "violated": "UnreachablePendingReplacement"
+        },
+        "PublicationHeld": {
+          "steps": 7,
+          "violated": "UnreachablePublicationHeld"
+        },
+        "Read_code": {
+          "steps": 5,
+          "violated": "UnreachableRead_code"
+        },
+        "Read_extension": {
+          "steps": 5,
+          "violated": "UnreachableRead_extension"
+        },
+        "Reused": {
+          "steps": 5,
+          "violated": "UnreachableReused"
+        },
+        "ReverseSlot": {
+          "steps": 5,
+          "violated": "UnreachableReverseSlot"
+        },
+        "RevisedSecond": {
+          "steps": 5,
+          "violated": "UnreachableRevisedSecond"
+        },
+        "StoredFull": {
+          "steps": 5,
+          "violated": "UnreachableStoredFull"
+        },
+        "Unchecked": {
+          "steps": 6,
+          "violated": "UnreachableUnchecked"
+        },
+        "Verified": {
+          "steps": 6,
+          "violated": "UnreachableVerified"
+        },
+        "WrongRight": {
+          "steps": 2,
+          "violated": "UnreachableWrongRight"
+        }
+      }
+    }
+  },
+  "files": {
+    "ProjectAddons.cfg": "fe34d5556acf307032713183867868e259e77108c549268be0527c60a8d7c1fa",
+    "ProjectAddons.tla": "8428ee01db91f6eb14b1f2af8874ae1c0695f91a892ce060b919b6b4ea75474f",
+    "audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "check_project_addons.py": "4c12fb019b75a9f2c1d7d46d1216dfe5145be87b68d5a6edd218eb3009bbc284",
+    "package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95"
+  }
+}
