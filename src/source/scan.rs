@@ -407,6 +407,7 @@ impl Slice {
 
 struct Scan<'a> {
     clock: &'a Clock,
+    project: Option<&'a crate::store::trust::Access>,
     patterns: Vec<Pattern<'a>>,
     // Only an explicit search can select this path. Count completed
     // files independently on the first walk and on the fresh recheck.
@@ -719,10 +720,16 @@ impl Scan<'_> {
             self.tree
                 .update(hash_json("bolt.live-globs/1", &self.globs));
         }
-        let (_, dir) = root(base)?;
+        let (location, dir) = root(base)?;
         let root_meta = dir
             .dir_metadata()
             .map_err(|e| Problem::io("Cannot identify source root", e))?;
+        if let Some(access) = self.project {
+            access.guard()?;
+            if access.root() != (location.as_path(), identity(&root_meta).as_str()) {
+                return Err(stale_source());
+            }
+        }
         self.input.check_root(&root_meta)?;
         self.mark(b'r', ".", &root_meta);
         if folder {
@@ -743,6 +750,20 @@ impl Scan<'_> {
         }
         self.clock.guard()?;
         Ok(hex::encode(self.tree.finalize_reset()))
+    }
+
+    fn check_project(&self, base: &Path) -> Result<()> {
+        if let Some(access) = self.project {
+            // The terminal grant may have changed during either walk. A
+            // names-only page must pass this barrier as well as an excerpt.
+            access.current(self.clock)?;
+            let (location, dir) = root(base).map_err(|_| stale_source())?;
+            if access.root() != (location.as_path(), directory_id(&dir)?.as_str()) {
+                return Err(stale_source());
+            }
+            self.clock.guard()?;
+        }
+        Ok(())
     }
 
     fn run(
@@ -816,6 +837,7 @@ impl Scan<'_> {
             self.clock
                 .limits
                 .permit(Some(base), &[crate::policy::Right::Read])?;
+            self.check_project(base)?;
             return paths.render(self, path, first, observed, ui);
         }
         let mut text = format!(
@@ -906,6 +928,7 @@ impl Scan<'_> {
         self.clock
             .limits
             .permit(Some(base), &[crate::policy::Right::Read])?;
+        self.check_project(base)?;
         Ok(Answer {
             status: ui.answer(&text, result)?,
             cursor,
@@ -946,6 +969,7 @@ fn scanner<'a>(
     }
     Ok(Scan {
         clock,
+        project: None,
         patterns,
         #[cfg(all(
             target_os = "linux",
@@ -1105,6 +1129,7 @@ impl Lookup {
         ui: &mut Ui,
         clock: &Clock,
         recent: Option<&Observation>,
+        project: Option<&crate::store::trust::Access>,
     ) -> Option<Result<Answer>> {
         let grants = grant.summary();
         let [(kind, path)] = grants.as_slice() else {
@@ -1121,6 +1146,7 @@ impl Lookup {
         };
         if let Self::Find { queries, parallel } = self {
             return Some(scanner(clock, queries, None).and_then(|mut scan| {
+                scan.project = project;
                 if *parallel {
                     if !folder || *path != "." {
                         return Err(Problem::blocked(
@@ -1161,10 +1187,10 @@ impl Lookup {
             }
             _ => Comparison::Fresh(expected),
         };
-        Some(
-            scanner(clock, &[], Some(output))
-                .and_then(|mut scan| scan.run(base, arg, false, comparison, ui)),
-        )
+        Some(scanner(clock, &[], Some(output)).and_then(|mut scan| {
+            scan.project = project;
+            scan.run(base, arg, false, comparison, ui)
+        }))
     }
 }
 

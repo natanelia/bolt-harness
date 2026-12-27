@@ -136,6 +136,7 @@ impl Lookup {
         grant: &Approval,
         ui: &mut Ui,
         clock: &Clock,
+        project: Option<&crate::store::trust::Access>,
     ) -> Result<Answer> {
         let grants = grant.summary();
         let [("read tree", path)] = grants.as_slice() else {
@@ -153,6 +154,7 @@ impl Lookup {
             }
         };
         let mut scan = scanner(clock, &[], None)?;
+        scan.project = project;
         scan.globs = Globs::new(&grant.globs)?;
         scan.paths = Some(Paths::new(offset, PAGE));
         scan.run(base, path, true, comparison, ui)

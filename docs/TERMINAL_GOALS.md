@@ -48,6 +48,12 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 > Make vouchers cover items only. Keep shipping free when the original subtotal is at least $50.
 
+## Check a detail without calling the model
+
+After choosing project permissions in this chat, try `/files`, `/find invoice_total` or `/view shop/pricing.py:4-7`. Bolt checks your saved permission and current project folder, then reads locally. There is no model request. Use `/more` for another page. An explicit selection such as `/read shop/pricing.py` takes precedence. If another terminal replaces the grant, choose `/permissions` again.
+
+Use `/find-all ["invoice_total","delivery_fee"]` for several literal searches. On a large, flat Linux x86-64 source directory, `/find-all --parallel ["invoice_total","delivery_fee"]` can use [three readers](SEARCH8192.md). It reports when it falls back to the ordinary reader.
+
 ## Point to a file in your message
 
 In Read only or Trusted project chat you can write `Explain @src/cart.py:14-31` or `Compare @src/price.ts and @tests/price.test.ts`. Bolt opens the named lines before the first model decision and supplies current citation handles. This does not grant access. `@./` requires an exact project match. A missing explicit path stops the request locally. Only mention files you want the selected model to see.

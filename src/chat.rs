@@ -856,6 +856,26 @@ impl Session {
         Ok(access)
     }
 
+    /// Resolve this terminal's existing project grant for local source tools.
+    /// A path in scrollback, a previous answer or a saved choice from a
+    /// different terminal cannot expand an explicit selection.
+    fn lookup_access(&self, clock: &Clock) -> Result<Option<crate::store::trust::Access>> {
+        if !self.offer_preview("") || self.memory.grant().is_none() {
+            return Ok(None);
+        }
+        let access =
+            crate::store::trust::Access::inspect(&self.setup, self.state.as_deref(), clock)?;
+        if !access.trusted()
+            || access.permissions != self.permissions
+            || access.token() != self.memory.grant()
+        {
+            return Err(Problem::blocked(
+                "Project access changed. Check /permissions before reading files.",
+            ));
+        }
+        Ok(Some(access))
+    }
+
     fn change_project(
         &mut self,
         path: &std::path::Path,
@@ -924,6 +944,10 @@ impl Session {
             });
         }
         let mut grant = self.setup.scope.grant.clone();
+        let access = self.lookup_access(clock)?;
+        if access.is_some() {
+            grant.add("context", ".")?;
+        }
         let selected = self
             .setup
             .scope
@@ -937,12 +961,24 @@ impl Session {
                 ));
             }
             grant.restrict();
-            return request.listing(&self.setup.scope.base, &grant, ui, clock);
+            return request.listing(&self.setup.scope.base, &grant, ui, clock, access.as_ref());
         }
         if selected.is_none() {
             grant.restrict();
-            if let Some(result) = request.live(&self.setup.scope.base, &grant, ui, clock, recent) {
+            if let Some(result) = request.live(
+                &self.setup.scope.base,
+                &grant,
+                ui,
+                clock,
+                recent,
+                access.as_ref(),
+            ) {
                 return result;
+            }
+            if access.is_some() {
+                return Err(Problem::blocked(
+                    "Choose an eligible source path inside this project.",
+                ));
             }
         } else {
             grant = self.setup.scope.pinned()?;

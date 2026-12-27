@@ -317,6 +317,31 @@ def drafts(binary, root, env):
         chat.prompt(b"\x15/status\r", None)
 
 
+def local_tools(binary, root, env):
+    before = len(records(root))
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "r")
+        chat.prompt("/files", None, "cart.py")
+        chat.prompt("/view cart.py:1", None, "def price(items, tax)")
+        chat.prompt("/find price", None, "cart.py:1")
+        chat.prompt('/find-all --parallel ["price","unlisted"]', None, "ordinary reader")
+        chat.prompt("/forget", None)
+        chat.prompt("/view cart.py:1", None, "def price(items, tax)")
+        chat.prompt("/view .env", None, "eligible source")
+        # A second terminal replacing even an identical project grant
+        # cannot authorize the first terminal to reuse its remembered choice.
+        with terminal(binary, root, env) as second:
+            authorize(second, "r")
+            second.prompt("/view cart.py:1", None, "def price(items, tax)")
+            chat.prompt(b"\x15/view cart.py:1\r", None, "Project access changed")
+            chat.prompt(b"\x15/files\r", None, "Project access changed")
+        authorize(chat, "y")
+        chat.prompt("/find price", None, "cart.py:1")
+        chat.prompt("/read unrelated.py", None, "unrelated.py")
+        chat.prompt("/find price", None, "0 matches")
+    require(len(records(root)) == before, "A local tool dispatched a model request")
+
+
 def verify(binary, root, env):
     with terminal(binary, root, env) as chat:
         for index, opt in enumerate("ryfr"):
@@ -535,6 +560,7 @@ def verify(binary, root, env):
             chat.prompt("/forget", None)
             paired(case, 2)
             paired(case, 2)
+    local_tools(binary, root, env)
     drafts(binary, root, env)
     with terminal(binary, root, env) as chat:
         authorize(chat, "r")
@@ -573,7 +599,7 @@ def verify(binary, root, env):
                 and all(x["common"] >= x["original_common"]+1000 for x in pairs[1::2]),
                 "A new question displaced identical project metadata")
         stats = {field: sum(row[field] for row in pairs) for field in pairs[0]}
-    return dict(requests=len(records(root)), common_prefix_bytes=stats, dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", learned_search="passed", coaching="passed",
+    return dict(requests=len(records(root)), common_prefix_bytes=stats, dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", learned_search="passed", local_tools="passed", coaching="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 
