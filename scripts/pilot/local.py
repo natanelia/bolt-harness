@@ -175,6 +175,10 @@ def trial(root, binary, arm, task, args, mode, invoke=None):
                     turns.append(stat)
                     try:
                         if mode == "inference":
+                            # Same grammar-only opt-in as the local Bolt peer.
+                            # Codex uses a separate schema and adapter.
+                            if arm == "bolt" and args.operation_first:
+                                request["response_schema"] = peer.operation_first(request["response_schema"])
                             reply = invoke(request, checkpoint)
                             stat.update(input_tokens=reply["input_tokens"], output_tokens=reply["output_tokens"])
                         else:
@@ -232,6 +236,7 @@ def compare(args, root):
     report = dict(schema="bolt.offline-local-pair/2", eligibility="experimental",
                   starting_evidence="bolt_prefetched_only" if args.focus else "fresh",
                   cycle=args.cycle, help_level=args.help_level, focus=args.focus,
+                  bolt_operation_first=args.operation_first,
                   per_request_seconds=PER_REQUEST, process_address_limit_mib=4096,
                   per_arm_seconds=args.seconds, binaries={k: setup.cli.digest(p) for k, p in paths.items()},
                   drivers={p.name: setup.cli.digest(p) for p in (Path(__file__), WORKER, setup.LOCAL,
@@ -265,11 +270,15 @@ def main():
     parser.add_argument("--threads", type=int, choices=range(1, 17), metavar="1..16", default=2)
     parser.add_argument("--seconds", type=int, choices=range(10, 601), metavar="10..600", default=300)
     parser.add_argument("--gguf", type=Path)
+    parser.add_argument("--operation-first", action="store_true",
+                        help="Order the existing Bolt grammar with op first during inference only.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--scripted", action="store_true")
     mode.add_argument("--tokenize", action="store_true")
     mode.add_argument("--inference", action="store_true")
     args = parser.parse_args()
+    if args.operation_first and not args.inference:
+        parser.error("--operation-first requires CPU inference.")
     if args.scripted == bool(args.gguf):
         parser.error("Supply a local --gguf only for --tokenize or --inference.")
     if sys.platform != "linux" or not sys.flags.isolated:

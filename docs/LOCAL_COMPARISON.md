@@ -56,6 +56,10 @@ Each row reports its execution route. `request_bytes` counts the native provider
 
 The 150-second request ceiling reflects Bolt's local transport. The whole-arm ceiling defaults to 300 seconds. A native evaluation may take time to stop. The CLI interval includes provider work, delivery and in-namespace grading, including private export when applicable. It excludes namespace construction and model loading. The model setup interval is reported separately. `child_maxrss_kib` is the largest child RSS reported by Linux for that namespace worker. `driver_maxrss_kib` is the driver high-water mark across both arms, including the model when loaded. Neither counter measures whole-workload memory. Model residency, page caches, trial order and other machine activity can affect later trials.
 
+## Additional read and edit trials
+
+[The second development series](../evidence/development/pair10/README.md) includes all preflight failures and model outcomes. For the Bolt-specific grammar treatment use `--operation-first` with `--inference`. The recorded header distinguishes this setting from the original control.
+
 ## First development pair
 
 The preserved implementation and record below are from commit `ae8de9b`. That version used a fresh start without `--focus`, omitted rejection categories and did not enforce the version 2 per-process address-space ceiling.
