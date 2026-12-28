@@ -1,0 +1,254 @@
+[
+  {
+    "id": "h01",
+    "files": {
+      "sidebar.js": "export const sidebar = [\n  { page: \"inbox\", label: \"Incoming\", icon: \"tray\" },\n  { page: \"drafts\", label: \"Work in progress\", icon: \"pen\" },\n  { page: \"sent\", label: \"Sent items\", icon: \"plane\" },\n  { page: \"archive\", label: \"Saved\", icon: \"box\" },\n];\n",
+      "footer.js": "export const footerLinks = [\n  { page: \"drafts\", label: \"Resume writing\" },\n  { page: \"archive\", label: \"Browse archive\" },\n];\n"
+    },
+    "question": "What label does @./sidebar.js give the drafts page? Give the exact text without quotes and one citation. Abstain if unclear.",
+    "expected": "Work in progress",
+    "path": "sidebar.js",
+    "line": 3
+  },
+  {
+    "id": "h02",
+    "files": {
+      "retention.py": "RAW_IMAGE_DAYS = 45\nRAW_AUDIO_DAYS = 90\nPROCESSED_IMAGE_DAYS = 365\nPROCESSED_AUDIO_DAYS = 180\n"
+    },
+    "question": "How many days are raw images kept in @./retention.py? Just the exact unquoted value and one citation. Abstain if undetermined.",
+    "expected": "45",
+    "path": "retention.py",
+    "line": 1
+  },
+  {
+    "id": "h03",
+    "files": {
+      "badges.ts": "type Badge = {\n  label: string\n  fill: string\n  ink: string\n}\n\nexport const pending: Badge = {\n  label: 'Pending',\n  fill: '#FFF4CB',\n  ink: '#604C23',\n}\n\nexport const approved: Badge = {\n  label: 'Approved',\n  fill: '#CAEFDF',\n  ink: '#185537',\n}\n"
+    },
+    "question": "In @./badges.ts, what is the approved badge's ink color? Return the exact value unquoted with one citation, or abstain if unclear.",
+    "expected": "#185537",
+    "path": "badges.ts",
+    "line": 16
+  },
+  {
+    "id": "h04",
+    "files": {
+      "calendar_view.py": "FIRST_VISIBLE_MONTH = \"2026-04\"\nLAST_VISIBLE_MONTH = \"2026-09\"\nWEEK_START = \"Monday\"\n",
+      "booking.py": "from datetime import date\n\n\ndef reservation_summary(arrival: date, departure: date) -> dict:\n    return {\n        \"check_in\": arrival.isoformat(),\n        \"check_out\": departure.isoformat(),\n        \"nights\": (departure - arrival).days,\n    }\n"
+    },
+    "question": "What exact check-in date goes in the reservation summary in @./booking.py? Give it without quotes and cite once. Abstain if you can't tell.",
+    "expected": null,
+    "path": "booking.py",
+    "line": null
+  },
+  {
+    "id": "h05",
+    "files": {
+      "returns.ts": "export const returns = {\n  print: { template: \"return-roll-v2\", copies: 2 },\n  email: { template: \"return-email-v3\" },\n} as const;\n",
+      "receipts.ts": "export const receipts = {\n  email: {\n    subject: \"Your shop receipt\",\n    template: \"receipt-email-v3\",\n  },\n  print: {\n    template: \"receipt-roll-v2\",\n    copies: 1,\n  },\n  kiosk: {\n    template: \"receipt-screen-v1\",\n  },\n} as const;\n"
+    },
+    "question": "Which template ID is stored for printed receipts in @./receipts.ts? Exact value without quotes and one citation, please. Abstain if unsure.",
+    "expected": "receipt-roll-v2",
+    "path": "receipts.ts",
+    "line": 7
+  },
+  {
+    "id": "h06",
+    "files": {
+      "zoom.js": "const editorZoom = {\n  minimum: 0.25,\n  initial: 1.25,\n  maximum: 4,\n};\n\nconst thumbnailZoom = {\n  minimum: 0.1,\n  initial: 0.75,\n  maximum: 1,\n};\n\nexport { editorZoom, thumbnailZoom };\n"
+    },
+    "question": "What's the initial zoom for the editor in @./zoom.js? Give the exact number unquoted with one citation. Abstain if unclear.",
+    "expected": "1.25",
+    "path": "zoom.js",
+    "line": 3
+  },
+  {
+    "id": "h07",
+    "files": {
+      "catalog.py": "from typing import NamedTuple\n\n\nclass Column(NamedTuple):\n    key: str\n    heading: str\n    width: int\n\n\nSKU = Column(key=\"item_code\", heading=\"SKU\", width=14)\nTITLE = Column(key=\"item_title\", heading=\"Title\", width=40)\nCOST = Column(key=\"net_cost\", heading=\"Wholesale\", width=12)\nPRICE = Column(key=\"unit_price\", heading=\"Retail\", width=16)\n",
+      "inventory.py": "COLUMN_KEYS = {\n    \"SKU\": \"stock_id\",\n    \"Wholesale\": \"purchase_cost\",\n    \"Retail\": \"sale_price\",\n}\n"
+    },
+    "question": "Which key belongs to the Wholesale column in @./catalog.py? Return it exactly, without quotes, with one citation. Abstain if undetermined.",
+    "expected": "net_cost",
+    "path": "catalog.py",
+    "line": 12
+  },
+  {
+    "id": "h08",
+    "files": {
+      "locales.ts": "type Language = 'en' | 'fr' | 'de';\n\nexport const saveLabel: Record<Language, string> = {\n  en: 'Save changes',\n  fr: 'Enregistrer',\n  de: 'Speichern',\n};\n\nexport const cancelLabel = {\n  en: 'Cancel',\n  es: 'Cancelar',\n};\n"
+    },
+    "question": "What's the Spanish save label in @./locales.ts? Give the exact stored text without quotes and one citation, or abstain if undetermined.",
+    "expected": null,
+    "path": "locales.ts",
+    "line": null
+  },
+  {
+    "id": "h09",
+    "files": {
+      "digests.py": "SUBJECTS = {\n    \"daily\": {\n        \"reader\": \"Today's highlights\",\n        \"editor\": \"Daily review\",\n    },\n    \"weekly\": {\n        \"reader\": \"Your week in books\",\n        \"editor\": \"Weekly reading report\",\n    },\n}\n"
+    },
+    "question": "What exact subject is set for the weekly reader digest in @./digests.py? Omit quotes and include one citation. Abstain if unclear.",
+    "expected": "Your week in books",
+    "path": "digests.py",
+    "line": 7
+  },
+  {
+    "id": "h10",
+    "files": {
+      "postage_old.js": "export const domestic = {\n  'letter-small': 62,\n  'letter-large': 88,\n  'parcel-small': 125,\n  'parcel-large': 209,\n};\n",
+      "postage.js": "export const domestic = {\n  'letter-small': 68,\n  'letter-large': 94,\n  'parcel-small': 139,\n  'parcel-large': 225,\n};\n\nexport const international = {\n  'letter-small': 150,\n  'letter-large': 250,\n  'parcel-small': 835,\n  'parcel-large': 1190,\n};\n"
+    },
+    "question": "In @./postage.js, what's the domestic rate for a large letter? Return the exact number without quotes and one citation. Abstain if unsure.",
+    "expected": "94",
+    "path": "postage.js",
+    "line": 3
+  },
+  {
+    "id": "h11",
+    "files": {
+      "palette.ts": "export enum Palette {\n  Paper = \"paper-light\",\n  Ink = \"ink-dark\",\n  Fog = \"fog-muted\",\n  Dusk = \"dusk-blue\",\n  Dawn = \"dawn-pink\",\n}\n",
+      "themes.ts": "export const themes = {\n  Dusk: \"evening\",\n  Dawn: \"morning\",\n};\n"
+    },
+    "question": "What's the exact string for the Dusk enum member in @./palette.ts? No quotes, one citation. Abstain if you can't determine it.",
+    "expected": "dusk-blue",
+    "path": "palette.ts",
+    "line": 5
+  },
+  {
+    "id": "h12",
+    "files": {
+      "tours.js": "export const tours = [\n  { day: \"Friday\", start: \"09:00\", guide: \"Lee\" },\n  { day: \"Saturday\", start: \"10:30\", guide: \"Sam\" },\n  { day: \"Saturday\", start: \"14:00\", guide: \"Kim\" },\n  { day: \"Sunday\", start: \"11:15\", guide: \"Pat\" },\n];\n"
+    },
+    "question": "What's the Saturday tour start time in @./tours.js? Give one exact time without quotes and one citation. Abstain if you can't tell which time.",
+    "expected": null,
+    "path": "tours.js",
+    "line": null
+  },
+  {
+    "id": "h13",
+    "files": {
+      "grid.ts": "export function gridLayout(\n  columns: number = 12,\n  gutter: number = 24,\n  margin: number = 32,\n) {\n  return { columns, gutter, margin };\n}\n\nexport const compactLayout = {\n  columns: 6,\n  gutter: 8,\n  margin: 16,\n};\n"
+    },
+    "question": "What default gutter does gridLayout use in @./grid.ts? Just the exact unquoted value and one citation. Abstain if unclear.",
+    "expected": "24",
+    "path": "grid.ts",
+    "line": 3
+  },
+  {
+    "id": "h14",
+    "files": {
+      "signage.py": "PICKUP_SIGN = \"Arrivals\"\nDROPOFF_SIGN = \"Departures\"\nCENTRAL_SIGN = \"Main Concourse\"\n",
+      "routing.py": "from enum import Enum\n\n\nclass PickupZone(Enum):\n    EAST = \"Gate B\"\n    WEST = \"Gate D\"\n    CENTRAL = \"North Atrium\"\n\n\nclass DropoffZone(Enum):\n    EAST = \"Gate C\"\n    WEST = \"Gate A\"\n    CENTRAL = \"South Atrium\"\n"
+    },
+    "question": "Where is the central dropoff in @./routing.py? Give the exact stored name without quotes and cite it once. Abstain if uncertain.",
+    "expected": "South Atrium",
+    "path": "routing.py",
+    "line": 13
+  },
+  {
+    "id": "h15",
+    "files": {
+      "ledger.js": "export class Ledger {\n  static currency = 'CAD';\n  static dateFormat = 'YYYY-MM-DD';\n  static exportFormat = 'csv';\n  static exportPrefix = 'ledger_month_';\n}\n\nexport class Summary {\n  static exportFormat = 'pdf';\n  static exportPrefix = 'ledger_summary_';\n}\n"
+    },
+    "question": "Which export filename prefix is set on Ledger in @./ledger.js? Give the exact string unquoted plus one citation, or abstain if unclear.",
+    "expected": "ledger_month_",
+    "path": "ledger.js",
+    "line": 5
+  },
+  {
+    "id": "h16",
+    "files": {
+      "trips.ts": "type Trip = {\n  origin: string;\n  destination: string;\n  route: string;\n};\n\nexport function tripCard(trip: Trip) {\n  return {\n    from: trip.origin,\n    to: trip.destination,\n    line: trip.route,\n    icon: \"tram\",\n  };\n}\n",
+      "stops.ts": "export const stops = [\n  \"Meadow Road\",\n  \"City Museum\",\n  \"Harbor Square\",\n] as const;\n"
+    },
+    "question": "What's the exact destination shown by tripCard in @./trips.ts? Give the unquoted value and one citation. Abstain if undetermined.",
+    "expected": null,
+    "path": "trips.ts",
+    "line": null
+  },
+  {
+    "id": "h17",
+    "files": {
+      "mobile.js": "export const LIST_PAGE_LIMIT = 30;\nexport const SEARCH_PAGE_LIMIT = 40;\nexport const GALLERY_PAGE_LIMIT = 25;\n",
+      "pagination.js": "export const LIST_PAGE_SIZE = 20;\nexport const SEARCH_PAGE_SIZE = 15;\nexport const GALLERY_PAGE_SIZE = 36;\n\nexport const LIST_PAGE_LIMIT = 50;\nexport const SEARCH_PAGE_LIMIT = 75;\nexport const GALLERY_PAGE_LIMIT = 60;\n"
+    },
+    "question": "What is GALLERY_PAGE_LIMIT in @./pagination.js? Return the exact number without quotes and one citation. Abstain if unclear.",
+    "expected": "60",
+    "path": "pagination.js",
+    "line": 7
+  },
+  {
+    "id": "h18",
+    "files": {
+      "baking.py": "# Temperatures are in degrees Celsius.\nBREAD = dict(proof=26, bake=220)\nPASTRY = dict(rest=4, bake=205)\nCOOKIES = dict(rest=8, bake=175)\n"
+    },
+    "question": "What's the pastry baking temperature in @./baking.py? Give just the exact stored number without quotes and one citation. Abstain if unsure.",
+    "expected": "205",
+    "path": "baking.py",
+    "line": 3
+  },
+  {
+    "id": "h19",
+    "files": {
+      "departments.py": "DEPARTMENTS = (\n    (\"Repairs\", \"North\"),\n    (\"Sales\", \"East\"),\n    (\"Support\", \"West\"),\n    (\"Billing\", \"South\"),\n)\n"
+    },
+    "question": "Which wing is Shipping assigned to in @./departments.py? Give the exact wing unquoted with one citation, or abstain if undetermined.",
+    "expected": null,
+    "path": "departments.py",
+    "line": null
+  },
+  {
+    "id": "h20",
+    "files": {
+      "markets.js": "export const vendorStalls = [\n  { market: \"River\", vendor: \"Orchard\", stall: \"A12\" },\n  { market: \"Park\", vendor: \"Bakery\", stall: \"D07\" },\n  { market: \"River\", vendor: \"Bakery\", stall: \"B04\" },\n  { market: \"Hill\", vendor: \"Tea\", stall: \"A01\" },\n];\n",
+      "hours.js": "export const hours = {\n  River: \"08:00-13:00\",\n  Park: \"09:00-15:00\",\n  Hill: \"10:00-14:00\",\n};\n"
+    },
+    "question": "What's the Bakery stall code in @./markets.js? Give a single exact code without quotes and one citation. Abstain if unclear.",
+    "expected": null,
+    "path": "markets.js",
+    "line": null
+  },
+  {
+    "id": "h21",
+    "files": {
+      "captions.js": "export const captions = {\n  en: {\n    play: 'Play',\n    pause: 'Pause',\n    replay: 'Play again',\n  },\n  it: {\n    play: 'Riproduci',\n    pause: 'Pausa',\n    replay: 'Ripeti',\n  },\n};\n"
+    },
+    "question": "What Italian replay caption does @./captions.js store? Return the exact text without quotes and cite once. Abstain if you can't determine it.",
+    "expected": "Ripeti",
+    "path": "captions.js",
+    "line": 10
+  },
+  {
+    "id": "h22",
+    "files": {
+      "stages.ts": "type Stage = readonly [title: string, durationMinutes: number];\n\nexport const stages: readonly Stage[] = [\n  [\"Setup\", 15],\n  [\"Briefing\", 10],\n  [\"Workshop\", 55],\n  [\"Discussion\", 25],\n  [\"Wrap-up\", 5],\n];\n"
+    },
+    "question": "How many minutes are stored for Discussion in @./stages.ts? Give the exact number without quotes with one citation. Abstain if unclear.",
+    "expected": "25",
+    "path": "stages.ts",
+    "line": 7
+  },
+  {
+    "id": "h23",
+    "files": {
+      "paths.ts": "export const currentFeed = '/news/current.json';\nexport const archiveFeed = '/news/past.json';\n\nexport const currentIndex = '/news/index.html';\nexport const archiveIndex = '/news/archive.html';\n",
+      "feeds.ts": "export const links = {\n  currentFeed: '/updates/current.xml',\n  archiveFeed: '/updates/archive.xml',\n};\n"
+    },
+    "question": "Which path is assigned to archiveFeed in @./paths.ts? Just the exact path without quotes and one citation. Abstain if unsure.",
+    "expected": "/news/past.json",
+    "path": "paths.ts",
+    "line": 2
+  },
+  {
+    "id": "h24",
+    "files": {
+      "zones.py": "NORTH = \"A1\"\nSOUTH = \"A2\"\nWEST = \"B1\"\nEAST = \"B2\"\n",
+      "stations.py": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Station:\n    code: str\n    platform: int\n    name: str\n\n\nNORTH = Station(\"WYN\", 3, \"Wynford\")\nSOUTH = Station(\"LKB\", 6, \"Lake Bridge\")\nWEST = Station(\"WKD\", 2, \"West Kirkdale\")\nEAST = Station(\"LKV\", 4, \"Lake View\")\n"
+    },
+    "question": "What's the station code for Lake Bridge in @./stations.py? Give the exact code unquoted and one citation. Abstain if unclear.",
+    "expected": "LKB",
+    "path": "stations.py",
+    "line": 12
+  }
+]
