@@ -36,7 +36,7 @@ def sha(path):
 def files():
     paths = [HERE, setup.LAUNCHER, LOCAL / "peer.py", *(HERE.parent / name for name in (
         "check_local_chat.py", "check_chat.py", "check_statusline.py", "compare.py")),
-        *(LOCAL / "native" / name for name in ("src/main.rs", "src/checks.rs", "Cargo.lock", "Cargo.toml"))]
+        *(LOCAL / "native" / name for name in ("src/main.rs", "src/checks.rs", "src/setup.rs", "Cargo.lock", "Cargo.toml"))]
     return {str(p.relative_to(ROOT)): sha(p) for p in paths}
 
 

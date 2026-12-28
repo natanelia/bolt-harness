@@ -1,14 +1,14 @@
 # Open Bolt with a local model
 
-Use **bh-local** to start the same Bolt chat with a preselected CPU model on Linux. Open a terminal in a project and run one command.
+Open a terminal in your project and start **bh-local** from the [Linux distribution](LOCAL.md). The first launch asks for a trusted GGUF file and a Python executable. Later launches use the saved selection.
 
 ```sh
-/opt/bolt/bh-local "$HOME/.config/bolt-models/coder.json"
+/opt/bolt/bh-local
 ```
 
 Select `/permissions` and ask about the code. **Read only** keeps the conversation in this project. **Sandboxed** lets you name files in other folders and draft changes without saving the originals. Changing permissions keeps this connection. Close chat with `/exit`.
 
-## Set up once
+## Build from source or choose another profile
 
 This optional companion is separate from the alpha.10 app. It needs a trusted Bolt executable, Python 3.11 or newer, a CPU installation of `llama-cpp-python==0.3.19` and your own trusted GGUF model. It uses Linux process descriptors and `openat2`. Only Linux x86-64 has been exercised. There is no GPU, model download or automatic network fallback.
 
@@ -31,7 +31,7 @@ This optional companion is separate from the alpha.10 app. It needs a trusted Bo
 
    Setup reads the file once for its SHA-256 digest. If you have a trusted digest, add `--sha256 HEX` to require a match. Setup refuses to overwrite an existing profile. Use a fresh filename after changing models or installations. See the [launcher options](../README.md#start-a-local-chat-on-linux) for guided chat and the optional short-lived prefix cache.
 
-3. Use the opening command in your project. For the first test try a source question in **Read only**. The first model request includes verification, Python startup and native loading. Further questions can reuse the loaded peer. This is a trusted process with your OS rights. Never accept an interpreter, model, application or profile supplied by an untrusted project.
+3. Run `/opt/bolt/bh-local "$HOME/.config/bolt-models/coder.json"` in your project. For the first test try a source question in **Read only**. The first model request includes verification, Python startup and native loading. Further questions can reuse the loaded peer. This is a trusted process with your OS rights. Never accept an interpreter, model, application or profile supplied by an untrusted project.
 
 ## What the profile retains
 

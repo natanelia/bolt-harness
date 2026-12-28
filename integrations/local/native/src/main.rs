@@ -364,13 +364,24 @@ fn start(profile: Profile) -> io::Result<()> {
     result
 }
 
+mod setup;
+
 fn main() {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let result = match args.as_slice() {
+        [] => match setup::default_profile() {
+            Ok(profile) => start(profile),
+            Err(reason) => {
+                eprintln!("{reason}");
+                std::process::exit(2);
+            }
+        },
         [v] if v == "--listen" => hold(),
         [path] if Path::new(path).is_absolute() => Profile::load(Path::new(path)).and_then(start),
         _ => {
-            println!("Usage: bh-local /absolute/path/to/private/model.json");
+            println!(
+                "Usage: bh-local [ABSOLUTE_PROFILE.json]\n\nStart a local chat. The first launch asks for your GGUF and Python paths.\nUse a specific private profile to skip setup. See LOCAL.md for requirements."
+            );
             if !matches!(args.as_slice(), [v] if v == "--help" || v == "-h") {
                 std::process::exit(2);
             }
