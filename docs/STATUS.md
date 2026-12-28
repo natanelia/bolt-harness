@@ -4,6 +4,8 @@
 
 [Packaged measurements](../evidence/alpha10/RESULTS.md) · [Platform checks](../evidence/alpha10/platforms/README.md) · [Previous release](../evidence/alpha9/RESULTS.md)
 
+A [four-way local CPU trial](../experiments/local/full-view/README.md#independent-results) on 12 unseen projects yielded **zero complete cited answers in 48 tries**. Prefix reuse reduced wait time in all 24 pairs, with 66.13% reported input reuse when enabled. The experimental decoder is excluded. The 1.5B model remains experimental for code questions.
+
 In alpha.11 source builds, a [Sandboxed file reference](TERMINAL_GOALS.md#work-across-folders) can put the exact lines from a neighboring folder into the first model request. The [offline terminal test](../scripts/check_sandbox_refs.py) checks the private copy, a same-named decoy, source replacement, rejected paths and permission changes. Downloads and recorded alpha.10 timings still use their original controller.
 
 [Two Linux builds](../evidence/development/sandbox11/README.md) agreed on the selected files, private edits and refusals. The [TLA+ checks](../formal/selected/README.md) guided a change to recheck originals after saving intent. All 16 permission transitions ran without a new static envelope. Cache usage was unavailable in that fixture.

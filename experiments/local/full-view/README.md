@@ -31,3 +31,31 @@ python3 -ISB "$p/compare_reads.py" --audit "$OUT/results.jsonl"
 Use `--probe` for the public welcome question with both settings enabled. The recorded grade asks for a bare value, which that particular question does not explicitly request. Its probe is a plumbing check only.
 
 The [revised public probe](welcome.jsonl) returned an answer with three calls. The test counted 696 reused tokens out of 1,241 input tokens. It did **not** establish an exact, cited bare-value delivery. The probe does not count in the 12-project trial.
+
+## Independent results
+
+[All 48 trials](results.jsonl) completed on Linux x86-64 with the pinned inputs. Both prefix settings and both decoders delivered **0 of 12** exact cited answers. All 48 receipts were partial with an empty answer, no references, no host changes and no unresolved effects. No incorrect positive answer was observed. Cost per qualified answer is undefined.
+
+| Decoder | Prefix reuse | Requests | Input + output tokens | Reused input | Positive reads / reporting calls | Median wait | Total wait |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard | Off | 42 | 16,396 + 1,428 | Unreported | 0 reporting | 74.805 s | 945.719 s |
+| Standard | On | 43 | 16,792 + 1,454 | 11,105 | 31 / 43 | 45.791 s | 560.005 s |
+| Complete | Off | 42 | 16,396 + 1,428 | Unreported | 0 reporting | 71.231 s | 918.354 s |
+| Complete | On | 43 | 16,792 + 1,454 | 11,105 | 31 / 43 | 42.066 s | 528.516 s |
+
+The worker reported total usage on every call. With reuse enabled, **66.13%** of inputs were reported reused in each arm. The submission-to-prompt wait fell in all 24 within-decoder pairs. Reported token totals rose slightly. These are CPU observations on a shared machine. No paid provider was involved.
+
+| Decoder | Prefix reuse | Profile setup total | Ready total | Exit total | Highest worker VmHWM |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Standard | Off | 34.883 s | 0.131 s | 4.787 s | 2,411,020 KiB |
+| Standard | On | 30.331 s | 0.104 s | 2.956 s | 2,393,656 KiB |
+| Complete | Off | 36.579 s | 0.125 s | 5.680 s | 2,413,420 KiB |
+| Complete | On | 27.169 s | 0.115 s | 3.378 s | 2,395,128 KiB |
+
+VmHWM is an approximate, per-process high-water mark. The largest controller PSS sampled after a request was 7,120 KiB. That sample cannot measure peak whole-workload memory.
+
+Per-request token count sequences matched across all 24 within-reuse decoder pairs. They cannot establish whether the coverage restriction activated or the actions were identical. Retain the standard decoder. Investigate the first missing evidence using a separate observation of the operation types on already exposed projects. The 12 questions are now development cases. Any subsequent trials on them must be labelled as such.
+
+```sh
+python3 -ISB experiments/local/full-view/compare_reads.py --audit experiments/local/full-view/results.jsonl
+```
