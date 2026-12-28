@@ -57,7 +57,7 @@ Opening a [saved model profile](local/README.md) took **3.62 / 6.09 ms** to reac
 ## What these checks establish
 
 - [Sandboxed access](runtime/README.md) lets a developer inspect code across folders, draft changes privately, run supported scripts on copied inputs and export a reviewed diff. [Upgrade and rollback](upgrade/README.md) exercise saved history and stale drafts on disposable copies.
-- The [stale-link fixture](lanes/README.md) rejected two plausible wrong patches and a stale review. The same checker passed all six cases on a scripted repair and an external diff. Guest attachment occupied 22.46 of 30.88 seconds in the scripted run, including its failed attempt.
+- The [stale-link fixture](lanes/README.md) rejected two plausible wrong patches and a stale review. The same checker passed all six cases on a scripted repair and an external diff. Starting guests, running the programs and receiving their output together occupied 22.46 of 30.88 seconds in the scripted run, including its failed attempt.
 - The [voucher exercise](pricing/README.md) distinguished two patches that both passed the four original checks. They scored 18/18 and 16/18 on additional billing cases. All examples were visible.
 - In a [separate CPU model experiment](../../experiments/local/direct-reading/README.md#what-happened-on-the-18-untouched-pairs), a shortcut returned 7 correct cited answers on 14 answerable questions, with 7 incorrect or unsupported answers. The standard route returned 3 correct, 2 incorrect and 9 incomplete. The shortcut stays experimental.
 

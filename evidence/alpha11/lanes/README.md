@@ -21,7 +21,16 @@ Durations below are seconds for one run on a shared machine. The rejected check,
 | [Scripted repair](scripted.trace.jsonl) | 30.866 | 30.877 | 30.821 | 10.493 | candidate, 10.682 |
 | [External patch](correct.trace.jsonl) | 20.036 | 20.040 | 20.010 | 0.000 | candidate, 10.556 |
 
-The scripted path spent 22.458 seconds attaching guests across three attempts, 72.7% of elapsed time. The corresponding figure for the external patch was 14.587 seconds. Images were already available. A separate local model trial shared the machine. This run gives a reason to study guest startup before spending effort optimizing the diff renderer.
+### What the host waited for
+
+| Path | Container creation | Start through final output | Cleanup | QEMU interval | Driver interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Scripted repair | 7.270 s | 22.458 s | 0.597 s | 18.804 s | 16.050 s |
+| External patch | 4.588 s | 14.587 s | 0.398 s | 12.189 s | 10.784 s |
+
+The [host timer](../../../src/guest/launcher.rs) around `container start --attach` runs through program execution and stream closure. It accounts for 72.7% of scripted elapsed time. The [emulator](../../../guest/meter.c) and [driver](../../../guest/init.c) report overlapping intervals on their own clocks. Do not add those columns or subtract their timestamps to estimate boot time. The driver includes interpreter initialization, loading source, executing checks and preparing results. This run cannot separate those costs.
+
+The guest image was already installed. A local model study shared the machine on separate CPU cores. An [older paired trial](../../../experiments/guest/launcher/blocks/README.md) measures an optional way to eliminate repeated creation while keeping one fresh guest per check.
 
 The independent probe took 12.687 s. Check the [traces](report.json) against the original inputs with the [offline reader](../../../scripts/audit_lanes.py). A separate [add-on test](../offline/agent-addons.json) checked that disabling grants prevented the first MCP dispatch.
 
