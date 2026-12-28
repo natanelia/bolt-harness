@@ -63,3 +63,21 @@ The marked reference saved a decision in the scripted controls. It did not make 
 lab=experiments/local/marked
 python3 -ISB "$lab/study.py" --dev --scripted "$lab/development.jsonl" --audit "$lab/development-model.jsonl"
 ```
+
+## Independent model results
+
+**Hold the change.** The [36 recorded chats](decisions.jsonl) completed in the predeclared order. A smaller action set helped this model finish four of the twelve tasks. It also proposed a private edit on **three of six questions**. The measurement rig withheld all three. It would be unsafe to assume that the ordinary Sandboxed chat permission implies a request to edit. No controller grant changed during an active task. All 36 original file checks and 36 downgrade checks passed.
+
+| Presentation | Exact questions | Exact closed edits | Decodes / delivered actions | Input + output tokens | Task p50 | Total task + setup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plain | 0/6 | 0/6 | 29 / 25 | 14,521 + 1,155 | 70.373 s | 772.122 + 86.319 s |
+| Marked | 0/6 | 0/6 | 38 / 38 | 24,222 + 1,264 | 90.410 s | 1,116.348 + 72.400 s |
+| Lines | 2/6 | 2/6 | 18 / 15 | 3,847 + 535 | 20.854 s | 305.535 + 122.829 s |
+
+These task times include failures, from submission to the return of the editor. Setup includes the isolated worker and weight loading. No human review took place. CPU inference occupied 771.705 s, 1,115.592 s and 304.986 s respectively. The local decoder accounted for every call, including 1,988 Plain tokens and 769 Lines tokens on withheld replies unseen by Bolt. Terminal usage alone undercounts that work. Peak sampled controller PSS was 5,964 / 5,980 / 6,040 KiB. Peak worker RSS was 2,409,712 / 2,413,724 / 2,374,012 KiB. Do not sum these distinct memory measures. Shared Linux x86-64 host, Xeon Platinum 8573C, kernel 6.18.64 and Python 3.12.14. Other work ran concurrently outside cores 0 and 1.
+
+* Plain hit eight repeated search sequences and four requests outside the study's scope. Every Marked action was another search despite the opening evidence. A shorter route to the same tools alone did not help.
+* Lines reduced the median first prompt from 2,203 to 907.5 bytes at identical developer input. Three questions reached an answer, including one wrong answer. All six requested edits changed a private file and finished. Four diffs failed the exact independent grade. They remained unverified.
+* Keep the independent grader. The next trial should require evidence of developer intent **before** offering an edit and preserve surrounding bytes mechanically. Reuse these cases only as development regressions. The data do not establish a quality or economic advantage on new projects.
+
+Audit with `python3 -ISB experiments/local/marked/study.py --scripted experiments/local/marked/controls.jsonl --audit experiments/local/marked/decisions.jsonl`.
