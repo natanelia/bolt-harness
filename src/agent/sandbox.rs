@@ -4,6 +4,63 @@ use super::*;
 use crate::{policy::Right, provider::Invocation, sandbox::runner};
 
 impl Agent<'_> {
+    /// Open an explicit selection exactly once, before buying a model decision.
+    /// Use a single observation so context trimming can never send half a set.
+    pub(super) fn sandbox_opening(&mut self, goal: &str, driver: &Driver) -> Result<()> {
+        let selections = crate::chat::sandbox_references(goal)?;
+        if selections.is_empty() {
+            return Ok(());
+        }
+        // Revalidate any previous private draft once. Each inspect verifies
+        // the current grant. request() reopens every copy before disclosure.
+        self.guard()?;
+        let mut views = Vec::with_capacity(selections.len());
+        let mut bytes = 0;
+        for request in selections {
+            let Some(Observation::Data(view)) =
+                self.sandbox_action(Action::Inspect(Inspection::Range {
+                    path: request.path,
+                    start: request.start,
+                    end: request.end,
+                    query: String::new(),
+                    include_line: false,
+                }))?
+            else {
+                return Err(Problem::blocked("Expected a private file inspection."));
+            };
+            let Some(text) = view["text"].as_str() else {
+                return Err(Problem::blocked(
+                    "Use a file for each @ reference. Nothing was sent.",
+                ));
+            };
+            bytes += text.len();
+            if view["span"].as_str().is_none()
+                || view["start"] != request.start
+                || (request.end != 0 && view["end"] != request.end)
+                || bytes > 12 * 1024
+            {
+                return Err(Problem::blocked(
+                    "Choose existing lines within 12 KiB total. Nothing was sent.",
+                ));
+            }
+            if !views
+                .iter()
+                .any(|prior: &Value| prior["span"] == view["span"])
+            {
+                views.push(view);
+            }
+        }
+        let selection = if views.len() == 1 {
+            views.pop().unwrap()
+        } else {
+            let mut combined = json!({"base":self.active_base()});
+            combined["ranges"] = Value::Array(views);
+            combined
+        };
+        self.note_observation("inspect", &selection);
+        self.deliver(driver, "inspect", selection, true)
+    }
+
     pub(super) fn sandbox_action(&mut self, action: Action) -> Result<Option<Observation>> {
         let access = self
             .trust

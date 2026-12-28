@@ -1,8 +1,10 @@
 # Bolt 5.0 implementation status
 
-28 December 2026 · 5.0.0-alpha.10 · Development preview · [Master PRD, revision 3](PRD.md)
+28 December 2026 · Source 5.0.0-alpha.11 · Packaged preview 5.0.0-alpha.10 · [Master PRD, revision 3](PRD.md)
 
-[Current measurements](../evidence/alpha10/RESULTS.md) · [Platform checks](../evidence/alpha10/platforms/README.md) · [Previous release](../evidence/alpha9/RESULTS.md)
+[Packaged measurements](../evidence/alpha10/RESULTS.md) · [Platform checks](../evidence/alpha10/platforms/README.md) · [Previous release](../evidence/alpha9/RESULTS.md)
+
+In alpha.11 source builds, a [Sandboxed file reference](TERMINAL_GOALS.md#work-across-folders) can put the exact lines from a neighboring folder into the first model request. The [offline terminal test](../scripts/check_sandbox_refs.py) checks the private copy, a same-named decoy, source replacement, rejected paths and permission changes. Downloads and recorded alpha.10 timings still use their original controller.
 
 **Gate B remains open.** Bolt is a terminal coding agent. It can investigate selected code, work through successive edits, retain the first candidate that meets the declared checks and deliver an inert patch for review. The same checker handles diffs from other tools. A successful check establishes the recorded contract on that revision. Broader correctness, live provider performance and developer acceptance require separate evidence.
 

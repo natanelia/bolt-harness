@@ -10,6 +10,7 @@ mod login;
 mod memory;
 mod mentions;
 pub(crate) use memory::Memory;
+pub(crate) use mentions::sandbox_references;
 mod palette;
 mod pick;
 mod proposal;
@@ -67,6 +68,7 @@ const GUIDE: &str =
   /files        list names in one tree           /more         next page
   /find TEXT    local literal search            /view PATH    local excerpt
   /find-all [\"tax\",\"rate\"]    group searches · --parallel for large Linux roots
+  @../app/cart.py:3-7  include lines in the first model request (Sandboxed)
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
   /ask GOAL     require read-only access          /fix GOAL     request a change

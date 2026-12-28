@@ -95,6 +95,10 @@ Choose **Sandboxed** in `/permissions` to work on two folders without giving Bol
 
 Name relative paths from the starting project, absolute paths, or a path under your home folder. Use `/view ../billing/rate.py` for a local preview. Bolt loads the files the model asks for. A directory listing contains names only. Hidden folders, system paths, sensitive names, links, special files and unsupported source are excluded. Untracked code can be read. A supported file can still contain private information. Only select a model you trust with those excerpts.
 
+**Point to the exact lines.** In alpha.11 source builds, use a leading `@` on each explicit path on the first line of your message. For example, “Compare @./total.py:1-8 with @../billing/rate.py:2” includes both selections in the first request to the model. Use `@"../Cart Library/fees.mjs":1` for spaces. The marks are optional. You can keep asking in plain language.
+
+Use `@./`, `@../`, `@~/` or an absolute path after `@`. Include up to eight selections and 12 KiB total. A path without a range opens up to 100 lines. Exact ranges must exist and fit within 200 lines each. A rejected reference stops the selection before sending any of it. Use `/view` to look locally. Referencing a file makes it available to the selected model and may use additional context.
+
 **Keep working on the draft.** Say “now run the script with that change” or ask for a second edit. Bolt reopens the last completed private diff and checks its original files before the next model request. A follow-up edit includes all pending changes. Only inputs inspected in this request enter its guest. An outdated source stops the request before spending a model call. `/view` shows files on disk. A question to the agent sees the current private copies.
 
 Use `/base` to set aside a draft, or `/forget` to clear the conversation and release it. Changing permissions or closing this terminal also ends automatic draft reuse. The old patch stays in local history under `/tasks`. `/review TASK_ID` selects an earlier diff for inspection and export without changing your active draft.

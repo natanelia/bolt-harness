@@ -100,6 +100,8 @@ For the smallest download, choose the `Bolt-5.0.0-alpha.10-preview-app-` archive
 | Windows x64 | `windows-x86_64.zip` | Wine on Linux |
 | Windows ARM64 | `windows-arm64.zip` | ARM Wine on emulated Linux |
 
+The alpha.11 source build adds [exact references across folders](docs/TERMINAL_GOALS.md#work-across-folders). In Sandboxed chat, “Compare @./cart.ts:12 with @../billing/fees.ts:3-7” puts both excerpts in the first request to your model. Packaged alpha.10 still opens these files through the regular inspection tool.
+
 **Building from source** requires Rust 1.91 or later, Cargo, a C toolchain and a linker. In the repository root, run `cargo build --locked --release --features checkpoint`. Start `./target/release/bh` or `.\target\release\bh.exe` from that same folder. [Build instructions and faster development builds](docs/BUILD.md)
 
 The full developer packages include the source, tests, docs and evidence. In the combined archive use the matching executable under `bin/`, such as `bin/macos-universal/bh` or `bin/windows-x86_64/bh.exe`. The source ZIP has no executable. [Platform checks](evidence/alpha10/platforms/README.md) · [Installation evidence](evidence/alpha10/downloads/README.md)

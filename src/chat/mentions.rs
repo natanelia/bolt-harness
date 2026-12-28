@@ -134,3 +134,177 @@ mod tests {
         }
     }
 }
+
+/// Explicit live references come only from the developer's current request.
+/// Avoid guessing bare names, npm packages, emails or quoted example text.
+/// Parsing never opens a path. The ordinary private dispatcher resolves every
+/// component and checks access again before returning any source.
+pub(crate) fn sandbox_references(goal: &str) -> Result<Vec<crate::edit::LineRange>> {
+    use crate::edit::{LineRange, line_bounds};
+    let invalid = || {
+        Problem::blocked(
+            "Use up to eight explicit sandbox files, such as @../lib/a.py or @./b.ts:2-5. No files were sent.",
+        )
+    };
+    let mut found = Vec::new();
+    if !goal.contains('@') {
+        return Ok(found);
+    }
+    // Never pick references out of a pasted document or a later code block.
+    // Consume only plain tags and @"a path with spaces":N on the request line.
+    let mut line = goal.lines().next().unwrap_or_default();
+    while !line.is_empty() {
+        line = line.trim_start_matches(|ch: char| ch.is_ascii_whitespace());
+        let end = line
+            .find(|ch: char| ch.is_ascii_whitespace())
+            .unwrap_or(line.len());
+        let (word, rest) = line.split_at(end);
+        let Some(tag) = word.strip_prefix('@') else {
+            line = rest;
+            continue;
+        };
+        let quoted;
+        let raw = if let Some(after) = line.strip_prefix("@\"") {
+            let (name, after) = after.split_once('"').ok_or_else(invalid)?;
+            let at = after
+                .find(|ch: char| ch.is_ascii_whitespace())
+                .unwrap_or(after.len());
+            let (suffix, rest) = after.split_at(at);
+            line = rest;
+            if name.contains(':') && !(cfg!(windows) && name.get(1..3) == Some(":/")) {
+                return Err(invalid());
+            }
+            let extra = suffix.trim_end_matches(['.', ',', ';', '!', '?', ')', ']']);
+            if (!extra.is_empty() && !extra.starts_with(':')) || name.ends_with(['.', ' ']) {
+                return Err(invalid());
+            }
+            quoted = format!("{name}{extra}");
+            quoted.as_str()
+        } else {
+            line = rest;
+            tag.trim_end_matches(['.', ',', ';', '!', '?', ')', ']'])
+        };
+        let drive = raw.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+            && raw.as_bytes().get(1..3) == Some(b":/");
+        if !(raw.starts_with("./")
+            || raw.starts_with("../")
+            || raw.starts_with('/')
+            || raw.starts_with("~/")
+            || (cfg!(windows) && drive))
+        {
+            continue;
+        }
+        let (path, start, end) = match raw.rsplit_once(':') {
+            Some((name, _)) if cfg!(windows) && drive && name.len() == 1 => (raw, 1, 0),
+            Some((name, selector)) => {
+                let (first, last) = line_bounds(selector).ok_or_else(invalid)?;
+                if last < first || last - first >= 200 {
+                    return Err(invalid());
+                }
+                (name, first, last)
+            }
+            None => (raw, 1, 0),
+        };
+        let tail = if drive && cfg!(windows) {
+            &path[2..]
+        } else {
+            path
+        };
+        if tail.ends_with('/')
+            || tail.contains("//")
+            || tail.is_empty()
+            || !tail
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | '~' | ' '))
+        {
+            return Err(invalid());
+        }
+        let reference = LineRange {
+            path: path.to_owned(),
+            start,
+            end,
+        };
+        if found.contains(&reference) {
+            continue;
+        }
+        if found.len() == 8 {
+            return Err(invalid());
+        }
+        found.push(reference);
+    }
+    Ok(found)
+}
+
+#[cfg(test)]
+mod sandbox_tests {
+    use super::sandbox_references as parse;
+    #[test]
+    fn only_the_developers_explicit_targets_are_inspected() {
+        for plain in [
+            "email person@../a.py",
+            "install @scope/package",
+            "Compare a.py with ../a.py",
+            "Explain @someone and @task.py",
+            "Discuss '@../x.py' and \u{60}@/tmp/example.py\u{60}",
+            "Compare @.folder/x.py with @foo/bar.ts",
+            "Read ./x.py",
+        ] {
+            assert!(parse(plain).unwrap().is_empty(), "{plain}");
+        }
+        assert_eq!(
+            parse(r#"Read @"../Cart  Library/a.js":2-3 and @./b.ts"#).unwrap()[0],
+            crate::edit::LineRange {
+                path: "../Cart  Library/a.js".into(),
+                start: 2,
+                end: 3
+            }
+        );
+        assert!(parse("Example:\n@../do_not_open.py").unwrap().is_empty());
+        let names =
+            parse("Compare @../billing/fees.py:12-18, @./tax.ts and @/tmp/č.js:4. See @./tax.ts?")
+                .unwrap();
+        assert_eq!(names.len(), 3);
+        assert_eq!(names[0].path, "../billing/fees.py");
+        assert_eq!((names[0].start, names[0].end), (12, 18));
+        assert_eq!(names[1].path, "./tax.ts");
+        assert_eq!((names[1].start, names[1].end), (1, 0));
+        assert_eq!(names[2].path, "/tmp/č.js");
+        assert_eq!((names[2].start, names[2].end), (4, 4));
+        assert_eq!(
+            parse("@~/src/entry.mjs!").unwrap()[0].path,
+            "~/src/entry.mjs"
+        );
+        if cfg!(windows) {
+            assert_eq!(
+                parse("@C:/work/entry.mjs:2").unwrap()[0].path,
+                "C:/work/entry.mjs"
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_ranges_routes_and_overflow_stop_the_entire_request() {
+        for bad in [
+            r#"@"../test file/a.py"#,
+            r#"@"../test file/a.py:2""#,
+            r#"@"../test file/a.py"b"#,
+            "@./a.py:0",
+            "@../a.py:2-1",
+            "@./a.py:2-202",
+            "@./a.py:01",
+            "@./a.py:1:1",
+            "@./a.py:1-",
+            "@./a.py:",
+            "@../x:184467440737095516160",
+            "@./a.py,../b.py",
+            "@./a.py#L2",
+            "@../folder/",
+            "@//server/a.py",
+            "@./a/*.js",
+            "@./1 @./2 @./3 @./4 @./5 @./6 @./7 @./8 @./9",
+        ] {
+            assert!(parse(&format!("See @./ok.ts and {bad}")).is_err(), "{bad}");
+        }
+        assert_eq!(parse("@./a.py:1-200").unwrap()[0].end, 200);
+    }
+}

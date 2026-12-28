@@ -2007,6 +2007,9 @@ impl Agent<'_> {
                 Driver::Codex(client)
             }
         };
+        if self.private.is_some() {
+            self.sandbox_opening(&req.goal, &driver)?;
+        }
         if let Some(focus) = focus {
             // Baseline checks and any private restore have finished. Bind
             // the normal span to the actual current revision, with the same
