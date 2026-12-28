@@ -1,0 +1,155 @@
+{
+  "schema": "bolt.guest-probe/1",
+  "sha256": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "replayed": true,
+  "status": "verified",
+  "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+  "contract": "01c10baa21d11f6a7208fb03dde51dce2640feeaab82c0d6b87ccf158ef65547",
+  "base": "5106d238ad3cd6187600df097cd9ea76733abba5c0de9944b2d4b229f01f9f7f",
+  "candidate": "b48ff6a2206fab0ea6243d6a7eb0b100ad0d123f0a3334c89b55c352284cb9fd",
+  "patch_digest": "e2510d2648e552471dd95666b611de2091adba5e8a271a85a6dd699a52eb4517",
+  "probe": {
+    "entitlement": "unknown",
+    "fixture": "lanes",
+    "guest_verified": true,
+    "inference": false,
+    "route": "guest"
+  },
+  "before": {
+    "baseline": true,
+    "check": "function examples \u00b7 offline guest \u00b7 host comparison",
+    "contract": "01c10baa21d11f6a7208fb03dde51dce2640feeaab82c0d6b87ccf158ef65547",
+    "example": {
+      "actual": [
+        [
+          "A",
+          "B"
+        ],
+        [
+          "A",
+          "C"
+        ]
+      ],
+      "arguments_unchanged": true,
+      "before": [
+        [
+          "A",
+          "B"
+        ],
+        [
+          "A",
+          "C"
+        ]
+      ],
+      "expected": [
+        [
+          "A",
+          "C"
+        ]
+      ],
+      "input": [
+        [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "A",
+            "C"
+          ],
+          [
+            "B",
+            "A"
+          ]
+        ],
+        [
+          "B"
+        ]
+      ],
+      "name": "remove B and preserve AC"
+    },
+    "failures": [],
+    "observed_digest": "290af8617b387985659d1d6bd2953b1bf7900c82f0e22e849e0216b170a88028",
+    "passed": 6,
+    "revision": "5106d238ad3cd6187600df097cd9ea76733abba5c0de9944b2d4b229f01f9f7f",
+    "skips": 0,
+    "total": 6
+  },
+  "after": {
+    "baseline": false,
+    "check": "function examples \u00b7 offline guest \u00b7 host comparison",
+    "contract": "01c10baa21d11f6a7208fb03dde51dce2640feeaab82c0d6b87ccf158ef65547",
+    "example": {
+      "actual": [
+        [
+          "A",
+          "C"
+        ]
+      ],
+      "arguments_unchanged": true,
+      "before": [
+        [
+          "A",
+          "B"
+        ],
+        [
+          "A",
+          "C"
+        ]
+      ],
+      "expected": [
+        [
+          "A",
+          "C"
+        ]
+      ],
+      "input": [
+        [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "A",
+            "C"
+          ],
+          [
+            "B",
+            "A"
+          ]
+        ],
+        [
+          "B"
+        ]
+      ],
+      "name": "remove B and preserve AC"
+    },
+    "failures": [],
+    "observed_digest": "a8889cd038f1960cf3e1afbbbb42b347aa786026eb43673ac8efed3adfcbc74b",
+    "passed": 6,
+    "revision": "b48ff6a2206fab0ea6243d6a7eb0b100ad0d123f0a3334c89b55c352284cb9fd",
+    "skips": 0,
+    "total": 6
+  },
+  "usage": {
+    "api_key_calls": 0,
+    "billed_microusd": 0,
+    "cached_input_tokens": 0,
+    "chatgpt_requests": 0,
+    "checks": 2,
+    "codex_invocations": 0,
+    "decisions": 0,
+    "edits": 1,
+    "guest_attempts": 2,
+    "input_tokens": 0,
+    "invalid_actions": 0,
+    "output_tokens": 0,
+    "repeated_reads": 0,
+    "reported_turns": 0
+  },
+  "host_changes": false,
+  "unresolved_effects": [],
+  "runner": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+  "elapsed_us": 12687190,
+  "first_eligible_us": 12684948
+}
