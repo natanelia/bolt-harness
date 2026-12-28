@@ -140,6 +140,47 @@ class ChatCapture(unittest.TestCase):
             with self.assertRaises(ValueError):
                 chat.view("welcome", bad, 80)
 
+    def test_sibling_example_needs_current_sandbox_inputs(self):
+        p = dict(live=True, sandboxed=True, private_edits=True, project_edits=False, host_commands=False)
+        ctx = dict(goal=chat.TRY, mode="chat", permissions=p, base="r0", recent=[])
+        self.assertEqual(chat.decide(ctx)["path"], "../billing/fees.py")
+        ctx["recent"].append(dict(op="inspect", result=dict(
+            span="s33", text=chat.SIBLING_SOURCE, copy="folder1/fees.py")))
+        self.assertEqual(chat.decide(ctx), dict(op="change", base="r0",
+                         edits=[dict(span="s33", old="550", new="600")]))
+        for change in (dict(private_edits=False), dict(host_commands=True), dict(sandboxed=False)):
+            with self.assertRaises(ValueError):
+                chat.decide(dict(ctx, permissions=dict(p, **change)))
+        ctx["recent"].append(dict(op="change", result=dict(changed=["folder1/fees.py"])))
+        self.assertEqual(chat.decide(ctx), dict(op="finish", refs=[], answer=chat.SUMMARY))
+
+    def test_sandbox_image_requires_a_private_unverified_change(self):
+        def private_result(**changes):
+            event = result(True)
+            box = dict(changed_files=1, private_edits=1, verified=False, patch_bytes=111, prior=None)
+            event["receipt"].update(answer=chat.SUMMARY, sandboxed=box, host_changes=False)
+            event["receipt"].update(changes)
+            proc = SimpleNamespace(stdout=json.dumps(event).encode(), stderr=b"", returncode=5)
+            with patch.object(chat.subprocess, "run", return_value=proc):
+                return chat.private_evidence("bh", Path("home"), Path("example.bolt"))
+
+        self.assertIs(private_result()["host_changes"], False)
+        for change in (dict(host_changes=True), dict(status="verified"), dict(unresolved_effects=["x"]),
+                       dict(answer="not this example")):
+            with self.assertRaises(ValueError):
+                private_result(**change)
+
+    @unittest.skipUnless(chat.shutil.rmtree.avoids_symlink_attacks, "requires a local Linux temp folder")
+    def test_reserved_source_directory_never_reused_or_cleaned(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True), \
+                patch.object(chat, "SHOP", Path(directory)), patch.object(chat, "exercise") as exercise:
+            file = Path(directory) / "original"
+            file.write_bytes(b"untouched")
+            with self.assertRaises(FileExistsError):
+                chat.capture(file, 80)
+            exercise.assert_not_called()
+            self.assertEqual(file.read_bytes(), b"untouched")
+
     def test_existing_directory_no_dispatch(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(chat, "capture") as capture, \
                 patch.object(chat.sys, "argv", ["render_chat10.py", "bh", "--out", directory]), \

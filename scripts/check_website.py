@@ -145,7 +145,8 @@ def check_examples(pages):
         "4 tests passed", "A $30 voucher leaves $5.50 to pay.", "shop/pricing.py +1 −1")),
         "The homepage sample must match the checkout example")
     require(all(term in home for term in (
-        "Read only", "Trusted", "Full access", "delete files", "network", "this chat only")),
+        "Read only", "Trusted", "Sandboxed", "across folders", "private copies",
+        "No direct saves or host commands", "Full access", "delete files", "network", "this chat only")),
         "The permissions summary must disclose the scope of direct commands")
     require(not re.search(r"(?<![\w/])/(?:read|file|test|review|check|run)\b", home, re.I),
             "Agent activity must not be presented as a chain of user commands")
@@ -238,7 +239,7 @@ def check_route(cmd, diff, passed, body):
             "The read-only URL explanation must match the web sample without claiming a change")
 
 
-SCREENS = {"start": "welcome", "answer": "answer", "change": "patch"}
+SCREENS = {"start": "welcome", "answer": "answer", "draft": "draft", "change": "patch"}
 
 
 def check_screenshots(home, binary):
@@ -246,7 +247,7 @@ def check_screenshots(home, binary):
     version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
     driver = hashlib.sha256((ROOT / "scripts/render_chat10.py").read_bytes()).hexdigest()
     text = " ".join("".join(home.parts).split())
-    require(all(s in text for s in ("Captured offline in Bolt with scripted replies", "saved an unverified patch", "No tests ran.")),
+    require(all(s in text for s in ("Captured offline in Bolt with scripted replies", "saved an unverified patch", "draft stayed private", "No tests ran.")),
             "Terminal screenshots must disclose the scripted session and unverified result")
     fingerprints = set()
     for form, columns in (("desktop", 80), ("phone", 52)):
@@ -261,6 +262,8 @@ def check_screenshots(home, binary):
         require(set(images) == set(SCREENS.values()) and images["answer"]["status"] == "answered"
                 and images["answer"]["citations"] == ["shop/pricing.py:6", "shop/shipping.py:4"]
                 and images["answer"]["host_changes"] is False and images["patch"]["status"] == "partial"
+                and images["draft"]["host_changes"] is False and images["draft"]["status"] == "partial"
+                and images["draft"]["private_edits"] == 1 and images["draft"]["checks"] == 0
                 and images["patch"]["checks"] == 0 and images["patch"]["host_changes"] is True,
                 f"Unexpected {form} evidence")
         for name, meta in images.items():
@@ -269,6 +272,7 @@ def check_screenshots(home, binary):
             path = file.relative_to(SITE).as_posix()
             require(hashlib.sha256(image).hexdigest() == meta["sha256"]
                     and f'viewBox="0 0 {meta["width"]} {meta["height"]}"'.encode() in image
+                    and (name != "draft" or (b"Sandboxed" in image and b"No project files were saved." in image))
                     and (name != "patch" or (b"Unverified patch" in image and b"Saved to project" in image))
                     and ("source" if form == "phone" else "img", path) in home.links
                     and home.links.count(("a", path)) == 2, f"Broken screenshot or links for {path}")
@@ -277,7 +281,7 @@ def check_screenshots(home, binary):
         with binary.open("rb") as stream:
             require(hashlib.file_digest(stream, "sha256").hexdigest() in fingerprints,
                     "Screenshots do not match the supplied Bolt executable")
-    print("Verified six terminal captures and their evidence.")
+    print("Verified eight terminal captures and their evidence.")
 
 
 def static_checks(require_downloads, binary=None):
@@ -386,11 +390,11 @@ def check_gallery(page):
     page.set_viewport_size(dict(width=1300, height=860))
     page.goto(ORIGIN + "index.html#screenshots")
     tabs = page.locator(".screen-tabs")
-    require(tabs.get_by_role("tab").all_text_contents() == ["Start", "Answer", "Change"],
-            "Expected three screenshot controls")
+    require(tabs.get_by_role("tab").all_text_contents() == ["Start", "Answer", "Draft", "Change"],
+            "Expected four screenshot controls")
     page.locator("#view-answer").focus()
     for stroke, key in (("Home", "start"), ("ArrowLeft", "change"), ("ArrowRight", "start"),
-                        ("End", "change"), ("ArrowLeft", "answer")):
+                        ("End", "change"), ("ArrowLeft", "draft"), ("ArrowLeft", "answer")):
         page.keyboard.press(stroke)
         require(tabs.locator('a[aria-selected=true]:focus').get_attribute("aria-controls") == "screen-" + key
                 and page.locator("#screenshots [role=tabpanel]:visible").count() == 1,

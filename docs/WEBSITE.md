@@ -24,6 +24,18 @@ The homepage and [first prompt table](../website/measurements.html#prompt) use t
 
 The source ZIP includes records for all three releases under `evidence/alpha9`, `evidence/alpha8` and `evidence/alpha7`. The separate `bolt-measurements.zip` preserves the **alpha.7** CLI, file and terminal studies, 500 additional startup pairs per launch mode, checkout patches and rechecks, and methodology notes.
 
+## Capture the terminal gallery
+
+Use the matching Linux x86-64 executable. The script opens two real terminals in a temporary checkout, first signed out and then with a scripted offline peer. It sends a question, a Trusted edit and a Sandboxed request for a sibling folder. Both files on disk must match their expected contents. A verified claim, stale citation, direct save in the sandbox or cropped terminal line stops capture. The example uses an exclusive new directory at `/tmp/bolt-shop` so the displayed path is reproducible. If this name is in use, capture stops before writing to it.
+
+```sh
+shots=$(mktemp -d)
+python3 -EsB scripts/render_chat10.py "$BH" --columns 80 --out "$shots/desktop"
+python3 -EsB scripts/render_chat10.py "$BH" --columns 52 --out "$shots/phone"
+```
+
+Inspect the SVGs and compare the two capture receipts. Stage all four SVGs and the matching capture.json for each width in the respective `website/assets/terminal/` directory. Use `--capture-binary "$BH"` with the website check to bind the screenshots to the release.
+
 ## Verify and package
 
 Run these offline checks from the complete repository on Linux with Python 3.11 or later.

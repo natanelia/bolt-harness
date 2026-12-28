@@ -149,6 +149,7 @@
             <div class="screen-tabs" aria-label="Terminal screenshots">
               <a id="view-start" href="#screen-start">Start</a>
               <a id="view-answer" href="#screen-answer">Answer</a>
+              <a id="view-draft" href="#screen-draft">Draft</a>
               <a id="view-change" href="#screen-change">Change</a>
             </div>
             <figure id="screen-start">
@@ -185,6 +186,23 @@
                 </span>
               </figcaption>
             </figure>
+            <figure id="screen-draft">
+              <picture>
+                <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/draft.svg" width="534" height="504">
+                <img src="assets/terminal/desktop/draft.svg" width="830" height="496" alt="In Sandboxed access, Bolt drafts a shipping fee increase from $5.50 to $6 in a sibling billing folder. Neither project is changed. No tests ran." fetchpriority="low">
+              </picture>
+              <figcaption>
+                <span>Private draft · unverified</span>
+                <span class="shot-desktop">
+                  <a href="assets/terminal/desktop/draft.svg" aria-label="Open image of the private draft in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <a href="assets/terminal/desktop/draft.svg" aria-label="Download the private draft screenshot as SVG" download="Bolt-draft-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                </span>
+                <span class="shot-phone">
+                  <a href="assets/terminal/phone/draft.svg" aria-label="Open image of the private draft in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <a href="assets/terminal/phone/draft.svg" aria-label="Download the private draft screenshot as SVG" download="Bolt-draft-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                </span>
+              </figcaption>
+            </figure>
             <figure id="screen-change">
               <picture>
                 <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/patch.svg" width="534" height="456">
@@ -202,13 +220,13 @@
                 </span>
               </figcaption>
             </figure>
-            <p id="screen-note">Captured offline in Bolt with scripted replies. Bolt saved an unverified patch in a temporary project. No tests ran.</p>
+            <p id="screen-note">Captured offline in Bolt with scripted replies. The draft stayed private. In Change, Bolt saved an unverified patch in a temporary project. No tests ran.</p>
           </section>
           <div class="rules">
             <article>
               <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 9h20M6 23h20M16 5v8M10 19v8M22 19v8"/></svg>
               <h3>Set permissions.</h3>
-              <p>Explore with Read only. Trust a project once to edit its files. Change access with <code>/permissions</code> and keep chatting.</p>
+              <p>Trust a project once to edit its files. Choose Sandboxed to try changes across folders without touching the originals. Adjust access anytime with <code>/permissions</code>.</p>
             </article>
             <article>
               <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="22" rx="4"/><path d="M9 12h7m-3.5-3.5v7M9 21h7m4-9h3m-3 9h3"/></svg>
@@ -272,6 +290,7 @@
             <summary>Which files can Bolt change?</summary>
             <p><strong>Read only</strong> lets Bolt inspect supported files in your project and answer questions. It can’t edit files or run project tests.</p>
             <p><strong>Trusted</strong> lets Bolt run supported checks and save edits to eligible existing source files on Linux and macOS. It can save unverified changes if no check is selected. Bolt remembers Read only or Trusted for the folder and model until you change access or type <code>/untrust</code>.</p>
+            <p><strong>Sandboxed</strong> lets Bolt read eligible code across folders and draft edits on private copies. Try “Update the app and the library next to it.” Ask a follow-up to refine the draft, then review and export the diff. No direct saves or host commands. Access lasts for this chat only.</p>
             <p><strong>Full access</strong> can run commands directly as you, use the network and read, change or delete files anywhere your account can. These commands run without a sandbox or another confirmation. Full access lasts for this chat only.</p>
           </details>
           <details id="tools">
@@ -280,11 +299,11 @@
           </details>
           <details>
             <summary>Does my code leave my computer?</summary>
-            <p>Local search and file previews stay on your machine. Asking a cloud model can send your request, code including untracked files, and tool results to that provider. A local model can keep inference on your machine. Commands in Full access can use the network.</p>
+            <p>Local search and file previews stay on your machine. Asking a cloud model can send your request, code including untracked files, and tool results to that provider. Sandboxed keeps the originals unchanged, but the selected model can still receive code. A local model can keep inference on your machine. Commands in Full access can use the network.</p>
           </details>
           <details>
             <summary>Can Bolt run my tests?</summary>
-            <p>On Linux x86-64, install the <a class="inline" href="downloads/Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz" download>Linux test guest</a> to run supported Python, JavaScript and TypeScript checks in isolation. The guest runs the same checks before and after a repair. Commands in Full access run outside this isolation and do not receive an independent verification.</p>
+            <p>On Linux x86-64, install the <a class="inline" href="downloads/Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz" download>Linux test guest</a> to run supported Python, JavaScript and TypeScript checks in isolation. Bolt runs the same registered checks before and after a repair. In Sandboxed, the guest runs supported scripts on copies opened for that request. Its output is unverified. Commands in Full access run outside this isolation and do not receive an independent verification.</p>
           </details>
         </div>
       </div>

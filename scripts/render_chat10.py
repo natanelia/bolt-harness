@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture three actual Bolt PTY views with a scripted Unix peer and no network."""
+"""Capture four actual Bolt PTY views with a scripted Unix peer and no network."""
 import argparse
 from contextlib import contextmanager
 from hashlib import sha256
@@ -11,7 +11,7 @@ import re
 import secrets
 import subprocess
 import sys
-import tempfile
+import shutil
 import termios
 from types import SimpleNamespace
 from xml.sax.saxutils import escape
@@ -55,10 +55,35 @@ ANSWER = "Checkout adds the $5.50 shipping fee first.\nThe $30 voucher covers th
 FIX = "Apply vouchers to items only."
 CHANGE = "The $5.50 shipping fee stays separate."
 CITATIONS = [(PRICE, 6), (SHIP, 4)]
+TRY = "Try a $6 shipping fee in ../billing."
+SIBLING = "../billing/fees.py"
+SUMMARY = "The draft raises shipping from $5.50 to $6."
+SIBLING_SOURCE = "SHIPPING_CENTS = 550\n"
+# The full sibling path is visible on screen. Reserve this descriptive,
+# deterministic location exclusively or fail without touching it.
+SHOP = Path("/tmp/bolt-shop")
+
+
+def private_fee(ctx):
+    require(ctx["mode"] == "chat" and ctx["permissions"] == dict(
+        live=True, sandboxed=True, private_edits=True, project_edits=False, host_commands=False),
+        "Not the sandboxed permission")
+    recent = ctx["recent"]
+    if not recent:
+        return dict(op="inspect", path=SIBLING, start=1, end=0, query="")
+    if len(recent) == 1:
+        read = recent[0]["result"]
+        require(read["text"] == SIBLING_SOURCE and read["copy"] == "folder1/fees.py", "Wrong sibling")
+        return dict(op="change", base=ctx["base"], edits=[dict(span=read["span"], old="550", new="600")])
+    require(len(recent) == 2 and recent[-1]["result"]["changed"] == ["folder1/fees.py"],
+            "No private edit")
+    return dict(op="finish", answer=SUMMARY, refs=[])
 
 
 def decide(ctx):
     """Propose just the fixture's reads, edit and answers through the real tool protocol."""
+    if ctx["goal"] == TRY:
+        return private_fee(ctx)
     question = ctx["goal"] == ASK
     require(ctx["mode"] == "chat" and ctx["goal"] in (ASK, FIX)
             and [(f["path"], f["editable"]) for f in ctx["files"]] == [(PRICE, True), (SHIP, True)],
@@ -160,8 +185,34 @@ def receipt(binary, home, journal, saved):
                 citations=[f'{r["path"]}:{r["line"]}' for r in refs])
 
 
+def private_evidence(binary, home, journal):
+    proc = subprocess.run([binary, "--json", "--state", home / "state", "review", journal.stem],
+                          cwd=home / "checkout", env=dict(HOME=str(home), PATH=""),
+                          stdin=subprocess.DEVNULL, timeout=5, capture_output=True)
+    events = terminal(proc.stdout, journal.stem)
+    result = events[-1]["receipt"]
+    usage = result["usage"]
+    sandbox = result["sandboxed"]
+    require(not proc.stderr and proc.returncode == events[-1]["exit"] == result["exit"] == 5
+            and result["status"] == "partial" and result["answer"] == SUMMARY
+            and result["provider"] == "local" and result["local"]["fixture"] is True
+            and result["intent"] == "chat" and result["host_changes"] is False
+            and not result["unresolved_effects"] and result["contract"] is None
+            and usage["edits"] == sandbox["private_edits"] == sandbox["changed_files"] == 1
+            and sandbox["prior"] is None and sandbox["verified"] is False and sandbox["patch_bytes"] > 0
+            and usage["local_requests"] == usage["decisions"] == 3
+            and all(usage[k] == 0 for k in ("checks", "guest_attempts", "chatgpt_requests",
+                                           "api_key_calls", "codex_invocations", "invalid_actions")),
+            "Unexpected private outcome or external request")
+    return dict(status=result["status"], host_changes=result["host_changes"], checks=usage["checks"],
+                private_edits=sandbox["private_edits"], citations=[])
+
+
 def exercise(binary, home, columns):
     project = home / "checkout"
+    billing = home / "billing"
+    billing.mkdir()
+    (billing / "fees.py").write_bytes(SIBLING_SOURCE.encode())
     (project / "shop").mkdir(parents=True)
     for relative, body in SOURCE.items():
         (project / relative).write_bytes(body.encode())
@@ -192,13 +243,24 @@ def exercise(binary, home, columns):
             first, = state.glob("*.bolt")
             answered = receipt(binary, home, first, False)
             patch = step(fd, FIX)
+            second, = set(state.glob("*.bolt")) - {first}
+            saved = receipt(binary, home, second, True)
+            checkout(project, AFTER)
+            notice = step(fd, "/permissions", permission=True)
+            require(b"[s] Sandboxed" in notice, "Sandboxed permission missing")
+            type_code(child, fd, b"s")
+            require(b"Sandboxed for this chat." in step(fd), "Did not enter Sandboxed access")
+            draft = step(fd, TRY)
             require(peer.poll() is None, "Local fixture stopped")
     require(key.encode() not in welcome + answer + patch and os.fsencode(home) not in welcome + answer + patch,
             "Private fixture data appeared in a capture")
     checkout(project, AFTER)
-    second, = set(state.glob("*.bolt")) - {first}
-    saved = receipt(binary, home, second, True)
-    return dict(welcome=welcome, answer=answer, patch=patch), dict(answer=answered, patch=saved)
+    checkout(billing, {"fees.py": SIBLING_SOURCE})
+    third, = set(state.glob("*.bolt")) - {first, second}
+    private = private_evidence(binary, home, third)
+    require(key.encode() not in draft, "Private key appeared in sandbox capture")
+    return (dict(welcome=welcome, answer=answer, draft=draft, patch=patch),
+            dict(answer=answered, draft=private, patch=saved))
 
 
 # True xterm indexed colors for 75, 236 and 255. The normal, dim and
@@ -211,10 +273,11 @@ COLORS = {
     "31": "#ff8e97", "32": "#77dda9", "1;33": "#ffcb72", "36": "#82d7ee",
 }
 TITLES = dict(welcome="New chat", answer="A question with source references",
-              patch="A saved patch without tests")
+              patch="A saved patch without tests", draft="A private edit in a sibling folder")
 DESCRIPTIONS = dict(
     welcome="A fresh, signed-out terminal. No model request.",
     answer=f"Scripted local peer. {ASK} {ANSWER} See {PRICE} line 6 and {SHIP} line 4.",
+    draft=f"Scripted local peer. {TRY} {SUMMARY} Neither project changed. No tests ran.",
     patch=f"Scripted local peer. {FIX} Bolt saved the change to a disposable project. No tests ran.",
 )
 CELL, ROW, MARGIN = 10, 24, 20
@@ -265,11 +328,16 @@ def expected(kind, columns):
     body = {
         "welcome": f"{header} What should we build? /login Sign in with ChatGPT /help Guide",
         "answer": f"{ASK} {working} • Read {SHIP} ◈ Bolt {ANSWER} {PRICE}:6 {SHIP}:4",
+        "draft": f"{TRY} ● Working Ctrl+C to stop • Read {SHOP}/billing/fees.py • Edited 1 file privately "
+                 "folder1/fees.py · changed lines only @@ -1 +1 @@ -SHIPPING_CENTS = 550 +SHIPPING_CENTS = 600 "
+                 f"◈ Bolt ! Sandboxed · unverified {SUMMARY} No project files were saved. /review · /export DIR",
         "patch": f"{FIX} {working} {PRICE} · changed lines only @@ -3,4 +3,4 @@ "
                  f"- return {OLD} + return {NEW} ◈ Bolt ! Unverified patch {CHANGE} "
                  "No test or verification contract was selected. Saved to project · /review for full diff",
     }[kind]
     footer = "gpt-6.2-sol · checkout" if kind == "welcome" else "Local · checkout · Trusted"
+    if kind == "draft":
+        footer = "Sandboxed · Local · checkout"
     rail = "─" * (columns - 3)
     keys = "Ctrl+J New line " if columns >= 55 else ""
     return " ".join((f"{body} ╭{rail}╮ │ Ask Bolt to build, fix, or explain… │ "
@@ -356,8 +424,15 @@ def capture(binary, columns):
     require("BOLT_MANAGED_POLICY" not in os.environ, "Run in an unmanaged, disposable test environment")
     require(columns == 52 or 72 <= columns <= 86, "Choose 52 phone columns or 72 through 86 desktop columns")
     identity = lab.sha(binary)
-    with tempfile.TemporaryDirectory(prefix="bh-") as temp:
-        screens, evidence = exercise(binary, Path(temp).resolve(), columns)
+    require(shutil.rmtree.avoids_symlink_attacks and SHOP.parent.resolve() == SHOP.parent,
+            "Use a Linux host with a local /tmp")
+    SHOP.mkdir(mode=0o700)
+    before = SHOP.stat(follow_symlinks=False)
+    try:
+        screens, evidence = exercise(binary, SHOP, columns)
+    finally:
+        require(os.path.samestat(before, SHOP.stat(follow_symlinks=False)), "Fixture directory changed")
+        shutil.rmtree(SHOP)
     require(identity == lab.sha(binary), "Executable changed during capture")
     files = {}
     images = {}
@@ -378,7 +453,7 @@ def capture(binary, columns):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("binary", type=Path, help="Trusted Linux alpha.10 bh executable")
-    p.add_argument("--out", required=True, type=Path, help="New directory for the three SVGs and receipt")
+    p.add_argument("--out", required=True, type=Path, help="New directory for the four SVGs and receipt")
     p.add_argument("--columns", type=int, default=80, help="72–86 columns or 52 for phones")
     args = p.parse_args()
     if os.path.lexists(args.out):
@@ -388,7 +463,7 @@ def main():
     for name, data in files.items():
         with (args.out / name).open("xb") as out:
             out.write(data)
-    print("Captured welcome.svg, answer.svg and patch.svg. Scripted local peer. No model or project tests ran.")
+    print("Captured welcome.svg, answer.svg, draft.svg and patch.svg. Scripted local peer. No model or project tests ran.")
 
 
 if __name__ == "__main__":

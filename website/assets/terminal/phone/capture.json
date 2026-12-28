@@ -1,7 +1,7 @@
 {
-  "binary_sha256": "c5a2354b07bd4275fae22cdbb78679f9fc1c2041d4144dcbc3a905fed280a205",
+  "binary_sha256": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
   "columns": 52,
-  "driver_sha256": "398dd5f7c6964aea278605eacfceb5356d6c5fa13e7a6a4f8b5e151d9f3ca2a5",
+  "driver_sha256": "653220489f20ae0551553990c1f4fd065021ecdaea33e92d1877d11ed002a0ec",
   "images": {
     "answer": {
       "checks": 0,
@@ -18,6 +18,21 @@
       "rows": 17,
       "sha256": "4d4b9c560ed37e58d458e5066da285dc3089b412e05ae963867a98f3f20aceb7",
       "status": "answered",
+      "width": 534
+    },
+    "draft": {
+      "checks": 0,
+      "citations": [],
+      "cursor": [
+        16,
+        3
+      ],
+      "height": 504,
+      "host_changes": false,
+      "private_edits": 1,
+      "rows": 20,
+      "sha256": "eb9a20e13286451e78c1e9625de684ffe5f7687d78ac8f09bc04a7c709886ee8",
+      "status": "partial",
       "width": 534
     },
     "patch": {
