@@ -68,3 +68,30 @@ python3 -ISB experiments/search/dispatch/model/check_lanes.py --tlc-jar "$TLC"
 ```
 
 TLC 1.8.0 and tla-ts 0.0.24 [both explored](model/ReaderLanes.report.json) 8,686 distinct states to depth 29. They checked termination, rejected six deliberately incorrect variants and reached five required cases, including two failures completing out of order and a shared writer reaching the final group. This finite abstraction assumes admitted I/O eventually returns. It does not cover OS scheduling, Rust channel wiring, path validation or the contents of frames. Real process tests remain necessary.
+
+## Results on Linux x86-64
+
+**Keep the existing reader.** The apparent win with three private directory handles in the [20-round screen](pilot.jsonl) disappeared in the [100-round repeat](repeat.jsonl). Four readers also cost more CPU. None of the changes qualifies for a new default.
+
+The screen used seed 179313. For each metric, the number below is the largest ratio to the release across both commands at both p50 and p95. Smaller is better.
+
+| Change | Wall | CPU | PSS |
+| --- | ---: | ---: | ---: |
+| Three separate handles | 0.973 | 0.976 | 1.003 |
+| Four separate handles | 0.996 | 1.073 | 1.000 |
+| Writer also reads | 1.038 | 1.101 | 1.004 |
+
+The repeat used seed 604349. Times are milliseconds. PSS is the median in KiB. Wins are strict paired wall-time wins against the Codex tool in the same round.
+
+| Tool | p50 | p95 | CPU p50 | PSS | Wins / 100 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct ripgrep, four threads | 33.719 | 45.743 | — | — | 99 |
+| Codex tool, four threads | 69.793 | 117.183 | — | — | — |
+| Released Bolt, ordinary | 123.564 | 166.545 | 123.673 | 3,900 | 5 |
+| Separate handles build, ordinary | 122.260 | 171.502 | 121.667 | 3,904 | 5 |
+| Released Bolt, parallel | 69.041 | 140.261 | 169.022 | 3,896 | 57 |
+| Three separate handles, parallel | 70.737 | 122.584 | 172.852 | 3,904 | 43 |
+
+The released parallel reader finished first in 57 pairs against Codex, with a higher p95. The trial reader reduced that p95 relative to Bolt, but lost at the median. The read protocol still does a second pass. Both experiments used 8,192 generated files (4 MiB total), warm overlayfs, a Xeon Platinum 8573C, kernel 6.18.64, Python 3.12.14, four logical CPUs and a four-CPU quota. Neither run recorded cgroup throttling. Ambient contention can still change the tail. The same host also held mostly idle churn sessions. All builds completed the controls and returned the intended results. This measures one local tool interaction on one workload. It excludes inference and human review.
+
+To recompute the table, run `python3 -ISB experiments/search/dispatch/measure.py --audit experiments/search/dispatch/repeat.jsonl`. Use `pilot.jsonl` for the first screen. The reference versions were Codex CLI 0.172.0-alpha.2 and ripgrep 15.2.0. Full binary identities and the trial order are in the raw files.
