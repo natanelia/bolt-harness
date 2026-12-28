@@ -1,0 +1,101 @@
+--- a/experiments/local/marked/study.py
++++ b/experiments/local/marked/study.py
+@@ -34,8 +34,8 @@
+ CHECKER = "a35aa9011e8ae6dbc6224c10ae8850b103a3b1fdc8cdb1a04edda1bc6dc0897c"
+ LAUNCHER = "e30588f0b52b2bdf6ce6f262ca5a3dede4c56d8c6f10f761f3cd5405301f9148"
+ SOURCE = ROOT / "integrations/local/chat.py"
+-ARMS = ("plain", "marked", "lines")
+-SEED = 374650
++ARMS = ("tokens", "marked", "lines")
++SEED = 611932
+ HOLDOUT = {"cases.json": "5d9bdc6438c5c727f550def4f2806cce31ca89b3eef033d6be2c1a62fb3cfa6b",
+            "grade.py": "0ff28b2b7ffc9583bdc3c9ac919df65f2793365cffc0bb31f67e3260ae355b54"}
+ CPU = [0, 1]
+@@ -160,7 +160,7 @@
+     i = launch.index("--")
+     require(launch[-1] == "worker.py", "Unknown worker")
+     launch[-1] = "decode.py"
+-    for src in [SOURCE, HERE/"decode.py", HERE/"adapter.py"]:
++    for src in [SOURCE, HERE/"decode.py", HERE/"adapter.py", HERE/"choice.py"]:
+         launch[i:i] = ["--ro-bind", src, "/worker/"+src.name]
+     with subprocess.Popen(launch, cwd=root, env=dict(terminal.ENV, BOLT_LOCAL_SECRET=key),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+@@ -241,7 +241,7 @@
+                 "Invalid request trace")
+         offer = s["offered"]
+         require(set(offer) == {"prompt","schema","size","lines"} and type(offer["lines"]) is bool
+-                and (r["arm"] == "lines" or not offer["lines"]) and proof.integer(offer["size"],1,65536)
++                and (r["arm"] in ("lines","tokens") or not offer["lines"]) and proof.integer(offer["size"],1,65536)
+                 and all(proof.HEX.fullmatch(offer[k]) for k in ("prompt","schema")), "Invalid offer")
+         op = "incomplete"
+         if "usage" in s:
+@@ -288,7 +288,7 @@
+     ops = calls(r,native)
+     if opening is not None:
+         require(starting(r) == opening, "Unplanned initial input or presentation")
+-    require(r["arm"] != "lines" or r["steps"][0]["offered"]["lines"], "Missing opening offer")
++    require(r["arm"] == "marked" or r["steps"][0]["offered"]["lines"], "Missing opening offer")
+     edited = r["usage"]["edits"]
+     require(not edited or row["kind"] == "edit", "Changed a read-only task")
+     exact = proof.check_proof(c,r["private"],edited)
+@@ -326,7 +326,7 @@
+ 
+ 
+ def inputs(dev):
+-    files = ([HERE/k for k in ("study.py","decode.py","adapter.py")]
++    files = ([HERE/k for k in ("study.py","decode.py","adapter.py","choice.py","lab.py")]
+              + [PREVIOUS/k for k in ("run.py","worker.py","grade.py","cases.py")]
+              + [ROOT/"scripts"/k for k in ("check_chat.py","check_statusline.py")]
+              + [terminal.SERVICE, SOURCE])
+@@ -334,7 +334,7 @@
+ 
+ 
+ def heading(dev, prior):
+-    return dict(schema="bolt.marked/1", controller=TERMINAL, checker=CHECKER, model=adapter.MODEL,
++    return dict(schema="bolt.pointer-study/1", controller=TERMINAL, checker=CHECKER, model=adapter.MODEL,
+                 cpu=CPU, context=16384, threads=2, batch=512, order_seed=SEED,
+                 limits=proof.LIMITS, control=prior, development=dev, driver=inputs(dev),
+                 bwrap=terminal.BWRAP_SHA, runtime="llama-cpp-python 0.3.19 CPU")
+@@ -415,7 +415,7 @@
+         findings.append((r,value))
+         openings[name,arm] = starting(r)
+     for name in suite:
+-        require(openings[name,"marked"][0] == openings[name,"lines"][0], "Different marked user input")
++        require(openings[name,"marked"][0] == openings[name,"lines"][0] == openings[name,"tokens"][0], "Different marked user input")
+     return openings, summarize(findings)
+ 
+ 
+--- a/experiments/local/marked/decode.py
++++ b/experiments/local/marked/decode.py
+@@ -39,13 +39,20 @@
+         # For the synthetic control, only test the static eligibility rules
+         # against the intended model identity. No fixture can invoke a model.
+         offer = None
+-        if profile["arm"] == "lines":
+-            offer = adapter.present(peer, dict(request, model=base.MODEL) if decode is None else request)
++        if profile["arm"] in ("lines", "tokens"):
++            import choice as pointers
++            module = pointers if profile["arm"] == "tokens" else adapter
++            offer = module.present(peer, dict(request, model=base.MODEL) if decode is None else request)
+         actual = offer.render(request) if offer else chat.permitted(peer, request)
+         schema = actual["response_schema"]
+         write(offered=dict(prompt=sha(actual["prompt"].encode()), schema=sha(encode(schema)),
+                            size=len(actual["prompt"].encode()), lines=bool(offer)))
+         if decode is None:
++            # The Tokens control pins the actual prompt and grammar above,
++            # then uses a canonical action to test the terminal and scorer.
++            # Separately exercise the exact token translator in unit tests.
++            if profile["arm"] == "tokens":
++                offer = None
+             choice = profile["script"][turn-1]
+             if offer:
+                 require("choice" in choice, "Unknown scripted offer")
+@@ -93,7 +100,7 @@
+     import chat
+     import adapter
+     profile = peer.strict_object(Path("contract.json").read_bytes())
+-    require(sha(Path("peer.py").read_bytes()) == base.PEER and profile["arm"] in ("plain", "marked", "lines")
++    require(sha(Path("peer.py").read_bytes()) == base.PEER and profile["arm"] in ("tokens", "marked", "lines")
+             and sha(Path("adapter.py").read_bytes()) == profile["adapter"]
+             and sha(Path("chat.py").read_bytes()) == profile["launcher"], "Unrecognized bridge or decoder")
+     decode, model = None, peer.FIXTURE
