@@ -1,6 +1,6 @@
 # Bolt 5.0 · Product requirements · Revision 3
 
-27 December 2026 · Engineering baseline · [Implementation and evidence](STATUS.md) · [Previous revision](PRD_REVISION_2.md)
+28 December 2026 · Engineering baseline · [Implementation and evidence](STATUS.md) · [Previous revision](PRD_REVISION_2.md)
 
 **Promise.** A developer can give a coding task to their chosen model, keep working in their terminal, and get a correct, reviewable result with less waiting, memory and paid context. Bolt protects existing work, shows what changed and says exactly what remains uncertain.
 
@@ -22,7 +22,8 @@ Optimize wall time to a qualified result, total dollars, total input and output 
 2. Say “Fix it, and keep free shipping above $50.” Bolt uses the prior conversation, resolves fresh evidence and changes only the intended calculation. If the boundary is ambiguous, it asks about one concrete order.
 3. Preserve a valid free-shipping order, the exact threshold and an unrelated local change. Reproduce the reported failure, run the independent checks and show the result. A solution that always charges shipping must fail.
 4. Review the diff and evidence. Lower access to Read only, ask for an explanation, then continue the same conversation. No sign-in, prompt approval code, new chat, spend or reset of usage totals should result from changing permissions.
-5. With explicit Full access, inspect a file in one sibling folder, run a command in another, and return to a relative project path in the same task. The project stays open. Repeat after lowering permissions and confirm the same external dispatch is refused.
+5. Use Sandboxed to inspect a sibling checkout, prepare a change in both folders and run a supported program against private copies. Verify both originals remain unchanged. Failing or missing isolation must never cause a host command. Revoke access before the next decision and confirm that the external file is no longer available.
+6. With explicit Full access, inspect a file in one sibling folder, run a command in another, and return to a relative project path in the same task. The project stays open. Repeat after lowering permissions and confirm the same external dispatch is refused.
 
 ## 2. Remove work before making it cheaper
 
@@ -36,7 +37,7 @@ Optimize wall time to a qualified result, total dollars, total input and output 
 
 Maintain the independent checker shared by generation and external patches. Keep the first eligible candidate. Explore a named residual risk on a child revision. Preserve earlier candidates, user corrections, pending effects and explicit non-goals. Never rerun to obtain a green result. Unsupported execution, stale evidence, a missing assertion or a changed grader cannot verify a patch.
 
-## 3. One conversation and three permissions
+## 3. One conversation and four permissions
 
 The terminal opens directly into an editable composer. Native scrollback, keyboard navigation, screen readers, SSH, paste, resizing and cancellation work without an animation delay. One compact status line shows model, folder and access. The developer can add cost, token counts, cache coverage, remaining context, branch and timing. Unknown values remain unknown. The shortcut list, help, settings and site use the same names.
 
@@ -44,7 +45,10 @@ The terminal opens directly into an editable composer. Native scrollback, keyboa
 | --- | --- | --- |
 | Read only | Inspect approved project source. No project execution, writes or external-folder access. | Bound to project identity, account, route and policy |
 | Trusted | Inspect the project, run supported checks in isolation, write eligible project files under preimage and recovery controls. Warn when a change lacks tests. | Same binding. Revocation stops new work |
+| Sandboxed | Open eligible source in any folder the OS account can read. Stage exact edits in a private copy. Run supported programs on copied inputs in a disposable offline guest. No host commands or direct saves. | Explicit selection for this terminal. No reuse on restart or under a managed policy |
 | Full access | Live reads and direct commands in any folder the OS account can access. Commands can modify or delete files and use the network. They are unsandboxed. | Explicit selection for this terminal. Never inferred on restart or under a managed policy without that right |
+
+**Sandboxed separates reach from the ability to change the machine.** Name a file or folder in ordinary chat. Resolve relative paths from the starting project, keep absolute paths available without a project switch and load files on demand. Never mount the host filesystem into the guest. Reject sensitive paths and unsupported files. Isolated runs get the selected private inputs, disposable scratch and no tool network. Sending approved excerpts to the selected model is still possible and must be disclosed. A supported read can finish with references. An edit or program result requires review and remains unverified. Show a private diff and let the developer explicitly export it. Never silently apply it when access changes.
 
 Use `/permissions` between messages. No forced project switch. Never let old instructions, an in-flight response, an earlier session record or a cached observation retain authority after a downgrade. Explicit narrower tasks stay narrow. Never silently send a previous file to a new account or use a previous grant for an add-on. `/untrust` revokes saved access. No preset task deadline or turn cap for interactive chat. Explicit ceilings, controller limits, per-operation bounds, cancellation, context capacity and progress checks still apply.
 
