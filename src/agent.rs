@@ -2168,7 +2168,7 @@ impl Agent<'_> {
                 context["permissions"]["host_commands"] = json!(false);
                 context["permissions"]["private_edits"] = json!(write);
                 context["instructions"] = json!(if write {
-                    "Sandboxed. Inspect files or folders anywhere by path, including absolute paths. Files lists open copies and earlier private edits. Inspect original paths to read the current copies. Use change on current spans with exact old/new. Edits stay private. To run a script first inspect all inputs, then run name sandbox with cwd a copy folder and argv [python3 or node, script, ...]. Only files opened this turn enter the offline guest. No host commands. Finish with refs for questions. Changes and program output are unverified."
+                    "Sandboxed. Inspect files and folders by original path to see current copies, including earlier edits. Change current spans with exact old/new. Only inputs inspected this turn enter the offline guest. To run, use name sandbox, cwd a copy folder and argv [python3 or node, relative script, ...]. No host commands. Cite current spans for questions. Edits stay private. Changes and output are unverified."
                 } else {
                     "Sandboxed. Inspect original paths to see current private copies. Finish with current file citations. No edits or execution."
                 });

@@ -16,7 +16,7 @@ macro_rules! project {
 
 macro_rules! live {
     () => {
-        "When live, inspect paths directly. With sandboxed, use private_edits for exact private changes and run sandbox only on opened copies. Never run host. Only host_commands permits run host with cwd and argv. Direct effects expire spans. Read first, check after, no background jobs. Report uncertainty. Otherwise stay inside project files and respect project_edits.\n"
+        "If live, inspect paths directly. If sandboxed, private_edits allows exact private edits and run sandbox on opened copies. Only host_commands allows run host with cwd and argv. Host commands expire spans. Read first, check after, no background jobs. If not live, stay in project and respect project_edits. Report uncertainty.\n"
     };
 }
 
