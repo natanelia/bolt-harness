@@ -1,6 +1,23 @@
 # Searching 8,192 files and reading 32 MiB
 
-## Alpha.11 source builds · Search, open, search again
+## Alpha.11 terminal comparison
+
+The default [grouped search](../evidence/alpha11/files/README.md) was faster at the median than the warm Codex command executor on five of six workloads. The 8,192-file tree remains the exception. Each arm had one warm-up and 100 measured rounds on the same 4 MiB tree.
+
+| Four exact queries, 8,192 files | Median ms | p95 ms | Faster than Codex in paired rounds |
+| --- | ---: | ---: | ---: |
+| Bolt grouped, default | 124.848 | 188.835 | 8 / 100 |
+| Bolt with three concurrent readers | 80.294 | 134.097 | 60 / 100 |
+| Codex with four ripgrep workers | 83.594 | 149.359 | — |
+| Direct ripgrep, four workers | 35.721 | 54.052 | — |
+
+The paired median ratio of parallel Bolt to Codex was 0.963. Bolt’s three readers finished first against direct ripgrep in two rounds. All three routes returned the same requested locations. Bolt also screened and rechecked the selected source. Its median proportional memory at the next prompt was 3.953 MiB with either reader. This series did not measure worker CPU or peak memory. The trial supports keeping the option available. It does not establish a consistently faster default.
+
+For eight excerpts from a single 32 MiB file, elapsed time was 44.646 / 63.239 ms with Bolt, 81.727 / 131.825 ms with warm Codex and 39.058 / 59.124 ms with direct `sed`. Bolt finished earlier than Codex in 98 of 100 pairs. A separate process-level run measured median peak RSS of 3,576 KiB, up 76 KiB from alpha.10.
+
+In a [separate sibling-folder experiment](../experiments/search/folder/README.md#follow-up-with-activity-checks) a second search with a previous comparison and an activity check took 76.678 ms at the median. Two complete walks took 129.597 ms. This benefit requires an earlier complete scan in the same terminal.
+
+## Earlier alpha.11 source builds · Search, open, search again
 
 On a warm tree, the [second search](../experiments/search/navigation/README.md#independent-repeat) fell from 119.23 to 62.32 ms at the median. After `/view`, Bolt can compare one new complete scan with a previously checked directory. It still reads every eligible file. A difference requires another pass.
 

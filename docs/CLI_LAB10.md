@@ -1,5 +1,7 @@
 # Bolt alpha.10 offline CLI lab
 
+**Historical study.** In alpha.11, use `./compare.sh --recorded-alpha10` to replay these results. The [new comparison](CLI_LAB11.md) uses its own controller and observations. The remaining instructions refer to the original alpha.10 source package.
+
 This study measures the Linux CLI work surrounding an agent turn. It asks how soon a developer sees a usable editor, how much memory is resident at that point, and how quickly the CLI can retrieve exact evidence or deliver an exact edit when a local fixture supplies the decisions. No language model runs. The study cannot rank model quality, costs, token use, account performance or whole-product effectiveness.
 
 **This is a new alpha.10 measurement path.** The [alpha.9 archive](../evidence/alpha9/cli/README.md) and its historical report remain separate. The runner reads pinned identity headers from that archive. It never uses the old timing rows in a new result.

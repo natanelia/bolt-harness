@@ -2,13 +2,26 @@
 
 All example projects and case definitions in this folder are development fixtures. The attached Codex conversation supplied coding decisions through the same local tools exposed to another client. The examples are visible. They are not a blind evaluation, an external code review or evidence of a production success rate.
 
+## Current Linux preview · alpha.11
+
+[Results and limitations](alpha11/RESULTS.md) · [Study plan](alpha11/STUDY.md) · [Offline release checks](../docs/RELEASE11_CHECKS.md)
+
+- [Private work across folders](alpha11/runtime/README.md) covers file selection, search, draft edits, guest runs and changes in permissions. [Upgrade and rollback](alpha11/upgrade/README.md) uses disposable copies of saved histories.
+- [Checkout repair](alpha11/pricing/README.md) shows why two green patches can differ at the shipping threshold. The independent checker runs on the original and the delivered revision.
+- [Warm launches, typing, pressure and recovery](alpha11/interactive/README.md) are measured separately from [file tools](alpha11/files/README.md) and [CLI comparisons](../docs/CLI_LAB11.md). Use `./compare.sh --recorded` on Linux to check the current results without making a provider request.
+- The [six build targets](alpha11/platforms/README.md) have [paired LLVM IR](../docs/LLVM.md). Only Linux x86-64 ran on native hardware.
+
+## Earlier preview · alpha.10
+
+[Measurements](alpha10/RESULTS.md) · [Linux installation proof](alpha10/downloads/README.md) · [Local prefix replay](alpha10/prefix/README.md) · [Four-client local trial](alpha10/transfer/README.md). Use `./compare.sh --recorded-alpha10` from the current source tree for that CLI study.
+
 ## Linux benchmarks and platform checks · alpha.9
 
 [Results and limitations](alpha9/RESULTS.md) · [Terminal and recovery](alpha9/terminal/README.md) · [Offline audit](alpha9/RESULTS.md#offline-audit)
 
 The [build records](alpha9/platforms/README.md) identify six targets from [the same sources](alpha9/INPUTS.md). The [offline checks](alpha9/offline/README.md) include a [checkout repair](alpha9/pricing/README.md) with four passing tests and 18 known additional cases. The [lane example](alpha9/lanes/README.md) includes two incorrect patches and a stale revision.
 
-- The [CLI study](alpha9/cli/README.md) measured startup and memory for five clients. Four ran the scripted read and edit tasks. Replay the saved comparison on Linux with `./compare.sh --recorded`.
+- The [CLI study](alpha9/cli/README.md) measured startup and memory for five clients. Four ran the scripted read and edit tasks. Replay the saved comparison on Linux with `./compare.sh --recorded-alpha9`.
 - [Prompt timing and PSS](alpha9/terminal/prompt.md) pair alpha.9 with alpha.8. The [search and read trials](alpha9/files/README.md) compare Bolt with warm Codex and direct tools. The [Code Mode experiment](alpha9/tools/README.md) measures grouping within a scripted agent task.
 
 ## Earlier measurements · alpha.8

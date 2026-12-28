@@ -288,9 +288,9 @@ The launcher checks `./bh`, `bin/<platform>/bh` and `target/release/bh` in order
 
 ## Replay the packaged five-CLI comparison
 
-Run `./compare.sh --recorded` with Python 3.11+ on Linux from the complete alpha.10 source or CLI package. It checks the [alpha.10 trials](CLI_LAB10.md) for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No installed CLI or account is required. For earlier studies use `--recorded-alpha9`, `--recorded-alpha8` or `--recorded-alpha7`. Missing or mismatched reports stop replay.
+Run `./compare.sh --recorded` with Python 3.11+ on Linux from the complete alpha.11 source or developer package. It checks the [alpha.11 trials](CLI_LAB11.md) for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No installed CLI or account is required. For earlier studies use `--recorded-alpha10`, `--recorded-alpha9`, `--recorded-alpha8` or `--recorded-alpha7`. Missing or mismatched reports stop replay.
 
-Use `python3 -EsB scripts/report_files9.py` for the separate search, excerpt and peak memory results. Add `--json` for machine-readable output. Neither replay runs a benchmark.
+Use `python3 -EsB scripts/report_files10.py --alpha11` for the separate search, excerpt and peak memory results. Add `--json` for machine-readable output. Neither replay runs a benchmark.
 
 Each time column reports p50 and p95. A sign-in screen and an editor allow different actions. Claude Code reached an offline warning. The read and edit tasks used scripted providers. Antigravity had no matching tested offline route for those tasks. Artifact time includes collection of the result after exit, including Bolt’s private patch export. First-screen PSS comes from a separate session. It accounts for shared memory across the CLI and observed helpers. Missing samples appear as a count without percentiles. The `--help` figure is the median process peak, which can include the largest reaped child. Neither measure establishes peak memory during a coding session.
 

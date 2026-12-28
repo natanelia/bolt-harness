@@ -2,11 +2,11 @@
 
 **A coding agent for your terminal.** Ask why a test fails, describe a fix and review the diff in the same chat. Bolt finds the relevant code, edits it and runs the checks you’ve authorized. You choose the model and where it can work.
 
-[Start a chat](#start-a-chat) · [Choose a build](#choose-a-build) · [See the measurements](evidence/alpha10/RESULTS.md) · [Release status](docs/STATUS.md)
+[Start a chat](#start-a-chat) · [Choose a build](#choose-a-build) · [See the measurements](evidence/alpha11/RESULTS.md) · [Release status](docs/STATUS.md)
 
 ![Bolt showing a private diff that changes shipping from $5.50 to $6 in a neighboring folder. Neither project was saved.](website/assets/terminal/desktop/draft.svg)
 
-*Sandboxed in Bolt 5.0.0-alpha.10. This terminal capture used scripted model replies. No tests ran.* [Narrow terminal](website/assets/terminal/phone/draft.svg) · [Saved edit](website/assets/terminal/desktop/patch.svg)
+*Sandboxed in Bolt 5.0.0-alpha.11. This terminal capture used scripted model replies. No tests ran.* [Narrow terminal](website/assets/terminal/phone/draft.svg) · [Saved edit](website/assets/terminal/desktop/patch.svg)
 
 ## Start a chat
 
@@ -42,6 +42,14 @@ For a private draft, use `/permissions` again, type **s** and press Enter for **
 
 Use `/review` for the diff and `/why` for the evidence and timing. In [Sandboxed](docs/TERMINAL_GOALS.md#work-across-folders), you can keep editing the draft, set it aside with `/base` or confirm `/export DIR` to write a patch into a new directory outside the affected folders. Your original files stay in place.
 
+### Work across folders
+
+Choose **Sandboxed** to keep your project open and work with source elsewhere on the same computer. Try a request like this.
+
+> Compare @./cart.ts:12 with @../billing/fees.ts:3-7 and draft a fix for the mismatch.
+
+Bolt can send those lines and related source to the model you chose. The originals stay untouched. Use `/find @../billing fee` or `/view ../billing/fees.ts:3-7` to look locally without sending a message. Hidden files, links, sensitive paths and unsupported files are excluded. [How private drafts and isolated runs work](docs/TERMINAL_GOALS.md#work-across-folders)
+
 ## What can Bolt change?
 
 For ordinary ChatGPT or [local model](integrations/local/README.md) chat, choose once when prompted. Bolt selects files and tools as it works. Use `/permissions` between messages to change access.
@@ -55,7 +63,7 @@ For ordinary ChatGPT or [local model](integrations/local/README.md) chat, choose
 
 Read only and Trusted are remembered for the project and model while the account, policy and add-ons still match. `/untrust` revokes saved access. Sandboxed and Full access last for this chat only and are unavailable under a managed policy.
 
-Switching keeps your sign-in and usage totals. The change applies to future actions. Bolt cannot recall data already sent or guarantee a provider cache hit. [How follow-ups and cache reuse work](docs/TERMINAL_GOALS.md#project-permissions)
+Changing permissions keeps your conversation, sign-in and usage totals. Bolt enforces the new access on the next request. Leaving Sandboxed ends automatic draft reuse. Bolt cannot recall data already sent or guarantee a provider cache hit. [How follow-ups and cache reuse work](docs/TERMINAL_GOALS.md#project-permissions)
 
 **Verified** means the exact revision passed the selected checks. Saving a file or running a script successfully does not establish that. Inspect an **Unverified patch** before relying on it. [How Bolt grades a patch](docs/CONTRACTS.md) · [Trusted saves and recovery](docs/TERMINAL_GOALS.md#direct-changes-in-trusted)
 
@@ -90,7 +98,7 @@ Each request can send selected excerpts and tool results to AWS. Each decision r
 
 ## Choose a build
 
-For the smallest download, choose the `Bolt-5.0.0-alpha.10-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
+For the smallest download, choose the `Bolt-5.0.0-alpha.11-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
 
 | Computer | App archive ending | Tested in this preview |
 | --- | --- | --- |
@@ -100,11 +108,9 @@ For the smallest download, choose the `Bolt-5.0.0-alpha.10-preview-app-` archive
 | Windows x64 | `windows-x86_64.zip` | Wine on Linux |
 | Windows ARM64 | `windows-arm64.zip` | ARM Wine on emulated Linux |
 
-The alpha.11 source build adds [exact references across folders](docs/TERMINAL_GOALS.md#work-across-folders). In Sandboxed chat, “Compare @./cart.ts:12 with @../billing/fees.ts:3-7” puts both excerpts in the first request to your model. If you don’t know the filename, ask Bolt to find the calculation in `../billing` or use `/find @../billing fee` to search locally. Packaged alpha.10 still opens these files through the regular inspection tool.
-
 **Building from source** requires Rust 1.91 or later, Cargo, a C toolchain and a linker. In the repository root, run `cargo build --locked --release --features checkpoint`. Start `./target/release/bh` or `.\target\release\bh.exe` from that same folder. [Build instructions and faster development builds](docs/BUILD.md)
 
-The full developer packages include the source, tests, docs and evidence. In the combined archive use the matching executable under `bin/`, such as `bin/macos-universal/bh` or `bin/windows-x86_64/bh.exe`. The source ZIP has no executable. [Platform checks](evidence/alpha10/platforms/README.md) · [Installation evidence](evidence/alpha10/downloads/README.md)
+The full developer packages include the source, tests, docs and evidence. In the combined archive use the matching executable under `bin/`, such as `bin/macos-universal/bh` or `bin/windows-x86_64/bh.exe`. The source ZIP has no executable. [Platform checks](evidence/alpha11/platforms/README.md) · [Installation checks](docs/BUILD.md#compact-app-downloads)
 
 ## For developers
 
@@ -115,12 +121,14 @@ The full developer packages include the source, tests, docs and evidence. In the
 | Run a bounded task | `bh ask`, `bh fix`, `bh run --json`. [Task controls](docs/RUNTIME.md) · [Managed policy](docs/POLICY.md) · [Reviewed recipes](docs/RECIPES.md) |
 | Check a diff from any editor | `bh check --patch` uses the same checker as `bh fix`. [Check types](docs/CONTRACTS.md#choose-the-check) · [Judge a retained revision](docs/CONTRACTS.md#independently-check-a-retained-private-revision) |
 | Review or recover | `bh review`, `bh explain` and `bh recover`. [Receipts and exit codes](docs/CONTRACTS.md#receipt-review-and-cost) · [Export and undo](docs/CONTRACTS.md#publication-preflight) · [Recovery](docs/SESSIONS.md#recovery-guarantees) |
-| Build and test | [Quick builds](docs/BUILD.md#during-development) · [Automated tests](docs/BUILD.md#automated-checks) · [LLVM IR](docs/LLVM.md) · [TLA+ and tla-ts](formal/README.md) · [Release checks](docs/RELEASE10_CHECKS.md) |
+| Build and test | [Quick builds](docs/BUILD.md#during-development) · [Automated tests](docs/BUILD.md#automated-checks) · [LLVM IR](docs/LLVM.md) · [TLA+ and tla-ts](formal/README.md) · [Release checks](docs/RELEASE11_CHECKS.md) |
 
 ### What we measured
 
-On one Linux x86-64 host the warm terminal opened in **0.79 ms** at the median with **1,780 KiB** of proportional resident memory. In the [8,192-file search](evidence/alpha10/files/README.md), the default took **117.35 ms** against **66.79 ms** for Codex with four ripgrep workers. The optional `/find-all --parallel` took **65.52 ms** at the median. Its p95 was slower than Codex at **96.20 ms** versus **88.25 ms**.
+On one Linux x86-64 host, the default [editable prompt](evidence/alpha11/interactive/README.md) took **0.73 ms** at the median and **2.61 ms** at p95. Median proportional memory was **1,836 KiB**. During 100 competing 500 MiB terminal floods, key-to-echo was **0.96 ms at p95**.
 
-Replay the [CLI comparison](docs/CLI_LAB10.md) with `./compare.sh --recorded` from a source or developer package on Linux with Python 3.11+. Four clients completed the scripted tasks. Antigravity lacked a matching offline route. This measures client overhead with fixed responses. Live model quality, cost and native performance on other systems remain open.
+[Search and reading trials](evidence/alpha11/files/README.md) found that four grouped queries took **124.85 ms** at the median on 8,192 files. Codex with four ripgrep workers took **83.59 ms**. Bolt’s optional `/find-all --parallel` took **80.29 ms** and finished first against Codex in 60 of 100 pairs. For eight excerpts from a 32 MiB file, Bolt took **44.65 ms**, Codex **81.73 ms** and direct `sed` **39.06 ms**.
 
-[Results and limitations](evidence/alpha10/RESULTS.md) · [Interactive charts](website/measurements.html) · [Historical studies](evidence/README.md) · [Product requirements](docs/PRD.md) · [Open work](docs/STATUS.md)
+Replay the [CLI comparison](docs/CLI_LAB11.md) with `./compare.sh --recorded` from a source or developer package on Linux with Python 3.11+. Four clients completed the scripted tasks. Antigravity lacked a matching offline route. This measures client overhead with fixed responses. Live model quality, cost and native performance on other systems remain open.
+
+[Results and limitations](evidence/alpha11/RESULTS.md) · [Interactive charts](website/measurements.html) · [Historical studies](evidence/README.md) · [Product requirements](docs/PRD.md) · [Open work](docs/STATUS.md)

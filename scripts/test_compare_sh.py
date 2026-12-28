@@ -23,7 +23,7 @@ class CompareLauncher(unittest.TestCase):
         self.platform = ARCH[platform.machine()]
         shutil.copyfile(ROOT / "compare.sh", self.root / "compare.sh")
         (self.root / "scripts").mkdir()
-        for driver in ("bench_local.py", "compare_codex.py", "compare_recorded.py", "cli10_report.py"):
+        for driver in ("bench_local.py", "compare_codex.py", "compare_recorded.py", "cli_preview.py"):
             (self.root / "scripts" / driver).write_text("import json,sys\nprint(json.dumps(sys.argv))\n")
         (self.home / "python3").symlink_to(sys.executable)
 
@@ -40,18 +40,19 @@ class CompareLauncher(unittest.TestCase):
     def test_help_and_replay_need_no_binaries_or_output_directory(self):
         help_text = self.invoke("--help")
         self.assertEqual(help_text.returncode, 0)
-        for mode in ("--recorded", "--recorded-alpha9", "--recorded-alpha8", "--recorded-alpha7"):
+        for mode in ("--recorded", "--recorded-alpha10", "--recorded-alpha9", "--recorded-alpha8", "--recorded-alpha7"):
             with self.subTest(mode=mode):
                 self.assertIn(mode, help_text.stdout)
                 result = self.invoke(mode)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 args = [] if mode == "--recorded-alpha9" else [mode]
-                driver = "cli10_report.py" if mode == "--recorded" else "compare_recorded.py"
+                driver = "cli_preview.py" if mode in ("--recorded", "--recorded-alpha10") else "compare_recorded.py"
                 self.assertEqual(json.loads(result.stdout), [str(self.root / "scripts" / driver), *args])
                 self.assertEqual(self.invoke(mode, "--cycles", "1").returncode, 2)
         self.assertEqual(self.invoke("--recorded", "--recorded-alpha7").returncode, 2)
         self.assertEqual(self.invoke("--recorded-alpha8", "--recorded-alpha7").returncode, 2)
-        self.assertEqual(self.invoke("--recorded-alpha10").returncode, 2)
+        self.assertEqual(self.invoke("--recorded-alpha10", "--recorded").returncode, 2)
+        self.assertEqual(self.invoke("--recorded-alpha12").returncode, 2)
         self.assertFalse(list(self.home.glob("bolt-files.*")))
 
     def test_bad_counts_and_missing_codex_stop_before_creating_a_lab(self):

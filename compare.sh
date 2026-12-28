@@ -6,13 +6,15 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 usage() {
     cat <<'USAGE'
 Usage: ./compare.sh [--local | --codex] [--cycles N]
-       ./compare.sh --recorded | --recorded-alpha9 | --recorded-alpha8 | --recorded-alpha7
+       ./compare.sh --recorded | --recorded-alpha10 | --recorded-alpha9 | --recorded-alpha8 | --recorded-alpha7
 
   --local      Time Bolt alone on four generated file tasks (default).
   --codex      Also run an installed Codex CLI with ripgrep on shared tasks.
   --cycles N   Measured cycles after warm-up, 1 to 1000 (default 3).
                Use 100 for a longer run on a quiet machine.
-  --recorded   Replay the alpha.10 five-CLI study offline.
+  --recorded   Replay the alpha.11 five-CLI study offline.
+  --recorded-alpha10
+               Replay the historical alpha.10 reports offline.
   --recorded-alpha9
                Replay the historical alpha.9 reports offline.
   --recorded-alpha8
@@ -27,9 +29,9 @@ case "${1-}" in
     -h|--help) usage; exit 0 ;;
     --local) shift ;;
     --codex) mode=codex; shift ;;
-    --recorded)
+    --recorded|--recorded-alpha10)
         if [ "$#" -ne 1 ]; then usage >&2; exit 2; fi
-        exec python3 -ISB "$here/scripts/cli10_report.py" --recorded ;;
+        exec python3 -ISB "$here/scripts/cli_preview.py" "$1" ;;
     --recorded-alpha9|--recorded-alpha8|--recorded-alpha7)
         if [ "$#" -ne 1 ]; then usage >&2; exit 2; fi
         if [ "$1" = --recorded-alpha9 ]; then shift; fi
