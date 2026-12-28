@@ -43,7 +43,7 @@ def study_scope(version, site):
     require((version, study.VERSION) == (DOWNLOAD_VERSION, "5.0.0-alpha.7"),
             "Review the website download and measured versions before packaging")
     for name in ("index.html", "measurements.html", "checkout.html"):
-        release, revision = (CURRENT_VERSION, CURRENT_REVISION) if name != "checkout.html" else (study.VERSION, REVISION)
+        release, revision = CURRENT_VERSION, CURRENT_REVISION
         label = (f'<span data-study>Bolt {release} · '
                  f'<code data-measure="revision">{revision}</code></span>').encode()
         require(site[name].count(label) == site[name].count(b" data-study") == 1,

@@ -45,7 +45,7 @@ class SitePackage(unittest.TestCase):
                      "assets/script.js": b"live", "measurement-data.js": b"data"}
         self.site["index.html"] += HOME + DOWNLOAD
         self.site["measurements.html"] += HOME
-        self.site["checkout.html"] = LABEL
+        self.site["checkout.html"] = HOME
         self.inputs = [self.root / SAMPLES, self.root / GUIDE]
         for path, contents in zip(self.inputs, (b"ok", b"guide")):
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -217,7 +217,7 @@ class SitePackage(unittest.TestCase):
                 web.site_evidence.study_scope(other, self.site)
         for name in ("index.html", "checkout.html", "measurements.html"):
             body = self.site[name]
-            label, other = (HOME, LABEL) if name != "checkout.html" else (LABEL, HOME)
+            label, other = HOME, LABEL
             for changed in (body.replace(label, b""), body + label, body.replace(label, other),
                             body.replace(label, HOME.replace(VERSION.encode(), b"5.0.0-alpha.9")),
                             body.replace(label, HOME.replace(b"alpha.10", b"alpha.8")),

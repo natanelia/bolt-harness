@@ -3,6 +3,7 @@ from html import escape
 from pathlib import Path
 
 import check_pricing_boundaries as pricing
+import check_release10 as preview
 from audit_offline import load
 from check_evidence import ROOT, require
 
@@ -61,7 +62,13 @@ def content(template, cases):
 
 
 def verify(write=False):
+    # The earlier archive and the current release use identical source,
+    # exported diff and development cases. Check both before displaying them.
     outcomes = pricing.audit(REPORT)
+    build = preview.records(preview.LAB)
+    preview.checkout_check(build, preview.LAB, None)
+    require((preview.LAB / "pricing/checkout.patch").read_bytes() == pricing.DELIVERY.read_bytes(),
+            "Displayed patch differs from the current checkout export")
     cases = load(pricing.CONTRACT)["cases"]
     original = load(pricing.LAB / "repair.json")["check"]
     counts = {name: [receipt["after"]["passed"], receipt["after"]["total"]]

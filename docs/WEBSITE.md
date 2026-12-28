@@ -8,13 +8,13 @@ The homepage presents Bolt as a terminal AI coding harness. One chat handles que
 
 [Examples](../website/index.html#demo) shows one request per project. The compact checkout example always opens its matching diff. Choose a task or use the arrow keys, Home and End to explore the other examples. The browser runs no project code. Without JavaScript the examples remain visible, the platform button links to the download section and the raw studies remain available.
 
-- **Fix a bug** shows a checkout repair using a simulated model on Linux. The [alpha.9 record](../evidence/alpha9/offline/repair.json) ties the one-line change to the original failure, corrected $5.50 shipping charge and four passing tests. The independent checker graded the same patch.
+- **Fix a bug** shows a checkout repair using a simulated model on Linux. The [alpha.10 record](../evidence/alpha10/offline/repair.json) ties the one-line change to the original failure, corrected $5.50 shipping charge and four passing tests. The independent checker graded the same patch.
 - **Build a feature** shows a two-file catalog change. The [saved receipt](../evidence/mcp-session/catalog-patch/receipt.json) and [seven checks](../examples/catalog/acceptance.json) support the search results. Searching for “cafe” finds Café noir and Ice CAFE while inactive Café latte stays hidden.
 - **Explore code** explains how a slash in a product ID changes a URL. Keep the cited line in [route.mjs](../examples/web/src/route.mjs) and both paths consistent with the [web example](../examples/web/acceptance.json). No files change.
 
-The [bottom bar preview](../website/index.html#workflow) produces a `/statusline` command for the terminal. Select a combination of edits, patch size, time and test runner. The displayed values come from the same simulated alpha.9 checkout repair. The page does not read your terminal, use your clipboard or store settings.
+The [bottom bar preview](../website/index.html#workflow) produces a `/statusline` command for the terminal. Select a combination of edits, patch size, time and test runner. The displayed values come from the same simulated alpha.10 checkout repair. The page does not read your terminal, use your clipboard or store settings.
 
-The separate [checkout comparison](../website/checkout.html) uses [alpha.7 rechecks](../evidence/alpha7/pricing/README.md). Both patches passed four original tests. Two of 18 additional cases distinguished them. Edit [the template](../scripts/checkout_template.html) and regenerate the page with `site_evidence.py --write`.
+The separate [checkout comparison](../website/checkout.html) uses [alpha.10 rechecks](../evidence/alpha10/pricing/README.md). Both patches passed four original tests. Two of 18 additional cases distinguished them. Edit [the template](../scripts/checkout_template.html) and regenerate the page with `site_evidence.py --write`.
 
 ## Read the benchmarks
 

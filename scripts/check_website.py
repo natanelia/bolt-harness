@@ -163,7 +163,7 @@ def check_examples(pages):
 
 
 def check_pricing(cmd, diff, passed, body):
-    release = ROOT / "evidence/alpha9"
+    release = ROOT / "evidence/alpha10"
     result = json.loads((release / "offline/repair.json").read_bytes())
     patch = (release / "pricing/checkout.patch").read_bytes()
     require(result["patch_sha256"] == hashlib.sha256(patch).hexdigest() and
@@ -344,7 +344,7 @@ def check_active_example(page, number):
 
 def check_bar_preview(page):
     """Generate valid TUI field names and use only values from the saved local example."""
-    receipt = json.loads((ROOT / "evidence/alpha9/offline/repair.json").read_bytes())["fix"]
+    receipt = json.loads((ROOT / "evidence/alpha10/offline/repair.json").read_bytes())["fix"]
     require(receipt["provider"] == "local" and receipt["usage"]["edits"] == 1 and
             receipt["guest_profile"].startswith("linux-amd64/"), "Unexpected status line sample")
     fields = {"edits": "1 edit", "patch": f"{receipt['patch_bytes']} B patch",
