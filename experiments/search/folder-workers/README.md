@@ -1,0 +1,11 @@
+# Parallel search outside the project
+
+**Question.** Can the existing three readers shorten the first local search in a different folder under Sandboxed access? The [earlier experiment](../folder/README.md) reduced repeated walks when the folder remains unchanged. A first search still needs both walks. The [concurrent reader](../../../docs/SEARCH8192.md) currently only applies to a live project root.
+
+## Plan before data collection
+
+Use one Rust release binary, Linux x86-64, with the checkpoint feature. Assign both readers the same four logical CPUs. Launch two fresh terminal sessions with different state directories, select Sandboxed in each and search the **same** 8,192 files at 512 bytes each in a separate temporary folder. Run an offline listener to catch stray requests. Check all input bytes before and after. Compare only the explicit option and the ordinary behavior. Keep the model tool and private draft reads serial.
+
+Use the [two-query case](../folder/paired.py), two unique hits and a miss for each command. Change the search strings on every trial. Use one excluded warm-up pair followed by 100 measured pairs. Balance order with seed 612711. Clear earlier comparisons with `/status` between trials. Time each query from submitting the command to the next editor prompt. Check the echo, hit excerpts, source names, line numbers, counts and omissions for every query. Invalidate a run if a worker falls back or a repeated search loses its comparison. Preserve the full sorted digest, exact membership, source screening, directory exclusions, checks before and after reading, activity detection and grant checks.
+
+The primary measure is the first search’s paired wall-time ratio. Also report second search and total time, p50 and p95, wins, controller CPU time including exited workers (process clock ticks, coarse), high-water RSS, settled PSS, persistent threads, open descriptors and throttling. Measure a small unsupported folder, a partially eligible group, stale originals and denied access separately. A reader with an incorrect result, stale answer or relaxed boundary is ineligible. Keep extra CPU use opt-in. A single generated fixture cannot promote a default or predict the latency of a whole agent task.
