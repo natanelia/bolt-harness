@@ -32,3 +32,5 @@ python3 -EsB formal/check_permissions_runtime.py "$BH_AFTER"
 ```
 
 The [audit](audit.py) checks event counts, outcomes, binary pins and available driver hashes from Git. This provides a consistency check for the recordings. The [terminal fixture](../../../scripts/check_sandbox_refs.py) exercises behavior directly.
+
+The [sibling layout exercise](layout/README.md) uses a later controller. Three more programs imported code from neighboring folders in their original spelling. Five invalid commands stopped without a launch.
