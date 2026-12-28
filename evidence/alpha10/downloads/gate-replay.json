@@ -1,0 +1,659 @@
+{
+  "checked": {
+    "absence": {
+      "bundled": true,
+      "draft_retained": true,
+      "exit": 2,
+      "scope": "Refused execution without a guest. Local view recovered.",
+      "sha256": "283300ae0825d3867d878ae64ca79abcb05652c66f7e92c71e07ba0784940c07"
+    },
+    "build": {
+      "macos_bytes_checked": true,
+      "macos_universal": {
+        "bytes": 15736384,
+        "sha256": "357b2aa35cacd98c4b4157d93001f4639feac13bc93e296ceda99fe41500b5c4"
+      },
+      "sha256": "912d9c969e135e0f5a2d2ee9d0ada72e9760ace4a010f745b0f86e0cd3650741",
+      "source_revision": "32e1586b4080ce11e42bb3f0e85f18cff9838b38"
+    },
+    "capture": {
+      "executable_targets": [
+        "linux-x86_64",
+        "linux-arm64",
+        "macos-arm64",
+        "macos-x86_64",
+        "windows-x86_64",
+        "windows-arm64"
+      ],
+      "macos_universal": {
+        "bytes": 15736384,
+        "sha256": "357b2aa35cacd98c4b4157d93001f4639feac13bc93e296ceda99fe41500b5c4"
+      }
+    },
+    "checkout": {
+      "binary": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+      "bundled": true,
+      "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+      "expanded_alternate": [
+        "failed",
+        16,
+        18
+      ],
+      "expanded_repair": [
+        "verified",
+        18,
+        18
+      ],
+      "export": "617fa95161217b3f3a5398d06d16d669e971126e33b7308fab3b803aacdfa95c",
+      "original_alternate": [
+        "verified",
+        4,
+        4
+      ],
+      "recheck": "b477368a7536724cc6af17ddbdf5c88d",
+      "repair": "d22233f429577652c85f1dd63a50f3b1",
+      "scripted": true,
+      "sha256": "bc120e397fd910386ef99f2ce481c2e6f0da243d0827902f41a2166aacb596f7"
+    },
+    "churn": {
+      "bundled": true,
+      "cycles": 100,
+      "duration_ns": [
+        1205326168,
+        5447396244
+      ],
+      "interval_ms": 0,
+      "max_extra_fds": 0,
+      "max_final_pss_growth_kib": 102,
+      "pages_per_read": 3,
+      "planned_48_hours": false,
+      "sessions": [
+        1,
+        10
+      ],
+      "sha256": "7ddfb1ce3bba9c3b1dbfed5f95d13d37f6d8017848ab4d1e5d6b7025a1b2091c"
+    },
+    "cli": {
+      "bundled": true,
+      "commands": [
+        "agy",
+        "bolt",
+        "claude",
+        "codex",
+        "pi"
+      ],
+      "rounds": 100,
+      "scripted_providers": true,
+      "sha256": "ccd756b2a00afffbf4a24eb679cbab8282c6a69defb26426420c1e71176f9afd",
+      "task_arms": [
+        "bolt",
+        "claude",
+        "codex",
+        "pi"
+      ]
+    },
+    "continuous": {
+      "bundled": true,
+      "candidate": {
+        "bh": {
+          "maximum": 18328995,
+          "n": 100,
+          "p50": 1572770,
+          "p95": 3002436
+        },
+        "chat": {
+          "maximum": 6768592,
+          "n": 100,
+          "p50": 1672432,
+          "p95": 3645045
+        },
+        "tui": {
+          "maximum": 4597510,
+          "n": 100,
+          "p50": 1616681,
+          "p95": 3080334
+        }
+      },
+      "copies": 8,
+      "metric": "elapsed_ns",
+      "pairs_per_form": 100,
+      "sha256": "13b50a76c80362a09efb6fff4206b05c84b130c82558bb84d9382da1423278ca"
+    },
+    "dist": {
+      "archives": {
+        "Bolt-5.0.0-alpha.10-preview-all.zip": "7beb36a86eb6f87a9ab67cb43d375ae857f03af198360011834beecc3a963065",
+        "Bolt-5.0.0-alpha.10-preview-linux-arm64.tar.gz": "0a941748eafb3b6214fae0a4f3f80014ce9748a9778ad3a0a524086e2c2da30b",
+        "Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz": "8ea6ebdc7dda5be5bd5bdb1f21c65f8ae3a12a6197f042839da63e922b1d37ff",
+        "Bolt-5.0.0-alpha.10-preview-linux-x86_64.tar.gz": "b19e642c47dc2c20cf7512f2eaf240ee8b8f6a14bbcd1ab33fbd7224c1c65b9b",
+        "Bolt-5.0.0-alpha.10-preview-macos-universal.tar.gz": "b1261c7fd69edf9ec72f86b124b67df3f4de1f0a722721d2e08a421b18552ed7",
+        "Bolt-5.0.0-alpha.10-preview-source.zip": "b6967f3d5c4f6f7a6b98723c0e0eb132215f0e9c95906e94cf8ba4d37889c1ad",
+        "Bolt-5.0.0-alpha.10-preview-windows-arm64.zip": "1a46fc8fe08ee567a9b984c7da9da37ff95317c8515b71fccb529f9f1e12381e",
+        "Bolt-5.0.0-alpha.10-preview-windows-x86_64.zip": "db05157fdda4771bd5fb73be5c7a463f8f68168254ba2c830245049e98800044"
+      },
+      "executable_targets": [
+        "linux-arm64",
+        "linux-x86_64",
+        "macos-x86_64",
+        "macos-arm64",
+        "windows-arm64",
+        "windows-x86_64"
+      ]
+    },
+    "flood": {
+      "active_pss_kib": {
+        "n": 100,
+        "p50": 6276,
+        "p95": 6348
+      },
+      "bundled": true,
+      "flags": [],
+      "frame_bytes": 2048,
+      "intervals_ns": {
+        "blocked_write": {
+          "maximum": 120217706,
+          "n": 100,
+          "p50": 64418770,
+          "p95": 70439441
+        },
+        "flood": {
+          "maximum": 11164978660,
+          "n": 100,
+          "p50": 9371247001,
+          "p95": 10391120519
+        },
+        "key_to_echo": {
+          "maximum": 28056258,
+          "n": 100,
+          "p50": 316484,
+          "p95": 1222762
+        },
+        "paused": {
+          "maximum": 121315063,
+          "n": 100,
+          "p50": 65231029,
+          "p95": 69726583
+        },
+        "restored_edit": {
+          "maximum": 2181761,
+          "n": 100,
+          "p50": 142549,
+          "p95": 440330
+        },
+        "resume_to_draft": {
+          "maximum": 14439413,
+          "n": 100,
+          "p50": 503238,
+          "p95": 2484538
+        },
+        "send_to_answer": {
+          "maximum": 11111638,
+          "n": 100,
+          "p50": 4361704,
+          "p95": 7517832
+        },
+        "slowest_mib": {
+          "maximum": 181226574,
+          "n": 100,
+          "p50": 94936153,
+          "p95": 145835326
+        },
+        "stop_to_disconnect": {
+          "maximum": 42862822,
+          "n": 100,
+          "p50": 13593543,
+          "p95": 18119705
+        },
+        "submit_to_answer": {
+          "maximum": 81317733,
+          "n": 100,
+          "p50": 20313333,
+          "p95": 44249387
+        }
+      },
+      "max_hwm_kib": 6592,
+      "mib_per_trial": 500,
+      "retained_delta": {
+        "Pss": -56,
+        "Pss_Anon": 28,
+        "Rss": -56,
+        "fds": 0,
+        "threads": 0
+      },
+      "samples": 100,
+      "sha256": "fc1af1ec954741b1584a2e5796753477dbeb30dd98c2e673f9b7134cfc9cf204"
+    },
+    "guest": {
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "launched": false
+    },
+    "host": {
+      "bundled": true,
+      "checks": 18,
+      "kernel": "6.18.64",
+      "scope": "local CLI and text contracts only",
+      "sha256": "dd64f3c0ea5bdd37999053571ca12b951218d18188c2cc2ffd7cea676f5146ba"
+    },
+    "inputs": {
+      "sha256": "4cfc3ebec129336b1365b6017d467c30dc2ad2442011c84cac57c2c6c1defc04"
+    },
+    "llvm": {
+      "cli_zip_sha256": "7beb36a86eb6f87a9ab67cb43d375ae857f03af198360011834beecc3a963065",
+      "indexed": 22411,
+      "ir_bytes": 1542016930,
+      "ir_zip_sha256": "a925dc5b9af622eb68bba053c3aaaef599031d036243c5557381e4a106435ec8",
+      "modules": 589,
+      "report_sha256": "c4ca0ad5e16b2b46f7e8e9c4c54144a71cfdc38cd2d6b3f0c5df760b241ae603",
+      "verifier_rerun": false
+    },
+    "permissions": {
+      "bundled": true,
+      "scope": "Scripted provider. Cache hits unknown.",
+      "sha256": "beb87ba25a852664b4d31efc9fff5c754b3fbe4f7e340ecf15a65e4ebfb9d237",
+      "stable_envelopes": 1,
+      "transitions": 16
+    },
+    "prefix": {
+      "breakdown": {
+        "after_forget": {
+          "cached_input_tokens": 0,
+          "eligible_requests": 0,
+          "evaluated": 308,
+          "expired": 0,
+          "hits": 0,
+          "input_tokens": 308,
+          "matched_tokens": 0,
+          "requests": 1
+        },
+        "changed": {
+          "cached_input_tokens": 2722,
+          "eligible_requests": 12,
+          "evaluated": 1118,
+          "expired": 0,
+          "hits": 12,
+          "input_tokens": 3840,
+          "matched_tokens": 2722,
+          "requests": 12
+        },
+        "initial": {
+          "cached_input_tokens": 0,
+          "eligible_requests": 0,
+          "evaluated": 308,
+          "expired": 0,
+          "hits": 0,
+          "input_tokens": 308,
+          "matched_tokens": 0,
+          "requests": 1
+        },
+        "reselected": {
+          "cached_input_tokens": 1196,
+          "eligible_requests": 4,
+          "evaluated": 84,
+          "expired": 0,
+          "hits": 4,
+          "input_tokens": 1280,
+          "matched_tokens": 1196,
+          "requests": 4
+        },
+        "within_task": {
+          "cached_input_tokens": 5362,
+          "eligible_requests": 18,
+          "evaluated": 1838,
+          "expired": 0,
+          "hits": 18,
+          "input_tokens": 7200,
+          "matched_tokens": 5362,
+          "requests": 18
+        }
+      },
+      "bundled": true,
+      "cold_ns": 513047634852,
+      "decoder_calls": 72,
+      "form": "paired",
+      "local_model": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+      "pairs": 16,
+      "provider_cache_observed": false,
+      "questions": 18,
+      "retain": {
+        "cached_input_tokens": 9280,
+        "eligible_requests": 34,
+        "evaluated": 3656,
+        "expired": 0,
+        "hits": 34,
+        "input_tokens": 12936,
+        "matched_tokens": 9280,
+        "requests": 36
+      },
+      "retain_ns": 156458594169,
+      "scopes": 2,
+      "script_actions": true,
+      "scripted_requests": 36,
+      "setup_ns": 10311066606,
+      "sha256": "442552532501a2063c91a288e4433de0144725719a033a834ceb4f366a6b6e7f",
+      "stable_envelopes": 1
+    },
+    "recovery": {
+      "bundled": true,
+      "p95_below_target": {
+        "page": true,
+        "prompt": true
+      },
+      "sessions": 10000,
+      "sha256": "7f346dfd63022473385e436985b2080e795bdab1497cd561080661b182a74732",
+      "trials": 100,
+      "turns": 5000,
+      "wall_ns": {
+        "audit": {
+          "n": 100,
+          "p50": 538903083,
+          "p95": 684726435
+        },
+        "page": {
+          "n": 100,
+          "p50": 22083252,
+          "p95": 33374592
+        },
+        "prompt": {
+          "n": 100,
+          "p50": 3001112,
+          "p95": 6126717
+        },
+        "query": {
+          "n": 100,
+          "p50": 3337323,
+          "p95": 5216828
+        }
+      }
+    },
+    "residency": {
+      "after_view_key_ns": {
+        "n": 100,
+        "p50": 67966,
+        "p95": 252955
+      },
+      "bundled": true,
+      "check_idle_memory": false,
+      "check_prompt_memory": false,
+      "cycles": 100,
+      "first_key_ns": {
+        "n": 100,
+        "p50": 92978,
+        "p95": 322151
+      },
+      "max_100_read_growth_kib": 72,
+      "max_extra_fds": 0,
+      "max_idle_pss_kib": 1784,
+      "peak_prompt_pss_kib": 3112,
+      "prompt_ns": {
+        "n": 100,
+        "p50": 688073,
+        "p95": 1477605
+      },
+      "sha256": "2210c0875bef7ddd59b2786cf294e0d58d9eb4da6ecf796ab925a1b768255a36"
+    },
+    "sandbox": {
+      "bundled": true,
+      "export_files": 2,
+      "guest_runs": 5,
+      "scope": "Cross-folder drafts, offline Python, TypeScript and JavaScript, and explicit export",
+      "scripted_decisions": 113,
+      "sha256": "6359d1822e3dad7e13fcb82ed2b790189f6acda391b3cd92de971df9933325eb",
+      "tasks": 42
+    },
+    "typing": {
+      "bundled": true,
+      "candidate": {
+        "120x30": {
+          "append_ns": {
+            "maximum": 3386719,
+            "n": 100,
+            "p50": 78091,
+            "p95": 545236
+          },
+          "first_ns": {
+            "maximum": 2137598,
+            "n": 100,
+            "p50": 107248,
+            "p95": 386061
+          },
+          "pss_ready_kib": {
+            "maximum": 1768,
+            "n": 100,
+            "p50": 1764,
+            "p95": 1768
+          },
+          "ready_ns": {
+            "maximum": 4109992,
+            "n": 100,
+            "p50": 727957,
+            "p95": 2074453
+          }
+        },
+        "40x12": {
+          "append_ns": {
+            "maximum": 929564,
+            "n": 100,
+            "p50": 73227,
+            "p95": 252979
+          },
+          "first_ns": {
+            "maximum": 3066940,
+            "n": 100,
+            "p50": 99099,
+            "p95": 345062
+          },
+          "pss_ready_kib": {
+            "maximum": 1768,
+            "n": 100,
+            "p50": 1764,
+            "p95": 1768
+          },
+          "ready_ns": {
+            "maximum": 4621176,
+            "n": 100,
+            "p50": 697838,
+            "p95": 1431039
+          }
+        },
+        "80x24": {
+          "append_ns": {
+            "maximum": 34200810,
+            "n": 100,
+            "p50": 68457,
+            "p95": 359880
+          },
+          "first_ns": {
+            "maximum": 2402679,
+            "n": 100,
+            "p50": 102016,
+            "p95": 488401
+          },
+          "pss_ready_kib": {
+            "maximum": 1768,
+            "n": 100,
+            "p50": 1764,
+            "p95": 1768
+          },
+          "ready_ns": {
+            "maximum": 4097550,
+            "n": 100,
+            "p50": 699872,
+            "p95": 1461734
+          }
+        }
+      },
+      "control_sha256": "32743f7a5543e86037a1ee50c8d85c852771524986ae86a5d9d402ec4fc8451c",
+      "pairs_per_size": 100,
+      "sha256": "8d4bc9d0325b5fd375fa68d64b97e71134822ab698e7d4bbd9a46e10b34eaebe"
+    },
+    "upgrade": {
+      "bundled": true,
+      "commands": 78,
+      "exports": 4,
+      "scope": "Private inline journals and disposable rollback only",
+      "sha256": "c5fc13817c9ce6069dc47b317994710d5cde9cb834bb240618e70b8c3e01f80f"
+    },
+    "welcome": {
+      "bundled": true,
+      "candidate": {
+        "bh": {
+          "maximum": 7936795,
+          "n": 100,
+          "p50": 790421,
+          "p95": 1564631
+        },
+        "chat": {
+          "maximum": 2416950,
+          "n": 100,
+          "p50": 777977,
+          "p95": 1441252
+        },
+        "tui": {
+          "maximum": 4274814,
+          "n": 100,
+          "p50": 781846,
+          "p95": 1600307
+        }
+      },
+      "copies": 8,
+      "metric": "start_ns",
+      "pairs_per_form": 100,
+      "sha256": "d06e665508423558fad127403a1cd78aae30a41ed4fb44845136a38e62ff5ed6"
+    },
+    "witness": {
+      "bundled": true,
+      "candidate": "b48ff6a2206fab0ea6243d6a7eb0b100ad0d123f0a3334c89b55c352284cb9fd",
+      "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+      "passed": 6,
+      "probe_us": 10348289,
+      "scripted": true,
+      "sha256": "93af1a8242966062668067f573174ec010cc198a84862ceff68fe1415b9ee989",
+      "timing": {
+        "correct": {
+          "elapsed_us": 7776682,
+          "first_eligible_us": 7774822,
+          "guest_attach_us": 5427797,
+          "guest_stages_us": 7765482,
+          "longest": "baseline",
+          "longest_us": 4378498,
+          "rejected_check_us": 0
+        },
+        "scripted": {
+          "elapsed_us": 10729934,
+          "first_eligible_us": 10727223,
+          "guest_attach_us": 7247385,
+          "guest_stages_us": 10708542,
+          "longest": "candidate",
+          "longest_us": 3812531,
+          "rejected_check_us": 3805259
+        }
+      },
+      "trials": 5
+    }
+  },
+  "evidence_sha256": "8193a95fa174e6fc430ff04dd3d56472734e36452c61ee731c30dcc57aa30171",
+  "investigations": [],
+  "live_comparison": false,
+  "not_checked": [
+    "binary",
+    "soak"
+  ],
+  "open_production_gates": [
+    "Native Apple Silicon and separate native qualification of other targets",
+    "Independent reproducible builds, publisher signing and Apple notarization",
+    "Clean installation, direct-save recovery and broad upgrade coverage",
+    "Terminal emulator latency, resume performance and evidence loss under real tool pressure",
+    "48-hour whole-workload soak, two weeks of use and incident review",
+    "Live provider entitlement, paid usage and measured provider cache behavior",
+    "Matched live tasks, independent grading and regression follow-up"
+  ],
+  "platform_records": {
+    "builds_sha256": "ad3715b796c1fcc58e5d1ec1b581dc83785ff2f629edfd1ac86f65b3fee895d6",
+    "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+    "checker_source": "449350261c28ce77f5511a1c92403c2eeea91c77a40b652163faf07521696f4e",
+    "guest_pin": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+    "records_sha256": "50a8966d4cbe743aba0d30ca8be1a36eac7c7253fa7d87d62ee235b8332fcfa9",
+    "revision": "d893691cdd8aa414b46f7cd577969747e1479185",
+    "targets": {
+      "linux-arm64": {
+        "bytes": 7371200,
+        "llvm_manifest": "2dec46ce9a9059846ec07dd1f6eef1ee4c73d53372f0ab943b7d0679b4f80d3d",
+        "llvm_modules": 97,
+        "sha256": "eb793dddf588d516add158d5d65812f725aa5e157a6789eb51bc2755407b65ba",
+        "smoke": {
+          "bh_target": "linux-aarch64",
+          "carrier": "sha256:e43bb54d7965c11dad37e0185c3fa5e151defe6bd75535495d06b672f41025c3",
+          "profile": "compatibility only",
+          "runtime": "Linux 6.12.123-0-virt aarch64"
+        },
+        "target": "aarch64-unknown-linux-musl"
+      },
+      "linux-x86_64": {
+        "bytes": 8771808,
+        "llvm_manifest": "04da2a1ddee2329e0a3da0ebb42869fc52b3b148d93ea9877c425e99a618d157",
+        "llvm_modules": 98,
+        "sha256": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+        "smoke": {
+          "bh_target": "linux-x86_64",
+          "carrier": null,
+          "profile": "native",
+          "runtime": "Linux 6.18.64 x86_64"
+        },
+        "target": "x86_64-unknown-linux-musl"
+      },
+      "macos-arm64": {
+        "bytes": 7347776,
+        "llvm_manifest": "ee16fb7553f71ea6a10992f066acc1a5abe393cbb6a08f0b1124d92dd4a38fc7",
+        "llvm_modules": 95,
+        "sha256": "14dbf9c4f502bdedf2b198d185de8951d2a522128783ff793ac6b62bafc93ade",
+        "smoke": null,
+        "target": "aarch64-apple-darwin"
+      },
+      "macos-x86_64": {
+        "bytes": 8358160,
+        "llvm_manifest": "2416a3e1df334a892afff599740793d2e78c390707e95361ddcca9abd652e938",
+        "llvm_modules": 96,
+        "sha256": "4d234ea8424cd198bde803bc648ff0f1d535b402436138ef8511bd14211cfded",
+        "smoke": null,
+        "target": "x86_64-apple-darwin"
+      },
+      "windows-arm64": {
+        "bytes": 6902272,
+        "llvm_manifest": "ae5dd9073a2da35aade896712bdb4ac2d105988f54e01e73551f3a2231e26809",
+        "llvm_modules": 102,
+        "sha256": "29dda3e336a34b3500b2ec871d7b612738ab4e0f488caddf38c2d5f6c5e49fae",
+        "smoke": {
+          "bh_target": "windows-aarch64",
+          "carrier": "sha256:00f192b3578f4c3ec076089055f90ce7e465bda971d3894bb6dc12a63ee38d02",
+          "profile": "compatibility only",
+          "runtime": "wine-10.0 (Debian 10.0~repack-6)"
+        },
+        "target": "aarch64-pc-windows-gnullvm"
+      },
+      "windows-x86_64": {
+        "bytes": 8366080,
+        "llvm_manifest": "a40173cc0075adf48cdfbe5590b30c3e894baf8e2bec53058b7090039a70288c",
+        "llvm_modules": 101,
+        "sha256": "89274ae873b1dc963dc238c92a4ac00f4451d2c36ba91ef4ea677a046a0aef5f",
+        "smoke": {
+          "bh_target": "windows-x86_64",
+          "carrier": "sha256:9c06bd75343661978b8ae5ffed3a26ca7c7399f519555a326a9407c27de4c124",
+          "profile": "compatibility only",
+          "runtime": "wine-10.7"
+        },
+        "target": "x86_64-pc-windows-gnu"
+      }
+    },
+    "tools": {
+      "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+      "cargo_zigbuild": "cargo-zigbuild 0.25.1",
+      "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "zig": "0.14.1"
+    }
+  },
+  "production_ready": false,
+  "profile": "unsigned checkpoint preview",
+  "publisher_authenticated": false,
+  "schema": "bolt.release-check/1",
+  "verifier_sha256": "235b61880d341309711bd755625c3c7f61b7860629530caffa7b626d6d44cdb7",
+  "version": "5.0.0-alpha.10"
+}

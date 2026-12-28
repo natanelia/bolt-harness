@@ -22,6 +22,8 @@ python3 -EsB scripts/check_release10.py --records "$RECORDS" \
 
 ## 2. Check downloads and the paired LLVM readback
 
+For the compact apps use the [download and installation replay](../evidence/alpha10/downloads/README.md). It checks five portable packages against this exact distribution and can compare a fresh Linux installation with the original observation.
+
 Set `DIST` to [package.py](../scripts/package.py)'s checkpoint output. Keep its `SHA256SUMS`, source ZIP, five platform downloads and combined ZIP together. The guest tarball is required when declared in `BUILD.json`. Each sibling must carry identical common files. The verifier compares each executable with its metadata and links the two universal macOS slices to the thin build records.
 
 ```sh
