@@ -6,6 +6,19 @@
 
 The trial used the unsigned checkpoint executable from `d893691`. The control was [alpha.9](../../alpha9/platforms/builds.jsonl) from `f0a380a`. The [other alpha.10 development run](../terminal/README.md) used a different binary. Run the verification command below before combining data.
 
+## Reopen an existing chat
+
+Each cell below measures a new process after warm-up. The [raw report](recovery.json) includes 100 trials for each operation, startup, output fingerprints, CPU counters and a separate fixture setup time. The [protocol and controls](../../../docs/RECOVERY10.md) distinguish a historical checkpoint from the full audit. Reopening never restores model state or a permission.
+
+| Operation | Median ms | p95 ms | PRD p95 target |
+| --- | ---: | ---: | ---: |
+| First ten rows from 10,000 sessions | 22.083 | 33.375 | Under 50 ms |
+| Editable prompt after 5,000 turns | 3.001 | 6.127 | Under 150 ms |
+| Latest state and last twelve references | 3.337 | 5.217 | Report separately |
+| Full replay of 5,000 task journals | 538.903 | 684.726 | Report separately |
+
+Preparing the two synthetic histories took 109.33 seconds, including 25,001 CLI launches. The timed trials took another 58.27 seconds. The checkpoint was 240,072 bytes. Each prompt accepted a key and a clear operation after the recorded endpoint. All 13 additional controls matched. A damaged early journal stopped full replay while a valid latest task remained independently readable. Both histories were checked before and after measurement.
+
 ## Launch and first read
 
 Each row has 100 pairs per condition after warm-up, with eight copies of each executable. [First prompt](welcome.jsonl) includes the final cursor move. [First file preview](continuous.jsonl) is a separate continuous measurement from launch through selecting the fixture and seeing a checked file excerpt. It does not stop to collect memory at the prompt. Values are nearest-rank median / p95 milliseconds.
@@ -50,7 +63,8 @@ d=evidence/alpha10/interactive
 python3 -EsB scripts/check_release10.py \
   --welcome "$d/welcome.jsonl" --continuous "$d/continuous.jsonl" \
   --typing "$d/typing.json" --residency "$d/residency.jsonl" --churn "$d/churn.jsonl" \
-  --require inputs welcome continuous typing residency churn
+  --recovery "$d/recovery.json" \
+  --require inputs welcome continuous typing residency churn recovery
 ```
 
 The output-pressure test is a different workload. Its [first capture](../../development/terminal/alpha10-incomplete.jsonl) stopped on the 29th measured flood. The warm-up and 28 complete rounds contained 58 checked receipts. The next pressure frame did not match the expected numbered redraw. The terminal failure record preserves the digest of the valid prefix. No percentiles here use any of those rows.

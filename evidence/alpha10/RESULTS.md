@@ -35,6 +35,8 @@ There was no matching offline task route for Antigravity or unambiguous register
 
 The separate warm-launch trial measured the complete default composer in **0.79 ms** at the median and **1.565 ms** at p95, with median PSS of **1,780 KiB**. The screen study above uses different startup conditions. The [memory trace](interactive/README.md) attributes most of the change since alpha.9 to executable pages.
 
+[Opening an existing session](interactive/README.md#reopen-an-existing-chat) took 6.13 ms at p95 to an editable prompt with a 5,000-turn checkpoint. Browsing the first ten rows of 10,000 sessions took 33.37 ms at p95. Full replay took 684.73 ms at p95.
+
 In a warm terminal, Bolt grouped four literals faster at the median than Codex with four ripgrep workers on five of six selected workloads. On **8,192 files**, the default took 117.35 ms against Codex’s 66.79 ms. Opting into three readers brought the median to 65.52 ms. Its 96.20 ms p95 was higher than Codex’s 88.25 ms. Direct four-worker ripgrep was faster than either at 32.40 ms. [All workloads and the independent large-read test](files/README.md) include measurements that favored each control.
 
 ## Scope and replay

@@ -9,6 +9,16 @@ This Linux experiment times four separate operations on two disposable histories
 | **query** | Validate the checkpoint and latest journal. Return the exact last twelve references and a latest-only replay count of one. | All JSON received and process reaped | Report separately |
 | **audit** | Replay all 5,000 journals in order and require the full replay count and the same references. | All JSON received and process reaped | Report separately |
 
+## Recorded preview
+
+[Raw recovery report](../evidence/alpha10/interactive/recovery.json) · [Measured endpoints](../evidence/alpha10/interactive/README.md#reopen-an-existing-chat)
+
+Recheck the completed 100-trial recording from the source tree. This offline command recomputes all four summaries and both target comparisons.
+
+```sh
+python3 -ISB scripts/bench_recovery10.py --audit evidence/alpha10/interactive/recovery.json
+```
+
 ## Run
 
 Use a dedicated Linux x86-64 machine with Python 3.11 or later, cgroup v2 counters, a working PTY and an executable temporary filesystem at /tmp. The capture refuses a managed-policy environment. Leave other benchmarks stopped during this run. The script checks a private copy of the frozen controller before launch.
