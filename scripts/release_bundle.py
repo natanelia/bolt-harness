@@ -16,8 +16,7 @@ import check_package_examples as examples
 from check_cross_journal import unique
 import package
 import package_ir
-from package import TARGETS, require, sha
-from package_site import checksums
+from package import TARGETS, checksums, require, sha
 import verify_release
 
 LINUX = "linux-x86_64"

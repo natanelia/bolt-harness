@@ -14,8 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_package_examples as packages
 import check_release11 as release
 import package
-from package import require, sha
-from package_site import checksums, SUMS
+from package import SUMS, checksums, require, sha
 
 TITLE = release.TITLE + "-app"
 START = "docs/APP.md"

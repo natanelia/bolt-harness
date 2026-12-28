@@ -7,6 +7,7 @@ import io
 import json
 import re
 import shutil
+import stat
 import tomllib
 from pathlib import Path
 import struct
@@ -17,6 +18,7 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SUMS = "SHA256SUMS"
 TARGETS = {
     "linux-x86_64": "x86_64-unknown-linux-musl",
     "linux-arm64": "aarch64-unknown-linux-musl",
@@ -38,6 +40,16 @@ def sha(data):
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def checksums(path):
+    result = {}
+    require(stat.S_ISREG(path.lstat().st_mode) and path.stat().st_size <= 65536, "Invalid SHA256SUMS file")
+    for row in path.read_text(encoding="ascii").splitlines():
+        m = re.fullmatch(r"([a-f0-9]{64})  ([A-Za-z0-9_.-]+)", row)
+        require(m and m[2] not in result, "Malformed or duplicate release checksum")
+        result[m[2]] = m[1]
+    return result
 
 
 def notices(zig):
@@ -512,7 +524,7 @@ def main():
         require(check_guest(guest, image_id) == metadata["guest_image"], "Guest copy failed")
         artifacts.append(guest)
         print(guest.name, guest.stat().st_size, flush=True)
-    with (out/"SHA256SUMS").open("x", encoding="ascii", newline="\n") as sums:
+    with (out/SUMS).open("x", encoding="ascii", newline="\n") as sums:
         for path in sorted(artifacts):
             with path.open("rb") as stream:
                 sums.write(f"{stream_digest(stream)}  {path.name}\n")

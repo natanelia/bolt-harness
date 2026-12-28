@@ -1,10 +1,30 @@
 """Release records must match the exact version, platform, binary and protocol."""
 import json
+from pathlib import Path
 import struct
+import tempfile
 import unittest
 
 from compat import IMAGES
-from package import ROOT, check_smoke, inspect_native, platform_dir, sha
+from package import ROOT, SUMS, checksums, check_smoke, inspect_native, platform_dir, sha
+
+
+class Manifest(unittest.TestCase):
+    def test_require_unique_hashes_for_flat_download_names(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        manifest = root / SUMS
+        good = "a" * 64 + "  Bolt-1.0.0-app_linux.tar.gz\n"
+        manifest.write_text(good)
+        self.assertEqual(checksums(manifest), {"Bolt-1.0.0-app_linux.tar.gz": "a" * 64})
+        linked = root / "link"
+        linked.symlink_to(manifest)
+        with self.assertRaises(ValueError):
+            checksums(linked)
+        for bad in [good + good, good[1:], good.replace("  ", " "), good.replace("Bolt", "../Bolt"),
+                    good.replace("  Bolt", "  EXAMPLE/"), "A" * 65537]:
+            with self.subTest(sample=bad[:80]), self.assertRaises(ValueError):
+                manifest.write_text(bad)
+                checksums(manifest)
 
 
 class LinuxLayout(unittest.TestCase):
