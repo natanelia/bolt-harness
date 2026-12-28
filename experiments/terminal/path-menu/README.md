@@ -47,3 +47,20 @@ The picker now marks the directory read finished before handing the menu to the 
 The broad lookup became faster. The single match was 0.296 ms slower at the median. Process CPU across all measured operations fell from 3,570 ms to 1,000 ms at 10 ms accounting precision. No throttled periods. After the 30 ms settle interval both terminals had three descriptors, two threads and 5,108 KiB median PSS. The process high-water marks were both 5,172 KiB. PSS includes pages of the executable, which can be shared, and cannot predict a whole task's memory. Both [original](fixed-boundary.json) and [optimized](early-boundary.json) passed the separate file-open and permission checks at 40, 80 and 114 columns.
 
 Run `taskset -c 3 python3 -ISB time_menu.py --first /path/to/earlier/bh --candidate /path/to/later/bh --capture new.jsonl --rounds 100` from this folder on Linux. Use `python3 -ISB time_menu.py --audit early.jsonl` to summarize the saved data and `python3 -ISB test_time_menu.py` to test the audit. Each pair uses two already open terminals and warm filesystem caches. Times start at input and end at a rendered response. There is no model, network, checkout indexing, process startup or content search in this timing.
+
+## Signal a completed lookup
+
+[Fresh paired measurements](wake.jsonl) on the same machine, `302e822` vs `e1cbe25` with the same early filter. The Unix worker drops a pipe writer when it returns its answer or stops. The editor polls for this notice alongside standard input. If both are ready, a keystroke gets priority. Two extra descriptors are available only during a pending lookup. There is no wake-up pipe when idle. Windows and Unix without spare descriptors retain the bounded 8 ms check.
+
+| Response | Timer p50 / p95 ms | Notice p50 / p95 ms | Faster pairs | Median paired ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Small directory | 9.054 / 10.254 | 0.985 / 2.069 | 100 / 100 | 0.1105 |
+| All 8,192 match | 11.702 / 13.219 | 4.758 / 8.499 | 99 / 100 | 0.4254 |
+| One out of 8,192 | 11.872 / 13.596 | 4.458 / 7.517 | 98 / 100 | 0.3710 |
+| Key after Tab | 0.059 / 0.191 | 0.062 / 0.316 | 50 / 100 | 0.9996 |
+
+[Boundary checks](wake-boundary.json) passed on the notice build. Both settled with two threads and three descriptors. The timer and notice medians were 5,104 and 5,100 KiB PSS, high-water marks 5,168 and 5,164 KiB, with no throttled periods. The keyboard p95 was higher by 0.125 ms. The timer used 810 ms process CPU and the notice used 1,030 ms by the 10 ms counters, a difference large enough to warrant a repeat. The timer alone ranged from 810 to 1,000 ms over the two comparisons.
+
+### Repeat plan
+
+Compare the timer with the notice including the pending input and tiny resize fixes in two more independent sessions with 100 measured pairs each. Use the Linux process CPU clock to count the entire thread group around each trial. Include the settle interval. Also retain the original tick measurements. Report both sessions separately. Compare the total CPU in milliseconds across the measured trials, and the primary small-directory response. Keep descriptor, typing and file-open checks. These development measurements do not establish a production default on another platform.
