@@ -30,8 +30,8 @@ Use the matching Linux x86-64 executable. The script opens two real terminals in
 
 ```sh
 shots=$(mktemp -d)
-python3 -EsB scripts/render_chat10.py "$BH" --columns 80 --out "$shots/desktop"
-python3 -EsB scripts/render_chat10.py "$BH" --columns 52 --out "$shots/phone"
+python3 -EsB scripts/render_chat.py "$BH" --columns 80 --out "$shots/desktop"
+python3 -EsB scripts/render_chat.py "$BH" --columns 52 --out "$shots/phone"
 ```
 
 Inspect the SVGs and compare the two capture receipts. Stage all four SVGs and the matching capture.json for each width in the respective `website/assets/terminal/` directory. Use `--capture-binary "$BH"` with the website check to bind the screenshots to the release.

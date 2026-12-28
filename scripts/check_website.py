@@ -245,7 +245,7 @@ SCREENS = {"start": "welcome", "answer": "answer", "draft": "draft", "change": "
 def check_screenshots(home, binary):
     """Verify published dimensions, hashes and outcomes without starting Bolt."""
     version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
-    driver = hashlib.sha256((ROOT / "scripts/render_chat10.py").read_bytes()).hexdigest()
+    driver = hashlib.sha256((ROOT / "scripts/render_chat.py").read_bytes()).hexdigest()
     text = " ".join("".join(home.parts).split())
     require(all(s in text for s in ("Captured offline in Bolt with scripted replies", "saved an unverified patch", "draft stayed private", "No tests ran.")),
             "Terminal screenshots must disclose the scripted session and unverified result")

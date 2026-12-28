@@ -1,6 +1,6 @@
 # Capture Bolt chat on a disposable project
 
-[render_chat10.py](../scripts/render_chat10.py) records three static SVGs from real Linux pseudo-terminals. It uses Python 3.11 or newer, a trusted Linux `5.0.0-alpha.10` executable and the repository's [local peer](../integrations/local/peer.py) in fixture operation. The peer proposes fixed tool calls and answers. Bolt performs the reads, edits, save, display and receipt replay. **No live inference or project tests run.**
+[render_chat.py](../scripts/render_chat.py) records four static SVGs from real Linux pseudo-terminals. It uses Python 3.11 or newer, a trusted Linux `5.0.0-alpha.11` executable and the repository's [local peer](../integrations/local/peer.py) in fixture operation. The peer proposes fixed tool calls and answers. Bolt performs the reads, edits, save, display and receipt replay. **No live inference or project tests run.**
 
 ## Reproduce offline
 
@@ -9,18 +9,18 @@ Run from the checkout root in an unmanaged test environment with PTYs, a writabl
 ```sh
 BH=/absolute/path/to/bh
 OUT=$(mktemp -d)
-python3 -EsB -m unittest discover -s scripts -p test_render_chat10.py
-python3 -EsB scripts/render_chat10.py "$BH" --out "$OUT/desktop"
-python3 -EsB scripts/render_chat10.py "$BH" --columns 52 --out "$OUT/phone"
+python3 -EsB -m unittest discover -s scripts -p test_render_chat.py
+python3 -EsB scripts/render_chat.py "$BH" --out "$OUT/desktop"
+python3 -EsB scripts/render_chat.py "$BH" --columns 52 --out "$OUT/phone"
 printf '%s\n' "$OUT"
 ```
 
-Each directory contains `welcome.svg`, `answer.svg`, `patch.svg` and `capture.json`. The default PTY has 80 columns. Desktop widths from 72 through 86 also work. The 52-column phone version uses a narrower terminal and a fresh run, so Bolt wraps the message and changes the toolbar itself. Use this version on small screens. Serve the SVGs as `image/svg+xml`. A direct link to each file lets readers open, zoom and save it.
+Each directory contains `welcome.svg`, `answer.svg`, `draft.svg`, `patch.svg` and `capture.json`. The default PTY has 80 columns. Desktop widths from 72 through 86 also work. The 52-column phone version uses a narrower terminal and a fresh run, so Bolt wraps the message and changes the toolbar itself. Use this version on small screens. Serve the SVGs as `image/svg+xml`. A direct link to each file lets readers open, zoom and save it.
 
 To check reproducibility with the same executable and driver, capture into another new directory.
 
 ```sh
-python3 -EsB scripts/render_chat10.py "$BH" --out "$OUT/repeat"
+python3 -EsB scripts/render_chat.py "$BH" --out "$OUT/repeat"
 diff -r "$OUT/desktop" "$OUT/repeat"
 ```
 
@@ -31,10 +31,11 @@ diff -r "$OUT/desktop" "$OUT/repeat"
 | Welcome | A fresh, signed-out launch in `checkout`. The default model label describes a configuration. No account was accessed. |
 | Answer | In a separate local chat, the fixture selects Trusted once for the disposable project. An ordinary question triggers two reads. The answer cites `shop/pricing.py:6` and `shop/shipping.py:4`. Both references are checked against the original bytes before the next turn. |
 | Patch | A second message in that chat asks to discount items only. Bolt edits the calculation directly in the disposable checkout. The receipt reports `partial`, one edit, zero checks and a project write. The screenshot retains both **Unverified patch** and **Saved to project**. |
+| Draft | Select **Sandboxed** in the same conversation. Ask for a $6 fee in `../billing`. Bolt shows a private edit to `fees.py`. The driver checks the receipt for a private edit with zero checks and compares both folders with the exact pre-request bytes. |
 
-The fixture shortens the pricing function in [the checkout example](../examples/checkout) so the entire diff fits a phone. A $24 subtotal and $5.50 delivery charge together cost $29.50. Originally a $30 voucher covers both. The change adds delivery after applying the voucher. There is no test file in this disposable checkout. The driver checks both final files byte for byte and independently reads the two receipts. The earlier citations describe the pre-edit view.
+The fixture shortens the pricing function in [the checkout example](../examples/checkout) so the entire diff fits a phone. A $24 subtotal and $5.50 delivery charge together cost $29.50. Originally a $30 voucher covers both. The change adds delivery after applying the voucher. There is no test file in this disposable checkout. The driver checks both projects byte for byte and independently reads all three receipts. The earlier citations describe the pre-edit view.
 
-Use a visible caption such as “Recorded in Bolt with a scripted local peer. The example saves an unverified patch to a temporary project.” Keep the status and disclosure visible with the download.
+Use a visible caption such as “Recorded in Bolt with a scripted local peer. The checkout fix was saved to a temporary project. The billing edit stayed private. Neither change was tested.” Keep the status and disclosure visible with the download.
 
 ## Fidelity and privacy
 

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree as xml
 
-import render_chat10 as chat
+import render_chat as chat
 
 NS = "{http://www.w3.org/2000/svg}"
 
@@ -183,15 +183,15 @@ class ChatCapture(unittest.TestCase):
 
     def test_existing_directory_no_dispatch(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(chat, "capture") as capture, \
-                patch.object(chat.sys, "argv", ["render_chat10.py", "bh", "--out", directory]), \
+                patch.object(chat.sys, "argv", ["render_chat.py", "bh", "--out", directory]), \
                 patch.object(chat.sys, "stderr"), self.assertRaises(SystemExit):
             chat.main()
         capture.assert_not_called()
 
     def test_unexpected_version_stops_before_pty(self):
-        old = SimpleNamespace(stderr=b"", returncode=0, stdout=b"bh 5.0.0-alpha.9\n")
+        old = SimpleNamespace(stderr=b"", returncode=0, stdout=b"bh 5.0.0-alpha.10\n")
         with tempfile.TemporaryDirectory() as folder, patch.object(chat.subprocess, "run", return_value=old), \
-                patch.object(chat, "launch") as launch, self.assertRaisesRegex(ValueError, "alpha.10"):
+                patch.object(chat, "launch") as launch, self.assertRaisesRegex(ValueError, "alpha.11"):
             chat.exercise("bh", Path(folder), 52)
         launch.assert_not_called()
 

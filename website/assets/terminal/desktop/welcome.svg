@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="830" height="280" viewBox="0 0 830 280" role="img" aria-labelledby="title desc">
-<title id="title">Bolt 5.0.0-alpha.10 · New chat</title>
+<title id="title">Bolt 5.0.0-alpha.11 · New chat</title>
 <desc id="desc">A fresh, signed-out terminal. No model request.</desc>
 <rect width="830" height="280" fill="#0d1726"/>
 <g font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="16.6" stroke-width="1.25">
 <text x="40" y="38" fill="#5fafff" font-weight="bold">◈</text>
 <text x="60 70 80 90" y="38" fill="#eaf0fa" font-weight="bold">Bolt</text>
 <text x="120" y="38" fill="#9daec5">/</text><text x="150 160 170 180 190 200 210 220" y="38" fill="#9daec5">New chat</text>
-<text x="650 660 670 680 690 700 710 720 730 740 750 760 770 780 790" y="38" fill="#9daec5">v5.0.0-alpha.10</text>
+<text x="650 660 670 680 690 700 710 720 730 740 750 760 770 780 790" y="38" fill="#9daec5">v5.0.0-alpha.11</text>
 <text x="310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490 500 510" y="86" fill="#eaf0fa" font-weight="bold">What should we build?</text>
 <text x="200 210 220 230 240 250" y="110" fill="#9daec5">/login</text><text x="280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470" y="110" fill="#9daec5">Sign in with ChatGPT</text><text x="520 530 540 550 560" y="110" fill="#9daec5">/help</text><text x="590 600 610 620 630" y="110" fill="#9daec5">Guide</text>
 <path stroke="#9daec5" fill="none" d="M25 164Q25 152 37 152H793Q805 152 805 164"/>
