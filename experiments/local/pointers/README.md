@@ -30,3 +30,21 @@ taskset -c 0,1 "$PYTHON" -IB "$p/lab.py" --holdout --binary "$BH" --gguf "$MODEL
   --scripted "$OUT/controls.jsonl" --capture "$OUT/model.jsonl"
 python3 -ISB "$p/lab.py" --holdout --scripted "$OUT/controls.jsonl" --audit "$OUT/model.jsonl"
 ```
+
+## Independent CPU results
+
+**Keep all three alternatives out of automatic selection.** One arm offered an edit on four questions. The smallest arm proposed no valid edits at all. Its two correct answers came from six questions. Most of its speed came from stopping early.
+
+[36 fresh terminal sessions](model.jsonl) used the same Qwen2.5-Coder-1.5B-Instruct Q4_K_M, pinned Linux controller and initial marked source as the [36 scripted controls](controls.jsonl). These are 12 synthetic tasks with distractors, on an Intel Xeon Platinum 8573C under shared load. The CPU model was restricted to CPUs 0 and 1. A second CPU experiment and the paced retention run shared the machine. These cases are now exposed.
+
+| Arm | Cited answers | Exact private edits | Calls / reported | Input + output tokens | First prompt median | Task median | All tasks + separate setup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Marked | 0/6 | 0/6 | 34 / 34 | 22,100 + 1,163 | 2,226 B | 98.308 s | 1,185.670 + 72.878 s |
+| Lines | 0/6 | 1/6 | 16 / 10 | 3,654 + 429 | 943 B | 16.771 s | 243.907 + 60.404 s |
+| Tokens | 2/6 | 0/6 | 12 / 6 | 2,489 + 202 | 770 B | 11.424 s | 142.067 + 56.313 s |
+
+* All 34 Marked proposals searched despite the selected source. Inference took 1,184.682 seconds of the 1,185.670 measured task seconds.
+* Lines produced one correct and three incorrect drafts. The independent study boundary stopped four edit attempts on questions. Two other decisions failed validation. Neither returned answer passed the exact grade.
+* Tokens yielded two exact responses, two wrong responses and two invalid decisions on questions. On edits four decisions failed validation and two returned an answer instead. Its question detector mistook condition words in edit requests for requests for information. Some requested changes, including a comparison operator, cannot be expressed in the token schema.
+
+Usage includes the worker counters of all denied and invalid attempts even when no usage reached the controller. Max worker RSS was 2,414,352 KiB across arms. Peak sampled controller PSS was 6,044 KiB. Every original and post-downgrade check held. Each draft was unverified. No guest, paid service or human review was used. We can conclude that changing the answer format alters model behavior on this sample. We cannot conclude that the smaller representation improves delivery in general.
