@@ -2,6 +2,7 @@
 """Replay and pair the editor memory and continuous timing experiments."""
 from pathlib import Path
 from hashlib import sha256
+import argparse
 import json
 import sys
 
@@ -10,6 +11,8 @@ sys.path.insert(0, str(HERE))
 import pair
 from compare import distribution, require
 
+READER = "2d70fd726d2afdebca60ba127f8bc3c98122b151f10e85dca3b7bc5eb26942b6"
+READER_PATCH = "0c7ac42c2f756d4c478da5a665809bae5b0a888bb0ad80c517e729066cb09ee3"
 PACKED = 'b7aa1ce67c84043e0949718698dd0cdf10145b1ed05f02d3852361fb0e998a69'
 PATCH = '3bd882d3b6cf84b33f1d8bbcc0caa58750173252ab39045f5d854692675082c7'
 
@@ -59,6 +62,16 @@ def report(prompt, wall):
             for form in pair.driver.FORMS}
 
 
+def archive(reader=False):
+    name, digest, patch = ("reader", READER, READER_PATCH) if reader else ("packed", PACKED, PATCH)
+    require(sha256((HERE / (name + ".patch")).read_bytes()).hexdigest() == patch, "Layout changed")
+    result = report(*study(HERE, name, digest))
+    require(all(r["Pss"]["control"]["n"] == (300 if reader else 100) for r in result.values()),
+            "Wrong archival sample size")
+    return result
+
+
 if __name__ == "__main__":
-    require(sha256((HERE / "packed.patch").read_bytes()).hexdigest() == PATCH, "Layout changed")
-    print(json.dumps(report(*study()), indent=2))
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--reader", action="store_true", help="Replay the follow-up that groups the local read path")
+    print(json.dumps(archive(cli.parse_args().reader), indent=2))

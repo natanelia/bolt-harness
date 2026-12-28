@@ -56,3 +56,29 @@ python3 -ISB "$lab/report.py"
 python3 -ISB "$lab/../preview-pages/observe.py" --audit "$lab/pages.json" \
   --variant-sha b7aa1ce67c84043e0949718698dd0cdf10145b1ed05f02d3852361fb0e998a69
 ```
+
+## Follow-up through the first file read
+
+The [second layout](reader.patch) keeps the initial command parser, scope checks, file reader and output worker near the editor. It replaces the first patch. Apply only one to the same clean source. A new full compile produced SHA-256 `2d70fd726d2afdebca60ba127f8bc3c98122b151f10e85dca3b7bc5eb26942b6`.
+
+The [memory capture](reader-prompt.jsonl) covered 300 pairs per form on the same Linux host and fixture. All **900** pairs used less memory at both screens. Median prompt PSS remained 876 KiB versus 1,780 on the release. Median preview PSS fell to **1,488 KiB** versus 2,716 on the release, a 45.2% reduction. The p95 values at preview were 1,492 and 2,780 KiB. A [separate page probe](reader-pages.json) located 808 KiB in the candidate's executable mapping at that screen, down from 2,030 KiB on the release. The largest reductions are in clean file-backed pages that Linux can reclaim.
+
+| [Continuous path](reader-wall.jsonl) | Release p50 / p95, ms | Candidate p50 / p95, ms | Candidate faster | Median paired ratio |
+| --- | ---: | ---: | ---: | ---: |
+| `bh` to prompt | 0.648 / 1.483 | 0.611 / 1.699 | 175/300 | 0.935 |
+| `bh` read selection step | 0.183 / 0.575 | 0.168 / 0.498 | 171/300 | 0.916 |
+| `bh` file preview step | 0.671 / 1.219 | 0.656 / 1.518 | 154/300 | 0.979 |
+| `bh` to complete preview | 1.596 / 2.983 | 1.509 / 3.442 | 168/300 | 0.965 |
+| `bh chat` to complete preview | 1.581 / 3.247 | 1.536 / 3.333 | 171/300 | 0.944 |
+| `bh tui` to complete preview | 1.549 / 3.686 | 1.481 / 3.048 | 169/300 | 0.958 |
+
+The two middle steps on `bh` measure only the interval from submission to the next complete prompt. The full measurement spans launch through preview and includes the selection. Quantiles from different intervals cannot be added.
+
+**Decision.** Retain this as a Linux build experiment. The `/read` regression at the median disappeared in this sample. The default form reached the preview 0.459 ms slower at p95, a 15.4% increase that exceeds the investigation threshold. Recheck tails across independent runs, larger files and system load. Inputs here were warm and local. A terminal or login preference cannot establish model latency or a reduction in model memory.
+
+```sh
+lab=experiments/terminal/prompt-layout
+python3 -ISB "$lab/report.py" --reader
+python3 -ISB "$lab/../preview-pages/observe.py" --audit "$lab/reader-pages.json" \
+  --variant-sha 2d70fd726d2afdebca60ba127f8bc3c98122b151f10e85dca3b7bc5eb26942b6
+```

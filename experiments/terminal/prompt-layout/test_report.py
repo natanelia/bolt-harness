@@ -4,7 +4,7 @@ import report
 
 class PairedSummary(unittest.TestCase):
     def test_archive(self):
-        rows = report.report(*report.study())
+        rows = report.archive()
         self.assertEqual(set(rows), {"bh", "tui", "chat"})
         for form in rows.values():
             self.assertEqual(form["Pss"]["control"]["n"], 100)
@@ -13,6 +13,15 @@ class PairedSummary(unittest.TestCase):
             self.assertEqual(form["Pss"]["wins"], 100)
         with self.assertRaises(ValueError):
             report.study(digest=report.pair.CONTROL)
+
+    def test_reader(self):
+        rows = report.archive(reader=True)
+        for form in rows.values():
+            self.assertEqual(form["preview"]["trial"]["n"], 300)
+            self.assertEqual(form["elapsed_ns"]["control"]["n"], 300)
+            self.assertEqual(form["preview"]["wins"], 300)
+        with self.assertRaises(ValueError):
+            report.study(name="reader", digest=report.PACKED)
 
     def test_join_by_cycle(self):
         rows = {("bh", "control"): [dict(cycle=2, x=30), dict(cycle=1, x=10)],

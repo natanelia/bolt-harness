@@ -38,6 +38,8 @@ The new default took 0.122 ms more at p50. It had a lower p95 in this run. All t
 | Anonymous PSS | 56 | 68 |
 | Executable mapping PSS, included above | 450 | 1,134 |
 
+A [separate layout trial](../../../experiments/terminal/prompt-layout/README.md#follow-up-through-the-first-file-read) reduced median prompt PSS to 876 KiB and first-preview PSS to 1,488 KiB. Its default preview was slower at p95. The release keeps the original layout.
+
 ## Typing
 
 The [typing test](typing.json) starts fresh processes in 100 pairs for each terminal size. It sends the first key, appends, erases, retypes, clears, then exits. No task runs. The launch samples here use a different terminal and binary placement protocol from the table above. Values show median / p95 milliseconds for alpha.10.
