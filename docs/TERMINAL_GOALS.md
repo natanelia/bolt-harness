@@ -103,6 +103,8 @@ Use `@./`, `@../`, `@~/` or an absolute path after `@`. Include up to eight sele
 
 **Preview without sharing.** In alpha.11, `/view ../billing/rate.py:2-6` shows lines 2 through 6 from disk. You can paste the same reference you plan to use in chat, including the `@` and quotes such as `/view @"../Cart Library/fees.mjs":1`. Use one file per preview. If the range is missing or longer than 12 KiB, Bolt withholds it. A plain folder path lists names. Local previews never send a model request. A later message that names a file opens it afresh and may see a private draft.
 
+**Go straight from a match to the line.** In alpha.11, when Bolt searches one opened file and finds a single unambiguous literal, it can cite the exact line or propose a private change immediately. The complete line must fit in 1 KiB. Repeated, overlapping or absent matches and longer lines still require further inspection. Editing any private file retires all existing line handles for that draft.
+
 **Keep working on the draft.** Say “now run the script with that change” or ask for a second edit. Bolt reopens the last completed private diff and checks its original files before the next model request. A follow-up edit includes all pending changes. Only inputs inspected in this request enter its guest. An outdated source stops the request before spending a model call. `/view` shows files on disk. A question to the agent sees the current private copies.
 
 Use `/base` to set aside a draft, or `/forget` to clear the conversation and release it. Changing permissions or closing this terminal also ends automatic draft reuse. The old patch stays in local history under `/tasks`. `/review TASK_ID` selects an earlier diff for inspection and export without changing your active draft.

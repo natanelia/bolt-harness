@@ -76,16 +76,16 @@ impl Agent<'_> {
                 start,
                 end,
                 query,
-                ..
+                include_line,
             }) => self.timed("inspect", |s, m| {
+                let quote = s.include_citation(start, end, &query, include_line)?;
                 let view = s.private.as_mut().unwrap().inspect(
                     s.trust.as_ref().unwrap(),
                     s.clock,
                     write,
-                    &path,
-                    start,
-                    end,
+                    &crate::edit::LineRange { path, start, end },
                     &query,
+                    quote,
                 )?;
                 m.bytes_out = serde_json::to_vec(&view).unwrap().len() as u64;
                 Ok(Some(Observation::Data(view)))

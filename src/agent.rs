@@ -2682,6 +2682,23 @@ impl Agent<'_> {
         Ok(())
     }
 
+    // Strict provider schemas use the ordinary single-query shape.
+    // Attached clients must explicitly request the exact line.
+    fn include_citation(
+        &self,
+        start: usize,
+        end: usize,
+        query: &str,
+        requested: bool,
+    ) -> Result<bool> {
+        if requested && (query.is_empty() || start != 0 || end != 0) {
+            return Err(Problem::blocked(
+                "include_line needs a literal query and start = end = 0.",
+            ));
+        }
+        Ok(requested || self.r.provider != "session" && !query.is_empty())
+    }
+
     fn attached_read(&self) -> bool {
         self.r.intent == "ask" && self.ui.json && self.r.provider == "session"
     }
@@ -2953,14 +2970,7 @@ impl Agent<'_> {
                 include_line,
             }) => self.timed(op, |s, m| {
                 let attached = s.attached_read();
-                if include_line && (query.is_empty() || start != 0 || end != 0) {
-                    return Err(Problem::blocked(
-                        "include_line needs a literal query and start = end = 0.",
-                    ));
-                }
-                // Strict provider schemas use the ordinary single-query shape.
-                // Attached clients must explicitly request the exact line.
-                let value = if include_line || s.r.provider != "session" && !query.is_empty() {
+                let value = if s.include_citation(start, end, &query, include_line)? {
                     s.workspace.search(&path, &query, true)?
                 } else {
                     s.workspace

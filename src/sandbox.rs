@@ -327,15 +327,7 @@ pub(crate) fn preview(
     range: &crate::edit::LineRange,
     clock: &Clock,
 ) -> Result<Value> {
-    let view = Private::default().inspect(
-        access,
-        clock,
-        false,
-        &range.path,
-        range.start,
-        range.end,
-        "",
-    )?;
+    let view = Private::default().inspect(access, clock, false, range, "", false)?;
     // Do not display a prefix as the requested excerpt, or interpret the
     // line numbers as a slice of a list of names.
     if range.end != 0
@@ -448,18 +440,17 @@ impl Private {
         json!({"omitted":self.copies.len()-files.len(),"files":files})
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn inspect(
         &mut self,
         access: &Access,
         clock: &Clock,
         write: bool,
-        name: &str,
-        start: usize,
-        end: usize,
+        range: &crate::edit::LineRange,
         query: &str,
+        include_line: bool,
     ) -> Result<Value> {
         check(access, clock)?;
+        let (name, start, end) = (&range.path, range.start, range.end);
         // Inspection always takes real paths. A relative path may have
         // the same spelling as a guest alias and must keep its meaning.
         let path = across::resolve(&access.project, access.private_state(), name)?;
@@ -495,9 +486,27 @@ impl Private {
                 },
             );
         }
+        let base = self.base();
         let file = self.copies.get_mut(&path).unwrap();
-        let mut result = file.work.inspect(&file.local, start, end, query)?;
-        if let Some(inner) = result["span"].as_str() {
+        let mut result = if include_line {
+            file.work.search(&file.local, query, true)?
+        } else {
+            file.work.inspect(&file.local, start, end, query)?
+        };
+        // Each inner workspace has its own s1 and revision counter. Bind
+        // citations just like direct reads, even if a different file changed.
+        let view = if result.get("citation").is_some() {
+            let citation = &mut result["citation"];
+            citation["path"] = json!(path);
+            citation["base"] = json!(base);
+            if !write {
+                citation["editable"] = json!(false);
+            }
+            citation
+        } else {
+            &mut result
+        };
+        if let Some(inner) = view["span"].as_str() {
             let pair = (path.clone(), inner.to_owned());
             let id = if let Some((id, _)) = self.handles.iter().find(|(_, v)| **v == pair) {
                 id.clone()
@@ -510,15 +519,18 @@ impl Private {
                 self.handles.insert(id.clone(), pair);
                 id
             };
-            result["span"] = json!(id);
+            view["span"] = json!(id);
         }
         file.opened = true;
         if !write {
             result["editable"] = json!(false);
+            if result.get("edit").is_some() {
+                result["edit"] = json!("read only");
+            }
         }
         result["path"] = json!(path);
         result["copy"] = json!(file.name);
-        result["base"] = json!(self.base());
+        result["base"] = json!(base);
         Ok(result)
     }
 
