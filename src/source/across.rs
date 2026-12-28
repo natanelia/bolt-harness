@@ -478,6 +478,106 @@ pub(crate) fn open(path: &Path, deny: &Path, writable: bool) -> Result<(Scope, O
     Ok((scope, original))
 }
 
+fn listing_full() -> Problem {
+    Problem::exhausted("Folder listing exceeds its limit. Request a narrower name or folder.")
+}
+
+// One selection boundary for model directory views and local completion.
+// Neither path follows a link or opens a candidate file for reading.
+fn visit_names(
+    path: &Path,
+    target: &Target<'_>,
+    prefix: &str,
+    clock: Option<&crate::runtime::Clock>,
+    mut visit: impl FnMut(String) -> Result<()>,
+) -> Result<()> {
+    let before = stamp(&target.dir.dir_metadata().map_err(|_| denied())?)?;
+    for (index, item) in target.dir.entries().map_err(|_| denied())?.enumerate() {
+        if index >= MAX_ENTRIES {
+            return Err(listing_full());
+        }
+        if let Some(clock) = clock
+            && index.is_multiple_of(64)
+        {
+            clock.guard()?;
+        }
+        let Ok(mut name) = item.map_err(|_| stale_source())?.file_name().into_string() else {
+            continue;
+        };
+        if !name.starts_with(prefix) || !eligible(&name, false) {
+            continue;
+        }
+        let candidate = path.join(&name);
+        if target.excluded.contains(&candidate) || text(&candidate).and_then(safe_text).is_err() {
+            continue;
+        }
+        let Ok(meta) = target.dir.symlink_metadata(&name) else {
+            continue;
+        };
+        if !visible(&meta) || Some(key(&meta)) == target.excluded.id {
+            continue;
+        }
+        if meta.is_dir() {
+            name.push('/');
+        } else if !regular_leaf(&meta, FILE_CAP) || valid_path(&name).is_err() {
+            continue;
+        }
+        visit(name)?;
+    }
+    if stamp(&target.dir.dir_metadata().map_err(|_| denied())?)? != before {
+        return Err(stale_source());
+    }
+    target.recheck(path)?;
+    Ok(())
+}
+
+pub(crate) fn suggestions(
+    path: &Path,
+    deny: &Path,
+    prefix: &str,
+    clock: &crate::runtime::Clock,
+) -> Result<(Vec<String>, bool)> {
+    const KEEP: usize = 8;
+    safe_text(prefix)?;
+    let target = locate(path, deny)?;
+    if target.file.is_some()
+        || path
+            .strip_prefix(volume(path)?)
+            .map_err(|_| denied())?
+            .components()
+            .count()
+            >= MAX_DEPTH
+    {
+        return Err(denied());
+    }
+    let mut names = Vec::with_capacity(KEEP);
+    let mut more = false;
+    visit_names(path, &target, prefix, Some(clock), |name| {
+        // Only offer names that can be represented losslessly in @ syntax.
+        if !name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | '~' | ' '))
+        {
+            return Ok(());
+        }
+        let at = match names.binary_search(&name) {
+            Ok(_) => return Err(stale_source()),
+            Err(at) => at,
+        };
+        if names.len() == KEEP {
+            more = true;
+            if at == KEEP {
+                return Ok(());
+            }
+            names.pop();
+        }
+        names.insert(at, name);
+        Ok(())
+    })?;
+    clock.guard()?;
+    Ok((names, more))
+}
+
 /// List one directory only. Never read bodies to populate a listing. A
 /// later explicit inspection independently verifies text and permissions.
 pub(crate) fn list(
@@ -503,49 +603,18 @@ pub(crate) fn list(
         ));
     }
     safe_text(query)?;
-    let before = stamp(&target.dir.dir_metadata().map_err(|_| denied())?)?;
     let mut names = Vec::new();
     let mut bytes = 0usize;
-    let full = || {
-        Problem::exhausted("Folder listing exceeds its limit. Request a narrower name or folder.")
-    };
-    for (index, item) in target.dir.entries().map_err(|_| denied())?.enumerate() {
-        if index >= MAX_ENTRIES {
-            return Err(full());
-        }
-        let Ok(mut name) = item.map_err(|_| stale_source())?.file_name().into_string() else {
-            continue;
-        };
-        if !eligible(&name, false) {
-            continue;
-        }
-        let candidate = path.join(&name);
-        if target.excluded.contains(&candidate) || text(&candidate).and_then(safe_text).is_err() {
-            continue;
-        }
-        let Ok(meta) = target.dir.symlink_metadata(&name) else {
-            continue;
-        };
-        if !visible(&meta) || Some(key(&meta)) == target.excluded.id {
-            continue;
-        }
-        if meta.is_dir() {
-            name.push('/');
-        } else if !regular_leaf(&meta, FILE_CAP) || valid_path(&name).is_err() {
-            continue;
-        }
+    visit_names(path, &target, "", None, |name| {
         if name.contains(query) {
             bytes += name.len() + size_of::<String>();
             if bytes > DIRECTORY_BYTES {
-                return Err(full());
+                return Err(listing_full());
             }
             names.push(name);
         }
-    }
-    if stamp(&target.dir.dir_metadata().map_err(|_| denied())?)? != before {
-        return Err(stale_source());
-    }
-    target.recheck(path)?;
+        Ok(())
+    })?;
     names.sort_unstable();
     let mut rows = String::new();
     let mut more = false;
@@ -581,6 +650,55 @@ mod tests {
             fs::write(p.join("add.py"), b"x=1\n").unwrap();
         }
         (temp, project, peer, state)
+    }
+
+    #[test]
+    fn completion_shows_only_eligible_names_with_a_bounded_sorted_prefix() {
+        use crate::runtime::{Clock, Limits};
+        use std::sync::{Arc, atomic::AtomicBool};
+        let (_temp, _, peer, state) = fixture();
+        let clock = Clock::new(Limits::new(5, 1024), Arc::new(AtomicBool::new(false)));
+        for i in (0..11).rev() {
+            fs::write(peer.join(format!("item{i:02}.rs")), "body").unwrap();
+        }
+        fs::write(peer.join("item-secret.py"), "ignored").unwrap();
+        fs::write(peer.join("item-private.py"), "ignored").unwrap();
+        fs::write(peer.join(".env"), "ignored").unwrap();
+        fs::write(peer.join("item-oversize.py"), vec![b' '; FILE_CAP + 1]).unwrap();
+        symlink(peer.join("add.py"), peer.join("item-link.py")).unwrap();
+        fs::create_dir(peer.join("item A")).unwrap();
+        let (names, more) = suggestions(&peer, &state, "item", &clock).unwrap();
+        assert!(more);
+        assert_eq!(
+            names,
+            [
+                "item A/",
+                "item00.rs",
+                "item01.rs",
+                "item02.rs",
+                "item03.rs",
+                "item04.rs",
+                "item05.rs",
+                "item06.rs"
+            ]
+        );
+        let (names, more) = suggestions(&peer, &state, "item1", &clock).unwrap();
+        assert!(!more);
+        assert_eq!(names, ["item10.rs"]);
+        assert!(
+            suggestions(&peer, &state, "item-", &clock)
+                .unwrap()
+                .0
+                .is_empty()
+        );
+        assert!(
+            suggestions(&peer, &state, ".", &clock)
+                .unwrap()
+                .0
+                .is_empty()
+        );
+        let stopped = Clock::new(Limits::new(5, 1024), Arc::new(AtomicBool::new(true)));
+        assert!(suggestions(&peer, &state, "item", &stopped).is_err());
     }
 
     #[test]

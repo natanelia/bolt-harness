@@ -39,6 +39,7 @@ const INPUTS: &[&str] = &[
     "src/chat/branch.rs",
     "src/chat/checkpoint.rs",
     "src/chat/checks.rs",
+    "src/chat/completion.rs",
     "src/chat/confirm.rs",
     "src/chat/export.rs",
     "src/chat/learning.rs",

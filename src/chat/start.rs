@@ -214,6 +214,7 @@ impl Session {
                 json!({}),
                 match choice {
                     b'r' => "  Read only. Use /permissions to change access.",
+                    b's' if !self.plain => "  Sandboxed for this chat. Private edits. Type @../ then Tab to pick a file.",
                     b's' => "  Sandboxed for this chat. Cross-folder reads and private edits only. Guest runs are offline.",
                     b'f' => "  Full access for this chat. Commands run as you in any folder.",
                     _ => "  Trusted. Use /untrust to revoke.",

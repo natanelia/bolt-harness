@@ -3,6 +3,7 @@
 mod branch;
 mod checkpoint;
 mod checks;
+mod completion;
 mod confirm;
 mod export;
 mod learning;
@@ -1417,6 +1418,7 @@ pub fn run(
         session.welcome(color, profile.as_deref());
         Editor::interactive(palette::COMMANDS, color)
     };
+    let mut picker = completion::Picker::default();
     loop {
         cancel.store(false, Ordering::Release);
         #[cfg(unix)]
@@ -1439,7 +1441,9 @@ pub fn run(
             editor.set_status(session.status_cells(&cancel));
         }
         let line = match editor
-            .prompt(label, plain, &cancel)
+            .prompt_with_names(label, plain, &cancel, &mut |draft| {
+                picker.request(&session, draft)
+            })
             .map_err(|e| Problem::io("Cannot read interactive command", e))?
         {
             Input::Clear => {

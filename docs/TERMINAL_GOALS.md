@@ -99,6 +99,10 @@ Choose **Sandboxed** in `/permissions` to work on two folders without giving Bol
 
 > Compare total.py with the rate calculation in ../billing/rate.py. Adjust both in private and show me the diff.
 
+**Pick a file in alpha.12 development.** Type `@../` and press Tab to see names in the parent folder. Use ↑ or ↓, then Tab or Enter to fill the draft. A folder ends in `/`. Press Tab again to see inside. Bolt adds quotes for spaces. Append `:2-6` after the completed file to share only those lines on the first turn. Press Enter separately to send.
+
+Use `@` for this project, `@~/` for home, or start an absolute file reference. The picker works at the end of a first-line message and in `/view`, only under this chat’s active Sandboxed grant. Esc closes it. Typing cancels a pending lookup. A pasted tab never starts one. No indexing or model request runs while browsing. Bolt checks up to 65,536 entries in one directory, offers up to eight eligible names and rechecks the actual source on submission. Type a longer prefix to narrow the list. The plain prompt accepts exact references without the picker.
+
 Name relative paths from the starting project, absolute paths, or a path under your home folder. Use `/view ../billing/rate.py` for a local preview. Bolt loads the files the model asks for. A directory listing contains names only. Hidden folders, system paths, sensitive names, links, special files and unsupported source are excluded. Untracked code can be read. A supported file can still contain private information. Only select a model you trust with those excerpts.
 
 The [three-folder walkthrough](../experiments/sessions/distant-folders/README.md) shows how to edit files with the same name in unrelated folders and export one patch. The [permission changes study](../experiments/sessions/access-churn/README.md) follows one chat through 100 cycles and checks what the next model request can see.
