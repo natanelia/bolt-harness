@@ -1,0 +1,39 @@
+{
+  "addons": "1a7a38b54fc420e28106237d2654fd1cd9c246c087026ea2bbe6a8d9a40bd710",
+  "alternate": "acb5761f48882751bf8c0d1db456eded9ce8aa7c1af1d20bf4b6e89d722ba9e3",
+  "binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+  "checkout_unchanged": true,
+  "contract": "7a0598d262ecea8f1a87fc9f5cff1389878dbdc2cc39f86728b11adefcce32d1",
+  "controller": "364f5ec401263086ffbff57a90781f0faee23d41",
+  "delivery": "617fa95161217b3f3a5398d06d16d669e971126e33b7308fab3b803aacdfa95c",
+  "grader": "77420c3457bdaa0ffe4f00fe5ffb47d87fc792a73e972c1ec40f22aa68faa00d",
+  "handbook": "afc07131ecf35097fe907113e7ea448be6e981adf9771710f761f67bd756087b",
+  "peer": "dbe827527d3f0f05191ef0d0e5703ea3f7e382ba8abeea07dea44444c937da48",
+  "producer": "95737f9ca097a7447df67f93a4bbfdc60d2630dd9e1ce14ea12adbb25a6dfed7",
+  "recheck": "c639579443e23d0e1d72d7c92c550b4c",
+  "repair": "0cdbc7bcb843731db0b890ae2b852cef",
+  "repair_sha256": "a417a6c2dcfcd1d3f3b822627747d07d3b9a3a67306246f27a7ba471a8381f49",
+  "runs": {
+    "alternate-boundaries": {
+      "exit": 1,
+      "sha256": "1b31b65c3149b7930a5437af64459cd2b6921cf8aede11644422922295beb223",
+      "task": "4af187c5705169fec91ea55c031678c7"
+    },
+    "alternate-suite": {
+      "exit": 0,
+      "sha256": "e9200b885c3083590b47f45d81aaa4200a6895e4749d7f391eca085b35876cbf",
+      "task": "0010cb852079347b3e60b15a009a4ce3"
+    },
+    "checkout-boundaries": {
+      "exit": 0,
+      "sha256": "c3926da61320b7955adafad814cc0039b10da2e094aa1465958bc2e3f54081d8",
+      "task": "9aaf7011d05371cbb95d30565eb67803"
+    }
+  },
+  "schema": "bolt.checkout-boundaries/5",
+  "script": "d81dce71edfe6059454cd380277edb2a5dbb1e7e37f3a0c8783b434f5208e779",
+  "shared": "b941b6dc3970f69c8ab8183c2711030481dde26beefde0582362bfc2e0e0fd4f",
+  "validator": "0414a614a9af3be151a1e45a310f7534a135082c1e7e1fc23dfba7a0c0615973",
+  "wrapper": "b965abbac17dfb6eac1a818713053b26bd3b96e19659b043863ee032a8949d12"
+}
