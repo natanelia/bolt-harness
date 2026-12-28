@@ -1,4 +1,6 @@
 """Test model and cache boundaries without loading native model code or a TUI."""
+from copy import deepcopy
+import json
 from contextlib import contextmanager
 import hashlib
 import importlib.util
@@ -17,6 +19,7 @@ spec.loader.exec_module(app)
 
 
 class Prefix:
+    decide = Mock(return_value="decoded")
     expiry = 1024
     remaining = Mock(return_value=2)
     infer = Mock(return_value="answer")
@@ -42,6 +45,89 @@ def fake(cached=True):
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "Linux descriptor and PID semantics")
+class DecoderPermissions(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        entry = importlib.util.spec_from_file_location("reference_peer", HERE / "peer.py")
+        cls.peer = importlib.util.module_from_spec(entry)
+        entry.loader.exec_module(cls.peer)
+        root = HERE.parents[1] / "experiments/local"
+        cls.live = json.loads((root / "sandbox-actions/frames.json").read_text())
+        cls.guided = json.loads((root / "action-bounds/controller.json").read_text())
+        cls.line = json.loads((root / "line-tools/frames.json").read_text())
+
+    def request(self, view, guided=False):
+        source = self.guided if guided else self.live["schema"]
+        prefix = self.line["prefix"] if guided else self.live["prefix"]
+        return dict(prompt=prefix + "\n" + json.dumps(view) + "\n", model="fixed",
+                    response_schema=deepcopy(source), cache_scope="a"*32, max_tokens=4096)
+
+    def operations(self, request):
+        variants = request["response_schema"]["properties"]["action"]["anyOf"]
+        return [(p["op"]["enum"][0], p.get("name", {}).get("enum", [""])[0])
+                for p in [branch["properties"] for branch in variants]]
+
+    def test_no_edits_or_commands_on_read_only(self):
+        for state in (self.live["states"]["ask"][0], *self.live["states"]["ask"][1:], self.line["frames"][0]):
+            for guided in (True, False):
+                request = self.request(state, guided)
+                original = deepcopy(request)
+                projected = app.permitted(self.peer, request, guided)
+                self.assertIsNot(projected, request)
+                self.assertEqual(request, original)
+                self.assertIs(projected["prompt"], request["prompt"])
+                self.assertEqual(projected["cache_scope"], request["cache_scope"])
+                names = {op for op, _ in self.operations(projected)}
+                self.assertTrue({"inspect", "finish"} <= names <= {"inspect", "finish", "discover"})
+
+    def test_no_guest_or_edit_before_open_and_no_host_at_any_step(self):
+        start, opened, changed = self.live["states"]["edit"]
+        for state in (start, opened, changed, dict(opened, remaining_edits=0)):
+            for guided in (True, False):
+                projection = app.permitted(self.peer, self.request(state, guided), guided)
+                operations = set(self.operations(projection))
+                for op, name in operations:
+                    if op == "run":
+                        self.assertEqual(name, "sandbox")
+                self.assertEqual(("run", "sandbox") in operations, state is not start)
+                if state is start or not state["remaining_edits"]:
+                    self.assertNotIn(("change", ""), operations)
+                if state is opened:
+                    self.assertIn(("change", ""), operations)
+                self.assertNotIn("RATE = 40", json.dumps(projection["response_schema"]))
+
+    def test_keep_trusted_host_unfamiliar_and_extended_offers_exact(self):
+        state = self.live["states"]["edit"][1]
+        for view in (self.line["frames"][1], dict(state, addons=[]),
+                     dict(state, permissions=dict(state["permissions"], live=1)),
+                     dict(state, permissions=dict(state["permissions"], host_commands=True)),
+                     dict(state, permissions=dict(live=True, host_commands=True, project_edits=False)),
+                     dict(state, mode="unfamiliar")):
+            raw = self.request(view)
+            self.assertIs(app.permitted(self.peer, raw), raw)
+        raw = self.request(state)
+        raw["response_schema"]["future"] = True
+        self.assertIs(app.permitted(self.peer, raw), raw)
+        for raw in (None, {}, {"prompt": "truncated"}, {"prompt": "bad\n"}):
+            self.assertIs(app.permitted(self.peer, raw), raw)
+
+    def test_repeat_with_a_new_grant_but_the_same_cached_handle(self):
+        calls = []
+        backend = SimpleNamespace(decide=lambda req, check: calls.append((req, check)))
+        stub = app.at_decoder(self.peer, backend, True)
+        check = object()
+        ask = self.request(self.live["states"]["ask"][0])
+        draft = self.request(self.live["states"]["edit"][1])
+        self.assertEqual(ask["response_schema"], draft["response_schema"])
+        for request in (ask, draft, ask):
+            stub.decide(request, check)
+            self.assertIs(calls[-1][0]["prompt"], request["prompt"])
+            self.assertIs(calls[-1][1], check)
+        self.assertIs(stub, backend)
+        self.assertEqual([("change", "") in self.operations(row) for row, _ in calls], [False, True, False])
+        self.assertEqual([r["cache_scope"] for r, _ in calls], [ask["cache_scope"]] * 3)
+
+
 class LocalChat(unittest.TestCase):
     def test_prefix_lifecycle(self):
         with fake() as (_, path, lazy, peer, target, _library):

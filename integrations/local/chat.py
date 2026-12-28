@@ -42,6 +42,78 @@ def identity(fd):
     return digest.hexdigest()
 
 
+# Stable alpha.10 project-chat offers. A new tool or protocol needs review.
+# Only a presentation change. Rust still checks every operation independently.
+CHAT_GRAMMARS = frozenset((
+    "d27b4c79f10ffd51578ce5131f69412e55379fba1258d88c73fad48506eb3c81",
+    "3753cc12c43916bf51fbe266c78b462435cfc5c88762161b22bf212ed40ff056",
+))
+
+
+def permitted(peer, request, guided=False):
+    """Hide unavailable local commands. Preserve the prompt, goal and wire cache key exactly."""
+    try:
+        prompt = request["prompt"]
+        if not prompt.endswith("\n") or len(prompt.encode()) > 65536:
+            return request
+        state = peer.strict_object(prompt[:-1].rsplit("\n", 1)[-1])
+        rights = state["permissions"]
+        if ("addons" in state or type(rights) is not dict or not all(type(v) is bool for v in rights.values())
+                or type(state["files"]) is not list or type(state["recent"]) is not list):
+            return request
+        sandbox = rights.get("sandboxed") is True
+        writable = rights.get("private_edits") is True
+        expected = dict(live=sandbox, project_edits=False, host_commands=False)
+        if sandbox:
+            expected.update(sandboxed=True, private_edits=writable)
+        if rights != expected or state["mode"] != ("chat" if writable else "ask"):
+            return request
+        original = request["response_schema"]
+        raw = json.dumps(original, ensure_ascii=False, separators=(",", ":"), allow_nan=False, sort_keys=True)
+        if hashlib.sha256(raw.encode()).hexdigest() not in CHAT_GRAMMARS:
+            return request
+        ordered = peer.operation_first(original)
+        if not sandbox and not guided:
+            # Use only span IDs and field names as constraints. Never
+            # interpolate file contents, goals or answers into the grammar.
+            ordered = peer.guide_actions(prompt, ordered)
+        action = ordered["properties"]["action"]
+        keep = []
+        for branch in action["anyOf"]:
+            fields = branch["properties"]
+            op, = fields["op"]["enum"]
+            if op in ("finish", "discover"):
+                keep.append(branch)
+            elif op == "inspect" and (not sandbox or "path" in fields):
+                keep.append(branch)
+            elif sandbox and writable:
+                if (op == "change" and "finish" not in fields and state["remaining_edits"] != 0
+                        and any(f.get("opened") is True and f.get("editable") is True for f in state["files"])):
+                    keep.append(branch)
+                if (op == "run" and fields["name"]["enum"] == ["sandbox"]
+                        and any(f.get("opened") is True for f in state["files"])):
+                    keep.append(branch)
+        if not any("path" in branch["properties"] for branch in keep):
+            return request
+        action["anyOf"] = keep  # operation_first created a private action object
+        return dict(request, response_schema=ordered)
+    except (AttributeError, KeyError, IndexError, RecursionError, TypeError, ValueError):
+        return request
+
+
+def at_decoder(peer, decision, reuse_prefix, guided=False):
+    """Filter after the prefix session compares the original schema and account."""
+    call = decision.decide if reuse_prefix else decision
+
+    def evaluate(request, checkpoint):
+        return call(permitted(peer, request, guided), checkpoint)
+
+    if reuse_prefix:
+        decision.decide = evaluate
+        return decision
+    return evaluate
+
+
 class LazyModel:
     """Use the installed reference peer, including its memory, cancellation and prefix checks."""
     def __init__(self, peer, fd, expected, options):
@@ -78,7 +150,7 @@ class LazyModel:
             except (Exception, SystemExit):
                 # No retries, native diagnostics, input text or fallback route.
                 raise ValueError from None
-            self.backend = decision
+            self.backend = at_decoder(self.peer, decision, options.reuse_prefix, options.guided)
             self.failed = False
         checkpoint()
         return self.backend
