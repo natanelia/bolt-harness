@@ -53,3 +53,18 @@ The [after-edit experiment](../../../scripts/bench_after_edit.py) keeps the exis
 The [scripted control](after-edit-scripted.jsonl) passed all twelve cases. The [shared-peer inference series](after-edit-incomplete.jsonl) is **incomplete**. Seven tasks have receipts, including two exact saves and two repair timeouts. The next task had no recorded peer request. The driver stopped on that missing log and the remaining tasks did not run. Compilation shared the machine during this run. The record deliberately has no terminal summary or aggregate ranking. The next experiment must start a new peer per task, preserve missing observations and charge startup separately.
 
 `python3 -IB scripts/test_bench_after_edit.py` checks the seven recorded rows, rejects the interrupted series as complete evidence and exercises the decoder boundary.
+
+## Isolating the decoder comparison
+
+Each case in the new protocol starts a fresh peer, terminal, project and private state. Both arms use operation-first local decoding and the same guided prompt. The filter can only suppress the change action for the next decision after a successful change. Each arm goes first for three questions and three repairs. A shared pair must have identical initial prompt digests. Report peer startup and total run time as well as task time. Each 240-second task allowance begins after the peer and terminal are ready. A launch failure or missing observation prevents an aggregate result.
+
+The [opening controller](isolated-scripted.jsonl) and [Linux preview](preview-scripted.jsonl) passed both sets of 12 scripted controls. The scripted peer ignores decoder masks. This establishes the endpoint and grader for each case. The preview also accepts a combined edit and completion. Initial bytes differ across these builds. Compare arms within each binary only.
+
+Use `scripts/bench_isolated_decodes.py` for the opening controller or `scripts/bench_release_decodes.py` for the preview. Audit without a model or binary. Capture only with the matching local CPU model and an isolated Python installation.
+
+```sh
+python3 -IB scripts/test_bench_isolated_decodes.py
+python3 -IB scripts/bench_release_decodes.py --audit evidence/development/opening/preview-scripted.jsonl
+taskset -c 0,1 "$PYTHON" -IB scripts/bench_release_decodes.py --capture "$WORK/check.jsonl" --binary "$BH"
+taskset -c 0,1 "$PYTHON" -IB scripts/bench_release_decodes.py --capture "$WORK/paired.jsonl" --binary "$BH" --scripted "$WORK/check.jsonl" --gguf "$GGUF"
+```
