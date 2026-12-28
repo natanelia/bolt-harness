@@ -93,19 +93,46 @@ fn layout<'a>(
         return Ok((files, cwd.to_owned()));
     }
 
-    // Use one common level, never an absolute path or an arbitrary number
-    // of ancestors. Do not add directory entries for uninspected siblings.
-    let parent = project.parent().ok_or_else(unavailable)?;
+    // Find the closest directory that holds the project and every open copy.
+    // Only the immutable inspected paths can raise this root. Neither a cwd
+    // nor the script argument can request names above the projection.
+    let mut parent = project.parent().ok_or_else(unavailable)?;
+    for (path, _, _) in &selected {
+        while !path.starts_with(parent) {
+            parent = parent
+                .parent()
+                .filter(|p| p.file_name().is_some())
+                .ok_or_else(unavailable)?;
+        }
+    }
     let anchor = relative(project, parent)?;
-    let cwd = if matches!(cwd, "." | "./") {
-        anchor
-    } else if let Some(tail) = cwd.strip_prefix("./") {
-        format!("{anchor}/{tail}")
-    } else {
-        cwd.strip_prefix("../")
-            .filter(|tail| !tail.is_empty())
-            .ok_or_else(unavailable)?
-            .to_owned()
+    let cwd = match cwd {
+        "." | "./" => anchor,
+        _ => {
+            // Ascend in the private *name*, never traverse the host. Validate
+            // the rest lexically, including any embedded dot components.
+            let mut prefix = anchor.as_str();
+            let mut rest = cwd;
+            if let Some(tail) = cwd.strip_prefix("./") {
+                rest = tail;
+            } else {
+                while let Some(tail) = rest.strip_prefix("../") {
+                    if prefix.is_empty() {
+                        return Err(unavailable());
+                    }
+                    prefix = prefix.rsplit_once('/').map_or("", |(head, _)| head);
+                    rest = tail;
+                }
+            }
+            if rest.is_empty() {
+                return Err(unavailable());
+            }
+            if prefix.is_empty() {
+                rest.to_owned()
+            } else {
+                format!("{prefix}/{rest}")
+            }
+        }
     };
     source::valid_path(&format!("{cwd}/x.c"))?;
     let mut files = Files::new();
@@ -176,6 +203,94 @@ mod tests {
                 assert!(!files.contains_key(*copy));
             }
         }
+    }
+
+    #[test]
+    fn choose_the_closest_common_folder_without_adding_ancestors_or_aliases() {
+        let bytes: Arc<str> = "print(23)".into();
+        let files = [
+            (
+                "private/group/apps/store/src/price.py",
+                "project/src/price.py",
+            ),
+            ("private/group/apps/other/rules.py", "folder1/rules.py"),
+            (
+                "private/group/packages/Core Kit/rules.py",
+                "folder2/rules.py",
+            ),
+        ];
+        let opened = |cwd, entry, count| {
+            let (paths, base) = layout(
+                Path::new("private/group/apps/store"),
+                cwd,
+                entry,
+                files
+                    .iter()
+                    .take(count)
+                    .map(|(name, copy)| (Path::new(name), *copy, &bytes)),
+            )?;
+            let (_, sealed) =
+                runner::prepare(paths.clone(), &base, &["python3".into(), entry.into()])?;
+            for name in paths.keys() {
+                assert!(Arc::ptr_eq(&sealed[name], &bytes));
+            }
+            Ok::<_, Problem>((paths, base))
+        };
+        for (cwd, entry, expected) in [
+            (".", "src/price.py", "apps/store"),
+            ("./src", "price.py", "apps/store/src"),
+            ("../other", "rules.py", "apps/other"),
+            ("../../packages/Core Kit", "rules.py", "packages/Core Kit"),
+        ] {
+            let (paths, base) = opened(cwd, entry, 3).unwrap();
+            assert_eq!(base, expected);
+            assert_eq!(paths.len(), 3);
+            for (name, copy) in files {
+                assert!(paths.contains_key(name.strip_prefix("private/group/").unwrap()));
+                assert!(!paths.contains_key(copy));
+            }
+        }
+        let (paths, base) = opened(".", "src/price.py", 2).unwrap();
+        assert_eq!(base, "store");
+        assert!(paths.contains_key("other/rules.py"));
+        assert_eq!(paths.len(), 2);
+        // A request to leave the computed layout cannot pull in a third file
+        // or raise the root to create a second spelling for the same script.
+        assert!(opened("../../packages/Core Kit", "rules.py", 2).is_err());
+        assert!(opened("../../apps/other", "rules.py", 2).is_err());
+        for cwd in [
+            "../../../group/apps/other",
+            "../../packages/../apps/other",
+            "../../",
+            ".././other",
+            "..//other",
+            "./../other",
+        ] {
+            assert!(opened(cwd, "rules.py", 3).is_err(), "{cwd}");
+        }
+        assert!(opened(".", "../../packages/Core Kit/rules.py", 3).is_err());
+        let (aliases, base) = opened("folder2", "rules.py", 3).unwrap();
+        assert_eq!(base, "folder2");
+        assert!(files.iter().all(|(_, alias)| aliases.contains_key(*alias)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unrelated_trees_never_raise_a_guest_layout_to_the_host_root() {
+        let bytes: Arc<str> = "pass".into();
+        let files = [
+            (
+                Path::new("/one/store/src/price.py"),
+                "project/src/price.py",
+                &bytes,
+            ),
+            (Path::new("/two/lib/rules.py"), "folder1/rules.py", &bytes),
+        ];
+        let project = Path::new("/one/store");
+        assert!(layout(project, ".", "src/price.py", files.into_iter()).is_err());
+        let (flat, _) = layout(project, "project", "src/price.py", files.into_iter()).unwrap();
+        assert_eq!(flat.len(), 2);
+        assert!(flat.contains_key("folder1/rules.py"));
     }
 
     #[test]

@@ -130,7 +130,7 @@ pub(super) fn prepare(mut files: Files, cwd: &str, argv: &[String]) -> Result<(R
     }
     let usage = || {
         Problem::partial(
-            "Inspect the script first. Use python3 or node with a script relative to cwd (. for the project, ../name for a sibling, or a copy folder).",
+            "Inspect the script first. Use python3 or node with a script relative to cwd (. for the project, ../lib or ../../lib, or a copy folder).",
         )
     };
     let [interpreter, entry, rest @ ..] = argv else {
