@@ -1,0 +1,498 @@
+diff --git a/integrations/local/chat.py b/integrations/local/chat.py
+index 67569dc..14c1e6e 100644
+--- a/integrations/local/chat.py
++++ b/integrations/local/chat.py
+@@ -217,6 +217,7 @@ def worker(pidfd, fd, listening=None, first=None):
+ 
+     here = Path.cwd()
+     original = private(here)
++    supervisor = None
+     owned = listening is None
+     if owned and any(here.iterdir()):
+         raise ValueError
+@@ -232,7 +233,6 @@ def worker(pidfd, fd, listening=None, first=None):
+         for number in (listening, pidfd, fd, first):
+             if number >= 0:
+                 os.set_inheritable(number, False)
+-        owned = True
+     try:
+         # One bounded launcher frame on a private pipe, never a command argument.
+         raw = sys.stdin.buffer.read(4097)
+@@ -241,8 +241,21 @@ def worker(pidfd, fd, listening=None, first=None):
+         cfg = SimpleNamespace(**json.loads(raw))
+         key = bytes.fromhex(cfg.key)
+         del raw, cfg.key
+-        if os.getppid() != cfg.pid or len(key) != 32:
++        if len(key) != 32:
+             return 1
++        if owned:
++            if os.getppid() != cfg.pid:
++                return 1
++        else:
++            # The listener now supervises us. Only the original controller
++            # may connect. Check its inherited pidfd, parent and every socket.
++            if cfg.supervisor == cfg.pid or os.getppid() != cfg.supervisor:
++                return 1
++            supervisor = os.pidfd_open(cfg.supervisor)
++            info = Path(f"/proc/self/fdinfo/{pidfd}").read_text(encoding="ascii")
++            if os.getppid() != cfg.supervisor or not any(
++                    row.split() == ["Pid:", str(cfg.pid)] for row in info.splitlines()):
++                return 1
+         sys.path.insert(0, str(HERE))
+         import peer
+         cap = cfg.memory_mib * MIB
+@@ -273,6 +286,8 @@ def worker(pidfd, fd, listening=None, first=None):
+             events = select.poll()
+             events.register(server, select.POLLIN)
+             events.register(pidfd, select.POLLIN)
++            if supervisor is not None:
++                events.register(supervisor, select.POLLIN)
+             if listening is None:
+                 os.write(1, b"R")
+             # Never route model diagnostics to the user's terminal.
+@@ -284,12 +299,15 @@ def worker(pidfd, fd, listening=None, first=None):
+                     connection, first = socket.socket(fileno=first), None
+                 else:
+                     ready = dict(events.poll(timeout))
+-                    if pidfd in ready:
++                    if pidfd in ready or supervisor in ready:
+                         return 0
+                     if server.fileno() not in ready:
+                         continue
+                     connection = server.accept()[0]
+                 with connection as conn:
++                    if supervisor is not None and any(
++                            number in (pidfd, supervisor) for number, _ in events.poll(0)):
++                        return 0
+                     pid, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+                     if pid != cfg.pid or uid != os.geteuid():
+                         continue
+@@ -299,6 +317,8 @@ def worker(pidfd, fd, listening=None, first=None):
+                         # The controller reports failure. Never echo request bodies.
+                         pass
+     finally:
++        if supervisor is not None:
++            os.close(supervisor)
+         if owned:
+             cleanup(here, original)
+ 
+diff --git a/integrations/local/native/src/checks.rs b/integrations/local/native/src/checks.rs
+index e58384e..0ad280a 100644
+--- a/integrations/local/native/src/checks.rs
++++ b/integrations/local/native/src/checks.rs
+@@ -1,5 +1,6 @@
+ use super::*;
+ use std::os::unix::fs::{PermissionsExt, symlink};
++use std::{fs::OpenOptions, os::unix::fs::OpenOptionsExt};
+ 
+ fn example() -> Profile {
+     Profile {
+diff --git a/integrations/local/native/src/main.rs b/integrations/local/native/src/main.rs
+index 7c18228..c3af6de 100644
+--- a/integrations/local/native/src/main.rs
++++ b/integrations/local/native/src/main.rs
+@@ -12,22 +12,24 @@ use serde_json::json;
+ use sha2::{Digest, Sha256};
+ use std::{
+     env,
+-    fs::{self, File, OpenOptions},
++    fs::{self, File},
+     io::{self, Read, Write},
+     net::Shutdown,
+     os::{
+         fd::{AsRawFd, OwnedFd},
+         unix::{
+-            fs::{MetadataExt, OpenOptionsExt},
++            fs::MetadataExt,
+             net::{UnixListener, UnixStream},
+             process::CommandExt,
+         },
+     },
+     path::{Path, PathBuf},
+-    process::{Command, Stdio},
++    process::{Child, Command, Stdio},
+     time::Duration,
+ };
+-use zeroize::Zeroizing;
++use zeroize::{Zeroize, Zeroizing};
++
++mod supervision;
+ 
+ const MIB: u64 = 1 << 20;
+ const PROFILE: u64 = 8192;
+@@ -185,6 +187,12 @@ struct Job {
+     key: String,
+ }
+ 
++impl Drop for Job {
++    fn drop(&mut self) {
++        self.key.zeroize();
++    }
++}
++
+ // Never use a command string, an inherited environment or a path from the
+ // checkout to start the runtime. Pass the key down one private socket.
+ fn payload(bytes: &[u8]) -> io::Result<Stdio> {
+@@ -201,14 +209,31 @@ fn activate(
+     parent: &OwnedFd,
+     model: Option<&File>,
+     initial: &UnixStream,
+-) -> io::Result<()> {
++) -> io::Result<Child> {
+     let p = &job.profile;
+     matches_file(&p.bridge, BRIDGE)?;
+     matches_file(&p.bridge.with_file_name("peer.py"), PEER)?;
+-    let config = Zeroizing::new(serde_json::to_vec(&json!({
+-        "pid":job.pid, "key":job.key, "threads":p.threads,"memory_mib":p.memory_mib,
+-        "model":p.model,"guided":p.guided,"reuse_prefix":p.reuse_prefix
+-    }))?);
++    #[derive(Serialize)]
++    struct Activation<'a> {
++        supervisor: u32,
++        pid: i32,
++        key: &'a str,
++        threads: u8,
++        memory_mib: u64,
++        model: Option<&'a str>,
++        guided: bool,
++        reuse_prefix: bool,
++    }
++    let config = Zeroizing::new(serde_json::to_vec(&Activation {
++        supervisor: std::process::id(),
++        pid: job.pid,
++        key: &job.key,
++        threads: p.threads,
++        memory_mib: p.memory_mib,
++        model: p.model.as_deref(),
++        guided: p.guided,
++        reuse_prefix: p.reuse_prefix,
++    })?);
+     let mut runtime = Command::new(&p.python);
+     runtime
+         .env_clear()
+@@ -231,10 +256,10 @@ fn activate(
+     if let Some(file) = model {
+         fcntl_setfd(file, FdFlags::empty())?;
+     }
+-    Err(runtime.exec())
++    runtime.spawn()
+ }
+ 
+-fn serve(job: Job, directory: &Path) -> io::Result<()> {
++fn serve(job: Job, directory: &Path, owned: &mut supervision::Endpoint) -> io::Result<()> {
+     let p = &job.profile;
+     p.valid()?;
+     let controller = getppid().ok_or(io::ErrorKind::BrokenPipe)?;
+@@ -243,7 +268,7 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
+     require(getppid() == Some(controller))?;
+     let model = p.open_model()?;
+     let path = directory.join("peer.sock");
+-    let listener = UnixListener::bind(&path)?;
++    let listener = owned.listen(&path)?;
+     let mut profile = json!({
+         "schema":"bolt.local/1","socket":path, "memory_mib": p.memory_mib,
+         "model_sha256": p.model.clone().unwrap_or_else(||
+@@ -252,14 +277,11 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
+     if p.reuse_prefix {
+         profile["reuse_prefix"] = json!(true);
+     }
+-    let mut out = OpenOptions::new()
+-        .create_new(true)
+-        .write(true)
+-        .mode(0o600)
+-        .open("profile.json")?;
+-    out.write_all(&serde_json::to_vec(&profile)?)?;
+-    drop(out);
++    owned.publish(&serde_json::to_vec(&profile)?)?;
+     require(rustix::io::write(io::stdin(), b"R")? == 1)?;
++    // The launcher closes its end on successful exec. If exec fails, the
++    // launcher sends an abort before waiting for cleanup.
++    require(io::stdin().read(&mut [0; 1])? == 0)?;
+     let mut fds = [
+         PollFd::new(&parent, PollFlags::IN),
+         PollFd::new(&listener, PollFlags::IN),
+@@ -273,7 +295,10 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
+                 let (first, _) = listener.accept()?;
+                 let who = rustix::net::sockopt::socket_peercred(&first)?;
+                 if who.pid == controller && who.uid == geteuid() {
+-                    return activate(&job, &listener, &parent, model.as_ref(), &first);
++                    let child = activate(&job, &listener, &parent, model.as_ref(), &first)?;
++                    // Do not retain a connected socket, model or controller key.
++                    drop((first, listener, model, job));
++                    return supervision::reap(child, Some(&parent));
+                 }
+             }
+             Ok(_) => return Err(io::ErrorKind::BrokenPipe.into()),
+@@ -293,25 +318,21 @@ fn hold() -> io::Result<()> {
+             && fs::read_dir(&dir)?.next().is_none(),
+     )?;
+     owner(&File::open(".")?, true)?;
+-    let mut bytes = Zeroizing::new(vec![]);
+-    io::stdin().take(2 * PROFILE + 1).read_to_end(&mut bytes)?;
+-    require(bytes.len() as u64 <= 2 * PROFILE)?;
+-    let job = serde_json::from_slice(&bytes)?;
+-    let outcome = serve(job, &dir);
+-    // On activation Python inherits the listener and cleans up. On idle
+-    // exit or an error, remove only the endpoint inside the original cwd.
+-    for file in ["profile.json", "peer.sock"] {
+-        match fs::remove_file(file) {
+-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+-            _ => {}
+-        }
+-    }
+-    if fs::metadata(&dir)
+-        .is_ok_and(|m| fs::metadata(".").is_ok_and(|c| c.ino() == m.ino() && c.dev() == m.dev()))
+-    {
+-        fs::remove_dir(&dir)?;
+-    }
+-    outcome
++    let mut owned = supervision::Endpoint::default();
++    let result = read_job().and_then(|job| serve(job, &dir, &mut owned));
++    result.and(owned.cleanup(&dir))
++}
++
++fn read_job() -> io::Result<Job> {
++    // Bypass the process-wide buffered stdin for the private job body.
++    let mut input = UnixStream::from(rustix::io::dup(io::stdin())?);
++    let mut header = [0; 4];
++    input.read_exact(&mut header)?;
++    let length = u32::from_be_bytes(header);
++    require(u64::from(length) <= 2 * PROFILE)?;
++    let mut bytes = Zeroizing::new(vec![0; length as usize]);
++    input.read_exact(&mut bytes)?;
++    Ok(serde_json::from_slice(&bytes)?)
+ }
+ 
+ fn start(profile: Profile) -> io::Result<()> {
+@@ -326,22 +347,33 @@ fn start(profile: Profile) -> io::Result<()> {
+         .prefix("bolt-chat-")
+         .rand_bytes(8)
+         .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
+-        .tempdir_in("/tmp")?;
+-    require(!directory.path().starts_with(env::current_dir()?))?;
++        .tempdir_in("/tmp")?
++        .keep(); // A TempDir drop recursively deletes unknown entries.
++    let pin = checked(rustix::fs::CWD, &directory, true)?;
++    let result = launch(&job, &directory);
++    // An error before the broker starts may leave an empty directory.
++    // After a successful exec only the broker remains responsible.
++    result.and(supervision::remove_empty(&directory, &pin))
++}
++
++fn launch(job: &Job, directory: &Path) -> io::Result<()> {
++    require(!directory.starts_with(env::current_dir()?))?;
+     let (mut link, worker) = UnixStream::pair()?;
+     link.set_read_timeout(Some(Duration::from_secs(8)))?;
+-    let mut broker = Command::new(env::current_exe()?)
++    let broker = Command::new(env::current_exe()?)
+         .arg("--listen")
+         .env_clear()
+         .process_group(0)
+         .stdin(Stdio::from(OwnedFd::from(worker)))
+         .stdout(Stdio::null())
+         .stderr(Stdio::null())
+-        .current_dir(directory.path())
++        .current_dir(directory)
+         .spawn()?;
+     let mut launch = || -> io::Result<()> {
+-        link.write_all(&Zeroizing::new(serde_json::to_vec(&job)?))?;
+-        link.shutdown(Shutdown::Write)?;
++        let message = Zeroizing::new(serde_json::to_vec(job)?);
++        require(message.len() as u64 <= 2 * PROFILE)?;
++        link.write_all(&(message.len() as u32).to_be_bytes())?;
++        link.write_all(&message)?;
+         let mut ready = [0];
+         link.read_exact(&mut ready)?;
+         require(ready == *b"R")?;
+@@ -349,7 +381,7 @@ fn start(profile: Profile) -> io::Result<()> {
+         let mut app = Command::new(&p.bolt);
+         app.arg("chat")
+             .args(["--provider", "local", "--local-profile"])
+-            .arg(directory.path().join("profile.json"))
++            .arg(directory.join("profile.json"))
+             .arg("--memory-mib")
+             .arg((p.memory_mib + 1024).to_string())
+             .env("BOLT_LOCAL_SECRET", &job.key);
+@@ -359,8 +391,9 @@ fn start(profile: Profile) -> io::Result<()> {
+         Err(app.exec())
+     };
+     let result = launch();
+-    let _ = broker.kill();
+-    let _ = broker.wait();
++    let _ = link.write_all(b"X");
++    drop(link);
++    let _ = supervision::reap(broker, None);
+     result
+ }
+ 
+diff --git a/integrations/local/native/src/supervision.rs b/integrations/local/native/src/supervision.rs
+new file mode 100644
+index 0000000..7abcc80
+--- /dev/null
++++ b/integrations/local/native/src/supervision.rs
+@@ -0,0 +1,165 @@
++//! Endpoint ownership and pidfd supervision for the deferred Python peer.
++use super::require;
++use rustix::{
++    event::{PollFd, PollFlags, Timespec, poll},
++    fs::{Mode, OFlags, open},
++    io::Errno,
++    process::{Pid, PidfdFlags, Signal, geteuid, pidfd_open, pidfd_send_signal},
++};
++use std::{
++    fs::{self, File, Metadata, OpenOptions},
++    io::{self, Write},
++    os::{
++        fd::OwnedFd,
++        unix::{
++            fs::{FileTypeExt, MetadataExt, OpenOptionsExt},
++            net::UnixListener,
++        },
++    },
++    path::Path,
++    process::Child,
++};
++
++// Retaining the inode prevents its number being recycled under the same name.
++struct Pin {
++    _file: File,
++    original: Metadata,
++}
++
++impl Pin {
++    fn new(file: File, socket: bool) -> io::Result<Self> {
++        let m = file.metadata()?;
++        require(
++            m.uid() == geteuid().as_raw()
++                && m.nlink() == 1
++                && if socket {
++                    m.file_type().is_socket()
++                } else {
++                    m.is_file()
++                },
++        )?;
++        Ok(Self {
++            _file: file,
++            original: m,
++        })
++    }
++
++    fn unlink(self, name: &str) -> io::Result<()> {
++        // Resolve this single component relative to the original, private cwd.
++        let now = fs::symlink_metadata(name)?;
++        let was = self.original;
++        require(
++            now.dev() == was.dev()
++                && now.ino() == was.ino()
++                && now.mode() == was.mode()
++                && now.nlink() == 1
++                && now.uid() == was.uid()
++                && now.len() == was.len()
++                && now.ctime() == was.ctime()
++                && now.ctime_nsec() == was.ctime_nsec()
++                && now.mtime() == was.mtime()
++                && now.mtime_nsec() == was.mtime_nsec(),
++        )?;
++        fs::remove_file(name)
++    }
++}
++
++#[derive(Default)]
++pub(super) struct Endpoint {
++    socket: Option<Pin>,
++    profile: Option<Pin>,
++}
++
++impl Endpoint {
++    pub(super) fn listen(&mut self, path: &Path) -> io::Result<UnixListener> {
++        let listener = UnixListener::bind(path)?;
++        // The socket fd itself identifies a kernel object, not the filesystem inode.
++        let flags = OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
++        self.socket = Some(Pin::new(
++            open("peer.sock", flags, Mode::empty())?.into(),
++            true,
++        )?);
++        Ok(listener)
++    }
++
++    pub(super) fn publish(&mut self, bytes: &[u8]) -> io::Result<()> {
++        let mut out = OpenOptions::new()
++            .create_new(true)
++            .write(true)
++            .mode(0o600)
++            .open("profile.json")?;
++        let result = out.write_all(bytes);
++        self.profile = Some(Pin::new(out, false)?);
++        result
++    }
++
++    pub(super) fn cleanup(self, directory: &Path) -> io::Result<()> {
++        let profile = self
++            .profile
++            .map_or(Ok(()), |pin| pin.unlink("profile.json"));
++        let socket = self.socket.map_or(Ok(()), |pin| pin.unlink("peer.sock"));
++        profile
++            .and(socket)
++            .and(remove_empty(directory, &File::open(".")?))
++    }
++}
++
++pub(super) fn remove_empty(directory: &Path, pin: &File) -> io::Result<()> {
++    let original = pin.metadata()?;
++    let named = fs::symlink_metadata(directory)?;
++    require(
++        named.is_dir()
++            && named.uid() == geteuid().as_raw()
++            && named.dev() == original.dev()
++            && named.ino() == original.ino(),
++    )?;
++    // rmdir fails closed if a foreign entry remains. Never recurse.
++    fs::remove_dir(directory)
++}
++
++fn watch(worker: &OwnedFd, controller: Option<&OwnedFd>) -> io::Result<()> {
++    if let Some(parent) = controller {
++        let mut fds = [
++            PollFd::new(worker, PollFlags::IN),
++            PollFd::new(parent, PollFlags::IN),
++        ];
++        loop {
++            match poll(&mut fds, None) {
++                Err(Errno::INTR) => continue,
++                Err(error) => return Err(error.into()),
++                // A live controller must not lose its peer silently, even
++                // when a misconfigured interpreter reports successful exit.
++                Ok(_) if fds[0].revents().contains(PollFlags::IN) => {
++                    return require(!fds[1].revents().is_empty());
++                }
++                Ok(_) if !fds[1].revents().is_empty() => break,
++                Ok(_) => return Err(io::ErrorKind::BrokenPipe.into()),
++            }
++        }
++    }
++    // Controller loss (or failed controller exec). Allow the child a short
++    // graceful exit even if a native call or a stopped process prevents it.
++    let grace = Timespec {
++        tv_sec: 0,
++        tv_nsec: 300_000_000,
++    };
++    let mut fds = [PollFd::new(worker, PollFlags::IN)];
++    poll(&mut fds, Some(&grace))?;
++    if !fds[0].revents().contains(PollFlags::IN) {
++        pidfd_send_signal(worker, Signal::KILL)?;
++    }
++    Ok(())
++}
++
++pub(super) fn reap(mut child: Child, controller: Option<&OwnedFd>) -> io::Result<()> {
++    let watched = pidfd_open(Pid::from_child(&child), PidfdFlags::empty())
++        .map_err(io::Error::from)
++        .and_then(|fd| watch(&fd, controller));
++    if watched.is_err() && matches!(child.try_wait(), Ok(None)) {
++        // Even descriptor exhaustion must not abandon our uncollected child.
++        let _ = child.kill();
++    }
++    let status = child.wait()?;
++    watched?;
++    require(status.success())
++}
