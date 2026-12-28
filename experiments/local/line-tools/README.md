@@ -1,5 +1,7 @@
 # One line, one model decision
 
+**Experiment withheld.** The [independent task set](../fresh-questions/README.md#result-on-twelve-new-projects) exposed two incorrect direct saves. Use only with disposable projects.
+
 This local CPU experiment tests whether a small model can do more useful work when Bolt fills in bookkeeping fields. It covers the fresh line that guided project chat can already supply for a named definition. The model chooses the action, answer, entire replacement and closing words. The adapter never looks up an expected value, guesses a goal from its wording, calls a tool or writes a file.
 
 ## Scope

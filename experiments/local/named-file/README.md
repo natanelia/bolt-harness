@@ -25,3 +25,16 @@ python3 -ISB "$lab/trial.py" --audit "$OUT/native.jsonl" --scripted "$OUT/script
 ```
 
 Both tasks are exposed. Exact delivery on additional independently authored cases is the relevant comparison. Count all decisions and tokens, including work withheld by the study, and leave unsupported use cases visible. One more successful synthetic edit would justify further evaluation only.
+
+## Observed development result
+
+[Both CPU attempts](native.jsonl) succeeded on the two previously exposed cases. The model read the right sibling and returned the correct number with its citation. In a separate chat it produced the exact 94-byte private patch, keeping the other equal-valued setting intact. Neither checkout was written. Both subsequent Read only checks denied access to the sibling. The patch correctly remained partial because no independent behavior check had run.
+
+| Request | Decisions chosen by the model | Reported input / output | Setup | Task |
+| --- | --- | ---: | ---: | ---: |
+| Question | Inspect, finish | 806 / 45 | 8.42 s | 48.01 s |
+| Private edit | Inspect, change, finish | 1,524 / 109 | 8.02 s | 94.98 s |
+
+The model process reached about 2.29 GiB peak RSS. The sampled Rust controller used 5,820 and 5,832 KiB PSS respectively. These counters measure different things. The single runs on two shared CPU threads used no prefix reuse. Compare the observed outcomes with the previous approaches, which each failed these cases. The cases were used in development and remain ineligible for a quality claim.
+
+Replay with `python3 -ISB experiments/local/named-file/trial.py --audit experiments/local/named-file/native.jsonl --scripted experiments/local/named-file/scripted.jsonl`.

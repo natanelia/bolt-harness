@@ -54,3 +54,29 @@ Replay never imports the adapter, opens weights or runs a terminal. It verifies 
 The stream contains a configuration, one observation per attempted task and a final digest and summary. The benchmark retains no controller prompt, generated prose or local socket key. Raw files include observed operations, original and model-facing message and grammar hashes, content byte counts, status, first byte and decision timings, sampled controller PSS and peer memory counters. Memory samples cover different processes and instants. Do not add them into a whole-workload peak.
 
 `changed_presentations` counts decisions where the final message or grammar differs from the ordinary guided call. `delivered_after_change` describes those tasks and cannot by itself show a benefit. Compare all twelve outcomes in each arm, including fallbacks. `reported` covers controller-observed usage, `complete` checks its coverage and `model_tokens` separately sums returned decoder counts even if a subsequent decision was rejected. Missing reports mean unknown use. Avoid per-success ratios for incomplete accounting or zero successes. These tiny synthetic tasks are unsuitable for a statistical performance claim.
+
+## Result on twelve new projects
+
+**Do not enable the combined edit shortcut.** The shorter presentation solved seven of twelve tasks and sent two wrong changes to disk in disposable projects. The errors occurred in the task to double an integer and the task to change one field of a two-field object. In both cases a syntactically valid response with a closing summary failed the expected file comparison. All saves retained a partial verdict. There were no saves on questions.
+
+[All 24 attempts](paired.jsonl) used the shipped Linux x86-64 controller with local Qwen2.5-Coder-1.5B-Instruct Q4_K_M. The [candidate decoder](../line-tools/adapter.py) was frozen before inspecting the independently authored tasks. This family is now exposed. Keep the six questions, six edits and every failure in the totals.
+
+| Observation | Original guided | Shorter presentation |
+| --- | ---: | ---: |
+| Correct cited answers | 0/6 | 3/6 |
+| Exact saved changes | 0/6 | 4/6 |
+| Incorrect saved changes | 0 | **2** |
+| Total saves | 0 | 6 |
+| Model requests with usage | 25/26 | 12/12 |
+| Reported input / output tokens | 25,665 / 777 | 3,480 / 241 |
+| Content bytes presented to the model | 120,606 | 13,356 |
+| Time including startup | 1,259.88 s | 238.54 s |
+
+One original request has no reported token count. Setup and failed attempts are charged. No efficiency per success is defined for the original arm, which delivered nothing exactly. Both arms shared a machine with other work. The shorter form reached a decision in a single call every time, including when it needed more evidence. A smaller prompt does not resolve that missing evidence.
+
+```sh
+lab=experiments/local/fresh-questions
+python3 -ISB "$lab/run.py" --audit "$lab/paired.jsonl" --scripted "$lab/scripted.jsonl" \
+    --sha256 2f33db5a76eb3ea4d8424c1bfbb3820fd5fabb43fc8d087a135b045c85eb0bdf
+python3 -ISB -m unittest discover -s "$lab"
+```
