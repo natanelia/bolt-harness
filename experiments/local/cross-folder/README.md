@@ -44,3 +44,14 @@ The native worker uses the ordinary operation-first grammar, temperature zero, 1
 The capture contains sanitized counts, categorical outcomes and digests. The worker logs decoded token counts even when a proposal is withheld. The receipt counts delivered usage separately. An interrupted call can have unknown usage. Setup time includes peer startup. Task time runs from submission to the returned editor, excluding the deliberate permission keystrokes. Sampled controller PSS and the worker's resident high-water mark cover different processes and intervals.
 
 Replay checks method identities, scope, recording completeness, counter consistency, grades and the reconstructed edit digest. It cannot independently authenticate a producer or reobserve terminal actions. Missing evidence stops capture. Ordinary unsuccessful model decisions stay in the results. Two synthetic tasks cannot establish general accuracy, comparative speed, live provider compatibility or production isolation.
+
+## Observed on Linux x86-64
+
+The [script](scripted.jsonl) returned the exact value with a citation, delivered a private patch and excluded the similarly named file. The [CPU model](native.jsonl) delivered neither result. Its first request for the question failed the study's narrow path and range check. Its first attempted change lacked an eligible observation. The reference peer withheld those proposals before dispatch. The controller recorded an unavailable provider for each. Neither checkout changed and both subsequent Read only previews excluded the sibling.
+
+The worker measured 351 input and 155 output tokens for the question and 419 input and 53 output tokens for the change. The controller had no usage report for either withheld response. Session startup took 13.67 and 12.71 seconds respectively. The requests took another 42.85 and 31.51 seconds. These are individual diagnostic cases on a shared CPU host. [Removing unavailable actions](../sandbox-actions/README.md) still left decisions about the exact path and repeated reads.
+
+```sh
+lab=experiments/local/cross-folder
+python3 -ISB "$lab/run.py" --audit "$lab/native.jsonl" --scripted "$lab/scripted.jsonl"
+```

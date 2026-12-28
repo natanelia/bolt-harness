@@ -21,3 +21,19 @@ python3 -ISB "$lab/trial.py" --audit "$work/native.jsonl" --scripted "$lab/scrip
 ```
 
 The [synthetic test frames](frames.json) cover five states of the original cross-folder chat. In the [scripted control](scripted.jsonl), the three cases retained the matching cited value, exact 94-byte private diff, original files, three effective downgrades and one rejected near match. The local worker recorded the proposed grammar for each scripted action. There was no model. Any later CPU measurement must use an independent client and peer per task. The worker compares the actual message and selected grammar at each decode. The reference checker separately grades the response and saved evidence. A private edit remains unverified.
+
+## Result with local weights
+
+[The two recorded tasks](native.jsonl) delivered zero qualifying results. The model's attempted read on the first question still failed the study scope check. On the edit, the model made three permitted inspections and never sent a change. The controller recorded an incomplete result. Both checkouts stayed unchanged and switching to Read only blocked the sibling in both conversations.
+
+| Request | Model setup | Task | Decoder input / output | Controller reports |
+| --- | ---: | ---: | ---: | ---: |
+| Cite | 10.23 s | 20.97 s | 351 / 43 | 0 of 1 |
+| Edit | 4.86 s | 80.15 s | 1,502 / 134 | 3 of 3 |
+
+The [original decoder](../cross-folder/README.md#observed-on-linux-x86-64) also failed both. In this sample, a permitted first action still led to repeated work. The next experiment offers a [single named path and its current source lines](../named-file/README.md). No default has changed.
+
+```sh
+lab=experiments/local/sandbox-actions
+python3 -ISB "$lab/trial.py" --audit "$lab/native.jsonl" --scripted "$lab/scripted.jsonl"
+```
