@@ -49,7 +49,7 @@ PROFILES = {
     ),
     "peer.py": (
         "572a37382c0b1cfb70ff8f089f42a9d1270a2324ebb512a9d2689bcad526a7ac",
-        "8de03fc7cefc941ef758c63cf29e81221b050399ec6dece1e884ddfb63428d3a",
+        "dbe827527d3f0f05191ef0d0e5703ea3f7e382ba8abeea07dea44444c937da48",
     ),
 }
 

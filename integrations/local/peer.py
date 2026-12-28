@@ -12,6 +12,7 @@ import resource
 import secrets
 import select
 import socket
+import stat
 import struct
 import sys
 import time
@@ -492,8 +493,53 @@ def layout_request(request):
     return dict(request, prompt=prompt, response_schema=schema)
 
 
+def model_stamp(fd):
+    s = os.fstat(fd)
+    if not stat.S_ISREG(s.st_mode) or s.st_size < 4:
+        raise ValueError
+    return (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+
+
+def authenticate_model(path, pin):
+    """Read the complete chosen file on each activation. A profile never replaces this check."""
+    if pin is None:
+        with path.open("rb") as file:
+            return hashlib.file_digest(file, "sha256").hexdigest(), None
+    fd, expected, checkpoint = pin
+    if type(fd) is not int or fd < 0 or path != Path(f"/proc/self/fd/{fd}"):
+        raise ValueError
+    before = model_stamp(fd)
+    checkpoint()
+    # A new open file description retains the caller's offset. Keep the original
+    # descriptor open throughout loading. There is no other filesystem lookup.
+    with path.open("rb", buffering=0) as stream:
+        if model_stamp(stream.fileno()) != before:
+            raise ValueError
+        left = before[2]
+        digest = hashlib.sha256()
+        block = memoryview(bytearray(256*1024))
+        until_check = 8*1024*1024
+        while left:
+            n = stream.readinto(block[:min(left, len(block), until_check)])
+            if not n:
+                raise ValueError
+            left -= n
+            digest.update(block[:n])
+            until_check -= n
+            if until_check <= 0:
+                checkpoint()
+                until_check = 8*1024*1024
+        if stream.read(1) or model_stamp(stream.fileno()) != before:
+            raise ValueError
+    actual = digest.hexdigest()
+    checkpoint()
+    if actual != expected or model_stamp(fd) != before:
+        raise ValueError
+    return actual, before
+
+
 def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_eval=False,
-                  reuse_prefix=False, action_layout=False, guide=False):
+                  reuse_prefix=False, action_layout=False, guide=False, local_pin=None):
     if guide and action_layout:
         raise SystemExit("Select one experimental decoder presentation.")
     try:
@@ -528,14 +574,21 @@ def llama_backend(path, threads, batch_tokens=512, *, op_first=False, interrupt_
         # during model work. Never let a library error disclose a prompt.
         quiet = llama_cpp._utils.suppress_stdout_stderr(disable=False)
 
-    with path.open("rb") as file:
-        identity = hashlib.file_digest(file, "sha256").hexdigest()
+    identity, before = authenticate_model(path, local_pin)
     with quiet:
         model = checked_runtime(llama_cpp.Llama)(
             model_path=str(path), n_ctx=16384, n_batch=batch_tokens, n_ubatch=batch_tokens,
             n_threads=threads, n_threads_batch=threads,
             n_gpu_layers=0, use_mmap=True, verbose=False)
 
+    if before is not None:
+        try:
+            local_pin[2]()
+            if model_stamp(local_pin[0]) != before:
+                raise ValueError
+        except BaseException:
+            model.close()
+            raise
     interrupt = NativeCancel(model, llama_cpp) if interrupt_eval else None
 
     def decide(request, checkpoint=None):

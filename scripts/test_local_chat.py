@@ -10,7 +10,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 HERE = Path(__file__).resolve().parents[1] / "integrations/local"
 spec = importlib.util.spec_from_file_location("bound_chat", HERE / "chat.py")
@@ -149,7 +149,8 @@ class LocalChat(unittest.TestCase):
             target.clear.assert_called_once()
             cached.infer("request", check, 3, "profile", "key")
             peer.llama_backend.assert_called_once_with(Path(f"/proc/self/fd/{lazy.fd}"), 3, op_first=True,
-                                                      guide=True, interrupt_eval=True, reuse_prefix=True)
+                                                      guide=True, interrupt_eval=True, reuse_prefix=True,
+                                                      local_pin=(lazy.fd, lazy.expected, ANY))
 
     def test_peer_reads_a_frame_before_and_after_loading(self):
         entry = importlib.util.spec_from_file_location("reference_peer", HERE / "peer.py")
@@ -180,6 +181,14 @@ class LocalChat(unittest.TestCase):
 
     def test_model_changed_before_dispatch(self):
         with fake(False) as (_, path, lazy, peer, *_):
+            spec = importlib.util.spec_from_file_location("decoder", HERE/"peer.py")
+            actual = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(actual)
+            start = Mock()
+            def bind(name, _threads, **kwargs):
+                actual.authenticate_model(name, kwargs["local_pin"])
+                return start()
+            peer.llama_backend.side_effect = bind
             original = path.read_bytes()
             path.write_bytes(b"GGUFother")
             with self.assertRaises(ValueError):
@@ -187,7 +196,8 @@ class LocalChat(unittest.TestCase):
             path.write_bytes(original)
             with self.assertRaises(ValueError):
                 lazy("request", lambda: None)
-            peer.llama_backend.assert_not_called()
+            peer.llama_backend.assert_called_once()
+            start.assert_not_called()
 
     def test_import_and_runtime_failure(self):
         for reason in ("native", "version", "identity", "cache", "accelerator"):

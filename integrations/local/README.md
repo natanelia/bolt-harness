@@ -4,6 +4,12 @@ Bolt can use a separately started model process on a private Unix socket. The re
 
 **On Linux x86-64, [Bolt Local](native/LOCAL.md) includes the terminal and the launcher.** Give it your model and Python paths once. It can then open a conversation without starting Python or scanning the weights until the first authorized inference request. [Build or verify the companion](native/README.md) · [View startup measurements](../../evidence/development/local-open/README.md)
 
+## First request in a source build
+
+The Linux CPU launcher verifies all the bytes of your selected model once per activation. A saved profile identifies the expected file. Keep the trusted file unchanged while using it. Verification reads through the pinned descriptor, checks for cancellation between bounded reads and rechecks the identity after native loading. Loading and the first generated reply still take time.
+
+Press Ctrl+C to cancel a request. If the connection closes during verification, the next message starts a new check from the beginning. No request is resent automatically. A changed file, a broken runtime or uncertain cleanup stops further loading in that peer. Correct the problem before restarting. Earlier 0.2 downloads have a different startup path. [Linux measurements](../../experiments/local/activation/README.md)
+
 ## Start a local chat on Linux
 
 From your project, point the [launcher](chat.py) at trusted, absolute paths for the Bolt executable and an installed GGUF. Use a Python 3.11+ environment with the CPU build of `llama-cpp-python==0.3.19`. The launcher ships in this source tree. It is separate from the alpha.10 app archives.

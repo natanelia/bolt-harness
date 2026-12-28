@@ -114,6 +114,10 @@ def at_decoder(peer, decision, reuse_prefix, guided=False):
     return evaluate
 
 
+class ActivationStopped(EOFError):
+    """An authenticated request ended before the model could serve it."""
+
+
 class LazyModel:
     """Use the installed reference peer, including its memory, cancellation and prefix checks."""
     def __init__(self, peer, fd, expected, options):
@@ -130,12 +134,17 @@ class LazyModel:
             raise ValueError
         if self.backend is None:
             self.failed = True
-            if identity(self.fd) != self.expected:
-                raise ValueError
             # The operator selects this trusted GGUF. Keep its original open
             # descriptor through the mmap, even if the name is replaced.
             name = Path(f"/proc/self/fd/{self.fd}")
             options = self.options
+
+            def connected():
+                try:
+                    checkpoint()
+                except EOFError:
+                    raise ActivationStopped from None
+
             try:
                 import llama_cpp
                 if (llama_cpp.__version__ != "0.3.19"
@@ -143,10 +152,17 @@ class LazyModel:
                     raise ValueError
                 actual, decision = self.peer.llama_backend(
                     name, options.threads, op_first=options.guided, guide=options.guided,
-                    interrupt_eval=True, reuse_prefix=options.reuse_prefix)
+                    interrupt_eval=True, reuse_prefix=options.reuse_prefix,
+                    local_pin=(self.fd, self.expected, connected))
                 if (actual != self.expected
                         or isinstance(decision, self.peer.PrefixSession) != options.reuse_prefix):
                     raise ValueError
+            except ActivationStopped:
+                # A disconnected client did not ask us to infer again. A new,
+                # authenticated frame can start over from the full digest.
+                # Never cache partial state or retry any other load failure.
+                self.failed = False
+                raise
             except (Exception, SystemExit):
                 # No retries, native diagnostics, input text or fallback route.
                 raise ValueError from None
