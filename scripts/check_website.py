@@ -163,7 +163,7 @@ def check_examples(pages):
 
 
 def check_pricing(cmd, diff, passed, body):
-    release = ROOT / "evidence/alpha10"
+    release = ROOT / "evidence/alpha11"
     result = json.loads((release / "offline/repair.json").read_bytes())
     patch = (release / "pricing/checkout.patch").read_bytes()
     require(result["patch_sha256"] == hashlib.sha256(patch).hexdigest() and
@@ -344,7 +344,7 @@ def check_active_example(page, number):
 
 def check_bar_preview(page):
     """Generate valid TUI field names and use only values from the saved local example."""
-    receipt = json.loads((ROOT / "evidence/alpha10/offline/repair.json").read_bytes())["fix"]
+    receipt = json.loads((ROOT / "evidence/alpha11/offline/repair.json").read_bytes())["fix"]
     require(receipt["provider"] == "local" and receipt["usage"]["edits"] == 1 and
             receipt["guest_profile"].startswith("linux-amd64/"), "Unexpected status line sample")
     fields = {"edits": "1 edit", "patch": f"{receipt['patch_bytes']} B patch",
@@ -657,7 +657,7 @@ def audited_conditions(views, release):
         import revision3_cli
         metrics = ("screen_ns", "first_byte_ns", "wait4_maxrss_kib", "pss_kib")
         memory = release / "pss.jsonl"
-        with revision3_cli.controls() if release.parent.name == "alpha10" else nullcontext():
+        with revision3_cli.controls() if release.parent.name in ("alpha10", "alpha11") else nullcontext():
             header, stats = bench_first_screen.audit(path)
             head, pss = bench_first_screen.audit_pss(memory)
         require(head["binaries"] == header["binaries"] and head["cycles"] == header["cycles"],
@@ -753,7 +753,7 @@ def check_comparison(page):
     page.locator('.comparison-note summary').click()
     picker = page.get_by_role("combobox", name="Study", exact=True)
     require(picker.is_visible() and picker.input_value() == "0", "Current study must be selected initially")
-    studies = (("alpha10", "previewCli.commands"), ("alpha9", "releaseCli.commands"),
+    studies = (("alpha11", "previewCli.commands"), ("alpha10", "alpha10Cli.commands"), ("alpha9", "releaseCli.commands"),
                ("alpha8", "currentTimings.commands"), ("alpha7", "timings.commands"))
     require(picker.locator("option").count() == len(studies), "Wrong CLI study count")
     for index, (release, dataset) in enumerate(studies):
@@ -841,12 +841,12 @@ def lab_rows(folder, kind, size, file):
     from decimal import Decimal, ROUND_HALF_UP
 
     if kind == "terminal":
-        path = folder / ("interactive/welcome.jsonl" if folder.name == "alpha10" else "terminal/start.jsonl")
+        path = folder / ("interactive/welcome.jsonl" if folder.name in ("alpha10", "alpha11") else "terminal/start.jsonl")
         keys, timing = ("trial", "control"), "start_ns"
     else:
         path = folder / "files" / (file + ".jsonl")
         keys = ("group", "codex4", "rg4") if kind == "search" else ("bolt", "codex", "sed")
-        if folder.name == "alpha10" and kind == "search" and size == "tree":
+        if folder.name in ("alpha10", "alpha11") and kind == "search" and size == "tree":
             keys += ("parallel",)
         timing = "ns"
     entries = [json.loads(line) for line in path.read_bytes().splitlines()][1:-1]
@@ -861,12 +861,27 @@ def lab_rows(folder, kind, size, file):
     return rows
 
 
+def paired_wins(file, arm, rival):
+    """Join by actual trial id, independently of display or randomized execution order."""
+    runs = {arm: {}, rival: {}}
+    for line in file.read_bytes().splitlines()[1:-1]:
+        row = json.loads(line)
+        series = runs.get(row["arm"])
+        trial = row["trial"]
+        if series is not None and trial != 0:
+            require(type(trial) is int and trial not in series and type(row["ns"]) is int and row["ns"] > 0,
+                    "Malformed paired observation")
+            series[trial] = row["ns"]
+    require(runs[arm].keys() == runs[rival].keys() == set(range(1, 101)), "Missing paired trial")
+    return sum(value < runs[rival][trial] for trial, value in runs[arm].items())
+
+
 def check_lab(page):
     check_measurement_link(page, "lab", "#tools-title", ".tools-heading .study")
     picker = page.get_by_role("combobox", name="Tool study", exact=True)
-    releases = ("alpha10", "alpha9", "alpha8", "alpha7")
+    releases = ("alpha11", "alpha10", "alpha9", "alpha8", "alpha7")
     require(picker.input_value() == "0" and picker.locator("option").count() == len(releases),
-            "Expected the preview and three historical tool studies")
+            "Expected the preview and four historical tool studies")
     selected = page.locator("#study option:checked").text_content()
     reader = page.locator("#inspect")
     searches = (("large", "32768-1"), ("medium", "8192-1"), ("small", "128-1"),
@@ -896,13 +911,22 @@ def check_lab(page):
             detail = page.locator("#detail").text_content()
             require(page.locator("#rows td").all_text_contents() == lab_rows(folder, kind, size, file)
                     and revision in detail, f"Inconsistent {release} {size} study")
-            concurrent = release == "alpha10" and size == "tree"
+            concurrent = release in ("alpha10", "alpha11") and size == "tree"
             require(("three-reader" in detail) == concurrent, "Concurrent reading crossed study boundaries")
+            if kind != "terminal":
+                source = folder / "files" / (file + ".jsonl")
+                arm, rival = ("group", "codex4") if kind == "search" else ("bolt", "codex")
+                wins = paired_wins(source, arm, rival)
+                subject = "Bolt’s default" if concurrent else "Bolt"
+                require(page.locator("#scope").text_content()
+                        == f"{subject} finished ahead of Codex in {wins} of 100 pairs",
+                        f"Wrong default pair count in {release} {size}")
             if concurrent:
-                require("56 of 100 pairs" in detail and "in 1 of 100 pairs" in page.locator("#scope").text_content()
+                wins = paired_wins(source, "parallel", "codex4")
+                require(f"optional three-reader search beat Codex in {wins} of 100 pairs." in detail
                         and page.locator("#trace polyline").count() == 4,
                         "Default and optional results were mixed")
-            if release in ("alpha9", "alpha10") and kind == "read":
+            if release in ("alpha9", "alpha10", "alpha11") and kind == "read":
                 records = (folder / "files/read-peak.jsonl").read_bytes().splitlines()[1:-1]
                 rss = sorted(r["maxrss_kib"] for r in map(json.loads, records) if r["trial"] and r["arm"] == "bolt")
                 require(len(rss) == 100 and f"{rss[49]:,} KiB at the median and {rss[94]:,} KiB at p95" in detail,
@@ -946,7 +970,7 @@ def check_interactions(page):
     medians = page.locator("#prompt td[data-prompt]:first-of-type").all_text_contents()
     require(len(medians) == 2 and medians == home_stats,
             "First-prompt medians differ across pages")
-    for selector, study in (("#previous9-prompt", "alpha.9"), ("#previous-prompt", "alpha.8")):
+    for selector, study in (("#previous10-prompt", "alpha.10"), ("#previous9-prompt", "alpha.9"), ("#previous-prompt", "alpha.8")):
         disclosure = page.locator(selector + " summary")
         disclosure.press("Enter")
         require(page.locator(selector + " table").is_visible()

@@ -1,9 +1,12 @@
 """Read the recorded Linux trial independently from the chart builder."""
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-import site_release10 as site
+import check_website as browser
+
+import site_preview as site
+import check_release11
 
 
 class WebsitePreview(unittest.TestCase):
@@ -11,8 +14,8 @@ class WebsitePreview(unittest.TestCase):
     def setUpClass(cls):
         with patch("subprocess.Popen", side_effect=AssertionError("Web audit executed a process")):
             cls.result = site.inputs()
-        cls.web = {n: site.TARGET.with_name(n).read_bytes()
-                   for n in ("measurements.html", "index.html", site.TARGET.name)}
+            cls.previous = site.inputs(True)
+        cls.web = site.assets()
 
     def test_fourth_search_arm_is_separate_from_the_default(self):
         data, paths = self.result
@@ -31,7 +34,7 @@ class WebsitePreview(unittest.TestCase):
         for view in data["commands"]:
             tools = {t["id"]: t for t in view["tools"]}
             self.assertEqual(tools.keys(), site.charts.NAMES.keys())
-            self.assertEqual(tools["bolt"]["version"], "5.0.0-alpha.10")
+            self.assertEqual(tools["bolt"]["version"], "5.0.0-alpha.11")
             self.assertEqual(view["rounds"], 100)
             if view["id"] in ("read-task", "edit-task"):
                 self.assertIsNone(tools["agy"]["series"])
@@ -39,7 +42,7 @@ class WebsitePreview(unittest.TestCase):
     def test_both_pages_match_identical_launch_records(self):
         data, _ = self.result
         prompt = data["bh"]
-        self.assertEqual((prompt["revision"], prompt["earlier"]), ("d893691", "f0a380a"))
+        self.assertEqual((prompt["revision"], prompt["earlier"]), ("364f5ec", "d893691"))
         rows = (site.ROOT / "interactive/welcome.jsonl").read_bytes().splitlines()[1:-1]
         launches = [r for r in map(json.loads, rows) if r["cycle"] and r["form"] == "bh"]
         for arm, memory in (("trial", "memory"), ("control", "controlMemory")):
@@ -55,10 +58,22 @@ class WebsitePreview(unittest.TestCase):
                                   self.web["index.html"])
 
     def test_wrong_statistics_source_or_study_cannot_ship(self):
-        self.assertEqual(site.verify(self.web, self.result), self.result[1])
+        self.assertEqual(site.verify(self.web, self.result, self.previous),
+                         self.result[1] + self.previous[1] + site.charts.checkout_story.current_inputs()
+                         + site.screens(self.web))
         for name, token in (("index.html", b'data-measure="time">'), ("index.html", b'data-study'),
                             ("index.html", b"measurements.html#prompt"),
+                            ("index.html", b'13.57s'), ("index.html", b'413 B patch'),
+                            ("index.html", b'value="elapsed"'),
                             ("measurements.html", b'data-prompt="pss95">'),
+                            ("measurements.html", b"evidence/alpha11/cli"),
+                            ("measurements.html", b"evidence/alpha11/files"),
+                            ("measurements.html", b"evidence/alpha11/interactive/welcome.jsonl"),
+                            ("measurements.html", b'data-previous10="time">'),
+                            ("measurements.html", b"cli-alpha10.js"),
+                            ("assets/terminal/desktop/draft.svg", b"Sandboxed"),
+                            ("assets/terminal/phone/capture.json", check_release11.EXECUTABLE.encode()),
+                            (site.PREVIOUS.name, b'"parallel"'),
                             ("measurements.html", b"evidence/alpha10/cli"),
                             ("measurements.html", b"evidence/alpha10/files"),
                             ("measurements.html", b"evidence/alpha10/interactive/welcome.jsonl"),
@@ -66,17 +81,46 @@ class WebsitePreview(unittest.TestCase):
                             (site.TARGET.name, b'"parallel"')):
             with self.subTest(name=name, field=token), self.assertRaises(ValueError):
                 mutated = self.web[name].replace(token, token+b"3" if token.endswith(b">") else b"stale")
-                site.verify({**self.web, name: mutated}, self.result)
+                site.verify({**self.web, name: mutated}, self.result, self.previous)
         for suffix in (b"", b'<script src="cli-preview.js" defer></script>'):
             tag = b'<script src="cli-preview.js" defer></script>'
             page = self.web["measurements.html"].replace(tag, b"") + tag + suffix
             with self.assertRaises(ValueError):
-                site.verify({**self.web, "measurements.html": page}, self.result)
+                site.verify({**self.web, "measurements.html": page}, self.result, self.previous)
+
+    def test_ordered_pairs_ignore_the_warmup_and_reject_missing_or_duplicate_trials(self):
+        file = Mock()
+
+        def counter(rows):
+            file.read_bytes.return_value = b"{}\n" + b"".join(
+                json.dumps(dict(arm=name, trial=trial, ns=ns)).encode() + b"\n" for name, trial, ns in rows) + b"{}\n"
+            return browser.paired_wins(file, "bolt", "other")
+
+        # Swapping trial order for exactly one arm must not change the 50 wins or count ties.
+        pairs = [("bolt", i, i+1) for i in range(101)]
+        pairs.extend(("other", i, i+1+int(i % 2 == 0)) for i in reversed(range(101)))
+        self.assertEqual(counter(pairs), 50)
+        for changed in (pairs[2:], pairs + [pairs[10]], pairs + [("bolt", 101, 1)],
+                        pairs[:1] + [("bolt", True, 2)] + pairs[2:]):
+            with self.assertRaises(SystemExit):
+                counter(changed)
+        for version, wins in ((10, [1, 56]), (11, [8, 60])):
+            source = site.ROOT.parent / f"alpha{version}" / "files/find-4096-8192.jsonl"
+            self.assertEqual([browser.paired_wins(source, arm, "codex4") for arm in ("group", "parallel")], wins)
+
+    def test_pairing_must_use_two_distinct_trials(self):
+        earlier = self.previous[0]["bh"]
+        self.assertEqual((earlier["revision"], earlier["earlier"]), ("d893691", "f0a380a"))
+        self.assertNotEqual(self.result[0]["bh"]["control"], earlier["trial"])
+        with self.assertRaises(ValueError):
+            site.verify(self.web, self.previous, self.result)
+        with self.assertRaises(ValueError):
+            site.verify(self.web, self.result, self.result)
 
     def test_earlier_command_series_cannot_stand_in_for_preview(self):
         with self.assertRaises(ValueError):
             site.verify({**self.web, site.TARGET.name: site.TARGET.with_name("cli-release.js").read_bytes()},
-                        self.result)
+                        self.result, self.previous)
         with patch.object(site.revision3_cli, "audit", side_effect=ValueError("incomplete trial")):
             with self.assertRaisesRegex(ValueError, "incomplete trial"):
                 site.inputs()

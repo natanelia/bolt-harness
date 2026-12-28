@@ -61,7 +61,7 @@
           </div>
           <a class="play" href="#demo"><span>See examples</span><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
         </div>
-        <p id="preview-build">Unsigned preview · 5.0.0-alpha.10<span></span></p>
+        <p id="preview-build">Unsigned preview · 5.0.0-alpha.11<span></span></p>
         <a class="sample" href="#demo" aria-label="View diff for a simulated checkout repair on Linux">
           <span class="sample-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>bolt <b>~/checkout</b></span><small>Example</small></span>
           <span class="sample-text">
@@ -131,7 +131,7 @@
             </div>
           </div>
         </div>
-        <p class="demo-note">Sample projects, condensed for clarity. The checkout fix used a simulated model on Linux with Bolt alpha.10.</p>
+        <p class="demo-note">Sample projects, condensed for clarity. The checkout fix used a simulated model on Linux with Bolt alpha.11.</p>
         <a class="case" href="checkout.html">
           <span class="case-mark" aria-hidden="true"><svg class="ico" viewBox="0 0 32 32"><path d="M6 3h20v26l-5-3-5 3-5-3-5 3zM11 9h10M11 14h5m4 0h1M11 19h5m4 0h1"/></svg></span>
           <span><strong>Two checkout fixes passed four tests.</strong> <span>Only one held up across 18 more orders.</span></span>
@@ -225,18 +225,18 @@
           <div class="rules">
             <article>
               <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 9h20M6 23h20M16 5v8M10 19v8M22 19v8"/></svg>
-              <h3>Set permissions.</h3>
-              <p>Trust a project once to edit its files. Choose Sandboxed to try changes across folders without touching the originals. Adjust access anytime with <code>/permissions</code>.</p>
+              <h3>Work across folders.</h3>
+              <p>Choose Sandboxed in <code>/permissions</code>. Ask Bolt to update your app and its library together. Both folders stay untouched.</p>
             </article>
             <article>
               <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="22" rx="4"/><path d="M9 12h7m-3.5-3.5v7M9 21h7m4-9h3m-3 9h3"/></svg>
-              <h3>Inspect the change.</h3>
-              <p>Review the exact lines Bolt changed and which tests passed. If a change is unverified, Bolt says so.</p>
+              <h3>Review the diff.</h3>
+              <p>See what changed, which tests passed and what still needs a check. Refine the draft in chat or export a patch.</p>
             </article>
             <article>
               <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="M3 20h26M9 11l3 2.5L9 16m6 0h5"/></svg>
-              <h3>Reuse project knowledge.</h3>
-              <p>Keep coding conventions in a skill. Connect a local MCP tool so Bolt can look up voucher rules in your handbook.</p>
+              <h3>Teach Bolt your conventions.</h3>
+              <p>Save your team’s conventions as a skill or connect a local MCP tool to look up rules in your handbook.</p>
             </article>
           </div>
         </div>
@@ -247,12 +247,12 @@
             <fieldset aria-label="Bottom bar preview fields">
               <label><input type="checkbox" value="edits" data-sample="1 edit" checked>Edits</label>
               <label><input type="checkbox" value="patch" data-sample="413 B patch" checked>Patch size</label>
-              <label><input type="checkbox" value="elapsed" data-sample="10.52s">Time</label>
+              <label><input type="checkbox" value="elapsed" data-sample="13.57s">Time</label>
               <label><input type="checkbox" value="sandbox" data-sample="Linux guest">Test runner</label>
             </fieldset>
           </div>
           <div class="bar-terminal">
-            <p><span>Preview</span>Simulated checkout repair · alpha.10</p>
+            <p><span>Preview</span>Simulated checkout repair · alpha.11</p>
             <div><span aria-hidden="true">›</span><code id="bar-command"></code></div>
             <output aria-label="Bottom bar example"></output>
           </div>
@@ -262,13 +262,13 @@
 
     <section class="speed section" id="speed" aria-labelledby="speed-heading">
       <div class="bound">
-        <p class="label">Recorded performance · alpha.10</p>
+        <p class="label">Recorded performance · alpha.11</p>
         <h2 id="speed-heading">Quick to open.<br> Light on memory.</h2>
         <div class="figures">
-          <p><b><span data-measure="time">0.79</span> <small>ms</small></b>Median time to first prompt</p>
-          <p><b><span data-measure="pss">1.74</span> <small>MiB</small></b>Median memory at first prompt (PSS)</p>
+          <p><b><span data-measure="time">0.73</span> <small>ms</small></b>Median time to first prompt</p>
+          <p><b><span data-measure="pss">1.79</span> <small>MiB</small></b>Median memory at first prompt (PSS)</p>
         </div>
-        <p class="study-line"><span data-study>Bolt 5.0.0-alpha.10 · <code data-measure="revision">d893691</code></span> · 100 warm starts on Linux x86-64. No model calls.</p>
+        <p class="study-line"><span data-study>Bolt 5.0.0-alpha.11 · <code data-measure="revision">364f5ec</code></span> · 100 warm starts on Linux x86-64. No model calls.</p>
         <a class="jump" href="measurements.html#prompt">See how we measured <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
         <a class="jump" href="measurements.html">Compare Bolt, Codex, Claude Code, Antigravity and Pi <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
       </div>
@@ -290,7 +290,7 @@
             <summary>Which files can Bolt change?</summary>
             <p><strong>Read only</strong> lets Bolt inspect supported files in your project and answer questions. It can’t edit files or run project tests.</p>
             <p><strong>Trusted</strong> lets Bolt run supported checks and save edits to eligible existing source files on Linux and macOS. It can save unverified changes if no check is selected. Bolt remembers Read only or Trusted for the folder and model until you change access or type <code>/untrust</code>.</p>
-            <p><strong>Sandboxed</strong> lets Bolt read eligible code across folders and draft edits on private copies. Try “Update the app and the library next to it.” Ask a follow-up to refine the draft, then review and export the diff. No direct saves or host commands. Access lasts for this chat only.</p>
+            <p><strong>Sandboxed</strong> lets Bolt search eligible source across folders and edit private copies. Try “Compare the shipping rules here and in @../billing/fees.py.” Check the diff in chat and use <code>/export DIR</code> to save a patch. No direct saves or host commands. Access lasts for this chat only.</p>
             <p><strong>Full access</strong> can run commands directly as you, use the network and read, change or delete files anywhere your account can. These commands run without a sandbox or another confirmation. Full access lasts for this chat only.</p>
           </details>
           <details id="tools">
@@ -303,32 +303,32 @@
           </details>
           <details>
             <summary>Can Bolt run my tests?</summary>
-            <p>On Linux x86-64, install the <a class="inline" href="downloads/Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz" download>Linux test guest</a> to run supported Python, JavaScript and TypeScript checks in isolation. Bolt runs the same registered checks before and after a repair. In Sandboxed, the guest runs supported scripts on copies opened for that request. Its output is unverified. Commands in Full access run outside this isolation and do not receive an independent verification.</p>
+            <p>On Linux x86-64, install the <a class="inline" href="downloads/Bolt-5.0.0-alpha.11-preview-linux-guest.tar.gz" download>Linux test guest</a> to run supported Python, JavaScript and TypeScript checks in isolation. Bolt runs the same registered checks before and after a repair. In Sandboxed, the guest runs supported scripts on copies opened for that request. Its output is unverified. Commands in Full access run outside this isolation and do not receive an independent verification.</p>
           </details>
         </div>
       </div>
     </section>
     <section class="downloads section" id="download" aria-labelledby="download-heading">
       <div class="bound">
-        <div class="download-title"><h2 id="download-heading">Start coding with Bolt.</h2><p class="overline" data-download>5.0.0-alpha.10</p></div>
+        <div class="download-title"><h2 id="download-heading">Start coding with Bolt.</h2><p class="overline" data-download>5.0.0-alpha.11</p></div>
         <p class="intro">Download the preview for macOS, Windows or Linux.</p>
         <div class="systems">
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#macos"/></svg>macOS 13+</h3>
-            <a href="downloads/Bolt-5.0.0-alpha.10-preview-app-macos-universal.tar.gz" data-os="macOS" download>Apple Silicon &amp; Intel <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.11-preview-app-macos-universal.tar.gz" data-os="macOS" download>Apple Silicon &amp; Intel <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           </div>
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#windows"/></svg>Windows</h3>
-            <a href="downloads/Bolt-5.0.0-alpha.10-preview-app-windows-x86_64.zip" data-os="Windows" download>x64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
-            <a href="downloads/Bolt-5.0.0-alpha.10-preview-app-windows-arm64.zip" data-os="Windows" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.11-preview-app-windows-x86_64.zip" data-os="Windows" download>x64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.11-preview-app-windows-arm64.zip" data-os="Windows" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           </div>
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#linux"/></svg>Linux</h3>
-            <a href="downloads/Bolt-5.0.0-alpha.10-preview-app-linux-x86_64.tar.gz" data-os="Linux" download>x86-64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
-            <a href="downloads/Bolt-5.0.0-alpha.10-preview-app-linux-arm64.tar.gz" data-os="Linux" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.11-preview-app-linux-x86_64.tar.gz" data-os="Linux" download>x86-64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.11-preview-app-linux-arm64.tar.gz" data-os="Linux" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           </div>
         </div>
         <p class="support">Unsigned preview builds. Check the SHA-256 before use. Native testing covers Linux x86-64. Cross-compiled builds for other platforms still need native validation.</p>
         <div class="extras">
-          <a href="downloads/Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz" download>Linux test guest <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
-          <a href="downloads/Bolt-5.0.0-alpha.10-preview-source.zip" download>Source code <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+          <a href="downloads/Bolt-5.0.0-alpha.11-preview-linux-guest.tar.gz" download>Linux test guest <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+          <a href="downloads/Bolt-5.0.0-alpha.11-preview-source.zip" download>Source code <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           <a href="downloads/SHA256SUMS" download>Checksums <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
         </div>
       </div>

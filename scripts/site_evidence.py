@@ -30,9 +30,11 @@ TARGET = ROOT / "website" / "measurement-data.js"
 CONTROL = "fdf7b23"
 REVISION = study.CODE[:7]
 # Shipping another build must never relabel the earlier prompt or CLI trials.
-DOWNLOAD_VERSION = "5.0.0-alpha.10"
-CURRENT_VERSION = "5.0.0-alpha.10"
-CURRENT_REVISION = "d893691"
+DOWNLOAD_VERSION = "5.0.0-alpha.11"
+CURRENT_VERSION = "5.0.0-alpha.11"
+CURRENT_REVISION = "364f5ec"
+PREVIOUS_VERSION = "5.0.0-alpha.10"
+PREVIOUS_REVISION = "d893691"
 PROMPT_VERSION = "5.0.0-alpha.9"
 PROMPT_REVISION = "f0a380a"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
@@ -322,7 +324,7 @@ def landing(results, html):
 
 def verify_pages(results, write=False):
     counts = checkout_story.verify(write)
-    # Current first-prompt values belong to site_release10.py, separate from the archived series.
+    # Current first-prompt values belong to site_preview.py, separate from the archived series.
     data = chart_bytes(results)
     if write:
         TARGET.write_bytes(data)

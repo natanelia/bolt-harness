@@ -16,12 +16,11 @@ import zipfile
 import site_cli
 import site_evidence
 import site_release9
-import site_release10
+import site_preview
 from check_package_examples import TARGETS, suffix
-from package import ROOT, package_version, require, sha, stream_digest
+from package import ROOT, SUMS, checksums, package_version, require, sha, stream_digest
 
 MEASUREMENTS = "bolt-measurements.zip"
-SUMS = "SHA256SUMS"
 
 
 class DownloadLinks(HTMLParser):
@@ -60,16 +59,6 @@ def committed():
     return version, site
 
 
-def checksums(path):
-    result = {}
-    require(stat.S_ISREG(path.lstat().st_mode) and path.stat().st_size <= 65536, "Invalid SHA256SUMS file")
-    for row in path.read_text(encoding="ascii").splitlines():
-        m = re.fullmatch(r"([a-f0-9]{64})  ([A-Za-z0-9_.-]+)", row)
-        require(m and m[2] not in result, "Malformed or duplicate release checksum")
-        result[m[2]] = m[1]
-    return result
-
-
 def verify_inputs(source, measurements, site, evidence):
     """Match measurement data and web assets to the exact released source, without extraction."""
     results, files = site_evidence.inputs()
@@ -85,7 +74,7 @@ def verify_inputs(source, measurements, site, evidence):
         for name, body in site.items():
             with release.open(prefix + "website/" + name) as stream:
                 require(stream_digest(stream) == sha(body), "Committed site differs from release")
-        for path in [*site_cli.verify(site), *site_release9.verify(site), *site_release10.verify(site)]:
+        for path in [*site_cli.verify(site), *site_release9.verify(site), *site_preview.verify(site)]:
             with release.open(prefix + path.relative_to(ROOT).as_posix()) as saved, path.open("rb") as measured:
                 require(stream_digest(saved) == stream_digest(measured), "Current study report differs from release")
         require(any(n.startswith(evidence) for n in data.namelist()), "Missing measurement evidence")

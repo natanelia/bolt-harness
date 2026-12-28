@@ -1,28 +1,28 @@
 # Bolt website
 
-Open [index.html](../website/index.html) directly to preview the site for **Bolt 5.0.0-alpha.10**. The pages run locally without a build, account or model. They make no third-party requests. Real downloads are staged separately in `website/downloads/`. The primary button shows the selected build and architecture where detectable. Review the platform selector before downloading, especially on ARM64 systems whose browser reports an x86 platform.
+Open [index.html](../website/index.html) directly to preview the site for **Bolt 5.0.0-alpha.11**. The pages run locally without a build, account or model. They make no third-party requests. Real downloads are staged separately in `website/downloads/`. The primary button shows the selected build and architecture where detectable. Review the platform selector before downloading, especially on ARM64 systems whose browser reports an x86 platform.
 
-The homepage presents Bolt as a terminal AI coding harness. One chat handles questions and edits. Users describe the goal, then the agent decides when to inspect a file, change it or use an approved check. The FAQ explains which operations are available under each [permission](TERMINAL_GOALS.md#project-permissions). Keep Linux guest checks distinct from commands that run directly on the host. Feature descriptions refer to the current preview. Historical results always carry their measured version.
+The homepage presents Bolt as a terminal AI coding harness. One chat handles questions and edits. Users describe the goal, then the agent decides when to inspect a file, change it or use an approved check. The example uses a session-only Sandboxed draft across folders. The FAQ explains which operations are available under each [permission](TERMINAL_GOALS.md#project-permissions). Keep Linux guest checks distinct from commands that run directly on the host. Feature descriptions refer to the current preview. Historical results always carry their measured version.
 
 ## Three independent requests
 
 [Examples](../website/index.html#demo) shows one request per project. The compact checkout example always opens its matching diff. Choose a task or use the arrow keys, Home and End to explore the other examples. The browser runs no project code. Without JavaScript the examples remain visible, the platform button links to the download section and the raw studies remain available.
 
-- **Fix a bug** shows a checkout repair using a simulated model on Linux. The [alpha.10 record](../evidence/alpha10/offline/repair.json) ties the one-line change to the original failure, corrected $5.50 shipping charge and four passing tests. The independent checker graded the same patch.
+- **Fix a bug** shows a checkout repair using a simulated model on Linux. The [alpha.11 record](../evidence/alpha11/offline/repair.json) ties the one-line change to the original failure, corrected $5.50 shipping charge and four passing tests. The independent checker graded the same patch.
 - **Build a feature** shows a two-file catalog change. The [saved receipt](../evidence/mcp-session/catalog-patch/receipt.json) and [seven checks](../examples/catalog/acceptance.json) support the search results. Searching for “cafe” finds Café noir and Ice CAFE while inactive Café latte stays hidden.
 - **Explore code** explains how a slash in a product ID changes a URL. Keep the cited line in [route.mjs](../examples/web/src/route.mjs) and both paths consistent with the [web example](../examples/web/acceptance.json). No files change.
 
-The [bottom bar preview](../website/index.html#workflow) produces a `/statusline` command for the terminal. Select a combination of edits, patch size, time and test runner. The displayed values come from the same simulated alpha.10 checkout repair. The page does not read your terminal, use your clipboard or store settings.
+The [bottom bar preview](../website/index.html#workflow) produces a `/statusline` command for the terminal. Select a combination of edits, patch size, time and test runner. The displayed values come from the same simulated alpha.11 checkout repair. The page does not read your terminal, use your clipboard or store settings.
 
-The separate [checkout comparison](../website/checkout.html) uses [alpha.10 rechecks](../evidence/alpha10/pricing/README.md). Both patches passed four original tests. Two of 18 additional cases distinguished them. Edit [the template](../scripts/checkout_template.html) and regenerate the page with `site_evidence.py --write`.
+The separate [checkout comparison](../website/checkout.html) uses [alpha.11 rechecks](../evidence/alpha11/pricing/README.md). Both patches passed four original tests. Two of 18 additional cases distinguished them. Edit [the template](../scripts/checkout_template.html) and regenerate the page with `site_evidence.py --write`.
 
 ## Read the benchmarks
 
-[Study](../website/measurements.html#compare) compares Bolt, Codex, Claude Code, Antigravity and Pi. [Tool study](../website/measurements.html#lab) covers startup, six search workloads and eight excerpts from a 32 MiB file. Both selectors start on alpha.10 at `d893691`. Each offers the alpha.9, alpha.8 and alpha.7 studies independently. The alpha.10 records use the Linux x86-64 executable shipped in this preview. Each other version describes its own build. Antigravity lacked a matching offline provider for the read and edit trials. Its rows show why those values are missing. These workloads cannot predict time to a correct fix.
+[Study](../website/measurements.html#compare) compares Bolt, Codex, Claude Code, Antigravity and Pi. [Tool study](../website/measurements.html#lab) covers startup, six search workloads and eight excerpts from a 32 MiB file. Both selectors start on alpha.11 at `364f5ec`. Each offers the alpha.10, alpha.9, alpha.8 and alpha.7 studies independently. The alpha.11 records use the Linux x86-64 executable shipped in this preview. Each other version describes its own build. Antigravity lacked a matching offline provider for the read and edit trials. Its rows show why those values are missing. These workloads cannot predict time to a correct fix.
 
-The homepage and [first prompt table](../website/measurements.html#prompt) use the same 100 default launches with warm caches on Linux x86-64. Median time was 0.79 ms and median proportional set size was 1.74 MiB. No model ran. The five-CLI screen test and peak RSS read trial use separate launches. They measure different endpoints.
+The homepage and [first prompt table](../website/measurements.html#prompt) use the same 100 default launches with warm caches on Linux x86-64. Median time was 0.73 ms and median proportional set size was 1.79 MiB. No model ran. The five-CLI screen test and peak RSS read trial use separate launches. They measure different endpoints.
 
-The source ZIP includes records for all four releases under `evidence/alpha10`, `evidence/alpha9`, `evidence/alpha8` and `evidence/alpha7`. The separate `bolt-measurements.zip` preserves the **alpha.7** CLI, file and terminal studies, 500 additional startup pairs per launch mode, checkout patches and rechecks, and methodology notes.
+The source ZIP includes records for all five releases under `evidence/alpha11`, `evidence/alpha10`, `evidence/alpha9`, `evidence/alpha8` and `evidence/alpha7`. The separate `bolt-measurements.zip` preserves the **alpha.7** CLI, file and terminal studies, 500 additional startup pairs per launch mode, checkout patches and rechecks, and methodology notes.
 
 ## Capture the terminal gallery
 
@@ -41,24 +41,24 @@ Inspect the SVGs and compare the two capture receipts. Stage all four SVGs and t
 Run these offline checks from the complete repository on Linux with Python 3.11 or later.
 
 ```sh
-python3 -EsB scripts/site_release10.py
+python3 -EsB scripts/site_preview.py
 python3 -EsB scripts/site_release9.py
 python3 -EsB scripts/site_cli.py
 python3 -EsB scripts/site_evidence.py
 python3 -B scripts/check_website.py
 ```
 
-The first command checks alpha.10 against its build records. The next three check alpha.9, alpha.8 and alpha.7 respectively. Earlier releases used a different chat prompt. The auditor validates each driver digest, then uses the historical prompt in a private module for those three data files only. Add `--write` to a site generator only when regenerating its outputs. Test the protocol and release separation from `scripts/` with `python3 -B -m unittest test_package_site test_site_cli test_site_release9 test_site_release10`.
+The first command checks both alpha.11 and alpha.10 against their individual build records. It generates the current and previous charts and verifies that each prompt table uses the correct executable. The next three check alpha.9, alpha.8 and alpha.7 respectively. Earlier releases used a different chat prompt. The auditor validates each driver digest, then uses the historical prompt in a private module for those three data files only. Add `--write` to a site generator only when regenerating its outputs. Test the protocol and release separation from `scripts/` with `python3 -B -m unittest test_package_site test_site_cli test_site_release9 test_site_preview`.
 
-The website check validates local links, anchors, download names and example evidence. With Playwright and Chromium installed, add `--browser` for offline charts, bottom bar interaction, keyboard navigation, forced colors, seven simulated platform hints, 19 responsive layouts and the no-script fallback. Use `--chromium PATH` to choose a browser. Add `--require-downloads` to verify staged archives against `SHA256SUMS`. Local checksums do not authenticate a publisher.
+The website check validates local links, anchors, download names and example evidence. Each status bar sample comes from the checkout receipt. Every file chart counts wins by joining raw records on trial number, excluding the warm-up. It checks the default and optional searches separately. With Playwright and Chromium installed, add `--browser` for offline charts, bottom bar interaction, keyboard navigation, forced colors, seven simulated platform hints, 19 responsive layouts and the no-script fallback. Use `--chromium PATH` to choose a browser. Add `--require-downloads` to verify staged archives against `SHA256SUMS`. Local checksums do not authenticate a publisher.
 
-Commit reviewed assets and evidence before [packaging verified builds](BUILD.md#package-verified-builds). After [building the compact app downloads](BUILD.md#compact-app-downloads) in `dist/alpha10/apps`, choose fresh ZIP names.
+Commit reviewed assets and evidence before [packaging verified builds](BUILD.md#package-verified-builds). After [building the compact app downloads](BUILD.md#compact-app-downloads) in `dist/alpha11/apps`, choose fresh ZIP names.
 
 ```sh
 python3 -EsB scripts/site_evidence.py --archive dist/bolt-measurements.zip
-python3 -EsB scripts/package_site.py --distribution dist/alpha10 --apps dist/alpha10/apps \
+python3 -EsB scripts/package_site.py --distribution dist/alpha11 --apps dist/alpha11/apps \
   --measurements dist/bolt-measurements.zip \
-  --out dist/Bolt-5.0.0-alpha.10-website.zip
+  --out dist/Bolt-5.0.0-alpha.11-website.zip
 ```
 
 The packager compares committed assets and audited reports with the source ZIP, verifies downloads and reads back the finished archive. The local ZIP includes five compact platform apps, the Linux guest, source, measurements and checksums. Nothing is published.
