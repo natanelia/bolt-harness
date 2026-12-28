@@ -245,13 +245,15 @@ Use the same shell for the following steps. Check each result before continuing.
 
 ```sh
 WORK=$(mktemp -d "$HOME/bolt-preview.XXXXXXXX")
-REVISION=$(git rev-parse HEAD)
+REVISION=364f5ec401263086ffbff57a90781f0faee23d41
 CAPTURE="$WORK/combined"
 python3 -EsB scripts/build_matrix.py --revision "$REVISION" \
   --checkpoint --llvm-ir --share-host-tools --out "$WORK/matrix"
 python3 -EsB scripts/package_ir.py --capture "$WORK/matrix" \
   --zig "$ZIG_DIR" --out "$CAPTURE"
 ```
+
+This controller revision is pinned for alpha.11. Run the scripts from the release checkout with Git history available. A source ZIP alone has no Git objects. Changed controller bytes or a different Linux executable require new records and a new release identity.
 
 The matrix reads tracked build inputs directly from the named revision, clears any guest image override and calls Cargo offline. Each of the six targets gets fresh target artifacts. `--share-host-tools` reuses build scripts and procedural macros only inside this capture. For a development check of one target, add `--target linux-x86_64` to the first command and stop there.
 
@@ -270,17 +272,20 @@ Use the combined capture above. The portable protocol fixture [smoke.sh](../scri
 ```sh
 RECORDS="$WORK/records"
 mkdir -p "$RECORDS/platforms" "$RECORDS/ir"
+cp evidence/alpha11/inputs.json.gz "$RECORDS/"
 cp "$CAPTURE/builds.jsonl" "$RECORDS/platforms/"
 cp "$CAPTURE"/ir/*.json "$RECORDS/ir/"
 for platform in linux-x86_64 linux-arm64 windows-x86_64 windows-arm64; do
   python3 -EsB scripts/compat.py "$platform" "$CAPTURE" \
     --out "$RECORDS/platforms/$platform.txt" || break
 done
-python3 -EsB scripts/check_release10.py --records "$RECORDS" \
+python3 -EsB scripts/check_release11.py --records "$RECORDS" \
   --capture "$CAPTURE" --require capture
 ```
 
 Only Linux x86-64 has a native smoke test in this matrix. Linux ARM64 uses emulation and both Windows targets use Wine, with additional emulation on ARM64. The macOS slices receive structural checks only. The smoke tests bind the exact executable and script. They cover a grouped search, private repair, independent recheck and exported inverse. They leave native terminal handling, provider access and signing open.
+
+A new build records its own timings. Use its own records when checking a fresh capture. To verify an existing download use the [original records](RELEASE11_CHECKS.md) and the packaged bytes directly. Do not substitute fresh timings or new observations for the recorded run.
 
 Review the records before committing them under `evidence/alpha11/platforms/` and `evidence/alpha11/ir/` in the release tree. Keep the compiled source, examples, guest files, fixtures and smoke driver unchanged. Include the [source snapshot and observations](RELEASE11_CHECKS.md) for the checks you will require. Keep historical releases intact. The packager reads the current Git commit, requires a clean tracked tree and compares the published build and smoke records with the combined capture.
 
