@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import check_downloads10 as replay
 from check_downloads10 import gate
+import check_release11
 
 
 class Downloads(unittest.TestCase):
@@ -22,6 +23,21 @@ class Downloads(unittest.TestCase):
         shutil.copytree(replay.NOTES, self.data)
         self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("Ran a program during replay")))
         self.enterContext(patch.object(gate, "records", return_value=self.release))
+
+    def test_new_format_requires_complete_inventory_and_matching_apps(self):
+        gate11 = check_release11
+        verifier = replay.Review(gate11, "", "", "")
+        apps = {"test.tar.gz": "approved"}
+        checked = dict.fromkeys(gate11.OPTIONAL)
+        checked.update(inputs=gate11.INPUTS, dist={"metadata": "meta"}, apps=apps)
+        data = dict(schema="bolt.release-check/2", not_checked=[], checked=checked)
+        self.assertEqual(verifier.metadata(data, apps), "meta")
+        for altered in (dict(data, not_checked=["stress"]), dict(data, schema="bolt.release-check/1"),
+                        dict(data, checked=dict(checked, inputs="changed")),
+                        dict(data, checked=dict(checked, extra=True)), dict(data, checked=dict(checked, apps={})),
+                        dict(data, checked={k: v for k, v in checked.items() if k != "stress"})):
+            with self.assertRaises(ValueError):
+                verifier.metadata(altered, apps)
 
     def test_archives_omitted_are_never_reported_checked(self):
         result = replay.audit(folder=self.data)
