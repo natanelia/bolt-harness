@@ -21,3 +21,19 @@ python3 -ISB "$lab/trial.py" --audit "$OUT/native.jsonl" --scripted "$OUT/script
 ```
 
 The [scripted trial](scripted.jsonl) delivered the exact citation and private patch, preserved both originals, withheld the decoy and enforced all three downgrades. The question used 1,241 instead of 3,273 bytes and the edit used 2,140 instead of 6,105 bytes of prompt content. This measures only the content of the projected messages. The controller still sends the full original request over the local socket. No inference tokens are billed or simulated by the scripted test.
+
+## Measured on two development examples
+
+Both the ordinary [named-file decoder](../named-file/native.jsonl) and the [compact form](native.jsonl) returned the right number and an exact private draft, then refused the sibling after a downgrade. The compact form used **942 input and 46 output tokens**, down from 2,330 and 154. It still needed five model decisions across the two tasks.
+
+| Request | Prior input / output | Compact input / output | Compact setup | Compact task |
+| --- | ---: | ---: | ---: | ---: |
+| Read a sibling constant | 806 / 45 | 345 / 15 | 5.07 s | 13.00 s |
+| Change one of two equal rates | 1,524 / 109 | 597 / 31 | 3.40 s | 24.01 s |
+
+The largest compact peer peak RSS was 2,365,804 KiB. The maximum sampled controller PSS was 5,836 KiB. These are separate counters. Both runs used the local CPU decoder, no prefix reuse and no paid requests. They ran at different times on a shared host. These two development cases cannot establish a speedup, transfer rate or default. [Frozen plan for independent tasks](TRANSFER.md)
+
+```sh
+lab=experiments/local/private-tools
+python3 -ISB "$lab/trial.py" --audit "$lab/native.jsonl" --scripted "$lab/scripted.jsonl"
+```
