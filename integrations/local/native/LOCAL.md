@@ -1,6 +1,6 @@
 # Bolt Local for Linux
 
-Start a terminal chat in your project with a model you already have. This unsigned Linux x86-64 preview includes the Bolt 5.0.0-alpha.10 terminal and bh-local 0.2.0. It needs a trusted local GGUF model, Python 3.11 or later with a CPU build of `llama-cpp-python==0.3.19`, and Linux with pidfd and openat2. No weights or Python environment are bundled.
+Start a terminal chat in your project with a model you already have. This unsigned Linux x86-64 preview includes the Bolt 5.0.0-alpha.11 terminal and bh-local 0.3.0. It needs a trusted local GGUF model, Python 3.11 or later with a CPU build of `llama-cpp-python==0.3.19`, and Linux with pidfd and openat2. No weights or Python environment are bundled.
 
 ## First launch
 
@@ -10,10 +10,12 @@ Start a terminal chat in your project with a model you already have. This unsign
 
 The initial setup reads the model for its SHA-256 digest. Your paths, model identity and runtime settings go into `~/.config/bolt-local/coder.json`. The private folder has permissions 0700 and the file 0600. This saves no approval, prompt or connection key. **Next time, just run bh-local in the project.** The terminal opens before Python or model weights load. The first model request includes a full digest check and loading. If the model or installation has changed you may need to create a new profile.
 
+**Need to stop a slow first message?** Press Ctrl+C. If you stop the model check, Bolt verifies the file from the beginning on your next request. It never resends the cancelled message. If the file changed or the worker could not stop cleanly, fix the issue and reopen the chat.
+
 ## Start a conversation
 
 1. Enter `/permissions`, choose **Read only** and ask about a definition in this project.
-2. To work across folders, choose **Sandboxed**. Name a sibling file in your request. Use `/review` to check a private draft. Running supported programs needs the separate Linux test guest.
+2. To work across folders, choose **Sandboxed**. For example, try `/find @../billing subtotal` on disk, then ask for a change to `@../billing/rates.py`. Use `/review` to check a private draft and `/export DIR` to save a patch elsewhere. Running supported programs needs the separate Linux test guest.
 3. Enter `/exit` to close the chat. Reopening creates a fresh private connection. You can keep the same model profile.
 
 This route needs no sign-in, paid endpoint or model service. In ordinary Read only and Sandboxed chat, the decoder narrows the actions the local model can propose for supported tool schemas. The Rust terminal still checks permissions on every action. Bolt can retain local history. A local model can still produce an incorrect answer or patch. Trusted and Full access can modify real files. Ordinary chat history and permissions remain separate from model setup.

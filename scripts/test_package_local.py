@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_local as bundle
@@ -16,6 +17,49 @@ class LocalDistribution(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.files = {"bh": b"a", "bh-local": b"b", "instructions": b"sample\n"}
+
+    def test_supervisor_and_runtime_are_pinned_together(self):
+        import bench_local_chat
+        self.assertEqual(bundle.APP + ".tar.gz", bundle.apps.archive_name("linux-x86_64"))
+        self.assertEqual(bundle.BOLT, bundle.apps.release.EXECUTABLE)
+        self.assertEqual((bundle.BOLT, bundle.STARTER), (bench_local_chat.CONTROL, bench_local_chat.STARTER))
+        self.assertIn("native/src/supervision.rs", bundle.INPUTS)
+        for name, pin in bundle.INPUTS.items():
+            bundle.read(bundle.ROOT / bundle.LOCAL / name, pin)
+        base = bundle.ROOT / bundle.LOCAL / "native"
+        self.assertEqual({k for k in bundle.INPUTS if k.endswith(".rs")},
+                         {"native/src/" + f.name for f in (base / "src").glob("*.rs")})
+        manifest = bundle.tomllib.loads((base / "Cargo.toml").read_text())
+        self.assertEqual(manifest["package"]["version"], bundle.VERSION)
+
+    def test_both_external_digest_and_distribution_check_are_required(self):
+        app = self.root / (bundle.APP + ".tar.gz")
+        app.write_bytes(b"zip")
+        digest = sha256(b"zip").hexdigest()
+        with patch.object(bundle.apps, "audited") as checked:
+            for pin in (None, "", "0"*64, "x"*64):
+                with self.subTest(pin=pin), self.assertRaises(ValueError):
+                    bundle.files(app, self.root / "bh-local", self.root, pin)
+            checked.assert_not_called()
+            with patch.object(bundle.apps, "inspect", side_effect=ValueError("mismatch")) as inspect, \
+                    self.assertRaisesRegex(ValueError, "mismatch"):
+                bundle.files(app, self.root / "bh-local", self.root, digest)
+            checked.assert_called_once_with(self.root)
+            inspect.assert_called_once_with(b"zip", "linux-x86_64", checked.return_value, include=True)
+
+    def test_input_pin_and_notice_collisions(self):
+        app = self.root / (bundle.APP + ".tar.gz")
+        app.write_bytes(b"app")
+        digest = sha256(b"app").hexdigest()
+        path = bundle.LOCAL + "peer.py"
+        origin = {path: (bundle.ROOT / path).read_bytes(), "bh": b"trusted"}
+        with patch.object(bundle, "BOLT", sha256(b"trusted").hexdigest()), \
+                patch.object(bundle.apps, "audited"):
+            for key in ("LOCAL.md", "LOCAL.json", "bh-local", path, bundle.LOCAL + "chat.py",
+                        bundle.LOCAL + "native/src/supervision.rs"):
+                with self.subTest(key=key), patch.object(bundle.apps, "inspect", return_value={**origin, key:b"old"}), \
+                        self.assertRaisesRegex(ValueError, "occupies|Unknown terminal|Packaged sources"):
+                    bundle.files(app, self.root / "bh-local", self.root, digest)
 
     def test_reject_stale_compiled_sources(self):
         files = {"bh-local":b"binary\0original bridge\0original decoder\0",

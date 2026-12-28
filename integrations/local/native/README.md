@@ -70,17 +70,27 @@ python3 -ISB scripts/bench_local_chat.py --audit "$OUT/launch.jsonl"
 
 The [Linux x86-64 guide](LOCAL.md) covers setup with the assembled app. This preview combines the pinned terminal archive and a separate, unsigned launcher. It includes the exact launcher and peer sources. No weights or Python runtime are bundled. The model experiments in this repository are excluded.
 
-To reproduce the 0.2.0 archive, use the alpha.10 source tree at `1b83ad8` and build on Linux from the repository root after producing the two pinned inputs. Choose a new directory, set `APP` to the alpha.10 x86-64 Linux app archive and set `STARTER` to the static `bh-local` executable. The packager refuses other builds. The final check needs a populated offline Cargo cache. It uses an isolated fixture to exercise the installation and requires all linked crates to have notices.
+Use a fresh Cargo target directory and the locked sources from `c637d85` with rustc 1.100.1 on Linux x86-64. The app must come from a [verified full alpha.11 build](../../../docs/BUILD.md#package-verified-builds). Set `DIST` to that build directory and `APP_SHA` to the trusted compact Linux app digest from that release. Keep the approved checksum separate from the file you're checking. The packager checks the distribution, both binaries and the Python code inside the launcher. Any mismatch stops packaging.
 
 ```sh
+APP="$DIST/apps/Bolt-5.0.0-alpha.11-preview-app-linux-x86_64.tar.gz"
+WORK=$(mktemp -d "$HOME/bolt-local.XXXXXXXX")
+OUT="$WORK/out"
+mkdir -m 700 "$OUT"
+CARGO_TARGET_DIR="$WORK/target" cargo build --locked --offline --release \
+  --manifest-path integrations/local/native/Cargo.toml --target x86_64-unknown-linux-musl
+STARTER="$WORK/target/x86_64-unknown-linux-musl/release/bh-local"
+set -- --distribution "$DIST" --app "$APP" --sha256 "$APP_SHA" --launcher "$STARTER"
 python3 -ISB scripts/test_package_local.py
-python3 -ISB scripts/package_local.py --app "$APP" --launcher "$STARTER" --out "$OUT"
-DOWNLOAD="$OUT/Bolt-Local-0.2.0-linux-x86_64.tar.gz"
-python3 -ISB scripts/package_local.py --app "$APP" --launcher "$STARTER" --audit "$DOWNLOAD"
-python3 -IB scripts/check_local_bundle.py --app "$APP" --launcher "$STARTER" --archive "$DOWNLOAD"
+python3 -ISB scripts/package_local.py "$@" --out "$OUT"
+DOWNLOAD="$OUT/Bolt-Local-0.3.0-linux-x86_64.tar.gz"
+python3 -ISB scripts/package_local.py "$@" --audit "$DOWNLOAD"
+python3 -IB scripts/check_local_bundle.py "$@" --archive "$DOWNLOAD"
 ```
 
-Use `--gguf "$GGUF"` with the pinned local Python to test idle startup or add `--infer` to ask one read-only source question per setup path. A successful launcher check confirms loading and cleanup. The separate answer and citation observations describe model quality on that example.
+The last check uses a local fixture, checks licenses against the offline Cargo cache, and exercises normal exit and forced termination. With the pinned local Python and `--gguf "$GGUF"`, it also tests idle startup. Add `--infer` to interrupt verification during the first request, send a new request and check interactive setup. A successful launcher check confirms loading and cleanup. The answer and citation records describe model quality on that example.
+
+To reproduce the earlier 0.2.0 archive use the source, instructions and pins from `1b83ad8`.
 
 **0.2.0 archive.** [Two identical packages and live setup checks](../../../evidence/development/local-open/package.json) · [Idle time and memory](../../../evidence/development/local-open/README.md) · [Permission round trip](../../../experiments/local/launcher-reads/README.md)
 

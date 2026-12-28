@@ -7,28 +7,32 @@ import io
 import json
 from pathlib import Path
 import stat
+import sys
 import tarfile
 import tomllib
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.0"
+sys.path.insert(0, str(ROOT / "scripts"))
+import package_apps as apps
+
+VERSION = "0.3.0"
 NAME = f"Bolt-Local-{VERSION}-linux-x86_64"
-APP = "Bolt-5.0.0-alpha.10-preview-app-linux-x86_64"
-APP_SHA = "291f83f69c2d5ba7f02a08bb43bdcaf7faac68e5c8feda4f2bcb1e0a100ddc06"
-BOLT = "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10"
-STARTER = "f851476002b08f7a238803f95131585935c49995dd7f60f4034fd3f829d3ebd0"
-SOURCE = "9d781369c048d8db8cb8c868243643f84579fc0c"
+APP = "Bolt-5.0.0-alpha.11-preview-app-linux-x86_64"
+BOLT = "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe"
+STARTER = "4a15829580d8aefa2ca2b80c30e5c05ad4be48d1fa0e1efe83d6295a395621df"
+SOURCE = "c637d852162739bb023e2ea4219f7809dbd13360"
 LOCAL = "integrations/local/"
 LIMIT = 20 * 1024**2
 INPUTS = {
-    "chat.py": "e30588f0b52b2bdf6ce6f262ca5a3dede4c56d8c6f10f761f3cd5405301f9148",
-    "peer.py": "8de03fc7cefc941ef758c63cf29e81221b050399ec6dece1e884ddfb63428d3a",
-    "native/Cargo.toml": "7ea76fea92f047c3c438e1247e6073713baf09ca4d1254670b738f56d5e05dfb",
-    "native/Cargo.lock": "649f7540432f041853f32fab102eb98fda9fea55715cd102e74175effde64973",
+    "chat.py": "a1a93f9950586b637fae626b53e0b621525f38b34aa1b7d96ae177d8da003c8d",
+    "peer.py": "dbe827527d3f0f05191ef0d0e5703ea3f7e382ba8abeea07dea44444c937da48",
+    "native/Cargo.toml": "fabb1ca4bd0d282ad3d53a3a627f4c27cb4c88bd72e6909f645566d5fb218e66",
+    "native/Cargo.lock": "225762b1f3cdcd2bc4f434227a41456944582fdf80281ec51cb6dc678905a5c4",
     "native/src/setup.rs": "b50aeadb80fb2ccb8e785e57aa19fa69d8fa42e7b5083f7d602dec6aa53858b2",
-    "native/src/checks.rs": "5571f16e8cedab8543c05ee68b28a0e5334c3dd5081ac733a9411fe6f5c6ed9e",
-    "native/src/main.rs": "ff1775b9d10eef4d9c90ca8c9e83f3835dc1b27af9a73ce0ee80be39f3972c06",
+    "native/src/checks.rs": "723808d9b2bc75f50a5300285e35b5ba4823df4bf1ee7c1a0ff78dceb268f27e",
+    "native/src/supervision.rs": "93a23d322143d4c07cccdf8f141adf58dbbee26f3f2b1ba0ff7eeb9ed3d2e348",
+    "native/src/main.rs": "ef8c750f5805d1c8bc0c37220cc55b4db95f98214eca59e9b6249f5193ced35d",
 }
 
 
@@ -58,19 +62,28 @@ def compiled_inputs(files):
         require(source and source in executable, "Launcher and Python files differ. Use a fresh Cargo target.")
 
 
-def files(app, starter):
-    data = read(app, APP_SHA)
-    result = {}
-    with tarfile.open(mode="r:gz", fileobj=io.BytesIO(data)) as archive:
-        for m in archive:
-            name = m.name.removeprefix(APP + "/")
-            require(m.isfile() and name != m.name and not any(part in ("", ".", "..") for part in name.split("/"))
-                    and name not in result and m.size <= LIMIT, "Unexpected Linux app entry")
-            result[name] = archive.extractfile(m).read()
-    require(index(result).get("bh") == BOLT and index(result).get(LOCAL + "peer.py") == INPUTS["peer.py"],
+def source_args(parser):
+    parser.add_argument("--app", required=True, type=Path)
+    parser.add_argument("--sha256", required=True, help="Trusted SHA-256 of the Linux x86-64 compact app")
+    parser.add_argument("--distribution", required=True, type=Path, help="Matching full preview folder")
+    parser.add_argument("--launcher", required=True, type=Path)
+
+
+def files(app, starter, distribution, pin):
+    # The packaging revision contributes to BUILD.json, so an app cannot embed
+    # its own final archive hash. Require the external pin and full readback.
+    require(type(pin) is str and len(pin) == 64 and app.name == APP + ".tar.gz",
+            "Expected the pinned alpha.11 Linux app")
+    data = read(app, pin)
+    result = apps.inspect(data, "linux-x86_64", apps.audited(distribution), include=True)
+    selected = index(result)
+    require(selected.get("bh") == BOLT and selected.get(LOCAL + "peer.py") == INPUTS["peer.py"],
             "Unknown terminal or peer")
+    require(not {"LOCAL.md", "LOCAL.json", "bh-local"}.intersection(result), "App occupies a local bundle path")
     for name, digest in INPUTS.items():
-        result[LOCAL + name] = read(ROOT / LOCAL / name, digest)
+        key = LOCAL + name
+        require(key not in result or selected[key] == digest, "Packaged sources differ from the launcher")
+        result[key] = read(ROOT / LOCAL / name, digest)
     result["LOCAL.md"] = read(ROOT / LOCAL / "native/LOCAL.md")
     result["bh-local"] = read(starter, STARTER)
     compiled_inputs(result)
@@ -82,7 +95,7 @@ def files(app, starter):
                 for p in lock["package"] if p["name"] != "bh-local"), "Separate dependency review needed")
     require("THIRD_PARTY_NOTICES.txt" in result and any(n.startswith("licenses/") for n in result),
             "Missing third-party notices")
-    info = dict(schema="bolt.local.bundle/1", target="x86_64-unknown-linux-musl", terminal_archive=APP_SHA,
+    info = dict(schema="bolt.local.bundle/1", target="x86_64-unknown-linux-musl", terminal_archive=pin,
                 launcher_source=SOURCE, launcher_rustc="1.100.1 (20ddd0171 2026-11-25)",
                 model_included=False, unsigned=True, members=index(result))
     result["LOCAL.json"] = (json.dumps(info, sort_keys=True, indent=2) + "\n").encode()
@@ -119,7 +132,8 @@ def verify(path, expected):
             "Truncated stream or trailing member")
     require(len(unpacked) <= LIMIT and unpacked == image(expected), "Changed local download")
     return dict(file=path.name, bytes=len(content), sha256=sha256(content).hexdigest(),
-                files=len(expected), app_sha256=APP_SHA, terminal=BOLT, launcher=STARTER)
+                files=len(expected), app_sha256=json.loads(expected.get("LOCAL.json", b"{}")).get("terminal_archive"),
+                terminal=BOLT, launcher=STARTER)
 
 
 def package(folder, expected):
@@ -132,13 +146,12 @@ def package(folder, expected):
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("--app", required=True, type=Path)
-    args.add_argument("--launcher", required=True, type=Path)
+    source_args(args)
     action = args.add_mutually_exclusive_group(required=True)
     action.add_argument("--out", type=Path, help="Existing empty output directory")
     action.add_argument("--audit", type=Path, help="Verify without running or extracting the app")
     options = args.parse_args()
-    expected = files(options.app, options.launcher)
+    expected = files(options.app, options.launcher, options.distribution, options.sha256)
     report = verify(options.audit, expected) if options.audit else package(options.out, expected)
     print(json.dumps(report, sort_keys=True))
 

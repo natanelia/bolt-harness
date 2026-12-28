@@ -11,7 +11,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import check_local_chat as chat
+import check_local_supervised as supervised
 import check_local_welcome as welcome
 import package_local as bundle
 from package_local import require
@@ -35,7 +35,7 @@ def license_check(root):
 def run(options):
     require(sys.flags.isolated and ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0,
             "Use python3 -IB on Linux with child subreapers")
-    expected = bundle.files(options.app, options.launcher)
+    expected = bundle.files(options.app, options.launcher, options.distribution, options.sha256)
     report = bundle.verify(options.archive, expected)
     with tempfile.TemporaryDirectory(prefix="bolt-local-bundle-") as tmp:
         root = Path(tmp) / bundle.NAME
@@ -46,28 +46,22 @@ def run(options):
             path.write_bytes(data)
             path.chmod(bundle.header(key, data).mode)
         report["dependency_notices"] = license_check(root)
-        chat.LAUNCHER = root / bundle.LOCAL / "chat.py"
-        executable = root / "bh-local"
-        parsed = argparse.Namespace(binary=root / "bh", launcher=executable, fixture=options.gguf is None,
-                                    gguf=options.gguf, infer=options.infer)
-        for abrupt in (True, False):
-            chat.run(parsed, abrupt)
+        report["restart"] = supervised.check(root, options.gguf, options.infer, cut=25 if options.infer else None)
         if options.gguf:
-            report["welcome"] = welcome.check(root, options.gguf, options.infer)
+            report["welcome"] = welcome.check(root, options.gguf, options.infer, supervised=True)
         source = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
         require(source == expected, "Changed installation")
-        report.update(unchanged=True, fixture=parsed.fixture, first_request=parsed.infer or parsed.fixture,
+        report.update(unchanged=True, fixture=options.gguf is None, first_request=options.infer or options.gguf is None,
                       shutdown=["SIGKILL", "/exit"])
     return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--app", required=True, type=Path)
-    parser.add_argument("--launcher", required=True, type=Path)
+    bundle.source_args(parser)
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--gguf", type=Path, help="Optional pinned test model. Startup only by default.")
-    parser.add_argument("--infer", action="store_true", help="With --gguf, exercise the manual and interactive setups with a CPU question each.")
+    parser.add_argument("--infer", action="store_true", help="Exercise first-request cancellation, recovery, worker cleanup and interactive setup.")
     options = parser.parse_args()
     if options.infer and not options.gguf:
         parser.error("--infer needs --gguf")

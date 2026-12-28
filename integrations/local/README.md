@@ -2,9 +2,9 @@
 
 Bolt can use a separately started model process on a private Unix socket. The reference peer requires Python 3.11 or later. The deterministic exercise uses only the standard library. Inference additionally needs a trusted local installation of `llama-cpp-python` supporting JSON schemas and an already available GGUF chat model. Neither is downloaded by Bolt. The checked fixture is independent of model quality.
 
-**On Linux x86-64, [Bolt Local](native/LOCAL.md) includes the terminal and the launcher.** Give it your model and Python paths once. It can then open a conversation without starting Python or scanning the weights until the first authorized inference request. [Build or verify the companion](native/README.md) · [View startup measurements](../../evidence/development/local-open/README.md)
+**On Linux x86-64, [Bolt Local](native/LOCAL.md) includes the terminal and the launcher.** Give it your model and Python paths once. It can then open a conversation without starting Python or scanning the weights until the first authorized inference request. [Build or verify the companion](native/README.md) · [Earlier startup measurements](../../evidence/development/local-open/README.md)
 
-## First request in a source build
+## First request with bh-local 0.3
 
 The Linux CPU launcher verifies all the bytes of your selected model once per activation. A saved profile identifies the expected file. Keep the trusted file unchanged while using it. Verification reads through the pinned descriptor, checks for cancellation between bounded reads and rechecks the identity after native loading. Loading and the first generated reply still take time.
 
@@ -12,7 +12,7 @@ Press Ctrl+C to cancel a request. If the connection closes during verification, 
 
 ## Start a local chat on Linux
 
-From your project, point the [launcher](chat.py) at trusted, absolute paths for the Bolt executable and an installed GGUF. Use a Python 3.11+ environment with the CPU build of `llama-cpp-python==0.3.19`. The launcher ships in this source tree. It is separate from the alpha.10 app archives.
+From your project, point the [launcher](chat.py) at trusted, absolute paths for the Bolt executable and an installed GGUF. Use a Python 3.11+ environment with the CPU build of `llama-cpp-python==0.3.19`. The launcher ships in this source tree. Starting Python this way uses the same model peer as the native launcher. The [native launcher](native/README.md) defers Python startup and supervises the worker separately.
 
 ```sh
 python3 -IB /trusted/bolt/integrations/local/chat.py /trusted/bin/bh --gguf /models/coder.gguf
@@ -26,7 +26,7 @@ Choose `/permissions` at the Bolt prompt. Start with **Read only**. To compare t
 
 | Option | Effect |
 | --- | --- |
-| `--sha256 HEX` | Require the trusted 64-character lowercase digest of your chosen model. The launcher reads the file to establish its identity. |
+| `--sha256 HEX` | Require the trusted 64-character lowercase digest of your chosen model. Setup reads the file to establish its identity. The worker checks it again before loading. |
 | `--memory-mib N` | Set the peer's address-space limit. Default 4,096 MiB. The controller allows a further 1,024 MiB for its work and any guest. Leave actual host headroom. |
 | `--threads N` | CPU workers from 1 to 16, default 2. |
 | `--reuse-prefix` | Opt into the [short-lived cache](#reuse-one-local-prompt-prefix) on compatible models. |
