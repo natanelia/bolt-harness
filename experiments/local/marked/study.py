@@ -116,6 +116,25 @@ def script(case, row, arm):
     calls = []
     if arm == "plain":
         calls.append(dict(action=dict(op="inspect", path=case.path, query="", start=1, end=0)))
+    if row["kind"] == "edit":
+        # The scripted positive control knows the desired line. Two matching
+        # preimages require a narrower inspect, even when a file is marked.
+        # Only this fixture receives the answer, never a native worker.
+        start, end = 1, len(case.body.splitlines())
+        if arm != "plain":
+            _, a, b = adapter.MARK.search(case.goal).groups()
+            if a:
+                start, end = int(a), int(b or a)
+        excerpt = "\n".join(case.body.splitlines()[start-1:end])
+        if excerpt.find(row["old"]) != excerpt.rfind(row["old"]):
+            if arm == "lines":
+                calls.append(dict(choice=dict(op="tools")))
+            calls.append(dict(action=dict(op="inspect", path=case.path, query="",
+                                          start=row["line"], end=row["line"])))
+            calls.append(dict(action=dict(op="change", base="r0",
+                                          edits=[dict(span="s2", old=row["old"], new=row["new"])])))
+            calls.append(dict(action=dict(op="finish", answer="Private draft ready.", refs=[])))
+            return calls
     if arm == "lines":
         match = adapter.MARK.search(case.goal)
         lo, hi = match.groups()[1:]
@@ -294,7 +313,9 @@ def assess(row, check, r, native, *, actual=None, opening=None):
         require(sha(actual.encode()) == r["answer_sha"] and grade(actual) == passed,
                 "Receipt digest and raw grade differ")
     if not native:
-        want = (["inspect"] if r["arm"]=="plain" else []) + (["change"] if row["kind"]=="edit" else []) + ["finish"]
+        keys = {"answer":"finish","done":"finish","replace":"change","tools":"discover"}
+        want = [call["action"]["op"] if "action" in call else keys[call["choice"]["op"]]
+                for call in script(c,row,r["arm"])]
         require(passed and want == ops, "Positive control failed")
     return dict(pass_=passed, kind=row["kind"], closed=closed, exact=exact, ops=ops, stale=not fresh)
 

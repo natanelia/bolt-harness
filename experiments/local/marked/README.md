@@ -38,3 +38,11 @@ python3 -ISB "$lab/study.py" --scripted "$OUT/controls.jsonl" --audit "$OUT/deci
 ```
 
 A torn capture is inconclusive. Inspect it separately. Do not retry any missing task and count only the later outcome. These are synthetic development data on a single model family. A ranking, a new default or a claim about live-provider latency requires more evidence.
+
+## Independent scripted controls
+
+The [recording](controls.jsonl) contains all 36 graded scripted chats in the seeded order. Plain delivered 12/12 with 32 decisions, Marked 12/12 with 19 and Lines 12/12 with 20. Each of the six marked questions used one decision. The six edits still required separate closure. Every attempt left the original files and metadata intact and rejected the subsequent sibling preview after Read only. No model ran in these controls.
+
+The first scripted control run stopped on attempt eight. In two of the private edits, an entire unchanged line occurs twice. The controller correctly rejected the ambiguous preimage when the fixture tried to edit it directly. We amended **only** the scripted positive control and the audit of its operations to inspect the exact line before editing a duplicate, then reran the full controls. The model receives neither those scripted choices nor that ambiguity flag. The decoder, model instructions, original tasks and independent scorer remain frozen at `e93a2cc`. This control revealed that the suite includes duplicate lines. Individual expected answers remained outside the model loop.
+
+Replay the controls with `python3 -ISB experiments/local/marked/study.py --audit experiments/local/marked/controls.jsonl`.
