@@ -35,3 +35,13 @@ taskset -c 0,1 "$PYTHON" -IBu "$p/paired.py" --standard "$ORIGINAL" \
   --direct "$DIRECT" --gguf "$GGUF" --capture "$OUT"
 python3 -ISB "$p/paired.py" --audit "$OUT"
 ```
+
+## Interruption and independent remaining block
+
+The [first block](interrupted.jsonl) ended with ten durable observations. Attempt 11 raised `AssertionError: Unclean peer exit` in the driver during teardown. The observer checked for success before saving the child status. Its exact status, charge in tokens, terminal outcome and cleanup timing are unknown. This is a failure and the planned 48-run comparison is incomplete. Attempt 12 was never started. Do not rerun either side of the interrupted pair. The remaining 18 pairs were still unused when this decision was made.
+
+[The next recording](remaining.py) is a separate block of exactly the final 36 positions of the same frozen schedule. It keeps both binaries, the adapters, input protocol, model and limits identical. It requires the original first ten observations, omits the entire sixth pair, and checks no selected identity was previously attempted. An observer now records the numeric exit status and verifies there are no surviving children. A nonzero supervisor exit disqualifies that session. The other checks, including endpoint removal, remain mandatory. Missing structural evidence invalidates this block as well. Report the two blocks separately. No attempt from either block is eligible for a promotion decision.
+
+```sh
+python3 -ISB experiments/local/direct-reading/test_remaining.py
+```
