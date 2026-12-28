@@ -1163,23 +1163,22 @@ impl Ui {
         if reviewed {
             if r.display_patch().is_empty() && r.sandbox.as_ref().is_some_and(|s| s.prior.is_some())
             {
-                msg.push_str(
-                    "\n     Private draft  ·  /review for the diff  ·  /base returns to disk",
-                );
+                msg.push_str("\n     Private draft  ·  /review  ·  /base");
             }
             if !r.display_patch().is_empty() {
-                msg.push_str(match r.host {
-                    Some(true) => "\n     Saved to project  ·  ",
-                    Some(false) => "\n     Checkout untouched  ·  ",
-                    None => "\n     Check project for partial changes  ·  ",
-                });
-                msg.push_str(&self.style("/review", "1;38;5;75"));
                 if r.sandbox.is_some() {
-                    msg.push_str(" for paths and diff");
+                    msg.push_str("\n     ");
+                    msg.push_str(&self.style("/review", "1;38;5;75"));
                     if status == Status::Partial {
-                        msg.push_str("  ·  /export DIR to keep a copy");
+                        msg.push_str("  ·  /export DIR");
                     }
                 } else {
+                    msg.push_str(match r.host {
+                        Some(true) => "\n     Saved to project  ·  ",
+                        Some(false) => "\n     Checkout untouched  ·  ",
+                        None => "\n     Check project for partial changes  ·  ",
+                    });
+                    msg.push_str(&self.style("/review", "1;38;5;75"));
                     msg.push_str(" for full diff");
                 }
             }

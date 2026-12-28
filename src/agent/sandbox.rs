@@ -106,7 +106,8 @@ impl Agent<'_> {
                         "No private edit succeeded. Inspect fresh spans before another change.",
                     ));
                 } else if completed {
-                    self.r.issue(Problem::partial("Sandbox result only. No project files were saved or independently verified."));
+                    self.r
+                        .issue(Problem::partial("No project files were saved."));
                 } else {
                     self.r.status = Status::Answered;
                 }
