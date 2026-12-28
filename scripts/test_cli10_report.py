@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -67,6 +68,32 @@ class Distribution(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("Offline report started a process")))
         self.metadata.write_bytes(lab.cli.encode(self.build))
+
+    def test_launcher_uses_bundle_without_falling_back_on_error(self):
+        metadata = self.root / "BUILD.json"
+        self.addCleanup(metadata.unlink, missing_ok=True)
+        metadata.write_bytes(lab.cli.encode(self.build))
+        with patch.object(report, "ROOT", self.root), patch("check_release10.records", side_effect=AssertionError):
+            self.assertIn("Source package " + self.build["source_revision"], report.recorded())
+            metadata.write_bytes(b"{}")
+            with self.assertRaises((KeyError, ValueError)):
+                report.recorded()
+
+    def test_launcher_joins_checkout_to_build_and_checker(self):
+        saved = SimpleNamespace(header={"revision": "a" * 40}, linux=simulation.CANDIDATE,
+                                checker=self.build["checker"])
+        with patch.object(report, "ROOT", self.root), patch("check_release10.records", return_value=saved):
+            text = report.recorded()
+            self.assertIn("Controller source " + saved.header["revision"], text)
+            self.assertIn("scripted decisions", text)
+            self.assertIn("offline warning", text)
+            saved.checker = "0" * 64
+            with self.assertRaisesRegex(ValueError, "unrelated CLI"):
+                report.recorded()
+            saved.checker = self.build["checker"]
+            saved.linux = dict(saved.linux, bytes=1)
+            with self.assertRaisesRegex(ValueError, "CLI executable"):
+                report.recorded()
 
     def test_source_only_cli(self):
         stream = io.StringIO()

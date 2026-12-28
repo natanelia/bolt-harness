@@ -1,6 +1,8 @@
 # Bolt
 
-**An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.10 (development build)
+**An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.10 (unsigned preview)
+
+[Start with the app](docs/APP.md) · [What was measured](evidence/alpha10/RESULTS.md) · [Supported platforms](docs/NATIVE_VALIDATION.md)
 
 **[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. Choose **Read only**, **Trusted**, **Sandboxed** or **Full access**. Use `/permissions` between messages. Trusted can save project changes. [Sandboxed](docs/TERMINAL_GOALS.md#work-across-folders) can inspect code across folders, edit private copies and run supported scripts in an offline guest. Full access can run commands as you in any folder, including commands that use the network or delete files. Use `/untrust` to forget the project. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
 
@@ -12,7 +14,7 @@ Give Bolt a task, a set of files and a way to check the result. The agent inspec
 
 Start with [known files](docs/FILE_TOOLS.md#start-with-known-files) using `--focus PATH,PATH` or [exact lines](docs/FILE_TOOLS.md#start-at-known-lines) using `--focus PATH:START-END`. Include up to eight approved files or exact ranges before the first decision. If you only know a symbol or error message, use [`--focus-query TEXT`](docs/FILE_TOOLS.md#start-with-a-known-symbol-or-message) to search before that decision. The agent can [search for up to four literals together](docs/FILE_TOOLS.md) and use a unique short line to cite an answer or edit an approved file. It can also [inspect up to eight known line ranges](docs/FILE_TOOLS.md#read-known-lines-together) across several files in one decision. Attached clients can also read groups of files during investigations.
 
-[Explore the recorded benchmarks](website/measurements.html) or replay the alpha.9 comparison of Bolt, Codex, Claude Code, Antigravity and Pi with `./compare.sh --recorded`. The replay starts no clients. Choose `--recorded-alpha8` or `--recorded-alpha7` for an earlier study. For a fresh [Linux diagnostic](docs/FILE_TOOLS.md#run-the-short-diagnostic-without-a-client), run `./compare.sh` for Bolt alone or add `--codex` for paired measurements.
+[Explore the recorded benchmarks](website/measurements.html) or replay the [alpha.10 comparison](docs/CLI_LAB10.md) of Bolt, Codex, Claude Code, Antigravity and Pi with `./compare.sh --recorded`. The replay starts no clients. Choose `--recorded-alpha9`, `--recorded-alpha8` or `--recorded-alpha7` for an earlier study. For a fresh [Linux diagnostic](docs/FILE_TOOLS.md#run-the-short-diagnostic-without-a-client), run `./compare.sh` for Bolt alone or add `--codex` for paired measurements.
 
 Use `bh doctor` to identify your build and [install the matching guest](docs/RUNNER.md) before running project code. With the checkpoint profile, each Linux x86-64 project check starts in a fresh guest restored from an input-free checkpoint.
 

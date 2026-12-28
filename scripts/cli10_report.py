@@ -2,6 +2,7 @@
 """Bind the audited 100-round CLI evidence to a source distribution. Never launch a CLI."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -110,17 +111,40 @@ def render(result):
     return "\n".join(lines)
 
 
+def recorded():
+    """Short, checked replay for compare.sh in the source tree or a released bundle."""
+    metadata = ROOT / "BUILD.json"
+    if os.path.lexists(metadata):
+        # A present but invalid distribution must never fall back to a checkout.
+        result = report(ROOT, metadata)
+        study = result["study"]
+        origin = "Source package " + result["build"]["source_revision"]
+    else:
+        import check_release10 as gate
+        release = gate.records(gate.LAB, gate.LAB / "inputs.json.gz")
+        study, _ = gate.cli_study(release, ROOT / SERIES)
+        origin = "Controller source " + release.header["revision"]
+    return "\n".join([origin, "Offline measurements · scripted decisions · no inference", "", lab.render(study)])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build", type=Path, default=ROOT/"BUILD.json",
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--recorded", action="store_true", help="Brief text replay in a checkout or package.")
+    inputs.add_argument("--build", type=Path, default=ROOT/"BUILD.json",
                         help="Distribution BUILD.json. Defaults to the extracted source package.")
     parser.add_argument("--json", action="store_true", help="Include package digests and same-round differences.")
     args = parser.parse_args()
+    if args.recorded and args.json:
+        parser.error("--recorded prints a short table. Use --json with a matching BUILD.json.")
     try:
-        result = report(ROOT, args.build)
-        text = lab.cli.encode(result).decode("ascii").rstrip() if args.json else render(result)
+        if args.recorded:
+            text = recorded()
+        else:
+            result = report(ROOT, args.build)
+            text = lab.cli.encode(result).decode("ascii").rstrip() if args.json else render(result)
     except (ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError, RecursionError, OSError):
-        raise SystemExit("Cannot verify this alpha.10 CLI study. Check BUILD.json, the matching source "
+        raise SystemExit("Cannot verify this alpha.10 CLI study. Check the build records, matching source "
                          "and all seven capture files. No release comparison is available.") from None
     print(text)
 

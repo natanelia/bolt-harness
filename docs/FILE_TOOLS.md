@@ -288,7 +288,7 @@ The launcher checks `./bh`, `bin/<platform>/bh` and `target/release/bh` in order
 
 ## Replay the packaged five-CLI comparison
 
-Run `./compare.sh --recorded` with Python 3.11+ on Linux from the complete alpha.9 source or CLI package. It checks the [alpha.9 trials](../evidence/alpha9/cli/README.md) for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No installed CLI or account is required. For earlier studies use `--recorded-alpha8` or `--recorded-alpha7`. Missing or mismatched reports stop replay.
+Run `./compare.sh --recorded` with Python 3.11+ on Linux from the complete alpha.10 source or CLI package. It checks the [alpha.10 trials](CLI_LAB10.md) for Bolt, Codex, Antigravity, Claude Code and Pi before printing a table. No installed CLI or account is required. For earlier studies use `--recorded-alpha9`, `--recorded-alpha8` or `--recorded-alpha7`. Missing or mismatched reports stop replay.
 
 Use `python3 -EsB scripts/report_files9.py` for the separate search, excerpt and peak memory results. Add `--json` for machine-readable output. Neither replay runs a benchmark.
 

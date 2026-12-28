@@ -4,6 +4,10 @@ This study measures the Linux CLI work surrounding an agent turn. It asks how so
 
 **This is a new alpha.10 measurement path.** The [alpha.9 archive](../evidence/alpha9/cli/README.md) and its historical report remain separate. The runner reads pinned identity headers from that archive. It never uses the old timing rows in a new result.
 
+## Replay the comparison
+
+Run `./compare.sh --recorded` from this checkout or an extracted package on Linux with Python 3.11 or newer. The short report verifies the records before printing the table. In a checkout the audit checks the archived controller inputs, native build and checker. In an extracted package it checks `BUILD.json` and the bundled source. A damaged package record stops replay. No clients, accounts or compilers are needed. Pass `--recorded-alpha9`, `--recorded-alpha8` or `--recorded-alpha7` for a historical table.
+
 ## Verify a source package
 
 Use Python 3.11 or newer on Linux. From a freshly extracted alpha.10 source distribution with the study included, run either command. Both read the original observations and check the recorded build. Neither starts a CLI, compiler, provider, network connection or guest.

@@ -1,21 +1,22 @@
 # Bolt 5.0 implementation status
 
-27 December 2026 · 5.0.0-alpha.10 · Development preview · [Master PRD, revision 3](PRD.md)
+28 December 2026 · 5.0.0-alpha.10 · Development preview · [Master PRD, revision 3](PRD.md)
 
-[Alpha.9 observations](../evidence/alpha9/RESULTS.md) · [Reliability and recovery](../evidence/alpha9/terminal/README.md)
+[Current measurements](../evidence/alpha10/RESULTS.md) · [Platform checks](../evidence/alpha10/platforms/README.md) · [Previous release](../evidence/alpha9/RESULTS.md)
 
 **Gate B remains open.** Bolt is a terminal coding agent. It can investigate selected code, work through successive edits, retain the first candidate that meets the declared checks and deliver an inert patch for review. The same checker handles diffs from other tools. A successful check establishes the recorded contract on that revision. Broader correctness, live provider performance and developer acceptance require separate evidence.
 
 [Sandboxed](TERMINAL_GOALS.md#work-across-folders) adds a session-only choice between Trusted and Full access. It reaches across folders with private edits, supported offline guest runs and explicit diff export. The [terminal checks](../scripts/check_sandbox.py) exercise the private batch, stale source, downgrade, revocation, guest failures and cache continuity. The [bounded formal model](../formal/SandboxedChat.md) checks permission and edit ordering. Native guest validation covers Linux x86-64.
 
-The [five-CLI study](../evidence/alpha9/cli/README.md) used Bolt alpha.9 at `f0a380a` on Linux x86-64. Four clients completed scripted reads and edits. Antigravity had no matching tested offline provider. Across [100 warm launch pairs](../evidence/alpha9/terminal/prompt.md), median time to the default prompt fell from 0.619 ms in alpha.8 to 0.589 ms in alpha.9. The p95 rose from 2.169 to 2.492 ms. Median prompt PSS rose from 1,000 to 1,072 KiB. File-backed PSS rose by 76 KiB and anonymous PSS fell by 4 KiB.
+The [five-CLI study](../evidence/alpha10/RESULTS.md) used the Linux x86-64 executable from `d893691`. Bolt, Codex, Claude Code and Pi completed 100/100 scripted reads and 100/100 scripted edits each. Antigravity lacked a compatible offline task provider. No live model or account was involved. A [separate launch study](../evidence/alpha10/interactive/README.md) showed the default prompt in 0.790 ms at the median and 1.565 ms at p95. Median PSS was 1,780 KiB. Executable pages account for most of the increase since alpha.9.
 
-[Grouped search](../evidence/alpha9/files/README.md) had a lower median than warm Codex with four ripgrep workers on five of six workloads. Codex remained faster on 8,192 files. These trials leave cold-cache behavior, live model quality and review time open. Of the [six builds](../evidence/alpha9/platforms/README.md), only Linux x86-64 ran natively.
+[Grouped search](../evidence/alpha10/files/README.md) had a lower median than warm Codex with four ripgrep workers on five of six workloads. Codex remained faster than Bolt’s default on 8,192 files. The optional three readers were close to Codex with a lower median and higher p95. Cold-cache behavior, live model quality and review time remain open. Of the [six targets](../evidence/alpha10/platforms/README.md), only Linux x86-64 ran natively.
 
 ## What you can try
 
 | Goal | Entry point | Current boundary |
 | --- | --- | --- |
+| Work across folders | In `bh`, choose `/permissions` → Sandboxed | [Private edits and follow-up](TERMINAL_GOALS.md#work-across-folders), offline scripts on Linux x86-64 and explicit `/export DIR`. No direct saves or host commands. |
 | Investigate | `bh tui`, `bh chat`, `bh ask`, `bh files`, `bh search`, `bh read` | The local commands use no model. The agent can send approved excerpts to its selected provider. Citations identify inspected source. Their relevance still needs judgment. |
 | [Add tools and advice](ADDONS.md) | [Skills](SKILLS.md), [Code Mode](CODE_MODE.md), [extensions](EXTENSIONS.md) and [MCP](MCP_CLIENT.md) | A bounded JavaScript subset composes reads. A trusted launcher can supply one pinned, read-only MCP call on Linux or macOS. The [recorded sessions](../evidence/alpha9/offline/README.md) cover investigation and repair. Tool output remains advisory. |
 | Repair or change behavior | `bh fix` or `bh run --json` | Explicit source grants. Python, JavaScript and TypeScript function checks and registered test files require the [offline Linux x86-64 guest](RUNNER.md). A text contract checks bytes or file presence. |
