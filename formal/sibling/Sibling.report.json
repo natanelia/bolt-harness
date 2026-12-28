@@ -1,0 +1,217 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 8,
+      "distinct": 646,
+      "generated": 858,
+      "mutations": {
+        "allow_missing": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "disk_fee": {
+          "steps": 8,
+          "violated": "Bytes"
+        },
+        "drop_helper": {
+          "steps": 4,
+          "violated": "Whole"
+        },
+        "flat_helper": {
+          "steps": 4,
+          "violated": "OneLayout"
+        },
+        "ignore_archive": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "ignore_collision": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "ignore_count": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "lose_project_edit": {
+          "steps": 8,
+          "violated": "Bytes"
+        },
+        "original_cwd": {
+          "steps": 4,
+          "violated": "Binding"
+        },
+        "prefer_alias": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "refuse_siblings": {
+          "steps": 4,
+          "violated": "Available"
+        },
+        "rename_patch": {
+          "steps": 2,
+          "violated": "Stable"
+        },
+        "retain_open": {
+          "steps": 5,
+          "violated": "Fresh"
+        },
+        "return_on_error": {
+          "steps": 8,
+          "violated": "Whole"
+        }
+      },
+      "version": "0.0.24",
+      "witnesses": {
+        "Ambiguous": {
+          "steps": 8,
+          "violated": "UnreachableAmbiguous"
+        },
+        "Bill": {
+          "steps": 4,
+          "violated": "UnreachableBill"
+        },
+        "BothEdits": {
+          "steps": 8,
+          "violated": "UnreachableBothEdits"
+        },
+        "Explicit": {
+          "steps": 8,
+          "violated": "UnreachableExplicit"
+        },
+        "Other": {
+          "steps": 8,
+          "violated": "UnreachableOther"
+        },
+        "Outside": {
+          "steps": 8,
+          "violated": "UnreachableOutside"
+        },
+        "OutsideCopy": {
+          "steps": 8,
+          "violated": "UnreachableOutsideCopy"
+        },
+        "Report": {
+          "steps": 8,
+          "violated": "UnreachableReport"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 8,
+      "distinct": 646,
+      "generated": 858,
+      "mutations": {
+        "allow_missing": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "disk_fee": {
+          "steps": 8,
+          "violated": "Bytes"
+        },
+        "drop_helper": {
+          "steps": 4,
+          "violated": "Whole"
+        },
+        "flat_helper": {
+          "steps": 4,
+          "violated": "OneLayout"
+        },
+        "ignore_archive": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "ignore_collision": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "ignore_count": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "lose_project_edit": {
+          "steps": 8,
+          "violated": "Bytes"
+        },
+        "original_cwd": {
+          "steps": 4,
+          "violated": "Binding"
+        },
+        "prefer_alias": {
+          "steps": 8,
+          "violated": "Rejection"
+        },
+        "refuse_siblings": {
+          "steps": 4,
+          "violated": "Available"
+        },
+        "rename_patch": {
+          "steps": 2,
+          "violated": "Stable"
+        },
+        "retain_open": {
+          "steps": 5,
+          "violated": "Fresh"
+        },
+        "return_on_error": {
+          "steps": 8,
+          "violated": "Whole"
+        }
+      },
+      "version": "1.8.0",
+      "witnesses": {
+        "Ambiguous": {
+          "steps": 8,
+          "violated": "UnreachableAmbiguous"
+        },
+        "Bill": {
+          "steps": 4,
+          "violated": "UnreachableBill"
+        },
+        "BothEdits": {
+          "steps": 8,
+          "violated": "UnreachableBothEdits"
+        },
+        "Explicit": {
+          "steps": 8,
+          "violated": "UnreachableExplicit"
+        },
+        "Other": {
+          "steps": 8,
+          "violated": "UnreachableOther"
+        },
+        "Outside": {
+          "steps": 8,
+          "violated": "UnreachableOutside"
+        },
+        "OutsideCopy": {
+          "steps": 8,
+          "violated": "UnreachableOutsideCopy"
+        },
+        "Report": {
+          "steps": 8,
+          "violated": "UnreachableReport"
+        }
+      }
+    }
+  },
+  "inputs": {
+    "formal/audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "formal/check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "formal/check_sandboxed_chat.py": "b2bb18bce5ab7d5bbb3dcd0484c52d97de146ffcd7b8d99405f335d80a95ec04",
+    "formal/package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95",
+    "formal/recorded.py": "2e8fb4aa1472fe5b99fcb4a7132517bdd412c4c8f2d2009ca1a688cf4c859d7e",
+    "formal/selected/verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956",
+    "formal/sibling/Sibling.cfg": "95abc77a025f76aa44e342a64e7e54f1bd035c0b0b5ce924198f4005dc9a9a8e",
+    "formal/sibling/Sibling.tla": "baeb9e6037ef143963711985960d146840fb25cc4a64b98ba3a7869af0513d5f",
+    "formal/sibling/check_sibling.py": "3eed633c1d07da203e3c949b3d03eeeb790979b69367991faac8036ff6fcb525",
+    "scripts/check_sandbox.py": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+    "scripts/check_sandbox_layout.py": "3963b6facebfabcbe364347b220f98b8add91c1f5a8c08a271298e0777f36b84",
+    "src/sandbox.rs": "4a587528ef987848cab56b1befa6cf8e354e96a4a975d5037c8c5f6bd70f1a20",
+    "src/sandbox/layout.rs": "a0ef069b88a65fe4b140debd5613afaf71bb22be812d70405082000759164202",
+    "src/sandbox/runner.rs": "05131a244d31f1059e56c2c8f4378d34d980685a7c1e877574d89c30be4fb577"
+  },
+  "revision": "f598db83a69efea52671386c8cf1682be4b1a964"
+}
