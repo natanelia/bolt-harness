@@ -1,0 +1,35 @@
+{
+  "buffered": {
+    "base": "364f5ec401263086ffbff57a90781f0faee23d41",
+    "bytes": 8830688,
+    "fingerprint": "7d4f3669eeb9e41a254425a92db5bd791a70941c9d9839657e25898680d3d37e",
+    "input": "b21ff67e836d6d6166baf482cb81df4c8a746940e587238715395e3d2477fbf2",
+    "name": "buffered",
+    "pages_per_helper": 2,
+    "readers": 3,
+    "sha256": "be882041be70ac1f255e4016082a3ab40575f8b269982a250f1b7ec6e6c823bf",
+    "version": "5.0.0-alpha.11"
+  },
+  "compact": {
+    "base": "364f5ec401263086ffbff57a90781f0faee23d41",
+    "bytes": 8830816,
+    "fingerprint": "739eee9c218e6e04ce5c5b74ec9cf74044193577a88b1ec860fa459298dc2fad",
+    "input": "e5589975ed5e0101e2d12d264d785ce7d7d0ecc510ba4273cd36e4a5f0bcad9e",
+    "name": "compact",
+    "pages_per_helper": 1,
+    "readers": 3,
+    "sha256": "f31e66121ba17c1e500eca8c82c95f9d38e76ddc540fac26ebd20f5059528e7b",
+    "version": "5.0.0-alpha.11"
+  },
+  "pair": {
+    "base": "364f5ec401263086ffbff57a90781f0faee23d41",
+    "bytes": 8829888,
+    "fingerprint": "9e3182e6570a4ac60d159cb5b797b29f429fd7d63539506f16133314d02c611f",
+    "input": "b27aeccced5f6d42bb2ec91e2f0364cefbd0c53e53806ff178e094f56408ddeb",
+    "name": "pair",
+    "pages_per_helper": 1,
+    "readers": 2,
+    "sha256": "e6d5a3c272a54b82b5c52f0fa3555c5f5b057a59e203ffecb4cca6bdaf124b0d",
+    "version": "5.0.0-alpha.11"
+  }
+}

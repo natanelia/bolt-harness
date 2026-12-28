@@ -1,0 +1,260 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 35,
+      "distinct": 19510,
+      "generated": 38984,
+      "mutations": {
+        "collect_too_soon": {
+          "steps": 5,
+          "violated": "Collected"
+        },
+        "commit_any_success": {
+          "steps": 7,
+          "violated": "Ordered"
+        },
+        "early_join": {
+          "steps": 5,
+          "violated": "Drained"
+        },
+        "extra_frame": {
+          "steps": 8,
+          "violated": "Bounded"
+        },
+        "hold_broken_gate": {
+          "steps": 2,
+          "violated": "Progress"
+        },
+        "ignore_cancellation": {
+          "steps": 4,
+          "violated": "Frozen"
+        },
+        "overflow_reply": {
+          "steps": 8,
+          "violated": "Bounded"
+        },
+        "prefer_disconnect": {
+          "steps": 6,
+          "violated": "Outcome"
+        },
+        "reuse_failed_lane": {
+          "steps": 8,
+          "violated": "Lane"
+        },
+        "send_past_tail": {
+          "steps": 3,
+          "violated": "Admitted"
+        },
+        "two_reads_in_lane": {
+          "steps": 7,
+          "violated": "OneRead"
+        },
+        "unfit_read": {
+          "steps": 3,
+          "violated": "Admitted"
+        },
+        "wait_for_absent_writer": {
+          "steps": 4,
+          "violated": "Progress"
+        },
+        "writer_ahead": {
+          "steps": 10,
+          "violated": "Caller"
+        }
+      },
+      "version": "0.0.24",
+      "witnesses": {
+        "BlockedReply": {
+          "steps": 9,
+          "violated": "NeverBlockedReply"
+        },
+        "CancelBusy": {
+          "steps": 8,
+          "violated": "NeverCancelBusy"
+        },
+        "ClosingReads": {
+          "steps": 20,
+          "violated": "NeverClosingReads"
+        },
+        "Concurrent": {
+          "steps": 7,
+          "violated": "NeverConcurrent"
+        },
+        "DropAfterWrap": {
+          "steps": 7,
+          "violated": "NeverDropAfterWrap"
+        },
+        "DropOnly": {
+          "steps": 8,
+          "violated": "NeverDropOnly"
+        },
+        "Empty": {
+          "steps": 3,
+          "violated": "NeverEmpty"
+        },
+        "FaultBeforeDrop": {
+          "steps": 11,
+          "violated": "NeverFaultBeforeDrop"
+        },
+        "FaultBeforeGap": {
+          "steps": 12,
+          "violated": "NeverFaultBeforeGap"
+        },
+        "LateFallback": {
+          "steps": 21,
+          "violated": "NeverLateFallback"
+        },
+        "OneHelperTail": {
+          "steps": 23,
+          "violated": "NeverOneHelperTail"
+        },
+        "OrderedFaults": {
+          "steps": 12,
+          "violated": "NeverOrderedFaults"
+        },
+        "TwoHelperTail": {
+          "steps": 35,
+          "violated": "NeverTwoHelperTail"
+        },
+        "TwoPages": {
+          "steps": 13,
+          "violated": "NeverTwoPages"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 35,
+      "distinct": 19510,
+      "generated": 38984,
+      "mutations": {
+        "collect_too_soon": {
+          "steps": 5,
+          "violated": "Collected"
+        },
+        "commit_any_success": {
+          "steps": 7,
+          "violated": "Ordered"
+        },
+        "early_join": {
+          "steps": 5,
+          "violated": "Drained"
+        },
+        "extra_frame": {
+          "steps": 8,
+          "violated": "Bounded"
+        },
+        "hold_broken_gate": {
+          "steps": 2,
+          "violated": "Progress"
+        },
+        "ignore_cancellation": {
+          "steps": 4,
+          "violated": "Frozen"
+        },
+        "overflow_reply": {
+          "steps": 8,
+          "violated": "Bounded"
+        },
+        "prefer_disconnect": {
+          "steps": 6,
+          "violated": "Outcome"
+        },
+        "reuse_failed_lane": {
+          "steps": 8,
+          "violated": "Lane"
+        },
+        "send_past_tail": {
+          "steps": 3,
+          "violated": "Admitted"
+        },
+        "two_reads_in_lane": {
+          "steps": 7,
+          "violated": "OneRead"
+        },
+        "unfit_read": {
+          "steps": 3,
+          "violated": "Admitted"
+        },
+        "wait_for_absent_writer": {
+          "steps": 4,
+          "violated": "Progress"
+        },
+        "writer_ahead": {
+          "steps": 10,
+          "violated": "Caller"
+        }
+      },
+      "version": "1.8.0",
+      "witnesses": {
+        "BlockedReply": {
+          "steps": 9,
+          "violated": "NeverBlockedReply"
+        },
+        "CancelBusy": {
+          "steps": 8,
+          "violated": "NeverCancelBusy"
+        },
+        "ClosingReads": {
+          "steps": 20,
+          "violated": "NeverClosingReads"
+        },
+        "Concurrent": {
+          "steps": 7,
+          "violated": "NeverConcurrent"
+        },
+        "DropAfterWrap": {
+          "steps": 7,
+          "violated": "NeverDropAfterWrap"
+        },
+        "DropOnly": {
+          "steps": 8,
+          "violated": "NeverDropOnly"
+        },
+        "Empty": {
+          "steps": 3,
+          "violated": "NeverEmpty"
+        },
+        "FaultBeforeDrop": {
+          "steps": 11,
+          "violated": "NeverFaultBeforeDrop"
+        },
+        "FaultBeforeGap": {
+          "steps": 12,
+          "violated": "NeverFaultBeforeGap"
+        },
+        "LateFallback": {
+          "steps": 21,
+          "violated": "NeverLateFallback"
+        },
+        "OneHelperTail": {
+          "steps": 23,
+          "violated": "NeverOneHelperTail"
+        },
+        "OrderedFaults": {
+          "steps": 12,
+          "violated": "NeverOrderedFaults"
+        },
+        "TwoHelperTail": {
+          "steps": 35,
+          "violated": "NeverTwoHelperTail"
+        },
+        "TwoPages": {
+          "steps": 13,
+          "violated": "NeverTwoPages"
+        }
+      }
+    }
+  },
+  "inputs": {
+    "experiments/search/compact/model/CompactReader.cfg": "f9e952c05017d8316af051d1097fac048eff3ccbdc9b2307ca5d913d68c52e86",
+    "experiments/search/compact/model/CompactReader.tla": "63dcddc80c15ef845ec33b13903abf4bc73d2142734d41a86b3c77a7fee4ea2a",
+    "experiments/search/compact/model/check_compact.py": "ce7a9a043ee496cd6cf8226a0872625dec8d3978c8585a3fdf03467b966dea39",
+    "experiments/search/compact/prepare.py": "b954d433f64b6b9869b47638e6276c5d9152ef2174e183770353f7ef887c9283",
+    "experiments/search/compact/reader.patch": "d7b91f16734050e6bfc5e96fff60fd5bf057eeb7d6c35323b0df3247de9e5eb4",
+    "formal/audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "formal/check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "formal/check_sandboxed_chat.py": "b2bb18bce5ab7d5bbb3dcd0484c52d97de146ffcd7b8d99405f335d80a95ec04",
+    "formal/package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95",
+    "formal/recorded.py": "2e8fb4aa1472fe5b99fcb4a7132517bdd412c4c8f2d2009ca1a688cf4c859d7e"
+  }
+}

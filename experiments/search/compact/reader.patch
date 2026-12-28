@@ -1,0 +1,175 @@
+--- a/src/source/scan/readers.rs
++++ b/src/source/scan/readers.rs
+@@ -13,7 +13,7 @@
+ const WIDTH: usize = 96;
+ const MIN_ENTRIES: usize = 4096;
+ const EXTRA_MIB: u64 = 2;
+-const PAGES_PER_WORKER: usize = 2;
++const PAGES_PER_WORKER: usize = 1;
+ const STACK: usize = 128 * 1024;
+ type Entry = (std::ops::Range<u32>, bool);
+ 
+@@ -204,18 +204,24 @@
+     }
+ 
+     fn execute(&self, scan: &mut Scan<'_>) -> Result<usize> {
++        if self.entries.is_empty() {
++            return Ok(0);
++        }
++        // The ordered writer also owns the final group of each complete
++        // wave. It never sends its own frame through a channel.
++        const HELPERS: usize = WORKERS - 1;
+         thread::scope(|scope| {
+-            let mut lanes = Vec::with_capacity(WORKERS);
++            let mut lanes = Vec::with_capacity(HELPERS);
+             let mut gates: Vec<_> = (0..WORKERS)
+                 .map(|_| {
+                     let (signal, wait) = sync_channel(1);
+                     (signal, Some(wait))
+                 })
+                 .collect();
+-            for first in 0..WORKERS {
++            for first in 0..HELPERS {
+                 self.clock.guard()?;
+                 let permit = gates[first].1.take().unwrap();
+-                let advance = gates[(first + 1) % WORKERS].0.clone();
++                let advance = gates[first + 1].0.clone();
+                 let (recycle, pending) = sync_channel(PAGES_PER_WORKER);
+                 let (publish, done) = sync_channel(PAGES_PER_WORKER);
+                 for _ in 0..PAGES_PER_WORKER {
+@@ -233,17 +239,55 @@
+                 }
+                 lanes.push(Lane { recycle, done });
+             }
+-            gates[0].0.send(()).map_err(interrupted)?;
++            let advance = gates[0].0.clone();
++            let permit = gates[HELPERS].1.take().unwrap();
+             drop(gates);
+             let start = scan.files;
+-            for (i, chunk) in self.entries.chunks(WIDTH).enumerate() {
+-                let lane = &lanes[i % WORKERS];
+-                let Some(mut frame) = lane.done.recv().map_err(interrupted)?? else {
++            let mut leaves = Vec::with_capacity(WIDTH);
++            let mut own = Frame::new(if self.verify { &[] } else { &scan.patterns });
++            let mut waves = self.entries.chunks(WORKERS * WIDTH);
++            advance.send(()).map_err(interrupted)?;
++            while let Some(wave) = waves.next() {
++                let (prior, group) = wave.split_at(wave.len().min(HELPERS * WIDTH));
++                // An earlier worker can fail after advancing its permit.
++                // This includes losing the receiver of our next permit.
++                // Defer the writer's status until the entire preceding
++                // prefix has been committed or its first error observed.
++                let outcome: Result<bool> = (|| {
++                    if group.is_empty() {
++                        return Ok(false);
++                    }
++                    let admitted = reserve(
++                        self.dir,
++                        self.clock,
++                        self.names,
++                        group,
++                        self.verify,
++                        &mut leaves,
++                    );
++                    permit.recv().map_err(interrupted)?;
++                    if !admitted? {
++                        return Ok(false);
++                    }
++                    if waves.len() > 0 {
++                        advance.send(()).map_err(interrupted)?;
++                    }
++                    own.read(self.dir, self.clock, &leaves, self.verify)?;
++                    Ok(true)
++                })();
++                for (lane, chunk) in lanes.iter().zip(prior.chunks(WIDTH)) {
++                    let Some(mut frame) = lane.done.recv().map_err(interrupted)?? else {
++                        return Ok(scan.files - start);
++                    };
++                    self.clock.guard()?;
++                    frame.commit(scan, chunk.len());
++                    let _ = lane.recycle.send(frame);
++                }
++                if !outcome? {
+                     break;
+-                };
++                }
+                 self.clock.guard()?;
+-                frame.commit(scan, chunk.len());
+-                let _ = lane.recycle.send(frame);
++                own.commit(scan, group.len());
+             }
+             Ok(scan.files - start)
+         })
+@@ -446,4 +490,72 @@
+         assert_eq!(plan.execute(&mut scan).unwrap_err().status, Status::Blocked);
+         assert_eq!(scan.files, 0);
+     }
++    #[test]
++    fn short_tails_include_the_last_helper_on_either_walk() {
++        let project = tempfile::tempdir().unwrap();
++        let (dir, names, all) = fixture(project.path(), 3 * WORKERS * WIDTH + 1);
++        let clock = clock();
++        let queries = ["new group", "absent"].map(str::to_owned);
++        for verify in [false, true] {
++            for count in (0..all.len()).step_by(WIDTH) {
++                for n in [count.saturating_sub(1), count, count + 1] {
++                    let plan = Plan {
++                        dir: &dir,
++                        clock: &clock,
++                        names: &names,
++                        entries: &all[..n],
++                        verify,
++                    };
++                    let mut scan = scanner(&clock, &queries, None).unwrap();
++                    scan.verify = verify;
++                    assert_eq!(plan.execute(&mut scan).unwrap(), n);
++                    assert_eq!(scan.files, n);
++                    assert_eq!(
++                        scan.patterns[0].matches as usize,
++                        if verify { 0 } else { n.div_ceil(WIDTH) }
++                    );
++                    assert_eq!(scan.patterns[1].matches, 0);
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn fallback_or_failure_at_each_position_preserves_the_earliest_prefix() {
++        let project = tempfile::tempdir().unwrap();
++        let (dir, names, entries) = fixture(project.path(), (3 * WORKERS + 1) * WIDTH);
++        let clock = clock();
++        let queries = ["xy".to_owned()];
++        let plan = Plan {
++            dir: &dir,
++            clock: &clock,
++            names: &names,
++            entries: &entries,
++            verify: false,
++        };
++        let file = |i: usize| project.path().join(format!("f{i:04}.ts"));
++        for group in 0..3 * WORKERS {
++            let start = group * WIDTH;
++            let first = file(start + WIDTH - 1);
++            let next = file(start + WIDTH);
++            let a = fs::read(&first).unwrap();
++            let b = fs::read(&next).unwrap();
++            // An inadmissible group must stop before reading the bad byte
++            // in the following group, including when the first is ours.
++            fs::write(&first, vec![b' '; PAGE]).unwrap();
++            fs::write(&next, [0xff]).unwrap();
++            let mut scan = scanner(&clock, &queries, None).unwrap();
++            assert_eq!(plan.execute(&mut scan).unwrap(), start);
++            assert_eq!(scan.files, start);
++            // With a read failure and a later failed reservation, report
++            // the read failure even if a downstream channel closes first.
++            fs::write(&first, [0xff]).unwrap();
++            fs::write(&next, vec![b' '; PAGE]).unwrap();
++            let mut scan = scanner(&clock, &queries, None).unwrap();
++            assert_eq!(plan.execute(&mut scan).unwrap_err().status, Status::Blocked);
++            assert_eq!(scan.files, start);
++            fs::write(&first, a).unwrap();
++            fs::write(&next, b).unwrap();
++        }
++    }
+ }
