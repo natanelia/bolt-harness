@@ -1,7 +1,7 @@
 //! Turn a developer's exact file reference into an ordinary first inspect.
 //! Resolve against the sealed roster only, never against the host filesystem.
 use super::{Problem, Result, Scope, source};
-use crate::edit::Focus;
+use crate::edit::{Focus, LineRange, line_bounds};
 
 fn reference(word: &str) -> &str {
     word.trim_end_matches(['.', ',', ';', '!', '?', ')', ']'])
@@ -135,12 +135,55 @@ mod tests {
     }
 }
 
+/// Exact line numbers mean the same thing in a local preview and a
+/// first-turn reference. Keep the drive letter when the host is Windows.
+fn sandbox_lines(selector: &str) -> Option<(&str, usize, usize)> {
+    match selector.rsplit_once(':') {
+        Some((drive, rest))
+            if cfg!(windows)
+                && drive.len() == 1
+                && drive.as_bytes()[0].is_ascii_alphabetic()
+                && rest.starts_with(['/', '\\']) =>
+        {
+            Some((selector, 1, 0))
+        }
+        Some((path, lines)) => {
+            let (start, end) = line_bounds(lines)?;
+            (!path.is_empty() && end >= start && end - start < 200).then_some((path, start, end))
+        }
+        None => Some((selector, 1, 0)),
+    }
+}
+
+/// /view accepts one name. With or without an @ sigil it stays local.
+/// Do not use the prose parser here. It skips text outside the references.
+pub(super) fn preview_range(name: &str) -> Result<LineRange> {
+    let invalid = || {
+        Problem::blocked(
+            "Use /view with one file and up to 200 lines, such as /view ../lib/a.py:2-5.",
+        )
+    };
+    let raw = name.strip_prefix('@').unwrap_or(name);
+    let (path, start, end) = sandbox_lines(raw).ok_or_else(invalid)?;
+    let path = match path.strip_prefix('"') {
+        Some(after) => after.strip_suffix('"').ok_or_else(invalid)?,
+        None => path,
+    };
+    if path.is_empty() || path.contains(['"', '\r', '\n']) {
+        return Err(invalid());
+    }
+    Ok(LineRange {
+        path: path.into(),
+        start,
+        end,
+    })
+}
+
 /// Explicit live references come only from the developer's current request.
 /// Avoid guessing bare names, npm packages, emails or quoted example text.
 /// Parsing never opens a path. The ordinary private dispatcher resolves every
 /// component and checks access again before returning any source.
-pub(crate) fn sandbox_references(goal: &str) -> Result<Vec<crate::edit::LineRange>> {
-    use crate::edit::{LineRange, line_bounds};
+pub(crate) fn sandbox_references(goal: &str) -> Result<Vec<LineRange>> {
     let invalid = || {
         Problem::blocked(
             "Use up to eight explicit sandbox files, such as @../lib/a.py or @./b.ts:2-5. No files were sent.",
@@ -194,17 +237,7 @@ pub(crate) fn sandbox_references(goal: &str) -> Result<Vec<crate::edit::LineRang
         {
             continue;
         }
-        let (path, start, end) = match raw.rsplit_once(':') {
-            Some((name, _)) if cfg!(windows) && drive && name.len() == 1 => (raw, 1, 0),
-            Some((name, selector)) => {
-                let (first, last) = line_bounds(selector).ok_or_else(invalid)?;
-                if last < first || last - first >= 200 {
-                    return Err(invalid());
-                }
-                (name, first, last)
-            }
-            None => (raw, 1, 0),
-        };
+        let (path, start, end) = sandbox_lines(raw).ok_or_else(invalid)?;
         let tail = if drive && cfg!(windows) {
             &path[2..]
         } else {
@@ -237,7 +270,50 @@ pub(crate) fn sandbox_references(goal: &str) -> Result<Vec<crate::edit::LineRang
 
 #[cfg(test)]
 mod sandbox_tests {
-    use super::sandbox_references as parse;
+    use super::{preview_range, sandbox_references as parse};
+
+    #[test]
+    fn local_view_and_explicit_references_use_the_same_line_numbers() {
+        for raw in [
+            "../lib/tax.py",
+            "./shop.ts:1",
+            "/home/data/app.rs:2-201",
+            "\"../Cart Library/fees.mjs\":13-27",
+            "~/src/main.py:12-12",
+        ] {
+            let spec = format!("@{raw}");
+            let request = parse(&spec).unwrap();
+            assert_eq!(request, [preview_range(raw).unwrap()]);
+            assert_eq!(request, [preview_range(&spec).unwrap()]);
+        }
+        let quoted = preview_range("../Cart Library/fees.mjs:13-27").unwrap();
+        assert_eq!(quoted.path, "../Cart Library/fees.mjs");
+        assert_eq!((quoted.start, quoted.end), (13, 27));
+        for raw in [
+            "@",
+            ":1",
+            "a.py:0",
+            "a.py:01",
+            "a.py:2-1",
+            "a.py:2-202",
+            "a.py:1-2,3",
+            "a.py:3 b.py:2-1",
+            "\"a.py:2\"",
+            "\"\":2",
+            "@\"a.py\":2 @../b.py",
+            "a.py\nb.py",
+        ] {
+            assert!(preview_range(raw).is_err(), "{raw}");
+        }
+        if cfg!(windows) {
+            for raw in ["C:/proj/a.py", r"D:\proj\a.py"] {
+                assert_eq!(preview_range(raw).unwrap().path, raw);
+                let v = preview_range(&format!("{raw}:2-3")).unwrap();
+                assert_eq!((v.path.as_str(), v.start, v.end), (raw, 2, 3));
+            }
+        }
+    }
+
     #[test]
     fn only_the_developers_explicit_targets_are_inspected() {
         for plain in [

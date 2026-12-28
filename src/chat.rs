@@ -1020,11 +1020,20 @@ impl Session {
                 .lookup_access(clock)?
                 .ok_or_else(|| Problem::blocked("Sandboxed access expired. Check /permissions."))?;
             access.current(clock)?;
-            let result = crate::sandbox::preview(&access, name, clock)?;
+            let range = mentions::preview_range(name)?;
+            let result = crate::sandbox::preview(&access, &range, clock)?;
             access.current(clock)?;
-            let mut text = result["text"].as_str().unwrap_or_default().to_owned();
-            if result["more"] == true {
-                text.push_str("… Preview shortened. Ask for a specific range.");
+            let mut text = String::new();
+            if self.memory.draft.is_some() {
+                text.push_str("On disk · /review for the private diff\n");
+            }
+            text.push_str(result["text"].as_str().unwrap_or_default());
+            if result["more"] == true && range.end == 0 {
+                if result["directory"] == true {
+                    text.push_str("… More names. Select a folder or file.");
+                } else {
+                    text.push_str("… Preview shortened. Use /view PATH:START-END.");
+                }
             }
             return Ok(Answer {
                 status: ui.answer(&text, result)?,

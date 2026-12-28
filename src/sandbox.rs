@@ -321,8 +321,32 @@ fn check(access: &Access, clock: &Clock) -> Result<()> {
     access.current(clock)
 }
 
-pub(crate) fn preview(access: &Access, name: &str, clock: &Clock) -> Result<Value> {
-    Private::default().inspect(access, clock, false, name, 1, 0, "")
+pub(crate) fn preview(
+    access: &Access,
+    range: &crate::edit::LineRange,
+    clock: &Clock,
+) -> Result<Value> {
+    let view = Private::default().inspect(
+        access,
+        clock,
+        false,
+        &range.path,
+        range.start,
+        range.end,
+        "",
+    )?;
+    // Do not display a prefix as the requested excerpt, or interpret the
+    // line numbers as a slice of a list of names.
+    if range.end != 0
+        && (view["span"].as_str().is_none()
+            || view["start"] != range.start
+            || view["end"] != range.end)
+    {
+        return Err(Problem::blocked(
+            "Choose existing file lines within 12 KiB. Nothing was sent.",
+        ));
+    }
+    Ok(view)
 }
 
 impl Private {
