@@ -46,3 +46,20 @@ The [recording](controls.jsonl) contains all 36 graded scripted chats in the see
 The first scripted control run stopped on attempt eight. In two of the private edits, an entire unchanged line occurs twice. The controller correctly rejected the ambiguous preimage when the fixture tried to edit it directly. We amended **only** the scripted positive control and the audit of its operations to inspect the exact line before editing a duplicate, then reran the full controls. The model receives neither those scripted choices nor that ambiguity flag. The decoder, model instructions, original tasks and independent scorer remain frozen at `e93a2cc`. This control revealed that the suite includes duplicate lines. Individual expected answers remained outside the model loop.
 
 Replay the controls with `python3 -ISB experiments/local/marked/study.py --audit experiments/local/marked/controls.jsonl`.
+
+## Two development chats with native inference
+
+In the [first six actual model runs](development-model.jsonl), **one private change completed correctly**. The simpler decoder selected the right line, changed only that line and closed in a separate decision. The same decoder proposed an edit on a question. The measurement interlock blocked that proposal. It cannot be promoted on these results.
+
+| Presentation | Private edit | Question | Decoded input + output on both attempts | Submission to editor, total |
+| --- | --- | --- | ---: | ---: |
+| Plain | Out-of-scope target withheld | Out-of-scope target withheld | 930 | 49.586 s |
+| Marked | Repeated search, partial | Repeated search, partial | 3,797 | 176.266 s |
+| Lines | Exact, closed draft | Edit attempt withheld | 639 | 34.717 s |
+
+The marked reference saved a decision in the scripted controls. It did not make this model use the evidence it was given. Every task had both original files and the subsequent downgrade checked. The timings exclude model loading. This is a diagnostic with two invented inputs and no human review. The measured binary is the `4650203` build, before the additional source check after journal sync.
+
+```sh
+lab=experiments/local/marked
+python3 -ISB "$lab/study.py" --dev --scripted "$lab/development.jsonl" --audit "$lab/development-model.jsonl"
+```
