@@ -19,7 +19,7 @@ The controller reads the engine profile through one fixed `GET /v1.47/info` on t
 Start in the extracted [Linux x86-64 package](NATIVE_VALIDATION.md). Put the guest archive and a trusted `SHA256SUMS` in its parent directory. The guest is a Docker image backup. Keep the archive intact. Verify it before loading.
 
 ```sh
-guest=Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz
+guest=Bolt-5.0.0-alpha.11-preview-linux-guest.tar.gz
 (cd .. && grep -F "  $guest" SHA256SUMS && sha256sum "$guest")
 ```
 
@@ -41,7 +41,7 @@ Compare the loaded image ID with `./bh --bare doctor --json`. This ID identifies
 
 | Profile | Image for the supplied builds |
 | --- | --- |
-| `linux-amd64/qemu-checkpoint/1` · alpha.4 through alpha.10 previews | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
+| `linux-amd64/qemu-checkpoint/1` · alpha.4 through alpha.11 previews | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
 | `linux-amd64/qemu-project/1` · default Cargo build and earlier release | `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3` |
 
 If your rootless engine already has the exact pinned image, you can skip the download and load steps. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `bh doctor --live` checks the engine, image metadata and Bolt’s own ChatGPT registration locally when the relevant permissions allow it. Use `--bare` to skip the account lookup. This readiness check starts no VM or inference. To execute the bundled witness, run the [guest probe](#probe-the-installed-guest). To check a project, use a specific patch and contract.

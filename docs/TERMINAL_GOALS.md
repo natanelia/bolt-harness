@@ -107,7 +107,7 @@ A consecutive search of the same folder reads every eligible file again. On supp
 
 The search covers eligible source under the named folder. Omitted entries can include entire subfolders. A count of zero makes no claim about them. Choose a smaller subfolder if the scan exceeds 65,536 entries, 1 MiB of names or 4 GiB of content. Any unsafe or oversized source inside the selection stops the entire search. Each file must fit in 128 KiB.
 
-**Point to the exact lines.** In alpha.11 source builds, use a leading `@` on each explicit path on the first line of your message. For example, “Compare @./total.py:1-8 with @../billing/rate.py:2” includes both selections in the first request to the model. Use `@"../Cart Library/fees.mjs":1` for spaces. The marks are optional. You can keep asking in plain language.
+**Point to the exact lines.** Use a leading `@` on each explicit path on the first line of your message. For example, “Compare @./total.py:1-8 with @../billing/rate.py:2” includes both selections in the first request to the model. Use `@"../Cart Library/fees.mjs":1` for spaces. The marks are optional. You can keep asking in plain language.
 
 Use `@./`, `@../`, `@~/` or an absolute path after `@`. Include up to eight selections and 12 KiB total. A path without a range opens up to 100 lines. Exact ranges must exist and fit within 200 lines each. A rejected reference stops the selection before sending any of it. Use `/view` to look locally. Referencing a file makes it available to the selected model and may use additional context.
 
@@ -123,9 +123,11 @@ For private drafts, the alpha.11 controller compares the originals again after s
 
 A private edit needs exact current text. Bolt rechecks the originals before accepting a batch. If one file changed, the entire batch stops. `/review` shows each private name, original path and diff. `/export DIR` asks before creating a new directory outside the affected folders and Bolt state. It writes `change.patch`, `sandbox.json` with original paths and file hashes, and a `COMPLETE` seal. Treat the package as private. Review and merge it manually. Switching permissions never applies the patch.
 
-On a [configured Linux x86-64 host](RUNNER.md), a model can run a Python, JavaScript or TypeScript file against opened copies. Each run starts in a fresh offline guest. If the guest is unavailable, execution stops. Generated scratch changes do not become edits. The script exit and output are unverified observations. Use `/ask` to exclude both edits and execution for one question.
+On a [configured Linux x86-64 host](RUNNER.md), a model can run a Python, JavaScript or TypeScript file against opened copies. Each run starts in a fresh offline guest. If the guest is unavailable, execution stops. Generated scratch changes do not become edits. The script exit and output are unverified observations.
 
-**Run code that imports from a sibling folder.** In alpha.11 source builds, a request like “Run @./bill.mjs with the change in @../billing/fees.mjs” can keep the original `../billing/fees.mjs` import. Both copied files retain their relative locations. No host folder is mounted. Other files in `billing` stay out of the guest unless opened during this turn.
+Each script can return up to **4 KiB per stream**. Both stdout and stderr must be safe UTF-8 text. Bolt withholds both if either is unsuitable for display. If a stream exceeds 4 KiB, the request stops without forwarding partial output. Ask for a shorter summary or a single failing example. Use `/ask` to exclude both edits and execution for one question.
+
+**Run code that imports from a sibling folder.** A request like “Run @./bill.mjs with the change in @../billing/fees.mjs” can keep the original `../billing/fees.mjs` import. Both copied files retain their relative locations. No host folder is mounted. Other files in `billing` stay out of the guest unless opened during this turn.
 
 The model can start at the project, a subfolder or a sibling under the same parent. A script with missing dependencies may still fail. For files farther apart, Bolt also supports private names such as `project/` and `folder1/`, as in alpha.10. Each run uses one layout. A name that could choose two scripts is refused. Review and export always use the stable private names.
 

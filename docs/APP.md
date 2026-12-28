@@ -27,7 +27,9 @@ With a model connected, use `/permissions` between requests to choose what Bolt 
 | Sandboxed | Reach across folders, keep edits private and run supported scripts in a disposable offline Linux guest. Use `/review` to inspect the draft and `/base` to return to disk. |
 | Full access | Run commands directly as you, including outside the project. Commands can delete files or use the network without further confirmation. |
 
-Only choose access you intend to grant. Sandboxed and Full access are session choices. A cloud model can receive your message, permitted code including untracked files, and tool results. A guest protects local execution. It does not control what you share with a model.
+Read only and Trusted can be remembered for a folder and model. Sandboxed and Full access last for one chat. Changing permissions keeps you signed in. It can end access to a draft. Export a patch first if you want to keep the changes.
+
+Even in Sandboxed, Bolt may read untracked source. It skips hidden folders, links, system paths and recognized sensitive files. These filters cannot detect every secret. A cloud model can receive your message, permitted code and tool results. A guest protects local execution. It does not control what you share with a model.
 
 The optional Linux x86-64 guest is a separate download. Without it, Bolt declines guest runs. A successful script alone does not verify a fix. Review the diff and any skipped checks.
 
