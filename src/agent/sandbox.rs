@@ -250,3 +250,84 @@ impl Agent<'_> {
         response
     }
 }
+
+// A deterministic rendezvous in the unit-test executable only. Never put a
+// test control, artificial delay or configurable callback into a shipped CLI.
+#[cfg(all(test, target_os = "linux"))]
+thread_local! {
+    static SYNC_OBSERVER: std::cell::RefCell<Option<std::os::unix::net::UnixStream>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(all(test, target_os = "linux"))]
+pub(super) fn after_intent() {
+    use std::io::{Read, Write};
+    let Some(mut observer) = SYNC_OBSERVER.take() else {
+        return;
+    };
+    observer.write_all(b"persisted").unwrap();
+    let mut byte = [0];
+    observer.read_exact(&mut byte).unwrap();
+    assert_eq!(byte, [1]);
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+#[ignore = "starts a scripted peer and a second copy of this test in a private terminal"]
+fn recheck_after_intent() {
+    use clap::Parser;
+    use std::{env, os::unix::net::UnixStream, process::Command, time::Duration};
+
+    let Ok(scenario) = env::var("BOLT_SELECTION_TEST") else {
+        let status = Command::new("python3")
+            .args(["-ISB", "scripts/check_sandbox_sync.py"])
+            .arg(env::current_exe().unwrap())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    };
+    assert!(matches!(scenario.as_str(), "unchanged" | "stale"));
+    let segment = UnixStream::connect("../sync.sock").unwrap();
+    segment
+        .set_read_timeout(Some(Duration::from_secs(15)))
+        .unwrap();
+    SYNC_OBSERVER.set(Some(segment));
+    let root = std::fs::canonicalize("..").unwrap();
+    let state = root.join("state");
+    let profile = root.join("model/profile.json");
+    let cli = crate::Cli::try_parse_from([
+        "bh",
+        "chat",
+        "--state",
+        state.to_str().unwrap(),
+        "--provider",
+        "local",
+        "--local-profile",
+        profile.to_str().unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(crate::run_cli(cli), std::process::ExitCode::SUCCESS);
+    assert!(SYNC_OBSERVER.take().is_none());
+    let logs: Vec<_> = std::fs::read_dir(&state)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|s| s == "bolt"))
+        .collect();
+    assert_eq!(logs.len(), 1);
+    let store = crate::store::Store::open(Some(&state), None, false).unwrap();
+    let task = store
+        .read(logs[0].file_stem().unwrap().to_str().unwrap())
+        .unwrap();
+    assert_eq!(task.usage.local_requests, 1); // The durable attempt was counted.
+    assert!(task.pending.is_none() && task.host_commands.is_none());
+    assert_eq!(task.usage.edits, 0);
+    if scenario == "stale" {
+        assert_eq!(task.status, Status::Stale);
+        assert!(task.answer.is_empty() && task.refs.is_empty());
+        assert_eq!(task.usage.reported_turns, 0);
+    } else {
+        assert_eq!(task.status, Status::Answered);
+        assert_eq!(task.usage.reported_turns, 1);
+    }
+}

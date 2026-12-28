@@ -1100,6 +1100,16 @@ impl Agent<'_> {
     fn recheck(&self) -> Result<()> {
         self.permissions()?;
         self.r.scope.guard(&self.workspace.original)?;
+        self.check_private_inputs()?;
+        if let Some(f) = &self.r.frozen {
+            f.current(&self.workspace.original)?;
+        }
+        self.clock.guard()
+    }
+
+    /// Reopen the origins of private copies after a durable intent. A
+    /// permission check alone cannot establish currency across a sync.
+    fn check_private_inputs(&self) -> Result<()> {
         if let Some(private) = &self.private {
             private.guard(
                 self.trust
@@ -1108,10 +1118,7 @@ impl Agent<'_> {
                 self.clock,
             )?;
         }
-        if let Some(f) = &self.r.frozen {
-            f.current(&self.workspace.original)?;
-        }
-        self.clock.guard()
+        Ok(())
     }
     fn timed<T>(
         &mut self,
@@ -1188,6 +1195,10 @@ impl Agent<'_> {
                 request,
             })?;
         self.r.pending = Some(effect.clone());
+        #[cfg(all(test, target_os = "linux"))]
+        if self.private.is_some() && name == "local" {
+            sandbox::after_intent();
+        }
         Ok(effect)
     }
     fn settle<T>(&mut self, effect: String, outcome: &Result<T>) -> Result<()> {
@@ -2238,13 +2249,13 @@ impl Agent<'_> {
             self.recheck_addons()?;
         } else if self.trust.is_some()
             && self.r.host_commands.is_none()
-            && self.r.sandbox.is_none()
+            && (self.r.sandbox.is_none() || matches!(driver, Driver::Local(_)))
             && matches!(driver, Driver::Local(_) | Driver::ChatGpt(_))
         {
-            // Only construct a request from the immutable project seal.
-            // Preparing the client can wait for a credential or an endpoint,
-            // but sends no project data. Recheck every file and the frozen
-            // contract in intent(), after that wait and before dispatch.
+            // Build from immutable captured bytes. Local authorization
+            // exchanges no project data. Reopen all inputs in intent()
+            // after that wait. For local private copies move the other
+            // full comparison from here to the far side of the sync.
             self.ready()?;
             self.permissions()?;
         } else {
@@ -2295,6 +2306,7 @@ impl Agent<'_> {
                 self.r.usage.decisions = turn;
                 self.r.usage.local_requests += 1;
                 let result = self.timed("local", |s, m| {
+                    s.check_private_inputs()?;
                     client.guard()?;
                     ready.decide(s.clock, m, &mut s.r.usage)
                 });
@@ -2340,6 +2352,7 @@ impl Agent<'_> {
                 self.r.usage.chatgpt_requests += 1;
                 let mut notice = None;
                 let result = self.timed("chatgpt", |s, m| {
+                    s.check_private_inputs()?;
                     ready.decide(s.clock, m, &mut s.r.usage, collect_status, |us| {
                         notice = Some(s.ui.receiving(turn, us));
                     })
