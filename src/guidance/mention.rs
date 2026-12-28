@@ -1,12 +1,39 @@
-//! Optional first observation for a guided question about one named symbol.
+//! Optional observation for guided help or one recovery after a failed lookup.
 //! This is a lexical hint. Never infer intent, a value or a change from it.
 use crate::{edit::LineRange, source::Files, store::Receipt};
 use memchr::{memchr_iter, memmem::Finder};
 
 pub(crate) fn requested(r: &Receipt, goal: &str, contextual: bool) -> Option<String> {
-    if contextual
-        || !super::adaptive(r)
-        || r.limits.help_level != super::Level::Guided
+    if contextual || r.limits.help_level != super::Level::Guided {
+        return None;
+    }
+    eligible(r, goal).map(str::to_owned)
+}
+
+/// This is considered only if a subsequent decision already fits the
+/// request. Use the developer's current request, never a model query.
+pub(crate) fn recovery<'a>(r: &Receipt, goal: &'a str) -> Option<&'a str> {
+    if !r.limits.help_level.auto()
+        || r.usage.edits != 0
+        || r.usage.coaching.is_some()
+        || r.revision != r.scope.revision
+        || !r.usage.help.last().is_some_and(|note| {
+            note.decision == r.usage.decisions
+                && note.revision == r.revision
+                && note.action == super::Action::NoNextRequest
+                && matches!(
+                    note.reason,
+                    super::Reason::InvalidRequest | super::Reason::RepeatedLookup
+                )
+        })
+    {
+        return None;
+    }
+    eligible(r, goal)
+}
+
+fn eligible<'a>(r: &Receipt, goal: &'a str) -> Option<&'a str> {
+    if !super::adaptive(r)
         || !r.scope.inventory.project
         || !matches!(r.intent.as_str(), "ask" | "chat")
         || !r.pins.is_empty()
@@ -17,7 +44,7 @@ pub(crate) fn requested(r: &Receipt, goal: &str, contextual: bool) -> Option<Str
     {
         return None;
     }
-    identifier(goal).map(str::to_owned)
+    identifier(goal)
 }
 
 fn identifier(goal: &str) -> Option<&str> {

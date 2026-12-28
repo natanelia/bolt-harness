@@ -10,6 +10,8 @@ After a successful recovery, ordinary chat can try a single example on the next 
 
 In guided project chat, one code identifier can supply an exact first observation. A short line resembling an assignment or declaration must contain its only occurrence in the approved project. Try “How long is retryDelay?” or put one name in backticks. An explicitly attached file, an existing conversation, multiple matches, a project add-on or Full access rules out this optional step. Bolt reports the lookup time, bytes and misses under `/why`. A mention can be misleading. The model still decides how to use it, and every edit follows the usual authority checks.
 
+Auto leaves the first request alone. When a model submits an invalid request or repeats an unproductive search without collecting a usable span, Bolt can try this lookup once before its next decision. It takes the name from the developer’s original message. The same restrictions apply, and an edit, a prior coaching example, a learning trial or an exhausted decision allowance rules it out. A hit appears beside the failure in the next request. A miss adds local work only. Neither grants a new attempt or extends a limit. Use `/why` to see **Recovery lookup**, or `/help-level minimal` or `/learning off` to disable it.
+
 The local GGUF peer also has [optional output guidance](../integrations/local/README.md#limit-decoding-to-useful-actions) for testing constrained choices without changing a reusable prompt. It does not alter the project permission or grant access to a tool.
 
 ## A fresh lookup for an identical question

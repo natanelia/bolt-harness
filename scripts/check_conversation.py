@@ -200,6 +200,33 @@ def fixture(directory):
                     refs = [item["result"]["span"] for item in reversed(recent)]
                     action = dict(op="finish", answer=ANSWER,
                                   refs=refs[:1] if goal == "Only cite one" else refs)
+            elif goal == "Retry a fruitless search for `price`":
+                if recent and "span" in recent[-1]["result"]:
+                    last = recent[-1]["result"]
+                    require(len(recent) == 2 and recent[0]["result"]["matches"] == 0
+                            and last["path"] == FILE and last["start"] == last["end"] == 1
+                            and last["text"] == BODY.decode().splitlines(True)[0]
+                            and last["span"] in ctx["response"], "Repeated search lost the live recovery")
+                    action = dict(op="finish", answer=ANSWER, refs=[last["span"]])
+                else:
+                    action = dict(op="inspect", path="", start=0, end=0, query="nosuchname")
+            elif goal.startswith("Recover lookup"):
+                if not recent:
+                    require("guidance" not in ctx and "response" not in ctx,
+                            "The first request must stay lean")
+                    action = dict(op="no-such-action")
+                elif len(recent) == 1:
+                    require("rejected" in recent[0]["result"], "Missing rejection before retry")
+                    action = dict(op="inspect", path=FILE, start=1, end=2, query="")
+                else:
+                    last = recent[-1]["result"]
+                    require("rejected" in recent[0]["result"] and last["path"] == FILE
+                            and last["start"] == 1 and last["editable"] == ctx["permissions"]["project_edits"],
+                            "Wrong source or access on recovery")
+                    if last["end"] == 1:
+                        require(last["text"] == BODY.decode().splitlines(True)[0]
+                                and last["span"] in ctx["response"], "Recovery lacked current span")
+                    action = dict(op="finish", answer=ANSWER, refs=[last["span"]])
             elif goal == "Recover from invalid action" and not recent:
                 require("guidance" not in ctx and "response" not in ctx, "Extra first-turn help")
                 action = dict(op="no-such-action")
@@ -248,9 +275,9 @@ def fixture(directory):
 
 
 @contextmanager
-def terminal(binary, root, env):
+def terminal(binary, root, env, *extra):
     options = [binary, "chat", "--state", root / "state", "--provider", "local",
-               "--local-profile", root / "model/profile.json", "--help-level", "minimal"]
+               "--local-profile", root / "model/profile.json", "--help-level", "minimal", *extra]
     master, slave = pty.openpty()
     try:
         termios.tcsetwinsize(slave, (28, 114))
@@ -459,6 +486,47 @@ def verify(binary, root, env):
         mentioned(1)
         authorize(chat, "r")
     with terminal(binary, root, env) as chat:
+        def recover(expected, goal="Recover lookup for `price`"):
+            chat.prompt("/forget", None)
+            before = len(records(root))
+            chat.prompt(goal, None, ANSWER)
+            ops = [r["operation"] for r in records(root)[before:]]
+            middle = [] if expected else ["inspect"]
+            require(ops == ["no-such-action", *middle, "finish"],
+                    f"Unexpected recovery for {goal}, got {ops}")
+            if expected:
+                chat.prompt("/why", None, "Recovery lookup · opened the named symbol's line")
+
+        chat.prompt("/help-level minimal", None)
+        recover(False)
+        chat.prompt("/help-level auto", None)
+        recover(True)
+        recover(False, "Recover lookup for `price` and `tax`")
+        duplicate = root / "project" / "duplicate.py"
+        duplicate.write_bytes(b"from cart import price\n")
+        recover(False)
+        chat.prompt("/why", None, "no single matching line")
+        duplicate.unlink()
+        chat.prompt("/learning off", None)
+        recover(False)
+        chat.prompt("/learning auto", None)
+        authorize(chat, "y")
+        recover(True)
+        authorize(chat, "r")
+        chat.prompt("/forget", None)
+        before = len(records(root))
+        chat.prompt("Retry a fruitless search for `price`", None, ANSWER)
+        require([r["operation"] for r in records(root)[before:]] == ["inspect", "inspect", "finish"],
+                "Repeated search did not recover in one existing decision")
+        chat.prompt("/why", None, "Recovery lookup · opened the named symbol's line")
+    with terminal(binary, root, env, "--max-decisions", "1") as chat:
+        chat.prompt("/help-level auto", None)
+        before = len(records(root))
+        chat.prompt("Recover lookup for `price`", None, "decision limit")
+        response = chat.step(b"\x15/why\r", START)
+        require(len(records(root)) == before + 1 and b"Recovery lookup" not in response,
+                "A rescue ran beyond the decision budget")
+    with terminal(binary, root, env) as chat:
         chat.prompt(QUESTION, None, ANSWER)
         chat.prompt(DETAIL, None, ANSWER)
         source.write_bytes(BODY + SAVED)
@@ -650,7 +718,7 @@ def verify(binary, root, env):
                 and all(x["common"] >= x["original_common"]+1000 for x in pairs[1::2]),
                 "A new question displaced identical project metadata")
         stats = {field: sum(row[field] for row in pairs) for field in pairs[0]}
-    return dict(requests=len(records(root)), common_prefix_bytes=stats, dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", learned_search="passed", local_tools="passed", coaching="passed",
+    return dict(requests=len(records(root)), common_prefix_bytes=stats, dispatch_guard="passed", repeated_read="passed", references="passed", drafts="passed", cache_reports="synthetic", follow_up="passed", learning="passed", learned_search="passed", local_tools="passed", coaching="passed", recovery_lookup="passed",
                 permissions="stable", invalid_counter="rejected", scope_rotation="passed")
 
 

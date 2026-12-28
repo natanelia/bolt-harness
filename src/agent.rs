@@ -69,6 +69,7 @@ struct Agent<'a> {
     conversation: Option<Value>,
     catalog: Option<source::Catalog>,
     opening: Option<crate::chat::Opening>,
+    recover_mention: bool,
     prior_difficulty: bool,
     finished_unchecked: bool,
     trust: Option<Box<crate::store::trust::Access>>,
@@ -636,6 +637,7 @@ pub(crate) fn run_planned(
     let mut conversation = None;
     let mut follow_up = None;
     let mut opening = None;
+    let mut recover_mention = false;
     let mut prior_difficulty = false;
     if let Some(preview) = preview {
         // Approve the exact route already bound to this private snapshot.
@@ -672,6 +674,10 @@ pub(crate) fn run_planned(
                     guidance::mention::requested(&r, &req.goal, contextual)
                         .map(crate::chat::Opening::GuidedMention)
                 });
+            recover_mention = !contextual
+                && opening.is_none()
+                && r.limits.help_level.auto()
+                && memory.learning.can_recover();
             follow_up = Some((memory, req.goal.clone()));
             trust = Some(access);
         }
@@ -871,6 +877,7 @@ pub(crate) fn run_planned(
         conversation,
         catalog,
         opening,
+        recover_mention,
         prior_difficulty,
         finished_unchecked: false,
         trust,
@@ -1964,23 +1971,7 @@ impl Agent<'_> {
             use crate::chat::Opening;
             self.guard()?;
             let value = match opening {
-                Opening::GuidedMention(name) => {
-                    let result = self.timed("guided_mention", |s, m| {
-                        let Some(range) = guidance::mention::locate(&s.workspace.files, &name)
-                        else {
-                            return Ok(None);
-                        };
-                        let result =
-                            s.workspace
-                                .inspect(&range.path, range.start, range.end, "")?;
-                        m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
-                        Ok(Some(result))
-                    })?;
-                    if let Some(read) = &result {
-                        self.note_observation("inspect", read);
-                    }
-                    result
-                }
+                Opening::GuidedMention(name) => self.mention("guided_mention", &name)?,
                 Opening::Search(query) => {
                     let result = self.timed("learned_search", |s, m| {
                         let result = s.workspace.search("", &query, true)?;
@@ -2354,6 +2345,23 @@ impl Agent<'_> {
         self.guard()
     }
 
+    fn mention(&mut self, event: &'static str, name: &str) -> Result<Option<Value>> {
+        let result = self.timed(event, |s, m| {
+            let Some(range) = guidance::mention::locate(&s.workspace.files, name) else {
+                return Ok(None);
+            };
+            let result = s
+                .workspace
+                .inspect(&range.path, range.start, range.end, "")?;
+            m.bytes_out = serde_json::to_vec(&result).unwrap().len() as u64;
+            Ok(Some(result))
+        })?;
+        if let Some(read) = &result {
+            self.note_observation("inspect", read);
+        }
+        Ok(result)
+    }
+
     fn agent_loop(&mut self, goal: &str, driver: &mut Driver) -> Result<()> {
         while self
             .r
@@ -2363,6 +2371,18 @@ impl Agent<'_> {
         {
             if let Some(journal) = &self.log {
                 journal.admit_decision(&self.r)?;
+            }
+            // No first-turn speculation and no extra decision. At most one
+            // fresh read, never an extension of the no-progress allowance.
+            if self.no_progress != 0
+                && std::mem::take(&mut self.recover_mention)
+                && !self.workspace.has_spans()
+                && let Some(name) = guidance::mention::recovery(&self.r, goal)
+            {
+                self.guard()?;
+                if let Some(result) = self.mention("recovery_mention", name)? {
+                    self.deliver(driver, "inspect", result, true)?;
+                }
             }
             let prior = self.r.usage.reported_turns;
             let action = match self.request(driver, goal) {

@@ -167,6 +167,9 @@ impl Workspace {
             patch: String::new(),
         }
     }
+    pub(crate) fn has_spans(&self) -> bool {
+        !self.spans.is_empty()
+    }
     /// A hint may name only a current, unambiguous handle. The normal parser
     /// and workspace still check the handle before any action.
     pub(crate) fn only_span(&self) -> Option<(&str, bool)> {

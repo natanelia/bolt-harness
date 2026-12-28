@@ -164,6 +164,10 @@ fn cited_reads(r: &Receipt, goal: &str) -> Option<Cited> {
 }
 
 impl Learner {
+    pub(crate) fn can_recover(&self) -> bool {
+        !self.off && !matches!(self.pending, Trial::Control | Trial::Read)
+    }
+
     pub(super) fn forget(&mut self) {
         *self = Self {
             off: self.off,
