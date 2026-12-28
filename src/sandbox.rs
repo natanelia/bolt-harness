@@ -1,6 +1,7 @@
 //! Session authority to inspect across folders without host execution.
 //! Keep the project anchor fixed. Each file has its own immutable disk seal.
 //! Edits operate only on memory, and programs only see copied virtual paths.
+mod layout;
 pub(crate) mod runner;
 
 use crate::problem::Status;
@@ -430,14 +431,6 @@ impl Private {
             return Err(Problem::blocked("Ambiguous sandbox file name."));
         }
         Ok(alias)
-    }
-
-    pub(crate) fn files(&self) -> Files {
-        self.copies
-            .values()
-            .filter(|f| f.opened)
-            .map(|f| (f.name.clone(), f.work.files[&f.local].clone()))
-            .collect()
     }
 
     pub(crate) fn catalog(&self, write: bool) -> Value {

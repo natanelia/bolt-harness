@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 // The checkpoint decoder (guest/archive.h) accepts 66 regular files,
 // including task.json and one driver. The archive also charges directories.
 const ARCHIVE_BYTES: usize = 512 * 1024;
-const SOURCE_COUNT: usize = 66 - 2;
+pub(super) const SOURCE_COUNT: usize = 66 - 2;
 const STREAM_BYTES: usize = 4096;
 const PY: &str = "bolt_sandbox_driver.py";
 const JS: &str = "bolt_sandbox_driver.mjs";
@@ -75,7 +75,7 @@ export function run(cwd, script, args, limit) {
 }
 "#;
 
-fn limit() -> Problem {
+pub(super) fn limit() -> Problem {
     Problem::exhausted(
         "The guest accepts 64 sources, 128 KiB per file and 512 KiB packed. Narrow the input.",
     )
@@ -124,13 +124,13 @@ fn validate(files: &Files, task: &Request) -> Result<()> {
 /// Resolve a virtual directory and a literal script relative to it. Arguments
 /// after the script are data. The controller binds the returned pair to the
 /// durable intent before starting a fresh guest.
-pub(crate) fn prepare(files: &Files, cwd: &str, argv: &[String]) -> Result<(Request, Files)> {
+pub(super) fn prepare(mut files: Files, cwd: &str, argv: &[String]) -> Result<(Request, Files)> {
     if files.len() > SOURCE_COUNT {
         return Err(limit());
     }
     let usage = || {
         Problem::partial(
-            "Use python3 or node with an inspected script relative to the virtual working directory.",
+            "Inspect the script first. Use python3 or node with a script relative to cwd (. for the project, ../name for a sibling, or a copy folder).",
         )
     };
     let [interpreter, entry, rest @ ..] = argv else {
@@ -185,10 +185,9 @@ pub(crate) fn prepare(files: &Files, cwd: &str, argv: &[String]) -> Result<(Requ
             json!(STREAM_BYTES),
         ]],
     };
-    let mut sealed = files.clone();
-    sealed.insert(driver.to_string(), body.into());
-    validate(&sealed, &task)?;
-    Ok((task, sealed))
+    files.insert(driver.to_string(), body.into());
+    validate(&files, &task)?;
+    Ok((task, files))
 }
 
 fn invalid() -> Problem {
@@ -261,7 +260,7 @@ mod tests {
 
     fn run(files: &Files, cwd: &str, args: &[&str]) -> Result<(Request, Files)> {
         prepare(
-            files,
+            files.clone(),
             cwd,
             &args.iter().copied().map(str::to_owned).collect::<Vec<_>>(),
         )

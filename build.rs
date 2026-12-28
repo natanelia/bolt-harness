@@ -100,6 +100,7 @@ const INPUTS: &[&str] = &[
     "src/runtime/path.rs",
     "src/runtime/pressure.rs",
     "src/sandbox.rs",
+    "src/sandbox/layout.rs",
     "src/sandbox/runner.rs",
     "src/sink.rs",
     "src/source.rs",

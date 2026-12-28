@@ -196,7 +196,11 @@ impl Agent<'_> {
         if let Some(local) = &self.r.local {
             local.admit(self.clock, true)?;
         }
-        let (task, files) = runner::prepare(&self.private.as_ref().unwrap().files(), &cwd, &argv)?;
+        let (task, files) =
+            self.private
+                .as_ref()
+                .unwrap()
+                .prepare(&self.r.scope.root, &cwd, &argv)?;
         let request = hash_json(
             "bolt.sandbox.run/1",
             &(guest::IMAGE, guest::PROFILE, &cwd, &argv, &task, &files),
