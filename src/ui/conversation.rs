@@ -25,6 +25,10 @@ pub(super) fn same_file_header(patch: &str) -> Option<(&str, &str)> {
 }
 
 impl Ui {
+    pub(crate) fn in_chat(&self) -> bool {
+        self.chat != Chat::Off
+    }
+
     pub(crate) fn inline(&self) -> bool {
         matches!(self.chat, Chat::Inline | Chat::Reviewed)
     }

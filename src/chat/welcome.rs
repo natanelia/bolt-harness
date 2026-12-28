@@ -144,6 +144,7 @@ impl Session {
             "Inspect the diff and test results",
             "Diff and tests",
         );
+        row("/sessions", "Browse saved sessions", "Saved sessions");
         row("/edit", "Recall your previous request", "Recall request");
         row(
             "/show",

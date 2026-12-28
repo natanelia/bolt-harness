@@ -8,6 +8,8 @@ Managed limits, spending controls, memory and storage budgets, context size and 
 
 ## In the terminal
 
+**Save a session from chat.** In the source preview after alpha.11, `/session new` starts recording future task references. To return, type `/sessions`, inspect a row with `/session 1` and use `/session open 1` to continue there. An open starts with fresh model context. [How session history works](SESSIONS.md#stay-in-the-terminal)
+
 Type `/` for commands. Use ↑ and ↓ to choose, Tab to fill in the command, and Esc to close the list. Enter on a partial name fills it in. Press Enter on a complete command to run it. Type `?` in an empty prompt for keyboard shortcuts. Use Ctrl+J for another line, Ctrl+U to clear the draft and ↑ in an empty prompt to recall a request. Ctrl or Alt plus an arrow moves by word in terminals that send these key sequences.
 
 **Type your next message while Bolt works.** In an ordinary project chat on a Unix terminal, your next line appears below the work in progress. Enter holds it as an unsent draft. When the composer comes back, review it and press Enter to send. Use Ctrl+U to clear it. Ctrl+C stops the task. You can also type /stop on its own line. A pasted command cannot grant access. Commands, confirmations and sign-in always need fresh input at their own prompts.

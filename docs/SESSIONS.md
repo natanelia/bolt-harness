@@ -1,5 +1,26 @@
 # Reopen a private session
 
+## Stay in the terminal
+
+The source preview after alpha.11 lets you save and reopen sessions without leaving chat. A session groups task references for review. It does not replay a transcript or restore permission to send earlier source to a model.
+
+| At the Bolt prompt | What happens |
+| --- | --- |
+| `/session new` | Start a fresh chat and save references to future tasks in this project. |
+| `/sessions` | Show up to ten numbered sessions, newest first. Use `/sessions 30` for a longer list. |
+| `/session 2` | Inspect the second session in the last list. Keep your current chat open. |
+| `/session open 2` | Start a fresh chat that adds future tasks to that session. Use `/review` to inspect the most recent receipt. |
+| `/session` | See the current session and up to twelve recent task references. |
+| `/session close` | Detach and start a fresh chat. The existing records remain available. |
+
+You can use a full session ID in place of a row. For example, `/session ID after 0` shows the first twelve turns. Row numbers refer to the list you saw, even if another terminal saves a newer task. Listing again replaces the numbers. After opening, closing or forgetting a chat, use `/sessions` again. Bolt checks the exact checkpoint, project, current policy and latest task again before opening it.
+
+An unsuccessful open leaves the current chat and draft intact. Clear explicit file and check selections before changing chats. A successful change drops the editor's recalled request, active private draft, live permissions, context and cache preference. Saved project permissions still apply on later requests. Use `/tasks` to find an earlier patch. Changing `/permissions` in the same chat keeps the compatible model prefix. A separate chat starts fresh.
+
+The [terminal test](../scripts/check_sessions_tty.py) covers both plain and color terminals, reordered rows, a replaced project, unavailable records and policy changes. The [two-session exercise](../scripts/check_session_switch.py) follows a private edit, a failed open, a new chat and a return to the first session. Local navigation makes zero model calls.
+
+## Start from a shell
+
 Run `bh chat --session new` from a project root. Save the session ID in the greeting. Each submitted investigation or repair gets a separate task ID. Use `/session` for the most recent twelve references and `/review` for the latest task. Local navigation such as `/find` and `/view` does not add a turn.
 
 After closing Bolt, run `bh chat --session SESSION_ID` from the same project. Choose the same private `--state` directory if you changed it. The last task is available for review. The editor starts without the old prompt. Choose files, checks and an account for the next task. For private project edits, use `/resume TASK_ID` or `/fork TASK_ID` with the required selection. Every new request uses fresh authorization, checks and task limits.

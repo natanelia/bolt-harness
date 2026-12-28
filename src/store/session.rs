@@ -429,6 +429,7 @@ pub fn list(
     limit: u8,
     clock: &Clock,
     ui: &mut Ui,
+    page: Option<&mut Vec<String>>,
 ) -> Result<Status> {
     clock.admit_controller(false)?;
     if !(1..=50).contains(&limit) {
@@ -437,6 +438,7 @@ pub fn list(
     let (project, held) = root(base)?;
     clock.limits.permit(Some(&project), &[Right::Read])?;
     let prior = held.dir_metadata().map_err(|_| fail())?;
+    let mut numbers = Vec::new();
     let mut rows = Vec::with_capacity(usize::from(limit));
     let mut incomplete = false;
     let mut text = format!(
@@ -455,13 +457,19 @@ pub fn list(
                 continue;
             };
             if rows.is_empty() {
+                let index = if page.is_some() { " #  " } else { "" };
                 text.push_str(&format!(
-                    "\n\n  {:32}  {:>5}  {}",
+                    "\n\n  {index}{:32}  {:>5}  {}",
                     "SESSION", "TURNS", "LAST RECORDED"
                 ));
             }
+            text.push_str("\n  ");
+            if page.is_some() {
+                numbers.push(id.clone());
+                text.push_str(&format!("{:>2}  ", numbers.len()));
+            }
             text.push_str(&format!(
-                "\n  {id}  {turns:>5}  {}",
+                "{id}  {turns:>5}  {}",
                 recorded.map_or("Empty", Status::title)
             ));
             rows.push(json!({
@@ -474,6 +482,11 @@ pub fn list(
     }
     if rows.is_empty() {
         text.push_str("\n  No sessions to show in this window.");
+        if page.is_some() {
+            text.push_str("\n  /session new  Start saving future task references.");
+        }
+    } else if page.is_some() {
+        text.push_str("\n\n  /session 1  Inspect row 1    /session open 1  Continue there.\n  /session new  Start a saved session. A full ID works in place of a row.");
     } else {
         text.push_str("\n\n  Inspect with bh session ID or continue with bh chat --session ID.\n  Use the same --base and --state.");
     }
@@ -487,14 +500,18 @@ pub fn list(
     }
     clock.limits.permit(Some(&current), &[Right::Read])?;
     clock.guard()?;
-    ui.answer(
+    let status = ui.answer(
         &text,
         json!({
             "schema":"bolt.sessions/1", "sessions":rows, "freshness":"historical",
             "window":HISTORY_WINDOW, "incomplete":incomplete, "current":false,
             "context_restored":false, "grants_restored":0, "effects_replayed":0
         }),
-    )
+    )?;
+    if let Some(ids) = page {
+        *ids = numbers;
+    }
+    Ok(status)
 }
 
 fn open_or_create(
@@ -610,9 +627,15 @@ impl Command {
         };
         text.push_str(" No permissions, prompts or actions restored.");
         if through < state.count {
-            text.push_str(&format!(
-                "\n  More references · bh session {id} --after {through}"
-            ));
+            if ui.in_chat() {
+                text.push_str(&format!(
+                    "\n  More references · /session {id} after {through}"
+                ));
+            } else {
+                text.push_str(&format!(
+                    "\n  More references · bh session {id} --after {through}"
+                ));
+            }
         }
         state.matches(&id, &project, &clock.limits, false)?;
         clock.guard()?;

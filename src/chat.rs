@@ -1,6 +1,7 @@
 //! One bounded command at a time, with the same grants and verifier as the CLI.
 //! No shell or argument-string re-parsing. A prompt is never an approval.
 mod branch;
+mod checkpoint;
 mod checks;
 mod confirm;
 mod export;
@@ -78,7 +79,9 @@ const GUIDE: &str =
   /code-mode on|off  read-only programs          /addons       show · clear to remove
   /tools        list selected add-ons and extension tool names locally
   /mcp [clear]       show or drop the launcher-selected MCP tool
-  /session      checkpoint and recent turns     /sessions     browse this project
+  /sessions [N] list saved sessions             /session      show the current one
+  /session new  save future tasks               /session close    detach
+  /session 1    inspect row 1                    /session open 1   start a fresh chat there
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /accept [ID]  /revise [ID]  /reject [ID]       review and record one local decision
   /export DIR   export a verified patch and inverse or a private sandbox diff after review
@@ -100,6 +103,7 @@ struct Session {
     limits: Limits,
     plain: bool,
     last: Option<String>,
+    session_page: Vec<String>,
     reviewed_last: bool,
     cursor: Option<Cursor>,
     last_scan: Option<Observation>,
@@ -112,6 +116,8 @@ enum Action {
     Done,
     Permissions,
     Project(PathBuf),
+    Checkpoint(Option<String>),
+    Sessions(u8),
     Start(String, confirm::Mode),
     Goal(Box<crate::agent::Request>),
     Command(Box<Command>),
@@ -407,6 +413,19 @@ impl Session {
             // with a fresh comparison. The model prefix is independent.
             self.last_scan = None;
             self.cursor = None;
+        }
+        if op == "session" {
+            return self.history_action(arg);
+        }
+        if op == "sessions" {
+            let limit = if arg.is_empty() {
+                10
+            } else {
+                arg.parse().map_err(|_| {
+                    Problem::blocked("Use /sessions or /sessions N for 1 to 50 rows.")
+                })?
+            };
+            return Ok(Action::Sessions(limit));
         }
         if op == "project" && !arg.is_empty() {
             return Ok(Action::Project(PathBuf::from(arg)));
@@ -842,20 +861,6 @@ impl Session {
                 };
                 return Ok(Action::Export(task, PathBuf::from(arg)));
             }
-            "session" if arg.is_empty() => Command::Session(crate::store::session::Command {
-                id: setup.session.clone().ok_or_else(|| {
-                    Problem::blocked("Start with bh chat --session new or --session ID.")
-                })?,
-                base: setup.scope.base.clone(),
-                after: None,
-                audit: false,
-                forget: false,
-                confirm: None,
-            }),
-            "sessions" if arg.is_empty() => Command::Sessions {
-                base: setup.scope.base.clone(),
-                limit: 10,
-            },
             "tasks" => Command::Tasks { limit: 10 },
             "doctor" => Command::Doctor {
                 live: false,
@@ -1004,6 +1009,7 @@ impl Session {
         access.guard()?;
         clock.guard()?;
         self.setup.scope.base = path;
+        self.session_page.clear();
         self.last = None;
         self.cursor = None;
         self.last_scan = None;
@@ -1247,6 +1253,18 @@ impl Session {
         let reviewing = matches!(&action, Action::Command(cmd) if matches!(cmd.as_ref(), Command::Review { .. }));
         let result = match action {
             Action::Project(path) => self.change_project(&path, &clock, ui),
+            Action::Checkpoint(request) => self.checkpoint(request, &clock, ui),
+            Action::Sessions(limit) => {
+                self.session_page.clear();
+                crate::store::session::list(
+                    self.state.as_deref(),
+                    &self.setup.scope.base,
+                    limit,
+                    &clock,
+                    ui,
+                    Some(&mut self.session_page),
+                )
+            }
             Action::Permissions => self
                 .project_access(true, &clock, ui)
                 .map(|_| Status::Answered),
@@ -1333,6 +1351,7 @@ pub fn run(
         limits,
         plain,
         last: None,
+        session_page: Vec::new(),
         reviewed_last: false,
         cursor: None,
         last_scan: None,
@@ -1457,6 +1476,7 @@ pub fn run(
                 editor.forget();
                 session.bar.forget();
                 session.memory.forget();
+                session.session_page.clear();
                 session.question = None;
                 session.setup.scope.expect = None;
                 session.last = None;
@@ -1525,11 +1545,16 @@ pub fn run(
         if !plain && goal {
             ui.drafts = Some(control.drafts());
         }
+        let switching =
+            matches!(action, Action::Checkpoint(_)).then(|| session.setup.session.clone());
         let outcome = control
             .during(|| session.perform(action, &cancel, &mut ui))
             .map_err(|_| {
                 Problem::recovery("Lost terminal control. Inspect the last task before continuing.")
             })?;
+        if switching.is_some_and(|old| old != session.setup.session) {
+            editor.forget();
+        }
         let started = ui.current_task().is_some();
         let proposal = ui.patch_shown && outcome == Status::Partial;
         if goal && started {

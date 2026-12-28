@@ -49,7 +49,7 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("rewind", "Select an earlier private revision"),
     ("fork", "Start from a saved private patch"),
     ("base", "Select working files for the next fix"),
-    ("session", "Show this saved session"),
+    ("session", "Inspect, start or open a saved session"),
     ("sessions", "List sessions for this project"),
     ("tools", "List add-ons and extension tools"),
     ("addons", "Show or clear all add-ons"),

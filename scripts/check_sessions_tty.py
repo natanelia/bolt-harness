@@ -79,18 +79,25 @@ def exercise(bh, root):
         require(not plain or b"\x1b" not in output, "Unexpected terminal control in plain mode")
         return output
 
-    def listing(output, with_selected=True):
+    def listing(output, with_selected=True, *, in_chat=True):
         require(b"historical" in output and b"50" in output and b"unavailable" in output,
                 "Missing history boundary or unavailable-row notice")
         expected = [(newer, b"0", b"Empty")]
         if with_selected:
             expected.append((selected, b"1", b"Answered"))
-        rows = re.findall(rb"(?m)^ +(" + ID + rb") +(\d+) +(\w+)\r?$", output)
-        require(rows == expected, "Unexpected order, turn count or recorded result")
+        pattern = rb"(?m)^ +(" + ID + rb") +(\d+) +(\w+)\r?$"
+        if in_chat:
+            rows = re.findall(rb"(?m)^ +(\d+) +(" + ID + rb") +(\d+) +(\w+)\r?$", output)
+            expect = [(str(n).encode(), *row) for n, row in enumerate(expected, 1)]
+            require(rows == expect, "Unexpected session number, order, turns or result")
+            require(b"/session open 1" in output and b"/session new" in output
+                    and b"bh chat" not in output, "Expected TUI navigation in chat")
+        else:
+            require(re.findall(pattern, output) == expected, "Unexpected order, turn count or recorded result")
+            require(all(s in output for s in (b"bh session ID", b"bh chat --session ID", b"--base", b"--state")),
+                    "Navigation should explain how to preserve project and state scope")
         require(re.findall(ID, output) == [row[0] for row in expected], "Unselected ID in session list")
         require(b"entry.py" not in output, "A session listing included a file name")
-        require(all(s in output for s in (b"bh session ID", b"bh chat --session ID", b"--base", b"--state")),
-                "Navigation should explain how to preserve project and state scope")
 
     def details(output):
         require(set(re.findall(ID, output)) == {selected, task}
@@ -117,8 +124,8 @@ def exercise(bh, root):
                     output.extend(chunk)
                 return clean(bytes(output), plain)
 
-        listing(command("sessions"))
-        listing(command("sessions", "--limit", "1"), with_selected=False)
+        listing(command("sessions"), in_chat=False)
+        listing(command("sessions", "--limit", "1"), with_selected=False, in_chat=False)
         details(command("session", selected.decode()))
 
         def submit(line):
@@ -138,12 +145,36 @@ def exercise(bh, root):
                     and (not plain or b"Ctrl+J" not in greeting + guide),
                     "Multiline shortcuts belong only in the editor reference")
             listing(submit(b"/sessions"))
-            require(b"Start with bh chat --session" in submit(b"/session"), "Silent session attach")
+            details(submit(b"/session 2"))
+            details(submit(b"/session " + selected + b" after 0"))
+            require(b"No session open" in submit(b"/session"), "Silent session attach")
+            listing(submit(b"/sessions 1"), with_selected=False)
+            require(b"Use a row" in submit(b"/session open 2"), "A row from an older page survived")
+            listing(submit(b"/sessions"))
+            # Simulate another writer moving the earlier session to the top.
+            # Row 2 must bind to what was shown, not the newest ordering.
+            record = state / f"session-{selected.decode()}.bin"
+            original = record.stat()
+            try:
+                os.utime(record, (1_800_000_099, 1_800_000_099))
+                opened = submit(b"/session open 2")
+            finally:
+                os.utime(record, ns=(original.st_atime_ns, original.st_mtime_ns))
+            require(b"Opened session " + selected in opened and task in opened and newer not in opened
+                    and b"No prompts or permissions restored" in opened, "Displayed row silently changed")
+            details(submit(b"/session"))
+            require(b"Use a row" in submit(b"/session 1"), "Switch retained a stale row")
+            require(b"No source files selected. Use /permissions" in submit(b"/view entry.py"),
+                    "Opening a session granted source access")
+            require(b"Session closed." in submit(b"/session close"), "Unable to close the checkpoint")
+            require(b"No session open" in submit(b"/session"), "Close retained a session")
+            listing(submit(b"/sessions"))
             # A project replacement under the same absolute path invalidates
             # the old page immediately. Restore the synthetic fixture.
             archived = base.rename(root / "archived")
             base.mkdir()
             withheld(submit(b"/sessions"))
+            require(b"Use a row" in submit(b"/session open 2"), "Listing left a stale handle")
             base.rmdir()
             archived.rename(base)
             listing(submit(b"/sessions"))
@@ -153,6 +184,8 @@ def exercise(bh, root):
         # Both editors keep the unsent request available on /edit.
         with terminal(bh, root, ["chat", "--read", "entry.py", *common, *flags], **managed) as (_, fd, _):
             clean(receive(fd, marker), plain)
+            require(b"Clear file and check selections" in submit(b"/session open " + selected),
+                    "Changing sessions silently widened an explicit file selection")
             goal = b"Explain the entry"
             denied = submit(goal)
             require(b"Managed policy denied" in denied, "Expected an offline provider denial")
@@ -180,14 +213,20 @@ def exercise(bh, root):
                     fcntl.flock(locked, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     listing(submit(b"/sessions"), with_selected=False)
                 listing(submit(b"/sessions"))
-            require(b"Unknown command" in submit(b"/sessions ID"), "Unexpected direct selection")
+            require(b"Use /sessions" in submit(b"/sessions ID"), "Unexpected direct selection")
+            invalid = submit(b"/session open " + foreign)
+            require(b"Opened session" not in invalid and hidden not in invalid, "Foreign session attached")
             require(b"Recent tasks" in submit(b"/tasks"), "Task list unavailable")
             details(submit(b"/session"))
             show = submit(b"/show")
             require(selected in show and newer not in show and b"No files selected" in show,
                     "Listing changed session or restored source access")
             require(b"No source files selected" in submit(b"/view entry.py"), "File access restored")
+            listing(submit(b"/sessions"))
             policy.write_text(json.dumps(dict(rules, version=2, allow=[])))
+            failed = submit(b"/session open 1")
+            require(b"Managed policy denied" in failed and newer not in failed,
+                    "Row number reused outdated authority")
             denied = submit(b"/sessions")
             require(b"Managed policy denied" in denied and not re.search(ID, denied),
                     "A stale history page survived policy revocation")

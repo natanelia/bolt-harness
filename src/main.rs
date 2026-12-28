@@ -605,7 +605,9 @@ fn dispatch(
             clock,
             ui,
         ),
-        Command::Sessions { base, limit } => store::session::list(state, &base, limit, clock, ui),
+        Command::Sessions { base, limit } => {
+            store::session::list(state, &base, limit, clock, ui, None)
+        }
         Command::Tasks { limit } => {
             let tasks = store::Store::recent(state, limit.into(), clock)?;
             let mut text = if tasks.is_empty() {
