@@ -484,10 +484,31 @@ fn listing_full() -> Problem {
 
 // One selection boundary for model directory views and local completion.
 // Neither path follows a link or opens a candidate file for reading.
+fn visible_name(path: &Path, target: &Target<'_>, mut name: String) -> Option<String> {
+    if !eligible(&name, false) {
+        return None;
+    }
+    let candidate = path.join(&name);
+    if target.excluded.contains(&candidate) || text(&candidate).and_then(safe_text).is_err() {
+        return None;
+    }
+    let Ok(meta) = target.dir.symlink_metadata(&name) else {
+        return None;
+    };
+    if !visible(&meta) || Some(key(&meta)) == target.excluded.id {
+        return None;
+    }
+    if meta.is_dir() {
+        name.push('/');
+    } else if !regular_leaf(&meta, FILE_CAP) || valid_path(&name).is_err() {
+        return None;
+    }
+    Some(name)
+}
+
 fn visit_names(
     path: &Path,
     target: &Target<'_>,
-    prefix: &str,
     clock: Option<&crate::runtime::Clock>,
     mut visit: impl FnMut(String) -> Result<()>,
 ) -> Result<()> {
@@ -501,27 +522,9 @@ fn visit_names(
         {
             clock.guard()?;
         }
-        let Ok(mut name) = item.map_err(|_| stale_source())?.file_name().into_string() else {
+        let Ok(name) = item.map_err(|_| stale_source())?.file_name().into_string() else {
             continue;
         };
-        if !name.starts_with(prefix) || !eligible(&name, false) {
-            continue;
-        }
-        let candidate = path.join(&name);
-        if target.excluded.contains(&candidate) || text(&candidate).and_then(safe_text).is_err() {
-            continue;
-        }
-        let Ok(meta) = target.dir.symlink_metadata(&name) else {
-            continue;
-        };
-        if !visible(&meta) || Some(key(&meta)) == target.excluded.id {
-            continue;
-        }
-        if meta.is_dir() {
-            name.push('/');
-        } else if !regular_leaf(&meta, FILE_CAP) || valid_path(&name).is_err() {
-            continue;
-        }
         visit(name)?;
     }
     if stamp(&target.dir.dir_metadata().map_err(|_| denied())?)? != before {
@@ -550,9 +553,19 @@ pub(crate) fn suggestions(
     {
         return Err(denied());
     }
-    let mut names = Vec::with_capacity(KEEP);
+    let mut names: Vec<String> = Vec::with_capacity(KEEP);
     let mut more = false;
-    visit_names(path, &target, prefix, Some(clock), |name| {
+    visit_names(path, &target, Some(clock), |name| {
+        // A directory suffix can only move this name later in byte order.
+        // Once nine eligible rows exist, an uninspected name after the
+        // eighth cannot change the page or its 'more' bit. Never use an
+        // excluded entry to decide either. Keep scanning for earlier names.
+        if !name.starts_with(prefix) || (more && name > names[KEEP - 1]) {
+            return Ok(());
+        }
+        let Some(name) = visible_name(path, &target, name) else {
+            return Ok(());
+        };
         // Only offer names that can be represented losslessly in @ syntax.
         if !name
             .chars()
@@ -605,8 +618,10 @@ pub(crate) fn list(
     safe_text(query)?;
     let mut names = Vec::new();
     let mut bytes = 0usize;
-    visit_names(path, &target, "", None, |name| {
-        if name.contains(query) {
+    visit_names(path, &target, None, |name| {
+        if let Some(name) = visible_name(path, &target, name)
+            && name.contains(query)
+        {
             bytes += name.len() + size_of::<String>();
             if bytes > DIRECTORY_BYTES {
                 return Err(listing_full());
@@ -650,6 +665,47 @@ mod tests {
             fs::write(p.join("add.py"), b"x=1\n").unwrap();
         }
         (temp, project, peer, state)
+    }
+
+    #[test]
+    fn early_name_filter_keeps_the_exact_first_eight_and_more_bit() {
+        use crate::runtime::{Clock, Limits};
+        use std::sync::{Arc, atomic::AtomicBool};
+        let (_temp, _, peer, state) = fixture();
+        let clock = Clock::new(Limits::new(8, 1024), Arc::new(AtomicBool::new(false)));
+        // Prefix ties reverse order when a directory gets its slash.
+        for name in ["p", "p1", "p2", "p1a", "p10"] {
+            fs::create_dir(peer.join(name)).unwrap();
+        }
+        fs::write(peer.join("p.rs"), "visible").unwrap();
+        fs::write(peer.join("p1.rs"), "visible").unwrap();
+        for n in 0..120 {
+            let i = 97 * n % 120;
+            fs::write(peer.join(format!("p{i:03}.ts")), "small").unwrap();
+            if n % 9 == 4 {
+                fs::write(peer.join(format!("p{i:03}-secret.ts")), "omitted").unwrap();
+            }
+        }
+        for i in 0..8 {
+            fs::write(peer.join(format!("only{i}.js")), "body").unwrap();
+        }
+        fs::write(peer.join("only9-private.js"), "excluded").unwrap();
+        symlink(peer.join("p.rs"), peer.join("onlyX.ts")).unwrap();
+        let view = list(&peer, &state, 1, 200, "").unwrap().unwrap();
+        assert_eq!(view["more"], false);
+        for prefix in [
+            "", "p", "p0", "p08", "p1", "p11", "p119", "p2", "only", "absent",
+        ] {
+            let expected: Vec<_> = view["text"]
+                .as_str()
+                .unwrap()
+                .lines()
+                .filter(|s| s.starts_with(prefix))
+                .collect();
+            let (actual, more) = suggestions(&peer, &state, prefix, &clock).unwrap();
+            assert_eq!(actual, expected[..expected.len().min(8)], "{prefix}");
+            assert_eq!(more, expected.len() > 8, "{prefix}");
+        }
     }
 
     #[test]
