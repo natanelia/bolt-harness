@@ -1,0 +1,378 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 8,
+      "distinct": 1384,
+      "generated": 2619,
+      "traces": {
+        "AllowedGuest": {
+          "steps": 3,
+          "violated": "NeverAllowedGuest"
+        },
+        "Cleanup": {
+          "steps": 6,
+          "violated": "NeverCleanup"
+        },
+        "ColdChoice": {
+          "steps": 3,
+          "violated": "NeverColdChoice"
+        },
+        "DeniedHost": {
+          "steps": 3,
+          "violated": "NeverDeniedHost"
+        },
+        "Draft": {
+          "steps": 3,
+          "violated": "NeverDraft"
+        },
+        "Expired": {
+          "steps": 4,
+          "violated": "NeverExpired"
+        },
+        "FailedReply": {
+          "steps": 4,
+          "violated": "NeverFailedReply"
+        },
+        "InterpreterOnly": {
+          "steps": 4,
+          "violated": "NeverInterpreterOnly"
+        },
+        "LatchedRetry": {
+          "steps": 6,
+          "violated": "NeverLatchedRetry"
+        },
+        "NarrowHit": {
+          "steps": 4,
+          "violated": "NeverNarrowHit"
+        },
+        "NewSession": {
+          "steps": 4,
+          "violated": "NeverNewSession"
+        },
+        "OriginalFD": {
+          "steps": 5,
+          "violated": "NeverOriginalFD"
+        },
+        "Residue": {
+          "steps": 6,
+          "violated": "NeverResidue"
+        },
+        "Revoked": {
+          "steps": 3,
+          "violated": "NeverRevoked"
+        },
+        "WiderMiss": {
+          "steps": 4,
+          "violated": "NeverWiderMiss"
+        },
+        "activate_on_choice": {
+          "steps": 3,
+          "violated": "ColdSwitch"
+        },
+        "any_pid": {
+          "steps": 3,
+          "violated": "Owned"
+        },
+        "any_uid": {
+          "steps": 3,
+          "violated": "Owned"
+        },
+        "assume_hit": {
+          "steps": 4,
+          "violated": "Eligible"
+        },
+        "deny_all": {
+          "steps": 3,
+          "violated": "Available"
+        },
+        "filter_in_key": {
+          "steps": 4,
+          "violated": "Stable"
+        },
+        "flush_on_choice": {
+          "steps": 3,
+          "violated": "NoRequest"
+        },
+        "forget_failure": {
+          "steps": 5,
+          "violated": "Latched"
+        },
+        "guest_before_open": {
+          "steps": 2,
+          "violated": "Local"
+        },
+        "ignore_owner": {
+          "steps": 4,
+          "violated": "Stable"
+        },
+        "ignore_schema": {
+          "steps": 4,
+          "violated": "Stable"
+        },
+        "implicit_retry": {
+          "steps": 6,
+          "violated": "OnlyOnce"
+        },
+        "infer_for_other_peer": {
+          "steps": 4,
+          "violated": "Quiet"
+        },
+        "infer_on_choice": {
+          "steps": 3,
+          "violated": "NoRequest"
+        },
+        "late_inference": {
+          "steps": 5,
+          "violated": "Stopped"
+        },
+        "narrow_unknown": {
+          "steps": 2,
+          "violated": "Fallback"
+        },
+        "offer_as_grant": {
+          "steps": 3,
+          "violated": "Authority"
+        },
+        "old_offer": {
+          "steps": 2,
+          "violated": "Local"
+        },
+        "remove_replaced": {
+          "steps": 4,
+          "violated": "Cleanup"
+        },
+        "reopen_name": {
+          "steps": 5,
+          "violated": "Pinned"
+        },
+        "reuse_after_restart": {
+          "steps": 4,
+          "violated": "Stable"
+        },
+        "revoked": {
+          "steps": 3,
+          "violated": "Authority"
+        },
+        "save_on_lost_reply": {
+          "steps": 4,
+          "violated": "Saved"
+        },
+        "skip_backend_pin": {
+          "steps": 5,
+          "violated": "Pinned"
+        },
+        "skip_expiry": {
+          "steps": 4,
+          "violated": "Eligible"
+        },
+        "skip_frame": {
+          "steps": 5,
+          "violated": "Frame"
+        },
+        "skip_metadata": {
+          "steps": 2,
+          "violated": "Profile"
+        },
+        "skip_preload_digest": {
+          "steps": 5,
+          "violated": "Pinned"
+        },
+        "spent_edits": {
+          "steps": 2,
+          "violated": "Local"
+        }
+      },
+      "version": "0.0.24"
+    },
+    "tlc": {
+      "depth": 8,
+      "distinct": 1384,
+      "generated": 2619,
+      "traces": {
+        "AllowedGuest": {
+          "steps": 3,
+          "violated": "NeverAllowedGuest"
+        },
+        "Cleanup": {
+          "steps": 6,
+          "violated": "NeverCleanup"
+        },
+        "ColdChoice": {
+          "steps": 3,
+          "violated": "NeverColdChoice"
+        },
+        "DeniedHost": {
+          "steps": 3,
+          "violated": "NeverDeniedHost"
+        },
+        "Draft": {
+          "steps": 3,
+          "violated": "NeverDraft"
+        },
+        "Expired": {
+          "steps": 4,
+          "violated": "NeverExpired"
+        },
+        "FailedReply": {
+          "steps": 4,
+          "violated": "NeverFailedReply"
+        },
+        "InterpreterOnly": {
+          "steps": 4,
+          "violated": "NeverInterpreterOnly"
+        },
+        "LatchedRetry": {
+          "steps": 6,
+          "violated": "NeverLatchedRetry"
+        },
+        "NarrowHit": {
+          "steps": 4,
+          "violated": "NeverNarrowHit"
+        },
+        "NewSession": {
+          "steps": 4,
+          "violated": "NeverNewSession"
+        },
+        "OriginalFD": {
+          "steps": 5,
+          "violated": "NeverOriginalFD"
+        },
+        "Residue": {
+          "steps": 6,
+          "violated": "NeverResidue"
+        },
+        "Revoked": {
+          "steps": 3,
+          "violated": "NeverRevoked"
+        },
+        "WiderMiss": {
+          "steps": 4,
+          "violated": "NeverWiderMiss"
+        },
+        "activate_on_choice": {
+          "steps": 3,
+          "violated": "ColdSwitch"
+        },
+        "any_pid": {
+          "steps": 3,
+          "violated": "Owned"
+        },
+        "any_uid": {
+          "steps": 3,
+          "violated": "Owned"
+        },
+        "assume_hit": {
+          "steps": 4,
+          "violated": "Eligible"
+        },
+        "deny_all": {
+          "steps": 3,
+          "violated": "Available"
+        },
+        "filter_in_key": {
+          "steps": 4,
+          "violated": "Stable"
+        },
+        "flush_on_choice": {
+          "steps": 3,
+          "violated": "NoRequest"
+        },
+        "forget_failure": {
+          "steps": 5,
+          "violated": "Latched"
+        },
+        "guest_before_open": {
+          "steps": 2,
+          "violated": "Local"
+        },
+        "ignore_owner": {
+          "steps": 4,
+          "violated": "Stable"
+        },
+        "ignore_schema": {
+          "steps": 4,
+          "violated": "Stable"
+        },
+        "implicit_retry": {
+          "steps": 6,
+          "violated": "OnlyOnce"
+        },
+        "infer_for_other_peer": {
+          "steps": 4,
+          "violated": "Quiet"
+        },
+        "infer_on_choice": {
+          "steps": 3,
+          "violated": "NoRequest"
+        },
+        "late_inference": {
+          "steps": 5,
+          "violated": "Stopped"
+        },
+        "narrow_unknown": {
+          "steps": 2,
+          "violated": "Fallback"
+        },
+        "offer_as_grant": {
+          "steps": 3,
+          "violated": "Authority"
+        },
+        "old_offer": {
+          "steps": 2,
+          "violated": "Local"
+        },
+        "remove_replaced": {
+          "steps": 4,
+          "violated": "Cleanup"
+        },
+        "reopen_name": {
+          "steps": 5,
+          "violated": "Pinned"
+        },
+        "reuse_after_restart": {
+          "steps": 4,
+          "violated": "Stable"
+        },
+        "revoked": {
+          "steps": 3,
+          "violated": "Authority"
+        },
+        "save_on_lost_reply": {
+          "steps": 4,
+          "violated": "Saved"
+        },
+        "skip_backend_pin": {
+          "steps": 5,
+          "violated": "Pinned"
+        },
+        "skip_expiry": {
+          "steps": 4,
+          "violated": "Eligible"
+        },
+        "skip_frame": {
+          "steps": 5,
+          "violated": "Frame"
+        },
+        "skip_metadata": {
+          "steps": 2,
+          "violated": "Profile"
+        },
+        "skip_preload_digest": {
+          "steps": 5,
+          "violated": "Pinned"
+        },
+        "spent_edits": {
+          "steps": 2,
+          "violated": "Local"
+        }
+      },
+      "version": "1.8.0"
+    }
+  },
+  "files": {
+    "LazyPeer.cfg": "f8489066815de4827567d7cc8a95ca726f6f9e108b3756a0f4317b23f7e657fa",
+    "LazyPeer.tla": "f00ab3a556ef694de88923e18887b74ef15066db444e1203947796cd0e6a0682",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "verify.py": "f259f6c1281b2bf1b1e48a9719f5526429f174a8e09430f49cad160a18174d08"
+  }
+}
