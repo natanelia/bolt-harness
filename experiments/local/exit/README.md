@@ -57,3 +57,21 @@ For the independent repeat, the diagnostic can retry the complete descriptor obs
 The [second recording](missing-prompt.jsonl) stops during pair 90. It has one warm-up pair, 89 complete measured pairs and a final unpaired normal exit. All 181 recorded sessions reported a clean return, a removed directory and a stopped child. During the other session of pair 90, the terminal observer failed to see both the cancellation notice and the restored prompt within four seconds. The recorder omitted the bytes. The reason is unknown. This disqualifies the run from a latency comparison and leaves the retained-model optimization disabled.
 
 [Failure diagnostics](observed.py) now record the size and presence of each terminal marker, tty state and evidence arriving during an additional four seconds **only after the measurement has failed**. The original deadline and failure stand. No repeated command or raw terminal text is involved. [Tests](test_observed.py) include a late complete frame that still cannot pass. To repeat the full comparison under this observer, substitute `observed.py` for `equal.py` on both capture and audit above.
+
+### Complete repeat under CPU load
+
+Keep normal Python cleanup. Retaining the model until process exit shortened background cleanup in 77 of 100 pairs. It did little for the time developers actually waited. Its p95 cancellation delay rose by 14% and terminal exit by 8%. Both exceed the 5% safeguard. Skipping Python exit handlers also complicates future tools that may need to flush state.
+
+The [new recording](observed.jsonl) contains a warm-up pair and 100 measured pairs. All 202 sessions returned to an editable prompt, left the source alone, stopped the child and removed its endpoint. The earlier missing prompt is still unexplained. It stays in its own recording.
+
+| Interval in ms | Normal p50 / p95 / max | Retained p50 / p95 / max | Median paired ratio | Retained wins |
+| --- | --- | --- | ---: | ---: |
+| Ctrl+C to editable prompt | 44.01 / 89.81 / 325.42 | 44.23 / 102.76 / 209.87 | 0.944 | 52 |
+| Exit to terminal close | 1.52 / 10.22 / 28.13 | 1.65 / 11.07 / 36.46 | 1.017 | 48 |
+| Exit to supervisor completion | 352.27 / 723.18 / 1120.32 | 247.36 / 528.04 / 736.64 | 0.712 | 77 |
+
+Both arms used the same two CPUs at reduced priority. The machine also ran a separate model evaluation on two other CPUs and intermittent terminal churn. The cgroup reported 121 throttled periods during the recording. Median worker PSS at the active sample was 2,236,739 KiB and 2,236,713 KiB respectively. This is a sample during loading and use, with no proof of which token was being evaluated. It excludes other processes. The two exit intervals begin at the same instant and must not be added.
+
+```sh
+python3 -ISB experiments/local/exit/observed.py --audit experiments/local/exit/observed.jsonl
+```
