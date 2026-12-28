@@ -37,3 +37,19 @@ The largest compact peer peak RSS was 2,365,804 KiB. The maximum sampled control
 lab=experiments/local/private-tools
 python3 -ISB "$lab/trial.py" --audit "$lab/native.jsonl" --scripted "$lab/scripted.jsonl"
 ```
+
+## Transfer protocol
+
+[Study](study.py) uses all eight [independent tasks](../fresh-sandbox/README.md), the original grader, unchanged controller, absolute timeouts, model, CPU count, decoys and sibling denials. It verifies the original fourteen scripted controls before proceeding, then exercises the shorter form on each of the eight positive scripts in fresh terminals. [All twenty steps](transfer-script.jsonl) could be expressed in the new vocabulary. Both the original and the short opening of every native conversation must match their scripted digests.
+
+The [worker](study_worker.py) has no answer or expected edit during inference. Each step retains an original controller digest, a planned model prompt and grammar digest, and the actual decoder input where available. The original worker's scope filter runs on the full translated action. Extra decoder calls or a change to the prompt, limits, usage or projected action stop the trial. The independent grader still reads the final on-disk originals, reviewed private patch, current citations and outcome. Lost or unfinished attempts retain their place in the denominator.
+
+```sh
+lab=experiments/local/private-tools
+python3 -ISB -m unittest discover -s "$lab"
+python3 -ISB "$lab/study.py" --audit "$lab/transfer-script.jsonl"
+taskset -c 4 "$PYTHON" -IB "$lab/study.py" --binary "$BH" --capture "$OUT/control.jsonl"
+taskset -c 2,3 "$PYTHON" -IB "$lab/study.py" --binary "$BH" --gguf "$GGUF" \
+    --scripted "$OUT/control.jsonl" --capture "$OUT/trial.jsonl"
+python3 -ISB "$lab/study.py" --audit "$OUT/trial.jsonl" --scripted "$OUT/control.jsonl"
+```
