@@ -1,0 +1,144 @@
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -28,6 +28,14 @@
+ pub use pins::{Pin, Pins};
+ use serde_json::{Value, json};
+ use sha2::{Digest, Sha256};
++use std::time::Instant;
++
++#[inline(always)]
++fn measure(cost: &mut u64, start: &mut Instant) {
++    let end = Instant::now();
++    *cost += (end - *start).as_nanos() as u64;
++    *start = end;
++}
+ 
+ const CHAT_PAGE: usize = 12 * 1024;
+ const PAGE: usize = 64 * 1024;
+@@ -444,6 +452,7 @@
+     buffer: Box<[u8]>,
+     listing: Listing,
+     input: Input<'a>,
++    costs: [u64; 10],
+     verify: bool,
+     tree: Sha256,
+     // Requested only on a fresh, independent recheck of an old CLI pin.
+@@ -465,6 +474,7 @@
+     }
+ 
+     fn file(&mut self, dir: &Dir, name: &str, path: &str, single: bool) -> Result<()> {
++        let mut tick = Instant::now();
+         self.clock.guard()?;
+         if self.paths.is_some() {
+             let meta = dir
+@@ -504,6 +514,7 @@
+             return Ok(());
+         }
+         let (mut file, meta) = checked_leaf(dir, name, MAX_FILE)?;
++        measure(&mut self.costs[0], &mut tick);
+         if self.buffer.is_empty() {
+             self.buffer = vec![0; PAGE].into_boxed_slice();
+         }
+@@ -539,12 +550,14 @@
+             {
+                 window.collect(0, 1, 1, "", true)?;
+             }
++            measure(&mut self.costs[1], &mut tick);
+             while offset < len {
+                 self.clock.guard()?;
+                 let filled = PAGE.min(len - offset);
+                 let buf = &mut self.buffer[..filled];
+                 file.read_exact(&mut buf[retained..])
+                     .map_err(|e| Problem::io("Cannot read source page", e))?;
++                measure(&mut self.costs[2], &mut tick);
+                 let fresh = &buf[retained..];
+                 if let Some(hash) = &mut body {
+                     hash.update(fresh);
+@@ -554,6 +567,7 @@
+                 } else {
+                     self.tree.update(fresh);
+                 }
++                measure(&mut self.costs[3], &mut tick);
+                 if self.verify {
+                     offset += filled;
+                     continue;
+@@ -566,6 +580,7 @@
+                     boundary(text, text.len() - LOOKAHEAD)
+                 };
+                 screen.page(text, take)?;
++                measure(&mut self.costs[4], &mut tick);
+                 for pattern in &mut self.patterns {
+                     pattern.scan(path, offset, line, text, take);
+                 }
+@@ -591,9 +606,13 @@
+                 if retained > 0 {
+                     buf.copy_within(take.., 0);
+                 }
++                measure(&mut self.costs[5], &mut tick);
+             }
+             Ok(())
+         })?;
++        measure(&mut self.costs[6], &mut tick);
++        drop(file);
++        measure(&mut self.costs[7], &mut tick);
+         if let Some(hash) = body {
+             let prefix = self.tree.finalize_reset();
+             self.tree.update(LARGE_SCHEME.as_bytes());
+@@ -616,6 +635,7 @@
+         type Span = std::ops::Range<u32>;
+         const _: () = assert!(NAMES_BUDGET <= u32::MAX as usize);
+         const SPARE: usize = 96 - 4 * size_of::<(Span, bool)>();
++        let mut tick = Instant::now();
+         let mut names = String::new();
+         let mut children = Vec::new();
+         let filter = self.globs.directory(prefix);
+@@ -678,6 +698,7 @@
+         if fold {
+             children.sort_unstable_by_key(|(span, _)| label(span));
+         }
++        measure(&mut self.costs[9], &mut tick);
+         // Only the recursion stack retains a path. Matching pages copy
+         // the names they actually return before this buffer is reused.
+         let mut path = String::with_capacity(prefix.len() + 256);
+@@ -707,6 +728,7 @@
+         )))]
+         let consumed = 0;
+         for (span, is_dir) in children.into_iter().skip(consumed) {
++            let mut tick = Instant::now();
+             let name = &names[range(&span)];
+             path.truncate(from);
+             path.push_str(name);
+@@ -721,6 +743,7 @@
+                 if !self.verify {
+                     safe_text(&path)?;
+                 }
++                measure(&mut self.costs[8], &mut tick);
+                 self.file(dir, name, &path, false)?;
+             }
+         }
+@@ -728,6 +751,8 @@
+     }
+ 
+     fn pass(&mut self, base: &Path, selected: &str, folder: bool) -> Result<String> {
++        let started = Instant::now();
++        self.costs = [0;10];
+         self.files = 0;
+         self.entries = 0;
+         self.bytes = 0;
+@@ -770,6 +795,8 @@
+             previous.update(omissions);
+         }
+         self.clock.guard()?;
++        let duration = started.elapsed().as_nanos();
++        eprintln!("[{}, {}, {:?}]", self.verify, duration, self.costs);
+         Ok(hex::encode(self.tree.finalize_reset()))
+     }
+ 
+@@ -1005,6 +1032,7 @@
+         output,
+         paths: None,
+         input: Input::Live,
++        costs: [0;10],
+         verify: false,
+         tree: Sha256::new(),
+         legacy: None,
