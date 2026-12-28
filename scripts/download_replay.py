@@ -84,7 +84,7 @@ class Review:
             for file, digest in (("check_app_install.py", app["driver"]), ("check_statusline.py", app["terminal"]),
                                  ("check_host_cancel.py", app["installation"]["interrupt"]["driver_sha256"]),
                                  ("check_vouchers.py", app["installation"]["vouchers"]["driver"])):
-                require(bundle.common["scripts/" + file] == digest, "Different install driver " + file)
+                require(bundle.common.get("scripts/" + file) == digest, "Different install driver " + file)
             if llvm:
                 exact(readback_check(release, bundle, llvm, folder / "readback.json"),
                       checked["llvm"], "LLVM pairing")

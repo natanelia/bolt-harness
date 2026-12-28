@@ -98,6 +98,8 @@ Each request can send selected excerpts and tool results to AWS. Each decision r
 
 ## Choose a build
 
+[App sizes and installation checks](evidence/alpha11/downloads/README.md) · [Linux local model option](evidence/alpha11/downloads/local/README.md)
+
 For the smallest download, choose the `Bolt-5.0.0-alpha.11-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
 
 | Computer | App archive ending | Tested in this preview |

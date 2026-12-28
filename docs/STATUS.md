@@ -2,7 +2,7 @@
 
 28 December 2026 · Unsigned preview 5.0.0-alpha.11 · [Master PRD, revision 3](PRD.md)
 
-[Measurements](../evidence/alpha11/RESULTS.md) · [Platform checks](../evidence/alpha11/platforms/README.md) · [Previous preview](../evidence/alpha10/RESULTS.md)
+[Measurements](../evidence/alpha11/RESULTS.md) · [Platform checks](../evidence/alpha11/platforms/README.md) · [Verified download records](../evidence/alpha11/downloads/README.md) · [Previous preview](../evidence/alpha10/RESULTS.md)
 
 **Gate B remains open.** Bolt can investigate a bug, carry a private draft through later turns and deliver an inert patch for review. The same checker accepts an external diff. A verified result applies to the recorded checks and revision. Independent grading, native host coverage, live model quality, provider costs and developer acceptance still limit release.
 

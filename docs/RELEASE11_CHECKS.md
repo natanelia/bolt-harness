@@ -60,4 +60,8 @@ python3 -EsB scripts/check_release11.py --records "$LAB" \
 
 Supply the observation arguments, `--binary`, `--capture` and all four packaging arguments together with `--require all` to require every group. This also checks the selected evidence against the archives. Use `--expect HEX` when you have an independent digest for that exact selection of inputs.
 
+## 4. Check the finished packages
+
+The [app reports](../evidence/alpha11/downloads/README.md) and [optional CPU launcher reports](../evidence/alpha11/downloads/local/README.md) came after packaging. Use a trusted checkout containing those reports to compare the exact download bytes and see which installation paths were exercised. The hashes are also available without opening or running the archives.
+
 **Scope.** These are preview checks. The [production gates](PRD.md#11-release-criteria-and-build-order) include real account, hardware, long-run, field and signing evidence. The reader never treats an offline replay as production approval. See [the previous release](RELEASE10_CHECKS.md) for the alpha.10 procedure.
