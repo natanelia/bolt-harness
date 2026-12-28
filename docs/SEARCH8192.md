@@ -1,5 +1,11 @@
 # Searching 8,192 files and reading 32 MiB
 
+## Alpha.11 source builds · Search, open, search again
+
+On a warm tree, the [second search](../experiments/search/navigation/README.md#independent-repeat) fell from 119.23 to 62.32 ms at the median. After `/view`, Bolt can compare one new complete scan with a previously checked directory. It still reads every eligible file. A difference requires another pass.
+
+Across 100 paired rounds, the whole sequence took 183.07 / 273.08 ms (p50 / p95) by default, 102.03 / 164.25 with the optional readers and 182.67 / 322.28 through the warm Codex executor. Direct shell utilities took 68.89 / 114.55. The first serial search still took 119.63 ms against Codex at 73.51 ms. The parallel version used more CPU. These are local tool timings on a 4 MiB synthetic tree with no model inference. The reported improvement requires source newer than the alpha.10 download.
+
 ## Alpha.10 terminal comparison
 
 On [this warm terminal trial](../evidence/alpha10/files/README.md), the default grouped search had a lower median than Codex with four ripgrep workers on five of six workloads. The exception was the 8,192-file tree. Both clients started once outside the timings. The measured request used four literals and had to agree on hits, locations and an absence. No model ran.
