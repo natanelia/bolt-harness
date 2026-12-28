@@ -1,0 +1,96 @@
+{
+  "info": {
+    "app_sha256": "291f83f69c2d5ba7f02a08bb43bdcaf7faac68e5c8feda4f2bcb1e0a100ddc06",
+    "bytes": 4501690,
+    "file": "Bolt-Local-0.2.0-linux-x86_64.tar.gz",
+    "files": 285,
+    "launcher": "f851476002b08f7a238803f95131585935c49995dd7f60f4034fd3f829d3ebd0",
+    "sha256": "a16551068ed78b8c96005bdb83934254b04960aa7a258934648f8e8a18428688",
+    "terminal": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10"
+  },
+  "manual_guided": {
+    "citation": true,
+    "expected_value": true,
+    "native": true
+  },
+  "probes": {
+    "fixture": {
+      "app_sha256": "291f83f69c2d5ba7f02a08bb43bdcaf7faac68e5c8feda4f2bcb1e0a100ddc06",
+      "bytes": 4501690,
+      "dependency_notices": 30,
+      "file": "Bolt-Local-0.2.0-linux-x86_64.tar.gz",
+      "files": 285,
+      "first_request": true,
+      "fixture": true,
+      "launcher": "f851476002b08f7a238803f95131585935c49995dd7f60f4034fd3f829d3ebd0",
+      "sha256": "a16551068ed78b8c96005bdb83934254b04960aa7a258934648f8e8a18428688",
+      "shutdown": [
+        "SIGKILL",
+        "/exit"
+      ],
+      "terminal": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+      "unchanged": true
+    },
+    "idle": {
+      "app_sha256": "291f83f69c2d5ba7f02a08bb43bdcaf7faac68e5c8feda4f2bcb1e0a100ddc06",
+      "bytes": 4501690,
+      "dependency_notices": 30,
+      "file": "Bolt-Local-0.2.0-linux-x86_64.tar.gz",
+      "files": 285,
+      "first_request": false,
+      "fixture": false,
+      "launcher": "f851476002b08f7a238803f95131585935c49995dd7f60f4034fd3f829d3ebd0",
+      "sha256": "a16551068ed78b8c96005bdb83934254b04960aa7a258934648f8e8a18428688",
+      "shutdown": [
+        "SIGKILL",
+        "/exit"
+      ],
+      "terminal": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+      "unchanged": true,
+      "welcome": {
+        "clean_exits": 2,
+        "discarded_second_line": true,
+        "immediate_reopen": true,
+        "inactive_until_request": true,
+        "model": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+        "profile_saved": true,
+        "profile_unchanged": true,
+        "question": false,
+        "schema": "bolt.local.welcome/1",
+        "source_unchanged": true
+      }
+    },
+    "infer": {
+      "app_sha256": "291f83f69c2d5ba7f02a08bb43bdcaf7faac68e5c8feda4f2bcb1e0a100ddc06",
+      "bytes": 4501690,
+      "dependency_notices": 30,
+      "file": "Bolt-Local-0.2.0-linux-x86_64.tar.gz",
+      "files": 285,
+      "first_request": true,
+      "fixture": false,
+      "launcher": "f851476002b08f7a238803f95131585935c49995dd7f60f4034fd3f829d3ebd0",
+      "sha256": "a16551068ed78b8c96005bdb83934254b04960aa7a258934648f8e8a18428688",
+      "shutdown": [
+        "SIGKILL",
+        "/exit"
+      ],
+      "terminal": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+      "unchanged": true,
+      "welcome": {
+        "cited": true,
+        "clean_exits": 2,
+        "discarded_second_line": true,
+        "expected_value": true,
+        "immediate_reopen": true,
+        "inactive_until_request": true,
+        "model": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+        "profile_saved": true,
+        "profile_unchanged": true,
+        "question": true,
+        "schema": "bolt.local.welcome/1",
+        "source_unchanged": true
+      }
+    }
+  },
+  "schema": "bolt.local.release/1"
+}

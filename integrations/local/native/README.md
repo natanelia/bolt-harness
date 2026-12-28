@@ -71,9 +71,15 @@ Build on Linux from the repository root after producing the two pinned inputs. C
 ```sh
 python3 -ISB scripts/test_package_local.py
 python3 -ISB scripts/package_local.py --app "$APP" --launcher "$STARTER" --out "$OUT"
-DOWNLOAD="$OUT/Bolt-Local-0.1.0-linux-x86_64.tar.gz"
+DOWNLOAD="$OUT/Bolt-Local-0.2.0-linux-x86_64.tar.gz"
 python3 -ISB scripts/package_local.py --app "$APP" --launcher "$STARTER" --audit "$DOWNLOAD"
 python3 -IB scripts/check_local_bundle.py --app "$APP" --launcher "$STARTER" --archive "$DOWNLOAD"
 ```
 
-Use `--gguf "$GGUF"` with the pinned local Python to test idle startup or add `--infer` to ask the model one read-only source question. A successful launcher check confirms loading and cleanup. The separate answer and citation observations describe model quality on that example.
+Use `--gguf "$GGUF"` with the pinned local Python to test idle startup or add `--infer` to ask one read-only source question per setup path. A successful launcher check confirms loading and cleanup. The separate answer and citation observations describe model quality on that example.
+
+**0.2.0 archive.** [Two identical packages and live setup checks](../../../evidence/development/local-open/package.json) · [Idle time and memory](../../../evidence/development/local-open/README.md) · [Permission round trip](../../../experiments/local/launcher-reads/README.md)
+
+The 4,501,690-byte unsigned archive has SHA-256 `a16551068ed78b8c96005bdb83934254b04960aa7a258934648f8e8a18428688`. Check the archive before extracting. This value covers the separate companion, which includes the unchanged alpha.10 terminal. Its checksum is different from the regular app download.
+
+With the ordinary Auto setting, the Python bridge recognizes two exact alpha.10 tool schemas in the Read only and Sandboxed paths. It narrows the decoder choices using the controller's current rights and opened files. The filter applies after the peer has compared its cache key against the original schema. It grants no permissions. Other schemas, add-ons, Trusted and Full access keep the existing path. The controller checks every requested operation. A recognized tool shape can still result in an incorrect answer or patch.

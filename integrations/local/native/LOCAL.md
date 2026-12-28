@@ -16,7 +16,7 @@ The initial setup reads the model for its SHA-256 digest. Your paths, model iden
 2. To work across folders, choose **Sandboxed**. Name a sibling file in your request. Use `/review` to check a private draft. Running supported programs needs the separate Linux test guest.
 3. Enter `/exit` to close the chat. Reopening creates a fresh private connection. You can keep the same model profile.
 
-This route needs no sign-in, paid endpoint or model service. Permissions govern Bolt's actions. Bolt can retain local history. A local model can still produce an incorrect answer or patch. Trusted and Full access can modify real files. Ordinary chat history and permissions remain separate from model setup.
+This route needs no sign-in, paid endpoint or model service. In ordinary Read only and Sandboxed chat, the decoder narrows the actions the local model can propose for supported tool schemas. The Rust terminal still checks permissions on every action. Bolt can retain local history. A local model can still produce an incorrect answer or patch. Trusted and Full access can modify real files. Ordinary chat history and permissions remain separate from model setup.
 
 ## Optional settings
 

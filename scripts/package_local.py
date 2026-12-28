@@ -12,21 +12,23 @@ import tomllib
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bolt-Local-0.1.0-linux-x86_64"
+VERSION = "0.2.0"
+NAME = f"Bolt-Local-{VERSION}-linux-x86_64"
 APP = "Bolt-5.0.0-alpha.10-preview-app-linux-x86_64"
 APP_SHA = "291f83f69c2d5ba7f02a08bb43bdcaf7faac68e5c8feda4f2bcb1e0a100ddc06"
 BOLT = "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10"
-STARTER = "5db8ef0c06e52773479513f9c7f9e989e664d49767955b0287ad6770d0f8ccfe"
-SOURCE = "3eff293591ef4381a9be2f7828524e72f76f1b43"
+STARTER = "f851476002b08f7a238803f95131585935c49995dd7f60f4034fd3f829d3ebd0"
+SOURCE = "9d781369c048d8db8cb8c868243643f84579fc0c"
 LOCAL = "integrations/local/"
 LIMIT = 20 * 1024**2
 INPUTS = {
-    "chat.py": "f4946d81983afa348cf4ae9c288980217f06ba6f67560788c76d5ec3c841858d",
+    "chat.py": "e30588f0b52b2bdf6ce6f262ca5a3dede4c56d8c6f10f761f3cd5405301f9148",
     "peer.py": "8de03fc7cefc941ef758c63cf29e81221b050399ec6dece1e884ddfb63428d3a",
-    "native/Cargo.toml": "7a5476901778442e55a091503e4b97f1a633f0b6adfee7eed1096c4bbb5a229c",
-    "native/Cargo.lock": "3a58cc1e4c58b18674c26536dea7371a423423d053f64c304af0a062e4adfab3",
+    "native/Cargo.toml": "7ea76fea92f047c3c438e1247e6073713baf09ca4d1254670b738f56d5e05dfb",
+    "native/Cargo.lock": "649f7540432f041853f32fab102eb98fda9fea55715cd102e74175effde64973",
+    "native/src/setup.rs": "b50aeadb80fb2ccb8e785e57aa19fa69d8fa42e7b5083f7d602dec6aa53858b2",
     "native/src/checks.rs": "5571f16e8cedab8543c05ee68b28a0e5334c3dd5081ac733a9411fe6f5c6ed9e",
-    "native/src/main.rs": "5c28f2f681f56ebad54e3509e97775e2bd4e1645dd56301278dc1722a8c59a7a",
+    "native/src/main.rs": "ff1775b9d10eef4d9c90ca8c9e83f3835dc1b27af9a73ce0ee80be39f3972c06",
 }
 
 
