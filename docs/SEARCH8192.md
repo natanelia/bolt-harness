@@ -17,6 +17,8 @@ For eight excerpts from a single 32 MiB file, elapsed time was 44.646 / 63.239 m
 
 In a [separate sibling-folder experiment](../experiments/search/folder/README.md#follow-up-with-activity-checks) a second search with a previous comparison and an activity check took 76.678 ms at the median. Two complete walks took 129.597 ms. This benefit requires an earlier complete scan in the same terminal.
 
+In a [new 100-round series](../experiments/search/compact/README.md#results-on-28-december-2026) the released parallel reader finished earlier than Codex 53 times and the default serial reader once. Giving the calling thread its own file group reduced CPU use, but the primary experiment took 9.6% longer in the terminal than the released parallel option on the paired median. Reducing buffers cut median fresh-process peak RSS from 3,960 to 3,640 KiB. The buffered alternative failed to repeat its small terminal gain in fresh processes. The released search is unchanged.
+
 ## Earlier alpha.11 source builds · Search, open, search again
 
 On a warm tree, the [second search](../experiments/search/navigation/README.md#independent-repeat) fell from 119.23 to 62.32 ms at the median. After `/view`, Bolt can compare one new complete scan with a previously checked directory. It still reads every eligible file. A difference requires another pass.
