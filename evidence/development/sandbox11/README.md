@@ -53,3 +53,15 @@ The [driver](../../../scripts/check_sandbox_search.py) used Linux x86-64 on both
 python3 -ISB scripts/check_sandbox_search.py "$BEFORE" --control
 python3 -ISB scripts/check_sandbox_search.py "$AFTER"
 ```
+
+## A search is separate from opening a file
+
+[Linux terminal recording](folders.json) · [Driver](../../../scripts/check_sandbox_folders.py) · Build `070944f` using `cargo build --offline --locked --features checkpoint --bin bh` with debug symbols and incremental compilation off.
+
+Eighteen local commands used zero model requests. They exercised quoted and absolute folders, several search terms, hidden entries, an oversized file, source screening, conflicting path names, invalid selections and a permission downgrade. A folder with 23 occurrences showed only the first eight and kept an independent last-line match for another term.
+
+Six chats used 20 scripted decisions. Two answers cited the exact file and line. An intervening private edit changed the search results in the draft and left the local preview intact. A script named by search alone could not run. Adding a source file or making a same-length change in a file with no previous hits invalidated a pending answer, including when the original modification time was restored. All host changes in those two scenarios came from the test fixture. No guest, external model, host command or verified verdict was involved.
+
+```sh
+python3 -ISB scripts/check_sandbox_folders.py target/debug/bh
+```

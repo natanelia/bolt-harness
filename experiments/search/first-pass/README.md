@@ -44,3 +44,20 @@ The [share calculator](shares.py) divides each group's time by the sum of both p
 lab=experiments/search/first-pass
 python3 -ISB "$lab/shares.py" "$lab/loaded.jsonl"
 ```
+
+## After local inference stopped
+
+The [second recording](quiet.jsonl) uses the same hardware, executables, checks, warm-up and 100 pairs per size. The local model and compiler were idle. Periodic terminal churn continued. The cgroup reported zero throttled periods. The host remained shared.
+
+| Files | Ordinary wall p50 / p95 ms | Timed wall p50 / p95 ms | Paired wall ratio p50 | Ordinary CPU p50 / p95 ms | Ordinary peak RSS p50 KiB |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8,192 | 149.994 / 388.018 | 160.490 / 277.524 | 1.068 | 149.244 / 280.629 | 3,536 |
+| 1,024 | 29.242 / 54.287 | 29.766 / 61.478 | 1.039 | 29.011 / 53.256 | 3,408 |
+
+For 8,192 files the median open/read/end/close share was **77.85%**, including 37.93% for opening. Listing took 6.68%, screening and matching 2.72% and matching alone 1.52%. For 1,024 files these were 48.10%, 21.18%, 5.21%, 10.25% and 5.03%. The ranking survived the change in host load. Tail latency varied substantially. These recordings cannot isolate the impact of hardware contention or compare one harness with another.
+
+A first walk and a second walk both involve reopening the entire tree. A better next candidate for repeated searches is to use the last complete identity in the same terminal as one side of the comparison. Keep a full current read and repeat it when the comparison changes. Do not cache excerpts or pass along the previous authority.
+
+```sh
+python3 -ISB experiments/search/first-pass/shares.py experiments/search/first-pass/quiet.jsonl
+```
