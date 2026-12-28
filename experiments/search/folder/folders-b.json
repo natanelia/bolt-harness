@@ -1,0 +1,82 @@
+{
+  "binary": "0b7672f4194e53a0cc78ab31f8bc3aa3f9ec57afc36a14be382491c21693ae7e",
+  "decisions": 20,
+  "driver": "2fc7a816e025ca1232d36d4c116b63f654a6df0bab19a7339375f252c3bc8b2d",
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "local": 18,
+  "machine": "x86_64",
+  "peer": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "schema": "bolt.sandbox-check/1",
+  "tasks": [
+    {
+      "exit": 0,
+      "guest_runs": 0,
+      "host_changes": false,
+      "operations": [
+        "inspect",
+        "inspect",
+        "finish"
+      ],
+      "task": "/ask Find the sibling rate"
+    },
+    {
+      "exit": 5,
+      "guest_runs": 0,
+      "host_changes": false,
+      "operations": [
+        "inspect",
+        "run",
+        "run"
+      ],
+      "task": "Search alone cannot run"
+    },
+    {
+      "exit": 5,
+      "guest_runs": 0,
+      "host_changes": false,
+      "operations": [
+        "inspect",
+        "inspect",
+        "change",
+        "inspect",
+        "finish"
+      ],
+      "task": "Edit and search again"
+    },
+    {
+      "exit": 0,
+      "guest_runs": 0,
+      "host_changes": false,
+      "operations": [
+        "inspect",
+        "inspect",
+        "finish"
+      ],
+      "task": "/ask Find my pending rate"
+    },
+    {
+      "exit": 5,
+      "guest_runs": 0,
+      "host_changes": false,
+      "operations": [
+        "inspect",
+        "inspect",
+        "finish"
+      ],
+      "task": "/ask Check for an absent label"
+    },
+    {
+      "exit": 5,
+      "guest_runs": 0,
+      "host_changes": false,
+      "operations": [
+        "inspect",
+        "inspect",
+        "finish"
+      ],
+      "task": "/ask Change an unmentioned file"
+    }
+  ]
+}

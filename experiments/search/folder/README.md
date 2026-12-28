@@ -22,3 +22,19 @@ python3 -ISB scripts/check_sandbox_walks.py "$REUSE"
 taskset -c 3 python3 -ISB "$lab/paired.py" --twice "$CONTROL" --reuse "$REUSE" --capture "$OUT"
 python3 -ISB "$lab/paired.py" --audit "$OUT"
 ```
+
+## Measured on Linux x86-64
+
+[All 100 pairs](results.jsonl) · Xeon Platinum 8573C · CPU 3 · Linux 6.18.64 · warm overlayfs · Rust release with the checkpoint feature · zero throttled periods reported in this interval. The machine is shared. Both terminal processes stayed open. Background test work and the longer terminal churn trial could overlap.
+
+| Duration, p50 / p95 in ms | Two walks | Compare previous | Faster pairs | Median paired ratio |
+| --- | ---: | ---: | ---: | ---: |
+| First search | 139.445 / 217.435 | 140.103 / 215.301 | 50 / 100 | 1.000 |
+| Second search | 139.128 / 176.249 | 70.056 / 102.438 | 98 / 100 | 0.507 |
+| Both searches | 277.745 / 367.632 | 211.143 / 322.947 | 92 / 100 | 0.756 |
+
+Both commands together used 276.140 / 357.997 ms of scheduler CPU on the original and 209.466 / 296.042 ms on the candidate. Median settled controller PSS was 4,976 KiB on each side. VmHWM was 5,220 and 5,156 KiB. PSS samples omit transient work and the other fixture processes. VmHWM is approximate.
+
+The [first watcher](walks-a.json) counted 56 opens of the two visible files and the [second watcher](walks-b.json) counted 44. Both recorded zero opens of the excluded file. The six unchanged adjacent searches saved one open on **each** visible file. The other reads were unchanged. The [first controller](folders-a.json) and [second controller](folders-b.json) also agreed on all 18 local commands and six scripted chats. Run `python3 -ISB experiments/search/folder/audit.py` for those checks.
+
+Keep the last full comparison for this narrow use. Every search still reads the current eligible bytes. The timing gain is specific to consecutive, unchanged local searches. It does not include setup, inference, a changed tree or an independent competitor. A live walk can observe different files at different moments. Both implementations require a separate stable snapshot for a point-in-time claim.

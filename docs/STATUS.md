@@ -10,7 +10,7 @@ In alpha.11 source builds, a [Sandboxed file reference](TERMINAL_GOALS.md#work-a
 
 [Two Linux builds](../evidence/development/sandbox11/README.md) agreed on the selected files, private edits and refusals. The [TLA+ checks](../formal/selected/README.md) guided a change to recheck originals after saving intent. All 16 permission transitions ran without a new static envelope. Cache usage was unavailable in that fixture.
 
-Use `/find @../billing rate` in Sandboxed to search a folder locally. The agent can also search for code in a named folder and then open the files it needs. [Terminal checks](../scripts/check_sandbox_folders.py) cover new files, edits to other files with no previous hits, private drafts, rejected inputs and a script denied access to an unopened file.
+Use `/find @../billing rate` in Sandboxed to search a folder locally. The agent can also search for code in a named folder and then open the files it needs. In [100 terminal pairs](../experiments/search/folder/README.md#measured-on-linux-x86-64) on 8,192 files, the second consecutive search fell from 139 to 70 ms at the median. First-search time was nearly unchanged. [Terminal checks](../scripts/check_sandbox_folders.py) cover new files, edits to other files with no previous hits, private drafts, rejected inputs and a script denied access to an unopened file.
 
 A [sibling import](TERMINAL_GOALS.md#work-across-folders) can keep its original spelling in alpha.11. The [terminal checks](../scripts/check_sandbox_layout.py) cover edited JavaScript, a TypeScript entry in a sibling folder, a nested Python script, stale draft omissions and five refused commands. No host folders are mounted.
 

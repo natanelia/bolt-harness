@@ -1,0 +1,150 @@
+{
+  "binary": "466023b59be7728eea15968466807cb77604540b913c6a55c3327f3d5aa24069",
+  "control": true,
+  "decisions": 0,
+  "driver": "b193264d21fab0a1ec26665e127c83f2557c7f4aaab1c9f60feb2e8fa79a1f46",
+  "fixture": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "schema": "bolt.sandbox-check/1",
+  "searches": [
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find-all @../other [\"seen\", \"never\"]",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other missing",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other blue",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other missing",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other missing",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other",
+      "opens": {
+        ".env": 0,
+        "note.js": 0,
+        "rate.py": 0
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../third OTHER",
+      "opens": {
+        ".env": 0,
+        "note.js": 0,
+        "rate.py": 0
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 0,
+        "rate.py": 0
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    },
+    {
+      "command": "/find @../other RATE",
+      "opens": {
+        ".env": 0,
+        "note.js": 2,
+        "rate.py": 2
+      }
+    }
+  ]
+}
