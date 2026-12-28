@@ -177,6 +177,18 @@ impl Menu {
 }
 
 impl Editor {
+    pub(super) fn resize_with_names(&mut self, size: (usize, usize)) {
+        self.composer.resize(size);
+        // Dropping the menu altogether could turn a queued Enter into
+        // a submit of a partial path. Release the lookup and all names,
+        // but leave the normal one-key dismissal in place.
+        if self.composer.small
+            && let Some(menu) = self.names.as_deref_mut()
+        {
+            *menu = Menu::Note("Lookup closed · Esc to dismiss");
+        }
+    }
+
     pub(super) fn cancel_names(&mut self) -> bool {
         self.names.take().is_some()
     }
@@ -243,8 +255,9 @@ impl Editor {
         let Some(pending) = request(&self.draft) else {
             return false;
         };
+        // Even an immediate reply must wait for a frame. Otherwise a
+        // trailing Enter from this same read could fill an unseen name.
         self.names = Some(Box::new(Menu::Waiting(pending)));
-        self.refresh_names();
         true
     }
 
@@ -293,6 +306,50 @@ mod tests {
         assert!(signal.try_send(result).is_ok());
         let mut job = Some(job);
         assert!(e.request_names(&mut |_| job.take()));
+        assert!(e.waiting());
+        assert!(e.refresh_names());
+    }
+
+    #[test]
+    fn queued_fill_cannot_choose_an_immediate_reply_before_render() {
+        for key in *b"\r\t" {
+            let mut e = composer();
+            let (job, _, signal) = Pending::channel();
+            assert!(signal.try_send(Ok(two())).is_ok());
+            let mut job = Some(job);
+            assert!(e.request_names(&mut |_| job.take()));
+            assert_eq!(e.key(key), None);
+            assert!(e.names.is_none());
+            assert_eq!(e.draft, "check @../ra");
+            assert!(!e.refresh_names());
+        }
+    }
+
+    #[test]
+    fn tiny_resize_cannot_select_a_hidden_name_or_submit_an_unfinished_path() {
+        for size in [(21, 50), (80, 5)] {
+            for ready in [false, true] {
+                for key in *b"\r\t" {
+                    let mut e = composer();
+                    let (job, cancel, signal) = Pending::channel();
+                    let mut job = Some(job);
+                    assert!(e.request_names(&mut |_| job.take()));
+                    if ready {
+                        assert!(signal.try_send(Ok(two())).is_ok());
+                        assert!(e.refresh_names());
+                    }
+                    e.resize_with_names(size);
+                    assert!(cancel.load(Ordering::Acquire));
+                    assert!(!e.refresh_names());
+                    assert_eq!(e.key(key), None);
+                    assert!(e.names.is_none());
+                    assert_eq!(e.draft, "check @../ra");
+                    e.resize_with_names((80, 24));
+                    assert_eq!(e.key(b'x'), None);
+                    assert_eq!(e.draft, "check @../rax");
+                }
+            }
+        }
     }
 
     #[cfg(unix)]

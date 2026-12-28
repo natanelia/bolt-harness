@@ -298,10 +298,7 @@ impl Editor {
                 let ready = self.refresh_names();
                 if raw.is_some() && (changed != size || dismissed || ready) {
                     size = changed;
-                    self.composer.resize(size);
-                    if self.composer.small {
-                        self.cancel_names();
-                    }
+                    self.resize_with_names(size);
                     write!(stdout, "{}", self.render(label, size, &mut frame))?;
                     stdout.flush()?;
                 }
@@ -313,10 +310,7 @@ impl Editor {
             }
             if raw.is_some() {
                 size = terminal::size();
-                self.composer.resize(size);
-                if self.composer.small {
-                    self.cancel_names();
-                }
+                self.resize_with_names(size);
                 if !dirty && let Some(delta) = self.incremental(&buf[..n], size, &mut frame) {
                     stdout.write_all(delta)?;
                     stdout.flush()?;
