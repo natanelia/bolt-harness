@@ -1,0 +1,144 @@
+{
+  "project_trust": "read only, trusted, full access, restart, changed policy, changed model, bare, replaced folder, concurrent revocation",
+  "schema": "bolt.terminal-goal/2",
+  "binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "script": "9b7df9bc975e9517fbf8657ee5fa0ce7a65a4a310ded13e6f6b4e12518876556",
+  "inference": false,
+  "transport": "authenticated Unix fixture socket",
+  "rejected_before_dispatch": [
+    "mismatched_slash_ask",
+    "cancel_slash_ask",
+    "mismatched_slash_fix",
+    "cancel_slash_fix",
+    "buffered_choice",
+    "restored_goal",
+    "pasted_choice",
+    "cancelled_preview",
+    "pasted_confirmation",
+    "expired_confirmation",
+    "cancelled_test_preview",
+    "revoked_policy",
+    "changed_content",
+    "replaced_identity",
+    "changed_mode",
+    "expanded_grant",
+    "changed_inventory"
+  ],
+  "investigation": {
+    "intent": "chat",
+    "status": "answered",
+    "actions": [
+      "inspect",
+      "finish"
+    ],
+    "checks": 0,
+    "edits": 0,
+    "host_changes": false,
+    "review": "pending"
+  },
+  "proposal": {
+    "intent": "chat",
+    "status": "partial",
+    "actions": [
+      "inspect",
+      "change",
+      "finish"
+    ],
+    "checks": 0,
+    "edits": 1,
+    "host_changes": false,
+    "review": "pending"
+  },
+  "explicit": {
+    "ask": {
+      "intent": "ask",
+      "status": "answered",
+      "actions": [
+        "inspect",
+        "finish"
+      ],
+      "checks": 0,
+      "edits": 0,
+      "host_changes": false,
+      "review": "pending"
+    },
+    "fix": {
+      "intent": "fix",
+      "status": "partial",
+      "actions": [
+        "inspect",
+        "change",
+        "finish"
+      ],
+      "checks": 0,
+      "edits": 1,
+      "host_changes": false,
+      "review": "pending"
+    }
+  },
+  "preselected": {
+    "intent": "chat",
+    "status": "partial",
+    "actions": [
+      "inspect",
+      "change",
+      "finish"
+    ],
+    "checks": 0,
+    "edits": 1,
+    "host_changes": false,
+    "review": "pending"
+  },
+  "limited": {
+    "intent": "chat",
+    "status": "exhausted",
+    "actions": [
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect"
+    ],
+    "checks": 0,
+    "edits": 0,
+    "host_changes": false,
+    "review": "pending"
+  },
+  "long_task": {
+    "intent": "chat",
+    "status": "answered",
+    "actions": [
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "inspect",
+      "finish"
+    ],
+    "checks": 0,
+    "edits": 0,
+    "host_changes": false,
+    "review": "pending"
+  },
+  "same_contract": [
+    {
+      "status": "answered",
+      "checks": 0,
+      "edits": 0
+    },
+    {
+      "status": "verified",
+      "checks": 6,
+      "edits": 5
+    }
+  ],
+  "mismatched_baseline": "partial",
+  "linux_guest": []
+}

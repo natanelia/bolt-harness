@@ -1,0 +1,1 @@
+{"binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe", "scripted": true, "requests": 21, "tasks": 16, "partial_saves": ["boundary", "claim", "laterFinish", "second"], "private_only": ["noProgress"], "no_candidate": ["largeEdit", "long", "longLine", "newLF", "null", "oldCue", "overlap", "renewed", "revoked", "same", "stale"]}

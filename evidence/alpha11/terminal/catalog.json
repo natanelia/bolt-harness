@@ -1,0 +1,1 @@
+{"binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe", "script": "085264c584fac269a42d2fa7c0f98e53b93698ad603068cd31c706d40f0b4c89", "files": 8192, "prompts_bytes": [3225, 5397, 7348, 9300, 9451, 9816], "journal_bytes": 2711058, "pages": 128, "original_preserved": true, "scope": "offline authenticated fixture, raw UTF-8 prompt, excludes tool schema"}

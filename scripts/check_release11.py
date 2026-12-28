@@ -17,7 +17,7 @@ LAB = ROOT / platform_dir(VERSION, True).removesuffix("platforms/")
 CONTROLLER = "364f5ec401263086ffbff57a90781f0faee23d41"
 INPUTS = "feb619edd7dd208a743abd063a0058cb771441118b0b293e5bcd5f8ef2d0d947"
 EXECUTABLE = "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe"
-OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade", "cli", "interactive", "files", "stress")
+OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade", "cli", "interactive", "files", "stress", "checkout")
 distribution = core.distribution
 
 
@@ -41,7 +41,8 @@ def records(path=LAB, inputs=None):
 
 
 def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=None, readback=None,
-          runtime=None, upgrade=None, cli=None, interactive=None, files=False, stress=None, required=()):
+          runtime=None, upgrade=None, cli=None, interactive=None, files=False, stress=None,
+          checkout=None, required=()):
     require((llvm is None) == (readback is None), "Pair --llvm with --readback")
     require(dist or not (apps or llvm), "Supply --dist to check app or LLVM archives")
     require(set(required) <= set(OPTIONAL), "Unknown audit requirement")
@@ -68,8 +69,12 @@ def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=Non
     if files:
         import report_files10
         require(cli == path / "cli", "Use --cli from the same release to check file workloads")
+        def file_hashes():
+            return {p.name: sha(read(p, 4 * MIB)) for p in (path / "files").glob("*.jsonl")}
+
+        logs = file_hashes()
         measurements = report_files10.replay(release)
-        logs = {p.name: sha(read(p, 4 * MIB)) for p in (path / "files").glob("*.jsonl")}
+        require(logs == file_hashes(), "File observations changed during replay")
         require(not dist or all(bundle.common.get(release.series + "files/" + name) == value
                                 for name, value in logs.items()), "File observations omitted from distribution")
         checked["files"] = dict(samples=logs, replay_sha256=sha(encode(measurements)))
@@ -97,15 +102,27 @@ def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=Non
             study = observation(release, name, record, bundle if dist else None)
             require(not dist or study["bundled"], "Missing stress observations for " + name)
             checked.setdefault("stress", {})[name] = study
+    if checkout:
+        import check_pricing11
+        result = check_pricing11.audit_report(checkout, release, bundle if dist else None)
+        require(not dist or result["bundled"], "Missing checkout observations")
+        checked["checkout"] = result
     if runtime:
         import audit_sandbox11
-        checked["runtime"] = audit_sandbox11.audit(release, runtime)
+        result = audit_sandbox11.audit(release, runtime)
+        require(not dist or all(bundle.common.get(release.series + "runtime/" + name + ".json") == value
+                                for name, value in result["reports"].items()), "Different runtime observations in archives")
+        checked["runtime"] = result
     if upgrade:
         import check_upgrade11
+        stamp = sha(read(upgrade, MIB))
         data = check_upgrade11.audit(upgrade, builds=release.builds)
+        require(stamp == sha(read(upgrade, MIB))
+                and (not dist or bundle.common.get(release.series + "upgrade/report.json") == stamp),
+                "Changed or missing upgrade observations")
         require(data["alpha11_checker"] == release.checker and data["alpha11_sha256"] == EXECUTABLE
                 and data["alpha11_revision"] == CONTROLLER, "Different upgrade controller")
-        checked["upgrade"] = dict(capture=data["capture_sha256"], outcomes=len(data["outcomes"]),
+        checked["upgrade"] = dict(sha256=stamp, capture=data["capture_sha256"], outcomes=len(data["outcomes"]),
                                   exports=len(data["exports"]))
     missing = sorted(set(required) - checked.keys())
     require(not missing, "Missing requested checks for " + ", ".join(missing))
@@ -130,6 +147,7 @@ def main():
     p.add_argument("--upgrade", type=Path, help="Upgrade and rollback report")
     p.add_argument("--cli", type=Path, help="Audited 100-round offline CLI comparison")
     p.add_argument("--interactive", type=Path, help="First prompt and continuous read timings")
+    p.add_argument("--checkout", type=Path, help="Independent guest repair, counterexample and follow-up checks")
     p.add_argument("--stress", type=Path, help="Typing, retention, output pressure and checkpoint trials")
     p.add_argument("--files", action="store_true", help="Search and excerpt trials under --records, requires --cli")
     p.add_argument("--require", choices=(*OPTIONAL, "all"), action="append", default=[])
@@ -138,7 +156,7 @@ def main():
     try:
         report = audit(a.records, binary=a.binary, capture=a.capture, dist=a.dist, apps=a.apps,
                        llvm=a.llvm, readback=a.readback, runtime=a.runtime, upgrade=a.upgrade,
-                       cli=a.cli, interactive=a.interactive, files=a.files, stress=a.stress,
+                       cli=a.cli, interactive=a.interactive, files=a.files, stress=a.stress, checkout=a.checkout,
                        required=OPTIONAL if "all" in a.require else a.require)
         require(a.expect is None or report["evidence_sha256"] == a.expect, "Evidence pin differs")
         print(json.dumps(report, sort_keys=True, indent=2))
