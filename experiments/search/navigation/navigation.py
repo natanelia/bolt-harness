@@ -24,7 +24,11 @@ sys.path.insert(0, str(HERE.parent / "dispatch"))
 from measure import (COUNT, KIB, REF, chat, cpu_clock, describe, digest, environment, fingerprint,
                      methods, release_identity, require, wire)
 
-SCHEMA = "bolt.navigation/1"
+SCHEMA = "bolt.navigation/2"
+# Historical run completed capture, then failed an overstrict pilot-inode check.
+# Allow it only at the exact original recording and recorder digests.
+PRIOR = "85a8c731cae2c822d18e8ca1908d1d22517ed0056804ba768b7103831adec751"
+RECORDER = "ec9ff143c67b4b3dfac26af492164889557cacd37cfef4716d06408cc9aa0c4d"
 SEED = 427381
 SOURCES = {"before":"4f7eaf1c73e23bf7042007b18a983ab5791e2b6b",
            "after":"a3a9aebab0c10f9e41ebace196e8e7d05b57ae63"}
@@ -32,8 +36,6 @@ BOLT = {name: oid[:7] for name, oid in SOURCES.items()}
 EXPECTED = dict(REF, cat="8a5c20c3400a4058a487cd806111cc5138ef4d0fbc6714ff67c9432e38c2705a",
                 before="c3932a7ee9a5f16fe1c866ce7ab087c2a77492931332405505e8c9fa743d9a15",
                 after="97a0dc64ed44320da51d5cc9a31e4cfb903a94fdbbd6396a90a8bf0724784155")
-SCOPE = "f3f49adfa807d2ab46edfa42bfc3b74cfda7c03c7c61876401ac7d72233656e0"
-MEMBER = "352fe79b35a43b6f47dd0078d2877aaa479c0468a160ca86d1cb4558bd807353"
 ARMS = {name + suffix:(name, bool(suffix)) for name in BOLT for suffix in ("", "-parallel")}
 ORDER = [*ARMS, "codex4", "rg4"]
 TARGET = "x86_64-unknown-linux-musl"
@@ -225,7 +227,13 @@ def capture(args, root, emit):
     require(fixed==fingerprint(project) and all(not (root/name/"private").exists() for name in ARMS)
             and all(versions[k]["sha256"]==digest(path) for k,path in tools.items()) and drivers==digests(),
             "Changed executable, method or project")
-    emit(dict(tree=fixed, after=environment()))
+    finish = environment()
+    # Identity includes new path and inode information. Recompute both through
+    # each CLI using the original project, outside all measurement windows.
+    again, = {release_identity(tools[k], project, tools, env) for k in BOLT}
+    end, = {selected(tools[k], project, env) for k in BOLT}
+    require((rev, member) == (again, end), "Changed identities")
+    emit(dict(tree=fixed, revision=again, member=end, after=finish))
 
 
 def numbers(sequence):
@@ -266,9 +274,15 @@ def check_recording(path):
     with path.open("rb") as f:
         stream = iter(map(json.loads, f))
         header = next(stream)
-        require(header["schema"]==SCHEMA and header["seed"]==SEED and header["drivers"]==digests()
+        old = header["schema"] == "bolt.navigation/1"
+        drivers = digests()
+        if old:
+            require(digest(path)==PRIOR, "Unknown historical capture")
+            drivers["navigation"] = RECORDER
+        require((old or header["schema"]==SCHEMA) and header["seed"]==SEED and header["drivers"]==drivers
                 and header["fixture"]==chat.fixture(KIB, COUNT)
-                and HEX.fullmatch(header["tree"]) and header["revision"]==SCOPE and header["member"]==MEMBER
+                and all(HEX.fullmatch(header[k]) for k in ("tree", "revision", "member"))
+                and header["revision"]!=header["member"]
                 and set(header["ready_ns"])==set(ORDER)-{"rg4"}
                 and all(type(n) is int and n>0 for n in header["ready_ns"].values())
                 and all(header["binary"][k]["sha256"]==v for k,v in EXPECTED.items()),
@@ -290,6 +304,7 @@ def check_recording(path):
                 for arm in ORDER:
                     samples[arm].append(event["values"][arm])
         last = next(stream)
+        require(old or all(last[k]==header[k] for k in ("revision", "member")), "Changed identities")
         require(last["tree"]==header["tree"] and last["after"]["cpu"] and last["after"]["memory_events"] and not list(islice(stream, 1)),
                 "Truncated, extended or changed workload")
     result = {}

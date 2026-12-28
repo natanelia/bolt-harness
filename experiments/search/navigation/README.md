@@ -27,3 +27,11 @@ taskset -c 0-3 nice -n 10 python3 -ISB "$lab/navigation.py" --matrix "$work" \
   --codex "$CODEX" --rounds 100 --record "$work/repeat.jsonl"
 python3 -ISB "$lab/navigation.py" --audit "$work/repeat.jsonl"
 ```
+
+## Identity correction
+
+The [first 100-pair recording](initial.jsonl) completed all queries. Its replay failed after capture because the first recorder compared two source identifiers with constants from the pilot. A live identifier binds the root and file identity. The generated directory is different on each run. It would be incorrect to require those roots or inodes to stay fixed between runs.
+
+The updated reader accepts that historical file **only** at the exact SHA-256 of the complete original recording, with its original recorder digest. It checks its dynamic identities against every terminal transcript. Future measurements must also recalculate both identities through both Bolt CLIs after the trial and match the ones at the start. Those four extra comparisons are outside timing. All other checks remain. Tests reject a changed member, a fabricated historical record and an extra record after the footer.
+
+Replay with `python3 -ISB experiments/search/navigation/navigation.py --audit experiments/search/navigation/initial.jsonl`. On this first sample, complete p50 / p95 in ms was 239.06 / 337.32 before and 181.49 / 283.70 after for serial Bolt, 135.96 / 218.67 before and 103.98 / 166.67 after for the optional reader, 179.52 / 296.43 for Codex and 68.56 / 110.55 for the shell utilities. Keep the independent repeat separate.
