@@ -1,0 +1,506 @@
+{
+  "cases": 83,
+  "engines": {
+    "tla-ts": {
+      "before": {
+        "beforeBatch": {
+          "steps": 7,
+          "violated": "NeverbeforeBatch"
+        },
+        "beforeHandoff": {
+          "steps": 8,
+          "violated": "NeverbeforeHandoff"
+        },
+        "beforeTinyShown": {
+          "steps": 7,
+          "violated": "NeverbeforeTinyShown"
+        },
+        "beforeTinyWait": {
+          "steps": 5,
+          "violated": "NeverbeforeTinyWait"
+        }
+      },
+      "depth": 12,
+      "distinct": 880,
+      "fixed": {
+        "fixedBatch": {
+          "steps": 7,
+          "violated": "NeverfixedBatch"
+        },
+        "fixedHandoff": {
+          "steps": 8,
+          "violated": "NeverfixedHandoff"
+        },
+        "fixedTinyShown": {
+          "steps": 7,
+          "violated": "NeverfixedTinyShown"
+        },
+        "fixedTinyWait": {
+          "steps": 5,
+          "violated": "NeverfixedTinyWait"
+        }
+      },
+      "generated": 1061,
+      "mutants": {
+        "accept_disconnect": {
+          "steps": 6,
+          "violated": "Checked"
+        },
+        "accept_invalid": {
+          "steps": 6,
+          "violated": "Checked"
+        },
+        "allow_middle": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_noGrant": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_paste": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_permission": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_scope": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_small": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_syntax": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "contact_model": {
+          "steps": 6,
+          "violated": "NoSubmit"
+        },
+        "drop_on_shrink": {
+          "steps": 5,
+          "violated": "NoSubmit"
+        },
+        "hold_through_send": {
+          "steps": 4,
+          "violated": "Ownership"
+        },
+        "ignore_revocation": {
+          "steps": 6,
+          "violated": "Checked"
+        },
+        "join_thread": {
+          "steps": 7,
+          "violated": "Handoff"
+        },
+        "lose_second": {
+          "steps": 11,
+          "violated": "Response"
+        },
+        "miss_escape": {
+          "steps": 5,
+          "violated": "Cancelled"
+        },
+        "open_on_tab": {
+          "steps": 2,
+          "violated": "NoSubmit"
+        },
+        "overwrite_input": {
+          "steps": 7,
+          "violated": "InputSafe"
+        },
+        "prefer_reply": {
+          "steps": 6,
+          "violated": "Checked"
+        },
+        "read_after_cancel": {
+          "steps": 7,
+          "violated": "BeforeRead"
+        },
+        "release_on_cancel": {
+          "steps": 4,
+          "violated": "Ownership"
+        },
+        "resolve_in_batch": {
+          "steps": 7,
+          "violated": "InputSafe"
+        },
+        "reuse_receiver": {
+          "steps": 9,
+          "violated": "NoLate"
+        },
+        "send_partial": {
+          "steps": 4,
+          "violated": "NoSubmit"
+        },
+        "skip_file_gate": {
+          "steps": 10,
+          "violated": "SubmitGate"
+        },
+        "skip_ticket": {
+          "steps": 3,
+          "violated": "BeforeRead"
+        },
+        "trust_filled_text": {
+          "steps": 10,
+          "violated": "SubmitGate"
+        },
+        "trust_new_ticket": {
+          "steps": 10,
+          "violated": "SubmitGate"
+        },
+        "two_reads": {
+          "steps": 5,
+          "violated": "Exclusive"
+        },
+        "wait_for_exit": {
+          "steps": 6,
+          "violated": "Checked"
+        }
+      },
+      "version": "0.0.24",
+      "witnesses": {
+        "Disconnect": {
+          "steps": 10,
+          "violated": "NeverDisconnect"
+        },
+        "EscReply": {
+          "steps": 8,
+          "violated": "NeverEscReply"
+        },
+        "Late": {
+          "steps": 10,
+          "violated": "NeverLate"
+        },
+        "MidRead": {
+          "steps": 10,
+          "violated": "NeverMidRead"
+        },
+        "NewTicket": {
+          "steps": 10,
+          "violated": "NeverNewTicket"
+        },
+        "NextReady": {
+          "steps": 10,
+          "violated": "NeverNextReady"
+        },
+        "OldSender": {
+          "steps": 9,
+          "violated": "NeverOldSender"
+        },
+        "QueuedEnter": {
+          "steps": 7,
+          "violated": "NeverQueuedEnter"
+        },
+        "Reading": {
+          "steps": 7,
+          "violated": "NeverReading"
+        },
+        "Renewed": {
+          "steps": 10,
+          "violated": "NeverRenewed"
+        },
+        "Stopped": {
+          "steps": 7,
+          "violated": "NeverStopped"
+        },
+        "Viewed": {
+          "steps": 10,
+          "violated": "NeverViewed"
+        }
+      }
+    },
+    "tlc": {
+      "before": {
+        "beforeBatch": {
+          "steps": 7,
+          "violated": "NeverbeforeBatch"
+        },
+        "beforeHandoff": {
+          "steps": 8,
+          "violated": "NeverbeforeHandoff"
+        },
+        "beforeTinyShown": {
+          "steps": 7,
+          "violated": "NeverbeforeTinyShown"
+        },
+        "beforeTinyWait": {
+          "steps": 5,
+          "violated": "NeverbeforeTinyWait"
+        }
+      },
+      "depth": 12,
+      "distinct": 880,
+      "fixed": {
+        "fixedBatch": {
+          "steps": 7,
+          "violated": "NeverfixedBatch"
+        },
+        "fixedHandoff": {
+          "steps": 8,
+          "violated": "NeverfixedHandoff"
+        },
+        "fixedTinyShown": {
+          "steps": 7,
+          "violated": "NeverfixedTinyShown"
+        },
+        "fixedTinyWait": {
+          "steps": 5,
+          "violated": "NeverfixedTinyWait"
+        }
+      },
+      "generated": 1061,
+      "mutants": {
+        "accept_disconnect": {
+          "steps": 6,
+          "violated": "Checked"
+        },
+        "accept_invalid": {
+          "steps": 6,
+          "violated": "Checked"
+        },
+        "allow_middle": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_noGrant": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_paste": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_permission": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_scope": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_small": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "allow_syntax": {
+          "steps": 2,
+          "violated": "Explicit"
+        },
+        "contact_model": {
+          "steps": 6,
+          "violated": "NoSubmit"
+        },
+        "drop_on_shrink": {
+          "steps": 5,
+          "violated": "NoSubmit"
+        },
+        "hold_through_send": {
+          "steps": 4,
+          "violated": "Ownership"
+        },
+        "ignore_revocation": {
+          "steps": 6,
+          "violated": "Checked"
+        },
+        "join_thread": {
+          "steps": 7,
+          "violated": "Handoff"
+        },
+        "lose_second": {
+          "steps": 11,
+          "violated": "Response"
+        },
+        "miss_escape": {
+          "steps": 5,
+          "violated": "Cancelled"
+        },
+        "open_on_tab": {
+          "steps": 2,
+          "violated": "NoSubmit"
+        },
+        "overwrite_input": {
+          "steps": 7,
+          "violated": "InputSafe"
+        },
+        "prefer_reply": {
+          "steps": 6,
+          "violated": "Checked"
+        },
+        "read_after_cancel": {
+          "steps": 7,
+          "violated": "BeforeRead"
+        },
+        "release_on_cancel": {
+          "steps": 4,
+          "violated": "Ownership"
+        },
+        "resolve_in_batch": {
+          "steps": 7,
+          "violated": "InputSafe"
+        },
+        "reuse_receiver": {
+          "steps": 9,
+          "violated": "NoLate"
+        },
+        "send_partial": {
+          "steps": 4,
+          "violated": "NoSubmit"
+        },
+        "skip_file_gate": {
+          "steps": 10,
+          "violated": "SubmitGate"
+        },
+        "skip_ticket": {
+          "steps": 3,
+          "violated": "BeforeRead"
+        },
+        "trust_filled_text": {
+          "steps": 10,
+          "violated": "SubmitGate"
+        },
+        "trust_new_ticket": {
+          "steps": 10,
+          "violated": "SubmitGate"
+        },
+        "two_reads": {
+          "steps": 5,
+          "violated": "Exclusive"
+        },
+        "wait_for_exit": {
+          "steps": 6,
+          "violated": "Checked"
+        }
+      },
+      "version": "1.8.0",
+      "witnesses": {
+        "Disconnect": {
+          "steps": 10,
+          "violated": "NeverDisconnect"
+        },
+        "EscReply": {
+          "steps": 8,
+          "violated": "NeverEscReply"
+        },
+        "Late": {
+          "steps": 10,
+          "violated": "NeverLate"
+        },
+        "MidRead": {
+          "steps": 10,
+          "violated": "NeverMidRead"
+        },
+        "NewTicket": {
+          "steps": 10,
+          "violated": "NeverNewTicket"
+        },
+        "NextReady": {
+          "steps": 10,
+          "violated": "NeverNextReady"
+        },
+        "OldSender": {
+          "steps": 9,
+          "violated": "NeverOldSender"
+        },
+        "QueuedEnter": {
+          "steps": 7,
+          "violated": "NeverQueuedEnter"
+        },
+        "Reading": {
+          "steps": 7,
+          "violated": "NeverReading"
+        },
+        "Renewed": {
+          "steps": 10,
+          "violated": "NeverRenewed"
+        },
+        "Stopped": {
+          "steps": 7,
+          "violated": "NeverStopped"
+        },
+        "Viewed": {
+          "steps": 10,
+          "violated": "NeverViewed"
+        }
+      }
+    }
+  },
+  "implementations": {
+    "4c62d9b54cf3b7903e4e8db5f49cc34afbdcfdc6": {
+      "crates/bolt-core/src/editor.rs": "3d94a5ab797a6492d6eaf8bce663b79995a675276b49244fa9b216bb191e3469",
+      "crates/bolt-core/src/editor/completion.rs": "1745448a997bd4a638b7b1796e0b9a208114739b18b17765f78240785b2e3962",
+      "crates/bolt-core/src/editor/composer.rs": "0a8dba7e0b8f6cc7119380f0087ecf890b3edcc02dca497ea4065a70c1d0c291",
+      "crates/bolt-core/src/editor/frame.rs": "6a1a60b4975a8bac6782251336033699b81fbc28a066480e012d04c39685548d",
+      "crates/bolt-core/src/terminal.rs": "4b1b9776d528a1f9f5c4e7b723478ad194a1dcf5bfd5e2dc3c54f3a1cf3dd539",
+      "scripts/check_sandbox_tab.py": "ebe27e2e51a15e01ed3bad1da6b307a6d364763d25c98e3b1681900bd072487f",
+      "src/chat.rs": "47ecbf90609a12bb2f69dde04101451bbda173ff8b5daa403df550d01a0ae5b9",
+      "src/chat/completion.rs": "56d85a4e85bde6b3bea0e45b5fac8334a7c3d213206d875cebca964fa30bd865",
+      "src/sandbox.rs": "eae7355ce1f2f65f28d4d4f21582417e3c10c4ba9afbb4900ced19afc3cac090",
+      "src/source/across.rs": "61f5f025a1433637df6fa5960459af83c3b1b431a937838c1bfd446fe53723c4",
+      "src/store/trust.rs": "ba6b4623e9827539f06a4733b22371b9f8c397e6c7c7d86a8f01a592a013acda"
+    },
+    "6392dce5bc2fb76f7bd25913ca9ee518e39b55be": {
+      "crates/bolt-core/src/editor.rs": "3d94a5ab797a6492d6eaf8bce663b79995a675276b49244fa9b216bb191e3469",
+      "crates/bolt-core/src/editor/completion.rs": "1745448a997bd4a638b7b1796e0b9a208114739b18b17765f78240785b2e3962",
+      "crates/bolt-core/src/editor/composer.rs": "0a8dba7e0b8f6cc7119380f0087ecf890b3edcc02dca497ea4065a70c1d0c291",
+      "crates/bolt-core/src/editor/frame.rs": "6a1a60b4975a8bac6782251336033699b81fbc28a066480e012d04c39685548d",
+      "crates/bolt-core/src/terminal.rs": "4b1b9776d528a1f9f5c4e7b723478ad194a1dcf5bfd5e2dc3c54f3a1cf3dd539",
+      "scripts/check_sandbox_tab.py": "ebe27e2e51a15e01ed3bad1da6b307a6d364763d25c98e3b1681900bd072487f",
+      "src/chat.rs": "47ecbf90609a12bb2f69dde04101451bbda173ff8b5daa403df550d01a0ae5b9",
+      "src/chat/completion.rs": "604927d8e15d1fe66d342a39427ed0d80f037d40078c33a169f44fe164bb0ea0",
+      "src/sandbox.rs": "eae7355ce1f2f65f28d4d4f21582417e3c10c4ba9afbb4900ced19afc3cac090",
+      "src/source/across.rs": "61f5f025a1433637df6fa5960459af83c3b1b431a937838c1bfd446fe53723c4",
+      "src/store/trust.rs": "ba6b4623e9827539f06a4733b22371b9f8c397e6c7c7d86a8f01a592a013acda"
+    },
+    "e1cbe2537500dfe213198af19dff3ff8d1f48a35": {
+      "crates/bolt-core/src/editor.rs": "814da62f14feab70cc7a34c6774822ffbb5d9d7fe53b1b6a8079193ba44fb4b8",
+      "crates/bolt-core/src/editor/completion.rs": "5e39c6f09654ae54cdc7c329ee6566a39ec1e30027fe1f9909d604ce460ba253",
+      "crates/bolt-core/src/editor/composer.rs": "0a8dba7e0b8f6cc7119380f0087ecf890b3edcc02dca497ea4065a70c1d0c291",
+      "crates/bolt-core/src/editor/frame.rs": "6a1a60b4975a8bac6782251336033699b81fbc28a066480e012d04c39685548d",
+      "crates/bolt-core/src/terminal.rs": "350a74a61b64bdcf1fbfdae5d4cf905272cb29aa83b9fd4512a6c0a31f9460f4",
+      "scripts/check_sandbox_tab.py": "ebe27e2e51a15e01ed3bad1da6b307a6d364763d25c98e3b1681900bd072487f",
+      "src/chat.rs": "47ecbf90609a12bb2f69dde04101451bbda173ff8b5daa403df550d01a0ae5b9",
+      "src/chat/completion.rs": "604927d8e15d1fe66d342a39427ed0d80f037d40078c33a169f44fe164bb0ea0",
+      "src/sandbox.rs": "eae7355ce1f2f65f28d4d4f21582417e3c10c4ba9afbb4900ced19afc3cac090",
+      "src/source/across.rs": "7f95957ca70b43b46a8837de36dfd8495bbafe0d5536fe25a78805c16c24efb1",
+      "src/store/trust.rs": "ba6b4623e9827539f06a4733b22371b9f8c397e6c7c7d86a8f01a592a013acda"
+    },
+    "fdd430854cc9397a35b4974e31bd4bf2dff0cc4a": {
+      "crates/bolt-core/src/editor.rs": "2615a65636c049e32fdb13d1cece240a2583442a00159f86d90aff8896f369f4",
+      "crates/bolt-core/src/editor/completion.rs": "8beae45b5ebe4f4cb6ef6391620e14e433c1cc4cc8cd40d7fe5695c993d6761f",
+      "crates/bolt-core/src/editor/composer.rs": "0a8dba7e0b8f6cc7119380f0087ecf890b3edcc02dca497ea4065a70c1d0c291",
+      "crates/bolt-core/src/editor/frame.rs": "6a1a60b4975a8bac6782251336033699b81fbc28a066480e012d04c39685548d",
+      "crates/bolt-core/src/terminal.rs": "350a74a61b64bdcf1fbfdae5d4cf905272cb29aa83b9fd4512a6c0a31f9460f4",
+      "scripts/check_sandbox_tab.py": "ebe27e2e51a15e01ed3bad1da6b307a6d364763d25c98e3b1681900bd072487f",
+      "src/chat.rs": "47ecbf90609a12bb2f69dde04101451bbda173ff8b5daa403df550d01a0ae5b9",
+      "src/chat/completion.rs": "604927d8e15d1fe66d342a39427ed0d80f037d40078c33a169f44fe164bb0ea0",
+      "src/sandbox.rs": "eae7355ce1f2f65f28d4d4f21582417e3c10c4ba9afbb4900ced19afc3cac090",
+      "src/source/across.rs": "7f95957ca70b43b46a8837de36dfd8495bbafe0d5536fe25a78805c16c24efb1",
+      "src/store/trust.rs": "ba6b4623e9827539f06a4733b22371b9f8c397e6c7c7d86a8f01a592a013acda"
+    }
+  },
+  "inputs": {
+    "experiments/terminal/path-menu/handoff-after.json": "12b8bb62e31ff8f568c58f2b78879e0f220d0f808e103d6d9ac0ecee1138f41c",
+    "experiments/terminal/path-menu/handoff-before.json": "7897758254a117acc94d3239637ece1b807055cc8c99d5c18b6cb44a32e67bbb",
+    "experiments/terminal/path-menu/handoff.py": "eddc6793730153fd012e204ab219863dc59a33262e16633c5d2dc3afafadd637",
+    "experiments/terminal/path-menu/queued-boundary.json": "c1d65679cd119c051875cdca9c8155ec236573ea8ff958bc93a2c0e05ee545ef",
+    "experiments/terminal/path-menu/resize-after.json": "37f574266100066b9009c0c09eab552c70083ee6ffbab94aa9fbdc4cf2d7e834",
+    "experiments/terminal/path-menu/resize-before.json": "5fb681559c61a99c05026a44be2740da926cd9ad9c8401c4562ab7ec119fce67",
+    "experiments/terminal/path-menu/resize.py": "df82c40f47b86838277e3ea6538a1d6f676258572ab41f6c12bb63b6d73939f3",
+    "experiments/terminal/path-menu/time_menu.py": "221ed48eadf7ab855deeb56f93d723b6d8aeedaeb45f8d1406bd961eaff41f0b",
+    "formal/audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "formal/check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "formal/check_sandboxed_chat.py": "b2bb18bce5ab7d5bbb3dcd0484c52d97de146ffcd7b8d99405f335d80a95ec04",
+    "formal/package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95",
+    "formal/path-completion/PathCompletion.cfg": "c230f95564596ae76686fd8401b6f4a017bc3bff8b848e74abd5c33d02630016",
+    "formal/path-completion/PathCompletion.tla": "ecbeeb5dad2fdf56d5d0f17494958e55700e2789520eab9539e305bb1faf032b",
+    "formal/path-completion/verify_completion.py": "2c99884f4091fbceb8a8c5d827e997ade7955ce49af37fd363ab50654b6ac013",
+    "formal/recorded.py": "2e8fb4aa1472fe5b99fcb4a7132517bdd412c4c8f2d2009ca1a688cf4c859d7e",
+    "formal/selected/verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956"
+  }
+}
