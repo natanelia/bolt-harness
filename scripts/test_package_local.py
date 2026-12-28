@@ -17,6 +17,16 @@ class LocalDistribution(unittest.TestCase):
         self.root = Path(temp.name)
         self.files = {"bh": b"a", "bh-local": b"b", "instructions": b"sample\n"}
 
+    def test_reject_stale_compiled_sources(self):
+        files = {"bh-local":b"binary\0original bridge\0original decoder\0",
+                 bundle.LOCAL+"chat.py":b"original bridge",
+                 bundle.LOCAL+"peer.py":b"original decoder"}
+        bundle.compiled_inputs(files)
+        for name in ("chat.py", "peer.py"):
+            for data in (b"", b"changed source"):
+                with self.subTest(name=name, data=data), self.assertRaises(ValueError):
+                    bundle.compiled_inputs({**files, bundle.LOCAL+name: data})
+
     def test_repeated_builds_match_with_fixed_modes(self):
         a = bundle.package(self.root, self.files)
         other = self.root / "other"

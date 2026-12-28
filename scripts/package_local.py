@@ -50,6 +50,14 @@ def index(files):
     return {key: sha256(data).hexdigest() for key, data in sorted(files.items())}
 
 
+def compiled_inputs(files):
+    """Catch an otherwise self-consistent archive made from a reused build directory."""
+    executable = files["bh-local"]
+    for name in ("chat.py", "peer.py"):
+        source = files[LOCAL + name]
+        require(source and source in executable, "Launcher and Python files differ. Use a fresh Cargo target.")
+
+
 def files(app, starter):
     data = read(app, APP_SHA)
     result = {}
@@ -65,6 +73,7 @@ def files(app, starter):
         result[LOCAL + name] = read(ROOT / LOCAL / name, digest)
     result["LOCAL.md"] = read(ROOT / LOCAL / "native/LOCAL.md")
     result["bh-local"] = read(starter, STARTER)
+    compiled_inputs(result)
     # A second manifest keeps the original app record specific to bh.
     lock = tomllib.loads(result[LOCAL + "native/Cargo.lock"].decode())
     bundled = tomllib.loads(read(ROOT / "Cargo.lock").decode())
