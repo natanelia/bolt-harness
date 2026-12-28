@@ -47,3 +47,22 @@ On 28 December 2026, all 42 decodes in [the six balanced rounds and three warm-u
 This is one read request on one CPU host, an Intel Xeon Platinum 8573C, Linux 6.18.64 and Python 3.12.14. Workers were fresh, with CPUs 0 and 1 and already resident data. Other work on the machine included a low-frequency terminal soak, compilation and independent tests on other cores. The samples are too few to estimate tail latency, report overall savings or infer equivalent accuracy. No result here changes a shipped default.
 
 Audit all attempts with `python3 -ISB experiments/local/activation/measure.py --audit experiments/local/activation/decisions.jsonl`.
+
+## Repeat the activation measurement without decoding
+
+A separate [102-round recording](activate.jsonl) isolates worker activation on the same CPU host. It includes 306 measured worker starts, all six orders repeated 17 times, plus three excluded warm-ups. The processes were fresh. The GGUF and filesystem were warm. This measures the lazy load after interpreter startup. It excludes sign-in, the controller launch, profile creation, first decoding, tool work and user review. Other cores hosted a low-frequency terminal soak, release compilation and tests. These timings do not describe an idle or cold-disk machine.
+
+| Loader | p50 | p95 | Median RSS when ready | Faster than released within the same round |
+| --- | ---: | ---: | ---: | ---: |
+| Released | 5.701 s | 9.165 s | 2,187.4 MiB | — |
+| One verification | 4.141 s | 6.355 s | 2,187.8 MiB | 93/102 |
+| One verification, mapped weights only | 2.593 s | 3.980 s | 1,590.8 MiB | 102/102 |
+
+The larger trial changes the estimate for **one verification**. It cut the paired median activation time by 1.595 seconds. Both the original and the prototype read all 1,117,320,768 model bytes against the pinned SHA-256 before model construction. Removing a second full read saved time while keeping the CPU buffers. That makes the single-verification loader worth testing in the launcher together with startup cleanup. The lower memory variant still has the [slower second decision](#two-identical-decisions-on-a-warm-filesystem).
+
+```sh
+d=experiments/local/activation
+taskset -c 0,1 python3 -IB "$d/measure.py" --gguf "$MODEL" --scope activation \
+  --rounds 102 --seed 34891 --load-only --capture "$OUT.jsonl"
+python3 -ISB "$d/measure.py" --audit "$d/activate.jsonl"
+```
