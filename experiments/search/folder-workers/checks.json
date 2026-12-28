@@ -1,0 +1,40 @@
+{
+  "binary": "d8e4759c75c8a19a4047826096bb1d861dd40518e6eb8c3333ddfa72deb38208",
+  "checks": [
+    "no_permission",
+    "small",
+    "first",
+    "serial",
+    "from_serial",
+    "changed_miss",
+    "new_hit",
+    "restored",
+    "serial_tail",
+    "recovered",
+    "invalid_text",
+    "after_failure",
+    "invisible",
+    "after_display_failure",
+    "hard_link",
+    "after_link",
+    "downgraded",
+    "fresh_grant"
+  ],
+  "driver": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "model_calls": 0,
+  "original_files": 8192,
+  "provenance": {
+    "driver": "c38d90c53092a4c9fd9495a47b591a95f672745a783eca7433262071a6e00678",
+    "helpers": {
+      "check_conversation.py": "cae2adcac9a47826a0a7530e2c979e1c407ec6e660a44d4daf84ef04b194c628",
+      "check_sandbox.py": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+      "check_statusline.py": "f0384b77ac093980a0bb6bf2fe7624ee2eea6076c94d01487e484f112d1b220b",
+      "paired.py": "a4b4fa338d7e9d34a37abd571f05c7923a9784fa54201cbde4d74112b6d651e3"
+    }
+  },
+  "schema": "bolt.sandbox-check/1"
+}
