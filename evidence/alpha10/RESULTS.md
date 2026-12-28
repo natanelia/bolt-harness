@@ -43,6 +43,10 @@ The separate warm-launch trial measured the complete default composer in **0.79 
 
 In a warm terminal, Bolt grouped four literals faster at the median than Codex with four ripgrep workers on five of six selected workloads. On **8,192 files**, the default took 117.35 ms against Codex’s 66.79 ms. Opting into three readers brought the median to 65.52 ms. Its 96.20 ms p95 was higher than Codex’s 88.25 ms. Direct four-worker ripgrep was faster than either at 32.40 ms. [All workloads and the independent large-read test](files/README.md) include measurements that favored each control.
 
+## Where changing permissions preserved the cache
+
+[One local CPU replay](prefix/README.md) reused prior input after all 12 permission changes. Across 36 requests the backend skipped 9,280 of 12,936 input tokens (71.7%). It hit on 34 of 34 eligible requests. The first request and the first one after `/forget` were cold. Tool choices were scripted. This test measures local prefix reuse only.
+
 ## Scope and replay
 
 Intel Xeon Platinum 8573C, Linux 6.18.64 x86-64, CPU affinity 0–3 for the CLI trial, four CPUs of quota, 16 GiB cgroup limit and Python 3.12.14. Caches could remain warm. A concurrent retention test woke ten idle terminals every two minutes. It used a separate copy of the executable. No claim of a dedicated machine or statistical superiority is made.

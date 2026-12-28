@@ -34,7 +34,7 @@ LINUX = "linux-x86_64"
 MIB = 1 << 20
 SIGNING = "Developer build. No publisher signing or notarization."
 EVIDENCE = ("upgrade", "host", "cli", "residency", "churn", "soak", "typing", "welcome", "continuous", "flood",
-            "sandbox", "absence", "permissions", "recovery", "checkout", "witness")
+            "sandbox", "absence", "permissions", "recovery", "checkout", "witness", "prefix")
 CHECKS = ("inputs", "binary", "capture", "build", "dist", "guest", "llvm", *EVIDENCE)
 read = platform.read
 parse = upgrade.parse
@@ -538,6 +538,48 @@ def checkout_check(release, path, dist):
     return dict(sha256=sha(encode(files)), bundled=bool(bundled), scripted=True, **result)
 
 
+def prefix_check(release, path, dist):
+    """Check the paired captures without opening a socket or loading a model."""
+    import subprocess
+    import sys
+    require(not path.is_symlink(), "Linked local prefix directory")
+    scripted, paired = path / "scripted.jsonl", path / "paired.jsonl"
+    data = {p: read(p, 128 * 1024) for p in (scripted, paired)}
+    header = parse(data[paired].partition(b"\n")[0])
+    cfg = header.get("config") if isinstance(header, dict) else None
+    require(isinstance(cfg, dict) and cfg.get("binary") == release.linux["sha256"]
+            and cfg.get("scripted") == sha(data[scripted]), "Wrong controller or preflight for the local prefix trial")
+    # The prefix replay uses its own import path and checks the identities of
+    # the recorder, peer, protocol, route, model and controller. Never load code
+    # from the supplied observation directory.
+    script = ROOT / "experiments/local/permission-prefix/prefix.py"
+    try:
+        replay = subprocess.run([sys.executable, "-ISB", script, "--audit", paired.resolve(),
+                                 "--scripted", scripted.resolve()], timeout=20, stdin=subprocess.DEVNULL,
+                                capture_output=True, cwd=ROOT)
+    except subprocess.TimeoutExpired:
+        raise ValueError("Local prefix replay timed out") from None
+    require(replay.returncode == 0 and len(replay.stdout) < 8192, "Incomplete local prefix replay")
+    summary = parse(replay.stdout)
+    exact([summary[k] for k in ("form", "questions", "pairs", "decoder_calls", "stable_envelopes", "scopes")],
+          ["paired", 18, 16, 72, 1, 2], "permission coverage")
+    samples = summary["breakdown"]
+    exact([samples[k]["requests"] for k in ("changed", "reselected", "within_task", "initial", "after_forget")],
+          [12, 4, 18, 1, 1], "permission transition types")
+    for boundary in ("initial", "after_forget"):
+        require(samples[boundary]["cached_input_tokens"] == 0, "Reused prompt at a cold boundary")
+    require(all(read(p, 128 * 1024) == raw for p, raw in data.items()), "Local prefix captures changed")
+    files = {SERIES + "prefix/" + p.name: sha(raw) for p, raw in data.items()}
+    bundled = dist and any(k in dist.common for k in files)
+    if bundled:
+        require(all(dist.common.get(k) == v for k, v in files.items())
+                and dist.common.get("integrations/local/peer.py") == cfg["peer"]
+                and all(dist.common.get(k) == v for k, v in cfg["drivers"].items()),
+                "Packaged prefix evidence or its peer differs")
+    return dict(sha256=sha(encode(files)), bundled=bool(bundled), script_actions=True,
+                provider_cache_observed=False, local_model=cfg["model_identity"], **summary)
+
+
 def witness_check(release, path, dist):
     """Reconcile an independent guest probe, task traces and add-on grants."""
     import audit_lanes as lanes
@@ -581,6 +623,8 @@ def witness_check(release, path, dist):
 
 
 def observation(release, name, path, dist):
+    if name == "prefix":
+        return prefix_check(release, path, dist)
     if name == "witness":
         return witness_check(release, path, dist)
     if name == "checkout":
@@ -752,7 +796,7 @@ def main(argv=None):
     p.add_argument("--llvm", type=Path, help="Paired all-target LLVM ZIP with adjacent SHA256SUMS")
     p.add_argument("--readback", type=Path, help="Prior verify_release.py report for --dist and --llvm")
     for name in EVIDENCE:
-        p.add_argument("--" + name, type=Path, metavar="DIR" if name in ("cli", "checkout", "witness") else "FILE",
+        p.add_argument("--" + name, type=Path, metavar="DIR" if name in ("cli", "checkout", "witness", "prefix") else "FILE",
                        help="Explicit alpha.10 " + name + " recording")
     p.add_argument("--require", dest="required", nargs="+", metavar="NAME", choices=CHECKS, action="extend", default=[],
                    help="Require selected checks from " + ", ".join(CHECKS))

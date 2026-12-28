@@ -2,6 +2,8 @@
 
 This offline development experiment separates two questions. Does the Linux alpha.10 controller keep one cache identity across permission changes? How many tokens does the CPU backend actually skip when it sees those requests in sequence?
 
+[Result on the Linux preview](../../../evidence/alpha10/prefix/README.md) · [Paired observations](../../../evidence/alpha10/prefix/paired.jsonl)
+
 ## What happens
 
 [The recorder](wire.py) opens a single real `bh chat` terminal in a new temporary project containing one two-line file. It follows the [permission test](../../../formal/check_permissions_runtime.py) through every ordered pair of Read only, Trusted, Sandboxed and Full access. The fixture fixes `--help-level minimal` and `--max-decisions 2`. The 17 selections include four reselections. Each creates a new authorization generation. Each submission is an explicit `/ask`. Only a fixed source inspection and a cited answer can reach the controller. All replies report zero synthetic input and output. There are no model-generated actions, edits, shell commands, guest runs or external services.
