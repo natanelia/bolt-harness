@@ -399,6 +399,34 @@ class Preview(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 gate.audit(self.lab, **{name: file})
 
+    def test_flood_requires_full_rows_release_machine_binary_and_replays_guards(self):
+        import test_flood_chat as fixture
+        release = gate.records(self.lab)
+        identity = dict(binary=release.linux["sha256"], machine="x86_64")
+        path = self.lab / "flood.jsonl"
+        rows = fixture.recording("full")
+        rows[0].update(identity)
+        put(path, fixture.pack(rows))
+        series = gate.audit(self.lab, flood=path, required=("flood",))["checked"]["flood"]
+        self.assertEqual((series["samples"], series["mib_per_trial"], series["frame_bytes"]), (100, 500, 2048))
+        self.assertEqual(series["flags"], [])
+        self.assertEqual(series["intervals_ns"]["key_to_echo"]["n"], 100)
+        rows[-2]["idle"]["fds"] += 1
+        seen = set()
+        checks = [(row, fixture.f.check_row(row, i, 500, seen)) for i, row in enumerate(rows[1:-1])]
+        rows[-1]["summary"] = fixture.f.summary(checks, 100)
+        put(path, fixture.pack(rows))
+        warning, = gate.audit(self.lab, flood=path)["investigations"]
+        self.assertIn("retained_descriptors", warning)
+        for updates in (dict(machine="aarch64"), dict(binary="1"*64), dict(profile="smoke"),
+                        dict(mib=32), dict(cycles=99)):
+            with self.subTest(change=updates), self.assertRaises(ValueError):
+                gate.flood_check(release, fixture.pack([dict(rows[0], **updates), *rows[1:]]))
+        smoke = fixture.recording("smoke")
+        smoke[0].update(identity)
+        with self.assertRaises(ValueError):
+            gate.flood_check(release, fixture.pack(smoke))
+
     def test_terminal_churn_requires_quiescence_and_distinguishes_a_short_paced_run(self):
         release = gate.records(self.lab)
         head = dict(schema="bolt.terminal-churn/1", script=check_churn.PAGED, binary=release.linux["sha256"],

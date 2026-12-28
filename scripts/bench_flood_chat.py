@@ -29,9 +29,13 @@ from check_streams import rss
 from repeated_flood import encode
 
 
-SCHEMA = "bolt.chat-flood/1"
+SCHEMA = "bolt.chat-flood/2"
 MIB = 1024 * 1024
-BLOCK = 16 * 1024
+# The Linux PTY line discipline can insert its own echo within a larger
+# write. Keep small frames and still reject every split or displaced byte.
+# scripts/probe_pty_echo.py reproduces the issue without the product.
+BLOCK = 2 * 1024
+SETTLE_NS = 1_000_000
 PER_MIB = MIB // BLOCK
 HEADER = b"\x1b7\x1b[1;1H"
 TRAILER = b"\x1b8"
@@ -221,7 +225,7 @@ class Trial:
     def record(self, name, stamp=None):
         self.events[name] = [self.now() if stamp is None else stamp, self.wire.total]
 
-    def step(self, limit, pulse=False):
+    def step(self, limit, pulse=False, capacity=65536):
         remaining = (limit - self.now()) / 1e9
         sources = [self.master, self.peer.stdout] if pulse else [self.master]
         require(remaining > 0, "Terminal deadline")
@@ -229,7 +233,7 @@ class Trial:
         require(ready, "Stalled terminal")
         if pulse and self.peer.stdout in ready:
             return True
-        chunk = os.read(self.master, 65536)
+        chunk = os.read(self.master, capacity)
         at = self.now()
         require(chunk, "Lost terminal")
         self.wire.feed(chunk, at)
@@ -246,7 +250,9 @@ class Trial:
         # output interrupts it, feed() rejects the malformed terminal stream.
         limit = self.now() + 4_000_000_000
         while not self.wire.pending.startswith(HEADER[:2]):
-            self.step(limit)
+            # Observe a real partial frame even if the kernel would return
+            # several whole frames at once. Normal drains remain 64 KiB.
+            self.step(limit, capacity=BLOCK // 2)
         require(self.writer.written < self.n, "Writer finished before probe")
 
     def message(self, label):
@@ -288,6 +294,7 @@ class Trial:
         require(not self.wire.pending and self.wire.total < self.n, "No active pressure at pause")
         frozen = self.wire.received
         self.input("xoff", b"\x13!")
+        require(not select.select([fd], [], [], SETTLE_NS/1e9)[0], "Unexpected output before redraw")
         self.writer.go.set()
         try:
             require(not select.select([fd], [], [], QUIET_NS/1e9)[0] and self.writer.attempt,
@@ -369,7 +376,7 @@ def controls():
     revision = digest("bolt.working/1", lab.PATH.encode(), b"file", (0o600).to_bytes(4, "big"), content.encode())
     manifest = dict(present=True, path=lab.PATH, bytes=len(raw), mode=0o600, content=content, revision=revision)
     base = digest("bolt.project/1", json.dumps([[manifest, False]], separators=(",", ":")).encode())
-    return dict(tty=[24, 90], block=BLOCK, quiet_ns=QUIET_NS, p95_below_ns=TARGETS, base=base,
+    return dict(tty=[24, 90], block=BLOCK, settle_ns=SETTLE_NS, quiet_ns=QUIET_NS, p95_below_ns=TARGETS, base=base,
                 scope=[dict(path=lab.PATH, editable=False, create=False, bytes=len(raw))],
                 model=lab.FIXTURE, first_frame=sha(frame(1)))
 
@@ -451,8 +458,8 @@ def check_row(row, index, mib, tasks):
             and count("submit_stop") >= row["frames"] // 2
             and all(count(a) < count(b) for a, b in (("key", "echo"), ("submit", "visible"), ("edit", "edited")))
             and count("xoff") == count("stop") == count("xon") < count("restored")
-            and at("xoff") <= row["blocked"] < at("stop") < at("gone") < at("xon")
-            <= row["unblocked"] <= marks[-1] and at("stop") - at("xoff") >= QUIET_NS
+            and at("xoff") + SETTLE_NS <= row["blocked"] < at("stop") < at("gone") < at("xon")
+            <= row["unblocked"] <= marks[-1] and at("stop") - at("xoff") >= QUIET_NS + SETTLE_NS
             and at("xon") - at("gone") >= QUIET_NS, "No overlap, blocked write or paused cancellation")
     for key in ("active", "idle"):
         require(set(row[key]) == set(COUNTERS), "Unexpected process counter")

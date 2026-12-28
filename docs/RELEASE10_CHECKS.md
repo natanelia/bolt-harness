@@ -60,6 +60,7 @@ python3 -EsB scripts/check_release10.py --records "$RECORDS" --dist "$DIST" \
 | `--cli` | The complete 100-round [scripted CLI study](../scripts/revision3_cli.py). Keep only the plan, receipt and five JSON Lines series here. Use [cli10_report.py](../scripts/cli10_report.py) for the detailed timing table. |
 | `--typing` | [bench_typing10.py](../scripts/bench_typing10.py) with the pinned alpha.9 control and at least 100 pairs for all three default geometries. |
 | `--residency` | [bench_terminal_residency.py](../scripts/bench_terminal_residency.py) with `run "$BH" --profile release --cycles 100`. Includes an independently changed final excerpt and cleanup. |
+| `--flood` | [Chat under terminal pressure](FLOOD_CHAT.md) version 2. Require 100 complete 500 MiB trials with raw editor echoes, cited answers, blocked writes and cancellation. Warnings remain visible in the release report. |
 | `--churn` | [bench_churn.py](../scripts/bench_churn.py) bursts with one and ten terminals. Use `--mib 4 --sessions 10 --pages 3 --cycles 100`. |
 | `--soak` | A separate completed ten-terminal run with a positive `--interval-ms`. The report separates actual duration from planned coverage. A short paced run provides no 48-hour qualification. |
 | `--welcome`, `--continuous` | [bench_welcome10.py](../scripts/bench_welcome10.py) paired alpha.9 and alpha.10 recordings with at least 100 cycles. Capture once with the default clock and separately with `--continuous`. |

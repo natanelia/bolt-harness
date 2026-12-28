@@ -10,20 +10,20 @@ import bench_flood_chat as f
 
 def simulated(index, mib=32):
     total = mib * f.PER_MIB
-    pause = total // 2 + 32
+    pause = total // 2 + 256
     hold = 70_000_000
 
     def stamp(frame):
-        return frame * 100_000 + (hold if frame > pause else 0)
+        return frame * 12_500 + (hold if frame > pause else 0)
 
     key, start = total // 8, total // 4
-    points = dict(key=key, echo=key+2, clear=key+3, empty=key+4, submit=start, visible=start+20,
-                  returned=start+21, submit_stop=total//2, xoff=pause, restored=pause+2,
+    points = dict(key=key, echo=key+2, clear=key+3, empty=key+4, submit=start, visible=start+160,
+                  returned=start+168, submit_stop=total//2, xoff=pause, restored=pause+2,
                   edit=pause+4, edited=pause+6, discard=pause+8, cleared=pause+10)
     times = {k: [stamp(v) + 100, v] for k, v in points.items()}
     off = times["xoff"][0]
     times.update(answer=[times["submit"][0]+1_000_000, None],
-                 ready=[times["submit_stop"][0]+1_000_000, None], stop=[off+26_000_000, pause],
+                 ready=[times["submit_stop"][0]+1_000_000, None], stop=[off+27_000_000, pause],
                  gone=[off+41_000_000, None], xon=[off+hold, pause])
     memory = dict(Rss=6000, Pss=3300, Pss_Anon=2200, Pss_File=1100, Pss_Shmem=0, SwapPss=0,
                   fds=8, threads=2, approx_hwm_kib=6200)
@@ -31,7 +31,7 @@ def simulated(index, mib=32):
     return dict(index=index, frames=total, chat_bytes=1280, received_bytes=mib*f.MIB+1280,
                 events=times, marks=[stamp(pos) for pos in range(f.PER_MIB, total+1, f.PER_MIB)],
                 active=memory.copy(), idle=memory, peer_pss_kib=7900, driver_pss_kib=12000,
-                receipts=receipts, blocked=off+1000, unblocked=off+hold+50_000)
+                receipts=receipts, blocked=off+f.SETTLE_NS+1000, unblocked=off+hold+50_000)
 
 
 def recording(profile="smoke"):
@@ -77,6 +77,20 @@ class Wire(unittest.TestCase):
             with self.subTest(prefix=data[:12]), self.assertRaises(ValueError):
                 f.Frames().feed(data, 1)
 
+    def test_probe_and_pressure_have_distinct_interleaving_rules(self):
+        import probe_pty_echo as probe
+        frame = f.frame(1)
+        self.assertEqual(probe.render(1, 2048), frame)
+        for at in (0, len(frame), 1024):
+            wire = frame[:at] + probe.ECHO + frame[at:]
+            self.assertEqual(probe.position(wire, frame), at)
+            if 0 < at < len(frame):
+                with self.assertRaises(ValueError):
+                    f.Frames().feed(wire, 0)
+        for wire in (frame, frame + probe.ECHO * 2, probe.ECHO + frame[1:], frame + b"?" + probe.ECHO):
+            with self.assertRaises(ValueError):
+                probe.position(wire, frame)
+
     def test_partial_frame_is_pending(self):
         probe = f.Frames()
         probe.feed(f.frame(1)[:-1], 1)
@@ -102,9 +116,9 @@ class Replay(unittest.TestCase):
         with patch("subprocess.Popen", side_effect=AssertionError("Audit started a process")):
             result = self.audit(pack(self.sample))
             self.assertEqual(result["samples"], 2)
-            self.assertEqual(result["minimum_interleaved_frames"], dict(key=2, answer=20, edit=2))
+            self.assertEqual(result["minimum_interleaved_frames"], dict(key=2, answer=160, edit=2))
             intervals = result["intervals_ns"]
-            self.assertEqual(intervals["key_to_echo"]["p95"], 200_000)
+            self.assertEqual(intervals["key_to_echo"]["p95"], 25_000)
             self.assertEqual(intervals["send_to_answer"]["p50"], 1_000_000)
             self.assertEqual(intervals["paused"]["maximum"], 70_000_000)
             self.assertEqual(intervals["slowest_mib"]["maximum"], 6_400_000)
@@ -143,6 +157,7 @@ class Replay(unittest.TestCase):
             lambda head, row, tail: row["events"]["ready"].__setitem__(1, 500),
             lambda head, row, tail: row["events"]["edited"].__setitem__(1, row["events"]["edit"][1]),
             lambda head, row, tail: row["events"]["stop"].__setitem__(0, row["events"]["xoff"][0]+1),
+            lambda head, row, tail: row.update(blocked=row["events"]["xoff"][0]+f.SETTLE_NS-1),
             lambda head, row, tail: row.update(unblocked=row["events"]["xon"][0]-1),
             lambda head, row, tail: row["marks"].pop(),
             lambda head, row, tail: row["marks"].__setitem__(2, row["marks"][1]),

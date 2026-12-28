@@ -33,7 +33,7 @@ LAB = ROOT / SERIES
 LINUX = "linux-x86_64"
 MIB = 1 << 20
 SIGNING = "Developer build. No publisher signing or notarization."
-EVIDENCE = ("upgrade", "host", "cli", "residency", "churn", "soak", "typing", "welcome", "continuous")
+EVIDENCE = ("upgrade", "host", "cli", "residency", "churn", "soak", "typing", "welcome", "continuous", "flood")
 CHECKS = ("inputs", "binary", "capture", "build", "dist", "guest", "llvm", *EVIDENCE)
 read = platform.read
 parse = upgrade.parse
@@ -427,6 +427,20 @@ def churn_check(release, raw, paced):
                 max_extra_fds=max(a["max_fd_delta"] for a in arms))
 
 
+def flood_check(release, raw):
+    import bench_flood_chat as pressure
+    log = Log(raw)
+    head = log.header
+    require(head.get("machine") == "x86_64" and head.get("binary") == release.linux["sha256"],
+            "Wrong release or platform for output pressure")
+    result = pressure.audit(log, profile="full")
+    require(result["samples"] == 100 and head["mib"] == 500, "Missing full pressure series")
+    return dict(mib_per_trial=head["mib"], frame_bytes=head["controls"]["block"],
+                samples=result["samples"], intervals_ns=result["intervals_ns"], flags=result["flags"],
+                max_hwm_kib=result["max_hwm_kib"], active_pss_kib=result["active_pss_kib"],
+                retained_delta=result["retained_delta"])
+
+
 def observation(release, name, path, dist):
     if name == "cli":
         return cli_check(release, path, dist)
@@ -452,6 +466,8 @@ def observation(release, name, path, dist):
                    "check_idle_memory", "check_prompt_memory")}
     elif name == "host":
         summary = host_check(release, raw)
+    elif name == "flood":
+        summary = flood_check(release, raw)
     elif name == "typing":
         summary = typing_check(release, raw)
     elif name in ("churn", "soak"):
@@ -475,7 +491,7 @@ OPEN = (
     "Native Apple Silicon and separate native qualification of other targets",
     "Independent reproducible builds, publisher signing and Apple notarization",
     "Clean installation, direct-save recovery and broad upgrade coverage",
-    "Input during a 500 MiB output flood, resume performance and evidence loss under pressure",
+    "Terminal emulator latency, resume performance and evidence loss under real tool pressure",
     "48-hour whole-workload soak, two weeks of use and incident review",
     "Live provider entitlement, paid usage and measured provider cache behavior",
     "Matched live tasks, independent grading and regression follow-up",
@@ -484,6 +500,8 @@ OPEN = (
 
 def investigations(checked):
     warnings = []
+    for flag in checked.get("flood", {}).get("flags", []):
+        warnings.append(f"The PTY flood tripped the {flag} guard.")
     typing = checked.get("typing", {})
     for size, values in typing.get("candidate", {}).items():
         if values["ready_ns"]["p95"] >= 10_000_000:
