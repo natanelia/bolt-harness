@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Run the Linux portable download in a fresh offline home after matching the complete release."""
 import argparse
+import time
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -20,8 +22,9 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def inspect_prompt():
-    """Use the documented starter steps in a real interactive terminal."""
+@contextmanager
+def terminal(relative=".", args=(), env=None):
+    """Run the unsigned app without an account, project state or checkout."""
     import pty
     import termios
     import check_statusline as tty
@@ -30,26 +33,106 @@ def inspect_prompt():
     try:
         termios.tcsetwinsize(slave, (26, 96))
         saved = termios.tcgetattr(slave)
-        with subprocess.Popen(["./bh"], stdin=slave, stdout=slave, stderr=slave) as process:
+        with subprocess.Popen([Path.cwd() / "bh", *args], cwd=relative, env=env,
+                              stdin=slave, stdout=slave, stderr=slave) as process:
             try:
                 chat = tty.Chat(master, process, False)
                 chat.prompt(b"", None)
-                chat.prompt(("/read " + EXAMPLE + "\r").encode(), None)
-                reply = chat.step(("/view " + EXAMPLE + "\r").encode(), tty.START)
-                require(reply.count(b"def invoice_total(items, voucher_cents)") == 1,
-                        "Starter example unavailable " + str(tty.lines(reply)[-12:]))
-                chat.step(b"?", b"quick guide")
-                chat.step(b"\x1b", b"shortcuts")
+                yield chat
                 os.write(master, b"/exit\r")
                 require(process.wait(timeout=5) == 0 and termios.tcgetattr(slave) == saved,
                         "Terminal state not restored")
-                return dict(access="one selected file", observed=EXAMPLE, help=True, restored=True)
             finally:
                 if process.poll() is None:
                     process.kill()
     finally:
         os.close(master)
         os.close(slave)
+
+
+def select_permission(chat, key, label):
+    # This terminal only receives one explicitly typed letter and Enter.
+    # Wait for the reader between them. A paste must never authorize a choice.
+    screen = chat.step(b"/permissions\r", b"then Enter")
+    require(b"[s] Sandboxed" in screen and b"[r] Read only" in screen, "Missing permission choice")
+    counter = Path("/proc", str(chat.child.pid), "io")
+
+    def consumed():
+        return int(dict(line.split(":", 1) for line in counter.read_text().splitlines())["rchar"])
+
+    before = consumed()
+    require(os.write(chat.fd, key) == 1, "Permission letter missing")
+    deadline = time.monotonic() + 3
+    while consumed() == before:
+        require(time.monotonic() < deadline, "The controller stopped reading")
+        time.sleep(.002)
+    require(os.write(chat.fd, b"\r") == 1, "Confirmation missing")
+    require(label in chat.prompt(b"", None)[-1], "Access missing from status line")
+
+
+def inspect_prompt():
+    """Use the documented starter steps in a real interactive terminal."""
+    import check_statusline as tty
+
+    with terminal() as chat:
+        chat.prompt("/read " + EXAMPLE, None)
+        reply = chat.step(("/view " + EXAMPLE + "\r").encode(), tty.START)
+        require(reply.count(b"def invoice_total(items, voucher_cents)") == 1,
+                "Starter example unavailable " + str(tty.lines(reply)[-12:]))
+        chat.prompt("/permissions", None, "Sign in to ChatGPT")
+        chat.step(b"?", b"quick guide")
+        chat.step(b"\x1b", b"shortcuts")
+    return dict(access="one selected file", observed=EXAMPLE, help=True, restored=True)
+
+
+def across_folders():
+    """A bound local destination that must receive no connection."""
+    import secrets
+    import select
+    import socket
+
+    with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as listener:
+        path = Path(tmp) / "closed.sock"
+        listener.bind(str(path))
+        path.chmod(0o600)
+        listener.listen(1)
+        profile = Path(tmp) / "profile.json"
+        profile.write_text(json.dumps(dict(schema="bolt.local/1", socket=str(path),
+                                           model_sha256="a" * 64, memory_mib=128)))
+        profile.chmod(0o600)
+        env = dict(os.environ, BOLT_LOCAL_SECRET=secrets.token_hex(32))
+        result = cross_session(("chat", "--provider", "local", "--local-profile", str(profile)), env)
+        require(not select.select([listener], [], [], 0)[0], "Unexpected model connection")
+        return dict(result, model_connected=False)
+
+
+def cross_session(args, env):
+    """Compare the same local preview across choices and a clean restart."""
+    import check_statusline as tty
+
+    base = "examples/checkout/shop"
+    sibling = "../tests/test_checkout.py"
+    command = ("/view " + sibling + "\r").encode()
+    witness = b"test_voucher_cannot_pay_shipping"
+
+    def blocked(chat, why):
+        out = chat.step(command, tty.START)
+        body = tty.lines(out.partition(tty.START)[0])
+        require(body[0] == command.decode().strip() and len(body) == 2
+                and body[1].startswith("Blocked " + why) and witness not in out,
+                "Unexpected response to a sibling path outside the grant")
+        return body[1]
+
+    with terminal(base, args, env) as chat:
+        select_permission(chat, b"s", "Sandboxed")
+        out = chat.step(command, tty.START)
+        require(out.count(witness) == 1, "Sibling file unavailable " + str(tty.lines(out)[-9:]))
+        select_permission(chat, b"r", "Read only")
+        down = blocked(chat, "Choose an eligible source path inside this project.")
+        select_permission(chat, b"s", "Sandboxed")
+    with terminal(base, args, env) as chat:
+        restart = blocked(chat, "No source files selected.")
+    return dict(root=base, sibling=sibling, denied=down, restart=restart)
 
 
 def inside():
@@ -60,6 +143,7 @@ def inside():
                                                       "/usr/local/bin/codex", "/app/.git", "/app/src", "/app/evidence")),
             "Expected a clean app-only installation")
     prompt = inspect_prompt()
+    sandbox = across_folders()
     log = Path("/tmp/installed.json")
     task = subprocess.run(["python3", "-ISB", "scripts/check_install.py", "--out", log],
                           capture_output=True, timeout=90)
@@ -69,7 +153,7 @@ def inside():
     require(report["schema"] == "bolt.install/1" and report["platform"] == TARGET
             and report["host"]["inference"] is False and report["host"]["guest"] is False
             and report["interrupt"]["exit"] == 130, "Wrong app or incomplete self-check")
-    return dict(launch=prompt, installation=report)
+    return dict(launch=prompt, sandbox=sandbox, installation=report)
 
 
 def isolated(folder):
@@ -123,7 +207,7 @@ def probe(archive, digest, distribution):
             and verified["installation"]["checker"] == bundle.meta["checker"]
             and verified["installation"]["build_sha256"] == bundle.common["BUILD.json"],
             "Installed results differ from release")
-    return dict(schema="bolt.app-install/1", sha256=digest, archive=archive.name, files=len(contents),
+    return dict(schema="bolt.app-install/2", sha256=digest, archive=archive.name, files=len(contents),
                 driver=hashlib.sha256(HERE.read_bytes()).hexdigest(),
                 terminal=app.sha(HERE.with_name("check_statusline.py").read_bytes()), **verified)
 

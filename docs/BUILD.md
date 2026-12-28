@@ -313,6 +313,8 @@ For a clean Linux x86-64 first run, use the trusted app archive and its full SHA
 python3 -ISB scripts/check_app_install.py --distribution "$DIST" --app "$APP" --sha256 "$APP_SHA"
 ```
 
+The first terminal opens one selected file without an account and checks the sign-in guidance. The next two open the [sandbox example](APP.md#see-what-sandboxed-changes) with a local test profile, from inside `shop`. They require the same sibling file to be visible under Sandboxed, blocked after choosing Read only and blocked after closing a Sandboxed session. A listening socket checks that these local steps never request inference. The package is mounted read-only throughout.
+
 ### Historical alpha.6 inputs
 
 `scripts/check_alpha6.py` audits older samples using `evidence/alpha6/inputs.json.gz`. This pinned data holds the controller input blobs from `7e7893ca3a0dfac1b4a05c26e59c2bd87fe58e01` and the sign-in test and fixture from `dec68b8a3f4639ccab0d78600ce86c99d6346672`. The offline audit reads those bytes without executing them. Measurements apply only to the binary and harness identified by the corresponding report. For a working source build, `python3 scripts/test_inputs.py` independently checks the sorted checker inputs, including the pinned guest probe.

@@ -31,6 +31,16 @@ Only choose access you intend to grant. Sandboxed and Full access are session ch
 
 The optional Linux x86-64 guest is a separate download. Without it, Bolt declines guest runs. A successful script alone does not verify a fix. Review the diff and any skipped checks.
 
+### See what Sandboxed changes
+
+After you connect a model, start Bolt in the extracted `examples/checkout/shop` folder. On Linux, try this before sending a message.
+
+1. Enter `/permissions`, type `s` and press Enter. The bottom bar should say **Sandboxed**.
+2. Enter `/view ../tests/test_checkout.py`. Find `test_voucher_cannot_pay_shipping` in the neighboring folder.
+3. Enter `/permissions`, choose `r` for **Read only** and try the same `/view`. Bolt now blocks this path because it is outside `shop`.
+
+These steps stay local. Changing permissions keeps your conversation. It cannot recall information already sent to a model. Sandboxed access ends when you close this terminal.
+
 ## Check the download locally
 
 With Python 3.11 or later, run `python3 -ISB scripts/check_install.py` in the extracted folder. Use `py -3 -ISB .\scripts\check_install.py` in Windows PowerShell. The check exercises the included build and examples in temporary folders. It makes no model requests.
