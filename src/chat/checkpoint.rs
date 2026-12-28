@@ -106,12 +106,14 @@ impl Session {
                 String::from("Session closed. Saved tasks are still in /sessions."),
             )
         };
-        // Nothing above can change the active chat on a failed selection.
-        // The next turn has no carry-over from the old or the opened session.
+        // Delivery is the last fallible step. A disconnected terminal can
+        // leave a newly created, empty checkpoint, but must never detach
+        // this chat or invalidate its draft and permissions.
         if self.memory.draft.is_some() {
             text.push_str("\n  Your earlier private patch is still in /tasks.");
         }
         text.push_str("\n  Fresh chat. No prompts or permissions restored. Saved project choices still apply.");
+        let status = ui.answer(&text, Value::Null)?;
         self.setup.session = next;
         self.last = latest;
         self.reviewed_last = false;
@@ -122,13 +124,59 @@ impl Session {
         self.permissions = 0;
         self.memory.clear();
         self.bar.forget();
-        ui.answer(&text, Value::Null)
+        Ok(status)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lost_confirmation_never_switches_the_active_chat() {
+        use crate::{Selection, Setup, provider::Route, runtime::Limits};
+        use std::sync::{Arc, atomic::AtomicBool, mpsc::sync_channel};
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        std::fs::create_dir(&project).unwrap();
+        let mut setup = Setup::empty(
+            Selection {
+                base: project,
+                ..Selection::default()
+            },
+            Route::ChatGpt,
+        );
+        let old = "1".repeat(32);
+        let last = "2".repeat(32);
+        setup.session = Some(old.clone());
+        let mut limits = Limits::new(30, 1024);
+        limits.bare = true;
+        let clock = Clock::new(limits.clone(), Arc::new(AtomicBool::new(false)));
+        let mut chat = Session::new(setup, Some(root.path().join("state")), limits, true);
+        chat.last = Some(last.clone());
+        chat.reviewed_last = true;
+        chat.permissions = b's';
+        chat.session_page = vec![old.clone()];
+        chat.memory.cache = Some("prefix".to_owned());
+
+        let (events, reader) = sync_channel(1);
+        drop(reader);
+        let mut ui = Ui::connected(events, sync_channel(1).1, sync_channel(1).0);
+        for request in [None, Some("new".to_owned())] {
+            let problem = chat.checkpoint(request, &clock, &mut ui).unwrap_err();
+            assert!(
+                problem.reason.contains("disconnected"),
+                "{}",
+                problem.reason
+            );
+            assert_eq!(chat.setup.session.as_ref(), Some(&old));
+            assert_eq!(chat.last.as_ref(), Some(&last));
+            assert!(chat.reviewed_last);
+            assert_eq!(chat.permissions, b's');
+            assert_eq!(chat.session_page, std::slice::from_ref(&old));
+            assert_eq!(chat.memory.cache.as_deref(), Some("prefix"));
+        }
+    }
 
     #[test]
     fn a_row_is_a_scoped_reference_and_not_a_fresh_search() {

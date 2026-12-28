@@ -155,6 +155,27 @@ fn local_queries(op: &str, arg: &str) -> Result<Vec<String>> {
 }
 
 impl Session {
+    fn new(setup: Setup, state: Option<PathBuf>, limits: Limits, plain: bool) -> Self {
+        Self {
+            permissions: 0,
+            memory: Memory::default(),
+            bar: statusline::Bar::open(&setup.scope.base, limits.bare || limits.no_history, plain),
+            setup,
+            state,
+            limits,
+            plain,
+            last: None,
+            session_page: Vec::new(),
+            reviewed_last: false,
+            cursor: None,
+            last_scan: None,
+            last_folder: None,
+            required: vec![],
+            question: None,
+            unfinished_confirmation: false,
+        }
+    }
+
     // This describes only the requested route. Do not open the vault or
     // contact the provider while setting up or reviewing a selection.
     fn profile(&self) -> Result<Option<String>> {
@@ -1342,24 +1363,7 @@ pub fn run(
     let plain = plain || std::env::var("TERM").is_ok_and(|t| t == "dumb");
     let mut writer = None;
     let mut watcher = None;
-    let mut session = Session {
-        permissions: 0,
-        memory: Memory::default(),
-        bar: statusline::Bar::open(&setup.scope.base, limits.bare || limits.no_history, plain),
-        setup,
-        state,
-        limits,
-        plain,
-        last: None,
-        session_page: Vec::new(),
-        reviewed_last: false,
-        cursor: None,
-        last_scan: None,
-        last_folder: None,
-        required: vec![],
-        question: None,
-        unfinished_confirmation: false,
-    };
+    let mut session = Session::new(setup, state, limits, plain);
     // Reject invalid explicit choices before creating a session checkpoint.
     let profile = if session.setup.account.is_some() || session.setup.model.is_some() {
         session.profile()?

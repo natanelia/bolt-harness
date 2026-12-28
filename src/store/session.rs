@@ -574,6 +574,9 @@ pub fn start_chat(
     let state = Checkpoint::read(&store, &id, None)?;
     state.matches(&id, &project, &clock.limits, true)?;
     state.prior(&store, &id, &project, &clock.limits)?;
+    // The last journal may take time to read. Rebind the selection to
+    // the project and policy that still exist after that read.
+    state.matches(&id, &project, &clock.limits, true)?;
     clock.guard()?;
     Ok((id, state.latest(), state.count))
 }
