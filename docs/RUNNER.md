@@ -1,36 +1,50 @@
 # Offline execution and recovery
 
-The controller can inspect and edit selected text without a guest. `--test` and function contracts execute project code, so both require the Linux x86-64 profile. If an isolation requirement is missing the task stops. There is no execution fallback on the host.
+**The guest runs your project’s code.** Python, JavaScript and TypeScript tests and function contracts run in isolated Linux VMs. Bolt itself runs in your terminal on the host. Chat, local reads, eligible edits and exact text checks can work without this guest.
+
+Isolated project checks require native Linux x86-64. A missing requirement blocks execution. Bolt never moves a failed guest check to the host. If you explicitly choose [Full access](TERMINAL_GOALS.md), the agent can separately run unsandboxed commands on your machine with your OS privileges and network access. A host command cannot establish a verified guest result.
 
 ## Probe the installed guest
 
-Run `bh doctor --live --probe-guest tests/fixtures/lanes` from the installation root. You can supply the absolute path to the same directory from elsewhere. Bolt checks the working bytes of the Python source, acceptance cases and patch against its bundled fixture before starting isolation. A changed fixture, denied guest or unsupported host cannot produce a verified result. Keep original LF endings when moving these files between platforms.
+After [installing the separate guest](#install-the-separate-guest), run `./bh --bare doctor --live --probe-guest tests/fixtures/lanes` from the Linux x86-64 package root. You can supply the absolute path to the same directory from elsewhere. Bolt checks the working bytes of the Python source, acceptance cases and patch against its bundled fixture before starting isolation. A changed fixture, denied guest or unsupported host cannot produce a verified result. Keep original LF endings when moving these files between platforms.
 
 The doctor sends the approved repair through the independent checker. It preserves both the six baseline observations and the six expected outcomes including the surviving connection, order, duplicates and unchanged input. The task consumes two guest launches and zero model decisions. Its deadline is the smaller of 120 seconds and the task ceiling. The receipt lives in the ordinary private task store and can be reviewed with `bh review ID`. A passing probe says nothing about an unrelated project, model or endpoint. Use `python3 scripts/check_probe.py PATH_TO_BH --out FILE` for an independent comparison of the probe and its durable review.
 
 ## Install the separate guest
 
-Use a trusted Linux x86-64 host with a **local rootless Docker engine** with seccomp. The packaged controller looks for `/usr/local/bin/docker` or `/usr/bin/docker`. It checks `/var/run/docker.sock` first, then `/run/user/<uid>/docker.sock`. A world-writable socket is rejected. A selected system socket pointing to a rootful engine will fail the profile check. Bolt ignores remote Docker contexts and network endpoints. The runner needs Linux support for `close_range` with close-on-exec.
+Use a trusted Linux x86-64 host with a **local rootless Docker engine** and seccomp. The profile rejects WSL kernels reporting Microsoft in the OS release. The packaged controller looks for `/usr/local/bin/docker` or `/usr/bin/docker`. It checks `/var/run/docker.sock` first, then `/run/user/<uid>/docker.sock`. A world-writable socket is rejected. A selected system socket pointing to a rootful engine will fail the profile check. Bolt ignores remote Docker contexts and network endpoints. The runner needs Linux support for `close_range` with close-on-exec.
 
 The controller reads the engine profile through one fixed `GET /v1.47/info` on that same local Unix socket. The daemon must support API v1.47. The peer UID must match the socket owner. Bolt uses no TCP, credentials, URL parameters, redirects, connection pool or alternate endpoint for this probe. It accepts one complete JSON response of at most 64 KiB including headers and framing. An unsupported, ambiguous or incomplete response blocks launch. The temporary buffer is wiped after extracting the profile. All image and container operations continue to use the trusted CLI. In [100 paired readiness commands](../evidence/development/engine/README.md), live median time fell from 195 to 64 ms on one Linux host. Offline readiness was roughly unchanged.
 
-The guest archive is a private Docker image backup. Verify its SHA-256 against the supplied checksums. Load it with the local rootless engine's own socket. If it uses the system path, substitute `/var/run/docker.sock` below. Start in the extracted Linux x86-64 package directory with the verified guest archive alongside `bh`.
+Start in the extracted [Linux x86-64 package](NATIVE_VALIDATION.md). Put the guest archive and a trusted `SHA256SUMS` in its parent directory. The guest is a Docker image backup. Keep the archive intact. Verify it before loading.
+
+```sh
+guest=Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz
+(cd .. && grep -F "  $guest" SHA256SUMS && sha256sum "$guest")
+```
+
+**Stop unless there is exactly one entry for this filename and all 64 digest digits match.** Use the same local socket and Docker CLI that Bolt selects. Substitute `/var/run/docker.sock` if your rootless engine uses the system path.
 
 ```sh
 socket="/run/user/$(id -u)/docker.sock"
 docker --host="unix://$socket" info --format '{{json .SecurityOptions}}'
-docker --host="unix://$socket" image load -i Bolt-5.0.0-alpha.9-preview-linux-guest.tar.gz
-./bh --bare doctor --live
 ```
 
-Choose the image named by `bh doctor --json`. Image IDs are pinned at build time and checked before every task with project execution.
+Check for `name=rootless` and `name=seccomp`. Then load the verified guest and check readiness.
+
+```sh
+docker --host="unix://$socket" image load -i "../$guest" &&
+  ./bh --bare doctor --live
+```
+
+Compare the loaded image ID with `./bh --bare doctor --json`. This ID identifies the Docker image. The archive digest covers the downloaded bytes. Bolt pins the image at build time and checks it before every isolated task.
 
 | Profile | Image for the supplied builds |
 | --- | --- |
-| `linux-amd64/qemu-checkpoint/1` · alpha.4 through alpha.9 previews | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
+| `linux-amd64/qemu-checkpoint/1` · alpha.4 through alpha.10 previews | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
 | `linux-amd64/qemu-project/1` · default Cargo build and earlier release | `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3` |
 
-The preview requires the separate preview guest archive. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `bh doctor --live` checks the engine, image metadata and Bolt’s own ChatGPT registration locally when the relevant permissions allow it. Use `--bare` to skip the account lookup. This check never launches a model or runs a project test. A live check of the application requires an actual `bh check`.
+If your rootless engine already has the exact pinned image, you can skip the download and load steps. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `bh doctor --live` checks the engine, image metadata and Bolt’s own ChatGPT registration locally when the relevant permissions allow it. Use `--bare` to skip the account lookup. This readiness check starts no VM or inference. To execute the bundled witness, run the [guest probe](#probe-the-installed-guest). To check a project, use a specific patch and contract.
 
 To build your own guest, see [Build and validation](BUILD.md). The [Dockerfile](../guest/Dockerfile) pins the base image and principal packages. A rebuild may have a different ID. The controller and guest must match. The controller never pulls an image at task time.
 
@@ -41,12 +55,19 @@ A live task pins the engine identity it observed with the rootless, Linux x86-64
 From the extracted package directory, run the included JavaScript patch against the supplied function examples. The named test file is included read-only so the selection matches the original task.
 
 ```sh
-bh check --base examples/web --scope src --read tests/routes.test.mjs \
+./bh --bare check --base examples/web --scope src --read tests/routes.test.mjs \
   --patch evidence/release/web-patch/change.patch \
   --contract examples/web/acceptance.json
 ```
 
-The expected case `slash in data` changes from `/products/abc/def?sort=id` to `/products/abc%2Fdef?sort=id`. All five examples must match. For another local check, substitute `--test tests/routes.test.mjs` for both `--read` and `--contract`. This independently requires the original three tests to run, with a single failing assertion on the base and three passes on the patch. Neither command contacts Codex.
+The expected case `slash in data` changes from `/products/abc/def?sort=id` to `/products/abc%2Fdef?sort=id`. All five examples must match. To check the original three tests independently, expect one failing assertion on the base and three passes on the patch.
+
+```sh
+./bh --bare check --base examples/web --scope src --test tests/routes.test.mjs \
+  --patch evidence/release/web-patch/change.patch
+```
+
+Both examples run offline without a model.
 
 ## Boundaries and costs
 

@@ -1,5 +1,7 @@
 # Build and validation
 
+Already have a download? Follow the [installation guide](NATIVE_VALIDATION.md) to check the archive and open a chat. To compile Bolt on your computer, [build the CLI locally](#build-the-cli-locally). To reproduce the unsigned 5.0.0-alpha.10 preview, follow the [cross-build](#reproduce-the-cross-build), [packaging](#package-verified-builds) and [release checks](RELEASE10_CHECKS.md).
+
 ## During development
 
 Fetch the locked dependencies once with `cargo fetch --locked`. Use a stable target directory across edits. The optional `quick` profile keeps debug assertions, integer overflow checks, incremental compilation and source-line information for Bolt. It skips third-party debug information. The normal `dev` and `test` profiles retain full debugger support. Pick one profile for a work session to avoid building the dependencies twice.
@@ -61,7 +63,7 @@ The former `--test acceptance` selector becomes `--test checks acceptance::`, fo
 
 ## Build the CLI locally
 
-Use a trusted copy of this source, a native Rust toolchain with Cargo (Rust 1.91 or later), Python 3.11 or later for the validation scripts, a C toolchain for the `ring` dependency and a native linker. Run from the repository root. The Linux x86-64 evidence used Rust 1.100.1. Cargo may need access to its registry for the initial fetch.
+Use a trusted copy of this source, a native Rust toolchain with Cargo (Rust 1.91 or later), Python 3.11 or later for the validation scripts, a C toolchain for the `ring` dependency and a native linker. Run from the repository root. The alpha.10 release checks pin Rust 1.100.1. Cargo may need access to its registry for the initial fetch.
 
 ```sh
 cargo fetch --locked
@@ -70,9 +72,11 @@ cargo build --release --locked --offline
 python3 scripts/check_host.py ./target/release/bh
 ```
 
-The default build includes the source and journal improvements and uses a full Linux boot for project checks. To match the alpha.9 preview guest, build with `cargo build --release --locked --offline --features checkpoint`. Use `bh doctor --json` to check the compiled profile and image. The [earlier measurements](../evidence/alpha6/RESULTS.md) cover alpha.6. See [LLVM IR](LLVM.md) to emit, index and verify the compiler output.
+The default Cargo build boots a fresh Linux VM for each isolated check. To use the same guest profile as the alpha.10 preview, run `cargo build --release --locked --offline --features checkpoint`. Keep `BOLT_TRUSTED_GUEST` unset for the distributed profile. Use `./target/release/bh doctor --json` to see the compiled image and profile. Neither build installs the [separate guest](RUNNER.md#install-the-separate-guest). Only native Linux x86-64 supports isolated project checks in this preview.
 
-For a Windows PowerShell session with an installed Rust toolchain and C++ build tools, use the native executable name.
+Type `./target/release/bh` in a terminal for the [interactive chat](TERMINAL_GOALS.md). From a project folder, use the absolute path to your built executable.
+
+For Windows PowerShell with Rust and C++ build tools installed, use the native executable name. Add `--features checkpoint` to the build command for the preview configuration.
 
 ```powershell
 cargo fetch --locked
@@ -81,7 +85,7 @@ cargo build --release --locked --offline
 py -3 scripts/check_host.py .\target\release\bh.exe
 ```
 
-If you downloaded the all-platform archive, select the executable directly, for example `python3 scripts/check_host.py bin/macos-universal/bh` or `py -3 scripts/check_host.py bin\windows-x86_64\bh.exe`. Add `--build BUILD.json` when using a [verified package](NATIVE_VALIDATION.md). If an archive tool dropped Unix mode bits, inspect the executable's checksum and then use `chmod u+x` on the intended trusted file.
+If you downloaded the combined `-all.zip`, compare the full SHA-256 digest with an independently trusted `SHA256SUMS` before extracting the ZIP to a fresh directory. Use the matching executable from the archive root, for example `python3 -ISB scripts/check_host.py bin/macos-universal/bh --build BUILD.json` or `py -3 -ISB scripts/check_host.py bin\windows-x86_64\bh.exe --build BUILD.json`. If extraction dropped Unix mode bits, check the executable’s digest and use `chmod u+x` on that trusted file only. Respect platform trust checks.
 
 The self-test uses a temporary directory, a synthetic TypeScript file with CRLF line endings, a private child task, and a text contract. It checks refusal of redirected browser and manual login, a grouped search, skill and extension selection, a nested Code Mode lookup, denial without a grant, a one-decision focused repair, an investigation, a negative result, continuation, review, export, independent verification, source preservation, denied traversal and stale input. It requires no provider login, network or Docker. `--out report.json` writes a new report. A successful self-test does not validate the operating system's sandbox, account access, package signing or production workload.
 
@@ -89,10 +93,25 @@ The self-test uses a temporary directory, a synthetic TypeScript file with CRLF 
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --locked --offline --all-targets --all-features -- -D warnings
-cargo test --locked --offline
-cargo test --locked --offline --features checkpoint
+cargo clippy --workspace --locked --offline --all-targets --all-features -- -D warnings
+cargo test --workspace --locked --offline
+cargo test --workspace --locked --offline --features checkpoint
 ```
+
+The default Rust test run leaves out six cases requiring a specific environment. Exercise the [two large journal cases](LARGE_JOURNAL.md#reproduce), [synthetic ChatGPT broker](#test-direct-chatgpt-sign-in), [two guest cases](#test-the-checkpoint-guest) and Bedrock loopback case separately. For the last one, use a disposable environment without provider credentials. The test creates a local HTTP peer and synthetic key.
+
+```sh
+cargo test --locked --offline --features checkpoint --bin bh \
+  provider::bedrock::tests::converse_and_replay -- --ignored --exact
+```
+
+For alpha.10, use Python 3.11+ on Linux and a trusted source tree with the matching release records. The following audit checks the build records, six target manifests and four smoke transcripts without launching Bolt. To check downloads, add the exact arguments for [archive, LLVM and observation checks](RELEASE10_CHECKS.md). A successful audit covers the selected inputs only. Native platform testing, signing, a 48-hour soak, real task trials and the other [production gates](PRD.md#11-release-criteria-and-build-order) are separate.
+
+```sh
+python3 -EsB scripts/check_release10.py --records evidence/alpha10 --json
+```
+
+### Earlier evidence
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
 
@@ -126,7 +145,7 @@ python3 -EsB scripts/check_standalone.py ./target/release/bh --out standalone.js
 
 The fixtures use a temporary home and empty executable search path. They test real PKCE exchanges with a locally generated issuer, signature and nonce failures, profile integrity, consent, two simultaneous refresh clients, ambiguous renewal, revocation, account changes and cancellation. A synthetic response drives the production action decoder, approval checks, private edits, checker and journal. The release binary independently reviews the saved repair. The fixture cannot validate OpenAI availability, account eligibility, real TLS service compatibility or subscription billing.
 
-Omit `--unit` for a short, release-only check. The second command times local signed-out status. Optionally pass `--compare-codex /absolute/path/to/codex` to measure the native CLI status command against separate disposable profiles in balanced order. Pass `--previous /absolute/path/to/alpha5/bh` to also check the earlier repair order against the same missing account. This control uses a signed-out CLI fixture for the older binary and starts the matching offline guest twice.
+For a short release-only check, run just `check_login.py` without `--unit`. The separate `bench_login.py` script times local signed-out status. Optionally pass `--compare-codex /absolute/path/to/codex` to measure the native CLI status command against separate disposable profiles in balanced order. Pass `--previous /absolute/path/to/alpha5/bh` to also check the earlier repair order against the same missing account. This control uses a signed-out CLI fixture for the older binary and starts the matching offline guest twice.
 
 The last command requires `/usr/bin/strace` and permission to trace child processes. It checks nine signed-out command paths with an empty executable directory. Each must show exactly one `execve` and no network calls. The test uses a disposable home. It does not trace any signed-in processes.
 
@@ -142,13 +161,16 @@ With a [working Linux guest profile](RUNNER.md), run a synthetic provider throug
 python3 -EsB scripts/check_direct_repair.py ./target/release/bh --unit "$unit" --out direct
 ```
 
-With the packaged image installed, run the other ignored integration test separately.
+### Test the checkpoint guest
+
+On native Linux x86-64 with the [matching offline guest](RUNNER.md#install-the-separate-guest), run the two guest tests serially on a quiet machine.
 
 ```sh
-cargo test --locked --offline --features checkpoint --bin bh -- --ignored --nocapture guest::profile::multi_file_profiles
+cargo test --locked --offline --features checkpoint --bin bh guest::profile:: \
+  -- --ignored --nocapture --test-threads=1
 ```
 
-For the default guest omit `--features checkpoint`. This starts three offline VMs to check local imports. Use a quiet host. Concurrent compiler or emulation workloads can consume the time needed for a guest to finish. Preserve failed runs and classify timeouts separately from failed assertions.
+One case checks local imports in three offline VMs. The other checks stopped launcher cleanup and engine identity. Omit `--features checkpoint` when testing the default guest. Concurrent builds and emulation can consume the guest’s time budget. Keep timeout results separate from assertion failures.
 
 To exercise the preview's input parser independently on Linux, use a fresh output path. Its fixtures include oversized records, malformed paths, unsupported metadata and a simulated write failure.
 
@@ -188,7 +210,7 @@ sh scripts/build-linux.sh
 
 For a separate local checkpoint build use `sh scripts/build-linux.sh --checkpoint`. That build boots two input-free VMs with networking disabled. It saves a distinct state for Python and for Node. Its image ID can change on every build. To test that image include `--features checkpoint` in the test compilation too.
 
-The script embeds the locally built image ID in that Rust build. For the ignored integration test against the same locally built image, set the printed image ID for the test compilation.
+The script embeds the locally built image ID in that Rust build. For a guest integration test against the same locally built image, set the printed image ID for the test compilation.
 
 ```sh
 BOLT_TRUSTED_GUEST="sha256:FULL_IMAGE_DIGEST" \
@@ -199,41 +221,73 @@ A different image or controller changes the checker ID. Old receipts remain hist
 
 ## Reproduce the cross-build
 
-A Git checkout is required by the build and packaging scripts. The source zip can be built directly with Cargo. For a new release, freeze reviewed inputs in a local Git commit. Install the Rust standard libraries for all six targets, cargo-zigbuild 0.25.1 and Zig 0.14.1. The [original release](../evidence/platforms/builds.jsonl) and [alpha.9 checkpoint preview](../evidence/alpha9/platforms/builds.jsonl) have separate build records with targets, tools, lengths, digests and structural checks.
+A source ZIP can be built with Cargo. The preview matrix and packaging scripts need a Git checkout. Run the following on Linux x86-64 from a clean checkout of your reviewed build commit. Do not carry over profile overrides from development benchmarks. Keep output directories outside the project. These steps describe a new capture. To check an existing release, use its [recorded evidence](RELEASE10_CHECKS.md) unchanged.
+
+The alpha.10 verifier pins Rust and Cargo 1.100.1, LLVM 23.1.5, cargo-zigbuild 0.25.1 and Zig 0.14.1. Install the Rust toolchain with its shared LLVM library and license files. Put `cargo-zigbuild` and `zig` on `PATH`. Set `ZIG_DIR` to the absolute Zig distribution directory containing `LICENSE` and `lib/`. Fetch the target libraries and dependencies once, then use an offline build.
 
 ```sh
 rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
   x86_64-apple-darwin aarch64-apple-darwin \
   x86_64-pc-windows-gnu aarch64-pc-windows-gnullvm
 cargo fetch --locked
-python3 scripts/build_matrix.py --out /absolute/new-capture
 ```
 
-The [alpha.9 capture](../evidence/alpha9/platforms/README.md) includes 589 LLVM modules across six targets. Linux x86-64 ran natively, Linux ARM64 under QEMU and the two Windows builds under Wine with additional emulation for ARM64. The macOS slices received structural checks only. Native validation on those five targets remains open.
+Use the same shell for the following steps. Check each result before continuing. `WORK` needs several GiB of available space and permission to run build tools.
 
-For the preview, add `--checkpoint` to both `build_matrix.py` and `package.py`. A new preview capture needs its own directory. For version `5.0.0-alpha.N`, store the reviewed preview reports under `evidence/alphaN/platforms/`. The packager reads the version from the frozen Cargo manifest and checks every executable against that release's records. Add `--llvm-ir` to `build_matrix.py` for [verified LLVM output](LLVM.md). The archive names include `-preview`.
+```sh
+WORK=$(mktemp -d "$HOME/bolt-preview.XXXXXXXX")
+REVISION=$(git rev-parse HEAD)
+CAPTURE="$WORK/combined"
+python3 -EsB scripts/build_matrix.py --revision "$REVISION" \
+  --checkpoint --llvm-ir --share-host-tools --out "$WORK/matrix"
+python3 -EsB scripts/package_ir.py --capture "$WORK/matrix" \
+  --zig "$ZIG_DIR" --out "$CAPTURE"
+```
 
-The process reads tracked build inputs directly from the named Git revision into a fresh directory, clears any guest image override and runs Cargo offline. Keep `build.rs` with Cargo.toml and the lockfile. It binds the trusted source bytes at compile time. When adding a controller source file, include its name in the sorted list. The packager independently enumerates the tracked source set and checks that all binaries contain its identity. Select one lane with `--target linux-x86_64`, for example. The platform metadata check parses Linux ELF headers, Windows PE imports and macOS Mach-O slices, load commands and ARM64 ad-hoc page digests. The universal archive combines both unmodified macOS slices on 16 KiB boundaries.
+The matrix reads tracked build inputs directly from the named revision, clears any guest image override and calls Cargo offline. Each of the six targets gets fresh target artifacts. `--share-host-tools` reuses build scripts and procedural macros only inside this capture. For a development check of one target, add `--target linux-x86_64` to the first command and stop there.
+
+Use the **combined** capture for all later steps. `package_ir.py` orders the build records for the release checks and writes the six executables, six module manifests under `ir/` and the verified `all-llvm-ir.zip` bundle. The raw matrix has a different record order. See [LLVM IR](LLVM.md) for split builds, module indexes and verification.
+
+Keep `build.rs` with the Cargo manifest and lockfile. It binds trusted source bytes at compile time. Add new controller sources to its sorted list. Packaging independently enumerates the tracked source set and checks the identity in each binary. The metadata checks parse Linux ELF headers, Windows PE imports and macOS Mach-O slices, load commands and ARM64 ad hoc page digests. The universal archive combines both macOS slices on 16 KiB boundaries.
 
 Linux release builds use [an ELF linker script](../src/provider/pages.ld) to group functions by use. The plain terminal, argument parser and first source preview each have a section after the provider, decoder, checker and task code. The loader can leave unused pages out of memory. These hints use Rust symbol components. Recheck placement, PSS and latency after compiler, crate or feature changes. The first executable section aligns to the linker's maximum page size for the target. A fixed 4 KiB alignment let the end of a read-only segment share a 64 KiB virtual page with code on Linux ARM64. Packaging rejected that build. This is a placement hint. It grants no rights and does not guarantee which pages a command will fault in. The [packaging checks](../scripts/package.py) require complete static load segments with separate code and data permissions, a file-backed entry point and a non-executable stack. The checks compare virtual pages at 4 KiB on x86-64 and 64 KiB on ARM64. Native execution tests remain necessary on each host.
 
-The macOS cross-build used Zig's bundled definitions and an import description generated from three public Keychain function names in `build.rs`. The system Security framework provides the implementation. A native build uses the installed SDK. It emitted a missing-SDK warning. Test natively with the Apple toolchain before distributing or signing. The Windows artifacts use the GNU and GNU LLVM targets. Wine smoke tests cannot verify a real Windows console, ACLs, native authentication or system integration.
+The macOS cross-build uses Zig's bundled definitions and an import description generated from three public Keychain function names in `build.rs`. The system Security framework provides the implementation. A native build uses the installed SDK. Test natively with the Apple toolchain before distributing or signing. The Windows artifacts use the GNU and GNU LLVM targets. Wine smoke tests cannot verify a real Windows console, ACLs, native authentication or system integration.
 
 ## Package verified builds
 
-`scripts/smoke.sh` is the portable protocol test used inside a fresh directory with a `bh` shell function bound to the exact target executable. `scripts/compat.py` uses the three specific local offline test images recorded in the reports. The carriers are development fixtures and are separate from the product guest. Their IDs are host-local and are not published or fetched by these scripts. Use the native Python self-test on a new machine.
-
-Run `python3 -EsB scripts/compat.py linux-x86_64 CAPTURE --out linux-x86_64.txt` on a native x86-64 Linux host. This runs a private copy of the inspected binary under an empty temporary home with a limited path and no provider environment. For the other three offline test profiles, substitute `linux-arm64`, `windows-x86_64` or `windows-arm64` and use a separate report file for each. From alpha.7 onward, each report binds the exact executable and smoke script. The tests include a two-decision repair from a literal group, an independent model-free recheck and reading back the exported inverse.
-
-The packaging script checks current tracked sources against the frozen capture, validates executable metadata, matches each runtime smoke report against the binary digest and includes toolchain and dependency notices. For a standard build it expects the corresponding `builds.jsonl` and `<platform>.txt` reports under `evidence/platforms` in the committed source. Use a fresh destination. The optional guest input is the gzip-compressed output of saving the exact untagged image ID using `docker image save`.
+Use the combined capture above. The portable protocol fixture [smoke.sh](../scripts/smoke.sh) runs in a fresh directory with a shell function bound to the chosen executable. The Linux x86-64 test uses a private copy, a temporary home and a limited executable path. The other three smoke tests require the exact local compatibility images pinned in [compat.py](../scripts/compat.py). These development fixtures are separate from the project guest. The scripts never fetch them. Without a matching carrier you can still run the [native host test](NATIVE_VALIDATION.md), but the complete preview package requires all four transcripts.
 
 ```sh
-python3 scripts/package.py --capture /absolute/new-capture \
-  --zig /absolute/zig-distribution --out /absolute/new-dist \
-  --guest /absolute/bolt-guest.tar.gz
+RECORDS="$WORK/records"
+mkdir -p "$RECORDS/platforms" "$RECORDS/ir"
+cp "$CAPTURE/builds.jsonl" "$RECORDS/platforms/"
+cp "$CAPTURE"/ir/*.json "$RECORDS/ir/"
+for platform in linux-x86_64 linux-arm64 windows-x86_64 windows-arm64; do
+  python3 -EsB scripts/compat.py "$platform" "$CAPTURE" \
+    --out "$RECORDS/platforms/$platform.txt" || break
+done
+python3 -EsB scripts/check_release10.py --records "$RECORDS" \
+  --capture "$CAPTURE" --require capture
 ```
 
-`BUILD.json` records the checker ID, source identity and exact source and build revisions. The resulting ZIP and TAR archives use a fixed timestamp derived from the source commit. Every member is read back and compared. The separate guest archive is checked against the compiled image ID and all uncompressed layer digests. `SHA256SUMS` is an integrity list. It is not a publisher signature.
+Only Linux x86-64 has a native smoke test in this matrix. Linux ARM64 uses emulation and both Windows targets use Wine, with additional emulation on ARM64. The macOS slices receive structural checks only. The smoke tests bind the exact executable and script. They cover a grouped search, private repair, independent recheck and exported inverse. They leave native terminal handling, provider access and signing open.
+
+Review the records before committing them under `evidence/alpha10/platforms/` and `evidence/alpha10/ir/` in the release tree. Keep the compiled source, examples, guest files, fixtures and smoke driver unchanged. Include the [source snapshot and observations](RELEASE10_CHECKS.md) for the checks you will require. Keep historical releases intact. The packager reads the current Git commit, requires a clean tracked tree and compares the published build and smoke records with the combined capture.
+
+For a distribution that includes the separate guest archive, set `GUEST` to the absolute path to the gzip-compressed Docker save archive of the pinned, untagged image. Omit `--guest "$GUEST"` and the final `guest` requirement to build and check only the CLI archives.
+
+```sh
+DIST="$WORK/dist"
+python3 -EsB scripts/package.py --checkpoint --capture "$CAPTURE" \
+  --zig "$ZIG_DIR" --out "$DIST" --guest "$GUEST"
+python3 -EsB scripts/check_release10.py --records evidence/alpha10 \
+  --capture "$CAPTURE" --dist "$DIST" --require capture dist guest --json
+```
+
+`BUILD.json` records the checker, compiled source identity and separate build and packaging revisions. ZIP and TAR timestamps come from the source commit. Every member is read back and compared. The optional guest archive is checked against the image ID and all uncompressed layer digests. `SHA256SUMS` records integrity. Publisher signing and Apple notarization remain separate.
+
+Before delivery, [verify the paired LLVM ZIP](RELEASE10_CHECKS.md#2-check-downloads-and-the-paired-llvm-readback), run the [installation test](NATIVE_VALIDATION.md#test-the-installation-offline) on the exact single-platform downloads and check the [full evidence inventory](RELEASE10_CHECKS.md#3-bind-current-observations). The [alpha.9 capture](../evidence/alpha9/platforms/README.md) is a historical example. Earlier samples cannot establish a new build’s performance.
 
 ### Historical alpha.6 inputs
 

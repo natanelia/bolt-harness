@@ -1,67 +1,92 @@
 # Run Bolt on your own machine
 
-Use the **single-platform** archive for your host. Bolt runs directly from the extracted folder. The installation check expects `bh` or `bh.exe` beside `BUILD.json`. The source ZIP omits the executable and the combined ZIP keeps each one under `bin/`. These steps work offline without an account, Codex CLI, Rust toolchain or guest. Only the self-tests need Python 3.11+.
+**Use the single-platform archive for your computer.** The unsigned 5.0.0-alpha.10 preview runs from its extracted folder. You can open the terminal and inspect the examples without signing in, installing Codex CLI or setting up a Linux guest. The optional installation test needs Python 3.11 or later.
 
 ## Choose the archive
 
-Every filename starts with `Bolt-5.0.0-alpha.9-preview-`. Compare the middle column with the first line of the check summary or with `host.bh_target` in the JSON report.
+The archive names start with `Bolt-5.0.0-alpha.10-preview-`. Use a native terminal and Python for your processor. For example, choose Windows ARM64 on an ARM laptop even if the OS can run x64 applications.
 
-| Archive ending | Expected native target | Validation scope |
+| Archive ending | Report field `host.bh_target` | Release check |
 | --- | --- | --- |
-| `linux-x86_64.tar.gz` | `linux-x86_64` | [18 native CLI checks](../evidence/alpha9/offline/host.json) |
-| `linux-arm64.tar.gz` | `linux-aarch64` | Emulated ARM Linux only |
-| `macos-universal.tar.gz` | `macos-aarch64` on Apple Silicon or `macos-x86_64` on Intel | macOS 13+. Cross-compiled slices, inspected Mach-O metadata and ARM code pages. No native Mac run |
-| `windows-x86_64.zip` | `windows-x86_64` | Wine on Linux only |
-| `windows-arm64.zip` | `windows-aarch64` | ARM Wine on emulated Linux only |
+| `linux-x86_64.tar.gz` | `linux-x86_64` | Linux x86-64 smoke test. The separate guest needs [rootless Docker](RUNNER.md#install-the-separate-guest). |
+| `linux-arm64.tar.gz` | `linux-aarch64` | Emulated ARM Linux |
+| `macos-universal.tar.gz` | `macos-aarch64` on Apple Silicon or `macos-x86_64` on Intel | macOS 13 or later. Both slices receive file-format checks. |
+| `windows-x86_64.zip` | `windows-x86_64` | Wine on Linux |
+| `windows-arm64.zip` | `windows-aarch64` | ARM Wine on emulated Linux |
 
-Use a native terminal and Python for host validation. Record Rosetta, Windows x64 emulation on ARM, WSL or any other translation layer separately. A target string alone cannot establish native execution.
+The [release checks](RELEASE10_CHECKS.md) describe evidence for each platform. A cross-build or emulated test leaves native behavior open. Record any translation layer such as Rosetta, Windows x64 emulation or WSL separately. A target string alone cannot establish native execution.
 
 ## Verify and unpack
 
-Put the archive and a trusted copy of `SHA256SUMS` in a fresh directory outside your project. Open a terminal there and substitute the chosen filename below. **Stop on any command failure or checksum mismatch.** Compare all 64 digits of the hash against the entry for your file. These developer builds have no publisher signature or Apple notarization. Respect your OS trust checks.
+Use a fresh directory outside your project. Put the chosen archive and a trusted copy of `SHA256SUMS` there, then open your terminal in that directory. **Replace the example filename with the one you chose.** Keep the original names. The commands compare all 64 hexadecimal digits before unpacking. Stop on any error.
+
+These builds have no publisher signature or Apple notarization. A checksum can detect a damaged download. It cannot authenticate the publisher if someone replaced both files. Respect OS trust checks and stop if your OS blocks the executable.
 
 ### Linux and macOS
 
 ```sh
-archive=Bolt-5.0.0-alpha.9-preview-linux-x86_64.tar.gz
-grep -F "  $archive" SHA256SUMS
+archive=Bolt-5.0.0-alpha.10-preview-linux-x86_64.tar.gz
+folder=${archive%.tar.gz}
+expected=$(awk -v file="$archive" '$2 == file {print $1}' SHA256SUMS)
 case "$(uname -s)" in
-  Linux) sha256sum "$archive" ;;
-  Darwin) shasum -a 256 "$archive" ;;
+  Linux)  actual=$(sha256sum "$archive" | awk '{print $1}') ;;
+  Darwin) actual=$(shasum -a 256 "$archive" | awk '{print $1}') ;;
+  *)      actual='' ;;
 esac
-```
-
-After verifying the hash, run the following in the same shell.
-
-```sh
-tar -xzf "$archive" && cd "${archive%.tar.gz}" &&
-  python3 -ISB scripts/check_install.py --out ../bolt-install.json
+if [ "${#expected}" -eq 64 ] && [ "$expected" = "$actual" ] &&
+   [ ! -e "$folder" ] && [ ! -L "$folder" ]; then
+  tar -xzf "$archive" && cd "$folder" && ./bh --version
+else
+  printf '%s\n' 'Stopped. Check the file, digest and destination.' >&2
+  false
+fi
 ```
 
 ### Windows PowerShell
 
 ```powershell
-$archive = 'Bolt-5.0.0-alpha.9-preview-windows-x86_64.zip'
-Select-String -LiteralPath .\SHA256SUMS -SimpleMatch "  $archive"
-(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+$archive = 'Bolt-5.0.0-alpha.10-preview-windows-x86_64.zip'
+$folder = [IO.Path]::GetFileNameWithoutExtension($archive)
+$rows = @(Get-Content -LiteralPath .\SHA256SUMS -ErrorAction Stop |
+  Where-Object { $_.EndsWith("  $archive") })
+if ($rows.Count -ne 1 -or $rows[0] -notmatch '^[0-9a-f]{64}  ') { throw 'Check SHA256SUMS' }
+$actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($actual -ne $rows[0].Substring(0, 64)) { throw 'Archive checksum mismatch' }
+if (Test-Path -LiteralPath $folder) { throw 'Choose a fresh directory' }
+Expand-Archive -LiteralPath $archive -DestinationPath . -ErrorAction Stop
+Set-Location -LiteralPath $folder -ErrorAction Stop
+.\bh.exe --version
+if ($LASTEXITCODE -ne 0) { throw 'Bolt failed to start' }
 ```
 
-Compare the hashes ignoring letter case. After verifying the hash, stay in the same PowerShell session.
+## Open a chat
+
+Expect `5.0.0-alpha.10`. From the extracted folder, run `./bh` on Linux or macOS and `.\bh.exe` in Windows PowerShell. Type `/help` to explore the controls and `/exit` to leave. To work in a project, open a terminal in its directory and run Bolt using the executable’s absolute path. No system-wide installation is required.
+
+For a [first task](TERMINAL_GOALS.md), check the selected model and permissions before submitting a message. Read only can still send permitted code to the chosen model. Trusted can save eligible project changes. Full access lets commands run as you in any folder, use the network and modify or delete files without further confirmation. The [offline checkout walkthrough](QUICKSTART.md) is a way to try local tools without sending code.
+
+## Test the installation offline
+
+Stay in the extracted folder. This test needs `bh` or `bh.exe` beside `BUILD.json`. The source ZIP omits the binary. The combined ZIP places executables under `bin/` and supports a [separate host test](BUILD.md#build-the-cli-locally). Choose a fresh report filename outside the package for each run, or omit `--out` to see only the summary.
+
+**Linux or macOS**
+
+```sh
+python3 -ISB scripts/check_install.py --out ../bolt-install.json
+```
+
+**Windows PowerShell**
 
 ```powershell
-Expand-Archive -LiteralPath $archive -DestinationPath . -ErrorAction Stop
-Set-Location -LiteralPath ([IO.Path]::GetFileNameWithoutExtension($archive)) -ErrorAction Stop
 py -3 -ISB .\scripts\check_install.py --out ..\bolt-install.json
 if ($LASTEXITCODE -ne 0) { throw 'Bolt installation check failed' }
 ```
 
-To explore the example files yourself, follow the [offline checkout walkthrough](QUICKSTART.md). Its first commands need only Bolt.
-
 ## Read the result
 
-The [installation check](../scripts/check_install.py) runs the four checks below in one command. Look for **Offline tests passed** and a new `bolt-install.json` beside the archive. Omit `--out` for a summary only. Use a fresh report name for a repeat. The fixture declines managed sessions and inherited MCP connections. It never signs you in.
+The [installation check](../scripts/check_install.py) runs the four checks below in one command. Look for **Offline tests passed** and, if requested, a new `bolt-install.json` beside the archive. The fixture declines managed sessions and inherited MCP connections. It never signs you in.
 
-1. The first line should show `5.0.0-alpha.9` and the target above. An unsupported guest is expected outside native Linux x86-64. The [separate guest](RUNNER.md) runs project code only on that supported host.
+1. The first line should show `5.0.0-alpha.10` and the target above. The [separate guest](RUNNER.md) can run isolated project checks on Linux x86-64. This test uses no guest on any OS.
 2. The [portable self-test](../scripts/check_host.py) runs 18 checks in temporary storage, including skill selection, Code Mode, an extension, a rejected edit, private repair, independent replay and stale-source refusal. The [voucher review](../scripts/check_vouchers.py) adds six direct cases and a scripted Code Mode answer with three citations.
 3. The [MCP server test](../integrations/mcp/checkout.py) should cite `shop/pricing.py:7` and report four read-only tools. Bolt’s **MCP client** requires a trusted launcher and a Unix socket pair on Linux or macOS. Try the [four-tool walkthrough](ADDONS.md) there.
 4. The [interruption test](#interrupt-a-session-after-a-tool-call) expects the child to exit 130. The installation check exits zero only after cancellation and safe recovery agree.
