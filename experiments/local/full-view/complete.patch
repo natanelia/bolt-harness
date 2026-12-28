@@ -1,0 +1,73 @@
+--- a/integrations/local/chat.py
++++ b/integrations/local/chat.py
+@@ -48,6 +48,49 @@
+     "d27b4c79f10ffd51578ce5131f69412e55379fba1258d88c73fad48506eb3c81",
+     "3753cc12c43916bf51fbe266c78b462435cfc5c88762161b22bf212ed40ff056",
+ ))
++
++
++def complete_read(state):
++    """A small fixed read-only scope is present in current observations in full."""
++    if (state["permissions"] != dict(host_commands=False, live=False, project_edits=False)
++            or set(state) != {"base", "checks", "continued", "files", "goal", "mode", "omissions",
++                              "permissions", "recent", "remaining_decisions", "remaining_edits"}
++            or state["base"] != "r0" or state["mode"] != "ask" or state["continued"] is not False
++            or type(state["omissions"]) is not int or state["omissions"] != 0
++            or state["checks"] != dict(baseline=None, candidate=None, required=None)
++            or not 1 <= len(state["files"]) <= 8 or not 1 <= len(state["recent"]) <= 8):
++        return False
++    expected = {}
++    for file in state["files"]:
++        size = file["bytes"]
++        path = file["path"]
++        if (set(file) != {"bytes", "create", "editable", "path"}
++                or file["create"] is not False or file["editable"] is not False
++                or not isinstance(path, str) or not path or path in expected
++                or type(size) is not int or size <= 0):
++            return False
++        expected[path] = size
++    if sum(expected.values()) > 8192:
++        return False
++    seen = {}
++    for observation in state["recent"]:
++        view = observation["result"]
++        path = view["path"]
++        if (set(observation) != {"base", "op", "result"}
++                or set(view) != {"base", "span", "path", "text", "start", "end", "more", "editable", "new_file"}
++                or observation["base"] != "r0" or view["base"] != "r0"
++                or observation["op"] != "inspect" or view["new_file"] is not False
++                or view["more"] is not False or view["editable"] is not False
++                or type(view["start"]) is not int or view["start"] != 1
++                or type(view["end"]) is not int or view["end"] < 1
++                or not re.fullmatch(r"s[1-9][0-9]{0,9}", view["span"])
++                or path not in expected or not isinstance(view["text"], str)
++                or len(view["text"].encode()) != expected[path]):
++            return False
++        if path in seen and seen[path] != view["text"]:
++            return False
++        seen[path] = view["text"]
++    return expected.keys() == seen.keys()
+ 
+ 
+ def permitted(peer, request, guided=False):
+@@ -73,7 +116,8 @@
+         if hashlib.sha256(raw.encode()).hexdigest() not in CHAT_GRAMMARS:
+             return request
+         ordered = peer.operation_first(original)
+-        if not sandbox and not guided:
++        complete = not sandbox and complete_read(state)
++        if not sandbox and (not guided or complete):
+             # Use only span IDs and field names as constraints. Never
+             # interpolate file contents, goals or answers into the grammar.
+             ordered = peer.guide_actions(prompt, ordered)
+@@ -95,6 +139,10 @@
+                     keep.append(branch)
+         if not any("path" in branch["properties"] for branch in keep):
+             return request
++        if complete:
++            finish = [b for b in keep if b["properties"]["op"]["enum"] == ["finish"]]
++            if len(finish) == 1 and finish[0]["properties"]["refs"].get("minItems") == 1:
++                keep = finish
+         action["anyOf"] = keep  # operation_first created a private action object
+         return dict(request, response_schema=ordered)
+     except (AttributeError, KeyError, IndexError, RecursionError, TypeError, ValueError):
