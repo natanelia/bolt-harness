@@ -40,3 +40,7 @@ Additional follow-up declared after the scripted sanity checks and before numeri
 Replay fresh requests twice with a single CPU model, clearing the prior prompt at each call in the first pass, retaining the allowed prefix in the second. Include every request in the total token count. Report requests with at least one reused token, retained tokens among matching eligible tokens and retained tokens among all input tokens separately. Break out the 12 permission changes, four reselections and first request after forgetting. A hit on the initial request or after `/forget` fails the replay. A miss or expiration on a change is a measured outcome.
 
 Use the original order for both passes and discard the model's one-token outputs. Match input IDs exactly. Record elapsed time as a diagnostic only. The decoder cannot direct the scripted controller, so these results say nothing about task accuracy, remote cache hits or total spend.
+
+## Same checker for the original repair
+
+Use the [stale-link examples](../../tests/fixtures/lanes/acceptance.json) as a release control. Require the independent guest probe, the corrected second attempt by the scripted client and the external patch to agree on the same six outputs and unchanged inputs. Include the two wrong patches, refusal of a stale review and all failed guest checks when reporting timing. Require a separate [add-on control](offline/agent-addons.json) with exactly one MCP request when granted and none when disabled. This evidence covers known development examples only.

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 import archived10
+import check_release11
 import audit_platforms as platforms
 import audit_platforms8 as alpha8
 import check_lanes as lanes
@@ -56,18 +57,24 @@ def context(root, binary):
     historical = location == LAB
     archived8 = location == alpha8.LAB / "lanes"
     archived9 = location == ROOT / "evidence/alpha9/lanes"
-    saved10 = not (historical or archived8 or archived9) and report["binary"] == archived10.LINUX
-    if archived9 or saved10:
-        if archived9:
-            from check_alpha9 import receipt_inputs
-        else:
+    newer = not (historical or archived8 or archived9)
+    saved11 = (newer and report["binary"] == check_release11.EXECUTABLE
+               and platforms.version_at(ROOT) != check_release11.VERSION)
+    saved10 = newer and report["binary"] == archived10.LINUX
+    if archived9 or saved10 or saved11:
+        if saved11:
+            version, sources = 11, check_release11.input_files()
+        elif saved10:
             from check_release10 import receipt_inputs
-        sources = receipt_inputs(report["binary"])
+            version, sources = 10, receipt_inputs(report["binary"])
+        else:
+            from check_alpha9 import receipt_inputs
+            version, sources = 9, receipt_inputs(report["binary"])
         # The finite oracle below uses the shared public fixtures. Reject
         # drift even when replaying on a later controller.
         require(all(platforms.read(lanes.FIXTURE / name) == sources["tests/fixtures/lanes/" + name]
                     for name in ("acceptance.json", "graph.py", "clear.patch", "mutate.patch", "correct.patch")),
-                "Changed alpha.9 lane fixture" if archived9 else "Changed alpha.10 lane fixture")
+                f"Changed alpha.{version} lane fixture")
     elif archived8:
         sources = alpha8.receipt_inputs(report["binary"])
     else:
@@ -85,7 +92,7 @@ def context(root, binary):
         require(matches(header, schema="bolt.build/1", checkpoint=True) and
                 matches(host, target="x86_64-unknown-linux-musl", exit=0), "Wrong platform capture")
         executable = host["sha256"]
-    if not (archived8 or archived9 or saved10):  # Each archive already validated its own package and build.
+    if not (archived8 or archived9 or saved10 or saved11):  # Each archive already validated its own package and build.
         platforms.check_package(ROOT, executable, historical=historical, identity=identity, checker=checker)
     tasks = report["tasks"]
     require(set(tasks) == set(CASES) and len(set(tasks.values())) == len(CASES)

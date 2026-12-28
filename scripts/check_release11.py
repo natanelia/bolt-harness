@@ -17,7 +17,7 @@ LAB = ROOT / platform_dir(VERSION, True).removesuffix("platforms/")
 CONTROLLER = "364f5ec401263086ffbff57a90781f0faee23d41"
 INPUTS = "feb619edd7dd208a743abd063a0058cb771441118b0b293e5bcd5f8ef2d0d947"
 EXECUTABLE = "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe"
-OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade", "cli", "interactive", "files", "stress", "checkout", "prefix")
+OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade", "cli", "interactive", "files", "stress", "checkout", "prefix", "witness")
 distribution = core.distribution
 
 
@@ -42,7 +42,7 @@ def records(path=LAB, inputs=None):
 
 def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=None, readback=None,
           runtime=None, upgrade=None, cli=None, interactive=None, files=False, stress=None,
-          checkout=None, prefix=None, required=()):
+          checkout=None, prefix=None, witness=None, required=()):
     require((llvm is None) == (readback is None), "Pair --llvm with --readback")
     require(dist or not (apps or llvm), "Supply --dist to check app or LLVM archives")
     require(set(required) <= set(OPTIONAL), "Unknown audit requirement")
@@ -102,6 +102,11 @@ def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=Non
             study = observation(release, name, record, bundle if dist else None)
             require(not dist or study["bundled"], "Missing stress observations for " + name)
             checked.setdefault("stress", {})[name] = study
+    if witness:
+        from audit_witness import witness_check
+        result = witness_check(release, witness, bundle if dist else None)
+        require(not dist or result["bundled"], "Missing lane observations")
+        checked["witness"] = result
     if prefix:
         from audit_prefix import prefix_check
         result = prefix_check(release, prefix, bundle if dist else None)
@@ -152,6 +157,7 @@ def main():
     p.add_argument("--upgrade", type=Path, help="Upgrade and rollback report")
     p.add_argument("--cli", type=Path, help="Audited 100-round offline CLI comparison")
     p.add_argument("--interactive", type=Path, help="First prompt and continuous read timings")
+    p.add_argument("--witness", type=Path, help="Guest probe, add-on decisions and stale-link repair")
     p.add_argument("--prefix", type=Path, help="Paired local prefix measurements and scripted control")
     p.add_argument("--checkout", type=Path, help="Independent guest repair, counterexample and follow-up checks")
     p.add_argument("--stress", type=Path, help="Typing, retention, output pressure and checkpoint trials")
@@ -163,6 +169,7 @@ def main():
         report = audit(a.records, binary=a.binary, capture=a.capture, dist=a.dist, apps=a.apps,
                        llvm=a.llvm, readback=a.readback, runtime=a.runtime, upgrade=a.upgrade,
                        cli=a.cli, interactive=a.interactive, files=a.files, stress=a.stress, checkout=a.checkout, prefix=a.prefix,
+                       witness=a.witness,
                        required=OPTIONAL if "all" in a.require else a.require)
         require(a.expect is None or report["evidence_sha256"] == a.expect, "Evidence pin differs")
         print(json.dumps(report, sort_keys=True, indent=2))
