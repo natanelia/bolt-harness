@@ -101,6 +101,8 @@ Name relative paths from the starting project, absolute paths, or a path under y
 
 For a local search with no model request, use `/find @../billing rate` or `/find-all @"../Billing Kit" ["rate","shipping"]`. Results come from disk. The agent sees your private edits during a chat search. Up to eight matches per term are shown with the total count. Use `/find-all ["@../billing rate"]` to find that exact text in your project.
 
+A consecutive search of the same folder reads every eligible file again. When its full identity matches, Bolt uses the previous comparison to skip a second walk. A different folder, intervening command, new grant or changed source needs a fresh comparison. No matches or file contents carry over. As with `/view`, these are live reads. The OS can change a file after Bolt checks it.
+
 The search covers eligible source under the named folder. Omitted entries can include entire subfolders. A count of zero makes no claim about them. Choose a smaller subfolder if the scan exceeds 65,536 entries, 1 MiB of names or 4 GiB of content. Any unsafe or oversized source inside the selection stops the entire search. Each file must fit in 128 KiB.
 
 **Point to the exact lines.** In alpha.11 source builds, use a leading `@` on each explicit path on the first line of your message. For example, “Compare @./total.py:1-8 with @../billing/rate.py:2” includes both selections in the first request to the model. Use `@"../Cart Library/fees.mjs":1` for spaces. The marks are optional. You can keep asking in plain language.

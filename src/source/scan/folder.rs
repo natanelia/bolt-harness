@@ -169,7 +169,14 @@ fn visit(
     let mut scan = scanner(clock, queries, None)?;
     scan.input = Input::Folder(&scope);
     scan.verify = verify;
-    scan.tree.update(b"bolt.sandbox.tree/1");
+    scan.tree.update(b"bolt.sandbox.tree/2");
+    // The controller checks the grant again on every visit. The digest
+    // additionally stops a comparison from crossing a fresh approval.
+    let grant = access
+        .token()
+        .ok_or_else(|| Problem::blocked("Missing sandbox grant."))?;
+    scan.tree.update((grant.len() as u64).to_le_bytes());
+    scan.tree.update(grant);
     scan.directory(scope.folder.dir(), ".", NAMES_BUDGET)?;
     scan.tree.update((scan.omitted as u64).to_le_bytes());
     scope.folder.current()?;
@@ -199,6 +206,7 @@ pub(crate) fn find(
     name: &str,
     queries: &[String],
     overlay: &Drafts<'_>,
+    previous: &[Proof],
 ) -> Result<(Proof, Findings)> {
     crate::sandbox::check(access, clock)?;
     if !(1..=4).contains(&queries.len()) {
@@ -210,6 +218,11 @@ pub(crate) fn find(
         path,
         revision: result.revision,
     };
-    proof.check(access, clock)?;
+    // Only a full new walk can match an earlier complete comparison.
+    // Results always come from the new bytes and current private drafts.
+    // Nothing about the earlier query, excerpts or grant can be reused.
+    if !previous.contains(&proof) {
+        proof.check(access, clock)?;
+    }
     Ok((proof, result))
 }

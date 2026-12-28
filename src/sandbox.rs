@@ -456,7 +456,14 @@ impl Private {
                 )?;
             }
         }
-        let (proof, findings) = folder::find(access, clock, name, &[query.to_owned()], &drafts)?;
+        let (proof, findings) = folder::find(
+            access,
+            clock,
+            name,
+            &[query.to_owned()],
+            &drafts,
+            &self.searches,
+        )?;
         if let Some(prior) = self.searches.iter().find(|p| p.path == proof.path) {
             if *prior != proof {
                 return Err(Problem::stale("The searched folder changed."));

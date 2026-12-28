@@ -27,7 +27,7 @@ use crate::{
     runtime::{Clock, Limits},
     source::{
         self, Scope,
-        scan::{Answer, Cursor, Lookup, Observation, Pin},
+        scan::{Answer, Cursor, Lookup, Observation, Pin, folder},
     },
     ui::{Ui, printable},
 };
@@ -103,6 +103,7 @@ struct Session {
     reviewed_last: bool,
     cursor: Option<Cursor>,
     last_scan: Option<Observation>,
+    last_folder: Option<folder::Proof>,
     required: Vec<Pin>,
     question: Option<String>,
     unfinished_confirmation: bool,
@@ -115,7 +116,7 @@ enum Action {
     Goal(Box<crate::agent::Request>),
     Command(Box<Command>),
     Lookup(Lookup),
-    Folder(String, Vec<String>),
+    Folder(String, Vec<String>, Option<folder::Proof>),
     Login(login::Request),
     Pick(String, Option<Observation>),
     Witness(PathBuf),
@@ -717,6 +718,7 @@ impl Session {
             "pick" => return Ok(Action::Pick(arg.into(), None)),
             "files" if arg.is_empty() => return Ok(Action::Lookup(Lookup::Files)),
             "find" | "find-all" => {
+                let previous = self.last_folder.take();
                 if let Some((folder, words)) =
                     mentions::folder_search(arg).inspect_err(|_| self.last_scan = None)?
                 {
@@ -726,7 +728,11 @@ impl Session {
                             "Choose Sandboxed in /permissions to search another folder.",
                         ));
                     }
-                    return Ok(Action::Folder(folder.into(), local_queries(op, words)?));
+                    return Ok(Action::Folder(
+                        folder.into(),
+                        local_queries(op, words)?,
+                        previous,
+                    ));
                 }
                 // Consume the previous observation on a malformed request too.
                 // After any folder tag, only /find-all decodes JSON.
@@ -1015,22 +1021,31 @@ impl Session {
     }
 
     fn local_folder(
-        &self,
+        &mut self,
         name: &str,
         queries: &[String],
+        previous: Option<folder::Proof>,
         ui: &mut Ui,
         clock: &Clock,
     ) -> Result<Status> {
-        use source::scan::folder;
         clock
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
         let access = self
             .lookup_access(clock)?
             .ok_or_else(|| Problem::blocked("Sandboxed access expired. Check /permissions."))?;
-        let (_, result) = folder::find(&access, clock, name, queries, &folder::Drafts::default())?;
+        let (proof, result) = folder::find(
+            &access,
+            clock,
+            name,
+            queries,
+            &folder::Drafts::default(),
+            previous.as_slice(),
+        )?;
         crate::sandbox::check(&access, clock)?;
-        result.local(name, ui)
+        let status = result.local(name, ui)?;
+        self.last_folder = Some(proof);
+        Ok(status)
     }
 
     fn lookup(
@@ -1233,10 +1248,10 @@ impl Session {
             Action::Start(goal, mode) => self.start(goal, mode, clock, ui),
             Action::Goal(request) => crate::agent::run(*request, self.state.as_deref(), &clock, ui),
             Action::Login(request) => self.login(request, ui, &clock),
-            Action::Folder(path, queries) => {
+            Action::Folder(path, queries, previous) => {
                 self.cursor = None;
                 self.last_scan = None;
-                self.local_folder(&path, &queries, ui, &clock)
+                self.local_folder(&path, &queries, previous, ui, &clock)
             }
             Action::Lookup(request) => {
                 self.cursor = None;
@@ -1316,6 +1331,7 @@ pub fn run(
         reviewed_last: false,
         cursor: None,
         last_scan: None,
+        last_folder: None,
         required: vec![],
         question: None,
         unfinished_confirmation: false,
@@ -1407,10 +1423,14 @@ pub fn run(
             continue;
         }
         if let Err(p) = source::safe_text(&line) {
+            session.last_folder = None;
             println!("  {}", p.reason);
             continue;
         }
         let (op, arg) = split(&line);
+        if !matches!(op, "find" | "find-all") {
+            session.last_folder = None;
+        }
         match op {
             "exit" | "quit" if arg.is_empty() => break,
             "statusline" => {
