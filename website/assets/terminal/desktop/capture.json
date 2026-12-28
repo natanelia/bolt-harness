@@ -1,0 +1,54 @@
+{
+  "binary_sha256": "c5a2354b07bd4275fae22cdbb78679f9fc1c2041d4144dcbc3a905fed280a205",
+  "columns": 80,
+  "driver_sha256": "398dd5f7c6964aea278605eacfceb5356d6c5fa13e7a6a4f8b5e151d9f3ca2a5",
+  "images": {
+    "answer": {
+      "checks": 0,
+      "citations": [
+        "shop/pricing.py:6",
+        "shop/shipping.py:4"
+      ],
+      "cursor": [
+        12,
+        3
+      ],
+      "height": 424,
+      "host_changes": false,
+      "rows": 16,
+      "sha256": "85313de8e16f0c3badd1c54f6d39161f40aa14e1f8e9c2339591eae990fd10ab",
+      "status": "answered",
+      "width": 830
+    },
+    "patch": {
+      "checks": 0,
+      "citations": [],
+      "cursor": [
+        14,
+        3
+      ],
+      "height": 472,
+      "host_changes": true,
+      "rows": 18,
+      "sha256": "0e680c63a153ec25bbe1cf0d862a97f8b3efe6064064ce94185f38876810d546",
+      "status": "partial",
+      "width": 830
+    },
+    "welcome": {
+      "cursor": [
+        6,
+        3
+      ],
+      "height": 280,
+      "rows": 10,
+      "sha256": "dc43ae0b9f3c9e1c32dd04e2a22494fc97e343a0604e7dd6bc2ed521d97e41fd",
+      "width": 830
+    }
+  },
+  "inference": false,
+  "project": "disposable checkout",
+  "provider": "scripted local peer",
+  "schema": "bolt.chat-capture/1",
+  "terminal_rows": 32,
+  "version": "5.0.0-alpha.10"
+}

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="534" height="456" viewBox="0 0 534 456" role="img" aria-labelledby="title desc">
+<title id="title">Bolt 5.0.0-alpha.10 · A saved patch without tests</title>
+<desc id="desc">Scripted local peer. Apply vouchers to items only. Bolt saved the change to a disposable project. No tests ran.</desc>
+<rect width="534" height="456" fill="#0d1726"/>
+<g font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="16.6" stroke-width="1.25">
+<rect x="172" y="12" width="330" height="24" fill="#303030" shape-rendering="crispEdges"/>
+<text x="192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412 422 432 442 452 462 472" y="30" fill="#eeeeee">Apply vouchers to items only.</text>
+<text x="32" y="78" fill="#5fafff">●</text>
+<text x="62 72 82 92 102 112 122" y="78" fill="#eaf0fa" font-weight="bold">Working</text>
+<text x="172 182 192 202 212 222 232 242 252 262 272 282 292 302" y="78" fill="#9daec5">Ctrl+C to stop</text>
+<text x="32" y="102" fill="#5fafff">•</text>
+<text x="62 72 82 92" y="102" fill="#eaf0fa" font-weight="bold">Read</text>
+<text x="122 132 142 152 162 172 182 192 202 212 222 232 242 252 262" y="102" fill="#eaf0fa">shop/pricing.py</text>
+<text x="62 72 82 92 102 112 122 132 142 152 162 172 182 192 202" y="126" fill="#eaf0fa">shop/pricing.py</text><text x="232" y="126" fill="#eaf0fa">·</text><text x="262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412 422 432" y="126" fill="#eaf0fa">changed lines only</text>
+<text x="42 52 62 72 82 92 102 112 122 132 142 152 162 172 182" y="150" fill="#82d7ee">@@ -3,4 +3,4 @@</text>
+<text x="42" y="174" fill="#ff8e97">-</text><text x="92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412 422 432 442 452 462 472" y="174" fill="#ff8e97">return max(0, subtotal + fee - voucher)</text>
+<text x="42" y="198" fill="#77dda9">+</text><text x="92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412 422 432 442 452 462 472" y="198" fill="#77dda9">return max(0, subtotal - voucher) + fee</text>
+<text x="32" y="246" fill="#5fafff">◈</text>
+<text x="62 72 82 92" y="246" fill="#eaf0fa" font-weight="bold">Bolt</text>
+<text x="132" y="246" fill="#ffcb72" font-weight="bold">!</text>
+<text x="152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302" y="246" fill="#ffcb72" font-weight="bold">Unverified patch</text>
+<text x="62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412 422 432" y="270" fill="#eaf0fa">The $5.50 shipping fee stays separate.</text>
+<text x="62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412 422 432 442 452 462 472 482 492 502 512" y="294" fill="#eaf0fa">No test or verification contract was selected.</text>
+<text x="62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212" y="318" fill="#eaf0fa">Saved to project</text><text x="242" y="318" fill="#eaf0fa">·</text>
+<text x="272 282 292 302 312 322 332" y="318" fill="#5fafff" font-weight="bold">/review</text>
+<text x="352 362 372 382 392 402 412 422 432 442 452 462 472" y="318" fill="#eaf0fa">for full diff</text>
+<path stroke="#9daec5" fill="none" d="M17 348Q17 336 29 336H505Q517 336 517 348"/>
+<path stroke="#9daec5" d="M17 348v24"/>
+<text x="42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382" y="366" fill="#9daec5">Ask Bolt to build, fix, or explain…</text>
+<path stroke="#9daec5" d="M517 348v24"/>
+<path stroke="#9daec5" d="M17 372v24"/>
+<text x="42 52 62 72 82 92 102 112 122 132" y="390" fill="#9daec5">/ Commands</text>
+<text x="402 412 422 432 442 452 462" y="390" fill="#5fafff" font-weight="bold">Enter ↵</text>
+<path stroke="#9daec5" d="M517 372v24"/>
+<path stroke="#9daec5" fill="none" d="M17 396Q17 408 29 408H505Q517 408 517 396"/>
+<text x="32 42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282" y="438" fill="#9daec5">Local · checkout · Trusted</text><text x="412 422 432 442 452 462 472 482 492 502 512" y="438" fill="#9daec5">? shortcuts</text>
+<rect x="41" y="351" width="1.5" height="19" fill="#5fafff"/>
+</g>
+</svg>

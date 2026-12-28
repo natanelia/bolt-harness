@@ -144,22 +144,83 @@
       <div class="bound">
         <p class="label">Why Bolt</p>
         <h2 id="workflow-title">One chat, on your terms.</h2>
-        <div class="rules">
-          <article>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 9h20M6 23h20M16 5v8M10 19v8M22 19v8"/></svg>
-            <h3>Set permissions.</h3>
-            <p>Explore with Read only. Choose Trusted for project edits. Type <code>/permissions</code> to change access between messages and keep the same chat.</p>
-          </article>
-          <article>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="22" rx="4"/><path d="M9 12h7m-3.5-3.5v7M9 21h7m4-9h3m-3 9h3"/></svg>
-            <h3>Inspect the change.</h3>
-            <p>See which lines changed, which tests failed before the fix and what still needs a check. Bolt flags unverified changes so you know where to look.</p>
-          </article>
-          <article>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="M3 20h26M9 11l3 2.5L9 16m6 0h5"/></svg>
-            <h3>Reuse project knowledge.</h3>
-            <p>Put your coding conventions in a skill. Connect a local MCP tool so Bolt can check the voucher policy in your handbook while reading the code.</p>
-          </article>
+        <div class="workflow-grid">
+          <section id="screenshots" aria-label="Bolt terminal screenshots" aria-describedby="screen-note">
+            <div class="screen-tabs" aria-label="Terminal screenshots">
+              <a id="view-start" href="#screen-start">Start</a>
+              <a id="view-answer" href="#screen-answer">Answer</a>
+              <a id="view-change" href="#screen-change">Change</a>
+            </div>
+            <figure id="screen-start">
+              <picture>
+                <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/welcome.svg" width="534" height="264">
+                <img src="assets/terminal/desktop/welcome.svg" width="830" height="280" alt="A signed-out Bolt terminal in the checkout folder with a blank composer. Use /login to connect ChatGPT." fetchpriority="low">
+              </picture>
+              <figcaption>
+                <span>New chat</span>
+                <span class="shot-desktop">
+                  <a href="assets/terminal/desktop/welcome.svg" aria-label="Open image of the new chat in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <a href="assets/terminal/desktop/welcome.svg" aria-label="Download the new chat screenshot as SVG" download="Bolt-start-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                </span>
+                <span class="shot-phone">
+                  <a href="assets/terminal/phone/welcome.svg" aria-label="Open image of the new chat in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <a href="assets/terminal/phone/welcome.svg" aria-label="Download the new chat screenshot as SVG" download="Bolt-start-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                </span>
+              </figcaption>
+            </figure>
+            <figure id="screen-answer">
+              <picture>
+                <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/answer.svg" width="534" height="432">
+                <img src="assets/terminal/desktop/answer.svg" width="830" height="424" alt="A $30 voucher covers a $24 cart and $5.50 shipping because the fee is added first. Bolt cites shop/pricing.py line 6 and shop/shipping.py line 4." fetchpriority="low">
+              </picture>
+              <figcaption>
+                <span>Two sources</span>
+                <span class="shot-desktop">
+                  <a href="assets/terminal/desktop/answer.svg" aria-label="Open image of the cited answer in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <a href="assets/terminal/desktop/answer.svg" aria-label="Download the cited answer screenshot as SVG" download="Bolt-answer-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                </span>
+                <span class="shot-phone">
+                  <a href="assets/terminal/phone/answer.svg" aria-label="Open image of the cited answer in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <a href="assets/terminal/phone/answer.svg" aria-label="Download the cited answer screenshot as SVG" download="Bolt-answer-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                </span>
+              </figcaption>
+            </figure>
+            <figure id="screen-change">
+              <picture>
+                <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/patch.svg" width="534" height="456">
+                <img src="assets/terminal/desktop/patch.svg" width="830" height="472" alt="Bolt moves the shipping fee outside the discount in shop/pricing.py. It saves the edit to a temporary project and marks it unverified. No tests ran." fetchpriority="low">
+              </picture>
+              <figcaption>
+                <span>Saved · unverified</span>
+                <span class="shot-desktop">
+                  <a href="assets/terminal/desktop/patch.svg" aria-label="Open image of the unverified patch in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <a href="assets/terminal/desktop/patch.svg" aria-label="Download the unverified patch screenshot as SVG" download="Bolt-change-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                </span>
+                <span class="shot-phone">
+                  <a href="assets/terminal/phone/patch.svg" aria-label="Open image of the unverified patch in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <a href="assets/terminal/phone/patch.svg" aria-label="Download the unverified patch screenshot as SVG" download="Bolt-change-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                </span>
+              </figcaption>
+            </figure>
+            <p id="screen-note">Captured offline in Bolt with scripted replies. Bolt saved an unverified patch in a temporary project. No tests ran.</p>
+          </section>
+          <div class="rules">
+            <article>
+              <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 9h20M6 23h20M16 5v8M10 19v8M22 19v8"/></svg>
+              <h3>Set permissions.</h3>
+              <p>Explore with Read only. Trust a project once to edit its files. Change access with <code>/permissions</code> and keep chatting.</p>
+            </article>
+            <article>
+              <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="22" rx="4"/><path d="M9 12h7m-3.5-3.5v7M9 21h7m4-9h3m-3 9h3"/></svg>
+              <h3>Inspect the change.</h3>
+              <p>Review the exact lines Bolt changed and which tests passed. If a change is unverified, Bolt says so.</p>
+            </article>
+            <article>
+              <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="M3 20h26M9 11l3 2.5L9 16m6 0h5"/></svg>
+              <h3>Reuse project knowledge.</h3>
+              <p>Keep coding conventions in a skill. Connect a local MCP tool so Bolt can look up voucher rules in your handbook.</p>
+            </article>
+          </div>
         </div>
         <div class="bar-preview" hidden>
           <div>

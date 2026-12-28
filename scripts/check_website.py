@@ -238,7 +238,49 @@ def check_route(cmd, diff, passed, body):
             "The read-only URL explanation must match the web sample without claiming a change")
 
 
-def static_checks(require_downloads):
+SCREENS = {"start": "welcome", "answer": "answer", "change": "patch"}
+
+
+def check_screenshots(home, binary):
+    """Verify published dimensions, hashes and outcomes without starting Bolt."""
+    version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
+    driver = hashlib.sha256((ROOT / "scripts/render_chat10.py").read_bytes()).hexdigest()
+    text = " ".join("".join(home.parts).split())
+    require(all(s in text for s in ("Captured offline in Bolt with scripted replies", "saved an unverified patch", "No tests ran.")),
+            "Terminal screenshots must disclose the scripted session and unverified result")
+    fingerprints = set()
+    for form, columns in (("desktop", 80), ("phone", 52)):
+        folder = SITE / "assets/terminal" / form
+        report = json.loads((folder / "capture.json").read_bytes())
+        require(report["schema"] == "bolt.chat-capture/1" and report["columns"] == columns
+                and report["version"] == version and report["driver_sha256"] == driver
+                and report["provider"] == "scripted local peer" and report["inference"] is False
+                and re.fullmatch("[0-9a-f]{64}", report["binary_sha256"]), f"Invalid {form} capture")
+        fingerprints.add(report["binary_sha256"])
+        images = report["images"]
+        require(set(images) == set(SCREENS.values()) and images["answer"]["status"] == "answered"
+                and images["answer"]["citations"] == ["shop/pricing.py:6", "shop/shipping.py:4"]
+                and images["answer"]["host_changes"] is False and images["patch"]["status"] == "partial"
+                and images["patch"]["checks"] == 0 and images["patch"]["host_changes"] is True,
+                f"Unexpected {form} evidence")
+        for name, meta in images.items():
+            file = folder / (name + ".svg")
+            image = file.read_bytes()
+            path = file.relative_to(SITE).as_posix()
+            require(hashlib.sha256(image).hexdigest() == meta["sha256"]
+                    and f'viewBox="0 0 {meta["width"]} {meta["height"]}"'.encode() in image
+                    and (name != "patch" or (b"Unverified patch" in image and b"Saved to project" in image))
+                    and ("source" if form == "phone" else "img", path) in home.links
+                    and home.links.count(("a", path)) == 2, f"Broken screenshot or links for {path}")
+    require(len(fingerprints) == 1, "Phone and desktop sessions must use the same build")
+    if binary:
+        with binary.open("rb") as stream:
+            require(hashlib.file_digest(stream, "sha256").hexdigest() in fingerprints,
+                    "Screenshots do not match the supplied Bolt executable")
+    print("Verified six terminal captures and their evidence.")
+
+
+def static_checks(require_downloads, binary=None):
     pages = {name: Markup(SITE/name) for name in PAGES}
     files = set()
     for name, page in pages.items():
@@ -257,6 +299,7 @@ def static_checks(require_downloads):
                 require(path in pages and unquote(url.fragment) in pages[path].ids,
                         f"Missing anchor linked from {name}: {link}")
     check_examples(pages)
+    check_screenshots(pages["index.html"], binary)
     print("Checked three pages, local assets, anchors and all three project examples.")
     downloads(files, require_downloads)
 
@@ -316,6 +359,86 @@ def check_bar_preview(page):
         preview = " · ".join(["Local"] + [fields[key] for key in fields if key in selected])
         require(form.locator("#bar-command").inner_text() == command
                 and form.locator("output").inner_text() == preview, f"Wrong preview for {command}")
+
+
+def check_screen(page, key, form):
+    panel = page.locator("#screen-" + key)
+    path = f"assets/terminal/{form}/{SCREENS[key]}.svg"
+    require(panel.is_visible(), f"Expected screenshot for {key}")
+    image = panel.locator("img")
+    image.evaluate("e => e.decode()")
+    require(image.get_attribute("alt") and image.evaluate("e => e.currentSrc") == ORIGIN + path
+            and image.evaluate("""e => {
+                const parent = e.parentElement;
+                return e.naturalWidth > 0 && e.clientWidth === parent.clientWidth &&
+                       e.clientHeight <= parent.clientHeight + 1;
+            }"""), f"Unreadable or cropped {form} screenshot for {key}")
+    actions = panel.locator("figcaption a:visible")
+    require(actions.count() == 2 and actions.first.get_attribute("target") == "_blank"
+            and actions.first.get_attribute("rel") == "noopener"
+            and "in a new tab" in actions.first.get_attribute("aria-label")
+            and "as SVG" in actions.last.get_attribute("aria-label")
+            and actions.last.get_attribute("download") == f"Bolt-{key}-{form}.svg"
+            and all(a.get_attribute("href") == path for a in actions.all()), f"Broken image actions for {key}")
+
+
+def check_gallery(page):
+    page.set_viewport_size(dict(width=1300, height=860))
+    page.goto(ORIGIN + "index.html#screenshots")
+    tabs = page.locator(".screen-tabs")
+    require(tabs.get_by_role("tab").all_text_contents() == ["Start", "Answer", "Change"],
+            "Expected three screenshot controls")
+    page.locator("#view-answer").focus()
+    for stroke, key in (("Home", "start"), ("ArrowLeft", "change"), ("ArrowRight", "start"),
+                        ("End", "change"), ("ArrowLeft", "answer")):
+        page.keyboard.press(stroke)
+        require(tabs.locator('a[aria-selected=true]:focus').get_attribute("aria-controls") == "screen-" + key
+                and page.locator("#screenshots [role=tabpanel]:visible").count() == 1,
+                f"Broken keyboard or focus at screenshot {key}")
+        check_screen(page, key, "desktop")
+
+    # The narrower terminal wraps its own text. Swap files and links together,
+    # including at both sides of the two-column layout breakpoints.
+    for width, form in ((1181, "desktop"), (1180, "phone"), (821, "phone"), (820, "desktop"),
+                        (691, "desktop"), (690, "phone"), (390, "phone"), (320, "phone"), (1440, "desktop")):
+        page.set_viewport_size(dict(width=width, height=840))
+        for key in SCREENS:
+            page.locator("#view-" + key).click()
+            check_screen(page, key, form)
+        fits(page, f"terminal gallery at {width}px")
+        if width in (390, 1440):
+            file = SITE / "assets/terminal" / form / "patch.svg"
+            with page.expect_download() as transfer:
+                page.locator("#screen-change a[download]:visible").click()
+            # Chromium routes normal tabs through Playwright, while its download
+            # manager can cancel synthetic origins. Check its request and the
+            # bytes served at the exact same URL in an isolated tab.
+            failure = transfer.value.failure()
+            require(failure in (None, "canceled"), f"Unexpected terminal download error: {failure}")
+            if not failure:
+                require(transfer.value.path().read_bytes() == file.read_bytes(), "Incorrect terminal download")
+            else:
+                print(f"Mock download canceled for {form}. Checking its target and standalone image bytes.")
+            require(transfer.value.url == ORIGIN + file.relative_to(SITE).as_posix()
+                    and transfer.value.suggested_filename == f"Bolt-change-{form}.svg",
+                    "Incorrect download target or filename")
+            require(page.locator("#screen-change picture").evaluate("""e => {
+                e.scrollIntoView({block: "center"});
+                const rect = e.getBoundingClientRect();
+                const link = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+                return link?.closest("a")?.target === "_blank";
+            }"""), "Tapping the screenshot must open the same full-size image")
+            with page.expect_popup() as popup:
+                page.locator("#screen-change a[target]:visible").click()
+            tab = popup.value
+            tab.wait_for_load_state()
+            require(tab.url == transfer.value.url and tab.locator("svg").is_visible()
+                    and tab.reload().body() == file.read_bytes(), "Standalone screenshot differs from capture")
+            tab.close()
+    page.goto(ORIGIN + "index.html#screen-start")
+    check_screen(page, "start", "desktop")
+    page.goto(ORIGIN + "index.html#screen-change")
+    check_screen(page, "change", "desktop")
 
 
 def check_home(page):
@@ -435,6 +558,8 @@ def check_accessibility(page):
     for name in ("Edits", "Patch size", "Time", "Test runner"):
         require(page.get_by_role("checkbox", name=name, exact=True).is_visible(),
                 f"Missing accessible control for {name}")
+    page.locator("#view-answer").press("End")
+    check_screen(page, "change", "phone")
     fits(page, "forced colors")
     page.emulate_media(forced_colors="none", reduced_motion="reduce")
 
@@ -470,6 +595,8 @@ def check_plain(page):
         require(page.locator(f"#demo {selector}:visible").count() == len(EXAMPLES),
                 f"All three examples need visible {selector} without scripts")
     require(page.locator("#demo .advance:visible").count() == 0, "Inactive example buttons without scripts")
+    for key in SCREENS:
+        check_screen(page, key, "phone")
     fits(page, "homepage without scripts")
     require(not page.locator("#choose").is_visible(), "Unusable platform-menu trigger without scripts")
     require(not page.locator(".bar-preview").is_visible(), "Inactive bottom bar configurator without scripts")
@@ -893,6 +1020,7 @@ def browser_checks(executable):
         page.set_default_navigation_timeout(15000)
         page.on("pageerror", lambda error: issues.append(str(error)))
         page.on("console", lambda msg: issues.append(msg.text) if msg.type == "error" else None)
+        check_gallery(page)
         check_interactions(page)
         check_checkout(page)
         check_accessibility(page)
@@ -908,7 +1036,7 @@ def browser_checks(executable):
         plain.close()
         instance.close()
     require(not issues, "\n".join(issues))
-    print("Passed isolated Chromium checks for three agent examples, benchmark charts, keyboard, forced colors, 7 platform hints and 19 layouts.")
+    print("Passed isolated Chromium checks for terminal screenshots, three agent examples, benchmark charts, keyboard, forced colors, 7 platform hints and 19 layouts.")
 
 
 def main():
@@ -916,8 +1044,9 @@ def main():
     parser.add_argument("--require-downloads", action="store_true", help="Require all archives and verify SHA-256")
     parser.add_argument("--browser", action="store_true", help="Run isolated, offline Chromium checks in Playwright")
     parser.add_argument("--chromium", default=shutil.which("chromium"), help="Path to an installed Chromium")
+    parser.add_argument("--capture-binary", type=Path, help="Check the terminal capture SHA-256 against this executable")
     args = parser.parse_args()
-    static_checks(args.require_downloads)
+    static_checks(args.require_downloads, args.capture_binary)
     if args.browser:
         browser_checks(args.chromium)
 

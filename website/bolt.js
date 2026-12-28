@@ -97,60 +97,81 @@
   showBar();
   preview.hidden = false;
 
-  // The demo is a finite tour. It accepts no text and makes no requests.
-  const steps = document.querySelector(".stops");
-  const tabs = Array.from(steps.children);
-  const panels = tabs.map(tab => document.querySelector(tab.hash));
-  steps.setAttribute("role", "tablist");
-  function change(index, moveFocus) {
-    tabs.forEach((tab, i) => {
-      tab.setAttribute("aria-selected", String(i === index));
-      tab.tabIndex = i === index ? 0 : -1;
-      panels[i].hidden = i !== index;
-    });
-    document.querySelector(".t-bar span").textContent = "~/" + panels[index].dataset.project;
-    if (moveFocus) {
-      tabs[index].focus({preventScroll: true});
-      steps.scrollIntoView({block: "nearest"});
+  // Plain links and visible panels still work without JavaScript.
+  function wireTabs(list, initial, onSelect) {
+    const tabs = Array.from(list.children);
+    const panels = tabs.map(tab => document.querySelector(tab.hash));
+    list.setAttribute("role", "tablist");
+    function select(index, focus = false) {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute("aria-selected", String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+        panels[i].hidden = i !== index;
+      });
+      onSelect?.(panels[index]);
+      if (focus) {
+        tabs[index].focus({preventScroll: true});
+        list.scrollIntoView({block: "nearest"});
+      }
     }
+    tabs.forEach((tab, index) => {
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", panels[index].id);
+      panels[index].setAttribute("role", "tabpanel");
+      panels[index].setAttribute("aria-labelledby", tab.id);
+      panels[index].tabIndex = 0;
+      tab.addEventListener("click", event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        select(index);
+      });
+    });
+    list.addEventListener("keydown", event => {
+      const active = tabs.indexOf(event.target);
+      if (active < 0 || event.metaKey || event.ctrlKey || event.altKey) return;
+      const count = tabs.length;
+      const previous = (active + count - 1) % count;
+      const next = (active + 1) % count;
+      const positions = {ArrowLeft:previous, ArrowRight:next, Home:0, End:count-1, " ":active};
+      if (list.getAttribute("aria-orientation") === "vertical") {
+        positions.ArrowUp = previous;
+        positions.ArrowDown = next;
+      }
+      if (Object.hasOwn(positions, event.key)) {
+        event.preventDefault();
+        select(positions[event.key], true);
+      }
+    });
+    function visit() {
+      const index = tabs.findIndex(tab => tab.hash === location.hash);
+      if (index >= 0) {
+        select(index);
+        list.scrollIntoView({block: "nearest"});
+      }
+    }
+    select(initial);
+    visit();
+    window.addEventListener("hashchange", visit);
+    return select;
   }
-  tabs.forEach((tab, index) => {
-    tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-controls", panels[index].id);
-    panels[index].setAttribute("role", "tabpanel");
-    panels[index].setAttribute("aria-labelledby", tab.id);
-    panels[index].tabIndex = 0;
-    tab.addEventListener("click", event => {
-      event.preventDefault();
-      change(index, false);
-    });
-    const next = panels[index].querySelector(".advance");
-    next.hidden = false;
-    next.addEventListener("click", () => change(Number(next.dataset.next), true));
-  });
-  steps.addEventListener("keydown", event => {
-    const active = tabs.indexOf(event.target);
-    if (active < 0) return;
-    const count = tabs.length;
-    const previous = (active + count - 1) % count;
-    const next = (active + 1) % count;
-    const positions = {ArrowUp:previous, ArrowDown:next, ArrowLeft:previous, ArrowRight:next, Home:0, End:count-1, " ":active};
-    if (Object.hasOwn(positions, event.key)) {
-      event.preventDefault();
-      change(positions[event.key], true);
-    }
-  });
+
+  const steps = document.querySelector(".stops");
   const narrow = matchMedia("(max-width: 820px)");
   const direction = () => steps.setAttribute("aria-orientation", narrow.matches ? "horizontal" : "vertical");
   direction();
   narrow.addEventListener?.("change", direction);
-  function visit() {
-    const index = tabs.findIndex(tab => tab.hash === location.hash);
-    if (index >= 0) change(index, false);
+  const example = wireTabs(steps, 0, panel => {
+    document.querySelector(".t-bar span").textContent = "~/" + panel.dataset.project;
+  });
+  document.querySelectorAll(".advance").forEach(next => {
+    next.hidden = false;
+    next.addEventListener("click", () => example(Number(next.dataset.next), true));
+  });
+  document.querySelector(".sample").addEventListener("click", () => example(0));
+  wireTabs(document.querySelector(".screen-tabs"), 1);
+  function visitTools() {
     if (location.hash === "#tools") document.getElementById("tools").open = true;
   }
-  document.querySelector(".sample").addEventListener("click", () => change(0, false));
-  change(0, false);
-  visit();
-  window.addEventListener("hashchange", visit);
+  visitTools();
+  window.addEventListener("hashchange", visitTools);
 })();

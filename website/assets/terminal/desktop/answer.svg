@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="424" viewBox="0 0 830 424" role="img" aria-labelledby="title desc">
+<title id="title">Bolt 5.0.0-alpha.10 · A question with source references</title>
+<desc id="desc">Scripted local peer. Why does a $30 voucher cover shipping on a $24 cart? Checkout adds the $5.50 shipping fee first. The $30 voucher covers the full $29.50. See shop/pricing.py line 6 and shop/shipping.py line 4.</desc>
+<rect width="830" height="424" fill="#0d1726"/>
+<g font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="16.6" stroke-width="1.25">
+<rect x="230" y="20" width="560" height="24" fill="#303030" shape-rendering="crispEdges"/>
+<text x="250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490 500 510 520 530 540 550 560 570 580 590 600 610 620 630 640 650 660 670 680 690 700 710 720 730 740 750 760" y="38" fill="#eeeeee">Why does a $30 voucher cover shipping on a $24 cart?</text>
+<text x="40" y="86" fill="#5fafff">●</text>
+<text x="70 80 90 100 110 120 130" y="86" fill="#eaf0fa" font-weight="bold">Working</text>
+<text x="180 190 200 210 220 230 240 250 260 270 280 290 300 310" y="86" fill="#9daec5">Ctrl+C to stop</text>
+<text x="40" y="110" fill="#5fafff">•</text>
+<text x="70 80 90 100" y="110" fill="#eaf0fa" font-weight="bold">Read</text>
+<text x="130 140 150 160 170 180 190 200 210 220 230 240 250 260 270" y="110" fill="#eaf0fa">shop/pricing.py</text>
+<text x="40" y="134" fill="#5fafff">•</text>
+<text x="70 80 90 100" y="134" fill="#eaf0fa" font-weight="bold">Read</text>
+<text x="130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280" y="134" fill="#eaf0fa">shop/shipping.py</text>
+<text x="40" y="182" fill="#5fafff">◈</text>
+<text x="70 80 90 100" y="182" fill="#eaf0fa" font-weight="bold">Bolt</text>
+<text x="70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490" y="206" fill="#eaf0fa">Checkout adds the $5.50 shipping fee first.</text>
+<text x="70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450" y="230" fill="#eaf0fa">The $30 voucher covers the full $29.50.</text>
+<text x="70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230" y="254" fill="#82d7ee">shop/pricing.py:6</text>
+<text x="70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240" y="278" fill="#82d7ee">shop/shipping.py:4</text>
+<path stroke="#9daec5" fill="none" d="M25 308Q25 296 37 296H793Q805 296 805 308"/>
+<path stroke="#9daec5" d="M25 308v24"/>
+<text x="50 60 70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390" y="326" fill="#9daec5">Ask Bolt to build, fix, or explain…</text>
+<path stroke="#9daec5" d="M805 308v24"/>
+<path stroke="#9daec5" d="M25 332v24"/>
+<text x="50 60 70 80 90 100 110 120 130 140" y="350" fill="#9daec5">/ Commands</text>
+<text x="190 200 210 220 230 240 250 260 270 280 290 300 310 320 330" y="350" fill="#9daec5">Ctrl+J New line</text>
+<text x="690 700 710 720 730 740 750" y="350" fill="#5fafff" font-weight="bold">Enter ↵</text>
+<path stroke="#9daec5" d="M805 332v24"/>
+<path stroke="#9daec5" fill="none" d="M25 356Q25 368 37 368H793Q805 368 805 356"/>
+<text x="40 50 60 70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290" y="398" fill="#9daec5">Local · checkout · Trusted</text><text x="700 710 720 730 740 750 760 770 780 790 800" y="398" fill="#9daec5">? shortcuts</text>
+<rect x="49" y="311" width="1.5" height="19" fill="#5fafff"/>
+</g>
+</svg>
