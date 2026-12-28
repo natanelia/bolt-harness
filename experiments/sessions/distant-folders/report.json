@@ -1,0 +1,117 @@
+{
+  "access": [
+    "Sandboxed",
+    "Read only",
+    "Sandboxed"
+  ],
+  "audited": 4,
+  "binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+  "downgrade": {
+    "finds_refused": 3,
+    "sibling_context": false,
+    "views_withheld": 3
+  },
+  "drivers": {
+    "experiments/sessions/access-churn/protocol.py": "70d441fb7343b9ce298e3529bf34e7cb89664d7de583de5cc1816195b6381928",
+    "experiments/sessions/distant-folders/walk.py": "948d9f2ab7674fb1fcf93a1687280fc1212797fc534d3e2edf2a8065a43b30d1",
+    "integrations/local/peer.py": "dbe827527d3f0f05191ef0d0e5703ea3f7e382ba8abeea07dea44444c937da48",
+    "scripts/check_chat.py": "ac66201519fdddabd3b77c22093715e3cc762b98265b1766d6ac29a624118957",
+    "scripts/check_chat_export.py": "0b0727081209936d208453ef39f8a0bcb4ce8fd50e87e29c6f845909b34830f6",
+    "scripts/check_conversation.py": "cae2adcac9a47826a0a7530e2c979e1c407ec6e660a44d4daf84ef04b194c628",
+    "scripts/check_evidence.py": "33a4ca924f0bb2c249b64d24dcca9819f9c66ee2346c79e6b44c8a6a6c33034d",
+    "scripts/check_sandbox.py": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+    "scripts/check_sandbox_session.py": "5c9f64e8ee9808b5f2704350fbbb53547964c80b5f7986209ae8bef6cef80d22",
+    "scripts/check_statusline.py": "f0384b77ac093980a0bb6bf2fe7624ee2eea6076c94d01487e484f112d1b220b"
+  },
+  "export": {
+    "downgrade_refused": true,
+    "original_paths_checked": true,
+    "package_seal_checked": true,
+    "patch_bytes": 398,
+    "patch_sha256": "d552c6ab359c3225547bb1e72b8d98138b8a8d5d7d507f1540fe9c3a10dc5bf9",
+    "reviewed_identity_checked": true,
+    "source_destination_refused": true
+  },
+  "files": [
+    {
+      "before": "PRICE = 11",
+      "copy": "folder1/rules.py",
+      "first": "absolute",
+      "follow": "relative",
+      "private": "PRICE = 12",
+      "source": "archive/north/pricing/src/rules.py"
+    },
+    {
+      "before": "FEE = 21",
+      "copy": "folder2/rules.py",
+      "first": "home",
+      "follow": "absolute",
+      "private": "FEE = 22",
+      "source": "home/Shared Rules/delivery/src/rules.py"
+    },
+    {
+      "before": "STOCK = 31",
+      "copy": "folder3/rules.py",
+      "first": "relative",
+      "follow": "absolute",
+      "private": "STOCK = 32",
+      "source": "services/west/stock/src/rules.py"
+    }
+  ],
+  "guest_attempts": 0,
+  "host": "Linux x86_64",
+  "host_commands": 0,
+  "local": {
+    "finds": 6,
+    "malformed_quotes_rejected": 2,
+    "model_requests": 0,
+    "views": 6
+  },
+  "originals_unchanged": true,
+  "private_batches": 1,
+  "real_inference": false,
+  "regrant": "disk",
+  "schema": "bolt.distant-folders/1",
+  "sessions": 1,
+  "static_envelope": "44ce87a021af7446a18833c81e05e8bf5d9963242618b83005a37521ec1f3b26",
+  "synthetic_peer": true,
+  "synthetic_requests": 6,
+  "turns": [
+    {
+      "exit": 5,
+      "operations": [
+        "change",
+        "finish"
+      ],
+      "phase": "edit",
+      "status": "partial"
+    },
+    {
+      "exit": 0,
+      "operations": [
+        "finish"
+      ],
+      "phase": "follow",
+      "status": "answered"
+    },
+    {
+      "exit": 0,
+      "operations": [
+        "inspect",
+        "finish"
+      ],
+      "phase": "narrow",
+      "status": "answered"
+    },
+    {
+      "exit": 0,
+      "operations": [
+        "finish"
+      ],
+      "phase": "fresh",
+      "status": "answered"
+    }
+  ],
+  "verified": false
+}

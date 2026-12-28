@@ -97,6 +97,8 @@ Choose **Sandboxed** in `/permissions` to work on two folders without giving Bol
 
 Name relative paths from the starting project, absolute paths, or a path under your home folder. Use `/view ../billing/rate.py` for a local preview. Bolt loads the files the model asks for. A directory listing contains names only. Hidden folders, system paths, sensitive names, links, special files and unsupported source are excluded. Untracked code can be read. A supported file can still contain private information. Only select a model you trust with those excerpts.
 
+The [three-folder walkthrough](../experiments/sessions/distant-folders/README.md) shows how to edit files with the same name in unrelated folders and export one patch. The [permission changes study](../experiments/sessions/access-churn/README.md) follows one chat through 100 cycles and checks what the next model request can see.
+
 **Find a file first.** In alpha.11, say “Find where ../billing calculates the rate and compare it with our checkout.” Bolt can search the folder by content before opening an individual file. Searching returns locations and excerpts. Only an explicit file read can supply a citation, edit handle or input to a script. A later change to a searched file or the set of eligible files invalidates the search, even for a term that had no matches.
 
 For a local search with no model request, use `/find @../billing rate` or `/find-all @"../Billing Kit" ["rate","shipping"]`. Results come from disk. The agent sees your private edits during a chat search. Up to eight matches per term are shown with the total count. Use `/find-all ["@../billing rate"]` to find that exact text in your project.
