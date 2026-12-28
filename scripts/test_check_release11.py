@@ -97,6 +97,7 @@ class Release(unittest.TestCase):
         proof = sandbox.audit(self.release, folder)
         self.assertEqual(proof["moving_matches"], 4)
         self.assertEqual(proof["checkpoint_turns"], 6)
+        self.assertEqual(proof["script_outputs"], 9)
         self.assertEqual(proof["layout"]["cases"], 8)
         self.assertEqual(proof["permissions"]["transitions"], 16)
         self.assertEqual(proof["sandbox"]["guest_runs"], 5)
@@ -104,6 +105,15 @@ class Release(unittest.TestCase):
             ("session", ("draft_restored",), True),
             ("session", ("exits", 0), 0),
             ("walks", ("searches", 0, "opens", ".env"), 1),
+            ("streams", ("cases", 0, "script_exits"), [0]),
+            ("streams", ("cases", 1, "actions"), ["run", "finish"]),
+            ("streams", ("cases", 2, "stdout"), 2048),
+            ("streams", ("cases", 3, "exit"), 0),
+            ("streams", ("cases", 4, "outcome"), "visible"),
+            ("streams", ("cases", 5, "verified"), True),
+            ("streams", ("cases", 6, "guest_profile"), "other"),
+            ("streams", ("cases", 7, "host_changes"), True),
+            ("streams", ("cases", 8, "image"), "other"),
             ("moves", ("rows", 0, "false_absence"), True),
             ("folders", ("decisions",), 19),
             ("layout", ("cases", -1, "verified"), True),

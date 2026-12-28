@@ -16,6 +16,29 @@ VECTORS = {
 }
 
 
+def script_outputs(release):
+    # Independent of the fixture programs. Require exact bytes and exits for
+    # each pipe, including all decisions after a prevented disclosure.
+    cases = []
+    for name, out, err, outcome, status in (
+        ("pair.py", 4096, 4096, "visible", 7),
+        ("extra.py", 6, 4097, "over-limit", None),
+        ("accent.mjs", 4096, 2, "visible", 0),
+        ("extra.ts", 4097, 0, "over-limit", None),
+        ("binary.py", 6, 1, "withheld", 0),
+        ("control.ts", 1, 6, "withheld", 0),
+        ("marker.py", 6, 11, "withheld", 0),
+        ("split.py", 4096, 4, "visible", 0),
+        ("again.py", 3, 0, "visible", 0),
+    ):
+        stopped = status is None
+        cases.append(dict(name=name, stdout=out, stderr=err, outcome=outcome,
+                          actions=["run"] if stopped else ["run", "finish"], exit=3 if stopped else 5,
+                          script_exits=[status], image=release.image, verified=False,
+                          host_changes=False, guest_profile="linux-amd64/qemu-checkpoint/1"))
+    return cases
+
+
 def audit(release, folder):
     def driver(suffix):
         return sha(read(Path(__file__).with_name("check_sandbox" + suffix + ".py")))
@@ -32,6 +55,7 @@ def audit(release, folder):
         folders=dict(local=18, decisions=20, peer=peer),
         search=dict(control=False, stale_checked=True, decisions=32, peer=peer, host_changes=False),
         layout=dict(tasks=8, decisions=14, checker=checker, driver_peer=peer, guest=True),
+        streams=dict(tasks=9, decisions=16, checker=checker, driver_peer=peer, guest=True, cases=script_outputs(release)),
         walks=dict(control=False, decisions=0, fixture=peer),
         moves=dict(control=False, project_only=False, decisions=0, peer=peer, observer=driver("_walks"), rows=rows),
         session=dict(control=False, decisions=18, draft_restored=False, export_without_grant=False, host_changes=False,
@@ -58,4 +82,4 @@ def audit(release, folder):
             checked[name] = {key: len(cases)}
         which = peer if name == "session" else driver("_" + name)
         exact(report, dict(schema="bolt.sandbox-check/1", **identity, driver=which, **fields), name + " report")
-    return dict(checked, reports=digests, moving_matches=len(rows), checkpoint_turns=6, inference=False)
+    return dict(checked, reports=digests, script_outputs=9, moving_matches=len(rows), checkpoint_turns=6, inference=False)

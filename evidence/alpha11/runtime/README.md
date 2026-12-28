@@ -17,6 +17,11 @@ The following checks used the release controller from `364f5ec` on Linux 6.18.64
 | [Observed file opens](walks.json) | 17 local commands. A repeat search still read current eligible bytes. Protected files stayed closed. |
 | [Moving matches](moves.json) | Four deliberate changes between file reads. Each comparison was refused. The next search found the new location. |
 | [Sibling imports](layout.json) | Eight cases, including JavaScript, TypeScript and Python scripts in fresh guests. Three ran successfully and remained unverified. |
+| [Output on two pipes](streams.json) | Nine scripts in one conversation. Four produced a visible result, two exceeded the limit and three had both streams withheld. None verified a change. |
+
+Each output pipe has its own 4,096-byte limit. A Python script filling both buffers still returned its actual exit of 7. A multi-byte character crossing two writes was preserved. The next request never received partial output from an oversize script. A malformed byte, a terminal escape and a synthetic restricted marker split across two writes each suppressed both streams. The last script still ran with the same scope and printed 42. The [driver](../../../scripts/check_sandbox_streams.py) checks what reached the next model decision, as well as terminal output, history and the original files.
+
+Two setup runs stopped on mistakes in the test driver. A single file arrives as one observation, while a multi-file selection has a list of ranges. An attempted script with no observed exit records one null item in the receipt. A denied dispatch has no such item. The complete run above used the corrected driver without changing the executable or the guest.
 
 The [checkpoint failure in the older binary](../../development/sandbox11/checkpoint/README.md) affected chats using `--session`. The corrected version validates the checkpoint reference for each task. It never transfers the previous grant or automatically reapplies the draft. See the separate [upgrade and rollback trial](../upgrade/README.md).
 
@@ -33,6 +38,7 @@ python3 -EsB scripts/check_host.py "$BH" --out "$out/host.json"
 python3 -EsB formal/check_permissions_runtime.py "$BH" > "$out/permissions.json"
 python3 -EsB scripts/check_sandbox.py "$BH" --guest > "$out/sandbox.json"
 python3 -EsB scripts/check_sandbox_layout.py "$BH" --guest > "$out/layout.json"
+python3 -EsB scripts/check_sandbox_streams.py "$BH" --guest > "$out/streams.json"
 for check in absence session refs preview search folders walks moves
 do
     python3 -EsB "scripts/check_sandbox_$check.py" "$BH" > "$out/$check.json"

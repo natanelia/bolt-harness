@@ -48,7 +48,7 @@ python3 -EsB scripts/check_release11.py --records "$LAB" \
 
 | Input | What the reader checks |
 | --- | --- |
-| `--runtime` | [Linux sandbox](../evidence/alpha11/runtime/README.md), session replay, permissions, missing guest, activity while searching and private draft scope |
+| `--runtime` | [Linux sandbox](../evidence/alpha11/runtime/README.md), session replay, permissions, missing guest, activity while searching, private draft scope and the output of nine offline scripts |
 | `--upgrade` | [History upgrade](../evidence/alpha11/upgrade/README.md), rollback controls and exports in a disposable test |
 | `--witness` | Guest readiness, stale links, preserved map and [granted and denied add-ons](../evidence/alpha11/offline/agent-addons.json). Supply the whole alpha.11 directory. |
 | `--checkout` | [Voucher repair](../evidence/alpha11/pricing/README.md), independent recheck, plausible wrong patch and the two distinguishing cases. Supply the whole alpha.11 directory. |
