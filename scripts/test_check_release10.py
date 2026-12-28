@@ -28,6 +28,16 @@ NATIVE = package.inspect_native
 
 
 class HistoricalInputs(unittest.TestCase):
+    def test_release_identity_comes_from_trusted_inputs(self):
+        files = gate.input_files()
+        with self.assertRaisesRegex(ValueError, "Wrong release inputs"):
+            gate.build_records(gate.LAB, files, "5.0.0-alpha.11")
+        original = files.copy()
+        records = gate.build_records(gate.LAB, files, gate.VERSION)
+        self.assertEqual(files, original)
+        self.assertEqual((records.title, records.platforms, records.series),
+                         (gate.TITLE, gate.PLATFORMS, gate.SERIES))
+
     def test_current_build_never_supplies_alpha10_evidence(self):
         with patch.object(gate.platform, "version_at", return_value="5.0.0-alpha.11"), \
              patch.object(gate.platform, "current_inputs", side_effect=AssertionError("live source")):
