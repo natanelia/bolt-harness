@@ -1,0 +1,162 @@
+{
+  "frames": [
+    "no-socket",
+    "short",
+    "oversize",
+    "wrong-owner",
+    "wrong-directory",
+    "exec-failed"
+  ],
+  "guided": {
+    "controller": {
+      "pss_kib": 7104,
+      "read_bytes": 89011
+    },
+    "editor": [
+      "What value does color have? Cite the declaration.",
+      "Ctrl+C stops work. Bolt shows the result here. Use /review for the full diff.",
+      "Two decisions produced no new information. Stopped without another provider call.",
+      "/why evidence /review changes Ctrl+U clear draft",
+      "Local \u00b7 project \u00b7 Read only ? shortcuts"
+    ],
+    "first": {
+      "interrupt_us": 11287,
+      "offset": 283377664,
+      "partial_rchar": 299677495,
+      "percent": 25,
+      "stopped_us": 21854
+    },
+    "worker": {
+      "pss_kib": 2409547,
+      "read_bytes": 1422954255
+    }
+  },
+  "sessions": {
+    "bridge-changed": {
+      "close_us": 1258,
+      "first_us": 6974,
+      "idle_pss_kib": 5940,
+      "prompt_us": 4255
+    },
+    "changed": {
+      "active_pss_kib": 19864,
+      "close_us": 24936,
+      "first_us": 95530,
+      "idle_pss_kib": 5932,
+      "parent_fds": 8,
+      "parent_pss_kib": 712,
+      "prompt_us": 3823
+    },
+    "clean": {
+      "active_pss_kib": 19847,
+      "close_us": 324216,
+      "first_us": 221823,
+      "idle_pss_kib": 5916,
+      "parent_cpu_ns": 0,
+      "parent_fds": 8,
+      "parent_pss_kib": 700,
+      "prompt_us": 3760,
+      "repeat_us": 89814
+    },
+    "exit-error": {
+      "close_us": 1249,
+      "first_us": 11127,
+      "idle_pss_kib": 5932,
+      "prompt_us": 3453
+    },
+    "exit-zero": {
+      "close_us": 1248,
+      "first_us": 11808,
+      "idle_pss_kib": 5932,
+      "prompt_us": 4947
+    },
+    "extra": {
+      "active_pss_kib": 20081,
+      "close_us": 11330,
+      "first_us": 94425,
+      "idle_pss_kib": 5924,
+      "parent_fds": 8,
+      "parent_pss_kib": 712,
+      "prompt_us": 4802
+    },
+    "idle": {
+      "close_us": 1470,
+      "idle_pss_kib": 5932,
+      "prompt_us": 5209
+    },
+    "idle-kill": {
+      "close_us": 2968,
+      "idle_pss_kib": 5928,
+      "prompt_us": 5184
+    },
+    "missing": {
+      "close_us": 1298,
+      "first_us": 15772,
+      "idle_pss_kib": 5932,
+      "prompt_us": 5187
+    },
+    "redirected": {
+      "active_pss_kib": 19856,
+      "close_us": 15731,
+      "first_us": 116504,
+      "idle_pss_kib": 5924,
+      "parent_fds": 8,
+      "parent_pss_kib": 704,
+      "prompt_us": 4876
+    },
+    "renamed": {
+      "active_pss_kib": 19872,
+      "close_us": 15730,
+      "first_us": 92296,
+      "idle_pss_kib": 5936,
+      "parent_fds": 8,
+      "parent_pss_kib": 716,
+      "prompt_us": 4253
+    },
+    "replaced": {
+      "active_pss_kib": 19860,
+      "close_us": 11761,
+      "first_us": 86665,
+      "idle_pss_kib": 5932,
+      "parent_fds": 8,
+      "parent_pss_kib": 712,
+      "prompt_us": 4039
+    },
+    "supervisor-kill": {
+      "active_pss_kib": 19851,
+      "close_us": 1742,
+      "first_us": 291811,
+      "idle_pss_kib": 5928,
+      "parent_fds": 8,
+      "parent_pss_kib": 708,
+      "prompt_us": 7952
+    },
+    "terminal-kill": {
+      "active_pss_kib": 19861,
+      "close_us": 12073,
+      "first_us": 319277,
+      "idle_pss_kib": 5924,
+      "parent_fds": 8,
+      "parent_pss_kib": 708,
+      "prompt_us": 23846
+    },
+    "worker-kill": {
+      "active_pss_kib": 19856,
+      "close_us": 1286,
+      "first_us": 86871,
+      "idle_pss_kib": 5924,
+      "parent_fds": 8,
+      "parent_pss_kib": 712,
+      "prompt_us": 4206
+    },
+    "worker-stopped": {
+      "active_pss_kib": 19860,
+      "close_us": 304275,
+      "first_us": 108185,
+      "idle_pss_kib": 5924,
+      "parent_fds": 8,
+      "parent_pss_kib": 704,
+      "prompt_us": 3888
+    }
+  }
+}
