@@ -1,0 +1,35 @@
+--- a/integrations/local/peer.py
++++ b/integrations/local/peer.py
+@@ -576,11 +576,31 @@
+ 
+     identity, before = authenticate_model(path, local_pin)
+     with quiet:
+-        model = checked_runtime(llama_cpp.Llama)(
++        # One reviewed CPU binding. Set only this model's extra-buffer preference.
++        if (llama_cpp.__version__ != "0.3.19" or llama_cpp.llama_supports_gpu_offload()
++                or not hasattr(llama_cpp.llama_model_default_params(), "use_extra_bufts")):
++            raise ValueError
++
++        class MappedCPU(llama_cpp.Llama):
++            @property
++            def model_params(self):
++                return self._params
++
++            @model_params.setter
++            def model_params(self, value):
++                if type(value) is not llama_cpp.llama_model_params:
++                    raise ValueError
++                value.use_extra_bufts = False
++                self._params = value
++
++        model = checked_runtime(MappedCPU)(
+             model_path=str(path), n_ctx=16384, n_batch=batch_tokens, n_ubatch=batch_tokens,
+             n_threads=threads, n_threads_batch=threads,
+             n_gpu_layers=0, use_mmap=True, verbose=False)
+ 
++    if model.model_params.use_extra_bufts or not model.model_params.use_mmap:
++        model.close()
++        raise ValueError
+     if before is not None:
+         try:
+             local_pin[2]()
