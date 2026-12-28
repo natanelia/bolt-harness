@@ -4,6 +4,7 @@ from hashlib import sha256
 import io
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,6 +29,36 @@ def rows():
 def seal(data):
     raw = b"".join(map(lab.encode, data))
     return raw + lab.encode(dict(digest=sha256(raw).hexdigest()))
+
+
+class PromptFamily(unittest.TestCase):
+    def setUp(self):
+        self.proc = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.link(20, 10)
+        self.link(30, 20)
+
+    def link(self, pid, parent):
+        task = self.proc / str(pid)
+        task.mkdir(exist_ok=True)
+        (task / "status").write_text(f"Pid:\t{pid}\nPPid:\t{parent}\n")
+
+    def test_no_thread_children_file_or_unrelated_process_required(self):
+        self.link(50, 1)
+        (self.proc / "60").mkdir()
+        lab.check_family(10, 20, 30, self.proc)
+
+    def test_count_extra_workers_reparenting_and_lost_counters(self):
+        for parent in (10, 20, 30):
+            self.link(40, parent)
+            with self.subTest(parent=parent), self.assertRaises(ValueError):
+                lab.check_family(10, 20, 30, self.proc)
+        self.link(40, 1)
+        self.link(30, 10)
+        with self.assertRaises(ValueError):
+            lab.check_family(10, 20, 30, self.proc)
+        (self.proc / "30/status").write_text("Pid:\t30\n")
+        with self.assertRaisesRegex(ValueError, "Missing parent"):
+            lab.check_family(10, 20, 30, self.proc)
 
 
 class Launch(unittest.TestCase):

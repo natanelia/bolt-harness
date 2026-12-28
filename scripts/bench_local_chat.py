@@ -60,6 +60,29 @@ def observation(path):
     return dict(pss_kib=rss["Pss"], rss_kib=rss["Rss"], swap_kib=rss["SwapPss"], rchar=int(io["rchar"]))
 
 
+def check_family(driver, controller, peer, proc=Path("/proc")):
+    """Check process leaders at the prompt, outside the latency interval.
+
+    The per-thread children file requires CONFIG_PROC_CHILDREN. Linux
+    process status records also cover children started by sibling threads.
+    Keep only parent links in our own test family.
+    """
+    expected = {driver: {controller}, controller: {peer}, peer: set()}
+    seen = {p: set() for p in expected}
+    for task in proc.iterdir():
+        if not task.name.isdecimal():
+            continue
+        try:
+            with (task / "status").open("rb") as stream:
+                parent = next((int(line.split()[1]) for line in stream if line.startswith(b"PPid:")), None)
+        except (FileNotFoundError, ProcessLookupError):
+            continue  # A short-lived process may have gone away during sampling.
+        require(parent is not None, "Missing parent process counter")
+        if parent in seen:
+            seen[parent].add(int(task.name))
+    require(seen == expected, "Unexpected prompt processes")
+
+
 def one(root, kind, exe, args, bh, weights):
     worker = None
     try:
@@ -84,11 +107,7 @@ def one(root, kind, exe, args, bh, weights):
                                     memory_mib=OPTIONS["memory_mib"]), "Unexpected model or profile")
             background = exe if kind == "deferred" else Path(sys.executable)
             require((worker / "exe").samefile(background), "Wrong waiting process")
-            # Charge both processes at the actual prompt. Reject any hidden descendants.
-            def children(process):
-                return [pid for task in (process / "task").iterdir() for pid in (task / "children").read_text().split()]
-
-            require(children(controller) == [worker.name] and not children(worker), "Unexpected prompt processes")
+            check_family(os.getpid(), app.pid, int(worker.name))
             for proc in (controller, worker):
                 mapped = (proc / "maps").read_text()
                 require("libllama" not in mapped and str(weights) not in mapped, "Weights or decoder loaded early")

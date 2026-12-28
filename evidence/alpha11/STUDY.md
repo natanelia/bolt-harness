@@ -33,6 +33,8 @@ Use the same alpha.11 controller, the supervised Linux x86-64 `bh-local` 0.3.0 l
 
 Run [the launch driver](../../scripts/bench_local_chat.py) on CPUs 0–1 after the command comparisons. Charge profile creation separately. Exclude one warm-up. Record 100 pairs in order randomized with seed 834719. Require identical prompt bytes, the expected controller and one waiting child, no other worker, no loaded weights, an empty project and clean shutdown. Compare p50 and p95 elapsed time, logical bytes read and the sum of controller and listener PSS at the first editable prompt. No inference is due in either arm. Publish first-request and cancellation checks separately. A faster prompt can shift work to the first question.
 
+The first launch preflight stopped before a complete pair because the kernel did not expose `/proc/PID/task/TID/children`. The corrected driver checks parent IDs in Linux process status records instead. It requires exactly one controller belonging to the driver, one waiting child belonging to the controller and no additional child of either at sampling time. The check runs after the prompt timer stops. A new setup pair passed before starting the full study. The incomplete setup contributes no measured pairs.
+
 ## Permission changes and local prompt reuse
 
 Additional follow-up declared after the scripted sanity checks and before numerical replay. Two separate alpha.11 sessions using the [same permission sequence](../../experiments/local/permission-prefix/README.md) must produce identical control files. The [archived scripted control](prefix/scripted.jsonl) gives no decoder measurements.
