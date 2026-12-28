@@ -1,0 +1,37 @@
+# Closing a Linux CPU model session
+
+The scripted [combined launcher](../combined/README.md) closed in about 10 ms. Real weights changed the result. The initial 300 ms grace period expired twice in an interactive chat. On the [instrumented failure](failed.json) the generated question had a correct value and citation and the temporary connection disappeared. The supervisor reported status 2 at 316 ms. The earlier setup test also needed a driver change because this kernel lacks the per-task child list. The current driver reads only the dedicated test supervisor's pidfds.
+
+## One native chat per diagnostic
+
+The [first-launch driver](../../../scripts/check_local_welcome.py) opens the installed app, configures a model using a disposable home, checks the saved files, reopens, switches from Sandboxed to Read only, asks for the value of a TypeScript constant and exits. Timings are observed once per build on a shared Linux machine. These are debugging observations. Do not infer p95 or an improvement in generation speed.
+
+| Variation from combined | First answer | Exit including supervisor | Exit status |
+| --- | ---: | ---: | ---: |
+| [Original 300 ms](failed.json) | 60.86 s | 315.75 ms | 2 |
+| [Two seconds for worker exit](grace.json) | 65.10 s | 298.21 ms | 0 |
+| [Skip interpreter finalization after the worker returns](fastfresh.json) | 67.93 s | 284.59 ms | 0 |
+| [Retain the model until process exit](quitready.json) | 66.03 s | 127.88 ms | 0 |
+
+The last variant keeps the active CPU model in the worker's local variables until the OS unmaps its pages. Only the supervised, offline disposable child uses this route after a normal controller shutdown. The connection and listening scopes have closed, no request remains in progress, and the Rust supervisor owns endpoint removal. Python exit handlers and destructors are skipped on this path. Standalone Python still uses its usual cleanup. Do not generalize this to workers with external writes, output buffers, accelerator resources or unmatched requests.
+
+All four used one full digest read, lazy first activation, one CPU model, alpha.11 controller `4650203` and the same value and citation check. The first attempted build of the third variant reused another variant's Cargo output. The launcher correctly refused to run its mismatched source. The recorded trial used its own new build directory. [Packaging](../../../scripts/package_local.py) now checks the actual embedded bridge and decoder bytes.
+
+## Interrupting an active request
+
+[Four paired interruptions](pilot.jsonl) after one warm-up pair. The terminal had to show a cancellation after an actual Ctrl+C. The driver then submitted `/exit`, waited for the editor, collected the supervisor and checked the worker's pidfd, private directory and original file. All ten sessions left no live worker or temporary connection. The supervisor reported an error in four of four measured runs with regular shutdown and zero of four with retained mappings. Median interrupt to editor was 45.01 and 42.59 ms. Median full close was 325.69 and 310.51 ms. A forced shutdown can still cost time after the grace window as the kernel releases the remaining pages.
+
+The driver starts the interruption 300 ms after the first observed worker RSS of at least 2,240,000 KiB and a completed model read. This bounds the test to a heavy active session. It cannot identify an exact token or CPU instruction. It records only timings, usage counters, identities and exit data. The measurements exclude the explicit user wait before interruption. They cover the synthetic source, pinned 1.12 GB Qwen2.5-Coder-1.5B-Instruct Q4_K_M model and CPU backend used in the [marked-file experiment](../marked/README.md#reproduce). No service, network, GPU or other OS.
+
+## Reproduce
+
+Use the [combined source preparation](../combined/README.md#replay) for each installation. The diagnostics use the name-matched patch in this folder. The baseline for the interruption pilot is the original combined source. The other arm uses `quitready.patch`. Apply with `git apply` in the prepared source root and build each with a **fresh** Cargo target folder and the original locked musl settings. Place the matching `bh-local` and the pinned `bh` next to the integrations folder. No weights are included.
+
+```sh
+p=experiments/local/exit
+python3 -ISB "$p/test_close.py"
+python3 -ISB "$p/close.py" --audit "$p/pilot.jsonl"
+taskset -c 0,1 "$PYTHON" -IB scripts/check_local_welcome.py --install "$INSTALL" --gguf "$MODEL" --supervised --infer
+taskset -c 2,3 "$PYTHON" -IB "$p/close.py" --before "$COMBINED" --after "$QUITREADY" \
+  --gguf "$MODEL" --rounds 4 --capture "$OUT/pilot.jsonl"
+```

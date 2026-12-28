@@ -1,0 +1,13 @@
+--- a/integrations/local/native/src/supervision.rs
++++ b/integrations/local/native/src/supervision.rs
+@@ -145,8 +145,8 @@
+     // Controller loss (or failed controller exec). Allow the child a short
+     // graceful exit even if a native call or a stopped process prevents it.
+     let grace = Timespec {
+-        tv_sec: 0,
+-        tv_nsec: 300_000_000,
++        tv_sec: 2,
++        tv_nsec: 0,
+     };
+     let mut fds = [PollFd::new(worker, PollFlags::IN)];
+     poll(&mut fds, Some(&grace))?;

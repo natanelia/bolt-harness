@@ -1,0 +1,33 @@
+--- a/integrations/local/chat.py
++++ b/integrations/local/chat.py
+@@ -301,14 +301,14 @@
+                 else:
+                     ready = dict(events.poll(timeout))
+                     if pidfd in ready or supervisor in ready:
+-                        return 0
++                        break
+                     if server.fileno() not in ready:
+                         continue
+                     connection = server.accept()[0]
+                 with connection as conn:
+                     if supervisor is not None and any(
+                             number in (pidfd, supervisor) for number, _ in events.poll(0)):
+-                        return 0
++                        break
+                     pid, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+                     if pid != cfg.pid or uid != os.geteuid():
+                         continue
+@@ -322,6 +322,13 @@
+             os.close(supervisor)
+         if owned:
+             cleanup(here, original)
++    if not owned:
++        # Normal exit of the private CPU worker. All request, connection
++        # and listening contexts have closed. The Rust parent owns the
++        # endpoint. Keep the model alive until OS teardown so Python need
++        # not clear gigabytes of process-private buffers before unmapping.
++        os._exit(0)
++    return 0
+ 
+ 
+ def save_profile(args, binary, fd, model):

@@ -17,10 +17,24 @@ from check_chat import terminal, receive
 from check_statusline import Chat, require
 
 
-def check(install, gguf, infer=False):
+def watched(proc):
+    """Only our own fixture's pidfds. Does not require CONFIG_CHECKPOINT_RESTORE."""
+    return {int(line.split()[1]) for info in (proc / "fdinfo").iterdir()
+            for line in info.read_text().splitlines() if line.startswith("Pid:")}
+
+
+def footprint(proc):
+    pss, = [line for line in (proc/"smaps_rollup").read_text().splitlines() if line.startswith("Pss:")]
+    reads, = [line for line in (proc/"io").read_text().splitlines() if line.startswith("rchar:")]
+    return dict(pss_kib=int(pss.split()[1]), read_bytes=int(reads.split()[1]))
+
+
+def check(install, gguf, infer=False, *, supervised=False):
     exe = (install / "bh-local").resolve(strict=True)
     weights = gguf.resolve(strict=True)
     result = dict(schema="bolt.local.welcome/1", model=session.MODEL, question=infer)
+    if supervised:
+        result.update(schema="bolt.local.welcome/2", supervised=True, weights_bytes=weights.stat().st_size)
     with tempfile.TemporaryDirectory(prefix="bolt-welcome-") as temp:
         home = Path(temp)
         project = home / "project"
@@ -34,7 +48,9 @@ def check(install, gguf, infer=False):
         profile = home / ".config/bolt-local/coder.json"
         before = None
         for first in (True, False):
-            worker = None
+            worker = child_fd = None
+            start = time.monotonic_ns()
+            closing = None
             try:
                 with terminal(exe, home, []) as (proc, fd, _):
                     if first:
@@ -63,6 +79,13 @@ def check(install, gguf, infer=False):
                     worker = session.child_process(proc.pid)
                     temporary = (worker / "cwd").resolve(strict=True)
                     require((worker / "exe").samefile(exe), "Unexpected early interpreter")
+                    controller = Path(f"/proc/{proc.pid}")
+                    if supervised:
+                        require(watched(worker) == {proc.pid}, "Unexpected process before first request")
+                        if not first:
+                            result.update(reopen_us=(time.monotonic_ns()-start)//1000,
+                                          idle=[footprint(p) for p in (controller, worker)])
+                            require(all(p["read_bytes"] < 8*1024**2 for p in result["idle"]), "Read the model on reopen")
                     contents = profile.read_bytes()
                     opts = json.loads(contents)
                     require(stat.S_IMODE(profile.stat().st_mode) == 0o600
@@ -83,15 +106,52 @@ def check(install, gguf, infer=False):
                         require((worker / "exe").samefile(exe), "Permission change started Python")
                         result["inactive_until_request"] = True
                         if infer:
+                            start = time.monotonic_ns()
                             content = session.answer(fd, 300, b"What value does color have? Cite the declaration.\r")
-                            require((worker / "exe").samefile(sys.executable), "No activation")
-                            require(str(weights) in (worker / "maps").read_text(), "No mapping")
+                            if supervised:
+                                result["answer_us"] = (time.monotonic_ns()-start)//1000
+                                child, = watched(worker) - {proc.pid}
+                                peer = Path("/proc")/str(child)
+                                child_fd = os.pidfd_open(int(peer.name))
+                                require((worker/"exe").samefile(exe)
+                                        and watched(worker) == {proc.pid, child}
+                                        and watched(peer) == {proc.pid, int(worker.name)}
+                                        and f"PPid:\t{worker.name}" in (peer/"status").read_text().splitlines(),
+                                        "Expected a single supervised worker")
+                                result["active"] = [footprint(p) for p in (controller, worker, peer)]
+                                size = result["weights_bytes"]
+                                require(size <= result["active"][2]["read_bytes"] < 2*size,
+                                        "Unexpected read volume on the selected GGUF")
+                            else:
+                                peer = worker
+                            require((peer / "exe").samefile(sys.executable), "No activation")
+                            require(str(weights) in (peer / "maps").read_text(), "No mapping")
                             result.update(cited=b"label.ts:1" in content, expected_value=b"Grey" in content)
+                    closing = time.monotonic_ns()
                     require(os.write(fd, b"\x15/exit\r") == 7, "Short exit")
             finally:
-                if worker:
-                    session.reap(worker)
-                    require(not temporary.exists(), "Temporary connection retained")
+                try:
+                    if worker and supervised:
+                        with os.fdopen(os.pidfd_open(int(worker.name)), "rb") as handle:
+                            require(select.select([handle], [], [], 8)[0], "Supervisor survived controller exit")
+                        _, raw = os.waitpid(int(worker.name), 0)
+                        if closing is not None:
+                            result["setup_close_us" if first else "close_us"] = (time.monotonic_ns()-closing)//1000
+                        if raw:
+                            failure = dict(result, status=os.waitstatus_to_exitcode(raw), removed=not temporary.exists(),
+                                           setup=first)
+                            print(json.dumps(failure, sort_keys=True), file=sys.stderr)
+                        require(raw == 0, "Supervisor exited uncleanly")
+                    elif worker:
+                        session.reap(worker)
+                    if worker:
+                        require(not temporary.exists(), "Temporary connection retained")
+                    if child_fd is not None:
+                        require(select.select([child_fd], [], [], 0)[0], "Interpreter survived supervisor exit")
+                        result["interpreter_stopped"] = True
+                finally:
+                    if child_fd is not None:
+                        os.close(child_fd)
             require(label.read_bytes() == original, "Modified source")
         require((profile.read_bytes(), profile.stat().st_ino, profile.stat().st_mtime_ns) == before, "Changed profile")
         result.update(source_unchanged=True, clean_exits=2)
@@ -103,6 +163,8 @@ if __name__ == "__main__":
     args.add_argument("--install", type=Path, required=True)
     args.add_argument("--gguf", type=Path, required=True)
     args.add_argument("--infer", action="store_true")
+    args.add_argument("--supervised", action="store_true", help="Require the 0.3 launcher and account for its child")
     options = args.parse_args()
     require(sys.flags.isolated and ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0, "Use Linux with python3 -IB")
-    print(json.dumps(check(options.install.resolve(strict=True), options.gguf, options.infer), sort_keys=True))
+    print(json.dumps(check(options.install.resolve(strict=True), options.gguf, options.infer,
+                           supervised=options.supervised), sort_keys=True))

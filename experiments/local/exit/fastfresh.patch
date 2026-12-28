@@ -1,0 +1,18 @@
+--- a/integrations/local/chat.py
++++ b/integrations/local/chat.py
+@@ -460,7 +460,14 @@
+         raise SystemExit("Use python3 -IB with Python 3.11 or later.")
+     try:
+         if len(sys.argv) == 6 and sys.argv[1] == "_activated":
+-            raise SystemExit(worker(*map(int, sys.argv[2:])))
++            # The Rust parent owns all durable state. Only this supervised,
++            # offline worker can finish without interpreter finalization.
++            # The controller is gone, request and socket contexts have exited,
++            # and the kernel releases the remaining read-only model mappings.
++            status = worker(*map(int, sys.argv[2:]))
++            if status == 0:
++                os._exit(0)
++            raise SystemExit(status)
+         if len(sys.argv) == 4 and sys.argv[1] == "_peer":
+             raise SystemExit(worker(int(sys.argv[2]), int(sys.argv[3])))
+         main()

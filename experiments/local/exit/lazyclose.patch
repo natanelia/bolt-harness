@@ -1,0 +1,68 @@
+--- a/integrations/local/native/src/main.rs
++++ b/integrations/local/native/src/main.rs
+@@ -298,8 +298,9 @@
+                 if who.pid == controller && who.uid == geteuid() {
+                     let child = activate(&job, &listener, &parent, model.as_ref(), &first)?;
+                     // Do not retain a connected socket, model or controller key.
++                    let loaded = model.is_some();
+                     drop((first, listener, model, job));
+-                    return supervision::reap(child, Some(&parent));
++                    return supervision::reap(child, Some(&parent), loaded);
+                 }
+             }
+             Ok(_) => return Err(io::ErrorKind::BrokenPipe.into()),
+@@ -406,7 +407,7 @@
+     let result = launch();
+     let _ = link.write_all(b"X");
+     drop(link);
+-    let _ = supervision::reap(broker, None);
++    let _ = supervision::reap(broker, None, false);
+     result
+ }
+ 
+--- a/integrations/local/native/src/supervision.rs
++++ b/integrations/local/native/src/supervision.rs
+@@ -122,7 +122,7 @@
+     fs::remove_dir(directory)
+ }
+ 
+-fn watch(worker: &OwnedFd, controller: Option<&OwnedFd>) -> io::Result<()> {
++fn watch(worker: &OwnedFd, controller: Option<&OwnedFd>, loaded: bool) -> io::Result<()> {
+     if let Some(parent) = controller {
+         let mut fds = [
+             PollFd::new(worker, PollFlags::IN),
+@@ -144,9 +144,18 @@
+     }
+     // Controller loss (or failed controller exec). Allow the child a short
+     // graceful exit even if a native call or a stopped process prevents it.
+-    let grace = Timespec {
+-        tv_sec: 0,
+-        tv_nsec: 300_000_000,
++    // A native CPU worker may still be releasing its model, dispatcher
++    // and mappings when the terminal exits. Never delay the terminal.
++    let grace = if loaded {
++        Timespec {
++            tv_sec: 2,
++            tv_nsec: 0,
++        }
++    } else {
++        Timespec {
++            tv_sec: 0,
++            tv_nsec: 300_000_000,
++        }
+     };
+     let mut fds = [PollFd::new(worker, PollFlags::IN)];
+     poll(&mut fds, Some(&grace))?;
+@@ -156,10 +165,10 @@
+     Ok(())
+ }
+ 
+-pub(super) fn reap(mut child: Child, controller: Option<&OwnedFd>) -> io::Result<()> {
++pub(super) fn reap(mut child: Child, controller: Option<&OwnedFd>, loaded: bool) -> io::Result<()> {
+     let watched = pidfd_open(Pid::from_child(&child), PidfdFlags::empty())
+         .map_err(io::Error::from)
+-        .and_then(|fd| watch(&fd, controller));
++        .and_then(|fd| watch(&fd, controller, loaded));
+     if watched.is_err() && matches!(child.try_wait(), Ok(None)) {
+         // Even descriptor exhaustion must not abandon our uncollected child.
+         let _ = child.kill();
