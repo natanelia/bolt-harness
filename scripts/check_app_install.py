@@ -112,7 +112,7 @@ def cross_session(args, env):
 
     base = "examples/checkout/shop"
     sibling = "../tests/test_checkout.py"
-    command = ("/view " + sibling + "\r").encode()
+    command = ("/view " + sibling + ":7-9\r").encode()
     witness = b"test_voucher_cannot_pay_shipping"
 
     def blocked(chat, why):
@@ -125,14 +125,18 @@ def cross_session(args, env):
 
     with terminal(base, args, env) as chat:
         select_permission(chat, b"s", "Sandboxed")
+        found = chat.step(b"/find @../tests test_voucher\r", tty.START)
+        require(witness in found and b"test_checkout.py:7" in found,
+                "Sibling folder search did not find the test " + str(tty.lines(found.partition(tty.START)[0])[-6:]))
         out = chat.step(command, tty.START)
-        require(out.count(witness) == 1, "Sibling file unavailable " + str(tty.lines(out)[-9:]))
+        require(out.count(witness) == 1 and b"550" in out and b"test_free_shipping" not in out,
+                "Sibling line selection unavailable " + str(tty.lines(out)[-9:]))
         select_permission(chat, b"r", "Read only")
         down = blocked(chat, "Choose an eligible source path inside this project.")
         select_permission(chat, b"s", "Sandboxed")
     with terminal(base, args, env) as chat:
         restart = blocked(chat, "No source files selected.")
-    return dict(root=base, sibling=sibling, denied=down, restart=restart)
+    return dict(root=base, sibling=sibling, found="test_checkout.py:7", lines=[7, 9], denied=down, restart=restart)
 
 
 def inside():
@@ -188,6 +192,8 @@ def probe(archive, digest, distribution):
     require(f"guest={app.release.TITLE}-linux-guest.tar.gz" in start
             and "./bh --bare doctor --live --probe-guest tests/fixtures/lanes" in start
             and app.GUEST_FIXTURE <= contents.keys(), "Guest instructions or bundled example changed")
+    require("/find @../tests test_voucher" in start and "/view ../tests/test_checkout.py:7-9" in start,
+            "Sandboxed example changed")
     require(guide.index(f"/read {EXAMPLE}") < guide.index(f"/view {EXAMPLE}") < guide.index("/exit")
             and "/permissions" not in guide and "/login" not in guide, "First-run guide changed")
     with tempfile.TemporaryDirectory(prefix="bolt-clean-install-", dir="/tmp") as work:

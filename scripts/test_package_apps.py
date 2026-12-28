@@ -36,7 +36,7 @@ class SmallDownloads(unittest.TestCase):
         self.bundle = SimpleNamespace(
             common={k: sha(v) for k, v in self.shared.items()},
             archives={self.all_archive.name: sha(self.all_archive.read_bytes())},
-            meta={"executables": {k: {"sha256": sha(v), "bytes": len(v)} for k, v in self.binaries.items()}})
+            meta={"version": app.release.VERSION, "executables": {k: {"sha256": sha(v), "bytes": len(v)} for k, v in self.binaries.items()}})
 
     def test_five_portable_packages_reproducible_exact_contents(self):
         app.make(self.apps, self.root, self.bundle)
@@ -96,6 +96,18 @@ class SmallDownloads(unittest.TestCase):
         for name in app.GUEST_FIXTURE:
             with self.assertRaisesRegex(ValueError, "Missing app"):
                 app.select(self.shared.keys() - {name})
+
+    def test_version_bound_to_full_bundle(self):
+        app.make(self.apps, self.root, self.bundle)
+        target = clean.TARGET
+        raw = (self.apps / app.archive_name(target)).read_bytes()
+        self.bundle.meta["version"] = "5.0.0-alpha.10"
+        with self.assertRaisesRegex(ValueError, "member"):
+            app.inspect(raw, target, self.bundle)
+        with self.assertRaisesRegex(ValueError, "matching release"):
+            app.make(self.root / "wrong", self.root, self.bundle)
+        with self.assertRaisesRegex(ValueError, "Invalid package version"):
+            app.archive_name(target, "../archive")
 
     def test_no_partial_or_unaudited_input(self):
         with self.assertRaisesRegex(ValueError, "Missing app"):

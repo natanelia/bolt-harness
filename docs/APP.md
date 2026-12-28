@@ -36,10 +36,13 @@ The optional Linux x86-64 guest is a separate download. Without it, Bolt decline
 After you connect a model, start Bolt in the extracted `examples/checkout/shop` folder. On Linux, try this before sending a message.
 
 1. Enter `/permissions`, type `s` and press Enter. The bottom bar should say **Sandboxed**.
-2. Enter `/view ../tests/test_checkout.py`. Find `test_voucher_cannot_pay_shipping` in the neighboring folder.
-3. Enter `/permissions`, choose `r` for **Read only** and try the same `/view`. Bolt now blocks this path because it is outside `shop`.
+2. Try `/find @../tests test_voucher`. The test in the neighboring folder starts on line 7.
+3. Enter `/view ../tests/test_checkout.py:7-9`. The test expects 550 cents for shipping.
+4. Choose **Read only** with `/permissions` and `r`. Try the same `/view`. Bolt now blocks the path outside `shop`.
 
-These steps stay local. Changing permissions keeps your conversation. It cannot recall information already sent to a model. Sandboxed access ends when you close this terminal.
+These steps stay local. Changing permissions keeps your conversation. It cannot recall information already sent to a model. Sandboxed access ends when you leave the chat.
+
+To have the agent investigate instead, choose Sandboxed and ask “Why does @../tests/test_checkout.py:7-9 fail? Keep shipping separate from the voucher.” With a model connected, this sends the question and permitted code. Use `/review` to see what changed. A draft stays private until you export it. Other programs can edit the originals during a search, so repeat important searches once they finish.
 
 ## Check the download locally
 
@@ -56,7 +59,7 @@ From the extracted app directory, run `./bh --bare doctor --live`. If the matchi
 1. Compare the archive with its checksum.
 
    ```sh
-   guest=Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz
+   guest=Bolt-5.0.0-alpha.11-preview-linux-guest.tar.gz
    (cd .. && grep -F "  $guest" SHA256SUMS && sha256sum "$guest")
    ```
 

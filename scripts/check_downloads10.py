@@ -26,11 +26,11 @@ def receipts(folder, release):
     checked = data["checked"]
     raw = read(folder / "readback.json")
     require(sha(raw) == checked["llvm"]["report_sha256"], "Different LLVM report")
-    name = apps.archive_name(gate.LINUX)
+    name = apps.archive_name(gate.LINUX, gate.VERSION)
     path = folder / apps.SUMS
     require(sha(read(path)) == MANIFEST, "Different app checksums")
     pins = apps.checksums(path)
-    require(set(pins) == {apps.archive_name(t) for t in apps.packages.TARGETS} and sha(read(path)) == MANIFEST,
+    require(set(pins) == {apps.archive_name(t, gate.VERSION) for t in apps.packages.TARGETS} and sha(read(path)) == MANIFEST,
             "Unexpected app inventory")
     raw = read(folder / "app-install.json")
     require(sha(raw) == LAUNCH, "Installation report differs")

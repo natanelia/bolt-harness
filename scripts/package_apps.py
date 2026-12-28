@@ -12,7 +12,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_package_examples as packages
-import check_release10 as release
+import check_release11 as release
 import package
 from package import require, sha
 from package_site import checksums, SUMS
@@ -26,9 +26,14 @@ FOLDERS = ("licenses/", "examples/", "integrations/", "tests/fixtures/lanes/")
 LIMIT = 24 * 1024 * 1024
 
 
-def archive_name(target):
+def app_title(version):
+    package.platform_dir(version, True)  # Validate before using a version in any pathname.
+    return f"Bolt-{version}-preview-app"
+
+
+def archive_name(target, version=release.VERSION):
     require(target in packages.TARGETS, "Unknown app target")
-    return TITLE + "-" + target + packages.suffix(target)
+    return app_title(version) + "-" + target + packages.suffix(target)
 
 
 def program(target):
@@ -46,6 +51,7 @@ def select(common):
 
 def files(distribution, bundle):
     """Only the previously checked all-platform ZIP supplies bytes and archive timestamps."""
+    require(bundle.meta["version"] == release.VERSION, "Build apps from the matching release")
     name = release.TITLE + "-all.zip"
     raw = release.read(distribution / name, 64 * release.MIB)
     require(sha(raw) == bundle.archives[name], "Combined package changed")
@@ -63,7 +69,7 @@ def inspect(raw, target, manifest, include=False):
     binary = program(target)
     info = manifest.meta["executables"][target]
     wanted[binary] = info["sha256"]
-    prefix = TITLE + "-" + target + "/"
+    prefix = app_title(manifest.meta["version"]) + "-" + target + "/"
     retained = {}
     total = 0
     for path, mode, size, stream in packages.members(raw, target):
@@ -84,7 +90,7 @@ def inspect(raw, target, manifest, include=False):
 
 def check(apps, bundle):
     require(stat.S_ISDIR(apps.lstat().st_mode), "Expected an ordinary app directory")
-    names = {archive_name(t): t for t in packages.TARGETS}
+    names = {archive_name(t, bundle.meta["version"]): t for t in packages.TARGETS}
     pins = checksums(apps / SUMS)
     require(names.keys() == pins.keys() and {p.name for p in apps.iterdir()} == {SUMS, *names},
             "Unexpected or missing app downloads")
@@ -111,7 +117,7 @@ def make(apps, distribution, bundle):
 
 
 def audited(distribution):
-    current = release.records(release.LAB, release.LAB / "inputs.json.gz")
+    current = release.records()
     bundle = release.distribution(current, distribution)
     # Web downloads must include the same current installation tests and
     # first-run guide as this tree, even if the core Rust version is unchanged.
