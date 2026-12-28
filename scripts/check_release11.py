@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check alpha.11 release inputs and selected packages without executing their contents."""
 import argparse
+import io
 import json
 from pathlib import Path
 import tarfile
@@ -17,7 +18,8 @@ LAB = ROOT / platform_dir(VERSION, True).removesuffix("platforms/")
 CONTROLLER = "364f5ec401263086ffbff57a90781f0faee23d41"
 INPUTS = "feb619edd7dd208a743abd063a0058cb771441118b0b293e5bcd5f8ef2d0d947"
 EXECUTABLE = "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe"
-OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade", "cli", "interactive", "files", "stress", "checkout", "prefix", "witness")
+OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade", "cli", "interactive", "files", "stress", "checkout",
+            "prefix", "witness", "local")
 distribution = core.distribution
 
 
@@ -40,9 +42,27 @@ def records(path=LAB, inputs=None):
     return release
 
 
+def local_launch(release, path, bundle=None):
+    """Replay direct and deferred launches for this controller without opening any model."""
+    import bench_local_chat as lab
+    raw = read(path, MIB)
+    header, pairs = lab.audit(io.BytesIO(raw))
+    require(header["schema"] == lab.SCHEMA and header["control"] == release.linux["sha256"]
+            and header["rounds"] == len(pairs) == 100 and header["seed"] == 834719
+            and encode(header["cpus"]) == encode([0, 1]), "Expected full alpha.11 local prompt study")
+    stamp = sha(raw)
+    if bundle:
+        require(bundle.common.get(release.series + "local/launch.jsonl") == stamp
+                and all(bundle.common.get(k) == v for k, v in header["drivers"].items()),
+                "Packaged launch measurements or drivers differ")
+    require(header["drivers"] == lab.files() and read(path, MIB) == raw, "Changed launch capture or driver")
+    return dict(sha256=stamp, launcher=header["launcher"], model=header["model"], inference=False,
+                pairs=len(pairs), measured=lab.summary(header, pairs))
+
+
 def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=None, readback=None,
           runtime=None, upgrade=None, cli=None, interactive=None, files=False, stress=None,
-          checkout=None, prefix=None, witness=None, required=()):
+          checkout=None, prefix=None, witness=None, local=None, required=()):
     require((llvm is None) == (readback is None), "Pair --llvm with --readback")
     require(dist or not (apps or llvm), "Supply --dist to check app or LLVM archives")
     require(set(required) <= set(OPTIONAL), "Unknown audit requirement")
@@ -102,6 +122,8 @@ def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=Non
             study = observation(release, name, record, bundle if dist else None)
             require(not dist or study["bundled"], "Missing stress observations for " + name)
             checked.setdefault("stress", {})[name] = study
+    if local:
+        checked["local"] = local_launch(release, local, bundle if dist else None)
     if witness:
         from audit_witness import witness_check
         result = witness_check(release, witness, bundle if dist else None)
@@ -157,6 +179,7 @@ def main():
     p.add_argument("--upgrade", type=Path, help="Upgrade and rollback report")
     p.add_argument("--cli", type=Path, help="Audited 100-round offline CLI comparison")
     p.add_argument("--interactive", type=Path, help="First prompt and continuous read timings")
+    p.add_argument("--local", type=Path, help="Direct and deferred local launch measurements")
     p.add_argument("--witness", type=Path, help="Guest probe, add-on decisions and stale-link repair")
     p.add_argument("--prefix", type=Path, help="Paired local prefix measurements and scripted control")
     p.add_argument("--checkout", type=Path, help="Independent guest repair, counterexample and follow-up checks")
@@ -169,7 +192,7 @@ def main():
         report = audit(a.records, binary=a.binary, capture=a.capture, dist=a.dist, apps=a.apps,
                        llvm=a.llvm, readback=a.readback, runtime=a.runtime, upgrade=a.upgrade,
                        cli=a.cli, interactive=a.interactive, files=a.files, stress=a.stress, checkout=a.checkout, prefix=a.prefix,
-                       witness=a.witness,
+                       witness=a.witness, local=a.local,
                        required=OPTIONAL if "all" in a.require else a.require)
         require(a.expect is None or report["evidence_sha256"] == a.expect, "Evidence pin differs")
         print(json.dumps(report, sort_keys=True, indent=2))

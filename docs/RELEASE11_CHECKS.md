@@ -41,7 +41,8 @@ The controls use the same executable and comparison protocols as the [predeclare
 LAB=evidence/alpha11
 python3 -EsB scripts/check_release11.py --records "$LAB" \
   --runtime "$LAB/runtime" --upgrade "$LAB/upgrade/report.json" \
-  --witness "$LAB" --checkout "$LAB" --cli "$LAB/cli" --files --prefix "$LAB/prefix" \
+  --witness "$LAB" --checkout "$LAB" --cli "$LAB/cli" --files \
+  --prefix "$LAB/prefix" --local "$LAB/local/launch.jsonl" \
   --interactive "$LAB/interactive" --stress "$LAB/interactive"
 ```
 
@@ -52,6 +53,7 @@ python3 -EsB scripts/check_release11.py --records "$LAB" \
 | `--witness` | Guest readiness, stale links, preserved map and [granted and denied add-ons](../evidence/alpha11/offline/agent-addons.json). Supply the whole alpha.11 directory. |
 | `--checkout` | [Voucher repair](../evidence/alpha11/pricing/README.md), independent recheck, plausible wrong patch and the two distinguishing cases. Supply the whole alpha.11 directory. |
 | `--cli` and `--files` | Pinned binaries and tools, complete observations, scripted reads and edits, checked locations and excerpts. Both use the same release folder. |
+| `--local` | All 100 [local prompt pairs](../scripts/bench_local_chat.py), the direct and deferred launcher identities, measured CPU set and memory of the terminal and peer. No inference runs. |
 | `--prefix` | [Permission changes and local token reuse](../experiments/local/permission-prefix/README.md), including the first call after `/forget`. No hosted cache is measured. |
 | `--interactive` | Separate first-prompt and continuous launch-to-evidence clocks, 100 pairs for each launch form |
 | `--stress` | Typing, retained memory, ten concurrent terminals, output pressure, session listing, checkpoint validation and history audit |

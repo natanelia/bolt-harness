@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import shutil
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -64,6 +65,30 @@ class Release(unittest.TestCase):
         self.assertTrue(rows["repair"]["protected_inputs"] and rows["repair"]["failed_goal_restored"])
         self.assertEqual(rows["goal"]["mismatched_baseline"], "partial")
         self.assertEqual((rows["catalog"]["files"], rows["catalog"]["pages"]), (8192, 128))
+
+    def test_local_launch_requires_full_matched_release(self):
+        import test_bench_local_chat as factory
+        source = factory.rows()
+        header = dict(source[0], rounds=100, seed=834719, cpus=[0, 1])
+        pairs = [dict(source[1], pair=i, order=order)
+                 for i, order in factory.lab.schedule(header["rounds"], header["seed"])]
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "launch.jsonl"
+        path.write_bytes(factory.seal([header, *pairs, source[-1]]))
+        match = gate.local_launch(self.release, path)
+        self.assertEqual(match["pairs"], 100)
+        self.assertFalse(match["inference"])
+        self.assertEqual(match["measured"]["faster"], 100)
+        common = {**header["drivers"], self.release.series + "local/launch.jsonl": match["sha256"]}
+        bundle = SimpleNamespace(common=common)
+        self.assertEqual(gate.local_launch(self.release, path, bundle), match)
+        del common["integrations/local/peer.py"]
+        with self.assertRaisesRegex(ValueError, "drivers differ"):
+            gate.local_launch(self.release, path, bundle)
+        path.write_bytes(factory.seal(source))
+        with self.assertRaisesRegex(ValueError, "full alpha.11"):
+            gate.local_launch(self.release, path)
+        with self.assertRaisesRegex(ValueError, "full alpha.11"):
+            gate.local_launch(self.release, gate.ROOT / "evidence/development/local-open/launch.jsonl")
 
     def test_terminal_replay_and_negative_controls(self):
         tmp = self.enterContext(tempfile.TemporaryDirectory())
