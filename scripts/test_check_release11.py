@@ -20,6 +20,23 @@ class Release(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("release replay ran a program")))
 
+    def test_file_workloads_accept_the_same_relative_cli_folder_only(self):
+        import contextlib
+        with contextlib.chdir(gate.ROOT), patch.object(gate, "records", return_value=self.release), \
+             patch("report_files10.replay", return_value={}), patch("check_release10.cli_check", return_value={}):
+            same = gate.LAB.relative_to(gate.ROOT) / "cli"
+            proof = gate.audit(cli=same, files=True)
+            self.assertIn("files", proof["checked"])
+            self.assertIn("cli", proof["checked"])
+            for wrong in (None, Path("cli"), same.parent / "files", Path("evidence/alpha10/cli")):
+                with self.subTest(choice=wrong), self.assertRaisesRegex(ValueError, "same release"):
+                    gate.audit(cli=wrong, files=True)
+            with tempfile.TemporaryDirectory() as work:
+                symlink = Path(work) / "cli"
+                symlink.symlink_to(same.absolute(), target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "same release"):
+                    gate.audit(Path(work), cli=symlink, files=True)
+
     def test_release_can_only_use_the_pinned_source(self):
         source = gate.input_files()
         with patch.object(gate.core.platform, "version_at", return_value="5.0.0-alpha.12"), \

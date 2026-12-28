@@ -88,7 +88,11 @@ def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=Non
             checked["llvm"] = core.readback_check(release, bundle, llvm, readback)
     if files:
         import report_files10
-        require(cli == path / "cli", "Use --cli from the same release to check file workloads")
+        # The default evidence directory is absolute. A relative path from
+        # the caller can name the same input without following any links.
+        require(cli is not None and cli.absolute() == (path / "cli").absolute() and not cli.is_symlink(),
+                "Use --cli from the same release to check file workloads")
+
         def file_hashes():
             return {p.name: sha(read(p, 4 * MIB)) for p in (path / "files").glob("*.jsonl")}
 
