@@ -60,6 +60,22 @@ def local_launch(release, path, bundle=None):
                 pairs=len(pairs), measured=lab.summary(header, pairs))
 
 
+def duplex_check(stress, release, bundle=None):
+    """Keep the single-task cooked echo separate from the full composer study."""
+    import check_duplex11
+    record = stress / "duplex.json"
+    raw = read(record, MIB)
+    report = check_duplex11.audit(core.parse(raw))
+    if bundle:
+        require(bundle.common.get(release.series + "interactive/duplex.json") == sha(raw),
+                "Different stream observation in archive")
+        for name, digest in check_duplex11.drivers().items():
+            key = ("tests/fixtures/" if name == check_duplex11.lab.CLIENT.name else "scripts/") + name
+            require(bundle.common.get(key) == digest, "Different stream driver " + name)
+    require(read(record, MIB) == raw, "Stream observation changed during replay")
+    return dict(sha256=sha(raw), bundled=bundle is not None, **report)
+
+
 def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=None, readback=None,
           runtime=None, upgrade=None, cli=None, interactive=None, files=False, stress=None,
           checkout=None, prefix=None, witness=None, local=None, required=()):
@@ -126,6 +142,7 @@ def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=Non
             study = observation(release, name, record, bundle if dist else None)
             require(not dist or study["bundled"], "Missing stress observations for " + name)
             checked.setdefault("stress", {})[name] = study
+        checked["stress"]["duplex"] = duplex_check(stress, release, bundle if dist else None)
     if local:
         checked["local"] = local_launch(release, local, bundle if dist else None)
     if witness:

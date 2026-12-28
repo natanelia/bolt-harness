@@ -86,7 +86,7 @@ The VM protocol requires complete stdout and stderr. An incomplete stream cannot
 
 In `bh explain`, `bytes_out` and `bytes_err` count observed bytes. The `truncated` flag covers both pipes. `stdout_lost` and `stderr_lost` describe a discarded suffix as a half-open byte range. For optional diagnostics, `diagnostics.lost` describes the gaps between a 4 KiB prefix, a rolling 32 KiB suffix and an optional 16 KiB failure region. Raw windows are temporary. Their bytes are never journaled, sent to a model or printed. Bolt withholds diagnostic classification on invalid UTF-8, display overrides or a potential secret anywhere in the stream. Memory limits apply independently of newline positions. The full protocol response has its own bounded staging allowance.
 
-Run `python3 scripts/check_streams.py PATH_TO_BH --out FILE` on a Unix host with a PTY for one 500 MiB diagnostic line and simultaneous 500 MiB lines on both pipes. The terminal timing covers the native cooked echo while a command runs. It is distinct from the idle editor redraw tested by `scripts/check_chat.py`. These tests use a temporary synthetic adapter with no provider connection.
+Run `python3 scripts/check_duplex11.py PATH_TO_BH --out FILE` with the Linux x86-64 alpha.11 binary and a PTY for one 500 MiB diagnostic line and simultaneous 500 MiB lines on both pipes. The terminal timing covers the native cooked echo while a command runs. It is distinct from the idle editor redraw tested by `scripts/check_chat.py`. These tests use a temporary synthetic adapter with no provider connection.
 
 On this Linux x86-64 workspace, the [development run](../evidence/development/streams-500.json) recorded 100 cooked PTY echoes at distinct points during one 500 MiB line. Median latency was 75 µs and p95 was 2.284 ms. Independently sampled controller PSS ranged from 3,724 to 3,744 KiB. A credential marker at the end withheld classification of a much earlier diagnostic. The command took 5.97 seconds. The two-pipe run stopped with an unresolved effect after 5.46 seconds. These timings include the synthetic Python client, terminal interaction where applicable and normal task work. PSS excludes that client. This is one local stress run without human review or live inference.
 
@@ -164,7 +164,7 @@ python3 scripts/bench_churn.py ./bh --out reads.jsonl
 # 48 hours, ten live controllers reading every five minutes
 python3 scripts/bench_churn.py ./bh --interval-ms 300000 --cycles 576 --out soak.jsonl
 python3 scripts/check_chat.py ./bh --samples 100 --out editor.json
-python3 scripts/check_streams.py ./bh --mib 500 --samples 100 --out stream.json
+python3 scripts/check_duplex11.py ./bh --mib 500 --samples 100 --out stream.json
 ```
 
 Use `python3 scripts/check_churn.py soak.jsonl --binary ./bh` to verify the executable digest, source generator, interval, sample count, peak, final changes and timing summary without launching any processes. Add `--progress` to read a still-growing paced run. A complete prefix without the final summary reports `complete: false` and exit 5. This checks internal consistency of the capture. The final post-loop sample is represented by aggregate deltas. The reader cannot establish independent provenance or reconstruct counters between prompts.

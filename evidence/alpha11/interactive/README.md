@@ -54,6 +54,14 @@ In the [pressure test](flood.jsonl), a second process wrote 500 MiB to the same 
 
 Every measured keystroke overlapped a competing output frame. Both p95 echo times met the 50 ms target. The [peer interval](../../../docs/FLOOD_CHAT.md) includes a complete scripted answer. Live first-token latency and screen paint remain unmeasured. The controller’s active PSS was 6,292 KiB at p50 and p95. Across the run its idle PSS increased by 28 KiB, with no extra threads or open descriptors. The separate test driver and scripted peer peaked at 22,114 and 20,497 KiB of sampled PSS respectively. Those peaks need not coincide.
 
+## Two output pipes from the same task
+
+A separate [synthetic compatibility client](duplex.json) sent one 500 MiB line on stderr during an explicit read-only task. Bolt received the answer. The diagnostic classification was withheld after a restricted marker at the end, including the earlier assertion. In 100 observations within that single task, the terminal's cooked echo took 34 µs median and 179 µs p95. Sampled controller PSS at those points was 2,078 / 2,098 KiB. These measurements exclude the producer and kernel buffers. They do not measure active editing or screen paint.
+
+In a second task the client filled stdout and stderr with 500 MiB each. Bolt drained both. Missing bytes from the required protocol left one effect unresolved and prevented further work. Each process exited after the observation. No account, billing or real provider was involved.
+
+An older driver used plain chat and waited for an answer after the fixture proposed an edit. That setup timed out. The [current driver](../../../scripts/check_duplex11.py) uses `/ask` and checks terminal settings during every echo. Two smaller 32 MiB setup trials completed before the recorded run on CPUs 2–3. Use `python3 -EsB scripts/check_duplex11.py --audit evidence/alpha11/interactive/duplex.json` for an offline replay.
+
 ## Resume and recovery
 
 The [recovery trial](recovery.json) covers two synthetic histories. Each operation used one warm-up and 100 fresh processes. The driver tested editing and clearing the prompt after timing ended.

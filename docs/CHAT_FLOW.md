@@ -18,6 +18,6 @@ The default is one functional check. For repeated trials each sample gets a fres
 | Output resume to the restored editable prompt | 500 ms |
 | Next key to a visible edit with terminal echo disabled | 50 ms |
 
-The cancellation and resume thresholds are regression checks for this fixture. The test also checks that queued commands cannot change the selection, that the user can clear the draft and still read the approved file, and that replay yields one cancelled task with exit 130. It rejects controls that switch screens, erase scrollback or take over mouse selection. The separate `scripts/check_streams.py` test covers high-volume pipe traffic.
+The cancellation and resume thresholds are regression checks for this fixture. The test also checks that queued commands cannot change the selection, that the user can clear the draft and still read the approved file, and that replay yields one cancelled task with exit 130. It rejects controls that switch screens, erase scrollback or take over mouse selection. The separate `scripts/check_duplex11.py` test covers high-volume pipe traffic.
 
 Use a new path for capture. The JSON Lines log contains bounded metadata, timings, outcome counts and digests. Offline audit checks the driver and fixture identities, unique tasks, setup, paused intervals, outcomes, checksum and nearest-rank statistics. Supply the binary to verify its hash or omit it to audit without the executable. Audit starts no processes. Keep the matching source revision for replay.
