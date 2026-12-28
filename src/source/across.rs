@@ -414,7 +414,16 @@ impl<'a> Folder<'a> {
     }
 
     pub fn file(&self, meta: &Metadata) -> Result<()> {
-        if !visible(meta) || self.target.excluded.id == Some(key(meta)) {
+        if !visible(meta) {
+            return Err(denied());
+        }
+        self.file_key(key(meta))
+    }
+
+    /// Linux worker admission already requires a regular non-link file.
+    /// Apply the private identity check before any of its bytes are read.
+    pub(super) fn file_key(&self, identity: (u64, u64)) -> Result<()> {
+        if self.target.excluded.id == Some(identity) {
             return Err(denied());
         }
         Ok(())

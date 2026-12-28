@@ -461,7 +461,7 @@ impl Private {
             clock,
             name,
             &[query.to_owned()],
-            &drafts,
+            folder::View::Agent(&drafts),
             &self.searches,
         )?;
         if let Some(prior) = self.searches.iter().find(|p| p.path == proof.path) {

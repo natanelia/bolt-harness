@@ -30,6 +30,7 @@ fn reserve<'a>(
     names: &'a str,
     entries: &[Entry],
     verify: bool,
+    folder: Option<&across::Folder<'_>>,
     leaves: &mut Vec<Leaf<'a>>,
 ) -> Result<bool> {
     leaves.clear();
@@ -46,6 +47,10 @@ fn reserve<'a>(
         let Some(leaf) = Leaf::inspect(dir, name, PAGE) else {
             return Ok(false);
         };
+        if let Some(scope) = folder {
+            let m = &leaf.observed;
+            scope.file_key((m.st_dev, m.st_ino))?;
+        }
         let Some(next) = available.checked_sub(HEADER + name.len() + leaf.len()) else {
             return Ok(false);
         };
@@ -148,6 +153,7 @@ struct Plan<'a> {
     clock: &'a Clock,
     names: &'a str,
     entries: &'a [Entry],
+    folder: Option<&'a across::Folder<'a>>,
     verify: bool,
 }
 
@@ -178,6 +184,7 @@ impl Plan<'_> {
                 self.names,
                 chunk,
                 self.verify,
+                self.folder,
                 &mut leaves,
             );
             if permit.recv().is_err() {
@@ -263,12 +270,19 @@ impl Scan<'_> {
         // Charge the worst-case page for every group before dispatch.
         // At most two pages and one metadata vector per worker are live.
         let reserved = entries.len().div_ceil(WIDTH) * PAGE;
+        // The folder path uses the same validated, sorted directory
+        // entries and full content digest. Never skip a private overlay
+        // or the identity check on a preselected source.
+        let folder = match self.input {
+            Input::Live => None,
+            Input::Folder(scope) if scope.workers_allowed() => Some(&scope.folder),
+            _ => return Ok(0),
+        };
         if self.parallel.is_none()
             || entries.len() < MIN_ENTRIES
             || self.paths.is_some()
             || self.output.is_some()
-            || !self.input.live()
-            || self.patterns.is_empty()
+            || (self.patterns.is_empty() && !(self.verify && folder.is_some()))
             || self.patterns.len() > 8
             || entries.iter().any(|(_, directory)| *directory)
             || self.bytes + reserved as u64 > MAX_TOTAL
@@ -285,6 +299,7 @@ impl Scan<'_> {
             clock: self.clock,
             names,
             entries,
+            folder,
             verify: self.verify,
         }
         .execute(self)
@@ -364,9 +379,9 @@ mod tests {
         let mut leaves = vec![];
         let n = PAGE - HEADER - names.len();
         fs::write(&path, vec![b' '; n + 1]).unwrap();
-        assert!(!reserve(&dir, &clock, &names, &entries, false, &mut leaves).unwrap());
+        assert!(!reserve(&dir, &clock, &names, &entries, false, None, &mut leaves).unwrap());
         fs::write(&path, vec![b' '; n]).unwrap();
-        assert!(reserve(&dir, &clock, &names, &entries, false, &mut leaves).unwrap());
+        assert!(reserve(&dir, &clock, &names, &entries, false, None, &mut leaves).unwrap());
         let mut frame = Frame::new(&[]);
         frame.read(&dir, &clock, &leaves, false).unwrap();
         assert_eq!(frame.data.len(), PAGE);
@@ -375,14 +390,14 @@ mod tests {
             frame.read(&dir, &clock, &leaves, false).unwrap_err().status,
             Status::Stale
         );
-        assert!(reserve(&dir, &clock, &names, &entries, false, &mut leaves).unwrap());
+        assert!(reserve(&dir, &clock, &names, &entries, false, None, &mut leaves).unwrap());
         cancel.store(true, Ordering::SeqCst);
         assert_eq!(
             frame.read(&dir, &clock, &leaves, false).unwrap_err().status,
             Status::Cancelled
         );
         assert_eq!(
-            reserve(&dir, &clock, &names, &entries, false, &mut leaves)
+            reserve(&dir, &clock, &names, &entries, false, None, &mut leaves)
                 .unwrap_err()
                 .status,
             Status::Cancelled
@@ -410,6 +425,7 @@ mod tests {
                 clock: &clock,
                 names: &names,
                 entries: &entries,
+                folder: None,
                 verify,
             };
             assert_eq!(plan.execute(&mut parallel).unwrap(), count);
@@ -423,6 +439,60 @@ mod tests {
     }
 
     #[test]
+    fn sandbox_groups_match_serial_source_bytes_on_both_visits() {
+        let temp = tempfile::Builder::new()
+            .prefix("bolt-readers-")
+            .tempdir_in("/tmp")
+            .unwrap();
+        let peer = temp.path().join("peer");
+        let state = temp.path().join("history");
+        fs::create_dir(&peer).unwrap();
+        fs::create_dir(&state).unwrap();
+        let count = WIDTH * 4 + 3;
+        let (_, names, entries) = fixture(&peer, count);
+        let clock = clock();
+        let queries = ["xy", "new group", "αβ", "absent"].map(str::to_owned);
+        let scope =
+            folder::Search::bind(&peer, &state, folder::View::Local { parallel: true }).unwrap();
+        let dir = scope.folder.dir();
+        for verify in [false, true] {
+            let terms = if verify { &[][..] } else { &queries[..] };
+            let mut serial = scanner(&clock, terms, None).unwrap();
+            serial.input = Input::Folder(&scope);
+            serial.verify = verify;
+            for (span, _) in &entries {
+                let name = &names[span.start as usize..span.end as usize];
+                serial.file(dir, name, name, false).unwrap();
+            }
+            let mut grouped = scanner(&clock, terms, None).unwrap();
+            grouped.input = Input::Folder(&scope);
+            grouped.verify = verify;
+            let plan = Plan {
+                dir,
+                clock: &clock,
+                names: &names,
+                entries: &entries,
+                folder: Some(&scope.folder),
+                verify,
+            };
+            assert_eq!(plan.execute(&mut grouped).unwrap(), count);
+            assert_eq!(grouped.bytes, serial.bytes);
+            assert_eq!(grouped.tree.finalize(), serial.tree.finalize());
+            for (a, b) in grouped.patterns.iter().zip(&serial.patterns) {
+                assert_eq!(a.matches, b.matches);
+                assert_eq!(a.hits, b.hits);
+            }
+        }
+        let private = state.metadata().unwrap();
+        assert!(
+            scope
+                .folder
+                .file_key((private.dev(), private.ino()))
+                .is_err()
+        );
+    }
+
+    #[test]
     fn first_unfit_group_stops_later_reads_and_earlier_failure_wins() {
         let project = tempfile::tempdir().unwrap();
         let (dir, names, entries) = fixture(project.path(), 4 * WIDTH);
@@ -433,6 +503,7 @@ mod tests {
             clock: &clock,
             names: &names,
             entries: &entries,
+            folder: None,
             verify: false,
         };
         let file = |i: usize| project.path().join(format!("f{i:04}.ts"));

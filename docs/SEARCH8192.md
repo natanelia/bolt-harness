@@ -56,6 +56,12 @@ Three workers can run when at least 4,096 selected files share a flat root, four
 
 Only an opted-in successful answer includes the JSON field `result.parallel`. Its `readers` count is zero when no group completed in parallel. `observed_files` and `rechecked_files` count the files handled by the concurrent readers on each walk. `result.files` still covers the entire selection. The benchmark rejects a timed sample if either walk falls back.
 
+### Local searches across folders
+
+With Sandboxed access on Linux x86-64, alpha.12 also accepts `/find-all --parallel @"../Billing Kit" ["fee","tax"]`. The folder must pass the same exclusions as the serial command. This option applies only to the named local lookup. It leaves access, private draft handling and later agent decisions alone.
+
+The result shows the number of files the workers searched and rechecked. Counts describe work done in parallel. An unchanged repeat can compare a complete new read against its last identity, with zero second-pass files. A change to an eligible original, even one with zero matches, requires a new comparison. When a group will not fit, the standard reader finishes the search. A fully serial answer says so. See the [paired terminal trial](../experiments/search/folder-workers/README.md).
+
 ### Same executable, different reader
 
 [100 randomized rounds](../evidence/development/search8192/optional.jsonl) on the 8,192-file fixture used the same executable for both Bolt commands. Every round also ran the direct ripgrep control and two isolated prototypes. One recorded warm-up per arm was excluded from the summary. Each timing includes a fresh process. The [driver](../scripts/bench_parallel_search.py) checks the full answer and compares the identity on every trial. It uses the [nearest-rank percentiles](../scripts/compare.py) throughout.

@@ -122,7 +122,7 @@ enum Action {
     Goal(Box<crate::agent::Request>),
     Command(Box<Command>),
     Lookup(Lookup),
-    Folder(String, Vec<String>, Option<folder::Proof>),
+    Folder(String, Vec<String>, Option<folder::Proof>, bool),
     Login(login::Request),
     Pick(String, Option<Observation>),
     Witness(PathBuf),
@@ -759,6 +759,12 @@ impl Session {
             "files" if arg.is_empty() => return Ok(Action::Lookup(Lookup::Files)),
             "find" | "find-all" => {
                 let previous = self.last_folder.take();
+                // Only the grouped form accepts an option. In /find a
+                // leading dash is always part of the literal search.
+                let option = (op == "find-all")
+                    .then(|| arg.strip_prefix("--parallel "))
+                    .flatten();
+                let arg = option.unwrap_or(arg);
                 if let Some((folder, words)) =
                     mentions::folder_search(arg).inspect_err(|_| self.last_scan = None)?
                 {
@@ -772,15 +778,11 @@ impl Session {
                         folder.into(),
                         local_queries(op, words)?,
                         previous,
+                        option.is_some(),
                     ));
                 }
                 // Consume the previous observation on a malformed request too.
-                // After any folder tag, only /find-all decodes JSON.
-                // Preserve ordinary literals including leading dashes.
-                let option = (op == "find-all")
-                    .then(|| arg.strip_prefix("--parallel "))
-                    .flatten();
-                let queries = match local_queries(op, option.unwrap_or(arg)) {
+                let queries = match local_queries(op, arg) {
                     Ok(q) => q,
                     Err(e) => {
                         self.last_scan = None;
@@ -1052,6 +1054,7 @@ impl Session {
         name: &str,
         queries: &[String],
         previous: Option<folder::Proof>,
+        parallel: bool,
         ui: &mut Ui,
         clock: &Clock,
     ) -> Result<Status> {
@@ -1066,7 +1069,7 @@ impl Session {
             clock,
             name,
             queries,
-            &folder::Drafts::default(),
+            folder::View::Local { parallel },
             previous.as_slice(),
         )?;
         crate::sandbox::check(&access, clock)?;
@@ -1292,10 +1295,10 @@ impl Session {
             Action::Start(goal, mode) => self.start(goal, mode, clock, ui),
             Action::Goal(request) => crate::agent::run(*request, self.state.as_deref(), &clock, ui),
             Action::Login(request) => self.login(request, ui, &clock),
-            Action::Folder(path, queries, previous) => {
+            Action::Folder(path, queries, previous, parallel) => {
                 self.cursor = None;
                 self.last_scan = None;
-                self.local_folder(&path, &queries, previous, ui, &clock)
+                self.local_folder(&path, &queries, previous, parallel, ui, &clock)
             }
             Action::Lookup(request) => {
                 self.cursor = None;

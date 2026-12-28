@@ -18,9 +18,41 @@ impl<'a> Drafts<'a> {
     }
 }
 
+// A local request searches the disk. Only the model's search can have
+// an overlay, and that search always takes the original serial path.
+#[derive(Clone, Copy)]
+pub(crate) enum View<'a> {
+    Local { parallel: bool },
+    Agent(&'a Drafts<'a>),
+}
+
+impl View<'_> {
+    fn parallel(self) -> bool {
+        matches!(self, Self::Local { parallel: true })
+    }
+}
+
 pub(super) struct Search<'a> {
     pub(super) folder: across::Folder<'a>,
-    overlay: &'a Drafts<'a>,
+    view: View<'a>,
+}
+
+impl<'a> Search<'a> {
+    pub(super) fn bind(path: &'a Path, state: &'a Path, view: View<'a>) -> Result<Self> {
+        Ok(Self {
+            folder: across::Folder::bind(path, state)?,
+            view,
+        })
+    }
+
+    #[cfg(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_pointer_width = "64"
+    ))]
+    pub(super) fn workers_allowed(&self) -> bool {
+        self.view.parallel()
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -33,20 +65,33 @@ pub(crate) struct Proof {
 
 impl Proof {
     pub(crate) fn check(&self, access: &Access, clock: &Clock) -> Result<()> {
-        if !self.compare(access, clock, true)? {
-            self.compare(access, clock, false)?;
+        if !self.compare(access, clock, true, false)?.quiet {
+            self.compare(access, clock, false, false)?;
         }
         Ok(())
     }
 
-    fn compare(&self, access: &Access, clock: &Clock, watch: bool) -> Result<bool> {
-        let current = visit(access, clock, &self.path, &[], &Drafts::default(), watch)?;
+    fn compare(
+        &self,
+        access: &Access,
+        clock: &Clock,
+        watch: bool,
+        parallel: bool,
+    ) -> Result<Findings> {
+        let current = visit(
+            access,
+            clock,
+            &self.path,
+            &[],
+            View::Local { parallel },
+            watch,
+        )?;
         if current.revision != self.revision {
             return Err(Problem::stale(
                 "The searched folder changed. Start a fresh search.",
             ));
         }
-        Ok(current.quiet)
+        Ok(current)
     }
 }
 
@@ -82,9 +127,10 @@ impl Scan<'_> {
         if !self.verify {
             let mut text = source_text(bytes, true)?;
             safe_text(text)?;
-            if !scope.overlay.0.is_empty()
+            if let View::Agent(overlay) = scope.view
+                && !overlay.0.is_empty()
                 && let Some((expected, draft)) =
-                    scope.overlay.0.get(&file_identity(meta.dev(), meta.ino()))
+                    overlay.0.get(&file_identity(meta.dev(), meta.ino()))
             {
                 if scope.folder.root.join(path) != *expected {
                     return Err(stale_source());
@@ -111,6 +157,7 @@ struct Hits {
 
 pub(crate) struct Findings {
     quiet: bool,
+    parallel: Option<[usize; 2]>,
     revision: [u8; 32],
     files: usize,
     omitted: usize,
@@ -133,6 +180,17 @@ impl Findings {
             plural(self.files),
             self.omitted
         );
+        if let Some([searched, checked]) = self.parallel {
+            if searched == 0 && checked == 0 {
+                text.push_str("\nStandard reader · parallel groups unavailable");
+            } else {
+                write!(
+                    text,
+                    "\nParallel · {searched} files searched · {checked} rechecked"
+                )
+                .unwrap();
+            }
+        }
         for row in &self.results {
             let label = if row.matches == 1 { "match" } else { "matches" };
             write!(text, "\n{} · {} {label}", row.query, row.matches).unwrap();
@@ -166,15 +224,15 @@ fn visit(
     clock: &Clock,
     path: &Path,
     queries: &[String],
-    overlay: &Drafts<'_>,
+    view: View<'_>,
     watch: bool,
 ) -> Result<Findings> {
     crate::sandbox::check(access, clock)?;
-    let scope = Search {
-        folder: across::Folder::bind(path, access.private_state())?,
-        overlay,
-    };
+    let scope = Search::bind(path, access.private_state(), view)?;
     let mut scan = scanner(clock, queries, None)?;
+    if view.parallel() {
+        scan.enable_readers()?;
+    }
     scan.input = Input::Folder(&scope);
     scan.verify = queries.is_empty();
     if watch {
@@ -204,6 +262,18 @@ fn visit(
         .collect();
     Ok(Findings {
         quiet: scan.activity.quiet(),
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        parallel: scan.parallel,
+        #[cfg(not(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        )))]
+        parallel: None,
         revision: scan.tree.finalize().into(),
         files: scan.files,
         omitted: scan.omitted,
@@ -217,7 +287,7 @@ pub(crate) fn find(
     clock: &Clock,
     name: &str,
     queries: &[String],
-    overlay: &Drafts<'_>,
+    view: View<'_>,
     previous: &[Proof],
 ) -> Result<(Proof, Findings)> {
     crate::sandbox::check(access, clock)?;
@@ -226,7 +296,7 @@ pub(crate) fn find(
     }
     let path = across::resolve(&access.project, access.private_state(), name)?;
     let same_folder = previous.iter().any(|p| p.path == path);
-    let result = visit(access, clock, &path, queries, overlay, same_folder)?;
+    let mut result = visit(access, clock, &path, queries, view, same_folder)?;
     let proof = Proof {
         path,
         revision: result.revision,
@@ -235,7 +305,10 @@ pub(crate) fn find(
     // Results always come from the new bytes and current private drafts.
     // Nothing about the earlier query, excerpts or grant can be reused.
     if !result.quiet || !previous.contains(&proof) {
-        proof.compare(access, clock, false)?;
+        let comparison = proof.compare(access, clock, false, view.parallel())?;
+        if let (Some(counts), Some(checked)) = (&mut result.parallel, comparison.parallel) {
+            counts[1] = checked[1];
+        }
     }
     Ok((proof, result))
 }

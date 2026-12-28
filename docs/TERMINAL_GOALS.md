@@ -107,6 +107,8 @@ The [three-folder walkthrough](../experiments/sessions/distant-folders/README.md
 
 For a local search with no model request, use `/find @../billing rate` or `/find-all @"../Billing Kit" ["rate","shipping"]`. Results come from disk. The agent sees your private edits during a chat search. Up to eight matches per term are shown with the total count. Use `/find-all ["@../billing rate"]` to find that exact text in your project.
 
+**Large folders on Linux x86-64 · alpha.12 development.** Try `/find-all --parallel @../billing ["rate","shipping"]` to spend more CPU on a local search. The [three-reader option](SEARCH8192.md#try-the-optional-directory-reader) works on large, flat folders. Bolt reports how many files it searched and rechecked in parallel. The normal reader handles the rest. Either way, this command reads disk only and calls no model.
+
 A consecutive search of the same folder reads every eligible file again. On supported local Linux filesystems, Bolt can skip a second walk if the complete source identity matches and no change was observed during the read. A different folder, intervening command, new grant, write notification or unavailable monitoring needs a fresh comparison. No matches or file contents carry over.
 
 **Live searches can span several moments.** If a value moves from one file to another while Bolt is reading, an earlier result may miss it. A change reported during a repeat forces the second walk in alpha.11. A disagreement with that walk withholds the result. Notifications can miss some changes, including writes through shared memory mappings. For important absence claims use a stable copy or stop writers and repeat the search.
