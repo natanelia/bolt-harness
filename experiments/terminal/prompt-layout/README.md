@@ -82,3 +82,35 @@ python3 -ISB "$lab/report.py" --reader
 python3 -ISB "$lab/../preview-pages/observe.py" --audit "$lab/reader-pages.json" \
   --variant-sha 2d70fd726d2afdebca60ba127f8bc3c98122b151f10e85dca3b7bc5eb26942b6
 ```
+
+## Repeat the tail check
+
+[Replay](repeat.py) the [four new terminal runs and transfer trials](followup/). For each invocation the table combines four fresh executions of the original 300-pair schedule. All executable copies, the original workload and the order seed are the same. Each pair compares the released alpha.10 build to the reader layout with the same input. Earlier development data stay separate.
+
+| 1,200 warm pairs per invocation | Release p50 / p95, ms | Reader p50 / p95, ms | Reader faster |
+| --- | ---: | ---: | ---: |
+| Default through preview | 1.391 / 3.312 | 1.337 / 2.731 | 707 |
+| Explicit chat through preview | 1.392 / 2.797 | 1.337 / 2.603 | 706 |
+| Explicit TUI through preview | 1.399 / 2.657 | 1.340 / 2.658 | 715 |
+
+The default reached the first prompt in 0.607 / 1.203 ms on release and 0.564 / 0.991 ms on the reader layout. The earlier tail regression did not repeat in the combined sample. The last run alone still had a 2.554 ms p95 through preview versus 2.344 ms in the release.
+
+### Transfer to first reads in new processes
+
+The [source driver](../../../scripts/bench_8192.py) measures a complete subprocess, including live recheck, against the same executable hashes. A generated tree contains 4 MiB divided among 8,192 or 1,024 files. A separate 32 MiB file exercises a full search and eight excerpts. All 100 measured rounds per workload followed one excluded warm-up. All answers and denials matched.
+
+| Workload | Release p50 / p95, ms | Reader p50 / p95, ms | Median peak RSS, release to reader (KiB) |
+| --- | ---: | ---: | ---: |
+| 8,192 files | 117.999 / 164.23 | 119.294 / 157.689 | 3,328 to 2,780 |
+| 1,024 files | 22.885 / 38.766 | 23.024 / 45.644 | 3,248 to 2,852 |
+| 32 MiB search | 43.857 / 74.092 | 44.888 / 66.291 | 3,376 to 2,980 |
+| 32 MiB excerpts | 38.434 / 63.693 | 36.125 / 52.126 | 3,512 to 2,988 |
+
+The 1,024-file p95 was higher again across four fresh 100-pair executions (39.354 ms versus 34.729 ms). Their fixed shuffling seed put the reader directly after ripgrep within its round 156 times, the release 124 times. We ran eight more blocks of 100, reversing executable labels in blocks 1, 4, 6 and 7. Each build followed ripgrep 280 times. The median and p95 were 24.054 / 40.456 ms on the reader and 24.298 / 41.851 ms on the release. Three of the eight blocks still had higher p95 on the reader. This is consistent with a variable tail. The ordering counts alone do not identify a cause.
+
+All repeats ran on the same Linux x86-64 Xeon 8573C, kernel 6.18.64, four logical CPUs, warm overlayfs, mostly idle soak sessions. The traces include host counters and ordering. Some independent development activity used the fifth logical CPU. Results describe repetitions on one host. Keep the layout experimental until more hosts, terminal workloads, platform checks and the release gate agree.
+
+```sh
+python3 -ISB experiments/terminal/prompt-layout/repeat.py
+python3 -ISB -m unittest discover -s experiments/terminal/prompt-layout
+```
