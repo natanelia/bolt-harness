@@ -709,10 +709,30 @@ fn decode(response: Response, expected_sent: usize, m: &mut Metrics) -> Result<R
             "The isolated driver exited before producing results. A startup error cannot demonstrate a fix.",
         ));
     }
-    if metrics.starts_with("BOLT/1 ERROR ") {
-        return Err(Problem::blocked(
-            "The isolated supervisor could not establish a valid run.",
-        ));
+    if let Some(stage) = metrics.strip_prefix("BOLT/1 ERROR ") {
+        // Report only known supervisor labels. Never echo an unrecognized
+        // guest line or infer success from arbitrary worker text.
+        return Err(Problem::blocked(match stage {
+            "signal" => "The isolated driver stopped on a signal. No complete result was received.",
+            "descendants" => {
+                "The guest detected a remaining child process and rejected the result."
+            }
+            "framing" => "The guest rejected an empty or malformed driver response.",
+            "archive" | "input" | "input-size" | "missing-input" | "directory" => {
+                "The guest could not load the private input archive."
+            }
+            "clock" => "The guest could not establish a reliable clock.",
+            "reseed" => "The guest could not initialize fresh randomness after restore.",
+            "fw-open" | "fw-close" | "builder" | "version" => {
+                "The guest checkpoint transport could not establish a valid session."
+            }
+            "proc" | "tmpfs" | "null" | "random" | "console" => {
+                "The guest could not initialize its isolated filesystem or devices."
+            }
+            "pipe" | "read" | "write" => "The guest could not transfer a complete driver response.",
+            "fork" | "wait" => "The guest could not start or supervise its driver.",
+            _ => "The isolated supervisor could not establish a valid run.",
+        }));
     }
     let [boot, driver, worker] = numbers(metrics, "BOLT/1 METRICS ")
         .ok_or_else(|| missing("The guest resource report was missing or invalid."))?;
@@ -1040,6 +1060,33 @@ mod tests {
             .is_err()
         );
         assert!(decode(response(full), 511, &mut Metrics::default()).is_err());
+    }
+    #[test]
+    fn supervisor_failures_explain_known_stages_without_echoing_the_guest() {
+        for (stage, hint) in [
+            ("signal", "signal"),
+            ("framing", "malformed"),
+            ("descendants", "child"),
+            ("archive", "archive"),
+            ("reseed", "randomness"),
+            ("clock", "clock"),
+            ("read", "transfer"),
+            ("proc", "filesystem"),
+            ("wait", "supervise"),
+            ("fw-open", "checkpoint"),
+            ("signal never-echo", "supervisor"),
+        ] {
+            let mut metrics = Metrics::default();
+            let p = decode(
+                guest_reply(&format!("\nBOLT/1 ERROR {stage}\n")),
+                512,
+                &mut metrics,
+            )
+            .unwrap_err();
+            assert_eq!(p.status, crate::problem::Status::Blocked);
+            assert!(p.reason.contains(hint) && !p.reason.contains("never-echo"));
+            assert!(metrics.driver_exit.is_none());
+        }
     }
     #[test]
     fn stream_stays_bounded() {
