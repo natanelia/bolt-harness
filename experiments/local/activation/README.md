@@ -31,3 +31,19 @@ python3 -ISB "$d/measure.py" --audit "$OUT.jsonl"
 ```
 
 The [build helper](variant.py) constructs each variant in a temporary directory and pins both source files before use. [Loader tests](test_variant.py) cover an incorrect digest with unchanged length, a different path or file descriptor, cancellation during a read or model construction, a moving name and metadata changes during a load. [Measurement tests](test_measure.py) reject missing decisions, impossible usage, excess virtual memory and an incorrect byte count. The first load-only diagnostic did not enter the trial because a 110-byte native warning reached its output. It reported that the chosen context is shorter than the model's training context. The driver accepts that exact diagnostic or silence.
+
+## Two identical decisions on a warm filesystem
+
+On 28 December 2026, all 42 decodes in [the six balanced rounds and three warm-ups](decisions.jsonl) chose exactly the same inspection. Each took 308 input and 24 output tokens. No earlier cache, credentials, real source or actual tools were available. Timings are in seconds from the beginning of the measured load or the start of the second decision. Peer peak is Linux VmHWM through both decisions. The first request includes load time.
+
+| Loader | Median load | Median through first action | Median second action | Median peer peak |
+| --- | ---: | ---: | ---: | ---: |
+| Released | 5.887 | 20.480 | 14.081 | 2,324.4 MiB |
+| One verification | 7.487 | 23.054 | 13.831 | 2,324.1 MiB |
+| One verification, mapped weights only | 2.275 | 25.950 | 22.116 | 1,726.7 MiB |
+
+**Keep the extra CPU buffers enabled by default.** Removing the buffers saved 597.7 MiB at the median peak, yet it delayed both useful actions. The second took 57% longer. The single verification experiment removed roughly one model's worth of bytes from the process read counters (2,245.2 MB down to 1,127.9 MB). Those counters do not measure physical disk traffic. Its elapsed loading time was variable and the six rounds do not establish a latency gain.
+
+This is one read request on one CPU host, an Intel Xeon Platinum 8573C, Linux 6.18.64 and Python 3.12.14. Workers were fresh, with CPUs 0 and 1 and already resident data. Other work on the machine included a low-frequency terminal soak, compilation and independent tests on other cores. The samples are too few to estimate tail latency, report overall savings or infer equivalent accuracy. No result here changes a shipped default.
+
+Audit all attempts with `python3 -ISB experiments/local/activation/measure.py --audit experiments/local/activation/decisions.jsonl`.
