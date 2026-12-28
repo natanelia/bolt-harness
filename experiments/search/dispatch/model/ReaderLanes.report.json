@@ -1,0 +1,114 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 29,
+      "distinct": 8686,
+      "generated": 28939,
+      "traces": {
+        "CancelDrain": {
+          "steps": 6,
+          "violated": "NotCancelDrain"
+        },
+        "FallbackAfterWrap": {
+          "steps": 24,
+          "violated": "NotFallbackAfterWrap"
+        },
+        "FirstFailure": {
+          "steps": 9,
+          "violated": "NotFirstFailure"
+        },
+        "FullWindow": {
+          "steps": 13,
+          "violated": "NotFullWindow"
+        },
+        "SharedTail": {
+          "steps": 29,
+          "violated": "NotSharedTail"
+        },
+        "hide_early_error": {
+          "steps": 4,
+          "violated": "Outcome"
+        },
+        "read_after_gap": {
+          "steps": 3,
+          "violated": "Authority"
+        },
+        "reuse_failed_lane": {
+          "steps": 6,
+          "violated": "Lane"
+        },
+        "skip_earlier": {
+          "steps": 5,
+          "violated": "Sorted"
+        },
+        "starve_writer": {
+          "steps": 12,
+          "violated": "Buffered"
+        },
+        "writer_ahead": {
+          "steps": 7,
+          "violated": "Writer"
+        }
+      },
+      "version": "0.0.24"
+    },
+    "tlc": {
+      "depth": 29,
+      "distinct": 8686,
+      "generated": 28939,
+      "traces": {
+        "CancelDrain": {
+          "steps": 6,
+          "violated": "NotCancelDrain"
+        },
+        "FallbackAfterWrap": {
+          "steps": 24,
+          "violated": "NotFallbackAfterWrap"
+        },
+        "FirstFailure": {
+          "steps": 9,
+          "violated": "NotFirstFailure"
+        },
+        "FullWindow": {
+          "steps": 13,
+          "violated": "NotFullWindow"
+        },
+        "SharedTail": {
+          "steps": 29,
+          "violated": "NotSharedTail"
+        },
+        "hide_early_error": {
+          "steps": 4,
+          "violated": "Outcome"
+        },
+        "read_after_gap": {
+          "steps": 3,
+          "violated": "Authority"
+        },
+        "reuse_failed_lane": {
+          "steps": 6,
+          "violated": "Lane"
+        },
+        "skip_earlier": {
+          "steps": 5,
+          "violated": "Sorted"
+        },
+        "starve_writer": {
+          "steps": 12,
+          "violated": "Buffered"
+        },
+        "writer_ahead": {
+          "steps": 7,
+          "violated": "Writer"
+        }
+      },
+      "version": "1.8.0"
+    }
+  },
+  "files": {
+    "ReaderLanes.cfg": "9496457c0935a13d357e7e44cdd8e6070ec37b6116f47ea64604442ea0d8ae3b",
+    "ReaderLanes.tla": "74412da8b07a9dcae2e99c0a1f4cc94bbb0f0b64cbdd789bfa651ad508f7d806",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "check_lanes.py": "8eebac7968361a425fbe96e0656518527729e3187431dbbce7081bfd9778d002"
+  }
+}

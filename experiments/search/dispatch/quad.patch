@@ -1,0 +1,197 @@
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -670,7 +670,9 @@
+             target_arch = "x86_64",
+             target_pointer_width = "64"
+         ))]
+-        let consumed = if from == 0 && self.parallel.is_some() {
++        let consumed = if from == 0 && self.parallel.is_none() {
++            self.local_frames(dir, &names, &children)?
++        } else if from == 0 && self.parallel.is_some() {
+             let n = self.batches(dir, &names, &children)?;
+             if let Some(counts) = &mut self.parallel {
+                 counts[usize::from(self.verify)] = n;
+--- a/src/source/scan/readers.rs
++++ b/src/source/scan/readers.rs
+@@ -9,7 +9,7 @@
+     thread,
+ };
+ 
+-pub(super) const WORKERS: usize = 3;
++pub(super) const WORKERS: usize = 4;
+ const WIDTH: usize = 96;
+ const MIN_ENTRIES: usize = 4096;
+ const EXTRA_MIB: u64 = 2;
+@@ -163,6 +163,15 @@
+         pending: Receiver<Frame<'p>>,
+         publish: SyncSender<Reply<'p>>,
+     ) {
++        // A duplicate file descriptor would still share a file description.
++        // Reopen "." on the existing directory handle, never on a path.
++        // Keep the original handle as a fallback on descriptor pressure.
++        use rustix::fs::{Mode, OFlags, openat};
++        let flags = OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
++        let own = openat(self.dir, ".", flags, Mode::empty())
++            .ok()
++            .map(|fd| Dir::from_std_file(std::fs::File::from(fd)));
++        let dir = own.as_ref().unwrap_or(self.dir);
+         let mut leaves = Vec::with_capacity(WIDTH);
+         let count = self.entries.len().div_ceil(WIDTH);
+         for (i, chunk) in self
+@@ -172,14 +181,7 @@
+             .skip(first)
+             .step_by(WORKERS)
+         {
+-            let status = reserve(
+-                self.dir,
+-                self.clock,
+-                self.names,
+-                chunk,
+-                self.verify,
+-                &mut leaves,
+-            );
++            let status = reserve(dir, self.clock, self.names, chunk, self.verify, &mut leaves);
+             if permit.recv().is_err() {
+                 break;
+             }
+@@ -194,7 +196,7 @@
+                 break;
+             }
+             let result = frame
+-                .read(self.dir, self.clock, &leaves, self.verify)
++                .read(dir, self.clock, &leaves, self.verify)
+                 .map(|()| Some(frame));
+             let stop = result.is_err();
+             if publish.send(result).is_err() || stop {
+@@ -255,10 +257,44 @@
+     clock.limits.pool_mib.is_none()
+         && clock.limits.memory_mib >= needed
+         && available.is_some_and(|mib| mib >= needed)
+-        && cpus > WORKERS
++        && cpus >= WORKERS
+ }
+ 
+ impl Scan<'_> {
++    // One bounded staging page on a flat root. Keep the same file guards,
++    // disclosure screen, ordering and independent verification walk.
++    pub(super) fn local_frames(
++        &mut self,
++        dir: &Dir,
++        names: &str,
++        entries: &[Entry],
++    ) -> Result<usize> {
++        let reserved = entries.len().div_ceil(WIDTH) * PAGE;
++        if entries.len() < 256
++            || self.paths.is_some()
++            || self.output.is_some()
++            || !self.input.live()
++            || self.patterns.is_empty()
++            || self.patterns.len() > 8
++            || entries.iter().any(|(_, directory)| *directory)
++            || self.bytes + reserved as u64 > MAX_TOTAL
++        {
++            return Ok(0);
++        }
++        let begin = self.files;
++        let mut leaves = Vec::with_capacity(WIDTH);
++        let mut frame = Frame::new(if self.verify { &[] } else { &self.patterns });
++        for chunk in entries.chunks(WIDTH) {
++            if !reserve(dir, self.clock, names, chunk, self.verify, &mut leaves)? {
++                break;
++            }
++            frame.read(dir, self.clock, &leaves, self.verify)?;
++            self.clock.guard()?;
++            frame.commit(self, chunk.len());
++        }
++        Ok(self.files - begin)
++    }
++
+     pub(super) fn batches(&mut self, dir: &Dir, names: &str, entries: &[Entry]) -> Result<usize> {
+         // Charge the worst-case page for every group before dispatch.
+         // At most two pages and one metadata vector per worker are live.
+@@ -327,11 +363,11 @@
+     fn headroom_and_selection_limits_precede_dispatch() {
+         let mut clock = clock();
+         let need = CONTROLLER_MIB + EXTRA_MIB;
+-        let cpus = WORKERS + 1;
++        let cpus = WORKERS;
+         assert!(capacity(&clock, Some(need), cpus));
+         assert!(!capacity(&clock, None, cpus));
+         assert!(!capacity(&clock, Some(need - 1), cpus));
+-        assert!(!capacity(&clock, Some(need), WORKERS));
++        assert!(!capacity(&clock, Some(need), WORKERS - 1));
+         clock.limits.pool_mib = Some(256);
+         assert!(!capacity(&clock, Some(need), cpus));
+         clock.limits.pool_mib = None;
+@@ -422,6 +458,71 @@
+         }
+     }
+ 
++    #[test]
++    fn worker_lanes_release_each_other_at_every_terminal_width() {
++        let project = tempfile::tempdir().unwrap();
++        let count = 5 * WORKERS * WIDTH + 1;
++        let (dir, names, entries) = fixture(project.path(), count);
++        let clock = clock();
++        let queries = ["new group".to_owned()];
++        for verify in [false, true] {
++            for end in [
++                0,
++                1,
++                WIDTH,
++                WIDTH + 1,
++                2 * WIDTH,
++                3 * WIDTH + 5,
++                4 * WIDTH,
++                4 * WIDTH + 1,
++                9 * WIDTH,
++                count - 1,
++                count,
++            ] {
++                let mut ord = scanner(&clock, &queries, None).unwrap();
++                let mut par = scanner(&clock, &queries, None).unwrap();
++                ord.verify = verify;
++                par.verify = verify;
++                for (span, _) in &entries[..end] {
++                    let name = &names[span.start as usize..span.end as usize];
++                    ord.file(&dir, name, name, false).unwrap();
++                }
++                let plan = Plan {
++                    dir: &dir,
++                    clock: &clock,
++                    names: &names,
++                    entries: &entries[..end],
++                    verify,
++                };
++                assert_eq!(plan.execute(&mut par).unwrap(), end);
++                assert_eq!(par.bytes, ord.bytes);
++                assert_eq!(par.tree.finalize(), ord.tree.finalize());
++                assert_eq!(par.patterns[0].hits, ord.patterns[0].hits);
++                assert_eq!(par.patterns[0].matches, ord.patterns[0].matches);
++            }
++        }
++        for slot in 0..(4 * WORKERS + 1) {
++            let name = project.path().join(format!("f{:04}.ts", slot * WIDTH));
++            let contents = fs::read(&name).unwrap();
++            fs::write(&name, vec![b'a'; PAGE]).unwrap();
++            let mut scan = scanner(&clock, &queries, None).unwrap();
++            let plan = Plan {
++                dir: &dir,
++                clock: &clock,
++                names: &names,
++                entries: &entries,
++                verify: false,
++            };
++            assert_eq!(plan.execute(&mut scan).unwrap(), slot * WIDTH);
++            assert_eq!(scan.files, slot * WIDTH);
++            fs::write(&name, [0xff]).unwrap();
++            let mut scan = scanner(&clock, &queries, None).unwrap();
++            assert!(plan.execute(&mut scan).is_err());
++            assert_eq!(scan.files, slot * WIDTH);
++            fs::write(&name, contents).unwrap();
++        }
++    }
++
+     #[test]
+     fn first_unfit_group_stops_later_reads_and_earlier_failure_wins() {
+         let project = tempfile::tempdir().unwrap();

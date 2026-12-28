@@ -1,0 +1,97 @@
+--- a/src/source/scan.rs
++++ b/src/source/scan.rs
+@@ -670,7 +670,9 @@
+             target_arch = "x86_64",
+             target_pointer_width = "64"
+         ))]
+-        let consumed = if from == 0 && self.parallel.is_some() {
++        let consumed = if from == 0 && self.parallel.is_none() {
++            self.local_frames(dir, &names, &children)?
++        } else if from == 0 && self.parallel.is_some() {
+             let n = self.batches(dir, &names, &children)?;
+             if let Some(counts) = &mut self.parallel {
+                 counts[usize::from(self.verify)] = n;
+--- a/src/source/scan/readers.rs
++++ b/src/source/scan/readers.rs
+@@ -163,6 +163,15 @@
+         pending: Receiver<Frame<'p>>,
+         publish: SyncSender<Reply<'p>>,
+     ) {
++        // A duplicate file descriptor would still share a file description.
++        // Reopen "." on the existing directory handle, never on a path.
++        // Keep the original handle as a fallback on descriptor pressure.
++        use rustix::fs::{Mode, OFlags, openat};
++        let flags = OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
++        let own = openat(self.dir, ".", flags, Mode::empty())
++            .ok()
++            .map(|fd| Dir::from_std_file(std::fs::File::from(fd)));
++        let dir = own.as_ref().unwrap_or(self.dir);
+         let mut leaves = Vec::with_capacity(WIDTH);
+         let count = self.entries.len().div_ceil(WIDTH);
+         for (i, chunk) in self
+@@ -172,14 +181,7 @@
+             .skip(first)
+             .step_by(WORKERS)
+         {
+-            let status = reserve(
+-                self.dir,
+-                self.clock,
+-                self.names,
+-                chunk,
+-                self.verify,
+-                &mut leaves,
+-            );
++            let status = reserve(dir, self.clock, self.names, chunk, self.verify, &mut leaves);
+             if permit.recv().is_err() {
+                 break;
+             }
+@@ -194,7 +196,7 @@
+                 break;
+             }
+             let result = frame
+-                .read(self.dir, self.clock, &leaves, self.verify)
++                .read(dir, self.clock, &leaves, self.verify)
+                 .map(|()| Some(frame));
+             let stop = result.is_err();
+             if publish.send(result).is_err() || stop {
+@@ -259,6 +261,40 @@
+ }
+ 
+ impl Scan<'_> {
++    // One bounded staging page on a flat root. Keep the same file guards,
++    // disclosure screen, ordering and independent verification walk.
++    pub(super) fn local_frames(
++        &mut self,
++        dir: &Dir,
++        names: &str,
++        entries: &[Entry],
++    ) -> Result<usize> {
++        let reserved = entries.len().div_ceil(WIDTH) * PAGE;
++        if entries.len() < 256
++            || self.paths.is_some()
++            || self.output.is_some()
++            || !self.input.live()
++            || self.patterns.is_empty()
++            || self.patterns.len() > 8
++            || entries.iter().any(|(_, directory)| *directory)
++            || self.bytes + reserved as u64 > MAX_TOTAL
++        {
++            return Ok(0);
++        }
++        let begin = self.files;
++        let mut leaves = Vec::with_capacity(WIDTH);
++        let mut frame = Frame::new(if self.verify { &[] } else { &self.patterns });
++        for chunk in entries.chunks(WIDTH) {
++            if !reserve(dir, self.clock, names, chunk, self.verify, &mut leaves)? {
++                break;
++            }
++            frame.read(dir, self.clock, &leaves, self.verify)?;
++            self.clock.guard()?;
++            frame.commit(self, chunk.len());
++        }
++        Ok(self.files - begin)
++    }
++
+     pub(super) fn batches(&mut self, dir: &Dir, names: &str, entries: &[Entry]) -> Result<usize> {
+         // Charge the worst-case page for every group before dispatch.
+         // At most two pages and one metadata vector per worker are live.
