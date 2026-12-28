@@ -48,6 +48,22 @@ The [typing test](typing.json) starts fresh processes in 100 pairs for each term
 | 120 × 30 | 0.728 / 2.074 | 0.107 / 0.386 | 0.078 / 0.545 | 0.057 / 0.211 |
 | 40 × 12 | 0.698 / 1.431 | 0.099 / 0.345 | 0.073 / 0.253 | 0.056 / 0.287 |
 
+## Typing under output pressure
+
+The [pressure recording](flood.jsonl) includes one excluded warm-up and **100 complete 500 MiB floods** on the same terminal. A separate writer contended with Bolt for the PTY. The controller never read the 500 MiB stream. This measures its editor, answer display and recovery while writing to a busy or stopped terminal. A real tool sending data *through* Bolt is a separate workload.
+
+| Interval | Median ms | p95 ms | Maximum ms |
+| --- | ---: | ---: | ---: |
+| First key through complete cursor placement | 0.316 | 1.223 | 28.056 |
+| Local scripted peer sends answer through complete visible reply | 4.362 | 7.518 | 11.112 |
+| Submit `/stop` while output is paused through peer disconnect | 13.594 | 18.120 | 42.863 |
+| Resume terminal output through restored draft | 0.503 | 2.485 | 14.439 |
+| Type in that draft through visible glyph | 0.143 | 0.440 | 2.182 |
+
+The raw editor was active for both key probes. All 202 receipts including warm-up matched, with one cited answer and one cancellation per flood. Every typing interval overlapped at least one other writer frame. Median active PSS was 6,276 KiB and p95 was 6,348 KiB. Idle PSS changed by −56 KiB over the measured rounds, including +28 KiB of anonymous PSS. File descriptor and thread counts returned to their starting values. Driver PSS peaked at 22,587 KiB and scripted peer PSS at 20,482 KiB. No diagnostic threshold fired.
+
+The [protocol](../../../docs/FLOOD_CHAT.md) uses 2 KiB numbered frames and checks their order and contents. P95 key-to-echo met the 50 ms target. The peer interval includes transport and a complete scripted reply. Timing from the first model chunk to screen paint remains unmeasured. The trials share one process, so timings can be correlated.
+
 ## Repeated reads
 
 The [residency test](residency.jsonl) read a 12 KiB excerpt at the end of a 4 MiB source file. After the timed series it changed the last line, preserved file size and verified the new text. At p50 / p95 the view took 3.391 / 4.743 ms. The next edit reached the PTY reader in 0.068 / 0.253 ms. After 100 more reads, PSS rose from 3,040 to 3,112 KiB. The process retained no extra threads or file descriptors.
@@ -56,15 +72,15 @@ The separate [one- and ten-controller trial](churn.jsonl) issued 100 rounds of t
 
 ## Reproduce the checks
 
-One Intel Xeon Platinum 8573C host, Linux 6.18.64, four CPUs of quota, 16 GiB memory limit, Python 3.12.14. A separate long-run test kept ten terminals open and woke them every two minutes. The measurement executable had its own copy so the long-run terminals did not share its executable pages. Host scheduling and memory pressure can change these figures. No account or provider was used.
+One Intel Xeon Platinum 8573C host, Linux 6.18.64, four CPUs of quota, 16 GiB memory limit, Python 3.12.14. A separate long-run test kept ten terminals open and woke them every two minutes. The measurement executable had its own copy so the long-run terminals did not share its executable pages. Host scheduling and memory pressure can change these figures. No account or remote provider was used.
 
 ```sh
 d=evidence/alpha10/interactive
 python3 -EsB scripts/check_release10.py \
   --welcome "$d/welcome.jsonl" --continuous "$d/continuous.jsonl" \
   --typing "$d/typing.json" --residency "$d/residency.jsonl" --churn "$d/churn.jsonl" \
-  --recovery "$d/recovery.json" \
-  --require inputs welcome continuous typing residency churn recovery
+  --recovery "$d/recovery.json" --flood "$d/flood.jsonl" \
+  --require inputs welcome continuous typing residency churn recovery flood
 ```
 
-The output-pressure test is a different workload. Its [first capture](../../development/terminal/alpha10-incomplete.jsonl) stopped on the 29th measured flood. The warm-up and 28 complete rounds contained 58 checked receipts. The next pressure frame did not match the expected numbered redraw. The terminal failure record preserves the digest of the valid prefix. No percentiles here use any of those rows.
+The [first output-pressure capture](../../development/terminal/alpha10-incomplete.jsonl) stopped on the 29th measured flood. The warm-up and 28 complete rounds contained 58 checked receipts. The next pressure frame did not match the expected numbered redraw. The terminal failure record preserves the digest of the valid prefix. No percentiles here use any of those rows.

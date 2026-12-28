@@ -31,6 +31,10 @@ All five clients completed 200 command checks each. Only two reached an editor u
 
 There was no matching offline task route for Antigravity or unambiguous registered FX client. No signed-in account, entitlement, cache-hit rate, model quality or cost claim follows from these results. The Pi modules were restaged for this run. Earlier timings belong to their original builds.
 
+## Typing on a busy terminal
+
+During [100 consecutive 500 MiB floods](interactive/README.md#typing-under-output-pressure), the first key appeared at the PTY reader in **1.223 ms at p95**. With output deliberately stopped, cancellation reached the scripted peer in 18.120 ms at p95. After output resumed, the editable draft returned in 2.485 ms at p95. Another process wrote the flood directly to the terminal. These observations exclude processing that amount of model or tool output inside Bolt.
+
 ## Existing sessions and file tools
 
 The separate warm-launch trial measured the complete default composer in **0.79 ms** at the median and **1.565 ms** at p95, with median PSS of **1,780 KiB**. The screen study above uses different startup conditions. The [memory trace](interactive/README.md) attributes most of the change since alpha.9 to executable pages.

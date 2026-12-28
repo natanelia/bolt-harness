@@ -4,6 +4,8 @@ This Linux experiment checks whether a developer can type into Bolt's actual cha
 
 The pressure source matters. A separate writer sends numbered redraws directly to the PTY slave. Bolt contends for terminal output but never ingests this flood. [Repeated stream pressure](../scripts/repeated_flood.py) covers Bolt draining a provider pipe, and [chat flow](../scripts/check_chat_flow.py) covers cancellation with a paused terminal. While a task is running, chat uses canonical terminal input for `/stop`. A character echoed by the kernel at that point cannot establish editor responsiveness. Both typing measurements here require Bolt's raw editor with kernel echo disabled. Neither measures typing a new draft during an active request.
 
+The [alpha.10 capture and results](../evidence/alpha10/interactive/README.md#typing-under-output-pressure) cover one warm-up and 100 successful trials. Both raw editor probes were below 50 ms throughout. A separate incomplete attempt with the first protocol remains available for diagnosis.
+
 ## Reproduce
 
 Use a trusted release build, Linux with procfs and standard PTY flow control, and Python 3.11 or newer. Set `BH` to the executable and `PRIVATE` to an existing private directory outside the project. Capture files must be new. Run from the repository root, preserving the revision of the driver and fixture.
