@@ -18,3 +18,29 @@ python3 -ISB -m unittest discover -s "$lab"
 taskset -c 3 python3 -ISB "$lab/profile_scan.py" --usual "$CONTROL" --timed "$TIMED" --capture "$OUT"
 python3 -ISB "$lab/profile_scan.py" --audit "$OUT"
 ```
+
+## Loaded host
+
+The [first recording](loaded.jsonl) ran on CPU 3 of a Xeon Platinum 8573C under Linux 6.18.64 with a four-CPU quota. The fixture lived on warm overlayfs. A local model used two other CPUs. Some trials overlapped a Rust build and brief terminal churn. The cgroup recorded 22 throttled periods. These are diagnostic timings under that load. The estimates below include 100 measured pairs per directory size.
+
+| Files | Ordinary wall p50 / p95 ms | Timed wall p50 / p95 ms | Paired wall ratio p50 | Ordinary CPU p50 / p95 ms | Ordinary peak RSS p50 KiB |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8,192 | 217.186 / 373.864 | 223.595 / 396.599 | 1.090 | 216.718 / 368.778 | 3,536 |
+| 1,024 | 30.781 / 47.087 | 33.046 / 51.682 | 1.069 | 30.547 / 46.750 | 3,408 |
+
+The same byte count took substantially longer when split over more files. Opening and checking each leaf dominates the larger directory. Accelerating only the string matcher would leave most time untouched. The probe itself changes timing appreciably. Recheck on a quieter host before ranking alternatives.
+
+| Median share of both timed walks together | 8,192 | 1,024 |
+| --- | ---: | ---: |
+| Open, read, end and close | 76.90% | 51.62% |
+| Open alone | 38.50% | 23.71% |
+| List and order names | 6.95% | 5.11% |
+| Screen and match | 2.92% | 10.49% |
+| Match alone | 1.56% | 5.37% |
+
+The [share calculator](shares.py) divides each group's time by the sum of both pass durations within a trial before taking the median. The two “alone” rows are subsets of the corresponding groups. The file group includes the deadline checks in its code regions. Use the full script for individual p50 and p95 observations including hash and path work.
+
+```sh
+lab=experiments/search/first-pass
+python3 -ISB "$lab/shares.py" "$lab/loaded.jsonl"
+```
