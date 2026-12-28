@@ -596,6 +596,7 @@ pub(crate) fn run_planned(
         local: local.as_ref().map(|p| p.plan.clone()),
         chatgpt: if matches!(req.provider, Some(Route::ChatGpt)) {
             Some(store::ChatGptPlan {
+                prefix_cache: false,
                 profile: req.account.as_deref().unwrap_or("default").into(),
                 model: req
                     .model
@@ -642,6 +643,9 @@ pub(crate) fn run_planned(
         r.authority()?;
         let mark = r.trace.start(clock, "review_request", &r.revision);
         if let Some((access, memory)) = preview.confirm(&r, ui, clock)? {
+            if let Some(plan) = r.chatgpt.as_mut() {
+                plan.prefix_cache = memory.prefix_cache;
+            }
             if let Some(client) = local.as_mut() {
                 client.bind_chat(&mut memory.cache);
             }
@@ -2240,7 +2244,10 @@ impl Agent<'_> {
                 self.ui.chatgpt_status = None;
                 let collect_status = self.ui.inline() && self.ui.collect_chatgpt_status;
                 let context = self.context(goal)?;
-                let ready = self.timed("authorize", |s, _| client.prepare(context, s.clock))?;
+                let ready = self.timed("authorize", |s, _| {
+                    let prefix = s.r.chatgpt.as_ref().is_some_and(|plan| plan.prefix_cache);
+                    client.prepare(context, s.clock, prefix)
+                })?;
                 self.ui.progress(
                     "decision",
                     json!({"turn":turn,"bytes":ready.body.len()}),

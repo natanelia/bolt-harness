@@ -73,6 +73,12 @@ fn local_vault(account: &str, create: bool) -> Result<Option<Vault>> {
     Vault::locate(account, project, create)
 }
 
+// Only opt into explicit breakpoints on recognized model IDs. An
+// unfamiliar provider alias must never change its request or billing.
+pub(crate) fn supports_prefix(model: &str) -> bool {
+    matches!(model, "gpt-6.2-sol" | "gpt-6.2-astra" | "gpt-6.3-astra")
+}
+
 pub fn validate(account: &str, model: &str) -> Result<()> {
     vault::check_name(account)?;
     if model.len() > 80 || !identity::id(model) {
@@ -700,8 +706,17 @@ impl ChatGpt {
         p.allowed()?;
         Ok((locked, new))
     }
-    pub fn prepare(&self, context: super::projection::Prompt, clock: &Clock) -> Result<Ready<'_>> {
-        let body = stream::body(context.content(), &self.model, self.tools, &self.codec)?;
+    pub fn prepare(
+        &self,
+        context: super::projection::Prompt,
+        clock: &Clock,
+        prefix: bool,
+    ) -> Result<Ready<'_>> {
+        let body = if prefix {
+            stream::prefix_body(&context, &self.model, self.tools, &self.codec)?
+        } else {
+            stream::body(context.content(), &self.model, self.tools, &self.codec)?
+        };
         drop(context);
         let (lock, grant) = self.acquire(clock)?;
         let digest = digest(
@@ -838,6 +853,9 @@ fn isolated_broker_process() {
     let port: u16 = env::var("BOLT_UNIT_PORT").unwrap().parse().unwrap();
     wire::FIXTURE_PORT.set(port).unwrap();
     let cli = crate::Cli::try_parse_from(args).unwrap();
+    // Single-threaded libtest prints "test ... " without a newline before
+    // calling this fixture. Keep the first JSON event on its own line.
+    println!();
     let code = crate::run_cli(cli);
     let n = (0..=255u8)
         .find(|n| std::process::ExitCode::from(*n) == code)

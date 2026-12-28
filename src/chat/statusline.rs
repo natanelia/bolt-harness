@@ -387,6 +387,17 @@ impl Session {
 }
 
 impl Bar {
+    pub(super) fn cache_summary(&self) -> String {
+        let t = &self.totals;
+        format!(
+            "{} · {} · {} · {}",
+            t.cache_share(),
+            t.hits(),
+            t.coverage(),
+            t.writes()
+        )
+    }
+
     pub(super) fn requests_quota(&self) -> bool {
         self.order.iter().any(|key| matches!(key, FiveHour | Week))
     }

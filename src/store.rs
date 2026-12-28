@@ -582,6 +582,9 @@ pub struct ChatGptPlan {
     // identifier, access credentials or inference response are persisted.
     pub profile: String,
     pub model: String,
+    // Absent by default to keep existing receipts and authorization hashes exact.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prefix_cache: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1873,6 +1876,8 @@ fn replay_frames(
                     && (r.provider == "chatgpt" || chatgpt_attempts == 0)
                     && r.chatgpt.as_ref().is_none_or(|plan| {
                         r.provider == "chatgpt"
+                            && (!plan.prefix_cache
+                                || crate::provider::chatgpt::supports_prefix(&plan.model))
                             && crate::provider::chatgpt::validate(&plan.profile, &plan.model)
                                 .is_ok()
                     })

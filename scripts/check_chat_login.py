@@ -83,6 +83,18 @@ def check(binary):
         ):
             scenario(name, args, [(b"/login status", reason), (b"/login", reason)], **env)
 
+        # Looking at cache data, clearing a preference or being refused
+        # cannot unlock a vault, prompt a login or write a new grant.
+        scenario("cache_local", ["--account", "work"], [
+            (b"/cache", b"hits"),
+            (b"/cache prefix", b"Choose /permissions"),
+            (b"/cache auto", b"ChatGPT project chat"),
+            (b"/cache forever", b"Use /cache"),
+        ])
+        scenario("cache_unknown_model", ["--model","another-model"], [
+            (b"/cache prefix", b"no ChatGPT prefix controls"),
+        ])
+
         # An explicit /login still cannot dispatch from a paste or mismatch.
         # No valid challenge is ever submitted and no real profile is used.
         with terminal(binary, home, ["chat", "--print", "--account", "work"]) as (_, fd, _):

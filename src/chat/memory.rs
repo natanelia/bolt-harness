@@ -77,6 +77,7 @@ pub(crate) struct Memory {
     pub(crate) learning: super::learning::Learner,
     grant: Option<Vec<u8>>,
     pub(crate) cache: Option<String>,
+    pub(crate) prefix_cache: bool,
     turns: VecDeque<Turn>,
 }
 
@@ -210,6 +211,7 @@ impl Memory {
 
     pub(super) fn forget(&mut self) {
         self.cache = None;
+        self.prefix_cache = false;
         self.turns.clear();
         self.learning.forget();
     }
@@ -240,16 +242,21 @@ mod tests {
         let mut m = Memory::default();
         m.observe(None, Some(b"first"));
         m.cache = Some("one".into());
+        m.prefix_cache = true;
         m.observe(Some(b"first"), Some(b"second"));
         m.observe(Some(b"second"), Some(b"second"));
         assert_eq!(m.cache.as_deref(), Some("one"));
+        assert!(m.prefix_cache);
         m.observe(Some(b"other"), Some(b"other"));
+        assert!(!m.prefix_cache);
         assert_eq!(m.cache, None);
         m.cache = Some("two".into());
         m.observe(None, Some(b"fresh"));
         assert_eq!(m.cache, None);
         m.cache = Some("three".into());
+        m.prefix_cache = true;
         m.forget();
+        assert!(!m.prefix_cache);
         assert_eq!(m.grant(), Some(b"fresh".as_slice()));
         assert_eq!(m.cache, None);
     }

@@ -16,10 +16,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def command(target, output, allocations, control=None):
     deps = [target / "deps", *sorted((target / "build").glob("*/*/out"))]
-    libraries = [p for folder in deps for p in folder.glob("libserde_json-*.rlib")]
-    if len(libraries) != 1:
-        raise RuntimeError("Use a separate, single-profile native release target with one locked serde_json build.")
-    args = ["rustc", "--edition=2024", "-O", "--extern", f"serde_json={libraries[0]}"]
+    args = ["rustc", "--edition=2024", "-O"]
+    for name in ("serde", "serde_json"):
+        libraries = [p for folder in deps for p in folder.glob(f"lib{name}-*.rlib")]
+        if len(libraries) != 1:
+            raise RuntimeError(f"Use a single-profile native release target with one locked {name} build.")
+        args.extend(["--extern", f"{name}={libraries[0]}"])
     for folder in deps:
         if folder.is_dir():
             args.extend(["-L", f"dependency={folder}"])

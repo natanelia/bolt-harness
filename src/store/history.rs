@@ -138,7 +138,10 @@ impl Store {
             || parent.provider != child.provider
             || parent.bedrock != child.bedrock
             || parent.local != child.local
-            || parent.chatgpt != child.chatgpt
+            // Cache writes are a current-chat preference. Continue only on
+            // the same route and registration, without inheriting an opt-in.
+            || parent.chatgpt.as_ref().map(|p| (&p.profile, &p.model))
+                != child.chatgpt.as_ref().map(|p| (&p.profile, &p.model))
             || !(matches!(
                 parent.status,
                 Status::Failed | Status::Partial | Status::Exhausted | Status::Cancelled

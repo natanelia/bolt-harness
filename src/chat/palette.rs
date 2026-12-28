@@ -37,6 +37,7 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("fail-fast", "Set when to stop a failing test run"),
     ("why", "See the evidence and time spent"),
     ("learning", "Manage routines for repeated questions"),
+    ("cache", "See prompt reuse and cache writes"),
     ("preview", "See what applying a patch would do"),
     ("accept", "Record approval without applying"),
     ("revise", "Record that a patch needs changes"),

@@ -85,6 +85,9 @@ pub struct History {
 pub struct Prompt {
     wire: String,
     start: usize,
+    // Offset in content, recorded by the serializer, never inferred from
+    // a delimiter which can occur in untrusted source or conversation.
+    project_end: Option<usize>,
 }
 
 impl Prompt {
@@ -93,6 +96,10 @@ impl Prompt {
     }
     pub fn content(&self) -> &str {
         &self.wire[self.start..self.wire.len() - 1]
+    }
+    /// Split only a project prompt. Both pieces remain untrusted user data.
+    pub fn project_parts(&self) -> Option<(&str, &str)> {
+        Some(self.content().split_at(self.project_end?))
     }
     pub fn into_string(self) -> String {
         self.wire
@@ -222,9 +229,13 @@ impl History {
         let groups = if project { 4 } else { 1 };
         let ordered =
             (0..groups).flat_map(|i| members.iter().filter(move |(key, _)| group(key) == i));
+        let mut project_end = None;
         for (i, (key, item)) in ordered.enumerate() {
             if i != 0 {
                 out.push(b',');
+            }
+            if project && project_end.is_none() && group(key) >= 2 {
+                project_end = Some(out.len() - start);
             }
             serde_json::to_writer(&mut out, key).ok()?;
             out.push(b':');
@@ -249,6 +260,7 @@ impl History {
         Some(Prompt {
             wire: String::from_utf8(out).ok()?,
             start,
+            project_end,
         })
     }
 }
@@ -370,6 +382,20 @@ impl Codec {
         payload: &str,
         template: impl FnOnce() -> Value,
     ) -> Option<String> {
+        self.render_json(tools, slot, payload, payload.len(), template)
+    }
+
+    /// Encode a borrowed message directly into the same bounded request.
+    /// The hint only estimates capacity. The writer enforces the actual
+    /// byte limit, including escaping and all enclosing JSON.
+    pub fn render_json<T: serde::Serialize + ?Sized>(
+        &self,
+        tools: impl Into<ToolSet>,
+        slot: &'static str,
+        payload: &T,
+        content_bytes: usize,
+        template: impl FnOnce() -> Value,
+    ) -> Option<String> {
         let tools = tools.into();
         if self.0.get().is_none() {
             self.0.set(Frame::compile(tools, slot, template())?).ok()?;
@@ -382,7 +408,7 @@ impl Codec {
         let min = frame
             .before
             .len()
-            .checked_add(payload.len())?
+            .checked_add(content_bytes)?
             .checked_add(2)?;
         if min > end {
             return None;
@@ -392,7 +418,7 @@ impl Codec {
         // denser escaping. Neither choice changes the accepted byte limit.
         let mut buf = Bounded {
             data: Vec::with_capacity(
-                (min + frame.after.len() + (payload.len() / 16).max(1024)).min(BODY),
+                (min + frame.after.len() + (content_bytes / 16).max(1024)).min(BODY),
             ),
             limit: end,
         };

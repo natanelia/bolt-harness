@@ -46,6 +46,7 @@ const GUIDE: &str =
     "  Ask a question or describe a change. You can trust this project once for future chats.
   /permissions  change access    /project PATH  change working folder\n  /untrust      forget saved access for this project
   /statusline   customize the bottom bar        /status  usage and limits
+  /cache [auto|prefix]   see reuse or choose ChatGPT cache boundaries
   /login        sign in with ChatGPT            /login status  check locally
   /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
@@ -208,6 +209,9 @@ impl Session {
             },
             self.limits.display(false)
         );
+        if self.memory.prefix_cache {
+            println!("  Cache      Explicit prefix for project chat · writes can cost more");
+        }
         if let Some(id) = &setup.session {
             println!("  Session    {id} · task references only");
         }
@@ -315,6 +319,60 @@ impl Session {
             println!("  Continue   {}", printable(task));
         }
     }
+    fn cache_command(&mut self, arg: &str, clock: &Clock) -> Result<()> {
+        let direct = matches!(self.setup.provider, Route::ChatGpt);
+        let model = self
+            .setup
+            .model
+            .as_deref()
+            .unwrap_or(chatgpt::DEFAULT_MODEL);
+        let available = direct
+            && chatgpt::supports_prefix(model)
+            && !self.limits.bare
+            && !self.limits.no_history
+            && !self.setup.addons.uses_mcp();
+        match arg {
+            "" => {}
+            "auto" | "prefix" if !available => {
+                return Err(Problem::blocked(
+                    "This route has no ChatGPT prefix controls. Use /cache to see reported usage.",
+                ));
+            }
+            "auto" | "prefix" => {
+                let prefix = arg == "prefix";
+                if prefix && self.lookup_access(clock)?.is_none() {
+                    return Err(Problem::blocked(
+                        "Choose /permissions for this project before enabling prefix caching.",
+                    ));
+                }
+                if prefix != self.memory.prefix_cache {
+                    // Never compare a learned saving across different write policies.
+                    self.memory.learning.forget();
+                    self.memory.prefix_cache = prefix;
+                }
+            }
+            _ => {
+                return Err(Problem::blocked(
+                    "Use /cache, /cache auto or /cache prefix.",
+                ));
+            }
+        }
+        println!("  This chat  {}", self.bar.cache_summary());
+        if available {
+            let current = if self.memory.prefix_cache {
+                "prefix"
+            } else {
+                "auto"
+            };
+            println!("  ChatGPT project chat · {current}");
+            println!("  /cache auto    Let the service choose.");
+            println!(
+                "  /cache prefix  Reuse policy and request. Writes can cost more, hits are uncertain."
+            );
+        }
+        Ok(())
+    }
+
     fn select_id(&self, id: &str) -> Result<String> {
         let id = if id.is_empty() {
             self.last.as_deref().unwrap_or("")
@@ -1253,6 +1311,13 @@ pub fn run(
             "exit" | "quit" if arg.is_empty() => break,
             "statusline" => {
                 session.configure_status(arg, &cancel, color)?;
+                continue;
+            }
+            "cache" => {
+                let clock = Clock::new(session.limits.clone(), cancel.clone());
+                if let Err(p) = session.cache_command(arg, &clock) {
+                    println!("  {}", p.reason);
+                }
                 continue;
             }
             "status" if arg.is_empty() => {
