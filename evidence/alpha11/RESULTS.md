@@ -50,6 +50,10 @@ Across [six warm file workloads](files/README.md), the default grouped search ha
 
 Eight excerpts from one 32 MiB file took 44.65 ms with Bolt, 81.73 ms through Codex and 39.06 ms with direct `sed`. Bolt also checks source identity and re-reads the file. Median child peak RSS for that command was 3,576 KiB.
 
+## Local model startup
+
+Opening a [saved model profile](local/README.md) took **3.62 / 6.09 ms** to reach the prompt. Median combined PSS was 1,299 KiB across the terminal and its waiting helper. Opening the Python bridge directly took 1,416.29 / 1,709.73 ms and 12,792 KiB. All 100 pairs reached the same screen with weights unloaded. The saved route moves model verification to the first question. Profile creation took 1.776 seconds once.
+
 ## What these checks establish
 
 - [Sandboxed access](runtime/README.md) lets a developer inspect code across folders, draft changes privately, run supported scripts on copied inputs and export a reviewed diff. [Upgrade and rollback](upgrade/README.md) exercise saved history and stale drafts on disposable copies.
