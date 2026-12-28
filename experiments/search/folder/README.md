@@ -38,3 +38,17 @@ Both commands together used 276.140 / 357.997 ms of scheduler CPU on the origina
 The [first watcher](walks-a.json) counted 56 opens of the two visible files and the [second watcher](walks-b.json) counted 44. Both recorded zero opens of the excluded file. The six unchanged adjacent searches saved one open on **each** visible file. The other reads were unchanged. The [first controller](folders-a.json) and [second controller](folders-b.json) also agreed on all 18 local commands and six scripted chats. Run `python3 -ISB experiments/search/folder/audit.py` for those checks.
 
 Keep the last full comparison for this narrow use. Every search still reads the current eligible bytes. The timing gain is specific to consecutive, unchanged local searches. It does not include setup, inference, a changed tree or an independent competitor. A live walk can observe different files at different moments. Both implementations require a separate stable snapshot for a point-in-time claim.
+
+## Follow-up with activity checks
+
+**A moving match can invalidate the older shortcut.** A value may move from a file the walker has yet to visit into a file it has already passed. The completed scan can then look unchanged. [Four Linux cases](../../../evidence/alpha11/runtime/moves.json) exercise this with a deterministic write. The [observed-folder model](../../../formal/observed-folder/README.md) explains why alpha.11 requests another walk on a reported change, an incomplete observation or a platform without coverage. File reads are live. Even a repeated walk cannot guarantee an atomic snapshot or detect every unreported write.
+
+The [new trial](guarded.jsonl) compares the original two walks (`070944f`, executable `466023b5…`) with the packaged [alpha.11 Linux build](../../../evidence/alpha11/platforms/README.md) (`364f5ec`, executable `4b37dfe0…`). Each build kept one terminal open throughout. Both used the same queries and 8,192 unchanged files. The driver cleared the previous search state before each pair. The [plan](../../../evidence/alpha11/STUDY.md) kept the hardware, CPU affinity, workload, seed and number of pairs. The host ran a separate paced retention test. The cgroup reported zero throttled periods during this test.
+
+| Operation | Two walks p50 / p95, ms | Alpha.11 p50 / p95, ms | Alpha.11 faster | Median paired ratio |
+| --- | ---: | ---: | ---: | ---: |
+| First search | 130.284 / 182.159 | 129.019 / 147.219 | 60 / 100 | 0.994 |
+| Second search | 129.597 / 168.476 | 76.678 / 93.625 | 98 / 100 | 0.549 |
+| Both searches | 260.005 / 338.032 | 207.316 / 238.981 | 96 / 100 | 0.778 |
+
+CPU for both searches fell from 258.712 / 320.748 ms to 196.686 / 222.886 ms. Settled median controller PSS rose from 4,972 to 4,980 KiB. The benefit was concentrated in the second search. This compares two Bolt builds and does not measure private agent decisions, Codex, model latency or search on changing data. Use `python3 -ISB experiments/search/folder/paired.py --audit experiments/search/folder/guarded.jsonl` to check these observations.
