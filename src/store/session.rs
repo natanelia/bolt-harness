@@ -441,9 +441,18 @@ pub fn list(
     let mut numbers = Vec::new();
     let mut rows = Vec::with_capacity(usize::from(limit));
     let mut incomplete = false;
-    let mut text = format!(
-        "Sessions in this project · historical results\n  From the {HISTORY_WINDOW} most recent checkpoints in this store."
-    );
+    // A row is a full reference. At phone widths, leave the exact ID to
+    // /session N rather than showing a clipped name that cannot be used.
+    let narrow = page.is_some() && bolt_core::terminal::size().0 < 75;
+    let mut text = if narrow {
+        format!(
+            "Project sessions · historical results\n  From the {HISTORY_WINDOW} latest checkpoints."
+        )
+    } else {
+        format!(
+            "Sessions in this project · historical results\n  From the {HISTORY_WINDOW} most recent checkpoints in this store."
+        )
+    };
     if let Some(store) = Store::existing(location, Some(&project))? {
         let latest = recent::newest_sessions(&store.dir, HISTORY_WINDOW, clock)?;
         for id in latest {
@@ -457,19 +466,27 @@ pub fn list(
                 continue;
             };
             if rows.is_empty() {
-                let index = if page.is_some() { " #  " } else { "" };
-                text.push_str(&format!(
-                    "\n\n  {index}{:32}  {:>5}  {}",
-                    "SESSION", "TURNS", "LAST RECORDED"
-                ));
+                if narrow {
+                    text.push_str("\n\n   #  TURNS  LAST RECORDED");
+                } else {
+                    let index = if page.is_some() { " #  " } else { "" };
+                    text.push_str(&format!(
+                        "\n\n  {index}{:32}  {:>5}  {}",
+                        "SESSION", "TURNS", "LAST RECORDED"
+                    ));
+                }
             }
             text.push_str("\n  ");
             if page.is_some() {
                 numbers.push(id.clone());
                 text.push_str(&format!("{:>2}  ", numbers.len()));
             }
+            if !narrow {
+                text.push_str(&id);
+                text.push_str("  ");
+            }
             text.push_str(&format!(
-                "{id}  {turns:>5}  {}",
+                "{turns:>5}  {}",
                 recorded.map_or("Empty", Status::title)
             ));
             rows.push(json!({
@@ -482,16 +499,24 @@ pub fn list(
     }
     if rows.is_empty() {
         text.push_str("\n  No sessions to show in this window.");
-        if page.is_some() {
+        if narrow {
+            text.push_str("\n  /session new  Start saving tasks");
+        } else if page.is_some() {
             text.push_str("\n  /session new  Start saving future task references.");
         }
+    } else if narrow {
+        text.push_str("\n\n  /session 1       Inspect and see ID\n  /session open 1  Continue there\n  /session new     Start a new chat");
     } else if page.is_some() {
         text.push_str("\n\n  /session 1  Inspect row 1    /session open 1  Continue there.\n  /session new  Start a saved session. A full ID works in place of a row.");
     } else {
         text.push_str("\n\n  Inspect with bh session ID or continue with bh chat --session ID.\n  Use the same --base and --state.");
     }
     if incomplete {
-        text.push_str("\n  Some checkpoints were outside this scope or unavailable.");
+        text.push_str(if narrow {
+            "\n  Some unavailable or out of scope."
+        } else {
+            "\n  Some checkpoints were outside this scope or unavailable."
+        });
     }
     let (current, dir) = root(base)?;
     let now = dir.dir_metadata().map_err(|_| fail())?;

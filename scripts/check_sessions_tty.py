@@ -9,6 +9,7 @@ import re
 import select
 import subprocess
 import tempfile
+import termios
 import time
 
 from check_chat import PLAIN, PROMPT, receive, terminal
@@ -144,6 +145,22 @@ def exercise(bh, root):
             require((b"Ctrl+J" in help_text) == (not plain)
                     and (not plain or b"Ctrl+J" not in greeting + guide),
                     "Multiline shortcuts belong only in the editor reference")
+            listing(submit(b"/sessions"))
+            for width in (74, 40):
+                termios.tcsetwinsize(fd, (24, width))
+                small = submit(b"/sessions")
+                require(b"Project sessions" in small and b"historical" in small
+                        and b"unavailable" in small and b"/session open 1" in small
+                        and b"/session new" in small and not re.search(ID, small),
+                        "Compact sessions must keep navigation without clipping IDs")
+                require(re.findall(rb"(?m)^ +(\d+) +(\d+) +(\w+)\r?$", small)
+                        == [(b"1", b"0", b"Empty"), (b"2", b"1", b"Answered")],
+                        "A narrow row lost its number, count or recorded result")
+                card = small[small.index(b"Project sessions"):small.index(b"scope.") + 6]
+                require(all(len(line) < width for line in card.decode().splitlines()),
+                        "Session card wrapped")
+                details(submit(b"/session 2"))
+            termios.tcsetwinsize(fd, (24, 90))
             listing(submit(b"/sessions"))
             details(submit(b"/session 2"))
             details(submit(b"/session " + selected + b" after 0"))

@@ -71,7 +71,7 @@ fn project_notice(
     note(
         &mut out,
         "",
-        "May share prompts, code (even untracked), tool results and up to two recent turns.",
+        "May send prompts, code (even untracked), tool results and two recent turns.",
     );
     let _ = write!(
         out,
@@ -91,7 +91,7 @@ fn project_notice(
         note(
             &mut out,
             "[s] Sandboxed",
-            "Read across folders. Edit copies. Run in an offline Linux guest.",
+            "Read across folders. Edit copies. Offline Linux guest.",
         );
         note(
             &mut out,
@@ -730,6 +730,13 @@ mod tests {
                 .split_ascii_whitespace()
                 .collect::<Vec<_>>()
                 .join(" ");
+            if cols == 80 {
+                assert!(
+                    !notice
+                        .lines()
+                        .any(|line| line.split_whitespace().count() == 1)
+                );
+            }
             assert!(text.contains("untracked"));
             assert!(text.contains("Saved for this project [r] Read only"));
             assert!(text.contains("[y] Trusted Edit directly, even without tests."));
@@ -737,7 +744,7 @@ mod tests {
                 text.contains("This chat only [s] Sandboxed Read across folders. Edit copies.")
             );
             assert!(text.contains(
-                "offline Linux guest. [f] Full access Run unsandboxed as you. Can use the network"
+                "Offline Linux guest. [f] Full access Run unsandboxed as you. Can use the network"
             ));
             assert!(text.contains("delete files anywhere without asking."));
             if expected.is_empty() {

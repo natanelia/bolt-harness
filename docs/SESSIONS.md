@@ -13,7 +13,7 @@ The source preview after alpha.11 lets you save and reopen sessions without leav
 | `/session` | See the current session and up to twelve recent task references. |
 | `/session close` | Detach and start a fresh chat. The existing records remain available. |
 
-You can use a full session ID in place of a row. For example, `/session ID after 0` shows the first twelve turns. Row numbers refer to the list you saw, even if another terminal saves a newer task. Listing again replaces the numbers. After opening, closing or forgetting a chat, use `/sessions` again. Bolt checks the exact checkpoint, project, current policy and latest task again before opening it.
+In a narrow terminal, use `/session 2` to see row 2’s full ID. You can use a full session ID in place of a row. For example, `/session ID after 0` shows the first twelve turns. Row numbers refer to the list you saw, even if another terminal saves a newer task. Listing again replaces the numbers. After opening, closing or forgetting a chat, use `/sessions` again. Bolt checks the exact checkpoint, project, current policy and latest task again before opening it.
 
 An unsuccessful open leaves the current chat and draft intact. Clear explicit file and check selections before changing chats. A successful change drops the editor's recalled request, active private draft, live permissions, context and cache preference. Saved project permissions still apply on later requests. Use `/tasks` to find an earlier patch. Changing `/permissions` in the same chat keeps the compatible model prefix. A separate chat starts fresh.
 
