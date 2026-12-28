@@ -278,7 +278,12 @@ def take(source):
     return row
 
 
-def audit(path, binary_sha=None):
+def audit(path, binary_sha=None, *, historical=False):
+    identities = drivers()
+    if historical:
+        from recorded_drivers import historical_recorder
+        identities["driver"] = historical_recorder(Path(__file__))
+        identities["helpers"]["bench_welcome"] = historical_recorder(SCRIPTS / "bench_welcome.py")
     samples = {arm: [] for arm in ARMS}
     seen, settings, first = set(), None, []
     with path.open("rb") as stream:
@@ -288,7 +293,7 @@ def audit(path, binary_sha=None):
         require(set(h) == {"schema", "seed", "shape", "pairs", "binary", "python", "script",
                            "host", "affinity", "before", "base", "scope"}
                 and h["schema"] == SCHEMA and h["seed"] == SEED and type(pairs) is int and 1 <= pairs <= 500
-                and h["script"] == drivers() and h["base"] == proof["base"] and h["scope"] == proof["scope"]
+                and h["script"] == identities and h["base"] == proof["base"] and h["scope"] == proof["scope"]
                 and set(binary) == {"version", "sha256"} and SHA.fullmatch(binary["sha256"])
                 and (binary_sha is None or binary_sha == binary["sha256"]) and binary["version"].startswith("bh ")
                 and h["host"]["platform"][0] == "Linux" and type(h["before"]["time_ns"]) is int
@@ -328,8 +333,8 @@ def audit(path, binary_sha=None):
     return h, first, samples
 
 
-def report(path, binary_sha=None):
-    header, order, samples = audit(path, binary_sha)
+def report(path, binary_sha=None, *, historical=False):
+    header, order, samples = audit(path, binary_sha, historical=historical)
     arms = {}
     for arm, rows in samples.items():
         static = {k: rows[0][k] for k in ("outcome", "calls", "decisions", "open_bytes", "request_bytes", "reply_bytes", "wire_bytes")}
@@ -355,10 +360,13 @@ def main():
     parser.add_argument("--pairs", type=int, help="Measured pairs excluding warm-up, default 100")
     parser.add_argument("--shape", choices=SHAPES)
     parser.add_argument("--sha256", help="Require this trusted binary digest for capture or replay")
+    parser.add_argument("--historical", action="store_true", help="Check the original alpha.9 recorder")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--out", type=Path)
     mode.add_argument("--audit", type=Path)
     args = parser.parse_args()
+    if args.historical and not args.audit:
+        parser.error("--historical is only for replay")
     if args.audit:
         if args.binary or args.pairs is not None or args.shape:
             parser.error("--audit uses only the captured file and optional --sha256")
@@ -372,7 +380,7 @@ def main():
         signal.signal(signal.SIGALRM, timeout)
         with tempfile.TemporaryDirectory(prefix="bolt-grouped-query-") as name:
             measure(binary, n, args.shape, Path(name).resolve(), args.out)
-    print(json.dumps(report(args.audit or args.out, args.sha256), indent=2, sort_keys=True))
+    print(json.dumps(report(args.audit or args.out, args.sha256, historical=args.historical), indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ import bench_read_task
 import bench_find_all
 import bench_ranges
 import bench_welcome
+from recorded_drivers import historical_recorder
 import checkout_story
 from compare import distribution, require
 from compare_recorded import check_commands, same_runtime, same_tools
@@ -165,9 +166,11 @@ def scenario_views(cli, revision, commands, reference, read):
     return views
 
 
-def file_profile(header, reference, driver):
+def file_profile(header, reference, driver, *, historical=True):
     host = reference["host"]
-    require(header["cycles"] == 100 and header["script"] == bench_cli.digest(Path(driver.__file__)),
+    recorder = (historical_recorder(driver) if historical and driver is bench_find_all
+                else bench_cli.digest(Path(driver.__file__)))
+    require(header["cycles"] == 100 and header["script"] == recorder,
             "File comparison driver or sample count changed")
     require(header["cpu"] == host["cpu"] and header["quota"] == host["quota"],
             "Different CPU or quota for file measurements")
@@ -222,7 +225,7 @@ def inputs():
     require(trial == study.LINUX_SHA, "Chart data belongs to another Linux build")
     path = START / "start.jsonl"
     header = read(path)[0]
-    require(header["script"] == bench_cli.digest(Path(bench_welcome.__file__))
+    require(header["script"] == historical_recorder(bench_welcome)
             and header["binaries"] == {"control": control, "trial": trial}
             and header["cycles"] == 100 and header["copies"] == 8, "Inconsistent startup build")
     samples = archived_prompt_samples(path)
@@ -247,7 +250,7 @@ def startup_views(samples, revision, control):
     return results
 
 
-def file_views(folder, trial, reference, read):
+def file_views(folder, trial, reference, read, *, historical=True):
     """Match every file observation to this same Bolt and Codex pair."""
     results = {}
     codex = reference["binaries"]["codex"]["sha256"]
@@ -263,7 +266,7 @@ def file_views(folder, trial, reference, read):
                              ("flat", 4096, 1), ("folder", 4096, 1024), ("tree", 4096, 8192)):
         path = folder / f"find-{kib}-{count}.jsonl"
         header, *rows, _ = read(path)
-        file_profile(header, reference, bench_find_all)
+        file_profile(header, reference, bench_find_all, historical=historical)
         tool = header["binaries"]["rg"]
         require(rg is None or rg == tool, "Search trials used different ripgrep builds")
         rg = tool

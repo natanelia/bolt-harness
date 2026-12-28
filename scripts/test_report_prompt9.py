@@ -31,7 +31,8 @@ class PromptComparison(unittest.TestCase):
         revision = str(schema[-1]) * 64
         initial = {"time_ns": 500, "memory_limit": "12345"}
         h = dict(schema=schema, seed=driver.SEED, binaries=self.builds, cycles=3, copies=2,
-                 script=report.sha(Path(driver.__file__)), fixture=driver.hashlib.sha256(driver.BODY).hexdigest(),
+                 script=(report.historical_recorder(driver) if driver is report.welcome else report.sha(Path(driver.__file__))),
+                 fixture=driver.hashlib.sha256(driver.BODY).hexdigest(),
                  platform=["Linux", "test", "x86_64"], before=initial)
         end = dict(after=initial)
         samples = [h]

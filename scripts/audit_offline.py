@@ -13,6 +13,7 @@ import re
 from audit_platforms import check_package
 from check_evidence import ROOT, digest, require
 from check_mcp_client import probe_result
+from recorded_drivers import archived_map, historical_recorder
 
 LAB = ROOT / "evidence/alpha7/offline"
 PRICING = "shop/pricing.py"
@@ -162,7 +163,8 @@ def expected(binary, unit):
                   reviewed=True, checkout_unchanged=True)
     return {
         "login.json": dict(schema="bolt.direct-login/1", binary=binary, unit=unit, empty_path=True,
-                           script=sha(ROOT / "scripts/check_login.py"), peer=sha(ROOT / "tests/fixtures/chatgpt_server.py"),
+                           script=historical_recorder(ROOT / "scripts/check_login.py"),
+                           peer=historical_recorder(ROOT / "tests/fixtures/chatgpt_server.py"),
                            live_login=False, external_network=False, real_inference=False,
                            local_status=status, cases=login_cases()),
         "local.json": dict(binary=binary, mode="fixture", checks=LOCAL),
@@ -171,7 +173,7 @@ def expected(binary, unit):
                          scope="Scripted session and offline Unix socketpair. No model or network service."),
         "agent-addons.json": dict(schema="bolt.agent-addons-fixture/1", binary=binary, provider="local",
                                   fixture=hashlib.sha256(b"bolt.local/1 deterministic fixture").hexdigest(),
-                                  inputs={k: sha(ROOT / k) for k in INPUTS}, cases=dict(selected=selected, no_grants=denied),
+                                  inputs=archived_map({k: sha(ROOT / k) for k in INPUTS}), cases=dict(selected=selected, no_grants=denied),
                                   scope="Synthetic local model decisions and bundled handbook only. No model inference."),
     }
 

@@ -8,6 +8,7 @@ import re
 
 import audit_platforms8 as current
 import bench_welcome
+from recorded_drivers import historical_recorder
 import site_evidence as archive
 from compare import distribution, require
 
@@ -62,7 +63,7 @@ def paired_prompts(lab, expected, versions, revision, control):
     with (archive.START / "start.jsonl").open("rb") as source:
         earlier = bench_welcome.take(source)
     require(header["schema"] == bench_welcome.SCHEMA and header["cycles"] == 100 and header["copies"] == 8
-            and header["binaries"] == expected and header["script"] == bench_welcome.digest(Path(bench_welcome.__file__))
+            and header["binaries"] == expected and header["script"] == historical_recorder(bench_welcome)
             and all(header[k] == earlier[k] for k in ("platform", "cpu", "quota")),
             "Different prompt binaries, measurement plan or host")
     samples = archive.archived_prompt_samples(path)

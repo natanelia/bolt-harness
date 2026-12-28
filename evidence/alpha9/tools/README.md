@@ -26,7 +26,7 @@ Grouping stays opt-in. A later query that depends on a previous answer cannot be
 ```sh
 for shape in narrow wide; do
   python3 -ISB experiments/addons/grouped-search/bench_grouped.py \
-    --audit "evidence/alpha9/tools/$shape.jsonl" \
+    --historical --audit "evidence/alpha9/tools/$shape.jsonl" \
     --sha256 32743f7a5543e86037a1ee50c8d85c852771524986ae86a5d9d402ec4fc8451c
 done
 ```

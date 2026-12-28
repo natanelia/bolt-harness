@@ -20,6 +20,7 @@ import bench_churn
 import bench_commands
 import bench_layout
 import bench_welcome
+from recorded_drivers import archived_map, historical_recorder
 import check_chat
 import check_chat_flow
 import check_churn
@@ -55,7 +56,7 @@ def idle(path, binary):
     report = load(path)
     samples = report.pop("samples")
     require(report == dict(schema="bolt.terminal-idle/1", condition=check_chat.IDLE,
-                           binary=binary, script=sha(Path(check_chat.__file__)))
+                           binary=binary, script=historical_recorder(check_chat))
             and isinstance(samples, list) and len(samples) == SAMPLES, "Different idle trial")
     for row in samples:
         require(set(row) == {"ready_us", "echo_us"} and type(row["ready_us"]) is int and row["ready_us"] > 0
@@ -66,7 +67,7 @@ def idle(path, binary):
 def streams(path, binary, platform):
     r = load(path)
     drivers = {p.name: sha(p) for p in (Path(check_streams.__file__), Path(check_chat.__file__), check_streams.CLIENT)}
-    require(r["schema"] == "bolt.streams/1" and r["binary"] == binary and r["drivers"] == drivers
+    require(r["schema"] == "bolt.streams/1" and r["binary"] == binary and r["drivers"] == archived_map(drivers)
             and [r["os"], r["kernel"], r["machine"]] == platform and type(r["mib"]) is int and r["mib"] == 500,
             "Unexpected stream fixture")
     size = r["mib"] * MIB
@@ -121,7 +122,7 @@ def churn(path, binary, kernel, cpu):
 def prompt_pairs(folder, binaries, cycles):
     common = dict(binaries=binaries, cycles=cycles, copies=8)
     start, preview, layout = (folder / name for name in ("start.jsonl", "preview.jsonl", "layout.jsonl"))
-    script = sha(Path(bench_welcome.__file__))
+    script = historical_recorder(bench_welcome)
     first = header(start, **common, script=script, schema=bench_welcome.SCHEMA)
     platform, cpu = first["platform"], first["cpu"]
     require(isinstance(platform, list) and len(platform) == 3 and platform[::2] == ["Linux", "x86_64"]
@@ -166,7 +167,7 @@ def audit(root: Path, sha256: str, control: str):
     flow = folder / "flow.jsonl"
     h = header(flow, binary=sha256, version="bh " + VERSION, samples=SAMPLES)
     require(h["host"][:3] == platform, "Different flow host")
-    stats = check_chat_flow.audit(flow)
+    stats = check_chat_flow.audit(flow, historical=True)
     check_chat_flow.check_limits(stats)
     return dict(binary=sha256, control=control, terminal_pairs_per_form=SAMPLES, confirmation_per_form=500,
                 command_pairs_per_cpu_case=240,

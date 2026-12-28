@@ -153,7 +153,7 @@ def capture(binary, out, profile):
             raise SystemExit(f"Stopped on trial {index}, {type(exc).__name__}. Incomplete record retained.") from None
 
 
-def audit(path, binary, profile):
+def audit(path, binary, profile, *, historical=False):
     cycles, mib = PROFILE[profile]
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -167,6 +167,9 @@ def audit(path, binary, profile):
             return row
         header = read()
         want = inputs(binary)
+        if historical:
+            from recorded_drivers import archived_map
+            want["drivers"] = archived_map(want["drivers"])
         require(set(header) == {"schema", "platform", "kernel", "machine", "python", "affinity", "cpu",
                                 "drivers", "binary", "initial", "profile", "cycles", "mib", "warmup", "threshold_mib"}
                 and all(type(header[k]) is str and header[k] for k in ("kernel", "machine", "python", "cpu"))

@@ -19,6 +19,7 @@ import audit_platforms8 as platforms
 import audit_resume as resume
 import bench_session_window as window
 from check_evidence import require
+from recorded_drivers import archived_map
 
 LAB = platforms.LAB / "terminal"
 DRIVERS = "4ccbb0df3a1e095ae89593936ecaeb3ea3dd05f902c58789b8bbfa27fde9d561"
@@ -99,6 +100,15 @@ def checkpoint(r, expected, launcher):
     return result
 
 
+def recorded_benchmarks():
+    drivers = window.drivers()
+    for name in ("bench_session.py", "measure_child.cpp", "bench_journal.py", "check_chat.py"):
+        drivers[name] = resume.sha(resume.SCRIPTS / name)
+    pinned = archived_map(drivers)
+    require(window.digest(pinned) == DRIVERS, "Changed archived session drivers")
+    return pinned
+
+
 def audit(window_path=LAB / "window.json", session_path=LAB / "session.json", binary=None):
     try:
         _, builds = platforms.audit()
@@ -108,10 +118,7 @@ def audit(window_path=LAB / "window.json", session_path=LAB / "session.json", bi
             require(stat.S_ISREG(path.lstat().st_mode), "Expected a regular benchmark report")
         if binary is not None:
             require(binary.is_file() and resume.sha(binary) == expected, "Expected the alpha.8 Linux release")
-        drivers = window.drivers()
-        for name in ("bench_session.py", "measure_child.cpp", "bench_journal.py", "check_chat.py"):
-            drivers[name] = resume.sha(resume.SCRIPTS / name)
-        require(window.digest(drivers) == DRIVERS, "Changed benchmark inputs")
+        drivers = recorded_benchmarks()
         nav, recover = window.read_report(window_path), resume.load(session_path)
         require(machine(nav["host"], True) == machine(recover["host"], False)
                 and nav["before"]["memory_limit"] == recover["before"]["memory_limit"],

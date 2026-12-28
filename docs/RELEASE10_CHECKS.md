@@ -67,3 +67,9 @@ python3 -EsB scripts/check_release10.py --records "$RECORDS" --dist "$DIST" \
 The offline studies do not establish model quality, paid entitlement, a cache hit rate, or a live performance lead. Native Apple Silicon, other native profiles, release trust, recovery under pressure, two weeks of use, fresh matched tasks and follow-up remain separate [production gates](PRD.md#11-release-criteria-and-build-order).
 
 Run the verifier's isolated tests with `python3 -EsB -m unittest discover -s scripts -p test_check_release10.py`. They use small synthetic archives, inert non-Linux slice fixtures and recorded or synthetic control data. No test starts a packaged program.
+
+### Earlier releases
+
+To reproduce the earlier release reports from the repository root on Linux, run `python3 -EsB scripts/check_alpha7.py`, `python3 -EsB scripts/check_alpha8.py` and `python3 -EsB scripts/check_release9.py`. Add `--require-soak` only with that release's separate paced trace. The optional traces are absent from this source distribution.
+
+A recorded run identifies the scripts used at capture time. The [offline readers](../scripts/recorded_drivers.py) bind the older digests from `0b25a57` separately from the reviewed files used to read each changed format. They check the original rows and checksums in place and never run source from the recordings. Changing a reader requires a new compatibility review. A fresh capture uses its own actual scripts. Replaying saved rows cannot certify the current executable or establish who produced the rows.

@@ -37,10 +37,7 @@ def replay(folder, pins):
     nav = paired.window.read_report(folder / "window.json")
     result = paired.audit(nav, 10000, history.resume.COUNT)
     recover = history.resume.load(folder / "session.json")
-    drivers = paired.window.drivers()
-    for name in ("bench_session.py", "measure_child.cpp", "bench_journal.py", "check_chat.py"):
-        drivers[name] = history.resume.sha(history.resume.SCRIPTS / name)
-    require(paired.digest(drivers) == history.DRIVERS, "Changed archived session drivers")
+    drivers = history.recorded_benchmarks()
     session = history.checkpoint(recover, binary, drivers["measure_child.cpp"])
     host = nav["host"]
     require(history.machine(host, True) == history.machine(recover["host"], False)

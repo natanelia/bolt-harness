@@ -262,7 +262,11 @@ def capture(exe, count, stream):
     return stats
 
 
-def audit(path, binary=None):
+def audit(path, binary=None, *, historical=False):
+    drivers = sources()
+    if historical:
+        from recorded_drivers import archived_map
+        drivers = archived_map(drivers)
     checksum = hashlib.sha256()
     with path.open("rb") as stream:
         def take():
@@ -276,7 +280,7 @@ def audit(path, binary=None):
         header = take()
         count = header.get("samples")
         require(set(header) == {"schema", "binary", "version", "samples", "host", "drivers", "setup"}
-                and header["schema"] == SCHEMA and header["drivers"] == sources()
+                and header["schema"] == SCHEMA and header["drivers"] == drivers
                 and type(count) is int and 1 <= count <= 1000
                 and re.fullmatch(r"bh [a-zA-Z0-9.+-]{1,64}", header["version"])
                 and re.fullmatch("[a-f0-9]{64}", header["binary"])

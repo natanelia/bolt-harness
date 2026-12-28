@@ -149,7 +149,7 @@ def instrumented(binary, pins):
             for k in ("warmup", "measured")), "Incomplete or inconsistent cancellation observations")
     groups = {}
     for shape in ("narrow", "wide"):
-        row = search["report"](LAB / "tools" / (shape + ".jsonl"), binary)
+        row = search["report"](LAB / "tools" / (shape + ".jsonl"), binary, historical=True)
         require(row["shape"] == shape and row["pairs"] == 100, "Different grouped search workload")
         groups[shape] = row
     return dict(cancellation=timing, searches=groups, files=report_files9.replay(LAB / "files", pins),

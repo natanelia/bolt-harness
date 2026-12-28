@@ -10,6 +10,7 @@ import audit_platforms8 as previous
 from audit_terminal import header
 import bench_layout as layout
 import bench_welcome as welcome
+from recorded_drivers import historical_recorder
 import check_alpha9 as current
 from compare import distribution, require
 
@@ -54,7 +55,7 @@ def replay(folder, pins):
     captures, host, rows = {}, {}, {}
     for name, driver, schema in KINDS:
         path = folder / name
-        script = sha(Path(driver.__file__))
+        script = historical_recorder(welcome) if driver is welcome else sha(Path(driver.__file__))
         h = header(path, binaries=builds, script=script, schema=schema, cycles=TRIALS, copies=COPIES)
         require(len(h["platform"]) == 3 and h["platform"][::2] == ["Linux", "x86_64"]
                 and isinstance(h["platform"][1], str) and h["platform"][1], "Expected Linux x86-64")

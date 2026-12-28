@@ -18,6 +18,7 @@ import audit_platforms as archive
 import audit_platforms8 as platforms
 import audit_terminal as terminal
 import bench_welcome
+from recorded_drivers import historical_recorder
 import repeated_flood as flood
 from audit_offline import load, sha
 from compare import distribution
@@ -36,7 +37,7 @@ def welcome(folder, binary, host, cpu, memory_limit):
                                         ("preview.jsonl", "continuous", True)):
         path = folder / filename
         header = terminal.header(path, binaries=builds, platform=host, cpu=cpu, cycles=100, copies=8,
-                                 script=sha(Path(bench_welcome.__file__)),
+                                 script=historical_recorder(bench_welcome),
                                  schema=bench_welcome.CONTINUOUS if continuous else bench_welcome.SCHEMA)
         require(header["before"]["memory_limit"] == memory_limit
                 and result.setdefault("quota", header["quota"]) == header["quota"], "Different prompt budgets")
@@ -111,9 +112,9 @@ def observations(folder, binary, version):
     # diagnostic boundary, warm-up, digest and summary before printing one object.
     output = io.StringIO()
     with redirect_stdout(output):
-        flood.audit(repeated, None, "full")
+        flood.audit(repeated, None, "full", historical=True)
     independent = json.loads(output.getvalue())
-    stats = terminal.check_chat_flow.audit(flow)
+    stats = terminal.check_chat_flow.audit(flow, historical=True)
     terminal.check_chat_flow.check_limits(stats)
     return dict(binary=binary, host=host, cpu=cpu,
                 idle_editor_us=terminal.idle(idle, binary), paused_pty_ns=stats,

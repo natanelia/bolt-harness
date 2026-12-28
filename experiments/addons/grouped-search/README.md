@@ -34,7 +34,7 @@ LAB=experiments/addons/grouped-search
 PIN=60ea941444337ec4d6673e13767af9ef274a511d2eb847145ad096fafe6e9c09
 for size in narrow wide
 do
-  python3 -ISB "$LAB/bench_grouped.py" --audit "$LAB/$size.jsonl" --sha256 "$PIN" | cmp - "$LAB/$size.json"
+  python3 -ISB "$LAB/bench_grouped.py" --historical --audit "$LAB/$size.jsonl" --sha256 "$PIN" | cmp - "$LAB/$size.json"
 done
 ```
 

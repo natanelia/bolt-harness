@@ -50,7 +50,7 @@ class TerminalAudit(unittest.TestCase):
 
     def test_idle_latency_and_provenance(self):
         chat = lab.check_chat
-        path = self.save("chat.json", dict(**chat.identity(self.exe), condition=chat.IDLE,
+        path = self.save("chat.json", dict(chat.identity(self.exe), script=lab.historical_recorder(chat), condition=chat.IDLE,
                                            samples=[dict(ready_us=400, echo_us=x) for x in range(1, 101)]))
         check = lambda: lab.idle(path, self.binary)
         self.assertEqual(check()["echo_us"], dict(p50=50, p95=95, n=100))
@@ -66,7 +66,9 @@ class TerminalAudit(unittest.TestCase):
                  memory=dict(controller_pss_peak_sample_kib=1000))
         b = dict(a, status="unresolved", metrics=dict(metrics, bytes_out=524288381, stdout_lost=[98387, 524288381]))
         a["echo"] = [dict(at_mib=1+i*498//100, echo_us=i+1, pss_kib=200+i) for i in range(100)]
-        path = self.save("streams.json", dict(schema="bolt.streams/1", **lab.check_streams.identity(self.exe),
+        identity = lab.check_streams.identity(self.exe)
+        identity["drivers"] = lab.archived_map(identity["drivers"])
+        path = self.save("streams.json", dict(schema="bolt.streams/1", **identity,
                                               os="Linux", kernel="test", machine="x86_64", mib=500,
                                               optional=a, required=b))
         check = lambda: lab.streams(path, self.binary, self.platform)
@@ -102,7 +104,7 @@ class TerminalAudit(unittest.TestCase):
     def test_paired_builds_and_command_controls(self):
         welcome, layout = lab.bench_welcome, lab.bench_layout
         common = dict(platform=self.platform, binaries=self.pair, cycles=100, copies=8)
-        start = dict(**common, script=lab.sha(Path(welcome.__file__)), cpu=self.cpu)
+        start = dict(**common, script=lab.historical_recorder(welcome), cpu=self.cpu)
         self.save("start.jsonl", dict(start, schema=welcome.SCHEMA))
         preview = self.save("preview.jsonl", dict(start, schema=welcome.CONTINUOUS))
         self.save("layout.jsonl", dict(**common, schema=layout.SCHEMA, script=lab.sha(Path(layout.__file__))))
