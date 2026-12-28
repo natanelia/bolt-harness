@@ -1,0 +1,187 @@
+{
+  "cases": [
+    [
+      "witness",
+      "ask"
+    ],
+    [
+      "witness",
+      "fix"
+    ],
+    [
+      "python",
+      "fix"
+    ],
+    [
+      "python",
+      "ask"
+    ],
+    [
+      "typescript",
+      "ask"
+    ],
+    [
+      "typescript",
+      "fix"
+    ],
+    [
+      "javascript",
+      "fix"
+    ],
+    [
+      "javascript",
+      "ask"
+    ]
+  ],
+  "controls_only": false,
+  "files": {
+    "bolt-default-inference.jsonl": "b0df26023260eedd736c0efe47ee77606b090690542f72a23463178b2513ff4b",
+    "bolt-default-scripted.jsonl": "b3061bb84ed82161201d2c13fd383743aa7d9cfff3417823c900b754c4c08012",
+    "bolt-guided-inference.jsonl": "fba365ef68ab5f4e41aeb8077a45e5f2b03ebd6c9c9765b3e95be866ff9a58d5",
+    "bolt-guided-scripted.jsonl": "c63dc466acbf580cd59b58c88e0dec89c6bfca9b70f1e35353d07713b3770dad",
+    "claude-inference.jsonl": "18808d9285a3aa80a4e4cb621c873be80c703be0c0b503af6e1ce46400de5cb4",
+    "claude-scripted.jsonl": "000ae9cf6ab6e5925a3ff0f32f127a739fefa707fcacf0cefa34e7a52b997222",
+    "claude-tokenize.jsonl": "5ef547c5f774ef904d92fd53396826f705c588b46d6d9f8179cb94dfe52596ab",
+    "codex-inference.jsonl": "1619aace418ee79dd6a1259bb9636b41077e104e4e949bd83e145e5a38c1dc1f",
+    "codex-scripted.jsonl": "ce1da2e7868a5e08a0f34ac9d5c6c96568949fb08a0304775a7c3aea953d062f",
+    "codex-tokenize.jsonl": "a11fa6e80fc50467523820a29fb1c956445e3a99d776b75873afb575036ec213",
+    "pi-inference.jsonl": "66102c60493f4a123d034ba1e481cd83a0890ca6c1d718386f53b6767bebdc58",
+    "pi-scripted.jsonl": "c355d6c42dc4b1a7fdede64a6de6921990b46003eda5e3d39d85ba83eb2b76e1",
+    "pi-tokenize.jsonl": "e8d62066695208b1aa1a7fb687fe596a1c61a827cc29dda0617a2761c9922492"
+  },
+  "outcomes": {
+    "bolt-default": {
+      "attempts": 8,
+      "exact_answers": 0,
+      "exact_saves": 0,
+      "includes_setup_us": 92205149,
+      "reported_input_tokens": 3496,
+      "reported_output_tokens": 487,
+      "reports": 9,
+      "requests": 12,
+      "saved_or_answered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "status": {
+        "blocked": 4,
+        "partial": 1,
+        "provider": 3
+      },
+      "total_us": 821495500,
+      "unreported": 3
+    },
+    "bolt-guided": {
+      "attempts": 8,
+      "exact_answers": 1,
+      "exact_saves": 0,
+      "includes_setup_us": 85455096,
+      "reported_input_tokens": 10838,
+      "reported_output_tokens": 326,
+      "reports": 11,
+      "requests": 11,
+      "saved_or_answered": [
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "status": {
+        "answered": 4,
+        "blocked": 1,
+        "partial": 3
+      },
+      "total_us": 672524213,
+      "unreported": 0
+    },
+    "claude": {
+      "attempts": 8,
+      "exact_answers": 0,
+      "exact_saves": 0,
+      "includes_setup_us": 11843190,
+      "reported_input_tokens": 20169,
+      "reported_output_tokens": 238,
+      "reports": 7,
+      "requests": 8,
+      "saved_or_answered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "status": {
+        "deadline": 1,
+        "delivered": 1,
+        "outside_scope": 6
+      },
+      "total_us": 1018611474,
+      "unreported": 1
+    },
+    "codex": {
+      "attempts": 8,
+      "exact_answers": 0,
+      "exact_saves": 0,
+      "includes_setup_us": 10203542,
+      "reported_input_tokens": null,
+      "reported_output_tokens": null,
+      "reports": 0,
+      "requests": 8,
+      "saved_or_answered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "status": {
+        "deadline": 8
+      },
+      "total_us": 1233244441,
+      "unreported": 8
+    },
+    "pi": {
+      "attempts": 8,
+      "exact_answers": 0,
+      "exact_saves": 0,
+      "includes_setup_us": 6951125,
+      "reported_input_tokens": 10289,
+      "reported_output_tokens": 579,
+      "reports": 9,
+      "requests": 9,
+      "saved_or_answered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "status": {
+        "delivered": 3,
+        "outside_scope": 5
+      },
+      "total_us": 505318969,
+      "unreported": 0
+    }
+  },
+  "schema": "bolt.transfer10/1"
+}

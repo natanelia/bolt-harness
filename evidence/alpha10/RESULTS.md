@@ -4,6 +4,8 @@
 
 On one Linux x86-64 host, Bolt returned an answer to the scripted file question in **9.6 ms** at the median. A scripted edit response took **13.3 ms**. Collecting the checked private patch and its inverse took **22.2 ms** from launch. These times exclude inference and human review. The large directory test exposed a slower path in Bolt.
 
+**What happens with a real model?** In a [separate CPU trial](transfer/README.md), a 1.5B local coding model delivered one exact cited answer and no correct saves across 40 attempts through Bolt, Pi, Codex and Claude Code. These small offline adapter trials cannot predict performance with hosted frontier models.
+
 ## From a fresh launch to a result
 
 [Raw series](cli/) · [Measurement plan](cli/plan.json) · [Completion receipt](cli/receipt.json) · [Method](../../docs/CLI_LAB10.md)

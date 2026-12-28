@@ -160,9 +160,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Folder of the five arms' JSONL records")
     parser.add_argument("--controls", action="store_true", help="Check the eight preflights only")
+    parser.add_argument("--check", action="store_true", help="Compare all outcomes with the recorded outcomes.json")
     args = parser.parse_args()
+    if args.check and args.controls:
+        parser.error("--check requires all five inference results")
     try:
-        print(json.dumps(compare(args.folder, args.controls), sort_keys=True, indent=2))
+        record = json.dumps(compare(args.folder, args.controls), sort_keys=True, indent=2)
+        if args.check:
+            require(data(args.folder / "outcomes.json") == (record + "\n").encode("utf-8"), "Changed outcome report")
+            print("Confirmed all 13 captures and all 40 CPU delivery grades")
+        else:
+            print(record)
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         parser.error(str(error))
 

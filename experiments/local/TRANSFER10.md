@@ -2,6 +2,8 @@
 
 These experiments put the same Qwen2.5-Coder-1.5B-Instruct Q4_K_M decoder behind Bolt, Pi, Codex and Claude Code on Linux x86-64. They ask whether the *delivered answer or saved files* match an exact expectation. They can reveal a problem in a prompt, adapter or controller. They cannot rank the products on real project work, vendor models or ordinary account settings. The [offline timing study](../../evidence/alpha10/RESULTS.md) asks a different question with scripted model replies.
 
+[Pilot results with actual local inference](../../evidence/alpha10/transfer/README.md) · [Machine-readable grades](../../evidence/alpha10/transfer/outcomes.json)
+
 ## Before running
 
 Use the [Bolt and Pi](bolt-pi-transfer/README.md), [Codex](codex-transfer/README.md) and [Claude Code](claude-transfer/README.md) adapters, approved local binaries and the pinned weights. Run the control captures first. Use one private folder and name each file `ARM-STAGE.jsonl` as below. The short names used in individual recipes can be changed with `--capture` for Bolt or `--out` for the other clients. Keep unsuccessful attempts separately and use a new name for each new capture.
