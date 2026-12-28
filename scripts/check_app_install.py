@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Run the Linux portable download in a fresh offline home after matching the complete release."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve()
+TARGET = "linux-x86_64"
+EXAMPLE = "examples/checkout/shop/pricing.py"
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def inspect_prompt():
+    """Use the documented starter steps in a real interactive terminal."""
+    import pty
+    import termios
+    import check_statusline as tty
+
+    master, slave = pty.openpty()
+    try:
+        termios.tcsetwinsize(slave, (26, 96))
+        saved = termios.tcgetattr(slave)
+        with subprocess.Popen(["./bh"], stdin=slave, stdout=slave, stderr=slave) as process:
+            try:
+                chat = tty.Chat(master, process, False)
+                chat.prompt(b"", None)
+                chat.prompt(("/read " + EXAMPLE + "\r").encode(), None)
+                reply = chat.step(("/view " + EXAMPLE + "\r").encode(), tty.START)
+                require(reply.count(b"def invoice_total(items, voucher_cents)") == 1,
+                        "Starter example unavailable " + str(tty.lines(reply)[-12:]))
+                chat.step(b"?", b"quick guide")
+                chat.step(b"\x1b", b"shortcuts")
+                os.write(master, b"/exit\r")
+                require(process.wait(timeout=5) == 0 and termios.tcgetattr(slave) == saved,
+                        "Terminal state not restored")
+                return dict(access="one selected file", observed=EXAMPLE, help=True, restored=True)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def inside():
+    require(HERE == Path("/test/check_app_install.py") and Path.cwd() == Path("/app")
+            and os.environ["HOME"] == "/home/reader", "Use the isolated launcher")
+    sys.path.insert(0, str(HERE.parent))
+    require(all(not Path(path).exists() for path in ("/var/run/docker.sock", "/run/user", "/usr/bin/codex",
+                                                      "/usr/local/bin/codex", "/app/.git", "/app/src", "/app/evidence")),
+            "Expected a clean app-only installation")
+    prompt = inspect_prompt()
+    log = Path("/tmp/installed.json")
+    task = subprocess.run(["python3", "-ISB", "scripts/check_install.py", "--out", log],
+                          capture_output=True, timeout=90)
+    require(task.returncode == 0 and not task.stderr and b"Offline tests passed." in task.stdout,
+            "Installed checks failed " + task.stderr.decode(errors="replace")[-380:])
+    report = json.loads(log.read_bytes())
+    require(report["schema"] == "bolt.install/1" and report["platform"] == TARGET
+            and report["host"]["inference"] is False and report["host"]["guest"] is False
+            and report["interrupt"]["exit"] == 130, "Wrong app or incomplete self-check")
+    return dict(launch=prompt, installation=report)
+
+
+def isolated(folder):
+    # Keep both harness files outside the read-only app. Isolated Python
+    # ignores them when it runs the packaged installation test.
+    runtime = Path("/usr/bin/python3").resolve(strict=True)
+    args = ["/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--new-session",
+            "--cap-drop", "ALL", "--clearenv", "--setenv", "PATH", "/usr/bin",
+            "--setenv", "HOME", "/home/reader", "--setenv", "TERM", "xterm-256color",
+            "--setenv", "LANG", "C.UTF-8", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+            "--tmpfs", "/home", "--dir", "/home/reader", "--ro-bind", folder, "/app", "--chdir", "/app",
+            "--ro-bind", "/usr/lib", "/usr/lib", "--ro-bind", "/usr/lib64", "/usr/lib64",
+            "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+            "--ro-bind", runtime, "/usr/bin/python3", "--ro-bind", HERE, "/test/" + HERE.name,
+            "--ro-bind", HERE.with_name("check_statusline.py"), "/test/check_statusline.py",
+            "--", "/usr/bin/python3", "-ISB", "/test/" + HERE.name, "--inside"]
+    result = subprocess.run(args, timeout=120, stdout=subprocess.PIPE, check=True)
+    return json.loads(result.stdout)
+
+
+def probe(archive, digest, distribution):
+    sys.path.insert(0, str(HERE.parent))
+    import package_apps as app
+    require(archive.name == app.archive_name(TARGET) and re.fullmatch(r"[a-f0-9]{64}", digest),
+            "Choose the trusted Linux x86-64 app archive and full lower-case SHA-256")
+    raw = app.release.read(archive, app.LIMIT)
+    require(app.sha(raw) == digest, "App archive digest mismatch")
+    bundle = app.audited(distribution)
+    contents = app.inspect(raw, TARGET, bundle, include=True)
+    guide = contents["START.md"].decode("utf-8").split("## Work in your project")[0]
+    require(guide.index(f"/read {EXAMPLE}") < guide.index(f"/view {EXAMPLE}") < guide.index("/exit")
+            and "/permissions" not in guide and "/login" not in guide, "First-run guide changed")
+    with tempfile.TemporaryDirectory(prefix="bolt-clean-install-", dir="/tmp") as work:
+        folder = Path(work).resolve()
+        for key, data in contents.items():
+            # Path allowlist comes from the full checked package. This root
+            # starts empty and no link or special entry is reconstructed.
+            require(re.fullmatch(r"[a-zA-Z0-9_./-]{1,512}", key)
+                    and all(p not in ("", ".", "..") for p in key.split("/")), "Bad app path")
+            path = folder / key
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb") as output:
+                output.write(data)
+            path.chmod(0o755 if app.package.executable(key) else 0o644)
+        verified = isolated(folder)
+    require(verified["installation"]["host"]["binary_sha256"] == bundle.meta["executables"][TARGET]["sha256"]
+            and verified["installation"]["checker"] == bundle.meta["checker"]
+            and verified["installation"]["build_sha256"] == bundle.common["BUILD.json"],
+            "Installed results differ from release")
+    return dict(schema="bolt.app-install/1", sha256=digest, archive=archive.name, files=len(contents),
+                driver=hashlib.sha256(HERE.read_bytes()).hexdigest(),
+                terminal=app.sha(HERE.with_name("check_statusline.py").read_bytes()), **verified)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--inside"]:
+        print(json.dumps(inside()))
+    else:
+        cli = argparse.ArgumentParser(description=__doc__)
+        cli.add_argument("--distribution", type=Path, required=True)
+        cli.add_argument("--app", type=Path, required=True)
+        cli.add_argument("--sha256", required=True, help="Independently trusted digest for the specific Linux app")
+        options = cli.parse_args()
+        print(json.dumps(probe(options.app, options.sha256, options.distribution), indent=2, sort_keys=True))

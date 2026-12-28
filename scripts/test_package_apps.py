@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import check_app_install as clean
 import package_apps as app
 from package_apps import sha
 
@@ -26,6 +27,7 @@ class SmallDownloads(unittest.TestCase):
             "integrations/local/peer.py", "examples/addons/vouchers.json", "tests/fixtures/lanes/test.py",
             "licenses/rust/licenses/LICENSE", "src/main.rs", "scripts/smoke.sh", "benchmark/raw.csv"}
         self.shared = {name: ("public " + name).encode() for name in paths}
+        self.shared[app.START] = (Path(__file__).resolve().parents[1]/app.START).read_bytes()
         self.binaries = {t: t.encode() for t in app.packages.TARGETS}
         all_files = dict(self.shared)
         for t, data in self.binaries.items():
@@ -55,6 +57,40 @@ class SmallDownloads(unittest.TestCase):
                 self.assertEqual(contents[name], self.shared[name])
         with self.assertRaises(FileExistsError):
             app.make(self.apps, self.root, self.bundle)
+
+    def test_clean_install_blocks_unrelated_archive_or_unbound_result(self):
+        self.bundle.meta["checker"] = "c" * 64
+        app.make(self.apps, self.root, self.bundle)
+        path = self.apps / app.archive_name(clean.TARGET)
+        digest = sha(path.read_bytes())
+        data = self.binaries[clean.TARGET]
+
+        def pretend(folder):
+            self.assertEqual((folder / "bh").read_bytes(), data)
+            self.assertEqual((folder / "bh").stat().st_mode & 0o777, 0o755)
+            self.assertFalse((folder / "src").exists())
+            return dict(installation=dict(host=dict(binary_sha256=sha(data)), checker="c" * 64,
+                                          build_sha256=self.bundle.common["BUILD.json"]))
+
+        with patch.object(app, "audited", return_value=self.bundle) as checked:
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                clean.probe(path, "0" * 64, self.root)
+            checked.assert_not_called()
+            other = self.apps / app.archive_name("linux-arm64")
+            with self.assertRaisesRegex(ValueError, "Linux x86"):
+                clean.probe(other, sha(other.read_bytes()), self.root)
+            with patch.object(clean, "isolated", side_effect=pretend) as probe:
+                status = clean.probe(path, digest, self.root)
+                self.assertEqual(status["sha256"], digest)
+                self.assertFalse(probe.call_args.args[0].exists())
+                self.bundle.meta["checker"] = "a" * 64
+                with self.assertRaisesRegex(ValueError, "Installed results"):
+                    clean.probe(path, digest, self.root)
+                self.assertFalse(probe.call_args.args[0].exists())
+                self.bundle.common["scripts/check_install.py"] = "0" * 64
+                with self.assertRaisesRegex(ValueError, "App member"):
+                    clean.probe(path, digest, self.root)
+                self.assertEqual(probe.call_count, 2)
 
     def test_no_partial_or_unaudited_input(self):
         with self.assertRaisesRegex(ValueError, "Missing app"):

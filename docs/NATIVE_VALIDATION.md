@@ -65,6 +65,10 @@ Expect `5.0.0-alpha.10`. From the extracted folder, run `./bh` on Linux or macOS
 
 For a [first task](TERMINAL_GOALS.md), check the selected model and permissions before submitting a message. Read only can still send permitted code to the chosen model. Trusted can save eligible project changes. Sandboxed lets you work across folders on private copies. Full access lets commands run as you in any folder, use the network and modify or delete files without further confirmation. The [offline checkout walkthrough](QUICKSTART.md) is a way to try local tools without sending code.
 
+### Preview a file before login
+
+From a new chat in the extracted app folder, type `/read examples/checkout/shop/pricing.py` and then `/view examples/checkout/shop/pricing.py`. Look for `invoice_total`. Type `?`, press Esc and type `/exit`. This checks local file selection, the preview and the editor without granting project access or calling a model.
+
 ## Test the installation offline
 
 Stay in the extracted folder. This test needs `bh` or `bh.exe` beside `BUILD.json`. The source ZIP omits the binary. The combined ZIP places executables under `bin/` and supports a [separate host test](BUILD.md#build-the-cli-locally). Choose a fresh report filename outside the package for each run, or omit `--out` to see only the summary.

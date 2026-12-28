@@ -50,6 +50,8 @@ Open Bolt in the bundled [checkout folder](../examples/checkout/). From a fresh 
 
 ## Check a detail without calling the model
 
+**Without an account**, select a file with `/read shop/pricing.py`, then use `/view shop/pricing.py` to open it locally. Use `/clear` to release that selection. The project-wide `/permissions` picker binds the choice to a configured provider.
+
 After choosing project permissions in this chat, try `/files`, `/find invoice_total` or `/view shop/pricing.py:4-7`. Bolt checks your saved permission and current project folder, then reads locally. There is no model request. Use `/more` for another page. An explicit selection such as `/read shop/pricing.py` takes precedence. If another terminal replaces the grant, choose `/permissions` again.
 
 Use `/find-all ["invoice_total","delivery_fee"]` for several literal searches. On a large, flat Linux x86-64 source directory, `/find-all --parallel ["invoice_total","delivery_fee"]` can use [three readers](SEARCH8192.md). It reports when it falls back to the ordinary reader.

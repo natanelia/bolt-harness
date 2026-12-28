@@ -307,6 +307,12 @@ python3 -ISB scripts/package_apps.py --distribution "$DIST" --verify "$DIST/apps
 
 The packager refuses an existing output directory. Verification requires the exact file inventory, readback, digests and permissions. Neither command runs an executable from an archive. Follow the [native installation test](NATIVE_VALIDATION.md#test-the-installation-offline) on each supported OS.
 
+For a clean Linux x86-64 first run, use the trusted app archive and its full SHA-256 as `APP` and `APP_SHA`. This command requires Bubblewrap, user namespaces, a merged `/usr` layout and `/usr/bin/python3`. It verifies the package, then launches the actual application with a fresh home, a read-only app folder, no host network, no account and no Codex installation. It follows `START.md` through the local preview, keyboard help and exit before testing the bundled installer checks.
+
+```sh
+python3 -ISB scripts/check_app_install.py --distribution "$DIST" --app "$APP" --sha256 "$APP_SHA"
+```
+
 ### Historical alpha.6 inputs
 
 `scripts/check_alpha6.py` audits older samples using `evidence/alpha6/inputs.json.gz`. This pinned data holds the controller input blobs from `7e7893ca3a0dfac1b4a05c26e59c2bd87fe58e01` and the sign-in test and fixture from `dec68b8a3f4639ccab0d78600ce86c99d6346672`. The offline audit reads those bytes without executing them. Measurements apply only to the binary and harness identified by the corresponding report. For a working source build, `python3 scripts/test_inputs.py` independently checks the sorted checker inputs, including the pinned guest probe.

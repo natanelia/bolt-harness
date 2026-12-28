@@ -8,8 +8,9 @@ Bolt is a coding agent for your terminal. It can trace a bug, edit your code and
 
 1. Extract the archive into a new folder outside your projects. Open a terminal there.
 2. On Linux or macOS, run `./bh`. In Windows PowerShell, run `.\bh.exe`.
-3. Enter `/permissions` and choose **Read only**. Then enter `/view examples/checkout/shop/pricing.py`. Locate the subtotal calculation. This local preview needs no account or test runner.
-4. Press `?` in an empty composer for shortcuts. Enter `/exit` to leave.
+3. Enter `/read examples/checkout/shop/pricing.py` to select one file.
+4. Enter `/view examples/checkout/shop/pricing.py` and look for `invoice_total`. This local preview needs no account or test runner.
+5. Press `?` in an empty composer for shortcuts. Press Esc to close them and enter `/exit` to leave.
 
 ## Work in your project
 
@@ -17,7 +18,7 @@ Open a terminal in your project and start the extracted executable using its ful
 
 Try asking “Where is the delivery fee calculated? Show me the line.” Then ask for a change in the same chat.
 
-Use `/permissions` between requests to choose what Bolt can do.
+With a model connected, use `/permissions` between requests to choose what Bolt can do. For ordinary work you can just describe the task. Bolt chooses which code to inspect.
 
 | Choice | What happens |
 | --- | --- |
