@@ -1,0 +1,41 @@
+Profile  windows-x86_64  compatibility only
+Executable SHA-256  89274ae873b1dc963dc238c92a4ac00f4451d2c36ba91ef4ea677a046a0aef5f
+Smoke SHA-256  da657f389d8afa58462bea2317863a3cceac302d22e6022bad32e58b7c49a038
+Carrier  sha256:9c06bd75343661978b8ae5ffed3a26ca7c7399f519555a326a9407c27de4c124
+
+wine-10.7
+wine: created the configuration directory '/tmp/home/prefix'
+bh 5.0.0-alpha.10
+ChatGPT sign-in help and noninteractive denial passed
+Bolt 5.0.0-alpha.10   ·   windows-x86_64
+  Provider      direct ChatGPT · no CLI required
+  ChatGPT       not probed
+  Session       JSON Lines · local MCP stdio
+  Source        private edits and inspection
+  Text checks   available
+  Linux guest   unsupported host profile
+  Profile       linux-amd64/qemu-checkpoint/1
+  Bedrock       opt-in · AWS bearer token
+  Host apply    disabled
+  No inference or project code ran.
+Investigation and versioned citation passed
+Skill selection and private preview passed
+Code Mode, extension lookup and two citations passed
+Direct extension invocation under read-only selection passed
+Project session navigation and latest checkpoint passed
+MCP preflight blocked on unsupported platform
+Four independent literal searches passed
+Grouped search and exact private repair passed
+Focused first decision and two checks passed
+Preselected searches and identical private patch passed
+Filtered name listing and ordered line ranges passed
+Private deletion and independent patch replay passed
+Grouped 128 KiB read and two citations passed
+Pinned 1 MiB search and withheld stale preview passed
+Two private revisions and three checks passed
+Private continuation under fresh grants and checks passed
+Independent recheck of retained revision passed
+Guarded export and inverse readback passed
+Review, export, independent check and preserved working bytes passed
+Denied traversal and stale directory checks passed
+BOLT-PORTABLE-PASS

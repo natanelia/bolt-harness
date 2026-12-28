@@ -2,6 +2,22 @@
 
 The IR belongs to the `bh` harness. These builds compile Rust and its dependencies. They do not download a model, send a prompt or execute code from a selected project.
 
+## Alpha.10 module inventory
+
+The [checkpoint build](../evidence/alpha10/platforms/builds.jsonl) at `d893691` produced the executable and the IR for each target in the same compiler invocation. The controller column counts `bh.ll` alone. On Linux x86-64 the separate `bolt-core` module adds 190 definitions. [Module manifests](../evidence/alpha10/ir/) include individual sizes, target triples and SHA-256 digests.
+
+| Target | Modules | Controller functions | Controller IR bytes | Total IR bytes | Executable bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x86_64 | 98 | 3,633 | 192,521,739 | 263,823,042 | 8,771,808 |
+| linux-arm64 | 97 | 3,578 | 188,556,341 | 258,936,294 | 7,371,200 |
+| macos-arm64 | 95 | 3,531 | 187,543,083 | 255,984,506 | 7,347,776 |
+| macos-x86_64 | 96 | 3,531 | 188,697,444 | 258,166,798 | 8,358,160 |
+| windows-x86_64 | 101 | 3,510 | 184,196,884 | 254,313,347 | 8,366,080 |
+| windows-arm64 | 102 | 3,511 | 182,001,249 | 250,792,943 | 6,902,272 |
+| All targets | 589 | 21,294 | 1,123,516,740 | 1,542,016,930 | 47,117,296 |
+
+The companion `Bolt-5.0.0-alpha.10-all-llvm-ir.zip` contains all six targets and two function indexes per target. Its size is 169,672,420 bytes. Its SHA-256 digest is `a925dc5b9af622eb68bba053c3aaaef599031d036243c5557381e4a106435ec8`.
+
 ## Alpha.9 module inventory
 
 Each target includes its controller, core crate and dependency modules from the release build. The controller count is for `bh.ll` alone. The Linux x86-64 `bolt-core` module contributes another 156 indexed functions. All byte counts refer to uncompressed modules and individual executable slices. [Coverage by host](../evidence/alpha9/platforms/README.md) distinguishes compilation from native tests.
@@ -46,9 +62,9 @@ The [archived build records](../evidence/alpha7/platforms/builds.jsonl) and [mod
 
 ## Inspect the emitted code
 
-Open `linux-x86_64/bh.ll` in the IR bundle, or decompress the separate `.ll.gz` download. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
+Open `linux-x86_64/bh.ll` in the IR bundle, or decompress the matching `.ll.gz` file if supplied. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
 
-Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The alpha.9, alpha.8 and alpha.7 archives include both indexes for every platform.
+Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The alpha.10, alpha.9, alpha.8 and alpha.7 archives include both indexes for every platform.
 
 ```sh
 cd linux-x86_64
@@ -69,7 +85,7 @@ done
 
 The other `.ll` files are the modules emitted by Rust's ThinLTO build, including dependencies and parts of the Rust standard library. Each file is an independent module. Concatenation would introduce conflicting LLVM names and metadata. The assembly and native libraries supplied by the platform linker need not have an LLVM representation.
 
-See the [build records](../evidence/alpha9/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha9/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
+See the [build records](../evidence/alpha10/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha10/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
 
 ## Emit only the local target
 
@@ -115,12 +131,12 @@ The original per-target ZIP digests refer to the separate capture archives. The 
 
 ## Verify the packaged pair
 
-Use the matching Linux x86-64 Rust 1.100.1 toolchain with its LLVM 23.1.5 shared library. Run the following on trusted local builds. Keep the original archive names and each adjacent `SHA256SUMS` file. The [download instructions](../evidence/alpha9/platforms/README.md) also cover using one combined checksum list. The script checks the six executable slices, matches the two sets of manifests and runs `LLVMVerifyModule` on each emitted module. It also rebuilds every controller index and checks the referenced function boundaries.
+Use the matching Linux x86-64 Rust 1.100.1 toolchain with its LLVM 23.1.5 shared library. Run the following on trusted local builds. Keep the original archive names and each adjacent `SHA256SUMS` file. The [release instructions](RELEASE10_CHECKS.md) describe the required inputs. The script checks the six executable slices, matches the two sets of manifests and runs `LLVMVerifyModule` on each emitted module. It also rebuilds every controller index and checks the referenced function boundaries.
 
 ```sh
 python3 -EsB scripts/verify_release.py \
-  dist/alpha9/Bolt-5.0.0-alpha.9-preview-all.zip \
-  dist/alpha9/ir/Bolt-5.0.0-alpha.9-all-llvm-ir.zip \
+  dist/alpha10/Bolt-5.0.0-alpha.10-preview-all.zip \
+  dist/alpha10/ir/Bolt-5.0.0-alpha.10-all-llvm-ir.zip \
   --out readback.json
 ```
 
