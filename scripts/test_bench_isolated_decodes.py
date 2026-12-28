@@ -45,6 +45,25 @@ class IsolatedDecodes(unittest.TestCase):
                 lab.trial.compare([r["observation"] for r in lab.audit(SCRIPTED)[::2]],
                                   [r["observation"] for r in rows[::2]])
 
+    def test_after_edit_filter_never_activated_on_the_release_model_run(self):
+        with patch("subprocess.Popen", side_effect=AssertionError):
+            rows = release.audit(ROOT / "preview-paired.jsonl", False)
+            controls = release.audit(ROOT / "preview-scripted.jsonl", True)
+        self.assertEqual(len(rows), 24)
+        for group in (rows, controls):
+            for a, b in zip(group[::2], group[1::2], strict=True):
+                x, y = a["observation"], b["observation"]
+                self.assertEqual(x["actions"], y["actions"])
+                self.assertEqual(x["grade"], y["grade"])
+        for report in release.summary(rows).values():
+            self.assertEqual((report["exact_answers"], report["exact_saves"], report["exact_candidates"]),
+                             (1, 0, 0))
+            self.assertEqual(report["reported"], dict(reported_turns=15, local_requests=15,
+                                                      input_tokens=14856, output_tokens=458))
+            self.assertEqual(report["status"], {"answered": 4, "partial": 3, "blocked": 5})
+        self.assertFalse(any(e["op"] in ("change", "finish-change") for r in rows
+                             for e in r["observation"]["actions"]))
+
     def test_invalid_evidence_cannot_be_joined_or_summarized(self):
         original = list(map(json.loads, SCRIPTED.read_bytes().splitlines()))
         with tempfile.TemporaryDirectory() as home:

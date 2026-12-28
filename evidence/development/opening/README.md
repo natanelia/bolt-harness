@@ -68,3 +68,16 @@ python3 -IB scripts/bench_release_decodes.py --audit evidence/development/openin
 taskset -c 0,1 "$PYTHON" -IB scripts/bench_release_decodes.py --capture "$WORK/check.jsonl" --binary "$BH"
 taskset -c 0,1 "$PYTHON" -IB scripts/bench_release_decodes.py --capture "$WORK/paired.jsonl" --binary "$BH" --scripted "$WORK/check.jsonl" --gguf "$GGUF"
 ```
+
+### Alpha.10 with the CPU model
+
+[All 24 model attempts](preview-paired.jsonl) completed on 28 December. **No change was proposed in either arm.** The after-edit filter therefore never had a chance to intervene. The result says nothing about its effect once an edit is made.
+
+| Qwen2.5-Coder 1.5B Q4_K_M | Exact answers | Exact saves | Reported input / output tokens | Peer startup | Entire trial arm |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guided | 1/6 | 0/6 | 14,856 / 458 | 69.08 s | 637.25 s |
+| Inspect again after editing | 1/6 | 0/6 | 14,856 / 458 | 75.89 s | 654.41 s |
+
+Both arms had 15 reported decisions for 12 tasks. Five tasks stopped on an unrelated lookup, three repeated a read of the target and four ended with an answer. Only the integer question had both the correct value and citation. Three repairs received answers without edits. The trial used CPUs 0 and 1 on a shared Linux host while other local model trials used CPUs 2 and 3. The different launch times cannot establish a scheduling effect.
+
+Use `python3 -ISB scripts/bench_release_decodes.py --audit evidence/development/opening/preview-paired.jsonl`. The next [line presentation](../../../experiments/local/line-tools/README.md) changes the first choice, where this loss occurred.
