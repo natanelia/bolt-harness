@@ -95,6 +95,12 @@ class LazyModel:
             def __init__(self):
                 pass
 
+            @property
+            def expiry(self):
+                # The first authenticated frame arrives before there is
+                # a cache. Later partial frames still obey its true TTL.
+                return holder.backend.expiry if holder.backend is not None else None
+
             def infer(self, request, checkpoint, pid, profile, key):
                 return holder.load(checkpoint).infer(request, checkpoint, pid, profile, key)
 

@@ -17,6 +17,7 @@ spec.loader.exec_module(app)
 
 
 class Prefix:
+    expiry = 1024
     remaining = Mock(return_value=2)
     infer = Mock(return_value="answer")
     clear = Mock()
@@ -63,6 +64,25 @@ class LocalChat(unittest.TestCase):
             cached.infer("request", check, 3, "profile", "key")
             peer.llama_backend.assert_called_once_with(Path(f"/proc/self/fd/{lazy.fd}"), 3, op_first=True,
                                                       guide=True, interrupt_eval=True, reuse_prefix=True)
+
+    def test_peer_reads_a_frame_before_and_after_loading(self):
+        entry = importlib.util.spec_from_file_location("reference_peer", HERE / "peer.py")
+        peer = importlib.util.module_from_spec(entry)
+        entry.loader.exec_module(peer)
+        with fake() as (_, _, lazy, module, target, _):
+            cached = lazy.cached()
+            self.assertIsNone(cached.expiry)
+            conn = Mock()
+            conn.recv.side_effect = [b"fir", b"st", b"next"]
+            self.assertEqual(peer.exact(conn, 5, cached), b"first")
+            module.llama_backend.assert_not_called()
+            lazy.load(lambda: None)
+            self.assertEqual(cached.expiry, 1024)
+            with patch.object(peer.select, "select", return_value=([conn], [], [])) as ready:
+                self.assertEqual(peer.exact(conn, 4, cached), b"next")
+                ready.assert_called_once_with([conn], [], [], 2)
+            target.expiry = None
+            self.assertIsNone(cached.expiry)
 
     def test_no_prefix(self):
         with fake(False) as (_, _, lazy, peer, target, _library):
