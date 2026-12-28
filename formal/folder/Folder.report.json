@@ -1,0 +1,406 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 17,
+      "distinct": 254,
+      "generated": 307,
+      "mutations": {
+        "across_tasks": {
+          "steps": 11,
+          "violated": "Visits"
+        },
+        "after_bad_input": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "after_command": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "always_check": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "any_grant": {
+          "steps": 7,
+          "violated": "Access"
+        },
+        "changed_during_check": {
+          "steps": 10,
+          "violated": "Refusal"
+        },
+        "forget_prior_path": {
+          "steps": 17,
+          "violated": "Rechecked"
+        },
+        "hash_draft": {
+          "steps": 12,
+          "violated": "Visits"
+        },
+        "ignore_grant": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "ignore_inode": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "ignore_omitted": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "ignore_path": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "ignore_root": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "keep_failed": {
+          "steps": 7,
+          "violated": "Retention"
+        },
+        "local_overlay": {
+          "steps": 5,
+          "violated": "Answers"
+        },
+        "missing_grant": {
+          "steps": 7,
+          "violated": "Access"
+        },
+        "model_disk": {
+          "steps": 11,
+          "violated": "Answers"
+        },
+        "old_bytes": {
+          "steps": 9,
+          "violated": "Observed"
+        },
+        "only_first_file": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "only_one_walk": {
+          "steps": 4,
+          "violated": "Visits"
+        },
+        "refuse_same_pin": {
+          "steps": 10,
+          "violated": "Available"
+        },
+        "replace_private_pin": {
+          "steps": 12,
+          "violated": "Refusal"
+        },
+        "reuse_query": {
+          "steps": 9,
+          "violated": "Answers"
+        },
+        "skip_check_entry": {
+          "steps": 10,
+          "violated": "Visits"
+        },
+        "skip_check_exit": {
+          "steps": 10,
+          "violated": "Refusal"
+        },
+        "skip_display_check": {
+          "steps": 9,
+          "violated": "Refusal"
+        },
+        "trust_old_pin": {
+          "steps": 11,
+          "violated": "Rechecked"
+        },
+        "unchanged_hit_count": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "unchecked_guard": {
+          "steps": 11,
+          "violated": "Rechecked"
+        },
+        "unchecked_read": {
+          "steps": 11,
+          "violated": "Refusal"
+        },
+        "unsafe_tail": {
+          "steps": 10,
+          "violated": "Refusal"
+        },
+        "wrong_overlay": {
+          "steps": 11,
+          "violated": "Refusal"
+        }
+      },
+      "version": "0.0.24",
+      "witnesses": {
+        "ChangedMiss": {
+          "steps": 11,
+          "violated": "NeverChangedMiss"
+        },
+        "FirstMiss": {
+          "steps": 5,
+          "violated": "NeverFirstMiss"
+        },
+        "ForeignProof": {
+          "steps": 10,
+          "violated": "NeverForeignProof"
+        },
+        "LateChange": {
+          "steps": 11,
+          "violated": "NeverLateChange"
+        },
+        "LocalReturn": {
+          "steps": 15,
+          "violated": "NeverLocalReturn"
+        },
+        "Masked": {
+          "steps": 11,
+          "violated": "NeverMasked"
+        },
+        "MixedReads": {
+          "steps": 9,
+          "violated": "NeverMixedReads"
+        },
+        "ModelReturn": {
+          "steps": 17,
+          "violated": "NeverModelReturn"
+        },
+        "NewApproval": {
+          "steps": 10,
+          "violated": "NeverNewApproval"
+        },
+        "NewHit": {
+          "steps": 10,
+          "violated": "NeverNewHit"
+        },
+        "NewQuery": {
+          "steps": 9,
+          "violated": "NeverNewQuery"
+        },
+        "OtherStale": {
+          "steps": 17,
+          "violated": "NeverOtherStale"
+        },
+        "PrivateEdit": {
+          "steps": 11,
+          "violated": "NeverPrivateEdit"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 17,
+      "distinct": 254,
+      "generated": 307,
+      "mutations": {
+        "across_tasks": {
+          "steps": 11,
+          "violated": "Visits"
+        },
+        "after_bad_input": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "after_command": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "always_check": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "any_grant": {
+          "steps": 7,
+          "violated": "Access"
+        },
+        "changed_during_check": {
+          "steps": 10,
+          "violated": "Refusal"
+        },
+        "forget_prior_path": {
+          "steps": 17,
+          "violated": "Rechecked"
+        },
+        "hash_draft": {
+          "steps": 12,
+          "violated": "Visits"
+        },
+        "ignore_grant": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "ignore_inode": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "ignore_omitted": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "ignore_path": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "ignore_root": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "keep_failed": {
+          "steps": 7,
+          "violated": "Retention"
+        },
+        "local_overlay": {
+          "steps": 5,
+          "violated": "Answers"
+        },
+        "missing_grant": {
+          "steps": 7,
+          "violated": "Access"
+        },
+        "model_disk": {
+          "steps": 11,
+          "violated": "Answers"
+        },
+        "old_bytes": {
+          "steps": 9,
+          "violated": "Observed"
+        },
+        "only_first_file": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "only_one_walk": {
+          "steps": 4,
+          "violated": "Visits"
+        },
+        "refuse_same_pin": {
+          "steps": 10,
+          "violated": "Available"
+        },
+        "replace_private_pin": {
+          "steps": 12,
+          "violated": "Refusal"
+        },
+        "reuse_query": {
+          "steps": 9,
+          "violated": "Answers"
+        },
+        "skip_check_entry": {
+          "steps": 10,
+          "violated": "Visits"
+        },
+        "skip_check_exit": {
+          "steps": 10,
+          "violated": "Refusal"
+        },
+        "skip_display_check": {
+          "steps": 9,
+          "violated": "Refusal"
+        },
+        "trust_old_pin": {
+          "steps": 11,
+          "violated": "Rechecked"
+        },
+        "unchanged_hit_count": {
+          "steps": 9,
+          "violated": "Visits"
+        },
+        "unchecked_guard": {
+          "steps": 11,
+          "violated": "Rechecked"
+        },
+        "unchecked_read": {
+          "steps": 11,
+          "violated": "Refusal"
+        },
+        "unsafe_tail": {
+          "steps": 10,
+          "violated": "Refusal"
+        },
+        "wrong_overlay": {
+          "steps": 11,
+          "violated": "Refusal"
+        }
+      },
+      "version": "1.8.0",
+      "witnesses": {
+        "ChangedMiss": {
+          "steps": 11,
+          "violated": "NeverChangedMiss"
+        },
+        "FirstMiss": {
+          "steps": 5,
+          "violated": "NeverFirstMiss"
+        },
+        "ForeignProof": {
+          "steps": 10,
+          "violated": "NeverForeignProof"
+        },
+        "LateChange": {
+          "steps": 11,
+          "violated": "NeverLateChange"
+        },
+        "LocalReturn": {
+          "steps": 15,
+          "violated": "NeverLocalReturn"
+        },
+        "Masked": {
+          "steps": 11,
+          "violated": "NeverMasked"
+        },
+        "MixedReads": {
+          "steps": 9,
+          "violated": "NeverMixedReads"
+        },
+        "ModelReturn": {
+          "steps": 17,
+          "violated": "NeverModelReturn"
+        },
+        "NewApproval": {
+          "steps": 10,
+          "violated": "NeverNewApproval"
+        },
+        "NewHit": {
+          "steps": 10,
+          "violated": "NeverNewHit"
+        },
+        "NewQuery": {
+          "steps": 9,
+          "violated": "NeverNewQuery"
+        },
+        "OtherStale": {
+          "steps": 17,
+          "violated": "NeverOtherStale"
+        },
+        "PrivateEdit": {
+          "steps": 11,
+          "violated": "NeverPrivateEdit"
+        }
+      }
+    }
+  },
+  "inputs": {
+    "formal/audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "formal/check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "formal/check_sandboxed_chat.py": "b2bb18bce5ab7d5bbb3dcd0484c52d97de146ffcd7b8d99405f335d80a95ec04",
+    "formal/folder/Folder.cfg": "437ba67e02698eda7c3b68386fd346f8e2f42095aafdd1979c48beca9e030f62",
+    "formal/folder/Folder.tla": "25acf6978c897a70884b4b1a288d99a7afc9deb74d997c5d6aaa17a0723b98ad",
+    "formal/folder/check_folder.py": "2cd11414a742bd7bb16ee30fbe4c8954ab165493e4fc0b568e8e1b3b8a8378c3",
+    "formal/package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95",
+    "formal/recorded.py": "2e8fb4aa1472fe5b99fcb4a7132517bdd412c4c8f2d2009ca1a688cf4c859d7e",
+    "formal/selected/verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956",
+    "scripts/check_sandbox_folders.py": "2fc7a816e025ca1232d36d4c116b63f654a6df0bab19a7339375f252c3bc8b2d",
+    "scripts/check_sandbox_walks.py": "b193264d21fab0a1ec26665e127c83f2557c7f4aaab1c9f60feb2e8fa79a1f46",
+    "src/agent.rs": "a9c3d8b3479f1cb2b2f51d6d70d024073da4438125d5b885f3a617765324421c",
+    "src/chat.rs": "3738a2ad77db32eed633deeb06db8bb3f5e428589908ed82fd37e6c9fd547830",
+    "src/sandbox.rs": "33ae9249395469b9bb1f89c593ec1bf99de05d3fd0bfe62cc6957b1c49e7ff93",
+    "src/source.rs": "d06a657bc7f27d4d73e8fb9f6a764a11454d008d6efa3eba30ace2f5fa8c3466",
+    "src/source/across.rs": "d7a04c06dd232183991375c6ccc74c4dff3bfee2c77b6ad9fd106dd114a5c1d9",
+    "src/source/scan.rs": "ea105402ea906fff3ce0ab7d8f69369ba895b54a80f80fde2e3dd90ec22d38b2",
+    "src/source/scan/folder.rs": "ed45068d9e372ce4300ac11be167ab332f3a3321e4bcaf4e65d91894cc6cf53d",
+    "src/store/trust.rs": "fdc029729132f5ea45f50f986a1cd9a88129f50c7ed493addcda4d90f3985307"
+  },
+  "revision": "54f45bcea581f5a7ba893ddf0a3386c663619e45"
+}
