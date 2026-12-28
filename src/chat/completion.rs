@@ -5,7 +5,8 @@ use crate::{sandbox, source::across, store::trust::Access};
 use bolt_core::editor::completion::{Answer, Choices, Pending};
 use std::{
     path::Path,
-    thread::{self, JoinHandle},
+    sync::{Arc, Weak, atomic::AtomicBool},
+    thread,
 };
 
 const UNAVAILABLE: &str = "Names unavailable · check /permissions";
@@ -119,7 +120,7 @@ impl Reference {
 pub(super) struct Picker {
     // No queue or idle thread. An unresponsive filesystem can occupy
     // at most one slot, including after cancellation or a project change.
-    worker: Option<JoinHandle<()>>,
+    active: Weak<AtomicBool>,
 }
 
 impl Picker {
@@ -129,7 +130,7 @@ impl Picker {
             return None;
         }
         let grant = session.memory.grant()?.to_owned();
-        if self.worker.as_ref().is_some_and(|job| !job.is_finished()) {
+        if self.active.strong_count() != 0 {
             return Some(Pending::unavailable("Lookup busy · Tab to retry"));
         }
         let (pending, cancel, reply) = Pending::channel();
@@ -137,14 +138,19 @@ impl Picker {
         let state = session.state.clone();
         let mut limits = session.limits.clone();
         limits.seconds = Some(limits.seconds.unwrap_or(2).min(2));
+        // The editor owns a strong reference until it consumes the reply
+        // or cancels. The worker holds one only for the filesystem read.
+        self.active = Arc::downgrade(&cancel);
         let clock = Clock::new(limits, cancel);
-        self.worker = thread::Builder::new()
+        let _ = thread::Builder::new()
             .name("bolt-names".into())
             .spawn(move || {
                 let answer = target.load(&setup, state.as_deref(), &grant, &clock);
+                // Release the slot before the next Tab can see this answer.
+                // A finished lookup may still have a thread exiting.
+                drop(clock);
                 let _ = reply.try_send(answer);
-            })
-            .ok();
+            });
         Some(pending)
     }
 }
