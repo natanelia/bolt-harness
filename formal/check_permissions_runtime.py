@@ -31,8 +31,8 @@ from compare import require, sha, terminal as events
 
 # An Euler circuit visits every ordered pair exactly once, including each
 # permission being reselected without changing its name.
-ROUTE = "rryrfyyffr"
-LABELS = {"r": "Read only", "y": "Trusted", "f": "Full access"}
+ROUTE = "rryrsrfyysyfssffr"
+LABELS = {"r": "Read only", "y": "Trusted", "s": "Sandboxed", "f": "Full access"}
 SOURCE = "sample.py"
 BODY = b"color = 'Grey'\nkeep = 42\n"
 FIELDS = "/statusline permissions requests input output cached"
@@ -206,7 +206,9 @@ def matrix(binary, home, env):
             marker.unlink(missing_ok=True)
             observed = wire(home)
             require(len(observed) == count, "Extra model request")
-            expected = dict(live=allowed, project_edits=key == "y", host_commands=allowed)
+            expected = dict(live=key in "sf", project_edits=key == "y", host_commands=allowed)
+            if key == "s":
+                expected.update(sandboxed=True, private_edits=True)
             require(all(row["permissions"] == expected for row in observed[-cost - 2:]),
                     "Permission projection is stale")
     # Switching access and starting new turns must leave the local request
@@ -264,9 +266,14 @@ def running_child(binary, home, env, replacement):
         permit(other, home, replacement)
         rebound, renewed = grant(home, replacement)
         require(binding == rebound and generation != renewed, "Missing generation replacement")
-        stopped = receive(active.fd, b"Resolve the uncertain effect", 6)
-        require(b"Recovery required" in stopped and b"Host command interrupted" in stopped,
-                "Interruption was presented as a clean result")
+        # A revoked grant cannot deliver detailed task output. It must
+        # disclose the uncertain effect and direct the user to this receipt.
+        stopped = receive(active.fd, b"No retry.", 6)
+        journal, = set((home / "state").glob("*.bolt")) - prior
+        require(all(marker in stopped for marker in (
+            b"Recovery required", b"trust was revoked or changed", b"Host commands may have changed files.",
+            b"Review task " + journal.stem.encode(), b"Resolve the uncertain effect", b"No retry."))
+            and b"Marker written." not in stopped, "Missing revocation warning or uncertain effect")
         with (sibling / "running").open() as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         require(not (sibling / "unexpected").exists(), "The child completed after permission changed")
@@ -279,6 +286,8 @@ def running_child(binary, home, env, replacement):
     require(replay.returncode == 6 and event["exit"] == 6 and event["status"] == "unresolved",
             f"Expected an unresolved receipt. Got {list(event.keys())}")
     receipt = event["receipt"]
+    require(any(p["status"] == "unresolved" and "Host command interrupted" in p["reason"]
+                for p in receipt["reasons"]), "Missing interruption diagnostic from the private receipt")
     require(receipt["status"] == "unresolved" and len(receipt["unresolved_effects"]) == 1
             and receipt["host_commands"] == 1 and receipt["host_changes"] is None
             and receipt["after"] is None and receipt["usage"]["local_requests"] == 1,
@@ -303,12 +312,12 @@ def exercise(binary, home):
             summary = matrix(binary, home, env)
             old_span(binary, home, env)
             pending_reply(binary, home, env)
-            for replacement in ("r", "f"):
+            for replacement in LABELS:
                 running_child(binary, home, env, replacement)
             require((project / SOURCE).read_bytes() == BODY and len(list(project.iterdir())) == 1,
                     "Fixture project changed")
             require(sha(binary) == digest, "Binary changed during the fixture run")
-            return dict(schema="bolt.permissions-test/1", binary=digest, script=sha(HERE),
+            return dict(schema="bolt.permissions-test/2", binary=digest, script=sha(HERE),
                         inference=False, matrix=summary, prior_span="expired", late_reply="blocked",
                         child="stopped on downgrade and regrant, exit 6, no retry")
         finally:

@@ -52,7 +52,7 @@ Run the [Unix terminal test](check_permissions_runtime.py) separately with a bui
 python3 -ISB formal/check_permissions_runtime.py /absolute/path/to/bh
 ```
 
-The test visits all nine ordered permission transitions, including reselecting each permission. It checks the displayed usage, serialized local requests with only the current observation removed, permitted project reads and sibling writes, and stale citations. With two terminals it replaces a grant during a pending reply and during a running child. It checks that the child releases its lock and the receipt still reports one unresolved command after replay. The fixture fixes the help level, supplies synthetic usage and leaves cached tokens unknown. These observations cover the fixture process and local transport only.
+The runtime test joins the three original permissions with [Sandboxed](SandboxedChat.tla) and visits all 16 ordered pairs, including reselecting each permission. It checks the displayed usage, serialized local requests with only the current observation removed, permitted project reads and sibling writes, and stale citations. With two terminals it replaces a grant during a pending reply and during a running child. For each replacement permission, the test checks lock release, the terminal warning about possible host changes, the task ID and a refusal to retry. Replay must report one unresolved command, its interruption diagnostic and exit 6. The terminal with a revoked grant must withhold the previous answer. The fixture fixes the help level, supplies synthetic usage and leaves cached tokens unknown. These observations cover the fixture process and local transport only.
 
 ## Project chat with selected add-ons
 
