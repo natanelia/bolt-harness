@@ -234,7 +234,8 @@ class Measurements(TestCase):
             self.timing["checkers"][arm] = pin["checker"]
         self.groups = {key: dict(shape=key, pairs=100) for key in ("narrow", "wide")}
 
-        def search(path, binary):
+        def search(path, binary, *, historical):
+            self.assertIs(historical, True)
             self.assertEqual(binary, self.binary)
             return self.groups[path.stem]
 

@@ -12,6 +12,7 @@ import stat
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
+import archived10
 import bench_cli as cli
 import bench_first_screen as tty
 import bench_read_task as read
@@ -97,7 +98,7 @@ def header(name):
     return json.loads(raw)
 
 
-def expected(name, bolt, rounds):
+def expected(name, bolt, rounds, *, archived=False):
     """Reuse exact package and Linux launcher pins, with explicit alpha.10 differences."""
     data = header(name)
     del data["host"], data["start"]
@@ -111,13 +112,13 @@ def expected(name, bolt, rounds):
     if name in ("terminal", "pss"):
         data["markers"]["bolt"] = EDITOR
     if name in ("read-task", "edit-task"):
-        data["drivers"]["local"] = cli.digest(read.LOCAL)
+        data["drivers"]["local"] = (archived10.recorder if archived else cli.digest)(read.LOCAL)
     if name == "edit-task":
         data["drivers"]["edit_worker"] = cli.digest(edit.WORKER)
     return data
 
 
-def registration(binary, rounds):
+def registration(binary, rounds, *, archived=False):
     require(type(rounds) is int and rounds in (1, 100) and set(binary) == {"sha256", "bytes"}
             and type(binary["bytes"]) is int and binary["bytes"] > 0
             and type(binary["sha256"]) is str and len(binary["sha256"]) == 64
@@ -127,8 +128,9 @@ def registration(binary, rounds):
               *(Path(m.__file__) for m in (cli, tty, read, edit, read.oracle, edit.oracle, edit.revisions,
                                            historical)), *(HERE.with_name(s) for s in (
                   "compare.py", "measure_cli.py", "compare_phases.py"))]
+    digest = archived10.recorder if archived else cli.digest
     return dict(schema=SCHEMA, version=VERSION, rounds=rounds, candidate=binary,
-                drivers={p.name: cli.digest(p) for p in inputs}, pi_lock=PI_LOCK,
+                drivers={p.name: digest(p) for p in inputs}, pi_lock=PI_LOCK,
                 pi_modules=PI_TREE, markers=EDITOR, reference=HEADERS)
 
 
@@ -170,7 +172,7 @@ def save(path, record):
         os.fsync(out.fileno())
 
 
-def assess(name, path, plan):
+def assess(name, path, plan, *, archived=False):
     check = tty.audit_pss if name == "pss" else DRIVERS[name].audit
     with controls():
         head, summary = check(regular(path))
@@ -186,7 +188,7 @@ def assess(name, path, plan):
             and type(state["load"]) is list and len(state["load"]) == 3
             and all(type(v) in (int, float) and v >= 0 for v in state["load"]), "Incomplete host evidence")
     config = {k: v for k, v in head.items() if k not in ("host", "start")}
-    require(cli.encode(config) == cli.encode(expected(name, plan["candidate"], plan["rounds"])),
+    require(cli.encode(config) == cli.encode(expected(name, plan["candidate"], plan["rounds"], archived=archived)),
             "Wrong program, profile, scope or driver")
     return head, summary
 
@@ -265,11 +267,11 @@ def closest(metrics, kinds):
     return result
 
 
-def join(directory, plan):
+def join(directory, plan, *, archived=False):
     rounds = plan["rounds"]
     headers, tables = {}, {}
     for name in DRIVERS:
-        headers[name], tables[name] = assess(name, directory/filename(name), plan)
+        headers[name], tables[name] = assess(name, directory/filename(name), plan, archived=archived)
     commands = headers["commands"]
     historical.check_commands(commands)
     for name, header_ in headers.items():
@@ -326,13 +328,15 @@ def audit(directory, rounds, binary=None):
     require({p.name for p in directory.iterdir()} == {"plan.json", "receipt.json", *map(filename, DRIVERS)},
             "Incomplete, failed or mixed capture")
     plan = read_record(directory/"plan.json")
-    require(cli.encode(plan) == cli.encode(registration(plan["candidate"], rounds))
+    archived = (plan["candidate"]["sha256"] == archived10.LINUX
+                and plan["drivers"][HERE.name] == archived10.pinned(HERE))
+    require(cli.encode(plan) == cli.encode(registration(plan["candidate"], rounds, archived=archived))
             and (not binary or cli.pinned(binary) == plan["candidate"]), "Changed candidate, drivers or profile")
     terminal = read_record(directory/"receipt.json")
     completed = hashes(directory)
     require(terminal["files"] == completed and terminal["plan"] == cli.digest(directory/"plan.json"),
             "Changed evidence after capture")
-    result = join(directory, plan)
+    result = join(directory, plan, archived=archived)
     require(cli.encode(terminal) == cli.encode(receipt(directory, completed, result)),
             "Missing or changed result")
     return result

@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent/"pilot"))
 
+import archived10
 import local_transfer as bolt
 import local_pi_transfer_worker as worker
 import revision3_cli as release
@@ -27,14 +28,15 @@ NODE = release.CODEX/"runtimes/codex-primary-runtime/dependencies/node/bin/node"
 FORMS = ("scripted", "tokenize", "inference")
 
 
-def identity(form):
+def identity(form, *, archived=False):
+    checksum = archived10.recorder if archived else cli.digest
     historical = release.header("terminal")
     binaries = dict(historical["binaries"]["pi"], modules=release.PI_TREE)
     files = [HERE, WORKER, pilot.WORKER, bolt.HERE, release.HERE, release.read.PEER, release.edit.WORKER,
              *(Path(m.__file__) for m in (pilot, cli, release.read, release.tty))]
     return dict(schema="bolt.local-pi-transfer/1", form=form, fixture=bolt.sha(bolt.wire(bolt.CASES)),
                 package=binaries, version=historical["versions"]["pi"], lock=release.PI_LOCK,
-                bwrap=historical["drivers"]["bwrap"], inputs={f.name: cli.digest(f) for f in files},
+                bwrap=historical["drivers"]["bwrap"], inputs={f.name: checksum(f) for f in files},
                 model=None if form == "scripted" else bolt.MODEL, cpu=[2, 3], runtime="llama-cpp-python 0.3.19 CPU",
                 threads=2, context=16384, max_tokens=4096, temperature=0, reuse_prefix=False,
                 seconds=240, decisions=4, request_seconds=150, process_address_mib=4096)
@@ -223,8 +225,11 @@ def audit(path, expected=None):
             return obj
         head = read()
         form = head["config"]["form"]
+        pins = head["config"].get("inputs", {})
+        recorded = isinstance(pins, dict) and pins.get(HERE.name) == archived10.pinned(HERE)
+        candidate = identity(form, archived=True) if recorded else identity(form)
         require(form in FORMS and (expected is None or form == expected)
-                and bolt.wire(head["config"]) == bolt.wire(identity(form)), "Changed inputs")
+                and bolt.wire(head["config"]) == bolt.wire(candidate), "Changed inputs")
         rows = []
         for case, task in bolt.TRIALS:
             row = read()

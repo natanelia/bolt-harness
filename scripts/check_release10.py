@@ -14,6 +14,7 @@ import tarfile
 import zipfile
 import zlib
 
+import archived10
 import audit_platforms as platform
 import audit_platforms8
 import check_alpha9
@@ -57,7 +58,26 @@ def fingerprint(path, limit):
         return package.stream_digest(file)
 
 
+ARCHIVE = "4cfc3ebec129336b1365b6017d467c30dc2ad2442011c84cac57c2c6c1defc04"
+ARCHIVED_CONTROLLER = "d893691cdd8aa414b46f7cd577969747e1479185"
+
+
+def historical_inputs():
+    # Never derive historical trust from a caller-supplied records directory.
+    # This is the compressed controller transcript from the release checkout.
+    raw = read(LAB / "inputs.json.gz", 2 * MIB)
+    require(sha(raw) == ARCHIVE, "Changed alpha.10 input archive")
+    saved = decode_inputs(raw)
+    require(set(saved) == {"source", "controller"} and saved["controller"] == ARCHIVED_CONTROLLER,
+            "Unexpected historical controller")
+    files = {name: body.encode() for name, body in saved["source"].items()}
+    require(package.package_version(files) == VERSION, "Wrong archived controller release")
+    return files
+
+
 def input_files():
+    if platform.version_at(ROOT) != VERSION:
+        return historical_inputs()
     files = platform.current_inputs(ROOT)
     files["scripts/smoke.sh"] = read(ROOT / "scripts/smoke.sh")
     for folder in ("guest", "examples", "tests/fixtures/lanes"):
@@ -68,13 +88,17 @@ def input_files():
     return files
 
 
-def check_inputs(raw, revision, files):
+def decode_inputs(raw):
     # Bound expansion before parsing a saved source capture. Use only data
     # from the trusted source tree when reconstructing the checker.
     with gzip.GzipFile(fileobj=io.BytesIO(raw)) as reader:
         payload = reader.read(8 * MIB + 1)
     require(len(payload) <= 8 * MIB, "Oversized source capture")
-    saved = parse(payload)
+    return parse(payload)
+
+
+def check_inputs(raw, revision, files):
+    saved = decode_inputs(raw)
     require(set(saved) == {"controller", "source"} and saved["controller"] == revision
             and {name: body.encode() for name, body in saved["source"].items()} == files,
             "Archived controller, smoke driver or fixture changed")
@@ -150,6 +174,15 @@ def records(path, inputs=None):
     require(re.search(rb"^Linux \S+ x86_64$", files[PLATFORMS + LINUX + ".txt"], re.M),
             "Missing native Linux kernel record")
     return Records(path, header, builds, files, image.decode(), identity, checker, pin)
+
+
+def receipt_inputs(binary):
+    """Recheck the original platform and source, even for a copied result."""
+    original = records(LAB, LAB / "inputs.json.gz")
+    require(binary == original.linux["sha256"] == archived10.LINUX
+            and original.header["revision"] == ARCHIVED_CONTROLLER and original.inputs_sha256 == ARCHIVE,
+            "Unexpected alpha.10 Linux executable or source")
+    return original.files
 
 
 def native(release, label, body):
@@ -606,10 +639,9 @@ def witness_check(release, path, dist):
                       probe=dict(route="guest", fixture="lanes", inference=False, guest_verified=True,
                                  entitlement="unknown"), elapsed_us=elapsed, first_eligible_us=first,
                       **{k: approved[k] for k in keys}), "installed guest probe")
-    # Historical readers keep their archived local peer. Bind every add-on
-    # to the files that accompany this preview instead.
+    # This preview has a different peer from both the older captures and current development.
     selection = offline.expected(release.linux["sha256"], None)["agent-addons.json"]
-    selection["inputs"] = {name: sha(read(ROOT / name)) for name in offline.INPUTS}
+    selection["inputs"] = {name: archived10.recorder(ROOT / name) for name in offline.INPUTS}
     exact(parse(read(path / "offline/agent-addons.json")), selection, "add-on authority")
     require(all(sha(read(path / k, 2 * MIB)) == v for k, v in files.items()),
             "Lane records changed during replay")

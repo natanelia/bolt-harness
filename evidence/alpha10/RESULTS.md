@@ -59,3 +59,5 @@ Run from the matching checkout or extracted source ZIP with Python 3.11 or newer
 ./compare.sh --recorded
 python3 -EsB scripts/report_files10.py
 ```
+
+Later development checkouts can also replay these two reports. The [release reader](../../scripts/check_release10.py) verifies the compressed [controller inputs](inputs.json.gz), their Git revision and the Linux build identity. The [driver list](../../scripts/archived10.py) binds the earlier recorders to specific reviewed readers. New captures still record the drivers that actually ran. To repeat the original experiments, use the matching source distribution and tools. An offline replay only checks the saved observations.

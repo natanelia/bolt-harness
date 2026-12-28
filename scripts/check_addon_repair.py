@@ -25,6 +25,7 @@ import tempfile
 import threading
 import time
 
+import archived10
 import audit_platforms as platforms
 import audit_platforms8 as alpha8
 import bench_engine_probe as engine
@@ -310,6 +311,9 @@ def audit_report(path: Path, sha256: str):
         source = alpha8.receipt_inputs(sha256)
     elif path.resolve() == ROOT / "evidence/alpha9/offline/repair.json":
         from check_alpha9 import receipt_inputs
+        source = receipt_inputs(sha256)
+    elif sha256 == archived10.LINUX:
+        from check_release10 import receipt_inputs
         source = receipt_inputs(sha256)
     else:
         source = platforms.current_inputs(ROOT)

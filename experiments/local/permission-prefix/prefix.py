@@ -27,15 +27,20 @@ def digest(x):
     return isinstance(x, str) and len(x) == 64 and set(x) <= set("0123456789abcdef")
 
 
-def config(cpu=None, control=None):
-    require(sha(peer.__file__) == PEER and sorted(zip(ROUTE, ROUTE[1:])) ==
+def config(cpu=None, control=None, *, archived=False):
+    if archived:
+        from archived10 import recorder
+        checksum = recorder
+    else:
+        checksum = sha
+    require(checksum(Path(peer.__file__)) == PEER and sorted(zip(ROUTE, ROUTE[1:])) ==
             sorted((i, j) for i in "rysf" for j in "rysf"), "Changed peer or route")
     native = control is not None
     require((native and digest(control) and cpu in ([0, 1], [2, 3]) and all(type(c) is int for c in cpu))
             or (not native and cpu is None),
             "Wrong preflight or CPU pair")
     return dict(schema="bolt.permission-prefix/1", form="paired" if native else "scripted",
-                drivers={str(path.relative_to(ROOT)): sha(path) for path in INPUTS}, binary=BINARY, peer=PEER,
+                drivers={str(path.relative_to(ROOT)): checksum(path) for path in INPUTS}, binary=BINARY, peer=PEER,
                 model_identity=MODEL, scripted=control, route=ROUTE, after_forget=ACCESS[-1], cpu=cpu,
                 decoder=(dict(runtime="llama-cpp-python 0.3.19 CPU", threads=2, batch_tokens=512, context=16384,
                               temperature=0, output_tokens=1, ttl_seconds=peer.PrefixSession.TTL,
@@ -198,7 +203,8 @@ def audit(path, scripted=False, control=None):
 
         header = take()
         native = header["config"]["form"] == "paired"
-        cfg = config(header["config"]["cpu"], header["config"]["scripted"])
+        cfg = config(header["config"]["cpu"], header["config"]["scripted"],
+                     archived=sha(peer.__file__) != PEER)
         require(encode(header) == encode(dict(config=cfg)) and native == bool(cfg["decoder"])
                 and (not scripted or not native) and (control is None or cfg["scripted"] == control),
                 "Different driver, preflight or decoder")

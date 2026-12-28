@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 
+import archived10
 import check_addon_repair as repair
 import check_release10 as release
 from audit_offline import load, sha
@@ -25,7 +26,7 @@ FOLDER = "pricing"
 REPAIR = "offline/repair.json"
 
 
-def driver():
+def driver(*, archived=False):
     """Reuse the original three-case grader, isolated from alpha.9 replay."""
     spec = spec_from_file_location("_pricing10", BASE)
     module = module_from_spec(spec)
@@ -36,8 +37,9 @@ def driver():
     def reference(path, binary):
         require(load(path).get("schema") == "bolt.addon-repair/2", "Missing local exchange evidence")
         summary, trials, patch = original(path, binary)
-        summary.update(schema="bolt.checkout-boundaries/4", wrapper=sha(HERE),
-                       producer=sha(Path(repair.__file__)))
+        digest = archived10.recorder if archived else sha
+        summary.update(schema="bolt.checkout-boundaries/4", wrapper=digest(HERE),
+                       producer=digest(Path(repair.__file__)))
         return summary, trials, patch
 
     module.reference = reference
@@ -52,7 +54,7 @@ def proof(study, build, path):
 
 
 def replay(folder, build):
-    study = driver()
+    study = driver(archived=build.linux["sha256"] == archived10.LINUX)
     path = folder / REPAIR
     evidence = proof(study, build, path)
     results = study.replay(folder / FOLDER, evidence)

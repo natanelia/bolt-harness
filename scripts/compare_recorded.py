@@ -7,6 +7,7 @@ import audit_platforms
 import bench_cli
 import bench_edit_task
 import bench_first_screen
+import archived10
 import bench_read_task
 from compare import require
 
@@ -45,10 +46,14 @@ def same_tools(header, commands):
     else:
         require(schema in (bench_read_task.SCHEMA, bench_edit_task.SCHEMA), "Unknown comparison scenario")
         local = ARCHIVE_PEER if header["versions"]["bolt"] in HISTORIC_CLIENTS else bench_read_task.LOCAL
+        archived = (header["binaries"]["bolt"]["sha256"] == archived10.LINUX
+                    and header["versions"]["bolt"] == "bh 5.0.0-alpha.10"
+                    and drivers["local"] == archived10.pinned(local))
+        peer_digest = archived10.recorder if archived else bench_cli.digest
         expected = dict(script=common["script"], wait4=common["wait4"],
                         bench=bench_cli.digest(Path(bench_read_task.__file__)),
                         tty=bench_cli.digest(Path(bench_first_screen.__file__)),
-                        simulated=bench_cli.digest(bench_read_task.PEER), local=bench_cli.digest(local),
+                        simulated=bench_cli.digest(bench_read_task.PEER), local=peer_digest(local),
                         audit=bench_cli.digest(Path(bench_read_task.oracle.__file__)))
         if schema == bench_edit_task.SCHEMA:
             worker = ARCHIVE_EDIT if header["versions"]["bolt"] in HISTORIC_CLIENTS else bench_edit_task.WORKER

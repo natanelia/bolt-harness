@@ -27,6 +27,46 @@ SCRIPTS = Path(__file__).resolve().parent
 NATIVE = package.inspect_native
 
 
+class HistoricalInputs(unittest.TestCase):
+    def test_current_build_never_supplies_alpha10_evidence(self):
+        with patch.object(gate.platform, "version_at", return_value="5.0.0-alpha.11"), \
+             patch.object(gate.platform, "current_inputs", side_effect=AssertionError("live source")):
+            data = gate.input_files()
+            self.assertEqual(package.package_version(data), gate.VERSION)
+            gate.check_inputs(gate.read(gate.LAB / "inputs.json.gz", 2 * gate.MIB), gate.ARCHIVED_CONTROLLER, data)
+
+    def test_only_the_pinned_linux_receipt_can_use_the_archive(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected alpha.10 Linux"):
+            gate.receipt_inputs("f" * 64)
+
+    def test_only_reviewed_readers_can_replay_the_old_drivers(self):
+        archive = gate.archived10
+        for name, (recorded, reviewed) in archive.RECORDS.items():
+            path = gate.ROOT / name
+            with self.subTest(name=name):
+                self.assertEqual(sha(path.read_bytes()), reviewed)
+                self.assertEqual(archive.recorder(path), recorded)
+                self.assertNotEqual(recorded, reviewed)
+                with patch.dict(archive.RECORDS, {name: (recorded, "f" * 64)}), \
+                     self.assertRaisesRegex(ValueError, "Unreviewed"):
+                    archive.recorder(path)
+
+    def test_new_measurements_bind_the_current_peer(self):
+        import revision3_cli as lab
+        build = gate.records(gate.LAB)
+        live = lab.registration(build.linux, 100)
+        old = lab.registration(build.linux, 100, archived=True)
+        self.assertEqual(live["drivers"]["peer.py"], sha(lab.read.LOCAL.read_bytes()))
+        self.assertEqual(old["drivers"]["peer.py"], gate.archived10.pinned(lab.read.LOCAL))
+        self.assertNotEqual(old, live)
+
+    def test_archive_requires_its_own_pin(self):
+        original = gate.read(gate.LAB / "inputs.json.gz", 2 * gate.MIB)
+        with patch.object(gate, "read", return_value=original + b"another member"), \
+             self.assertRaisesRegex(ValueError, "Changed alpha.10"):
+            gate.historical_inputs()
+
+
 def native(label, data):
     # Non-Linux labels are inert slice markers. Real ELF layout is checked
     # for both Linux fixtures using the package's existing minimal images.
