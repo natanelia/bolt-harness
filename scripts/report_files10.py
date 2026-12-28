@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Replay the alpha.10 file workloads including the opt-in, three-reader trial."""
+import argparse
+import json
+from pathlib import Path
+
+from compare import require
+import report_files9 as earlier
+import report_prompt9 as controls
+
+LAB = Path(__file__).resolve().parents[1] / "evidence/alpha10"
+TREE = "find-4096-8192.jsonl"
+
+
+def releases(release):
+    from bench_typing10 import CONTROL_SHA256
+    from check_release10 import VERSION
+    control = controls.releases()["trial"]
+    require(control["sha256"] == CONTROL_SHA256, "Unexpected previous Linux controller")
+    return dict(control=control, trial=dict(version=VERSION, checker=release.checker, **release.linux))
+
+
+def replay(release):
+    result = earlier.replay(release.path / "files", releases(release), historical=False)
+    tree = result["searches"][TREE]
+    require(set(tree["pss_kib"]) == {"four", "group", "parallel"} and
+            set(tree["parallel_ns"]) == set(tree["wall_ns"]), "Missing optional reader")
+    return result
+
+
+def markdown(result):
+    base = earlier.markdown(result)
+    tree = result["searches"][TREE]
+    rows = tree["parallel_ns"]
+    optional = rows["parallel"]
+    memory = tree["pss_kib"]["parallel"]
+    lines = [
+        "## Three concurrent readers on 8,192 files",
+        "",
+        "The same randomized rounds include one additional command, `/find-all --parallel`. "
+        "Each invocation reported all 8,192 files in both passes. The default grouped path above "
+        "still uses one reader. This comparison counts elapsed time and prompt PSS. It does not "
+        "measure the readers' combined CPU time, which can rise with parallelism.",
+        "",
+        f'Parallel elapsed p50 / p95 was {optional["p50"]/1e6:.3f} / {optional["p95"]/1e6:.3f} ms. '
+        f'PSS at the next prompt was {memory["p50"]/1024:.3f} / {memory["p95"]/1024:.3f} MiB.',
+        "",
+        "| Compared with | Parallel lower out of 100 | Median paired ratio |",
+        "| --- | ---: | ---: |",
+    ]
+    for key, label in (("group", "Default grouped"), ("codex4", "Codex with four workers"),
+                       ("rg4", "Direct ripgrep with four workers")):
+        row = rows[key]
+        lines.append(f'| {label} | {row["bolt_lower"]} | {row["paired_ratio"]["p50"]:.3f}× |')
+    return base + "\n\n" + "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    import check_release10
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--records", type=Path, default=LAB)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    try:
+        current = check_release10.records(args.records)
+        check_release10.cli_check(current, current.path / "cli", None)
+        report = replay(current)
+        print(json.dumps(report, sort_keys=True, indent=2, allow_nan=False) if args.json else markdown(report).rstrip())
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, AttributeError) as error:
+        parser.exit(1, "File report withheld. " + ascii(str(error))[:400] + "\n")

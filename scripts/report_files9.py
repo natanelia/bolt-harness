@@ -56,11 +56,17 @@ def bind(head, pins):
             "CLI measurements require the selected release and a distinct control")
 
 
-def check_profile(h, end, head, pins, kib, files, peak):
+def readers(files, historical):
+    # The new third arm is eligible only for the 8,192-file fixture. The other
+    # five searches and all historical captures use the original two paths.
+    return search.LOCAL + (("parallel",) if files == 8192 and not historical else ())
+
+
+def check_profile(h, end, head, pins, kib, files, peak, *, historical=True):
     check_commands(head)
     bind(head, pins)
-    file_profile(h, head, search if files else ranges)
-    arms = (list(search.LOCAL + search.DIRECT + search.CODEX) if files else
+    file_profile(h, head, search if files else ranges, historical=historical)
+    arms = (list(readers(files, historical) + search.DIRECT + search.CODEX) if files else
             ["bolt", "control"] if peak else ["bolt", "sed", "codex"])
     require(h["arms"] == arms and (h["kib"], h.get("files")) == (kib, files)
             and all(type(h[k]) is int for k in ("kib", "cycles", "seed"))
@@ -111,22 +117,24 @@ def summarize(series, baseline):
     return out
 
 
-def workload(path, head, pins, kib=32768, files=None, peak=False):
+def workload(path, head, pins, kib=32768, files=None, peak=False, *, historical=True):
     raw = Capture(path)
     h, *rows, end = raw.records()
-    check_profile(h, end, head, pins, kib, files, peak)
+    check_profile(h, end, head, pins, kib, files, peak, historical=historical)
     require(all(type(r["trial"]) is type(r["ns"]) is int for r in rows), "Non-integer sample")
     if files:
         require(all(all(type(v) is int for v in r["reads"] + r["calls_ns"])
-                    for r in rows if r["arm"] in search.LOCAL), "Invalid terminal sample")
+                    for r in rows if r["arm"] in readers(files, historical)), "Invalid terminal sample")
     stats = search.audit(raw) if files else ranges.audit(raw, verbose=False)
     series = measured(rows, stats, h["arms"])
     out = dict(sha256=raw.sha256, script=h["script"], codex_ready_ns=h["codex_ready_ns"],
                wall_ns=summarize(series, "group" if files else "bolt"))
     if files:
+        if "parallel" in series:
+            out["parallel_ns"] = summarize(series, "parallel")
         out.update(bolt_ready_ns=h["bolt_ready_ns"], fixture=h["fixture"],
                    pss_kib={k: distribution(pss(r) for r in rows if r["trial"] and r["arm"] == k)
-                            for k in search.LOCAL})
+                            for k in readers(files, historical)})
         return out
     out["workload"] = {k: h[k] for k in ("source", "host", "output", "output_bytes", "lines")}
     if peak:
@@ -140,16 +148,16 @@ def workload(path, head, pins, kib=32768, files=None, peak=False):
     return out
 
 
-def replay(folder, pins):
+def replay(folder, pins, *, historical=True):
     head, digest = reference(folder)
     names = {f"find-{kib}-{files}.jsonl": (kib, files) for kib, files in SHAPES}
     require({p.name for p in folder.glob("*.jsonl")} == {*names, "excerpts.jsonl", "read-peak.jsonl"},
             "Unexpected or missing file cohort")
-    searches = {n: workload(folder / n, head, pins, *shape) for n, shape in names.items()}
-    excerpts = workload(folder / "excerpts.jsonl", head, pins)
-    peak = workload(folder / "read-peak.jsonl", head, pins, peak=True)
+    searches = {n: workload(folder / n, head, pins, *shape, historical=historical) for n, shape in names.items()}
+    excerpts = workload(folder / "excerpts.jsonl", head, pins, historical=historical)
+    peak = workload(folder / "read-peak.jsonl", head, pins, peak=True, historical=historical)
     require(excerpts["workload"] == peak["workload"], "Different file content, host or selected lines")
-    return dict(schema="bolt.file-report/1", pins=pins, commands_sha256=digest, host=head["host"],
+    return dict(schema="bolt.file-report/1" if historical else "bolt.file-report/2", pins=pins, commands_sha256=digest, host=head["host"],
                 memory_limit=head["start"]["memory_limit"], codex=head["binaries"]["codex"], direct=DIRECT,
                 searches=searches, excerpts=excerpts, peak=peak)
 

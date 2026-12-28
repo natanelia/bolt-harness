@@ -1,5 +1,20 @@
 # Searching 8,192 files and reading 32 MiB
 
+## Alpha.10 terminal comparison
+
+On [this warm terminal trial](../evidence/alpha10/files/README.md), the default grouped search had a lower median than Codex with four ripgrep workers on five of six workloads. The exception was the 8,192-file tree. Both clients started once outside the timings. The measured request used four literals and had to agree on hits, locations and an absence. No model ran.
+
+| 8,192 files, 4 MiB total | Median ms | p95 ms | Rounds faster than Codex with four workers |
+| --- | ---: | ---: | ---: |
+| Bolt grouped | 117.350 | 155.972 | 1 / 100 |
+| Bolt with three concurrent readers | 65.523 | 96.196 | 56 / 100 |
+| Codex with four ripgrep workers | 66.792 | 88.251 | — |
+| Four-worker ripgrep directly | 32.399 | 44.024 | — |
+
+The optional readers cut the median substantially relative to Bolt's default. Against Codex the median paired time ratio was 0.994 and Bolt took longer at p95. This leaves a clear opportunity to improve many-small-file reads. Eight excerpts totaling 2,048 bytes from a 32 MiB file took 40.984 / 54.265 ms in Bolt, 71.966 / 121.043 ms through warm Codex and 37.509 / 46.811 ms in sed directly. That workload started a new Bolt process for every request.
+
+## Earlier fresh-process comparison
+
 **The opt-in reader lowered search p50 from 87.301 to 51.680 ms on 8,192 files.** CPU use rose 44.5% and peak RSS rose 256 KiB at p50. Four-worker ripgrep from the installed Codex distribution took 27.415 ms. Bolt checked the content twice and screened it for disclosure. The ripgrep comparison covers matching paths, line numbers and byte offsets. These local measurements exclude the rest of the Codex harness.
 
 ## Try the optional directory reader

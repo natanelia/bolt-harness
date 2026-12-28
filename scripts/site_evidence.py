@@ -273,7 +273,10 @@ def file_views(folder, trial, reference, read, *, historical=True):
         require((header["kib"], header["files"]) == (kib, count)
                 and header["binaries"]["codex"]["sha256"] == codex
                 and header["binaries"]["bolt"]["sha256"] == trial, "Search tool or workload changed")
-        results[name] = measured(rows, bench_find_all.audit(path), ("group", "codex4", "rg4"))
+        arms = ("group", "codex4", "rg4")
+        if not historical and count == 8192:
+            arms += ("parallel",)
+        results[name] = measured(rows, bench_find_all.audit(path), arms)
     return results
 
 
