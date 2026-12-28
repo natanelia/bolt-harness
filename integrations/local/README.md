@@ -2,6 +2,30 @@
 
 Bolt can use a separately started model process on a private Unix socket. The reference peer requires Python 3.11 or later. The deterministic exercise uses only the standard library. Inference additionally needs a trusted local installation of `llama-cpp-python` supporting JSON schemas and an already available GGUF chat model. Neither is downloaded by Bolt. The checked fixture is independent of model quality.
 
+## Start a local chat on Linux
+
+From your project, point the [launcher](chat.py) at trusted, absolute paths for the Bolt executable and an installed GGUF. Use a Python 3.11+ environment with the CPU build of `llama-cpp-python==0.3.19`. The launcher ships in this source tree. It is separate from the alpha.10 app archives.
+
+```sh
+python3 -IB /trusted/bolt/integrations/local/chat.py /trusted/bin/bh --gguf /models/coder.gguf
+```
+
+Choose `/permissions` at the Bolt prompt. Start with **Read only**. To compare two checkouts and draft a change without saving either, choose **Sandboxed**. Ask your question in plain language. Use `/exit` when done. Running scripts still requires the [offline guest](../../docs/RUNNER.md).
+
+**What starts.** The launcher creates an owner-only local socket and a random per-chat key, then replaces itself with the Rust app. One lightweight Python peer waits for requests. It accepts only this controller process. Local browsing and permission changes need no loaded weights. The peer loads the CPU runtime on its first authenticated inference. There is no fallback to a cloud service. On chat exit a Linux process descriptor wakes the peer to remove its temporary profile and socket. An ongoing native operation can delay cleanup. Killing the peer itself or losing power can leave a private directory. The controller's history follows normal [retention](../../docs/RETENTION.md).
+
+**What survives.** The key, endpoint and any model cache belong to this one session. A new launch needs a new trust decision. Change permissions inside the same chat to keep the endpoint. Use the manual peer below for a separately managed process. A local model is trusted native code with your OS rights. Sandboxed permission restricts Bolt's tools. It cannot make an untrusted Python environment, native library or model file safe.
+
+| Option | Effect |
+| --- | --- |
+| `--sha256 HEX` | Require the trusted 64-character lowercase digest of your chosen model. The launcher reads the file to establish its identity. |
+| `--memory-mib N` | Set the peer's address-space limit. Default 4,096 MiB. The controller allows a further 1,024 MiB for its work and any guest. Leave actual host headroom. |
+| `--threads N` | CPU workers from 1 to 16, default 2. |
+| `--reuse-prefix` | Opt into the [short-lived cache](#reuse-one-local-prompt-prefix) on compatible models. |
+| `--guided` | Request guided chat and the local action grammar for smaller models. [Results vary](../../evidence/alpha10/transfer/README.md). |
+
+To exercise setup without a GGUF, run `python3 -IB scripts/check_local_chat.py /absolute/path/to/bh --fixture` from the source repository. This creates disposable synthetic projects and drives the real terminal. It checks an answer, citation, permission changes and cleanup after normal exit and a killed controller. The fixture supplies scripted actions. Keep it away from personal projects.
+
 ## Offline exercise
 
 From the Bolt repository, with a built binary, run `python3 scripts/check_local.py /absolute/path/to/bh`. This creates a temporary owner-only directory and fresh credential, drives a deterministic investigation and repair, and tests cancellation, wrong model identity, corrupt replies, missing credentials and replay. It makes no Internet requests.
