@@ -1,0 +1,28 @@
+{
+  "after_revocation": 0,
+  "binary": "fd8c98d05c42c95739d4cd28fc7290bd29b208716569ee6c31aa46965fd80eac",
+  "disclosure": "two explicit references",
+  "driver": "0475ab26d57173c082acf37271d1c5b8c8f7d7680dff6d1ec85c7f61597eeb09",
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "navigation": "ebe27e2e51a15e01ed3bad1da6b307a6d364763d25c98e3b1681900bd072487f",
+  "previews": 3,
+  "requests": 1,
+  "sandbox": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "schema": "bolt.sandbox-check/1",
+  "stopped": [
+    "state",
+    "hidden",
+    "link",
+    "paste",
+    "saved choice changed"
+  ],
+  "suggestion_source_opens": 0,
+  "widths": [
+    40,
+    80,
+    114
+  ]
+}

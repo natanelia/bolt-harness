@@ -64,3 +64,24 @@ Run `taskset -c 3 python3 -ISB time_menu.py --first /path/to/earlier/bh --candid
 ### Repeat plan
 
 Compare the timer with the notice including the pending input and tiny resize fixes in two more independent sessions with 100 measured pairs each. Use the Linux process CPU clock to count the entire thread group around each trial. Include the settle interval. Also retain the original tick measurements. Report both sessions separately. Compare the total CPU in milliseconds across the measured trials, and the primary small-directory response. Keep descriptor, typing and file-open checks. These development measurements do not establish a production default on another platform.
+
+### Input before selection
+
+The editor in `fdd4308` now holds even a synchronous result until it can paint a frame. It discards names if the terminal drops below 22 columns or six rows, while still consuming the pending selection key. Unit tests cover immediate completion, a waiting reader, both visibility thresholds and each key. The optimized measurement binary was built before a test-only byte string lint edit. Its production code is unchanged. In the [real PTY exercise](resize.py), an Enter after shrinking previously [submitted the unfinished local command](resize-before.json) at both sizes. The [corrected build](resize-after.json) retained the text and made zero submissions in all four trials. All [file-open and permission checks](queued-boundary.json) also passed. Reproduce with `python3 -ISB resize.py /path/to/bh` or add `--earlier` for the affected build. This fixture uses `/view`. It makes no inference request.
+
+### Repeat result
+
+Two new runs with the same paired order on CPU 3, the 8 ms timer vs the Unix notification and input fix. A compiler job on other CPUs and two longer terminal workloads were present. There were no throttled periods. The high-resolution clock is the Linux process CPU clock returned by `clock_getcpuclockid` for the terminal's PID. Its deltas include all controller threads, including exited readers. They surround the trial and its 30 ms settle interval. The 10 ms tick totals below remain a separate cross-check. Each cell shows timer → notice.
+
+| Response | [A](clock-a.jsonl) p50 / p95 ms | [B](clock-b.jsonl) p50 / p95 ms |
+| --- | ---: | ---: |
+| Small directory | 8.519 / 10.435 → 1.077 / 4.417 | 8.557 / 19.204 → 1.135 / 5.187 |
+| All 8,192 match | 8.516 / 16.667 → 5.079 / 15.027 | 8.596 / 21.333 → 5.730 / 20.383 |
+| One out of 8,192 | 8.453 / 16.506 → 4.649 / 11.080 | 8.507 / 25.519 → 4.799 / 22.045 |
+| Key after Tab | 0.058 / 0.548 → 0.059 / 0.224 | 0.059 / 0.510 → 0.065 / 1.111 |
+| [CPU A](clock-a.json) and [CPU B](clock-b.json), total ms | 1,245.114 → 1,319.193 | 1,950.014 → 1,659.859 |
+| Tick totals, ms | 1,240 → 1,320 | 1,940 → 1,650 |
+
+The primary small menu improved in 100 and 97 of 100 pairs (median paired ratios 0.1238 and 0.1241). The broad lookup won 88 and 80 pairs. Both runs settled with three descriptors and two threads per terminal. Process PSS medians were 5,108 → 5,104 KiB and high-water marks were 5,172 → 5,168 KiB in both. CPU direction was inconsistent (+5.9% and −14.9%). Key echo also varied. Keep the notification for latency without attributing CPU or memory savings to it. No conclusions about reading, editing, or searching file contents follow from a name lookup.
+
+Run `taskset -c 3 python3 -ISB cpu_groups.py --first /earlier/bh --candidate /later/bh --capture new.json`. The accompanying `.jsonl` uses the original driver. Use `python3 -ISB cpu_groups.py --audit clock-a.json` to audit both files and `python3 -ISB test_cpu_groups.py` to check that the two recordings cannot be mixed or reordered.

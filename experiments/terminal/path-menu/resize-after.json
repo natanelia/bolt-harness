@@ -1,0 +1,41 @@
+{
+  "binary": "fd8c98d05c42c95739d4cd28fc7290bd29b208716569ee6c31aa46965fd80eac",
+  "cases": [
+    {
+      "columns": 114,
+      "draft_preserved": true,
+      "key": "enter",
+      "rows": 5,
+      "submitted": false
+    },
+    {
+      "columns": 114,
+      "draft_preserved": true,
+      "key": "tab",
+      "rows": 5,
+      "submitted": false
+    },
+    {
+      "columns": 21,
+      "draft_preserved": true,
+      "key": "enter",
+      "rows": 28,
+      "submitted": false
+    },
+    {
+      "columns": 21,
+      "draft_preserved": true,
+      "key": "tab",
+      "rows": 28,
+      "submitted": false
+    }
+  ],
+  "driver": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "experiment": "df82c40f47b86838277e3ea6538a1d6f676258572ab41f6c12bb63b6d73939f3",
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "model_calls": 0,
+  "schema": "bolt.sandbox-check/1"
+}
