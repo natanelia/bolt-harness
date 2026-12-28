@@ -45,3 +45,11 @@ python3 -IB scripts/bench_finish.py --audit "$d/finish-choices.jsonl"
 python3 -IB scripts/bench_guided.py --audit "$d/guided-choices.jsonl"
 python3 -IB scripts/test_bench_opening.py
 ```
+
+## Follow-up experiment with an interrupted series
+
+The [after-edit experiment](../../../scripts/bench_after_edit.py) keeps the existing guided model and original Rust controller. Immediately after a successful private change with fresh spans, the optional local decoder temporarily removes the next change action. The model can finish or inspect again. It still owns the choice. The filter never saves files or supplies an answer.
+
+The [scripted control](after-edit-scripted.jsonl) passed all twelve cases. The [shared-peer inference series](after-edit-incomplete.jsonl) is **incomplete**. Seven tasks have receipts, including two exact saves and two repair timeouts. The next task had no recorded peer request. The driver stopped on that missing log and the remaining tasks did not run. Compilation shared the machine during this run. The record deliberately has no terminal summary or aggregate ranking. The next experiment must start a new peer per task, preserve missing observations and charge startup separately.
+
+`python3 -IB scripts/test_bench_after_edit.py` checks the seven recorded rows, rejects the interrupted series as complete evidence and exercises the decoder boundary.
