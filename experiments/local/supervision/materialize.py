@@ -41,7 +41,7 @@ def create(folder):
     if folder.is_relative_to(ROOT) or folder.name in ("", ".", ".."):
         raise ValueError("Choose a fresh path outside the checkout")
     patch = PATCH.read_bytes()
-    if hashlib.sha256(patch).hexdigest() != "71c043ad7421afcc483cbe5fbd64ab3159253c1db2cd83b50ac6f424cab22db6":
+    if hashlib.sha256(patch).hexdigest() != "d31d0bba2f0f2b05ce9b4a114bd8f8bf17ef86037161395682c51c8106767020":
         raise ValueError("Review changed patch before applying")
     folder.mkdir(mode=0o700)
     for name in INPUTS:

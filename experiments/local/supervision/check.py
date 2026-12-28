@@ -78,7 +78,7 @@ def measure(control, candidate, n):
         result = terminal.run(control if released else candidate, controller, case,
                               control=released, direct=name.startswith("direct-"))
         cases[name] = result["close_us"]
-    print("Passed 4 launch protocol and 20 PTY checks", flush=True)
+    print(f"Passed {len(terminal.FRAMES)} launch protocol and {len(CASES)} PTY checks", flush=True)
     start = pressure()
     rows = []
     for index, first in enumerate(order(n), 1):
@@ -92,11 +92,12 @@ def measure(control, candidate, n):
     return dict(schema="bolt.supervision-fixture/1", sources=sources, host=host, start=start,
                 end=pressure(), binary=sha(candidate / "bh-local"),
                 sizes=[(path / "bh-local").stat().st_size for path in (control, candidate)],
-                case_close_us=cases, columns=list(METRICS), rows=rows)
+                frames=list(terminal.FRAMES), case_close_us=cases, columns=list(METRICS), rows=rows)
 
 
 def summarize(report):
     assert report["schema"] == "bolt.supervision-fixture/1" and report["sources"] == reference()
+    assert tuple(report["frames"]) == terminal.FRAMES
     assert tuple(report["columns"]) == METRICS and set(report["case_close_us"]) == set(CASES)
     rows = report["rows"]
     assert [first for first, _, _ in rows] == order(len(rows))
@@ -128,8 +129,10 @@ def main():
         report["summary"] = summarize(report)
         if args.record:
             with args.record.open("x") as target:
-                json.dump(report, target, separators=(",", ":"))
-                target.write("\n")
+                fields = {k: v for k, v in report.items() if k != "rows"}
+                target.write(json.dumps(fields, indent=2)[:-2] + ',\n  "rows": [\n    ')
+                target.write(",\n    ".join(json.dumps(row) for row in report["rows"]))
+                target.write("\n  ]\n}\n")
     else:
         if args.record:
             parser.error("--record requires --run")

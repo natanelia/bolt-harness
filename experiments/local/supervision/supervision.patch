@@ -88,7 +88,7 @@ index e58384e..0ad280a 100644
  fn example() -> Profile {
      Profile {
 diff --git a/integrations/local/native/src/main.rs b/integrations/local/native/src/main.rs
-index 7c18228..c3af6de 100644
+index 7c18228..daa11e2 100644
 --- a/integrations/local/native/src/main.rs
 +++ b/integrations/local/native/src/main.rs
 @@ -12,22 +12,24 @@ use serde_json::json;
@@ -120,7 +120,12 @@ index 7c18228..c3af6de 100644
  
  const MIB: u64 = 1 << 20;
  const PROFILE: u64 = 8192;
-@@ -185,6 +187,12 @@ struct Job {
+@@ -181,10 +183,17 @@ fn matches_file(path: &Path, expected: &[u8]) -> io::Result<()> {
+ #[serde(deny_unknown_fields)]
+ struct Job {
+     profile: Profile,
++    directory: [u64; 2],
+     pid: i32,
      key: String,
  }
  
@@ -133,7 +138,7 @@ index 7c18228..c3af6de 100644
  // Never use a command string, an inherited environment or a path from the
  // checkout to start the runtime. Pass the key down one private socket.
  fn payload(bytes: &[u8]) -> io::Result<Stdio> {
-@@ -201,14 +209,31 @@ fn activate(
+@@ -201,14 +210,31 @@ fn activate(
      parent: &OwnedFd,
      model: Option<&File>,
      initial: &UnixStream,
@@ -170,7 +175,7 @@ index 7c18228..c3af6de 100644
      let mut runtime = Command::new(&p.python);
      runtime
          .env_clear()
-@@ -231,10 +256,10 @@ fn activate(
+@@ -231,10 +257,10 @@ fn activate(
      if let Some(file) = model {
          fcntl_setfd(file, FdFlags::empty())?;
      }
@@ -183,7 +188,7 @@ index 7c18228..c3af6de 100644
      let p = &job.profile;
      p.valid()?;
      let controller = getppid().ok_or(io::ErrorKind::BrokenPipe)?;
-@@ -243,7 +268,7 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
+@@ -243,7 +269,7 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
      require(getppid() == Some(controller))?;
      let model = p.open_model()?;
      let path = directory.join("peer.sock");
@@ -192,7 +197,7 @@ index 7c18228..c3af6de 100644
      let mut profile = json!({
          "schema":"bolt.local/1","socket":path, "memory_mib": p.memory_mib,
          "model_sha256": p.model.clone().unwrap_or_else(||
-@@ -252,14 +277,11 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
+@@ -252,14 +278,11 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
      if p.reuse_prefix {
          profile["reuse_prefix"] = json!(true);
      }
@@ -211,7 +216,7 @@ index 7c18228..c3af6de 100644
      let mut fds = [
          PollFd::new(&parent, PollFlags::IN),
          PollFd::new(&listener, PollFlags::IN),
-@@ -273,7 +295,10 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
+@@ -273,7 +296,10 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
                  let (first, _) = listener.accept()?;
                  let who = rustix::net::sockopt::socket_peercred(&first)?;
                  if who.pid == controller && who.uid == geteuid() {
@@ -223,10 +228,11 @@ index 7c18228..c3af6de 100644
                  }
              }
              Ok(_) => return Err(io::ErrorKind::BrokenPipe.into()),
-@@ -293,25 +318,21 @@ fn hold() -> io::Result<()> {
+@@ -292,56 +318,75 @@ fn hold() -> io::Result<()> {
+                 .is_some_and(|name| name.starts_with("bolt-chat-") && name.len() == 18)
              && fs::read_dir(&dir)?.next().is_none(),
      )?;
-     owner(&File::open(".")?, true)?;
+-    owner(&File::open(".")?, true)?;
 -    let mut bytes = Zeroizing::new(vec![]);
 -    io::stdin().take(2 * PROFILE + 1).read_to_end(&mut bytes)?;
 -    require(bytes.len() as u64 <= 2 * PROFILE)?;
@@ -246,33 +252,57 @@ index 7c18228..c3af6de 100644
 -        fs::remove_dir(&dir)?;
 -    }
 -    outcome
++    let cwd = File::open(".")?;
++    owner(&cwd, true)?;
++    let job = read_job(&cwd)?;
 +    let mut owned = supervision::Endpoint::default();
-+    let result = read_job().and_then(|job| serve(job, &dir, &mut owned));
++    let result = serve(job, &dir, &mut owned);
 +    result.and(owned.cleanup(&dir))
 +}
 +
-+fn read_job() -> io::Result<Job> {
++fn read_job(cwd: &File) -> io::Result<Job> {
 +    // Bypass the process-wide buffered stdin for the private job body.
 +    let mut input = UnixStream::from(rustix::io::dup(io::stdin())?);
++    let sender = rustix::net::sockopt::socket_peercred(&input)?;
++    require(sender.uid == geteuid() && getppid() == Some(sender.pid))?;
 +    let mut header = [0; 4];
 +    input.read_exact(&mut header)?;
 +    let length = u32::from_be_bytes(header);
 +    require(u64::from(length) <= 2 * PROFILE)?;
 +    let mut bytes = Zeroizing::new(vec![0; length as usize]);
 +    input.read_exact(&mut bytes)?;
-+    Ok(serde_json::from_slice(&bytes)?)
++    let job: Job = serde_json::from_slice(&bytes)?;
++    let identity = cwd.metadata()?;
++    require(
++        job.pid == sender.pid.as_raw_nonzero().get()
++            && job.directory == [identity.dev(), identity.ino()],
++    )?;
++    Ok(job)
  }
  
  fn start(profile: Profile) -> io::Result<()> {
-@@ -326,22 +347,33 @@ fn start(profile: Profile) -> io::Result<()> {
-         .prefix("bolt-chat-")
-         .rand_bytes(8)
-         .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
--        .tempdir_in("/tmp")?;
--    require(!directory.path().starts_with(env::current_dir()?))?;
+     let mut secret = Zeroizing::new([0u8; 32]);
+     getrandom::fill(secret.as_mut()).map_err(|_| io::ErrorKind::Other)?;
++    let directory = tempfile::Builder::new()
++        .prefix("bolt-chat-")
++        .rand_bytes(8)
++        .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
 +        .tempdir_in("/tmp")?
 +        .keep(); // A TempDir drop recursively deletes unknown entries.
 +    let pin = checked(rustix::fs::CWD, &directory, true)?;
++    let identity = pin.metadata()?;
+     let job = Job {
+         profile,
++        directory: [identity.dev(), identity.ino()],
+         pid: std::process::id() as i32,
+         key: hex::encode(*secret),
+     };
+-    let directory = tempfile::Builder::new()
+-        .prefix("bolt-chat-")
+-        .rand_bytes(8)
+-        .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
+-        .tempdir_in("/tmp")?;
+-    require(!directory.path().starts_with(env::current_dir()?))?;
 +    let result = launch(&job, &directory);
 +    // An error before the broker starts may leave an empty directory.
 +    // After a successful exec only the broker remains responsible.
@@ -304,7 +334,7 @@ index 7c18228..c3af6de 100644
          let mut ready = [0];
          link.read_exact(&mut ready)?;
          require(ready == *b"R")?;
-@@ -349,7 +381,7 @@ fn start(profile: Profile) -> io::Result<()> {
+@@ -349,7 +394,7 @@ fn start(profile: Profile) -> io::Result<()> {
          let mut app = Command::new(&p.bolt);
          app.arg("chat")
              .args(["--provider", "local", "--local-profile"])
@@ -313,7 +343,7 @@ index 7c18228..c3af6de 100644
              .arg("--memory-mib")
              .arg((p.memory_mib + 1024).to_string())
              .env("BOLT_LOCAL_SECRET", &job.key);
-@@ -359,8 +391,9 @@ fn start(profile: Profile) -> io::Result<()> {
+@@ -359,8 +404,9 @@ fn start(profile: Profile) -> io::Result<()> {
          Err(app.exec())
      };
      let result = launch();
@@ -327,10 +357,10 @@ index 7c18228..c3af6de 100644
  
 diff --git a/integrations/local/native/src/supervision.rs b/integrations/local/native/src/supervision.rs
 new file mode 100644
-index 0000000..7abcc80
+index 0000000..245b053
 --- /dev/null
 +++ b/integrations/local/native/src/supervision.rs
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,170 @@
 +//! Endpoint ownership and pidfd supervision for the deferred Python peer.
 +use super::require;
 +use rustix::{
@@ -427,6 +457,11 @@ index 0000000..7abcc80
 +    }
 +
 +    pub(super) fn cleanup(self, directory: &Path) -> io::Result<()> {
++        // Before binding, only the launcher that created and pinned the
++        // empty directory owns cleanup. A name alone is never a claim.
++        if self.socket.is_none() && self.profile.is_none() {
++            return Ok(());
++        }
 +        let profile = self
 +            .profile
 +            .map_or(Ok(()), |pin| pin.unlink("profile.json"));

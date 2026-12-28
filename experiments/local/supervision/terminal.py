@@ -28,6 +28,7 @@ ANSWER = b"The label is defined in the cited file."
 LABEL = b"export const color = 'Grey';\n"
 START_FAILURES = {"missing", "bridge-changed", "exit-zero", "exit-error"}
 MUTATIONS = {"changed", "replaced", "redirected", "extra", "renamed"}
+FRAMES = ("no-socket", "short", "oversize", "wrong-owner", "wrong-directory", "exec-failed")
 CASES = (
     "idle", "idle-kill", "clean", "terminal-kill", "worker-kill", "worker-stopped",
     *sorted(START_FAILURES), *sorted(MUTATIONS), "supervisor-kill",
@@ -283,8 +284,15 @@ def aborted(bundle, controller):
     with tempfile.TemporaryDirectory(prefix="bh-abort-", dir="/tmp") as temp:
         exe, args = profile_for(Path(temp), bundle, controller, "idle", False)
         profile = json.loads(Path(args[0]).read_bytes())
-        for case in ("short", "oversize", "wrong-owner", "exec-failed"):
+        for case in FRAMES:
             folder = Path(tempfile.mkdtemp(prefix="bolt-chat-", dir="/tmp"))
+            before = identity(folder)
+            if case == "no-socket":
+                result = subprocess.run([exe, "--listen"], cwd=folder, stdin=subprocess.DEVNULL,
+                                        env={}, capture_output=True, timeout=3)
+                assert result.returncode == 2 and identity(folder) == before
+                folder.rmdir()
+                continue
             with ExitStack() as stack:
                 link, worker = socket.socketpair()
                 stack.enter_context(link)
@@ -295,7 +303,9 @@ def aborted(bundle, controller):
                     try:
                         worker.close()
                         owner = os.getppid() if case == "wrong-owner" else os.getpid()
-                        body = json.dumps(dict(profile=profile, pid=owner, key=os.urandom(32).hex())).encode()
+                        directory = [before[0], before[1] + int(case == "wrong-directory")]
+                        body = json.dumps(dict(profile=profile, pid=owner, directory=directory,
+                                               key=os.urandom(32).hex())).encode()
                         frame = struct.pack(">I", len(body)) + body
                         if case == "oversize":
                             frame = struct.pack(">I", 16385)
@@ -311,5 +321,10 @@ def aborted(bundle, controller):
                     finally:
                         if child.poll() is None:
                             child.kill()
-            assert not folder.exists()
+            if case == "exec-failed":
+                assert not folder.exists()
+            else:
+                # These directories were never claimed by a valid listener.
+                assert identity(folder) == before
+                folder.rmdir()
     no_children()
