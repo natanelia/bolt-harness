@@ -1,0 +1,33 @@
+{
+  "schema": "bolt.permissions-test/2",
+  "binary": "9f3f260087d5dd035aae19f0d977e54aa08936cc333831c16bd62cdc361207ba",
+  "script": "867e0aaacad73ee9dfd0919b84e24b1e18d8829efa62774473c4d57d769a5def",
+  "inference": false,
+  "matrix": {
+    "transitions": [
+      "rr",
+      "ry",
+      "yr",
+      "rs",
+      "sr",
+      "rf",
+      "fy",
+      "yy",
+      "ys",
+      "sy",
+      "yf",
+      "fs",
+      "ss",
+      "sf",
+      "ff",
+      "fr"
+    ],
+    "generations": 17,
+    "requests": 55,
+    "stable_envelopes": 1,
+    "cache_reporting": "unavailable"
+  },
+  "prior_span": "expired",
+  "late_reply": "blocked",
+  "child": "stopped on downgrade and regrant, exit 6, no retry"
+}

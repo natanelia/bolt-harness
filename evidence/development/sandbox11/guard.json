@@ -1,0 +1,26 @@
+{
+  "binary": "9f3f260087d5dd035aae19f0d977e54aa08936cc333831c16bd62cdc361207ba",
+  "checker": "3edadfab27e17e69cc79c4598620f7715ce1c062498349528abadd5498da73c7",
+  "driver": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "export": {
+    "files": 2,
+    "manifest": true,
+    "preview_seal": true,
+    "stale_refused": true,
+    "unchanged": true
+  },
+  "guest": false,
+  "guest_runs": [],
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "schema": "bolt.sandbox-check/1",
+  "status_by_exit": {
+    "0": 16,
+    "2": 11,
+    "5": 11
+  },
+  "synthetic_decisions": 94,
+  "tasks": 38
+}
