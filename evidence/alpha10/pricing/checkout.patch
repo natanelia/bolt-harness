@@ -1,0 +1,8 @@
+--- a/shop/pricing.py
++++ b/shop/pricing.py
+@@ -4,4 +4,4 @@
+ def invoice_total(items, voucher_cents):
+     """Return the order total in cents. Vouchers are for merchandise only."""
+     merchandise = sum(line["quantity"] * line["unit_cents"] for line in items)
+-    return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)
++    return max(0, merchandise - voucher_cents) + delivery_fee(merchandise)

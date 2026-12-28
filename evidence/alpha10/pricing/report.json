@@ -1,0 +1,34 @@
+{
+  "alternate": "acb5761f48882751bf8c0d1db456eded9ce8aa7c1af1d20bf4b6e89d722ba9e3",
+  "binary": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+  "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+  "checkout_unchanged": true,
+  "contract": "7a0598d262ecea8f1a87fc9f5cff1389878dbdc2cc39f86728b11adefcce32d1",
+  "delivery": "617fa95161217b3f3a5398d06d16d669e971126e33b7308fab3b803aacdfa95c",
+  "grader": "77420c3457bdaa0ffe4f00fe5ffb47d87fc792a73e972c1ec40f22aa68faa00d",
+  "producer": "aed1cd43f9d5d01a269edfed5507a913babbeed4ed353c8ad586397451433709",
+  "recheck": "b477368a7536724cc6af17ddbdf5c88d",
+  "repair": "d22233f429577652c85f1dd63a50f3b1",
+  "repair_sha256": "b1729bab0b14d3b880536a75b08a908c02678419767b99b44a3a1fefbd0f05da",
+  "runs": {
+    "alternate-boundaries": {
+      "exit": 1,
+      "sha256": "1e46707d41941a74403ad7469fe8c3526c98bd5ef441d9d8a79ec4eead1f4a4b",
+      "task": "a186911dd96e67aa13039dad323b4a03"
+    },
+    "alternate-suite": {
+      "exit": 0,
+      "sha256": "44539ca497560130d33d7bcf427848f6fac0b6f359fbd84a741d57096cbb6556",
+      "task": "612f23f549cc2acbe00a717c20bbd6f5"
+    },
+    "checkout-boundaries": {
+      "exit": 0,
+      "sha256": "1c0dd13b665597ce2ac8796d3bc1342734265dcda96d3f0409a55bca5cd0b9c7",
+      "task": "a873f67c15ad51f08cfbff7fa3093cb4"
+    }
+  },
+  "schema": "bolt.checkout-boundaries/4",
+  "script": "d81dce71edfe6059454cd380277edb2a5dbb1e7e37f3a0c8783b434f5208e779",
+  "validator": "0414a614a9af3be151a1e45a310f7534a135082c1e7e1fc23dfba7a0c0615973",
+  "wrapper": "833a5c5fa539994b8ba51f52e6febe83eb47d6963284bbf06fa7256949b2149a"
+}

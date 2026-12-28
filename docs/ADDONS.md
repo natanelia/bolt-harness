@@ -37,7 +37,7 @@ python3 -EsB scripts/check_chat_agent_addons.py ./bh
 
 ## Check what the first tests missed
 
-[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. The interactive view uses the [alpha.7 boundary checks](../evidence/alpha7/pricing/README.md). [Alpha.9 reproduced both outcomes](../evidence/alpha9/pricing/README.md) with the same 18 cases.
+[Compare the exported patch with a different implementation](../website/checkout.html). Both passed the four original tests. Only the export held the total at zero for an empty order with a voucher and an oversized voucher on a free-shipping order. [Alpha.10 reproduced both outcomes](../evidence/alpha10/pricing/README.md) using the same 18 cases as [alpha.7](../evidence/alpha7/pricing/README.md) and [alpha.9](../evidence/alpha9/pricing/README.md).
 
 ## Inspect the same selection yourself
 
@@ -90,4 +90,4 @@ From the extracted package root, run the repair with the same four selections.
 python3 -EsB scripts/check_addon_repair.py ./bh
 ```
 
-`bh fix` reproduces [the failing assertion](../examples/checkout/tests/test_checkout.py#L9), then changes one private expression so the voucher applies before shipping. All four tests must pass. The demo exports the patch to temporary storage and runs `bh check` without a model. Both [receipts](../evidence/alpha9/offline/repair.json) must agree on the revision, assertion and full test inventory. The original checkout stays untouched.
+`bh fix` reproduces [the failing assertion](../examples/checkout/tests/test_checkout.py#L9), then changes one private expression so the voucher applies before shipping. All four tests must pass. The demo exports the patch to temporary storage and runs `bh check` without a model. Both [receipts](../evidence/alpha10/offline/repair.json) must agree on the revision, assertion and full test inventory. The original checkout stays untouched.

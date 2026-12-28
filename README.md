@@ -40,7 +40,7 @@ Type `/tools` in chat to list selected add-ons and `/show` to review your ChatGP
 python3 -EsB scripts/check_agent_addons.py ./bh
 ```
 
-The [recorded repair](evidence/alpha9/offline/repair.json) goes further. It reproduces a failing assertion, edits the private copy and independently checks the exported patch.
+The [recorded repair](evidence/alpha10/offline/repair.json) goes further. It reproduces a failing assertion, edits the private copy and independently checks the exported patch.
 
 ## Agent skills
 

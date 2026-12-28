@@ -34,7 +34,7 @@ LINUX = "linux-x86_64"
 MIB = 1 << 20
 SIGNING = "Developer build. No publisher signing or notarization."
 EVIDENCE = ("upgrade", "host", "cli", "residency", "churn", "soak", "typing", "welcome", "continuous", "flood",
-            "sandbox", "absence", "permissions", "recovery")
+            "sandbox", "absence", "permissions", "recovery", "checkout")
 CHECKS = ("inputs", "binary", "capture", "build", "dist", "guest", "llvm", *EVIDENCE)
 read = platform.read
 parse = upgrade.parse
@@ -518,7 +518,29 @@ def flood_check(release, raw):
                 retained_delta=result["retained_delta"])
 
 
+def checkout_check(release, path, dist):
+    """Bind the repair, model-free replay and the wider acceptance boundary."""
+    import check_pricing10 as grading
+    from check_pricing_boundaries import CASES
+    names = [grading.REPAIR, "pricing/report.json", "pricing/checkout.patch",
+             *(f"pricing/{case}.jsonl" for case in CASES)]
+    require(not path.is_symlink() and not (path / "offline").is_symlink(), "Linked checkout records")
+    files = {name: sha(read(path / name, MIB)) for name in names}
+    result = grading.replay(path, release)
+    require(all(sha(read(path / name, MIB)) == digest for name, digest in files.items()),
+            "Checkout records changed during replay")
+    exact([result[k] for k in ("original_alternate", "expanded_alternate", "expanded_repair")],
+          [["verified", 4, 4], ["failed", 16, 18], ["verified", 18, 18]], "checkout judgments")
+    bundled = dist and any(SERIES + name in dist.common for name in files)
+    if bundled:
+        require(all(dist.common.get(SERIES + k) == v for k, v in files.items()),
+                "Packaged repair and follow-ups differ")
+    return dict(sha256=sha(encode(files)), bundled=bool(bundled), scripted=True, **result)
+
+
 def observation(release, name, path, dist):
+    if name == "checkout":
+        return checkout_check(release, path, dist)
     if name == "cli":
         return cli_check(release, path, dist)
     raw = read(path, 8 * MIB)
@@ -686,7 +708,7 @@ def main(argv=None):
     p.add_argument("--llvm", type=Path, help="Paired all-target LLVM ZIP with adjacent SHA256SUMS")
     p.add_argument("--readback", type=Path, help="Prior verify_release.py report for --dist and --llvm")
     for name in EVIDENCE:
-        p.add_argument("--" + name, type=Path, metavar="DIR" if name == "cli" else "FILE",
+        p.add_argument("--" + name, type=Path, metavar="DIR" if name in ("cli", "checkout") else "FILE",
                        help="Explicit alpha.10 " + name + " recording")
     p.add_argument("--require", dest="required", nargs="+", metavar="NAME", choices=CHECKS, action="extend", default=[],
                    help="Require selected checks from " + ", ".join(CHECKS))

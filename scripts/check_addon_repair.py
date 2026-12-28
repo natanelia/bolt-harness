@@ -152,10 +152,18 @@ def repair(command, root, env, key, hidden, expected):
     stop = threading.Event()
     turns = []
 
+    expected["exchanges"] = []
+
     def respond(request, _checkpoint):
         action = decide(request, len(turns), expected)
         turns.append(action["op"])
-        return dict(action=action, input_tokens=0, output_tokens=0)
+        answer = dict(action=action, input_tokens=0, output_tokens=0)
+        # Measure the UTF-8 prompt, compact Rust request and the actual
+        # Python reply serialization. Only the three counts survive.
+        expected["exchanges"].append(dict(prompt=len(request["prompt"].encode()),
+                                          request=len(compact(request)),
+                                          response=len(json.dumps(answer, separators=(",", ":")).encode())))
+        return answer
 
     def serve():
         while len(turns) < 2 and not stop.is_set():
@@ -184,6 +192,22 @@ def repair(command, root, env, key, hidden, expected):
     return rows
 
 
+def wire_usage(exchanges):
+    require(isinstance(exchanges, list) and len(exchanges) == 2 and all(
+        isinstance(row, dict) and set(row) == {"prompt", "request", "response"}
+        and all(type(n) is int for n in row.values())
+        and 0 < row["prompt"] < row["request"] <= 1024 * 1024
+        and 0 < row["response"] <= 65536 for row in exchanges), "Incomplete local exchange sizes")
+    return dict(
+        cache=dict(coverage=0.0, covered_cached_tokens=None, covered_input_tokens=None,
+                   eligible_hit_rate=None, observed_hit_rate=None, observed_share=None,
+                   positive_reads=None, reporting_turns=0),
+        transport=dict(projection_bytes=sum(t["prompt"] for t in exchanges),
+                       request_body_bytes=sum(t["request"] for t in exchanges), request_bodies=len(exchanges),
+                       response_bytes_observed=sum(t["response"] for t in exchanges),
+                       scope="serialized bodies on measured attempts, excludes headers and framing"))
+
+
 def audit_receipt(receipt, intent, expected, policy):
     fix = intent == "fix"
     checker = receipt["checker"]
@@ -209,6 +233,8 @@ def audit_receipt(receipt, intent, expected, policy):
                         cache_reports=0, reasoning_reports=0, effective_cached_share=None, eligible_hit_rate=None)
         usage.update(local_requests=2, mcp_requests=1, new_input_tokens=None, non_reasoning_output_tokens=None,
                      reasoning_tokens=None, token_coverage=coverage)
+        if "exchanges" in expected:
+            usage.update(wire_usage(expected["exchanges"]))
         endpoint = receipt["local"]["endpoint"]
         require(re.fullmatch("[0-9a-f]{64}", endpoint)
                 and matches(receipt, addons=addons.bindings(), local=dict(
@@ -255,8 +281,14 @@ def audit_report(path: Path, sha256: str):
     report = load(path)
     expected = oracle(inputs())
     header = {k: v for k, v in report.items() if k not in ("fix", "check")}
+    schema = header.get("schema")
+    if schema == "bolt.addon-repair/2":
+        expected["exchanges"] = header.pop("exchanges", None)
+        wire_usage(expected["exchanges"])
+    else:
+        require(schema == "bolt.addon-repair/1", "Unexpected checkout protocol")
     require(isinstance(sha256, str) and re.fullmatch("[0-9a-f]{64}", sha256)
-            and same(header, dict(schema="bolt.addon-repair/1", binary=sha256, fixture=peer.FIXTURE,
+            and same(header, dict(schema=schema, binary=sha256, fixture=peer.FIXTURE,
                                   scope=SCOPE, inference=False, checkout_unchanged=True, reviewed=True,
                                   patch_sha256=hashlib.sha256(expected["patch"]).hexdigest())),
             "Wrong binary, checkout, patch or review result")
@@ -334,7 +366,8 @@ def exercise(binary, root):
         "base", "candidate", "patch_digest", "runner", "checker", "contract", "before", "after"))
         and journal.read_bytes() == original and snapshot(project) == initial, "Replay differs from the private repair")
     print("bh check   Rechecked the exported patch without a model. Same evidence. Checkout unchanged.")
-    return dict(schema="bolt.addon-repair/1", binary=sha(binary), fixture=peer.FIXTURE, scope=SCOPE,
+    return dict(schema="bolt.addon-repair/2", binary=sha(binary), fixture=peer.FIXTURE, scope=SCOPE,
+                exchanges=expected["exchanges"],
                 inference=False, checkout_unchanged=True, reviewed=True, patch_sha256=sha(patch),
                 fix=fixed, check=checked)
 
