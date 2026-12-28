@@ -61,3 +61,19 @@ taskset -c 0,1 "$PYTHON" -IB scripts/bench_local_chat.py --binary "$BH" --launch
     --gguf "$GGUF" --rounds 100 --capture "$OUT/launch.jsonl"
 python3 -ISB scripts/bench_local_chat.py --audit "$OUT/launch.jsonl"
 ```
+
+## Private download
+
+The [Linux x86-64 guide](LOCAL.md) covers setup with the assembled app. This preview combines the pinned terminal archive and a separate, unsigned launcher. It includes the exact launcher and peer sources. No weights or Python runtime are bundled. The model experiments in this repository are excluded.
+
+Build on Linux from the repository root after producing the two pinned inputs. Choose a new directory, set `APP` to the alpha.10 x86-64 Linux app archive and set `STARTER` to the static `bh-local` executable. The packager refuses other builds. The final check needs a populated offline Cargo cache. It uses an isolated fixture to exercise the installation and requires all linked crates to have notices.
+
+```sh
+python3 -ISB scripts/test_package_local.py
+python3 -ISB scripts/package_local.py --app "$APP" --launcher "$STARTER" --out "$OUT"
+DOWNLOAD="$OUT/Bolt-Local-0.1.0-linux-x86_64.tar.gz"
+python3 -ISB scripts/package_local.py --app "$APP" --launcher "$STARTER" --audit "$DOWNLOAD"
+python3 -IB scripts/check_local_bundle.py --app "$APP" --launcher "$STARTER" --archive "$DOWNLOAD"
+```
+
+Use `--gguf "$GGUF"` with the pinned local Python to test idle startup or add `--infer` to ask the model one read-only source question. A successful launcher check confirms loading and cleanup. The separate answer and citation observations describe model quality on that example.
