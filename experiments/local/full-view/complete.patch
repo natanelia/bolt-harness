@@ -1,12 +1,21 @@
 --- a/integrations/local/chat.py
 +++ b/integrations/local/chat.py
-@@ -48,6 +48,49 @@
+@@ -48,6 +48,60 @@
      "d27b4c79f10ffd51578ce5131f69412e55379fba1258d88c73fad48506eb3c81",
      "3753cc12c43916bf51fbe266c78b462435cfc5c88762161b22bf212ed40ff056",
  ))
 +
 +
 +def complete_read(state):
++    # Optional coverage must never bypass the independent permission mask.
++    # In particular a literal search is not an ordinary direct source view.
++    try:
++        return all_present(state)
++    except (AttributeError, IndexError, KeyError, TypeError, ValueError, RecursionError):
++        return False
++
++
++def all_present(state):
 +    """A small fixed read-only scope is present in current observations in full."""
 +    if (state["permissions"] != dict(host_commands=False, live=False, project_edits=False)
 +            or set(state) != {"base", "checks", "continued", "files", "goal", "mode", "omissions",
@@ -31,6 +40,8 @@
 +    seen = {}
 +    for observation in state["recent"]:
 +        view = observation["result"]
++        if not isinstance(view, dict) or "path" not in view:
++            return False
 +        path = view["path"]
 +        if (set(observation) != {"base", "op", "result"}
 +                or set(view) != {"base", "span", "path", "text", "start", "end", "more", "editable", "new_file"}
@@ -50,7 +61,7 @@
  
  
  def permitted(peer, request, guided=False):
-@@ -73,7 +116,8 @@
+@@ -73,7 +127,8 @@
          if hashlib.sha256(raw.encode()).hexdigest() not in CHAT_GRAMMARS:
              return request
          ordered = peer.operation_first(original)
@@ -60,7 +71,7 @@
              # Use only span IDs and field names as constraints. Never
              # interpolate file contents, goals or answers into the grammar.
              ordered = peer.guide_actions(prompt, ordered)
-@@ -95,6 +139,10 @@
+@@ -95,6 +150,10 @@
                      keep.append(branch)
          if not any("path" in branch["properties"] for branch in keep):
              return request

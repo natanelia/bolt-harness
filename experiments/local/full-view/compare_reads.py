@@ -30,8 +30,8 @@ PEER = "dbe827527d3f0f05191ef0d0e5703ea3f7e382ba8abeea07dea44444c937da48"
 PINS = {
     "standard": ("4a15829580d8aefa2ca2b80c30e5c05ad4be48d1fa0e1efe83d6295a395621df",
                  "a1a93f9950586b637fae626b53e0b621525f38b34aa1b7d96ae177d8da003c8d"),
-    "complete": ("a54e4742e713728535a1e42464283af87433f7498109dfcf54c5560f8b9b8a29",
-                 "32d449171eafa91fdd24c25a9b991814e1b6691ca33e375fe14033a5f8daa651"),
+    "complete": ("1c277ab0f52d2467e6230d32ca5c9f6d4c3178e0ee1dc263c9731c031a57cc85",
+                 "c1ddd9b358a2503c08b5f39de58e9c94bc7dc3957ae5e5ca728f051ab0f55f7c"),
 }
 ARMS = {name + ("-reuse" if cache else ""): (name, cache)
         for name in PINS for cache in (False, True)}

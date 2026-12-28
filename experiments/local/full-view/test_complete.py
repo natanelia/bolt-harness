@@ -78,6 +78,19 @@ class Options(unittest.TestCase):
             altered["recent"][0]["result"].update(change)
             self.assertIn("inspect", self.names(altered))
 
+    def test_partial_observations_never_widen_the_decoder(self):
+        for result in ({"results": []}, None, {"ranges": [{"span": "s1"}]}, {"path": "x.ts"},
+                       {"path": P, "citation": {"span": "s1", "path": P}}):
+            state = view()
+            state["recent"][0]["result"] = result
+            for guided in (False, True):
+                with self.subTest(data=result, guided=guided):
+                    expected = tests.app.permitted(tests.DecoderPermissions.peer,
+                                                   tests.DecoderPermissions().request(state, guided), guided)
+                    current = self.project(state, guided)
+                    self.assertEqual(current, expected)
+                    self.assertTrue(self.names(state, guided) <= {"finish", "inspect", "discover"})
+
     def test_incomplete_or_other_scope(self):
         for change in (dict(omissions=1), dict(omissions=False), dict(continued=True), dict(base="r1"),
                        dict(checks={}), dict(recent=[]), dict(extra=1), dict(files=[]),
