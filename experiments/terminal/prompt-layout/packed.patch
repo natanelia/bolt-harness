@@ -1,0 +1,110 @@
+--- a/src/provider/pages.ld
++++ b/src/provider/pages.ld
+@@ -5,7 +5,62 @@
+ SECTIONS {
+   /* An explicit address overrides the linker's normal gap at the start
+      of the executable segment. Honour 64 KiB Linux AArch64 pages too. */
+-  .bolt_network ALIGN(CONSTANT (MAXPAGESIZE)) : {
++  .bolt_interactive ALIGN(CONSTANT (MAXPAGESIZE)) : {
++    /* First chat. Reading state and building the empty prompt do not
++       require opening the token store, parsing commands or scanning files. */
++    *(.text.*2bh5store11destination* .text.*2bh5store12default_root*
++      .text.*2bh5store7display7outside* .text.*2bh4chat7welcome5label* .text.*2bh4chat*7Session7welcome*
++      .text.*2bh4chat10statusline*3Bar4open* .text.*2bh4chat*7Session12status_cells*
++      .text.*2bh4chat*7Session9cells_for* .text.*2bh4chat5start*7Session13offer_preview*)
++    *(.text.*9bolt_core10disclosure15portable_marker* .text.*9bolt_core10disclosure5token*
++      .text.*9bolt_core10disclosure9safe_text* .text.*3std4path*10Components*
++      .text.*3std4path*9Component* .text.*3std4path*4Path*__*
++      .text.*3std3sys2fs8metadata* .text.*3std3sys4path4unix8absolute*
++      .text.*3std3sys2io5error4unix17decode_error_kind*)
++    *(.text.*rustc12___rust_alloc .text.*10std_detect*detect_and_initialize*
++      .text.*4core9core_arch*xgetbv* .text.*6memchr4arch*6memchr10memchr_raw*
++      .text.*4core3str*trim_start_matches*is_whitespace*)
++    /* Musl entry, allocator, signals, environment, path and terminal I/O.
++       The CRT can also have an unnamed input section. */
++    *crt1.o(.text)
++    *memset.o(.text)
++    *__set_thread_area.o(.text)
++    *(.text._start_c .text.sysconf .text.getenv .text.dummy* .text.__init_libc
++      .text.libc_start* .text.__libc_start* .text.__init_tp .text.__copy_tls .text.static_init_tls
++      .text.__errno_location .text.__syscall* .text.free .text.__libc_free .text.get_meta
++      .text.nontrivial_free .text.__malloc* .text.__libc_malloc* .text.alloc_slot
++      .text.realloc .text.__libc_realloc .text.default_malloc .text.__mmap .text.__munmap
++      .text.__mprotect .text.__getauxval .text.__vm_wait .text.__unlock .text.sccp)
++    *(.text.ioctl .text.poll .text.__libc_sigaction .text.sigaltstack .text.signal
++      .text.stat .text.bcmp .text.memcmp .text.strlen .text.strncmp .text.tc*attr
++      .text.getcwd .text.isatty .text.write .text.memcpy .text.memmove
++      .text.__sigaction .text.__fstatat .text.__strchrnul)
++    /* Empty editor, then its Unicode, signal and stdio dependencies. */
++    *(.text.main)
++    *(.text.*2bh4main* .text.*2bh7run_cli* .text.*2bh4chat3run* .text.*2bh4chat*7Session11status_cell*)
++    *(.text.*2bh6addons*7Options3pin* .text.*2bh6addons*7Options4load*
++      .text.*2bh6addons*7Options4read*)
++    *(.text.*2bh6source9selection*7summary* .text.*2bh6policy4read*)
++    *(.text.*9bolt_core8terminal6native*4Mode9configure* .text.*9bolt_core6editor*)
++    *(.text.*13unicode_width* .text.*20unicode_segmentation* .text.*4core3str4iter5Chars*)
++    *(.text.*11signal_hook* .text.*20signal_hook_registry* .text.*3std4sync4once*9once_lock*
++      .text.*3std4sync9once_lock* .text.*3std3sys4sync4once*)
++    *(.text.*3std2io5stdio* .text.*3std3env* .text.*3std3sys3env* .text.*3std2rt*
++      .text.*3std3sys3pal4unix14stack_overflow*12make_handler* .text.*3std3sys9backtrace*short_backtrace*7process8ExitCode*)
++    *(.text.*5alloc7raw_vec*11RawVecInner* .text.*5alloc5boxed14box_new* .text.*5alloc3fmt*
++      .text.*5alloc6string*6String15from_utf8_lossy* .text.*5alloc6string*6String*3fmt*)
++    *(.text.*4core3fmtRe*7Display3fmt* .text.*4core3fmtc*7Display3fmt* .text.*4core3fmt3num*7Display3fmt*
++      .text.*4core3fmt*9Formatter* .text.*4core3fmt5write*
++      .text.*4core3str8converts* .text.*4core5slice6memchr* .text.*4core3str5lossy*)
++  }
++
++  /* Keep argument parsing together for subcommands and explicit grants. */
++  .bolt_arguments ALIGN(64) : {
++    *(.text.*12clap_builder6derive* .text.*12clap_builder6parser* .text.*12clap_builder7builder*)
++    *(.text.*12clap_builder* .text.*8clap_lex* .text.*8anstream* .text.*6strsim*)
++  }
++
++  .bolt_network ALIGN(64) : {
+     *(.text.*7chatgpt* .text.*7bedrock* .text.*8provider5https*)
+     *(.text.*6rustls* .text.*4ureq* .text.*10ureq_proto* .text.*6webpki*)
+     *(.text.*4ring[0-9]* .text.*ring_core* .text.*rustls_pki_types*)
+@@ -25,33 +80,6 @@
+     *(.text.*2bh5store*)
+   }
+ 
+-  /* The empty terminal skips clap. Group its entry, selection summary,
+-     editor and synchronous stdio. Include the common Rust formatting and
+-     allocation helpers that would otherwise fault in distant code pages. */
+-  .bolt_interactive ALIGN(64) : {
+-    *(.text.main)
+-    *(.text.*2bh4main* .text.*2bh7run_cli* .text.*2bh4chat3run* .text.*2bh4chat*7Session4show*)
+-    *(.text.*2bh6addons*7Options3pin* .text.*2bh6addons*7Options4load*
+-      .text.*2bh6addons*7Options4read*)
+-    *(.text.*2bh6source9selection*7summary* .text.*2bh2ui9printable* .text.*2bh6policy4read*)
+-    *(.text.*9bolt_core8terminal* .text.*9bolt_core6editor*)
+-    *(.text.*13unicode_width* .text.*20unicode_segmentation* .text.*4core3str4iter5Chars*)
+-    *(.text.*11signal_hook* .text.*20signal_hook_registry* .text.*3std4sync4once*
+-      .text.*3std4sync9once_lock* .text.*3std3sys4sync4once*)
+-    *(.text.*3std2io5stdio* .text.*3std3env* .text.*3std3sys3env* .text.*3std2rt*
+-      .text.*3std3sys3pal4unix14stack_overflow* .text.*3std3sys9backtrace*short_backtrace*)
+-    *(.text.*5alloc7raw_vec*11RawVecInner* .text.*5alloc5boxed14box_new* .text.*5alloc3fmt*
+-      .text.*5alloc6string*6String15from_utf8_lossy* .text.*5alloc6string*6String*3fmt*)
+-    *(.text.*4core3fmt*7Display3fmt* .text.*4core3fmt*9Formatter* .text.*4core3fmt5write*
+-      .text.*4core3str8converts* .text.*4core5slice6memchr* .text.*4core3str5lossy*)
+-  }
+-
+-  /* Keep argument parsing together for subcommands and explicit grants. */
+-  .bolt_arguments ALIGN(64) : {
+-    *(.text.*12clap_builder6derive* .text.*12clap_builder6parser* .text.*12clap_builder7builder*)
+-    *(.text.*12clap_builder* .text.*8clap_lex* .text.*8anstream* .text.*6strsim*)
+-  }
+-
+   /* From a local selection to a checked preview. Put general source and
+      stream helpers after the more specific startup and parser matches. */
+   .bolt_inspect ALIGN(64) : {
+@@ -66,7 +94,8 @@
+       .text.*2bh6source*valid_path* .text.*2bh6source*checked_read*
+       .text.*2bh6source*component_ok*)
+     *(.text.*2bh7runtime8pressure* .text.*2bh7runtime*5Clock* .text.*2bh7runtime*6Limits*)
+-    *(.text.*9bolt_core10disclosure* .text.*9bolt_core7problem* .text.*14cap_primitives*
++    *(.text.*9bolt_core10disclosure15portable_marker* .text.*9bolt_core10disclosure5token*
++      .text.*9bolt_core10disclosure9safe_text* .text.*9bolt_core7problem* .text.*14cap_primitives*
+       .text.*7cap_std* .text.*4sha2* .text.*6memchr* .text.*10std_detect* .text.*8simdutf8*)
+     *(.text.*3std4sync4mpmc* .text.*3std4sync4mpsc* .text.*3std4path* .text.*3std3sys6thread*
+       .text.*3std6thread* .text.*3std3sys2fs* .text.*3std2fs*)

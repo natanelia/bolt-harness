@@ -24,3 +24,35 @@ python3 -ISB "$lab/pair.py" --continuous --audit "$RUN/wall.jsonl"
 ```
 
 The wrapper uses a private instance of the [original driver](../../../scripts/bench_welcome.py) and [alpha.10 screen definitions](../../../scripts/bench_welcome10.py). Each file names both binaries, the experiment, the launch driver and the terminal fixture. Replay checks those protocol identities, the control digest, warm-ups, ordered observations, expected transcript digests, measurements and closure. It can detect inconsistent recordings. It cannot certify authorship or semantic equivalence outside the measured path.
+
+## Result on a fresh Linux build
+
+The [trial patch](packed.patch) groups the editor, the standard library routines it uses and the musl entry path before command-line parsing. It reduced the median memory at the usable prompt by **904 KiB**. The candidate had lower prompt PSS and lower preview PSS in **every one of 300 pairs**. The full path to a checked read was faster in 171 of 300 continuous pairs. The packaged alpha.10 executable is the control.
+
+| Measurement | Control p50 / p95 | Trial p50 / p95 | Trial lower | Median paired ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Prompt PSS, KiB · each form | 1,780 / 1,784 | 876 / 880 | 300/300 | 0.492–0.493 |
+| Preview PSS, KiB · each form | 2,716 / 2,780 | 2,368 / 2,432 | 300/300 | 0.872–0.873 |
+| `bh` to prompt, ms | 0.663 / 1.245 | 0.624 / 1.035 | 57/100 | 0.939 |
+| `bh` to preview, ms | 1.620 / 4.241 | 1.518 / 2.646 | 59/100 | 0.954 |
+| `bh chat` to preview, ms | 1.614 / 3.019 | 1.514 / 2.620 | 58/100 | 0.944 |
+| `bh tui` to preview, ms | 1.587 / 3.061 | 1.526 / 2.712 | 54/100 | 0.982 |
+
+The [sampled run](packed-prompt.jsonl) shows median anonymous PSS unchanged at 68 KiB. The change came from file-backed pages. The executable mapping fell from 1,134 to 232 KiB at the prompt. A [separate attribution probe](pages.json) put those 232 KiB in editor code (204), neighboring argument code (24) and a section boundary (4). Its historical control is alpha.9. See the [probe limitations](../preview-pages/README.md) for the distinction between mapped, resident and executed code.
+
+Time columns come from the [uninterrupted run](packed-wall.jsonl). The individual `/read` step got slower by 11–24 µs at the median across the three forms. The sampled run's p95 startup rose from 1.250 to 1.378 ms on `bh` and 1.502 to 2.220 ms on `bh chat`. The continuous run did not reproduce those two tail increases. Check the first command and repeat the measurement before choosing a default. There is no timing claim for other machines or model calls.
+
+Linux 6.18.64, Xeon Platinum 8573C, four CPUs of quota, affinity 0–3. Warm filesystem, one warm-up pair for each form, a fresh process per launch and a checked unchanged home directory. An independent ten-terminal soak ran in the background. The fixtures used separate executable copies. Each capture records the load, memory, CPU counters and executable identities. The two streams use separate project roots with identical source bytes. Reported percentiles are nearest rank per form.
+
+### Reproduce the candidate
+
+The initial profile used QEMU user-mode block tracing on the synthetic empty project. Mapping the 1,804 unique block starts to the matching LLD link map located 162 input sections. An exploratory link used exact section names. The checked patch replaces those with patterns for related functions, avoiding per-build symbol hashes and fixed addresses. Its timed build used the normal release link, fresh from the pinned source with the layout patch. The trace and exploratory links contributed no timing samples.
+
+Use a separate checkout of `d893691`, apply this one patch, then rebuild the Linux musl [checkpoint target](../../../docs/BUILD.md#reproduce-the-cross-build) with the recorded toolchain. Keep the original executable and its receipts separate. The measured candidate SHA-256 is `b7aa1ce67c84043e0949718698dd0cdf10145b1ed05f02d3852361fb0e998a69`. Replay the observations from the current repository with these commands.
+
+```sh
+lab=experiments/terminal/prompt-layout
+python3 -ISB "$lab/report.py"
+python3 -ISB "$lab/../preview-pages/observe.py" --audit "$lab/pages.json" \
+  --variant-sha b7aa1ce67c84043e0949718698dd0cdf10145b1ed05f02d3852361fb0e998a69
+```
