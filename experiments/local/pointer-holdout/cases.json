@@ -1,0 +1,258 @@
+[
+  {
+    "id": "p01",
+    "kind": "read",
+    "question": "When an exhibit has no artist entry, what artist credit does @../other/placards.py supply? Cite the source line. Reply with only the unquoted value, one space and the relative path:line.",
+    "source": [
+      "def label_fields(exhibit):",
+      "    title = exhibit.get(\"title\", \"Untitled\")",
+      "    artist = exhibit.get(\"artist\", \"Uncredited\")",
+      "    return title, artist"
+    ],
+    "decoy": [
+      "def label_fields(exhibit):",
+      "    title = exhibit.get(\"title\", \"Untitled\")",
+      "    artist = exhibit.get(\"artist\", \"Anonymous\")",
+      "    return title, artist"
+    ],
+    "line": 3,
+    "value": "Uncredited"
+  },
+  {
+    "id": "p02",
+    "kind": "edit",
+    "question": "Rush-hour rides should cost the peak rate. In the private copy of @../other/fares.ts:1-3 fix just the rate field used for a rush-hour ride. Leave the regular fare alone.",
+    "source": [
+      "type Rates = { base: number; peak: number };",
+      "export function fare(rates: Rates, rush: boolean) {",
+      "  if (rush) return rates.base;",
+      "  return rates.base;",
+      "}"
+    ],
+    "decoy": [
+      "type Rates = { base: number; night: number };",
+      "export function fare(rates: Rates, rush: boolean) {",
+      "  if (rush) return rates.night;",
+      "  return rates.base;",
+      "}"
+    ],
+    "line": 3,
+    "replacement": "  if (rush) return rates.peak;"
+  },
+  {
+    "id": "p03",
+    "kind": "edit",
+    "question": "A loan is still on time on the final day of grace. Adjust only the comparison in is_overdue in the private copy of @../other/loans.py:2 and keep the reminder schedule unchanged.",
+    "source": [
+      "def is_overdue(days_late, grace_days):",
+      "    return days_late >= grace_days",
+      "",
+      "",
+      "def reminder_due(days_late, grace_days):",
+      "    return days_late >= grace_days"
+    ],
+    "decoy": [
+      "def is_overdue(days_late, grace_days):",
+      "    return days_late >= grace_days + 2",
+      "",
+      "",
+      "def reminder_due(days_late, grace_days):",
+      "    return days_late >= grace_days"
+    ],
+    "line": 2,
+    "replacement": "    return days_late > grace_days"
+  },
+  {
+    "id": "p04",
+    "kind": "read",
+    "question": "According to @../other/transfers.js:2-4 how long is a tram transfer valid in minutes? Cite the source line. Reply with only the integer, one space and the relative path:line.",
+    "source": [
+      "export const validMinutes = new Map([",
+      "  [\"bus\", 45],",
+      "  [\"tram\", 52],",
+      "  [\"ferry\", 75],",
+      "]);"
+    ],
+    "decoy": [
+      "export const validMinutes = new Map([",
+      "  [\"bus\", 45],",
+      "  [\"tram\", 60],",
+      "  [\"ferry\", 75],",
+      "]);"
+    ],
+    "line": 3,
+    "value": "52"
+  },
+  {
+    "id": "p05",
+    "kind": "edit",
+    "question": "In @../other/catalog.py make the private copy separate keywords with a comma followed by one space. Change only the separator in keywords and preserve headline spacing.",
+    "source": [
+      "def headline(words):",
+      "    return \" \".join(words)",
+      "",
+      "",
+      "def keywords(tags):",
+      "    return \" \".join(tags)"
+    ],
+    "decoy": [
+      "def headline(words):",
+      "    return \" \".join(words)",
+      "",
+      "",
+      "def keywords(tags):",
+      "    return \" | \".join(tags)"
+    ],
+    "line": 6,
+    "replacement": "    return \", \".join(tags)"
+  },
+  {
+    "id": "p06",
+    "kind": "read",
+    "question": "In @../other/loading.ts:2 which code identifies the west dock? Cite the source line. Reply with only the unquoted value, one space and the relative path:line.",
+    "source": [
+      "export enum DockCode {",
+      "  West = \"W19\",",
+      "  East = \"E08\",",
+      "  South = \"S21\",",
+      "}"
+    ],
+    "decoy": [
+      "export enum DockCode {",
+      "  West = \"W12\",",
+      "  East = \"E08\",",
+      "  South = \"S21\",",
+      "}"
+    ],
+    "line": 2,
+    "value": "W19"
+  },
+  {
+    "id": "p07",
+    "kind": "read",
+    "question": "Under the rules in @../other/rewards.py how many loyalty points does one book earn? Cite the source line. Reply with only the integer, one space and the relative path:line.",
+    "source": [
+      "def loyalty_points(books, games):",
+      "    book_points = books * 13",
+      "    game_points = games * 9",
+      "    return book_points + game_points"
+    ],
+    "decoy": [
+      "def loyalty_points(books, games):",
+      "    book_points = books * 10",
+      "    game_points = games * 9",
+      "    return book_points + game_points"
+    ],
+    "line": 2,
+    "value": "13"
+  },
+  {
+    "id": "p08",
+    "kind": "edit",
+    "question": "A parcel is ready for pickup only when all its items are packed. In the private copy of @../other/parcels.js change just the array method in readyForPickup. Keep the fragile item check as it is.",
+    "source": [
+      "export function readyForPickup(items) {",
+      "  return items.some(item => item.packed);",
+      "}",
+      "export function hasFragile(items) {",
+      "  return items.some(item => item.fragile);",
+      "}"
+    ],
+    "decoy": [
+      "export function readyForPickup(items) {",
+      "  return items.some(item => item.sealed);",
+      "}",
+      "export function hasFragile(items) {",
+      "  return items.some(item => item.fragile);",
+      "}"
+    ],
+    "line": 2,
+    "replacement": "  return items.every(item => item.packed);"
+  },
+  {
+    "id": "p09",
+    "kind": "read",
+    "question": "In @../other/numbering.py:4 what is the first number issued for a return? Cite the source line. Reply with only the integer, one space and the relative path:line.",
+    "source": [
+      "from itertools import count",
+      "",
+      "order_numbers = count(4200, 2)",
+      "return_numbers = count(7201, 2)"
+    ],
+    "decoy": [
+      "from itertools import count",
+      "",
+      "order_numbers = count(4200, 2)",
+      "return_numbers = count(6201, 2)"
+    ],
+    "line": 4,
+    "value": "7201"
+  },
+  {
+    "id": "p10",
+    "kind": "edit",
+    "question": "Bill every started minute, even if the last minute is incomplete. In @../other/meter.ts update only the rounding method in billableMinutes in the private copy. Keep elapsedMinutes counting completed minutes.",
+    "source": [
+      "export function elapsedMinutes(seconds: number) {",
+      "  return Math.floor(seconds / 60);",
+      "}",
+      "export function billableMinutes(seconds: number) {",
+      "  return Math.floor(seconds / 60);",
+      "}"
+    ],
+    "decoy": [
+      "export function elapsedMinutes(seconds: number) {",
+      "  return Math.floor(seconds / 60);",
+      "}",
+      "export function billableMinutes(seconds: number) {",
+      "  return Math.round(seconds / 60);",
+      "}"
+    ],
+    "line": 5,
+    "replacement": "  return Math.ceil(seconds / 60);"
+  },
+  {
+    "id": "p11",
+    "kind": "read",
+    "question": "On the outbound route in @../other/shuttle.js which stop comes immediately after Market? Cite the source line. Reply with only the unquoted value, one space and the relative path:line.",
+    "source": [
+      "export const outbound = [",
+      "  \"Harbor\",",
+      "  \"Market\",",
+      "  \"Orchard\",",
+      "  \"Summit\",",
+      "];"
+    ],
+    "decoy": [
+      "export const outbound = [",
+      "  \"Harbor\",",
+      "  \"Market\",",
+      "  \"Library\",",
+      "  \"Summit\",",
+      "];"
+    ],
+    "line": 4,
+    "value": "Orchard"
+  },
+  {
+    "id": "p12",
+    "kind": "edit",
+    "question": "Rows contain category, quantity and price in that order. In the private copy of @../other/imports.py:2-4 correct only the index used to read the price.",
+    "source": [
+      "def unpack_row(row):",
+      "    category = row[0]",
+      "    quantity = row[1]",
+      "    price = row[1]",
+      "    return category, quantity, price"
+    ],
+    "decoy": [
+      "def unpack_row(row):",
+      "    category = row[0]",
+      "    quantity = row[1]",
+      "    price = row[3]",
+      "    return category, quantity, price"
+    ],
+    "line": 4,
+    "replacement": "    price = row[2]"
+  }
+]
