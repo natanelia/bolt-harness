@@ -1,0 +1,93 @@
+[
+  {
+    "id": "h01",
+    "files": {
+      "mailers.py": "SIGNUP_TEMPLATE = \"welcome\"\nRENEWAL_TEMPLATE = \"reminder\"\nCLOSURE_TEMPLATE = \"farewell\"\n",
+      "delivery.py": "PRIMARY_CHANNEL = \"email\"\nFALLBACK_CHANNEL = \"sms\"\nRETRY_LIMIT = 3\n"
+    },
+    "question": "Which value is assigned to RENEWAL_TEMPLATE in mailers.py? Give only the exact value without punctuation or quotes, then a space and one file:line citation to the definition.",
+    "expected": "reminder",
+    "path": "mailers.py",
+    "line": 2
+  },
+  {
+    "id": "h02",
+    "files": {
+      "palette.js": "export const inkColor = 'slate';\nexport const paperColor = 'ivory';\n",
+      "layout.js": "export const columnGap = 18;\nexport const rowGap = 12;\nexport const pageInset = 32;\nexport const cardInset = 16;\n",
+      "type.js": "export const titleSize = 24;\nexport const captionSize = 11;\n"
+    },
+    "question": "What is the value of pageInset in layout.js? Reply with just the exact value without punctuation or quotes, followed by a space and one file:line citation to its definition.",
+    "expected": "32",
+    "path": "layout.js",
+    "line": 3
+  },
+  {
+    "id": "h03",
+    "files": {
+      "routing.ts": "export const defaultQueue: string = 'standard';\nexport const priorityQueue: string = 'express';\nexport const failedQueue: string = 'quarantine';\n",
+      "worker.ts": "export const maxParallelJobs: number = 6;\nexport const idleDelayMs: number = 450;\nexport const maxAttempts: number = 4;\n"
+    },
+    "question": "In routing.ts, what is defaultQueue set to? Return only the exact value without punctuation or quotes, a space and a single file:line citation to its definition.",
+    "expected": "standard",
+    "path": "routing.ts",
+    "line": 1
+  },
+  {
+    "id": "h04",
+    "files": {
+      "labels.py": "station_label = 'Station'\nsample_label = 'Reading'\n",
+      "sampling.py": "warmup_seconds = 45\nsample_interval_seconds = 15\nflush_interval_seconds = 90\nretention_hours = 72\n"
+    },
+    "question": "What value does sampling.py define for retention_hours? Give just the exact value without punctuation or quotes, followed by a space and one file:line citation to its definition.",
+    "expected": "72",
+    "path": "sampling.py",
+    "line": 4
+  },
+  {
+    "id": "h05",
+    "files": {
+      "exports.js": "const TABLE_FORMAT = 'csv';\nconst CHART_FORMAT = 'svg';\nconst REPORT_FORMAT = 'pdf';\n\nmodule.exports = { TABLE_FORMAT, CHART_FORMAT, REPORT_FORMAT };\n",
+      "paths.js": "const OUTPUT_DIR = 'build';\nconst ASSET_DIR = 'assets';\n\nmodule.exports = { OUTPUT_DIR, ASSET_DIR };\n"
+    },
+    "question": "What is CHART_FORMAT in exports.js? Answer with only its exact value without punctuation or quotes, then a space and one file:line citation to the definition.",
+    "expected": "svg",
+    "path": "exports.js",
+    "line": 2
+  },
+  {
+    "id": "h06",
+    "files": {
+      "search.ts": "export const MAX_QUERY_LENGTH = 120;\nexport const MIN_PREFIX_LENGTH = 2;\n",
+      "pagination.ts": "export const DEFAULT_PAGE_SIZE = 25;\nexport const MAX_PAGE_SIZE = 150;\nexport const PAGE_LINK_COUNT = 7;\n",
+      "history.ts": "export const RECENT_SEARCH_LIMIT = 10;\nexport const SAVED_SEARCH_LIMIT = 40;\n"
+    },
+    "question": "What value is assigned to DEFAULT_PAGE_SIZE in pagination.ts? Provide only the exact value without punctuation or quotes, followed by a space and a single file:line citation to its definition.",
+    "expected": "25",
+    "path": "pagination.ts",
+    "line": 1
+  },
+  {
+    "id": "h07",
+    "files": {
+      "warehouse.py": "class StockStatus:\n    AVAILABLE = 'ready'\n    RESERVED = 'held'\n    DAMAGED = 'blocked'\n",
+      "shipping.py": "class ShipmentStatus:\n    PACKED = 'sealed'\n    DISPATCHED = 'sent'\n    DELIVERED = 'received'\n",
+      "orders.py": "class OrderStatus:\n    NEW = 'pending'\n    PAID = 'confirmed'\n    CANCELLED = 'closed'\n"
+    },
+    "question": "In warehouse.py, what is the value of StockStatus.DAMAGED? Give only the exact value without punctuation or quotes, then a space and one file:line citation to the definition.",
+    "expected": "blocked",
+    "path": "warehouse.py",
+    "line": 4
+  },
+  {
+    "id": "h08",
+    "files": {
+      "preview.ts": "export const previewWidth = 640;\nexport const previewHeight = 360;\n",
+      "encoder.ts": "export const encoder = {\n  compressionLevel: 5,\n  imageQuality: 83,\n  tileSize: 256,\n} as const;\n"
+    },
+    "question": "What is encoder.imageQuality set to in encoder.ts? Reply with only the exact value without punctuation or quotes, a space and one file:line citation to its definition.",
+    "expected": "83",
+    "path": "encoder.ts",
+    "line": 3
+  }
+]
