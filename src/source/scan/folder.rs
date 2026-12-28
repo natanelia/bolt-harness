@@ -33,13 +33,20 @@ pub(crate) struct Proof {
 
 impl Proof {
     pub(crate) fn check(&self, access: &Access, clock: &Clock) -> Result<()> {
-        let current = visit(access, clock, &self.path, &[], &Drafts::default(), true)?.revision;
-        if current != self.revision {
+        if !self.compare(access, clock, true)? {
+            self.compare(access, clock, false)?;
+        }
+        Ok(())
+    }
+
+    fn compare(&self, access: &Access, clock: &Clock, watch: bool) -> Result<bool> {
+        let current = visit(access, clock, &self.path, &[], &Drafts::default(), watch)?;
+        if current.revision != self.revision {
             return Err(Problem::stale(
                 "The searched folder changed. Start a fresh search.",
             ));
         }
-        Ok(())
+        Ok(current.quiet)
     }
 }
 
@@ -103,6 +110,7 @@ struct Hits {
 }
 
 pub(crate) struct Findings {
+    quiet: bool,
     revision: [u8; 32],
     files: usize,
     omitted: usize,
@@ -159,7 +167,7 @@ fn visit(
     path: &Path,
     queries: &[String],
     overlay: &Drafts<'_>,
-    verify: bool,
+    watch: bool,
 ) -> Result<Findings> {
     crate::sandbox::check(access, clock)?;
     let scope = Search {
@@ -168,7 +176,10 @@ fn visit(
     };
     let mut scan = scanner(clock, queries, None)?;
     scan.input = Input::Folder(&scope);
-    scan.verify = verify;
+    scan.verify = queries.is_empty();
+    if watch {
+        scan.activity = activity::Activity::begin();
+    }
     scan.tree.update(b"bolt.sandbox.tree/2");
     // The controller checks the grant again on every visit. The digest
     // additionally stops a comparison from crossing a fresh approval.
@@ -192,6 +203,7 @@ fn visit(
         })
         .collect();
     Ok(Findings {
+        quiet: scan.activity.quiet(),
         revision: scan.tree.finalize().into(),
         files: scan.files,
         omitted: scan.omitted,
@@ -213,7 +225,8 @@ pub(crate) fn find(
         return Err(Problem::blocked("Search for one to four literals."));
     }
     let path = across::resolve(&access.project, access.private_state(), name)?;
-    let result = visit(access, clock, &path, queries, overlay, false)?;
+    let same_folder = previous.iter().any(|p| p.path == path);
+    let result = visit(access, clock, &path, queries, overlay, same_folder)?;
     let proof = Proof {
         path,
         revision: result.revision,
@@ -221,8 +234,8 @@ pub(crate) fn find(
     // Only a full new walk can match an earlier complete comparison.
     // Results always come from the new bytes and current private drafts.
     // Nothing about the earlier query, excerpts or grant can be reused.
-    if !previous.contains(&proof) {
-        proof.check(access, clock)?;
+    if !result.quiet || !previous.contains(&proof) {
+        proof.compare(access, clock, false)?;
     }
     Ok((proof, result))
 }

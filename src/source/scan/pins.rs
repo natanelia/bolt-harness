@@ -151,7 +151,11 @@ impl Pins {
         scan.verify = true;
         for pin in &pins {
             clock.guard()?;
-            let actual = scan.pass(&scope.root, &pin.path, pin.directory)?;
+            let actual = if pin.directory {
+                scan.verify_tree(&scope.root, &pin.path)?
+            } else {
+                scan.pass(&scope.root, &pin.path, false)?
+            };
             if actual != pin.revision || scan.files == 0 {
                 return Err(Problem::stale(
                     "A previously reviewed scan differs from the private base. Repeat the read or search and review the changes.",

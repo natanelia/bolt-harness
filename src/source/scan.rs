@@ -1,6 +1,7 @@
 //! Bounded local investigation. No index, model, journal or project code.
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
+mod activity;
 pub(crate) mod folder;
 mod lines;
 mod matches;
@@ -445,6 +446,7 @@ struct Scan<'a> {
     buffer: Box<[u8]>,
     listing: Listing,
     input: Input<'a>,
+    activity: activity::Activity,
     verify: bool,
     tree: Sha256,
     // Requested only on a fresh, independent recheck of an old CLI pin.
@@ -617,6 +619,7 @@ impl Scan<'_> {
         if let Input::Folder(scope) = self.input {
             scope.folder.directory(prefix, &meta)?;
         }
+        self.activity.directory(dir, &meta);
         self.mark(b'd', prefix, &meta);
         // Keep sibling labels in one allocation. The name allowance bounds
         // every offset, including labels not yet validated for opening.
@@ -786,6 +789,19 @@ impl Scan<'_> {
         Ok(hex::encode(self.tree.finalize_reset()))
     }
 
+    // A comparison against an older tree can include unsealed inputs.
+    // Reopen everything when observations overlapped a write or coverage
+    // is unavailable. Use only for verification, never to accumulate hits.
+    fn verify_tree(&mut self, base: &Path, path: &str) -> Result<String> {
+        debug_assert!(self.verify);
+        self.activity = activity::Activity::begin();
+        let current = self.pass(base, path, true)?;
+        if !self.activity.quiet() && self.pass(base, path, true)? != current {
+            return Err(stale_source());
+        }
+        Ok(current)
+    }
+
     fn check_project(&self, base: &Path) -> Result<()> {
         if let Some(access) = self.project {
             // The terminal grant may have changed during either walk. A
@@ -819,7 +835,12 @@ impl Scan<'_> {
             .limits
             .permit(Some(base), &[crate::policy::Right::Read])?;
         safe_text(path)?;
+        let comparing_tree = folder && !matches!(comparison, Comparison::Fresh(_));
+        if comparing_tree {
+            self.activity = activity::Activity::begin();
+        }
         let mut first = self.pass(base, path, folder)?;
+        let uninterrupted = !comparing_tree || self.activity.quiet();
         let large = !folder && self.bytes >= LARGE_FILE;
         let mismatch = || {
             Problem::stale(
@@ -842,11 +863,12 @@ impl Scan<'_> {
         // previous complete observation. The digest binds the root, filters,
         // selected objects and omissions. Content scans also screen and
         // hash every selected byte, including anything beyond the preview.
-        let continued = match comparison {
-            Comparison::Fresh(_) => false,
-            Comparison::Previous(_) | Comparison::Names(_) => true,
-            Comparison::Recent(prior) => prior.matches(self, path, folder, &first),
-        };
+        let continued = uninterrupted
+            && match comparison {
+                Comparison::Fresh(_) => false,
+                Comparison::Previous(_) | Comparison::Names(_) => true,
+                Comparison::Recent(prior) => prior.matches(self, path, folder, &first),
+            };
         let observed = if continued {
             0
         } else {
@@ -1018,6 +1040,7 @@ fn scanner<'a>(
         output,
         paths: None,
         input: Input::Live,
+        activity: activity::Activity::default(),
         verify: false,
         tree: Sha256::new(),
         legacy: None,

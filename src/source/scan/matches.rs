@@ -102,7 +102,7 @@ impl Observation {
         scan.globs = Globs::new(&grant.globs)?;
         scan.input = Input::Narrowing(scope, original);
         scan.verify = true;
-        if scan.pass(&scope.root, root, true)? != self.pin.revision {
+        if scan.verify_tree(&scope.root, root)? != self.pin.revision {
             return Err(Problem::stale(
                 "The searched tree changed. Repeat /find before selecting matches.",
             ));
