@@ -724,6 +724,40 @@ pub(crate) fn run_planned(
     let store = (!clock.limits.no_history)
         .then(|| Store::open(location, Some(&scope.root), true))
         .transpose()?;
+    let private = if let Some(report) = r.sandbox.as_mut() {
+        let draft = follow_up
+            .as_ref()
+            .and_then(|(memory, _)| memory.draft.as_ref());
+        let work = if let Some(draft) = draft {
+            let mark = r.trace.start(clock, "sandbox_restore", &scope.revision);
+            let work = draft
+                .restore(
+                    trust
+                        .as_deref()
+                        .ok_or_else(|| Problem::blocked("Missing sandbox grant."))?,
+                    store.as_ref().ok_or_else(history_required)?,
+                    clock,
+                )
+                .map_err(|mut p| {
+                    p.reason
+                        .push_str(" Use /base to set the draft aside and start from disk.");
+                    p
+                })?;
+            report.prior = Some(draft.clone());
+            r.trace.finish(clock, &task, mark, Metrics::default(), None);
+            ui.progress(
+                "sandbox_restore",
+                json!({"task":draft.task}),
+                "  •  Using private draft  ·  /base returns to disk",
+            )?;
+            work
+        } else {
+            crate::sandbox::Private::default()
+        };
+        Some(Box::new(work))
+    } else {
+        None
+    };
     r.follow = if let Some(id) = &req.follow {
         let mark = r.trace.start(clock, "follow_source", &scope.revision);
         let selection = store
@@ -886,7 +920,7 @@ pub(crate) fn run_planned(
     };
     let mut agent = Agent {
         reads: Default::default(),
-        private: sandboxed.then(Box::default),
+        private,
         conversation,
         catalog,
         opening,
@@ -2125,7 +2159,7 @@ impl Agent<'_> {
             context["permissions"] =
                 json!({"live":live,"project_edits":write && !live,"host_commands":write && live});
             if let Some(private) = &self.private {
-                let mut view = private.catalog();
+                let mut view = private.catalog(write);
                 context["files"] = view["files"].take();
                 context["omissions"] = view["omitted"].take();
                 context["base"] = json!(private.base());
@@ -2134,9 +2168,9 @@ impl Agent<'_> {
                 context["permissions"]["host_commands"] = json!(false);
                 context["permissions"]["private_edits"] = json!(write);
                 context["instructions"] = json!(if write {
-                    "Sandboxed. Inspect files or folders anywhere by path, including absolute paths. Files lists only opened copies. Inspect using the original path, never a copy name. Use change on current spans with exact old/new. Edits stay private. To run a script first inspect all inputs, then run name sandbox with cwd a copy folder and argv [python3 or node, script, ...]. Only opened copies exist in the offline guest. No host commands. Finish with refs for questions. Changes and program output are unverified."
+                    "Sandboxed. Inspect files or folders anywhere by path, including absolute paths. Files lists open copies and earlier private edits. Inspect original paths to read the current copies. Use change on current spans with exact old/new. Edits stay private. To run a script first inspect all inputs, then run name sandbox with cwd a copy folder and argv [python3 or node, script, ...]. Only files opened this turn enter the offline guest. No host commands. Finish with refs for questions. Changes and program output are unverified."
                 } else {
-                    "Sandboxed. Inspect files and folders by path. Finish with current file citations. No edits or execution."
+                    "Sandboxed. Inspect original paths to see current private copies. Finish with current file citations. No edits or execution."
                 });
             } else if live {
                 context["project"] = json!(self.r.scope.root);

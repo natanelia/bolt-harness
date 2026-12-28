@@ -983,7 +983,9 @@ impl Ui {
         }
         self.patch_shown = self.inline()
             && (!r.display_patch().is_empty()
-                || (r.host_commands.is_some_and(|n| n > 0) && !r.answer.is_empty()))
+                || (!r.answer.is_empty()
+                    && (r.host_commands.is_some_and(|n| n > 0)
+                        || r.sandbox.as_ref().is_some_and(|s| !s.runs.is_empty()))))
             && r.pending.is_none();
         Ok(())
     }
@@ -1159,6 +1161,12 @@ impl Ui {
             ));
         }
         if reviewed {
+            if r.display_patch().is_empty() && r.sandbox.as_ref().is_some_and(|s| s.prior.is_some())
+            {
+                msg.push_str(
+                    "\n     Private draft  ·  /review for the diff  ·  /base returns to disk",
+                );
+            }
             if !r.display_patch().is_empty() {
                 msg.push_str(match r.host {
                     Some(true) => "\n     Saved to project  ·  ",

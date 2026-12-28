@@ -98,6 +98,13 @@ cargo test --workspace --locked --offline
 cargo test --workspace --locked --offline --features checkpoint
 ```
 
+On Linux, check cross-folder permissions and draft continuity with the real terminal and a synthetic local model. Add `--guest` to test script exits and file visibility with the [offline runner](RUNNER.md). These tests use synthetic files in a private temporary directory and make no provider calls.
+
+```sh
+python3 -EsB scripts/check_sandbox.py target/debug/bh
+python3 -EsB scripts/check_sandbox.py target/debug/bh --guest
+```
+
 The default Rust test run leaves out six cases requiring a specific environment. Exercise the [two large journal cases](LARGE_JOURNAL.md#reproduce), [synthetic ChatGPT broker](#test-direct-chatgpt-sign-in), [two guest cases](#test-the-checkpoint-guest) and Bedrock loopback case separately. For the last one, use a disposable environment without provider credentials. The test creates a local HTTP peer and synthetic key.
 
 ```sh

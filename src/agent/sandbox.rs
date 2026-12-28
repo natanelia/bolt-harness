@@ -63,8 +63,11 @@ impl Agent<'_> {
                     "private_edit",
                     result.clone(),
                     &format!(
-                        "  •  Edited privately  ·  {}  ·  no files saved",
-                        result["changed"].as_array().map_or(0, Vec::len)
+                        "  •  Edited {} privately",
+                        match result["changed"].as_array().map_or(0, Vec::len) {
+                            1 => "1 file".to_owned(),
+                            count => format!("{count} files"),
+                        }
                     ),
                 )?;
                 Ok(Some(Observation::Data(result)))
@@ -73,7 +76,7 @@ impl Agent<'_> {
                 self.sandbox_run(cwd, argv).map(Observation::Data).map(Some)
             }
             Action::Discover { name } if name == "workspace" => {
-                let mut view = self.private.as_ref().unwrap().catalog();
+                let mut view = self.private.as_ref().unwrap().catalog(write);
                 view["project"] = json!(self.r.scope.root);
                 view["sandboxed"] = json!(true);
                 Ok(Some(Observation::Data(view)))

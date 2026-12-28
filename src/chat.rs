@@ -97,6 +97,7 @@ struct Session {
     limits: Limits,
     plain: bool,
     last: Option<String>,
+    reviewed_last: bool,
     cursor: Option<Cursor>,
     last_scan: Option<Observation>,
     required: Vec<Pin>,
@@ -372,6 +373,16 @@ impl Session {
             );
         }
         Ok(())
+    }
+
+    fn review_id(&self, arg: &str) -> Result<String> {
+        if arg.is_empty()
+            && self.permissions == b's'
+            && let Some(draft) = &self.memory.draft
+        {
+            return self.select_id(&draft.task);
+        }
+        self.select_id(arg)
     }
 
     fn select_id(&self, id: &str) -> Result<String> {
@@ -736,7 +747,12 @@ impl Session {
                 self.setup.scope.fork = None;
                 self.setup.scope.at = None;
                 self.setup.scope.from = None;
-                println!("  Next /fix starts from the working view. No files changed.");
+                if self.permissions == b's' {
+                    self.memory.leave_live();
+                    println!("  Starting from disk. Private edits remain in /tasks.");
+                } else {
+                    println!("  Next /fix starts from the working view. No files changed.");
+                }
                 return Ok(Action::Done);
             }
             "resume" | "fork" | "rewind" => {
@@ -790,7 +806,14 @@ impl Session {
                         "Use /export DIR with a new directory outside the project.",
                     ));
                 }
-                return Ok(Action::Export(self.select_id("")?, PathBuf::from(arg)));
+                // An explicit /review ID selects that exact package. After
+                // a question or a failed turn, default to the active draft.
+                let task = if self.reviewed_last {
+                    self.select_id("")?
+                } else {
+                    self.review_id("")?
+                };
+                return Ok(Action::Export(task, PathBuf::from(arg)));
             }
             "session" if arg.is_empty() => Command::Session(crate::store::session::Command {
                 id: setup.session.clone().ok_or_else(|| {
@@ -826,7 +849,7 @@ impl Session {
                 return Ok(Action::Decide(self.select_id(arg)?, action));
             }
             "review" => Command::Review {
-                id: self.select_id(arg)?,
+                id: self.review_id(arg)?,
                 record: None,
                 revision: None,
                 review_ms: None,
@@ -1152,6 +1175,7 @@ impl Session {
             limits.retry_first = false;
         }
         let clock = Clock::new(limits, cancel.clone());
+        let reviewing = matches!(&action, Action::Command(cmd) if matches!(cmd.as_ref(), Command::Review { .. }));
         let result = match action {
             Action::Project(path) => self.change_project(&path, &clock, ui),
             Action::Permissions => self
@@ -1191,6 +1215,7 @@ impl Session {
         };
         if let Some(id) = ui.current_task() {
             self.last = Some(id.to_owned());
+            self.reviewed_last = reviewing && result.is_ok();
         }
         result.unwrap_or_else(|p| ui.fail(&p))
     }
@@ -1231,6 +1256,7 @@ pub fn run(
         limits,
         plain,
         last: None,
+        reviewed_last: false,
         cursor: None,
         last_scan: None,
         required: vec![],

@@ -3,6 +3,8 @@
 //! Edits operate only on memory, and programs only see copied virtual paths.
 pub(crate) mod runner;
 
+use crate::problem::Status;
+use crate::store::{Receipt, Store};
 use crate::{
     edit::{Edit, Workspace},
     problem::{Problem, Result, hash_json, valid_hex},
@@ -46,12 +48,77 @@ pub(crate) struct Change {
     pub(crate) after: Manifest,
 }
 
-/// No grant and no executable content is recoverable from this record.
+/// A parked draft owns two short identifiers only. There is no entry
+/// point to construct one from a command, tool result or an old journal.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Draft {
+    pub(crate) task: String,
+    digest: String,
+}
+
+impl Draft {
+    pub(crate) fn finished(task: &Receipt) -> Option<Self> {
+        let report = task.sandbox.as_deref()?;
+        if task.status != Status::Partial
+            || task.outstanding()
+            || task.host != Some(false)
+            || task.answer.is_empty()
+            || report.patch.is_empty()
+            || task
+                .trace
+                .spans
+                .iter()
+                .rev()
+                .find(|s| s.operation == "sandbox_edit")
+                .is_none_or(|s| s.outcome != "complete")
+        {
+            return None;
+        }
+        Some(Self {
+            task: task.task.clone(),
+            digest: report.digest(),
+        })
+    }
+
+    pub(crate) fn restore(&self, access: &Access, store: &Store, clock: &Clock) -> Result<Private> {
+        check(access, clock)?;
+        let previous = store.read(&self.task)?;
+        access.check_task(&previous, clock)?;
+        previous.current()?;
+        if Draft::finished(&previous).as_ref() != Some(self) {
+            return Err(Problem::stale("The active sandbox draft has changed."));
+        }
+        let mut work = Private::default();
+        let mut size = 0usize;
+        previous
+            .sandbox
+            .as_ref()
+            .unwrap()
+            .visit(access, clock, |path, file| {
+                size += path.as_os_str().len() + file.size();
+                if size > COPY_BUDGET {
+                    return Err(Problem::exhausted(
+                        "The private draft exceeds its copy budget.",
+                    ));
+                }
+                work.restore_name(&access.project, path, &file.name)?;
+                work.copies.insert(path.to_owned(), file);
+                Ok(())
+            })?;
+        work.guard(access, clock)?;
+        Ok(work)
+    }
+}
+
+/// No grant and no executable authority is recoverable from this record.
 /// The patch is relative to private names. Never interpret names in a
 /// previous receipt as permission to open a current host path.
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Report {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) prior: Option<Draft>,
     pub(crate) changes: Vec<Change>,
     pub(crate) patch: String,
     pub(crate) edits: u32,
@@ -59,12 +126,24 @@ pub(crate) struct Report {
 }
 
 impl Report {
+    pub(crate) fn draft_revision(&self) -> Option<String> {
+        if self.patch.is_empty() {
+            self.prior.as_ref().map(|d| d.digest.clone())
+        } else {
+            Some(self.digest())
+        }
+    }
+
     pub(crate) fn digest(&self) -> String {
         hash_json("bolt.sandbox.private/1", self)
     }
 
     pub(crate) fn valid(&self) -> bool {
-        if self.patch.len() > source::PATCH_CAP
+        if self
+            .prior
+            .as_ref()
+            .is_some_and(|d| !valid_hex(&d.task, 32) || !valid_hex(&d.digest, 64))
+            || self.patch.len() > source::PATCH_CAP
             || (self.edits == 0) != self.patch.is_empty()
             || self.patch.is_empty() != self.changes.is_empty()
             || self.changes.len() > MAPPING_LIMIT / 256
@@ -118,6 +197,15 @@ impl Report {
     /// Only a new explicit terminal action under a current sandbox grant may
     /// reopen changed inputs. Replay by itself never opens these host paths.
     pub(crate) fn check_export(&self, access: &Access, clock: &Clock) -> Result<()> {
+        self.visit(access, clock, |_, _| Ok(()))
+    }
+
+    fn visit(
+        &self,
+        access: &Access,
+        clock: &Clock,
+        mut receive: impl FnMut(&Path, Copy) -> Result<()>,
+    ) -> Result<()> {
         check(access, clock)?;
         if !self.valid() || self.changes.is_empty() {
             return Err(Problem::blocked(
@@ -139,16 +227,25 @@ impl Report {
             let before = Manifest::new(&file.name, entry.manifest.mode, &original[leaf]);
             let body = part.strip_prefix(&header(&file.name)).ok_or_else(stale)?;
             let local = header(leaf) + body;
-            let result = crate::edit::apply(&scope, &original, &local)?;
-            let after = Manifest::new(&file.name, entry.manifest.mode, &result[leaf]);
-            if file.before != before
-                || file.after != after
-                || crate::edit::diff(&scope, &original, &result)? != local
-            {
+            let leaf = leaf.to_owned();
+            let mode = entry.manifest.mode;
+            let mut work = Workspace::new(Arc::new(scope), original);
+            work.import(&local)?;
+            let after = Manifest::new(&file.name, mode, &work.files[&leaf]);
+            if file.before != before || file.after != after || work.patch != local {
                 return Err(Problem::recovery(
                     "The stored private diff does not match its manifests.",
                 ));
             }
+            receive(
+                &file.path,
+                Copy {
+                    local: leaf,
+                    work,
+                    name: file.name.clone(),
+                    opened: false,
+                },
+            )?;
         }
         check(access, clock)
     }
@@ -163,6 +260,7 @@ struct Copy {
     local: String,
     name: String,
     work: Workspace,
+    opened: bool,
 }
 
 impl Copy {
@@ -212,7 +310,7 @@ pub(crate) struct Private {
     handles: BTreeMap<String, (PathBuf, String)>,
     next: usize,
     generation: u32,
-    folders: Vec<PathBuf>,
+    folders: BTreeMap<PathBuf, usize>,
 }
 
 fn check(access: &Access, clock: &Clock) -> Result<()> {
@@ -249,6 +347,32 @@ impl Private {
         check(access, clock)
     }
 
+    // The order of first inspection may differ from receipt order. Bind
+    // every restored folder to its original number, including sparse IDs.
+    fn restore_name(&mut self, project: &Path, path: &Path, name: &str) -> Result<()> {
+        if !path.starts_with(project) {
+            let parent = path.parent().ok_or_else(stale)?;
+            let index = name
+                .split_once('/')
+                .and_then(|(alias, _)| alias.strip_prefix("folder"))
+                .and_then(|n| n.parse::<usize>().ok())
+                .filter(|n| (1..=COPY_BUDGET / 1024).contains(n))
+                .ok_or_else(stale)?;
+            if self
+                .folders
+                .iter()
+                .any(|(p, i)| (*i == index) != (p == parent))
+            {
+                return Err(stale());
+            }
+            self.folders.insert(parent.to_owned(), index);
+        }
+        if self.virtual_path(project, path)? != name {
+            return Err(Problem::stale("The private folder mapping changed."));
+        }
+        Ok(())
+    }
+
     fn virtual_path(&mut self, project: &Path, path: &Path) -> Result<String> {
         let alias = if let Ok(rel) = path.strip_prefix(project) {
             format!("project/{}", rel.to_string_lossy().replace('\\', "/"))
@@ -256,17 +380,22 @@ impl Private {
             let parent = path
                 .parent()
                 .ok_or_else(|| Problem::blocked("Expected a file."))?;
-            let index = if let Some(i) = self.folders.iter().position(|p| p == parent) {
+            let index = if let Some(&i) = self.folders.get(parent) {
                 i
             } else {
-                self.folders.push(parent.to_owned());
-                self.folders.len() - 1
+                let mut i = self.folders.len() + 1;
+                if self.folders.values().any(|&n| n == i) {
+                    let used = self.folders.values().copied().collect::<BTreeSet<_>>();
+                    i = (1..=i).find(|n| !used.contains(n)).ok_or_else(stale)?;
+                }
+                self.folders.insert(parent.to_owned(), i);
+                i
             };
             let leaf = path
                 .file_name()
                 .and_then(|s| s.to_str())
                 .ok_or_else(|| Problem::blocked("Use a visible source file."))?;
-            format!("folder{}/{leaf}", index + 1)
+            format!("folder{index}/{leaf}")
         };
         source::valid_path(&alias)?;
         if self.copies.iter().any(|(key, f)| {
@@ -282,15 +411,17 @@ impl Private {
     pub(crate) fn files(&self) -> Files {
         self.copies
             .values()
+            .filter(|f| f.opened)
             .map(|f| (f.name.clone(), f.work.files[&f.local].clone()))
             .collect()
     }
 
-    pub(crate) fn catalog(&self) -> Value {
+    pub(crate) fn catalog(&self, write: bool) -> Value {
         let mut files = Vec::new();
         let mut bytes = 0;
         for (path, file) in &self.copies {
-            let row = json!({"path":path, "copy":file.name, "editable":file.work.scope.entries[&file.local].editable()});
+            let row = json!({"path":path, "copy":file.name, "editable":write && file.work.scope.entries[&file.local].editable(),
+            "private":!file.work.patch.is_empty(),"opened":file.opened});
             bytes += serde_json::to_vec(&row).unwrap().len();
             if bytes > 4096 {
                 break;
@@ -342,6 +473,7 @@ impl Private {
                 Copy {
                     local,
                     name: alias,
+                    opened: false,
                     work: Workspace::new(Arc::new(scope), original),
                 },
             );
@@ -362,6 +494,10 @@ impl Private {
                 id
             };
             result["span"] = json!(id);
+        }
+        file.opened = true;
+        if !write {
+            result["editable"] = json!(false);
         }
         result["path"] = json!(path);
         result["copy"] = json!(file.name);
@@ -421,11 +557,13 @@ impl Private {
                 Copy {
                     work,
                     name: file.name.clone(),
+                    opened: true,
                     local: file.local.clone(),
                 },
             );
         }
         let mut next = Report {
+            prior: report.prior.clone(),
             edits: self.generation + 1,
             runs: report.runs.clone(),
             ..Report::default()

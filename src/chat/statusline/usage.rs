@@ -182,13 +182,18 @@ impl Summary {
             checks: u.checks,
             edits: u.edits,
             decisions: u.decisions,
-            patch: r.patch.len(),
-            rev: short(&r.revision).to_owned(),
+            patch: r.display_patch().len(),
+            rev: r
+                .sandbox
+                .as_ref()
+                .and_then(|s| s.draft_revision())
+                .map_or_else(|| short(&r.revision).to_owned(), |d| short(&d).to_owned()),
             cost: u.billed_microusd,
             memory,
             first_text,
             status: r.status,
-            guest: r.frozen.as_ref().is_some_and(|f| f.plan.vm()),
+            guest: r.frozen.as_ref().is_some_and(|f| f.plan.vm())
+                || r.sandbox.as_ref().is_some_and(|s| !s.runs.is_empty()),
         }
     }
 }

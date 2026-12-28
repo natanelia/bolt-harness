@@ -106,6 +106,9 @@ impl Ui {
     }
 
     pub(super) fn progress_line(&self, op: &str, meta: &Value, text: &str) -> String {
+        if matches!(op, "sandbox_restore" | "private_edit" | "sandbox_review") {
+            return printable(text);
+        }
         if matches!(op, "decision" | "change") && self.chat == Chat::Reviewed {
             // No repeated request packet logs in the transcript. Cost and
             // actual request counts appear in /why.

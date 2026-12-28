@@ -76,6 +76,7 @@ struct Turn {
 pub(crate) struct Memory {
     pub(crate) learning: super::learning::Learner,
     grant: Option<Vec<u8>>,
+    pub(crate) draft: Option<crate::sandbox::Draft>,
     pub(crate) cache: Option<String>,
     pub(crate) prefix_cache: bool,
     turns: VecDeque<Turn>,
@@ -96,7 +97,7 @@ impl Memory {
             self.learning.forget();
             // Never transfer a live turn across permission boundaries.
             // The signed-in account and compatible prefix namespace survive.
-            self.turns.retain(|turn| !turn.live);
+            self.leave_live();
             self.grant = approved.map(<[u8]>::to_vec);
         }
     }
@@ -148,6 +149,9 @@ impl Memory {
 
     /// Called only after settling the task, including any host publication.
     pub(crate) fn finish(&mut self, goal: String, task: &Receipt, ws: &crate::edit::Workspace) {
+        if let Some(draft) = crate::sandbox::Draft::finished(task) {
+            self.draft = Some(draft);
+        }
         if task.outstanding() || goal.len() > 4096 || source::safe_text(&goal).is_err() {
             return;
         }
@@ -210,7 +214,13 @@ impl Memory {
         });
     }
 
+    pub(super) fn leave_live(&mut self) {
+        self.draft = None;
+        self.turns.retain(|turn| !turn.live);
+    }
+
     pub(super) fn forget(&mut self) {
+        self.draft = None;
         self.cache = None;
         self.prefix_cache = false;
         self.turns.clear();

@@ -697,8 +697,11 @@ impl Receipt {
         } else {
             hash_json("bolt.authorized-task/1", &task)
         };
-        let base = if self.sandbox.is_some() {
-            hash_json("bolt.sandbox.task/1", &base)
+        let base = if let Some(report) = &self.sandbox {
+            match &report.prior {
+                None => hash_json("bolt.sandbox.task/1", &base),
+                Some(draft) => hash_json("bolt.sandbox.follow/1", &(&base, draft)),
+            }
         } else if self.host_commands.is_some() {
             hash_json("bolt.host.task/1", &base)
         } else {
@@ -1044,6 +1047,7 @@ impl Receipt {
                 && self.usage.guest_attempts as usize == report.runs.len()
                 && self.patch.is_empty()
                 && self.revision == self.scope.revision
+                && report.prior.as_ref().is_none_or(|d|d.task!=self.task)
                 && report.valid()
                 && self.refs.len() <= 16
                 && self.refs.iter().all(|v| {
@@ -1204,7 +1208,7 @@ impl Receipt {
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
         if let Some(sandbox) = &self.sandbox {
-            result["sandboxed"] = json!({"verified":false,"private_edits":sandbox.edits,
+            result["sandboxed"] = json!({"verified":false,"prior":sandbox.prior,"private_edits":sandbox.edits,
                 "changed_files":sandbox.changes.len(),"patch_bytes":sandbox.patch.len(),
                 "digest":sandbox.digest(),"guest_attempts":sandbox.runs.len(),
                 "script_exits":self.trace.spans.iter().filter(|s|s.operation=="sandbox").map(|s|s.metrics.script_exit).collect::<Vec<_>>()});

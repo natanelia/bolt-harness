@@ -67,6 +67,54 @@ def decide(ctx, root):
         return tool("sandbox", "project", "/bin/false", "total.py")
     if goal == "No guest on a question":
         return tool("sandbox", "project", "python3", "total.py")
+    if goal in {"Which private rate", "Increase private rate", "Conflict in follow up",
+                "Test both carried changes", "Expect disk", "Check sparse folder"}:
+        if not fresh and goal != "Expect disk":
+            require(len(ctx["files"]) > 0 and all(not f["opened"] and f["private"] for f in ctx["files"]),
+                    "Old capabilities or previously opened files entered the next message")
+            require(all(f["editable"] == info["private_edits"] for f in ctx["files"]),
+                    "Stale private edit authority")
+        if not fresh:
+            if goal == "Expect disk":
+                require(not ctx["files"], "A released private draft survived")
+            return read("../other/rate.py")
+        if goal == "Expect disk":
+            require(fresh[0]["text"] == SOURCE, "Draft data survived a return to disk")
+            return reply("Disk data.", fresh[0]["span"])
+        if goal == "Check sparse folder":
+            require(fresh[0]["copy"] == "folder2/rate.py", "Lost virtual name")
+            if len(fresh) == 1:
+                return read("../third/more.py")
+            require(fresh[-1]["copy"] == "folder1/more.py", "Missing fresh folder number")
+            return reply("Names preserved.", fresh[-1]["span"])
+        if goal == "Which private rate":
+            require(fresh[0]["text"] == "RATE = 60\n" and not fresh[0]["editable"],
+                    "Fresh question lost the private draft or retained edit rights")
+            return reply("Private rate is sixty.", fresh[0]["span"])
+        if goal == "Test both carried changes":
+            if len(fresh) == 1:
+                return read("total.py")
+            if len(items) == 2:
+                return tool("sandbox", "project", "python3", "total.py")
+            require(items[-1]["code"] == 0 and items[-1]["stdout"] == "result 70\n",
+                    f"Guest lost the follow-up diff {items[-1]}")
+            return reply("Current draft returned seventy.")
+        if len(items) == 1:
+            return dict(op="change", base=ctx["base"], edits=[
+                dict(span=fresh[0]["span"], old="missing" if goal.startswith("Conflict") else "60", new="67")
+            ])
+        if "rejected" in items[-1]:
+            return reply("Stayed on the earlier draft.", fresh[0]["span"])
+        return reply("Rate increased privately.")
+    if goal == "Seed sparse folder":
+        if not fresh:
+            return read("../third/more.py")
+        if len(fresh) == 1:
+            return read("../other/rate.py")
+        if len(items) == 2:
+            return dict(op="change", base=ctx["base"],
+                        edits=[dict(span=fresh[-1]["span"], old="40", new="66")])
+        return reply("Saved only in folder two.")
     if goal == "Test both script failure":
         if not items:
             return read("stop.ts")
@@ -244,13 +292,17 @@ def verify(binary, root, env, guest):
         require(record["sandboxed"]["private_edits"] == 1 and record["sandboxed"]["changed_files"] == 2,
                 f"Missing two-file change {record['sandboxed']}")
         untouched()
+        _, continued, _ = task(chat, "/ask Which private rate", [0], "Private rate is sixty.")
+        require(continued["sandboxed"]["prior"] == {"task": task_id, "digest": record["sandboxed"]["digest"]}
+                and continued["usage"]["edits"] == 0, "Missing fresh receipt or inherited edit counters")
         chat.prompt("/review", None, "folder1/rate.py")
         for folder in ("project", "other", "state"):
             blocked = root / folder / "review"
             chat.prompt(f"/export {blocked}", None, "outside")
             require(not blocked.exists(), "Wrote an export inside a source or state folder")
+        task(chat, "Conflict in follow up", [5], "Stayed on the earlier draft.")
         target = root / "review"
-        os.write(chat.fd, f"/export {target}\r".encode())
+        os.write(chat.fd, f"\x15/export {target}\r".encode())
         preview = receive(chat.fd, b"Pasting is disabled.")
         code, = re.findall(rb"Type ([0-9a-f]{8}) and press Enter", preview)
         require(b"private diff" in preview and b"folder1/rate.py" in preview and not target.exists(),
@@ -266,19 +318,47 @@ def verify(binary, root, env, guest):
         untouched()
         chat.prompt(f"/export {target}", None, "absent")
         late = root / "late"
-        os.write(chat.fd, f"/export {late}\r".encode())
+        os.write(chat.fd, f"\x15/export {late}\r".encode())
         preview = receive(chat.fd, b"Pasting is disabled.")
         code, = re.findall(rb"Type ([0-9a-f]{8}) and press Enter", preview)
         (root / "other/rate.py").write_text("RATE = 48\n")
         type_code(chat.child, chat.fd, code)
         chat.prompt(b"", None, "A source changed")
         require(not late.exists(), "Stale input survived export approval")
+        before = len(records(root))
+        chat.prompt("Expect disk", None, "Use /base")
+        require(len(records(root)) == before, "Started a model call after the source changed")
         (root / "other/rate.py").write_text(SOURCE)
+        untouched()
+        second_id, continued, same = task(chat, "Increase private rate", [5], "Rate increased privately.")
+        require(continued["sandboxed"]["changed_files"] == 2 and continued["sandboxed"]["private_edits"] == 1
+                and continued["sandboxed"]["prior"]["task"] == task_id
+                and any("RATE + 3" in str(row) and "+RATE = 67" in str(row) for row in same),
+                "A follow-up edit lost part of the cumulative diff")
+        if guest:
+            _, carried, _ = task(chat, "Test both carried changes", [5], "Current draft returned seventy.")
+            require(carried["sandboxed"]["prior"]["task"] == second_id, "Lost the current draft pointer")
+        chat.prompt("/review "+task_id, None, "+RATE = 60")
+        chat.prompt("/review", None, "+RATE = 67")
         untouched()
         authorize(chat, "r")
         chat.prompt(f"/export {root / 'refused'}", None, "Choose Sandboxed")
         require(not (root / "refused").exists(), "Old grant reused for export")
         authorize(chat, "s")
+        task(chat, "Expect disk", [0], "Disk data.")
+        task(chat, "Seed sparse folder", [5], "Saved only in folder two.")
+        task(chat, "Check sparse folder", [0], "Names preserved.")
+        chat.prompt("/base", None, "Starting from disk")
+        task(chat, "Expect disk", [0], "Disk data.")
+        # Renewal with the same letter is still a new grant. Neither a
+        # receipt nor a forgotten conversation can silently reattach a draft.
+        for reset in ("renew", "forget"):
+            task(chat, "Seed sparse folder", [5], "Saved only in folder two.")
+            if reset == "renew":
+                authorize(chat, "s")
+            else:
+                chat.prompt("/forget", None)
+            task(chat, "Expect disk", [0], "Disk data.")
         task(chat, "Forbidden command", [2], "Host commands cannot run")
         task(chat, "Wrong guest program", [2, 5])
         task(chat, "/ask No guest on a question", [2])
@@ -319,6 +399,21 @@ def verify(binary, root, env, guest):
         chat.prompt(b"", None, "Private edit limit reached")
         task(chat, "Refuse revoked grant", [2, 5])
         untouched()
+    with terminal(binary, root, env) as chat:
+        authorize(chat, "s")
+        missing, _, _ = task(chat, "Seed sparse folder", [5], "Saved only in folder two.")
+        path = state / (missing + ".bolt")
+        saved = root / "missing"
+        path.rename(saved)
+        try:
+            before = len(records(root))
+            chat.prompt("Expect disk", None, "Use /base")
+            require(len(records(root)) == before, "Missing draft silently reopened the checkout")
+        finally:
+            saved.rename(path)
+        chat.prompt(b"\x15/base\r", None, "Starting from disk")
+        task(chat, "Expect disk", [0], "Disk data.")
+        untouched()
     return dict(status_by_exit=dict(results), synthetic_decisions=len(records(root)), guest=guest)
 
 
@@ -329,10 +424,14 @@ def run(binary, guest):
                    LANG="C.UTF-8", TERM="xterm-256color")
         (root / "project/project").mkdir(parents=True)
         (root / "other").mkdir()
+        (root / "third").mkdir()
+        (root / "third/more.py").write_text("OTHER = 1\n")
         (root / "project/total.py").write_text(ENTRY)
         (root / "project/project/total.py").write_text("VALUE = 3\n")
         (root / "other/rate.py").write_text(SOURCE)
-        (root / "project/stop.ts").write_text('const code: number = 7\nconsole.error("stopped", code)\nprocess.exit(code)\n')
+        (root / "project/stop.ts").write_text('import {existsSync} from "node:fs"\n'
+            'if (existsSync("../folder1/rate.py") || existsSync("total.py")) process.exit(8)\n'
+            'const code: number = 7\nconsole.error("stopped", code)\nprocess.exit(code)\n')
         (root / "other/.env").write_text("TEST_ONLY\n")
         (root / "other/key.pem").write_text("TEST_ONLY\n")
         with subprocess.Popen([sys.executable, "-ISB", HERE, "--fixture", root / "model"],
