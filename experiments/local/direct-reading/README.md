@@ -45,3 +45,35 @@ The [first block](interrupted.jsonl) ended with ten durable observations. Attemp
 ```sh
 python3 -ISB experiments/local/direct-reading/test_remaining.py
 ```
+
+## What happened on the 18 untouched pairs
+
+**Keep the one-call variant out of the launcher.** It returned a correct answer more often but also gave a wrong answer more often. The user would have to check every suggested value. The data comes from the [complete second block](remaining.jsonl), after excluding the interrupted pair as described above. It uses development controller `4650203` on Linux x86-64. It does not measure the later package.
+
+| Result | Standard | One-call selection |
+| --- | ---: | ---: |
+| Exact value and supporting citation, 14 answerable tasks | 3 | 7 |
+| Wrong answer or unsupported citation on those 14 | 2 | 7 |
+| Unfinished on those 14 | 9 | 0 |
+| No-value tasks, 4 total | 4 unfinished | 4 responses needing review |
+| Local decisions | 54 | 18 |
+| Input tokens, including cached | 30,851 | 4,602 |
+| Cached input tokens | 19,333 | 0 |
+| Output tokens | 1,860 | 220 |
+| Median observed response time | 50.053 s | 20.229 s |
+| Sum of setup, startup, request and shutdown intervals | 1,042.906 s | 471.874 s |
+| Largest controller PSS sample | 6,684 KiB | 7,044 KiB |
+| Largest worker high-water mark | 2,412,160 KiB | 2,321,888 KiB |
+
+All 18 paired response times were shorter with the one-call variant. It had no second decision to reuse the prefix. Standard reused some input in 36 of 54 decisions. No metered requests were made. Worker figures are Linux VmHWM observations, and the controller samples are neither peaks nor whole-workload measurements. The host was shared with other work including compilation. The rows cover different amounts of computation, so the latency difference cannot isolate decoder speed.
+
+No exact refusal was observed on the four missing-value tasks in this block. The answer digests alone cannot distinguish an alternative refusal from a spurious answer. All 36 supervisors exited successfully in the second block. The longest observed post-terminal interval there was 1.363 s. This leaves the first interruption unexplained.
+
+In the interrupted block, each arm has five saved observations. Of three answerable cases, the one-call variant delivered two and missed one. Standard finished none. Of two missing values, the variant explicitly declined one and returned another answer requiring review. Standard returned one answer requiring review and left one unfinished. These are partial records only. They do not enter the table.
+
+Replay both groups without running a model.
+
+```sh
+p=experiments/local/direct-reading
+python3 -ISB "$p/remaining.py" --audit "$p/remaining.jsonl"
+```
