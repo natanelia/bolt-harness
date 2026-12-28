@@ -1,8 +1,8 @@
 # Does changing permission lose the local prompt prefix?
 
-This offline development experiment separates two questions. Does the Linux alpha.10 controller keep one cache identity across permission changes? How many tokens does the CPU backend actually skip when it sees those requests in sequence?
+This offline development experiment separates two questions. Does the Linux controller keep one cache identity across permission changes? How many tokens does the CPU backend actually skip when it sees those requests in sequence?
 
-[Result on the Linux preview](../../../evidence/alpha10/prefix/README.md) · [Paired observations](../../../evidence/alpha10/prefix/paired.jsonl)
+[Alpha.11 scripted control](../../../evidence/alpha11/prefix/scripted.jsonl) · [Earlier alpha.10 result](../../../evidence/alpha10/prefix/README.md) · [Paired observations](../../../evidence/alpha10/prefix/paired.jsonl)
 
 ## What happens
 
@@ -14,7 +14,7 @@ The local socket uses [the peer's authenticated exchange](../../../integrations/
 
 ## Reproduce from the repository root
 
-Use a trusted Linux x86-64 host and Python 3.11 or later. Set `BH` to the pinned unsigned Linux preview, `PYTHON` to a trusted interpreter with CPU-only `llama-cpp-python==0.3.19` and `GGUF` to the preinstalled Qwen2.5-Coder-1.5B-Instruct Q4_K_M weights. [The pins](wire.py) include the exact executable, peer and model digests. The native capture uses CPUs 2 and 3 or 0 and 1, two threads, 512-token batches, a 16,384-token context and a 4 GiB address-space limit on the driver. No download is attempted.
+Use a trusted Linux x86-64 host and Python 3.11 or later. Set `BH` to the pinned unsigned Linux preview, `PYTHON` to a trusted interpreter with CPU-only `llama-cpp-python==0.3.19` and `GGUF` to the preinstalled Qwen2.5-Coder-1.5B-Instruct Q4_K_M weights. [The alpha.11 entry point](preview11.py) pins the executable and peer. The model digest, stable envelope and [request checks](wire.py) are unchanged from alpha.10. The historical entry point remains available for replay. The native capture uses CPUs 2 and 3 or 0 and 1, two threads, 512-token batches, a 16,384-token context and a 4 GiB address-space limit on the driver. No download is attempted.
 
 ```sh
 set -eu
@@ -22,10 +22,10 @@ umask 077
 lab=experiments/local/permission-prefix
 out=$(mktemp -d)
 python3 -ISB -m unittest discover -s "$lab" -v
-python3 -ISB "$lab/prefix.py" --binary "$BH" --capture "$out/scripted.jsonl"
-taskset -c 2,3 "$PYTHON" -IBu "$lab/prefix.py" --binary "$BH" \
+python3 -ISB "$lab/preview11.py" --binary "$BH" --capture "$out/scripted.jsonl"
+taskset -c 2,3 "$PYTHON" -IBu "$lab/preview11.py" --binary "$BH" \
     --gguf "$GGUF" --scripted "$out/scripted.jsonl" --capture "$out/paired.jsonl"
-python3 -ISB "$lab/prefix.py" --audit "$out/paired.jsonl" --scripted "$out/scripted.jsonl"
+python3 -ISB "$lab/preview11.py" --audit "$out/paired.jsonl" --scripted "$out/scripted.jsonl"
 ```
 
 Unit tests use the fake CPU binding. Scripted capture needs no weights. Replay uses no model or terminal. A fresh capture requires a new path. Preserve interrupted files for diagnosis. Capture checks actual scope changes and native token IDs. Replay validates the recorded transition sequence and counts. Missing samples, inconsistent accounting, changed driver inputs or a missing terminal digest fail replay. The digest detects ordinary corruption and cannot prove who captured the evidence.

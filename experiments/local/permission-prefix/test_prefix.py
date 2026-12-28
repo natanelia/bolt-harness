@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import preview11
 import prefix as p
 import wire as w
 from test_peer_prefix import fake_cpu
@@ -177,6 +178,8 @@ class PromptReplay(unittest.TestCase):
 
 class Proof(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.multiple(p, PEER=preview11.PEER, BINARY=preview11.BINARY,
+                                         INPUTS=(*p.INPUTS, preview11.HERE)))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "study.jsonl"
