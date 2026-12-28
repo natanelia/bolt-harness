@@ -66,13 +66,31 @@ mod native {
         (80, 24)
     }
     pub fn ready(ms: i32) -> io::Result<bool> {
-        let mut fd = libc::pollfd {
+        input_or_notice(ms, None)
+    }
+
+    // A lookup closes a private pipe after posting its answer. Return
+    // true only for stdin. If both are ready, process the key first so
+    // it can cancel a selection that has not been displayed.
+    pub(crate) fn input_or_notice(
+        ms: i32,
+        notice: Option<std::os::fd::BorrowedFd<'_>>,
+    ) -> io::Result<bool> {
+        use std::os::fd::AsRawFd;
+        let mut readers = [libc::pollfd {
             fd: 0,
             events: libc::POLLIN,
             revents: 0,
+        }; 2];
+        let count = if let Some(signal) = notice {
+            readers[1].fd = signal.as_raw_fd();
+            2
+        } else {
+            1
         };
-        // SAFETY: one pollfd with storage for all requested events.
-        let rc = unsafe { libc::poll(&mut fd, 1, ms) };
+        // SAFETY: count is one or two. The borrowed descriptor stays
+        // open throughout this call and poll writes only to this array.
+        let rc = unsafe { libc::poll(readers.as_mut_ptr(), count, ms) };
         if rc < 0 {
             let err = io::Error::last_os_error();
             if err.kind() == io::ErrorKind::Interrupted {
@@ -80,7 +98,7 @@ mod native {
             }
             return Err(err);
         }
-        Ok(rc > 0)
+        Ok(rc > 0 && readers[0].revents != 0)
     }
     pub fn read(buf: &mut [u8]) -> io::Result<usize> {
         // Avoid the stdio prefetch buffer. A following password belongs to

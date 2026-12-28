@@ -21,19 +21,45 @@ pub type Answer = Result<Choices, &'static str>;
 pub struct Pending {
     cancel: Arc<AtomicBool>,
     ready: Receiver<Answer>,
+    #[cfg(unix)]
+    notice: Option<std::io::PipeReader>,
+}
+
+// Consume the only sender on completion. No bytes, paths or secrets
+// travel through the pipe. EOF wakes the terminal even on a worker panic.
+pub struct Reply {
+    tx: SyncSender<Answer>,
+    #[cfg(unix)]
+    _notify: Option<std::io::PipeWriter>,
+}
+
+impl Reply {
+    pub fn try_send(self, value: Answer) -> Result<(), std::sync::mpsc::TrySendError<Answer>> {
+        self.tx.try_send(value)
+    }
 }
 
 impl Pending {
-    pub fn channel() -> (Self, Arc<AtomicBool>, SyncSender<Answer>) {
+    pub fn channel() -> (Self, Arc<AtomicBool>, Reply) {
         let (tx, ready) = sync_channel(1);
+        #[cfg(unix)]
+        let (notice, notify) = std::io::pipe()
+            .map(|(read, write)| (Some(read), Some(write)))
+            .unwrap_or_default();
         let cancel = Arc::new(AtomicBool::new(false));
         (
             Self {
                 cancel: cancel.clone(),
                 ready,
+                #[cfg(unix)]
+                notice,
             },
             cancel,
-            tx,
+            Reply {
+                tx,
+                #[cfg(unix)]
+                _notify: notify,
+            },
         )
     }
 
@@ -176,6 +202,24 @@ impl Editor {
             .is_some_and(|menu| menu.resolve(&self.draft))
     }
 
+    pub(super) fn input_ready(&self, single_esc: bool) -> std::io::Result<bool> {
+        use crate::terminal;
+        // Preserve the escape-sequence timeout even when a reply arrives.
+        if single_esc {
+            return terminal::ready(32);
+        }
+        #[cfg(unix)]
+        if let Some(Menu::Waiting(pending)) = self.names.as_deref()
+            && let Some(pipe) = &pending.notice
+        {
+            use std::os::fd::AsFd;
+            return terminal::input_or_notice(80, Some(pipe.as_fd()));
+        }
+        // Windows and Unix with no spare descriptors still render from
+        // the bounded reply. Never allocate an idle pipe or polling task.
+        terminal::ready(if self.waiting() { 8 } else { 80 })
+    }
+
     pub(super) fn waiting(&self) -> bool {
         matches!(self.names.as_deref(), Some(Menu::Waiting(_)))
     }
@@ -249,6 +293,40 @@ mod tests {
         assert!(signal.try_send(result).is_ok());
         let mut job = Some(job);
         assert!(e.request_names(&mut |_| job.take()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn completion_and_worker_exit_both_close_the_notification_pipe_without_data() {
+        use std::io::Read;
+        for posted in [false, true] {
+            let (mut job, _, reply) = Pending::channel();
+            if posted {
+                assert!(reply.try_send(Ok(two())).is_ok());
+            } else {
+                drop(reply);
+            }
+            let mut byte = [0];
+            assert_eq!(job.notice.as_mut().unwrap().read(&mut byte).unwrap(), 0);
+            let mut menu = Menu::Waiting(job);
+            assert!(menu.resolve("check @../ra"));
+            assert_eq!(matches!(menu, Menu::Choose(_, _)), posted);
+        }
+    }
+
+    #[test]
+    fn no_descriptor_fallback_still_accepts_a_complete_reply() {
+        let (job, _, reply) = Pending::channel();
+        #[cfg(unix)]
+        let job = {
+            let mut job = job;
+            job.notice = None;
+            job
+        };
+        assert!(reply.try_send(Ok(two())).is_ok());
+        let mut menu = Menu::Waiting(job);
+        assert!(menu.resolve("check @../ra"));
+        assert!(matches!(menu, Menu::Choose(_, _)));
     }
 
     #[test]

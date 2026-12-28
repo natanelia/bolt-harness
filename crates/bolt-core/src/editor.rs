@@ -289,15 +289,7 @@ impl Editor {
                 break Input::Clear;
             }
             let single_esc = self.escape.as_slice() == [27];
-            // Only poll at input latency while an explicitly requested
-            // lookup is outstanding. Ordinary editing has no helper thread.
-            if !terminal::ready(if single_esc {
-                32
-            } else if self.waiting() {
-                8
-            } else {
-                80
-            })? {
+            if !self.input_ready(single_esc)? {
                 let changed = terminal::size();
                 let dismissed = single_esc && {
                     self.escape.clear();
