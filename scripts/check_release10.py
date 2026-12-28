@@ -74,7 +74,7 @@ def cli_study(release, path):
     result = lab.audit(path, 100)
     require(result["status"] == "complete" and result["rounds"] == 100 and result["study"] == "100-round"
             and result["closest"] and result["checker"] == release.checker, "Incomplete or unrelated CLI study")
-    exact(result["binaries"]["bolt"], dict(release.linux, version="bh " + VERSION), "CLI executable")
+    exact(result["binaries"]["bolt"], dict(release.linux, version="bh " + release.version), "CLI executable")
     receipt = lab.read_record(path / "receipt.json")
     exact(receipt, lab.receipt(path, lab.hashes(path), result), "CLI capture")
     return result, receipt
@@ -85,9 +85,9 @@ def cli_check(release, path, dist):
     result, receipt = cli_study(release, path)
     files = {lab.filename(k): v for k, v in receipt["files"].items()}
     files.update({"plan.json": receipt["plan"], "receipt.json": sha(lab.cli.encode(receipt))})
-    bundled = dist and any(SERIES + "cli/" + name in dist.common for name in files)
+    bundled = dist and any(release.series + "cli/" + name in dist.common for name in files)
     if bundled:
-        require(all(dist.common.get(SERIES + "cli/" + k) == v for k, v in files.items()),
+        require(all(dist.common.get(release.series + "cli/" + k) == v for k, v in files.items()),
                 "Packaged CLI records differ")
     return dict(sha256=sha(encode(files)), bundled=bool(bundled), rounds=100, scripted_providers=True,
                 commands=sorted(result["quality"]),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pinned offline alpha.10 CLI lab. Reuse the recorded launchers and their independent oracles."""
+"""Pinned offline CLI lab for Bolt alpha.10 and alpha.11. Reuse the recorded launchers and their independent oracles."""
 import argparse
 from contextlib import contextmanager, redirect_stdout
 from copy import deepcopy
@@ -23,6 +23,7 @@ from compare_phases import elapsed, summarize
 
 SCHEMA = "bolt.offline-cli/1"
 VERSION = "bh 5.0.0-alpha.10"
+ALPHA11 = {"sha256": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe", "bytes": 8829376}
 ARCHIVE = HERE.parents[1] / "evidence/alpha9/cli"
 # Only read pinned identity headers. Historic samples never enter a new result.
 HEADERS = {
@@ -98,17 +99,26 @@ def header(name):
     return json.loads(raw)
 
 
+def candidate_version(binary):
+    # Never infer a new version from a recorded label. All five streams
+    # must independently match the version for this executable identity.
+    if binary["sha256"] == ALPHA11["sha256"]:
+        require(binary == ALPHA11, "Wrong size for the alpha.11 executable")
+        return "bh 5.0.0-alpha.11"
+    return VERSION
+
+
 def expected(name, bolt, rounds, *, archived=False):
-    """Reuse exact package and Linux launcher pins, with explicit alpha.10 differences."""
+    """Reuse exact package and Linux launcher pins, replacing only the pinned candidate."""
     data = header(name)
     del data["host"], data["start"]
     data["cycles"] = rounds
     data["binaries"]["pi"]["modules"] = PI_TREE
     data["binaries"]["bolt"] = dict(bolt)
     if name == "commands":
-        data["binaries"]["bolt"]["version"] = VERSION
+        data["binaries"]["bolt"]["version"] = candidate_version(bolt)
     else:
-        data["versions"]["bolt"] = VERSION
+        data["versions"]["bolt"] = candidate_version(bolt)
     if name in ("terminal", "pss"):
         data["markers"]["bolt"] = EDITOR
     if name in ("read-task", "edit-task"):
@@ -129,7 +139,7 @@ def registration(binary, rounds, *, archived=False):
                                            historical)), *(HERE.with_name(s) for s in (
                   "compare.py", "measure_cli.py", "compare_phases.py"))]
     digest = archived10.recorder if archived else cli.digest
-    return dict(schema=SCHEMA, version=VERSION, rounds=rounds, candidate=binary,
+    return dict(schema=SCHEMA, version=candidate_version(binary), rounds=rounds, candidate=binary,
                 drivers={p.name: digest(p) for p in inputs}, pi_lock=PI_LOCK,
                 pi_modules=PI_TREE, markers=EDITOR, reference=HEADERS)
 
@@ -396,7 +406,7 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--out", type=Path, help="New private directory for one complete attempt.")
     group.add_argument("--audit", type=Path, help="Replay a capture without launching any program.")
-    parser.add_argument("--binary", type=Path, help="Trusted alpha.10 binary. Optional on replay.")
+    parser.add_argument("--binary", type=Path, help="Trusted Bolt binary. Optional on replay.")
     parser.add_argument("--stage", type=Path, help="Private clis10 directory with agy, claude and pi.")
     parser.add_argument("--codex", type=Path, help="Codex package root. Default /opt/codex.")
     parser.add_argument("--smoke", action="store_true", help="One measured round after one warm-up.")

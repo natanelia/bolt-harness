@@ -211,6 +211,17 @@ class Lab(unittest.TestCase):
         self.assertEqual(lab.read_record(self.root/"failure.json")["stage"], "commands")
         self.assertFalse((self.root/"receipt.json").exists())
 
+    def test_current_version_requires_the_pinned_linux_identity_in_every_header(self):
+        from check_release11 import VERSION, EXECUTABLE
+        self.assertEqual(lab.ALPHA11["sha256"], EXECUTABLE)
+        self.assertEqual(lab.registration(lab.ALPHA11, 1)["version"], "bh " + VERSION)
+        for name in lab.DRIVERS:
+            data = lab.expected(name, lab.ALPHA11, 1)
+            actual = data["binaries"]["bolt"]["version"] if name == "commands" else data["versions"]["bolt"]
+            self.assertEqual(actual, "bh " + VERSION)
+        with self.assertRaisesRegex(ValueError, "Wrong size"):
+            lab.registration(dict(lab.ALPHA11, bytes=1), 1)
+
     def test_cannot_relabel_historical_bolt(self):
         with self.assertRaises(ValueError):
             lab.registration(lab.header("terminal")["binaries"]["bolt"], 100)

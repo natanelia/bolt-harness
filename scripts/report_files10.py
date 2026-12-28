@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the alpha.10 file workloads including the opt-in, three-reader trial."""
+"""Replay alpha.10 or alpha.11 file workloads including the opt-in, three-reader trial."""
 import argparse
 import json
 from pathlib import Path
@@ -14,10 +14,19 @@ TREE = "find-4096-8192.jsonl"
 
 def releases(release):
     from bench_typing10 import CONTROL_SHA256
-    from check_release10 import VERSION
+    import check_release10 as base
+    if release.version == "5.0.0-alpha.11":
+        import check_release11 as current
+        require(release.version == current.VERSION and release.linux["sha256"] == current.EXECUTABLE,
+                "Unexpected alpha.11 controller")
+        old = base.records(base.LAB, base.LAB / "inputs.json.gz")
+        require(old.linux["sha256"] == base.archived10.LINUX, "Unexpected alpha.10 control")
+        return dict(control=dict(version=old.version, checker=old.checker, **old.linux),
+                    trial=dict(version=release.version, checker=release.checker, **release.linux))
+    require(release.version == base.VERSION, "Choose a supported controller")
     control = controls.releases()["trial"]
     require(control["sha256"] == CONTROL_SHA256, "Unexpected previous Linux controller")
-    return dict(control=control, trial=dict(version=VERSION, checker=release.checker, **release.linux))
+    return dict(control=control, trial=dict(version=release.version, checker=release.checker, **release.linux))
 
 
 def replay(release):
@@ -58,11 +67,14 @@ def markdown(result):
 if __name__ == "__main__":
     import check_release10
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--records", type=Path, default=LAB)
+    parser.add_argument("--records", type=Path)
+    parser.add_argument("--alpha11", action="store_true", help="Compare alpha.11 with the packaged alpha.10 control")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
-        current = check_release10.records(args.records)
+        import check_release11
+        reader = check_release11 if args.alpha11 else check_release10
+        current = reader.records(args.records or reader.LAB)
         check_release10.cli_check(current, current.path / "cli", None)
         report = replay(current)
         print(json.dumps(report, sort_keys=True, indent=2, allow_nan=False) if args.json else markdown(report).rstrip())

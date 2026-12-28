@@ -80,7 +80,8 @@ class Distribution(unittest.TestCase):
                 report.recorded()
 
     def test_launcher_joins_checkout_to_build_and_checker(self):
-        saved = SimpleNamespace(header={"revision": "a" * 40}, linux=simulation.CANDIDATE,
+        saved = SimpleNamespace(version=lab.VERSION.removeprefix("bh "),
+                                header={"revision": "a" * 40}, linux=simulation.CANDIDATE,
                                 checker=self.build["checker"])
         with patch.object(report, "ROOT", self.root), patch("check_release10.records", return_value=saved):
             text = report.recorded()

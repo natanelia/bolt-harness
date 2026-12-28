@@ -17,7 +17,7 @@ LAB = ROOT / platform_dir(VERSION, True).removesuffix("platforms/")
 CONTROLLER = "364f5ec401263086ffbff57a90781f0faee23d41"
 INPUTS = "feb619edd7dd208a743abd063a0058cb771441118b0b293e5bcd5f8ef2d0d947"
 EXECUTABLE = "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe"
-OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade")
+OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade", "cli", "interactive", "files")
 distribution = core.distribution
 
 
@@ -41,7 +41,7 @@ def records(path=LAB, inputs=None):
 
 
 def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=None, readback=None,
-          runtime=None, upgrade=None, required=()):
+          runtime=None, upgrade=None, cli=None, interactive=None, files=False, required=()):
     require((llvm is None) == (readback is None), "Pair --llvm with --readback")
     require(dist or not (apps or llvm), "Supply --dist to check app or LLVM archives")
     require(set(required) <= set(OPTIONAL), "Unknown audit requirement")
@@ -65,6 +65,31 @@ def audit(path=LAB, *, binary=None, capture=None, dist=None, apps=None, llvm=Non
             checked["apps"] = package_apps.check(apps, bundle)
         if llvm:
             checked["llvm"] = core.readback_check(release, bundle, llvm, readback)
+    if files:
+        import report_files10
+        require(cli == path / "cli", "Use --cli from the same release to check file workloads")
+        measurements = report_files10.replay(release)
+        logs = {p.name: sha(read(p, 4 * MIB)) for p in (path / "files").glob("*.jsonl")}
+        require(not dist or all(bundle.common.get(release.series + "files/" + name) == value
+                                for name, value in logs.items()), "File observations omitted from distribution")
+        checked["files"] = dict(samples=logs, replay_sha256=sha(encode(measurements)))
+    if cli:
+        from check_release10 import cli_check
+        study = cli_check(release, cli, bundle if dist else None)
+        require(not dist or study["bundled"], "CLI observations omitted from distribution")
+        checked["cli"] = study
+    if interactive:
+        import bench_welcome11
+        require(release.linux["sha256"] == bench_welcome11.BINARIES["trial"], "Unexpected prompt candidate")
+        for name in ("welcome", "continuous"):
+            filename = name + ".jsonl"
+            record = interactive / filename
+            stamp = sha(read(record, 4 * MIB))
+            observation = bench_welcome11.summary(record, name == "continuous")
+            require(stamp == sha(read(record, 4 * MIB))
+                    and (not dist or bundle.common.get(release.series + "interactive/" + filename) == stamp),
+                    "Changed or missing prompt log")
+            checked.setdefault("interactive", {})[name] = dict(observation, sha256=stamp)
     if runtime:
         import audit_sandbox11
         checked["runtime"] = audit_sandbox11.audit(release, runtime)
@@ -96,13 +121,16 @@ def main():
     p.add_argument("--readback", type=Path, help="Existing verify_release.py report for this ZIP")
     p.add_argument("--runtime", type=Path, help="Linux Sandboxed and permission transcripts")
     p.add_argument("--upgrade", type=Path, help="Upgrade and rollback report")
+    p.add_argument("--cli", type=Path, help="Audited 100-round offline CLI comparison")
+    p.add_argument("--interactive", type=Path, help="First prompt and continuous read timings")
+    p.add_argument("--files", action="store_true", help="Search and excerpt trials under --records, requires --cli")
     p.add_argument("--require", choices=(*OPTIONAL, "all"), action="append", default=[])
     p.add_argument("--expect", help="Expected evidence SHA-256")
     a = p.parse_args()
     try:
         report = audit(a.records, binary=a.binary, capture=a.capture, dist=a.dist, apps=a.apps,
                        llvm=a.llvm, readback=a.readback, runtime=a.runtime, upgrade=a.upgrade,
-                       required=OPTIONAL if "all" in a.require else a.require)
+                       cli=a.cli, interactive=a.interactive, files=a.files, required=OPTIONAL if "all" in a.require else a.require)
         require(a.expect is None or report["evidence_sha256"] == a.expect, "Evidence pin differs")
         print(json.dumps(report, sort_keys=True, indent=2))
     except (OSError, KeyError, IndexError, TypeError, ValueError, tarfile.TarError, zipfile.BadZipFile,
