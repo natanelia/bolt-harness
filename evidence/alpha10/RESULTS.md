@@ -1,6 +1,6 @@
 # Bolt 5.0.0-alpha.10 measurements
 
-28 December 2026 · [Controller build](platforms/README.md) `d893691` · [Terminal](interactive/README.md) · [File tools](files/README.md) · [Permissions](runtime/README.md) · [Checkout repair](pricing/README.md) · [How to replay](../../docs/RELEASE10_CHECKS.md)
+28 December 2026 · [Controller build](platforms/README.md) `d893691` · [Terminal](interactive/README.md) · [File tools](files/README.md) · [Permissions](runtime/README.md) · [Checkout repair](pricing/README.md) · [Stale links](lanes/README.md) · [How to replay](../../docs/RELEASE10_CHECKS.md)
 
 On one Linux x86-64 host, Bolt returned an answer to the scripted file question in **9.6 ms** at the median. A scripted edit response took **13.3 ms**. Collecting the checked private patch and its inverse took **22.2 ms** from launch. These times exclude inference and human review. The large directory test exposed a slower path in Bolt.
 

@@ -1,0 +1,66 @@
+{
+  "binary": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+  "cases": {
+    "no_grants": {
+      "checkout_unchanged": true,
+      "cli_grant_denied_before_dispatch": true,
+      "effects": [
+        "local"
+      ],
+      "exit": 2,
+      "local_requests": 1,
+      "mcp_requests": 0,
+      "references": [],
+      "reviewed": true,
+      "status": "blocked",
+      "unselected_model_action_denied": true
+    },
+    "selected": {
+      "checkout_unchanged": true,
+      "code_calls_including_nested": 5,
+      "effects": [
+        "local",
+        "mcp",
+        "local"
+      ],
+      "exit": 0,
+      "extension": "source.definition",
+      "local_requests": 2,
+      "mcp_requests": 1,
+      "references": [
+        {
+          "content": "ff6522bbcafc40491c3f6b23df16d699665ed2dc936db31124df511dd9235f61",
+          "from": 41,
+          "line": 4,
+          "path": "shop/pricing.py",
+          "revision": "c3c93959d31b7cafcafe7e11c37e8283d29d31e0e35344bb5a1a7aac4c3211e7",
+          "to": 82
+        },
+        {
+          "content": "ffb562cfad030474d2cbbd0fdfd335cc4d86d3c4db827fd54492b24c46fe512d",
+          "from": 239,
+          "line": 7,
+          "path": "shop/pricing.py",
+          "revision": "c3c93959d31b7cafcafe7e11c37e8283d29d31e0e35344bb5a1a7aac4c3211e7",
+          "to": 314
+        }
+      ],
+      "reviewed": true,
+      "skill": "review-pricing",
+      "status": "answered"
+    }
+  },
+  "fixture": "a42714034eb51555a43b8e9559414fad18292c02d9d49e5705f6eb417d7b3857",
+  "inputs": {
+    "examples/addons/source.json": "eb2bff69ca12b7b322b856a5b79fbb452b21818fe56eacddc57bcea865c3a82b",
+    "examples/checkout/shop/pricing.py": "8792d7c4daba0776eba7982ddcae38134e1e2bfe440dab85558a3c39c8f24ca3",
+    "integrations/addons/handbook.json": "f180998e17bccd98cb398df9acd1acb8da6395d8ae1bfdf6095c31e04d9608c0",
+    "integrations/addons/handbook.py": "afc07131ecf35097fe907113e7ea448be6e981adf9771710f761f67bd756087b",
+    "integrations/addons/review-pricing/SKILL.md": "d473e80dc8e1189ecc041251cb3a17583da5669fb00067e3afab6d002367f832",
+    "integrations/local/peer.py": "8de03fc7cefc941ef758c63cf29e81221b050399ec6dece1e884ddfb63428d3a",
+    "scripts/check_agent_addons.py": "1a7a38b54fc420e28106237d2654fd1cd9c246c087026ea2bbe6a8d9a40bd710"
+  },
+  "provider": "local",
+  "schema": "bolt.agent-addons-fixture/1",
+  "scope": "Synthetic local model decisions and bundled handbook only. No model inference."
+}

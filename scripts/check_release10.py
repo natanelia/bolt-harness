@@ -34,7 +34,7 @@ LINUX = "linux-x86_64"
 MIB = 1 << 20
 SIGNING = "Developer build. No publisher signing or notarization."
 EVIDENCE = ("upgrade", "host", "cli", "residency", "churn", "soak", "typing", "welcome", "continuous", "flood",
-            "sandbox", "absence", "permissions", "recovery", "checkout")
+            "sandbox", "absence", "permissions", "recovery", "checkout", "witness")
 CHECKS = ("inputs", "binary", "capture", "build", "dist", "guest", "llvm", *EVIDENCE)
 read = platform.read
 parse = upgrade.parse
@@ -538,7 +538,51 @@ def checkout_check(release, path, dist):
     return dict(sha256=sha(encode(files)), bundled=bool(bundled), scripted=True, **result)
 
 
+def witness_check(release, path, dist):
+    """Reconcile an independent guest probe, task traces and add-on grants."""
+    import audit_lanes as lanes
+    import audit_offline as offline
+    names = ["offline/doctor-guest.json", "offline/agent-addons.json", "lanes/report.json",
+             "lanes/scripted.trace.jsonl", "lanes/correct.trace.jsonl",
+             *(f"lanes/{case}.jsonl" for case in lanes.CASES)]
+    require(all(not item.is_symlink() for item in (path, path / "offline", path / "lanes", path / "platforms"))
+            and read(path / "platforms/builds.jsonl") == release.files[PLATFORMS + "builds.jsonl"],
+            "Different build manifest or linked witness directory")
+    files = {name: sha(read(path / name, 2 * MIB)) for name in names}
+    timing = lanes.audit(path / "lanes")
+    index = parse(read(path / "lanes/report.json"))
+    require(index["binary"] == release.linux["sha256"] and index["checker"] == release.checker,
+            "Different lane witness or checker")
+    approved = lanes.stream(path / "lanes", "correct", index["tasks"]["correct"])[-1]["receipt"]
+    probe = parse(read(path / "offline/doctor-guest.json"))
+    keys = ("status", "checker", "contract", "base", "candidate", "patch_digest", "before",
+            "after", "usage", "host_changes", "unresolved_effects", "runner")
+    elapsed, first = probe["elapsed_us"], probe["first_eligible_us"]
+    require(type(elapsed) is type(first) is int and 0 < first <= elapsed <= 155_000_000,
+            "Invalid guest probe timing")
+    exact(probe, dict(schema="bolt.guest-probe/1", sha256=release.linux["sha256"], replayed=True,
+                      probe=dict(route="guest", fixture="lanes", inference=False, guest_verified=True,
+                                 entitlement="unknown"), elapsed_us=elapsed, first_eligible_us=first,
+                      **{k: approved[k] for k in keys}), "installed guest probe")
+    # Historical readers keep their archived local peer. Bind every add-on
+    # to the files that accompany this preview instead.
+    selection = offline.expected(release.linux["sha256"], None)["agent-addons.json"]
+    selection["inputs"] = {name: sha(read(ROOT / name)) for name in offline.INPUTS}
+    exact(parse(read(path / "offline/agent-addons.json")), selection, "add-on authority")
+    require(all(sha(read(path / k, 2 * MIB)) == v for k, v in files.items()),
+            "Lane records changed during replay")
+    bundled = dist and any(SERIES + name in dist.common for name in files)
+    if bundled:
+        require(all(dist.common.get(SERIES + k) == v for k, v in files.items()),
+                "Packaged lane records differ")
+    return dict(sha256=sha(encode(files)), bundled=bool(bundled), checker=index["checker"],
+                candidate=approved["candidate"], passed=approved["after"]["passed"], timing=timing,
+                probe_us=elapsed, trials=len(index["tasks"]), scripted=True)
+
+
 def observation(release, name, path, dist):
+    if name == "witness":
+        return witness_check(release, path, dist)
     if name == "checkout":
         return checkout_check(release, path, dist)
     if name == "cli":
@@ -708,7 +752,7 @@ def main(argv=None):
     p.add_argument("--llvm", type=Path, help="Paired all-target LLVM ZIP with adjacent SHA256SUMS")
     p.add_argument("--readback", type=Path, help="Prior verify_release.py report for --dist and --llvm")
     for name in EVIDENCE:
-        p.add_argument("--" + name, type=Path, metavar="DIR" if name in ("cli", "checkout") else "FILE",
+        p.add_argument("--" + name, type=Path, metavar="DIR" if name in ("cli", "checkout", "witness") else "FILE",
                        help="Explicit alpha.10 " + name + " recording")
     p.add_argument("--require", dest="required", nargs="+", metavar="NAME", choices=CHECKS, action="extend", default=[],
                    help="Require selected checks from " + ", ".join(CHECKS))

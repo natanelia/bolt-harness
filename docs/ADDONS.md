@@ -25,7 +25,7 @@ In the first run the agent gets two decisions. It gathers evidence in the first 
 | [Extension](../examples/addons/source.json) | `source.definition` finds the unique function definition and reads its source span. |
 | [MCP client](MCP_CLIENT.md) | Calls the local handbook once with the [approved shipping question](../integrations/addons/handbook.json). The reply is advice. |
 
-The [saved result](../evidence/alpha9/offline/agent-addons.json) counts five calls. Bolt checks the handbook, invokes `source.definition` and reads the formula on line 7. The extension itself uses two more calls to find and read the definition.
+The [saved result](../evidence/alpha10/offline/agent-addons.json) counts five calls. Bolt checks the handbook, invokes `source.definition` and reads the formula on line 7. The extension itself uses two more calls to find and read the definition.
 
 Why use a smaller extension here? A successful `vouchers.compare` uses seven calls directly. Calling it through `tools.extension` uses all eight calls in a Code Mode program. Request the handbook in a separate action if you need both.
 

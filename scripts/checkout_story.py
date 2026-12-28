@@ -3,7 +3,6 @@ from html import escape
 from pathlib import Path
 
 import check_pricing_boundaries as pricing
-import check_release10 as preview
 from audit_offline import load
 from check_evidence import ROOT, require
 
@@ -62,6 +61,7 @@ def content(template, cases):
 
 
 def verify(write=False):
+    import check_release10 as preview
     # The earlier archive and the current release use identical source,
     # exported diff and development cases. Check both before displaying them.
     outcomes = pricing.audit(REPORT)
