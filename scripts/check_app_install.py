@@ -99,7 +99,11 @@ def probe(archive, digest, distribution):
     require(app.sha(raw) == digest, "App archive digest mismatch")
     bundle = app.audited(distribution)
     contents = app.inspect(raw, TARGET, bundle, include=True)
-    guide = contents["START.md"].decode("utf-8").split("## Work in your project")[0]
+    start = contents["START.md"].decode("utf-8")
+    guide = start.split("## Work in your project")[0]
+    require(f"guest={app.release.TITLE}-linux-guest.tar.gz" in start
+            and "./bh --bare doctor --live --probe-guest tests/fixtures/lanes" in start
+            and app.GUEST_FIXTURE <= contents.keys(), "Guest instructions or bundled example changed")
     require(guide.index(f"/read {EXAMPLE}") < guide.index(f"/view {EXAMPLE}") < guide.index("/exit")
             and "/permissions" not in guide and "/login" not in guide, "First-run guide changed")
     with tempfile.TemporaryDirectory(prefix="bolt-clean-install-", dir="/tmp") as work:

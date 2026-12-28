@@ -36,3 +36,43 @@ The optional Linux x86-64 guest is a separate download. Without it, Bolt decline
 With Python 3.11 or later, run `python3 -ISB scripts/check_install.py` in the extracted folder. Use `py -3 -ISB .\scripts\check_install.py` in Windows PowerShell. The check exercises the included build and examples in temporary folders. It makes no model requests.
 
 The source ZIP includes full documentation, build scripts and raw measurements. The app archive includes the platform executable identified in `BUILD.json`, examples, local adapters, offline installation checks and license notices.
+
+## Optional guest for Linux x86-64
+
+The guest runs supported project code offline. It needs a local rootless Docker engine with seccomp, API v1.47 and the Docker CLI in `/usr/local/bin` or `/usr/bin`. WSL is unsupported. The host must support `close_range` with close-on-exec. You can use the rest of Bolt without installing the guest.
+
+From the extracted app directory, run `./bh --bare doctor --live`. If the matching guest is already installed, skip to the last step. Otherwise put the Linux guest archive and a trusted `SHA256SUMS` from the same release one level above this directory.
+
+1. Compare the archive with its checksum.
+
+   ```sh
+   guest=Bolt-5.0.0-alpha.10-preview-linux-guest.tar.gz
+   (cd .. && grep -F "  $guest" SHA256SUMS && sha256sum "$guest")
+   ```
+
+   Stop unless there is one manifest entry and all 64 digest digits match.
+
+2. Check the engine. Bolt selects the system socket first, then the local user socket. A rootful engine cannot run this guest profile.
+
+   ```sh
+   socket=/var/run/docker.sock
+   if [ ! -S "$socket" ]; then socket="/run/user/$(id -u)/docker.sock"; fi
+   docker --host="unix://$socket" info --format '{{json .SecurityOptions}}'
+   ```
+
+   Continue only if both `name=rootless` and `name=seccomp` appear.
+
+3. Load the verified guest into that engine. Check the reported image against the one shown by Bolt.
+
+   ```sh
+   docker --host="unix://$socket" image load -i "../$guest" &&
+     ./bh --bare doctor --live
+   ```
+
+4. Run a bundled example to verify execution. This starts disposable guests and checks a specific repair without sending your code to a model.
+
+   ```sh
+   ./bh --bare doctor --live --probe-guest tests/fixtures/lanes
+   ```
+
+If readiness or the probe fails, leave guest execution disabled. The full guide in `docs/RUNNER.md` in the source ZIP covers prerequisites and diagnostics.

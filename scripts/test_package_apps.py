@@ -23,8 +23,8 @@ class SmallDownloads(unittest.TestCase):
         self.apps = self.root / "new"
         self.enterContext(redirect_stdout(io.StringIO()))
         self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("App audit ran a program")))
-        paths = set(app.KEEP) | app.packages.EXAMPLES | {
-            "integrations/local/peer.py", "examples/addons/vouchers.json", "tests/fixtures/lanes/test.py",
+        paths = set(app.KEEP) | app.packages.EXAMPLES | app.GUEST_FIXTURE | {
+            "integrations/local/peer.py", "examples/addons/vouchers.json",
             "licenses/rust/licenses/LICENSE", "src/main.rs", "scripts/smoke.sh", "benchmark/raw.csv"}
         self.shared = {name: ("public " + name).encode() for name in paths}
         self.shared[app.START] = (Path(__file__).resolve().parents[1]/app.START).read_bytes()
@@ -53,7 +53,7 @@ class SmallDownloads(unittest.TestCase):
             self.assertEqual(contents["START.md"], self.shared[app.START])
             self.assertFalse({"src/main.rs", "benchmark/raw.csv", "scripts/smoke.sh", app.START} & contents.keys())
             for name in ("integrations/local/peer.py", "scripts/check_install.py", "THIRD_PARTY_NOTICES.txt",
-                         "tests/fixtures/lanes/test.py", "BUILD.json"):
+                         "tests/fixtures/lanes/graph.py", "BUILD.json"):
                 self.assertEqual(contents[name], self.shared[name])
         with self.assertRaises(FileExistsError):
             app.make(self.apps, self.root, self.bundle)
@@ -91,6 +91,11 @@ class SmallDownloads(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "App member"):
                     clean.probe(path, digest, self.root)
                 self.assertEqual(probe.call_count, 2)
+
+    def test_guest_setup_includes_the_probe_inputs(self):
+        for name in app.GUEST_FIXTURE:
+            with self.assertRaisesRegex(ValueError, "Missing app"):
+                app.select(self.shared.keys() - {name})
 
     def test_no_partial_or_unaudited_input(self):
         with self.assertRaisesRegex(ValueError, "Missing app"):

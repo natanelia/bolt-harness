@@ -21,6 +21,7 @@ TITLE = release.TITLE + "-app"
 START = "docs/APP.md"
 KEEP = {"BUILD.json", "THIRD_PARTY_NOTICES.txt", START, "scripts/check_install.py", "scripts/check_host.py",
         "scripts/check_host_cancel.py", "scripts/check_vouchers.py"}
+GUEST_FIXTURE = {"tests/fixtures/lanes/" + item for item in ("acceptance.json", "correct.patch", "graph.py")}
 FOLDERS = ("licenses/", "examples/", "integrations/", "tests/fixtures/lanes/")
 LIMIT = 24 * 1024 * 1024
 
@@ -37,7 +38,7 @@ def program(target):
 def select(common):
     """Map public names to original paths. No scripts, source, docs or reports outside the list."""
     selected = {("START.md" if k == START else k): k for k in common if k in KEEP or k.startswith(FOLDERS)}
-    require(KEEP | packages.EXAMPLES | {"examples/addons/vouchers.json", "integrations/local/peer.py"} <=
+    require(KEEP | packages.EXAMPLES | GUEST_FIXTURE | {"examples/addons/vouchers.json", "integrations/local/peer.py"} <=
             set(selected.values()) and any(k.startswith("licenses/") for k in selected),
             "Missing app examples, instructions, installer or notices")
     return selected
