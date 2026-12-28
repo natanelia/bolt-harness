@@ -107,7 +107,7 @@ The working set has an 8 MiB copy allowance, 256 active spans and a 160 KiB comb
 
 In Full access, name files in the message. For example, ask “Compare the translations in ~/app/en.json and ~/site/en.json and add the missing entries to the site.” Relative paths still start in your original project. Type `/view /absolute/path` to preview a short text file locally. Use `/project PATH` only to change the starting folder in a chat without a saved checkpoint.
 
-Full access is unsandboxed. There is no second confirmation, automatic backup or guaranteed undo for host commands. Detached processes may outlive the command. Live inspections are bounded, and commands have a two-minute limit. Bolt screens output before sharing it with the model. That screening cannot prevent a program from using its own network access. Bolt records command attempts and reports these results as independently unchecked. `/ask` disables host commands for a single question. Explicit file selections use the narrower, separate review flow.
+Full access is unsandboxed. There is no second confirmation, automatic backup or guaranteed undo for host commands. Detached processes may outlive the command. Live inspections are bounded, and commands have a two-minute limit. Bolt screens output before sharing it with the model. That screening cannot prevent a program from using its own network access. Bolt records command attempts and reports these results as independently unchecked. `/ask` disables host commands for a single question. An explicit file selection limits that request to the listed scope and keeps edits private.
 
 ### Direct changes in Trusted
 

@@ -6,7 +6,7 @@ Can a voucher pay for shipping? In the [checkout example](../examples/checkout/s
 
 ## Run the agent offline
 
-Run from the root of a trusted single-platform package on Linux or macOS with Python 3.11+. In a [source checkout](BUILD.md), replace `./bh` with your executable path, such as `./target/quick/bh`. This demo uses local Unix sockets, scripted model decisions and temporary copies of the example files. You need no account, model download or guest.
+Use Python 3.11+ on Linux or macOS and run this demo from the root of a trusted single-platform developer package. The smaller portable app omits `scripts/check_agent_addons.py`. In a [source checkout](BUILD.md), replace `./bh` with your executable path, such as `./target/quick/bh`. This demo uses local Unix sockets, scripted model decisions and temporary copies of the example files. You need no account, model download or guest.
 
 The three demo scripts below set a temporary managed policy for the bundled fixture. Use the manual commands to check which selections your own policy permits.
 
