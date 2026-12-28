@@ -113,7 +113,7 @@ class LazyModel:
 
 def private(folder):
     meta = folder.lstat()
-    if (folder.parent != Path("/tmp") or not re.fullmatch("bolt-chat-[a-z0-9_]{8}", folder.name)
+    if (folder.parent != Path("/tmp") or not re.fullmatch("bolt-chat-[A-Za-z0-9_]{8}", folder.name)
             or not stat.S_ISDIR(meta.st_mode) or stat.S_IMODE(meta.st_mode) != 0o700
             or meta.st_uid != os.geteuid()):
         raise ValueError
@@ -132,15 +132,29 @@ def cleanup(folder, original):
         pass
 
 
-def worker(pidfd, fd):
+def worker(pidfd, fd, listening=None, first=None):
     """This process has no controlling terminal, project cwd or user environment."""
     import resource
     from types import SimpleNamespace
 
     here = Path.cwd()
     original = private(here)
-    if any(here.iterdir()):
+    owned = listening is None
+    if owned and any(here.iterdir()):
         raise ValueError
+    if not owned:
+        if (listening < 3 or pidfd < 3 or first < 3 or len({pidfd, fd, listening, first}) != 4
+                or {p.name for p in here.iterdir()} != {"peer.sock", "profile.json"}):
+            raise ValueError
+        server = socket.socket(fileno=listening)
+        if (server.family != socket.AF_UNIX or not server.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+                or server.getsockname() != str(here / "peer.sock")):
+            raise ValueError
+        # A native worker has already created this exact private endpoint.
+        for number in (listening, pidfd, fd, first):
+            if number >= 0:
+                os.set_inheritable(number, False)
+        owned = True
     try:
         # One bounded launcher frame on a private pipe, never a command argument.
         raw = sys.stdin.buffer.read(4097)
@@ -168,26 +182,36 @@ def worker(pidfd, fd):
         if cfg.reuse_prefix:
             profile["reuse_prefix"] = True
         os.umask(0o077)
-        with socket.socket(socket.AF_UNIX) as server:
-            server.bind(str(path))
-            server.listen(1)
-            with (here / "profile.json").open("x", encoding="ascii") as target:
-                json.dump(profile, target)
+        if listening is None:
+            server = socket.socket(socket.AF_UNIX)
+        with server:
+            if listening is None:
+                server.bind(str(path))
+                server.listen(1)
+                with (here / "profile.json").open("x", encoding="ascii") as target:
+                    json.dump(profile, target)
+            elif peer.strict_object((here / "profile.json").read_text(encoding="ascii")) != profile:
+                raise ValueError
             events = select.poll()
             events.register(server, select.POLLIN)
             events.register(pidfd, select.POLLIN)
-            os.write(1, b"R")
+            if listening is None:
+                os.write(1, b"R")
             # Never route model diagnostics to the user's terminal.
             os.dup2(2, 1)
             while True:
                 wait = decide.remaining() if cfg.reuse_prefix else None
                 timeout = None if wait is None else int(wait * 1000) + 1
-                ready = dict(events.poll(timeout))
-                if pidfd in ready:
-                    return 0
-                if server.fileno() not in ready:
-                    continue
-                with server.accept()[0] as conn:
+                if first is not None:
+                    connection, first = socket.socket(fileno=first), None
+                else:
+                    ready = dict(events.poll(timeout))
+                    if pidfd in ready:
+                        return 0
+                    if server.fileno() not in ready:
+                        continue
+                    connection = server.accept()[0]
+                with connection as conn:
                     pid, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
                     if pid != cfg.pid or uid != os.geteuid():
                         continue
@@ -197,7 +221,47 @@ def worker(pidfd, fd):
                         # The controller reports failure. Never echo request bodies.
                         pass
     finally:
-        cleanup(here, original)
+        if owned:
+            cleanup(here, original)
+
+
+def save_profile(args, binary, fd, model):
+    """Export explicit trusted paths and a full model identity. No grants or keys."""
+    path = args.save_profile
+    parent = path.parent
+    if (not path.is_absolute() or parent.resolve(strict=True) != parent or parent.is_relative_to(Path.cwd())
+            or not path.name.endswith(".json")):
+        raise SystemExit("Select a new absolute .json file in a private folder outside the project.")
+    directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        meta = os.fstat(directory)
+        if stat.S_IMODE(meta.st_mode) != 0o700 or meta.st_uid != os.geteuid():
+            raise SystemExit("Use a private folder you own with permissions 0700.")
+        stamp = None
+        if fd >= 0:
+            info = os.fstat(fd)
+            stamp = [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+        config = dict(schema="bolt.local.launch/1", fixture=args.fixture, python=sys.executable, bridge=str(HERE / "chat.py"),
+                      bolt=str(binary), gguf=str(args.gguf) if fd >= 0 else None, metadata=stamp, model=model,
+                      memory_mib=args.memory_mib, threads=args.threads, guided=args.guided,
+                      reuse_prefix=args.reuse_prefix)
+        body = (json.dumps(config, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        if len(body) > 8192:
+            raise SystemExit("The profile exceeds the path limit.")
+        flags = os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY
+        try:
+            destination = os.open(path.name, flags, 0o600, dir_fd=directory)
+        except FileExistsError:
+            raise SystemExit("That profile already exists. Choose a new file.") from None
+        with os.fdopen(destination, "wb") as out:
+            if out.write(body) != len(body):
+                raise OSError("Short profile write")
+            out.flush()
+            os.fsync(out.fileno())
+        os.fsync(directory)
+        print("Saved the local launcher profile. No project permission or key was stored.")
+    finally:
+        os.close(directory)
 
 
 def launch(args):
@@ -225,6 +289,9 @@ def launch(args):
             available = False
         if not available:
             raise SystemExit("Use a Python environment with the CPU build of llama-cpp-python 0.3.19.")
+    if args.save_profile:
+        save_profile(args, binary, fd, model)
+        return
     # The PID, terminal and exit status will pass unchanged to Bolt. The worker
     # watches this exact process, including SIGKILL, with no polling interval.
     lifetime = os.pidfd_open(os.getpid())
@@ -269,6 +336,7 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--gguf", type=Path, help="Absolute path to a trusted, installed CPU GGUF")
     source.add_argument("--fixture", action="store_true", help="Scripted label exercise, no inference")
+    parser.add_argument("--save-profile", type=Path, help="Prepare one new private JSON file for bh-local and exit")
     parser.add_argument("--sha256", help="Require this trusted model digest")
     parser.add_argument("--threads", type=int, default=2, help="CPU threads (1–16)")
     parser.add_argument("--memory-mib", type=int, default=None, help="Peer address space (default 4096 MiB)")
@@ -292,6 +360,8 @@ if __name__ == "__main__":
     if not sys.flags.isolated or sys.version_info < (3, 11):
         raise SystemExit("Use python3 -IB with Python 3.11 or later.")
     try:
+        if len(sys.argv) == 6 and sys.argv[1] == "_activated":
+            raise SystemExit(worker(*map(int, sys.argv[2:])))
         if len(sys.argv) == 4 and sys.argv[1] == "_peer":
             raise SystemExit(worker(int(sys.argv[2]), int(sys.argv[3])))
         main()

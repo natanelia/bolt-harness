@@ -1,0 +1,63 @@
+# Open Bolt with a local model
+
+Use **bh-local** to start the same Bolt chat with a preselected CPU model on Linux. Open a terminal in a project and run one command.
+
+```sh
+/opt/bolt/bh-local "$HOME/.config/bolt-models/coder.json"
+```
+
+Select `/permissions` and ask about the code. **Read only** keeps the conversation in this project. **Sandboxed** lets you name files in other folders and draft changes without saving the originals. Changing permissions keeps this connection. Close chat with `/exit`.
+
+## Set up once
+
+This optional companion is separate from the alpha.10 app. It needs a trusted Bolt executable, Python 3.11 or newer, a CPU installation of `llama-cpp-python==0.3.19` and your own trusted GGUF model. It uses Linux process descriptors and `openat2`. Only Linux x86-64 has been exercised. There is no GPU, model download or automatic network fallback.
+
+1. Install `bh-local` or build it from the source checkout. The release build needs Rust 1.91 or later and the locked dependencies. It does not compile the main application.
+
+   ```sh
+   cargo build --release --locked --manifest-path integrations/local/native/Cargo.toml
+   ```
+
+   With Cargo's default target directory the result is `integrations/local/native/target/release/bh-local`. Keep the matching trusted [chat.py](../chat.py) and [peer.py](../peer.py) together at the location used below.
+
+2. From a project folder, create a new private configuration directory outside the project. Run the selected Python interpreter with isolated imports. Replace the example paths with absolute paths to installed files.
+
+   ```sh
+   mkdir -m 700 -p "$HOME/.config/bolt-models"
+   /opt/models/venv/bin/python -IB /opt/bolt/chat.py /opt/bolt/bh \
+       --gguf /opt/models/coder.gguf --memory-mib 4096 --threads 2 \
+       --save-profile "$HOME/.config/bolt-models/coder.json"
+   ```
+
+   Setup reads the file once for its SHA-256 digest. If you have a trusted digest, add `--sha256 HEX` to require a match. Setup refuses to overwrite an existing profile. Use a fresh filename after changing models or installations. See the [launcher options](../README.md#start-a-local-chat-on-linux) for guided chat and the optional short-lived prefix cache.
+
+3. Use the opening command in your project. For the first test try a source question in **Read only**. The first model request includes verification, Python startup and native loading. Further questions can reuse the loaded peer. This is a trusted process with your OS rights. Never accept an interpreter, model, application or profile supplied by an untrusted project.
+
+## What the profile retains
+
+The private file stores only the selected program paths, model identity, file metadata and local decoding and memory settings. No project grant, key, prompt or cached tokens are saved in it. The parent folder must be owner-only (0700) and the file must be private (0600), with no links. Bolt still keeps its own [task history](../../../docs/RETENTION.md). Each launch creates a new private connection and authorization identity, so trust decisions for a previous peer do not transfer.
+
+The launcher checks the profile and opens the selected model descriptor at startup. Ordinary metadata changes stop a stale selection. Only the designated controller process can activate the interpreter. Before starting it the listener checks both Python sources against the ones in the build. The authenticated local peer compares the complete file digest to the selected identity **before** loading the model. There is no shortcut based solely on file timestamps. The trusted app, Python installation and model must remain under your control.
+
+One idle Rust process waits on the chat lifetime and private socket. It becomes the CPU peer on first use. It does not run a polling loop or start a permanent service. On exit the listener or activated peer removes the temporary profile and socket. Killing the listener itself, sudden power loss or a stalled native operation can prevent immediate cleanup. No listener has authority to commit or apply a change.
+
+## Verify locally
+
+From the repository root with `STARTER`, `BH`, `PYTHON` and `GGUF` set to trusted absolute paths, use the scripted fixture first. The last two checks require the [pinned development weights](../../../experiments/local/TRANSFER10.md) and do not support arbitrary weights. The test creates disposable projects. It never invokes an external model.
+
+```sh
+cargo test --locked --offline --manifest-path integrations/local/native/Cargo.toml
+python3 -ISB scripts/test_local_chat.py
+python3 -ISB scripts/test_bench_local_chat.py
+python3 -IB scripts/check_local_chat.py "$BH" --launcher "$STARTER" --fixture
+"$PYTHON" -IB scripts/check_local_chat.py "$BH" --launcher "$STARTER" --gguf "$GGUF"
+"$PYTHON" -IB scripts/check_local_chat.py "$BH" --launcher "$STARTER" --gguf "$GGUF" --infer
+```
+
+The [paired launch benchmark](../../../scripts/bench_local_chat.py) times each first editable prompt, samples both processes' PSS and logical read volume, and records the one-time profile setup separately. No model request is made during timing. Each pair uses the same controller, memory, model, cache configuration and generated checkout. One warm-up is excluded and arm order is shuffled. The measurements end at the prompt, so they cannot predict first-answer latency.
+
+```sh
+taskset -c 0,1 "$PYTHON" -IB scripts/bench_local_chat.py --binary "$BH" --launcher "$STARTER" \
+    --gguf "$GGUF" --rounds 100 --capture "$OUT/launch.jsonl"
+python3 -ISB scripts/bench_local_chat.py --audit "$OUT/launch.jsonl"
+```

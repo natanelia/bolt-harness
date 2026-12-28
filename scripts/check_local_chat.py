@@ -8,6 +8,7 @@ from pathlib import Path
 import select
 import socket
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -67,6 +68,21 @@ class AbruptExit(Exception):
     pass
 
 
+def prepare(exe, command, root, project):
+    profile = root / "local.json"
+    result = subprocess.run([sys.executable, *command, "--save-profile", profile], env={"HOME": str(root)},
+                            stdin=subprocess.DEVNULL, capture_output=True, cwd=project, timeout=30)
+    require(result.returncode == 0 and (profile.stat().st_mode & 0o777) == 0o600, "Could not prepare profile")
+    data = json.loads(profile.read_bytes())
+    require(set(data) == {"schema", "fixture", "model", "python", "bolt", "bridge", "gguf", "metadata",
+                          "reuse_prefix", "guided", "threads", "memory_mib"}, "Unexpected state persisted")
+    require(data["schema"] == "bolt.local.launch/1", "Invalid profile schema")
+    require(data["fixture"] is ("--fixture" in command), "Changed route type")
+    if data["gguf"]:
+        require(data["model"] == MODEL, "Wrong model identity")
+    return exe.resolve(strict=True), [str(profile)]
+
+
 def run(args, crash):
     with tempfile.TemporaryDirectory(prefix="bolt-test-") as tmp:
         root = Path(tmp)
@@ -84,8 +100,9 @@ def run(args, crash):
             argv += ["--gguf", str(args.gguf.resolve(strict=True)), "--sha256", MODEL,
                      "--reuse-prefix", "--guided"]
         worker = None
+        executable, argv = (prepare(args.launcher, argv, root, project) if args.launcher else (sys.executable, argv))
         try:
-            with terminal(sys.executable, root, argv) as (proc, fd, _):
+            with terminal(executable, root, argv) as (proc, fd, _):
                 chat = Chat(fd, proc, False)
                 require("Local" in chat.prompt(b"", None)[-1], "Missing local provider")
                 require((Path(f"/proc/{proc.pid}/exe")).samefile(args.binary), "Launcher still running")
@@ -93,6 +110,8 @@ def run(args, crash):
                 profile = (worker / "cwd").resolve(strict=True)
                 require(profile.name.startswith("bolt-chat-") and not profile.is_relative_to(root), "Wrong directory")
                 require((profile.stat().st_mode & 0o777) == 0o700, "Unprotected directory")
+                if args.launcher:
+                    require((worker / "exe").samefile(executable), "Interpreter started before first request")
                 settings = json.loads((profile / "profile.json").read_bytes())
                 require(settings.get("reuse_prefix", False) is bool(args.gguf), "Wrong retention")
                 require("BOLT_LOCAL_SECRET" not in (worker / "environ").read_text(), "Worker key in environment")
@@ -102,6 +121,12 @@ def run(args, crash):
                     require(str(args.gguf.resolve()) not in (worker / "maps").read_text(), "Weights mapped at idle")
                 permission(chat, b"s", "Sandboxed")
                 permission(chat, b"r", "Read only")
+                if args.launcher:
+                    require((worker / "exe").samefile(executable), "Permission change activated model peer")
+                    if args.gguf:
+                        for pid in (Path(f"/proc/{proc.pid}"), worker):
+                            counters = dict(row.split(": ") for row in (pid / "io").read_text().splitlines())
+                            require(int(counters["rchar"]) < 8 * 1024**2, "Model read at startup")
                 if crash:
                     proc.kill()
                     raise AbruptExit
@@ -109,6 +134,8 @@ def run(args, crash):
                     goal = (b"Where is the label defined?\r" if args.fixture else
                             b"What value does color have? Cite the declaration.\r")
                     result = answer(fd, 8 if args.fixture else 300, goal)
+                    if args.launcher:
+                        require((worker / "exe").samefile(sys.executable), "Expected the selected interpreter")
                     if args.fixture:
                         require(b"The label is defined in the cited file." in result and b"label.ts:1" in result,
                                 "Missing fixture or citation")
@@ -132,6 +159,7 @@ def run(args, crash):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
+    parser.add_argument("--launcher", type=Path, help="Also check native deferred startup using a saved profile")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--fixture", action="store_true")
     group.add_argument("--gguf", type=Path, help="The pinned local Qwen CPU file. Startup only by default.")

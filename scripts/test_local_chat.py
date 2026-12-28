@@ -132,6 +132,30 @@ class LocalChat(unittest.TestCase):
             app.cleanup(root, original)
             self.assertFalse(root.exists())
 
+    def test_profile_records_explicit_type_and_no_authentication(self):
+        import io
+        import json
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp, patch.object(sys, "stdout", io.StringIO()):
+            root = Path(tmp)
+            cfg = SimpleNamespace(save_profile=root / "local.json", threads=1, memory_mib=128, guided=False,
+                                  reuse_prefix=False, fixture=True)
+            with patch.dict(os.environ, {"BOLT_LOCAL_SECRET": "not-for-the-profile"}):
+                app.save_profile(cfg, Path("/chosen/bh"), -1, None)
+            body = cfg.save_profile.read_bytes()
+            self.assertEqual(cfg.save_profile.stat().st_mode & 0o777, 0o600)
+            self.assertNotIn(b"not-for-the-profile", body)
+            self.assertTrue(json.loads(body)["fixture"])
+            with self.assertRaises(SystemExit):
+                app.save_profile(cfg, Path("/other/bh"), -1, None)
+            self.assertEqual(cfg.save_profile.read_bytes(), body)
+            cfg.save_profile = root / "other.json"
+            with patch.object(app.Path, "cwd", return_value=root), self.assertRaises(SystemExit):
+                app.save_profile(cfg, Path("/chosen/bh"), -1, None)
+            root.chmod(0o755)
+            with self.assertRaises(SystemExit):
+                app.save_profile(cfg, Path("/chosen/bh"), -1, None)
+            self.assertFalse(cfg.save_profile.exists())
+
     def test_parser_rejects_incompatible_controls(self):
         import io
         for args in (["--threads", "0"], ["--memory-mib", "63"], ["--guided"], ["--reuse-prefix"],

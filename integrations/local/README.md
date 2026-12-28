@@ -2,6 +2,8 @@
 
 Bolt can use a separately started model process on a private Unix socket. The reference peer requires Python 3.11 or later. The deterministic exercise uses only the standard library. Inference additionally needs a trusted local installation of `llama-cpp-python` supporting JSON schemas and an already available GGUF chat model. Neither is downloaded by Bolt. The checked fixture is independent of model quality.
 
+**Already picked your model?** [Save a local profile](native/README.md) once to start a Linux chat without scanning the weights or loading Python at every prompt. The first authorized model request still checks the complete digest.
+
 ## Start a local chat on Linux
 
 From your project, point the [launcher](chat.py) at trusted, absolute paths for the Bolt executable and an installed GGUF. Use a Python 3.11+ environment with the CPU build of `llama-cpp-python==0.3.19`. The launcher ships in this source tree. It is separate from the alpha.10 app archives.
