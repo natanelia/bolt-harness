@@ -39,7 +39,7 @@
       <a class="kicker" href="index.html#demo"><span></span>Examples &nbsp; / &nbsp; Checkout</a>
       <h1>What four passing<br>tests <em>missed.</em></h1>
       <p>Both patches stopped vouchers from paying for shipping. When shipping was free, one patch let the bill go negative.</p>
-      <small class="study">Recorded with <span data-study>Bolt 5.0.0-alpha.10 · <code data-measure="revision">d893691</code></span></small>
+      <small class="study">Recorded with <span data-study>Bolt {{VERSION}} · <code data-measure="revision">{{REVISION}}</code></span></small>
     </header>
 
     <fieldset id="compare">
@@ -55,14 +55,14 @@
       </div>
       <div class="comparison">
         <dl>
-          <div><dt>Merchandise</dt><dd><span class="free">5,001¢</span><span class="empty">0¢</span></dd></div>
-          <div><dt>Voucher</dt><dd><span class="free">10,000¢</span><span class="empty">27¢</span></dd></div>
+          <div><dt>Merchandise</dt><dd>{{MERCHANDISE}}</dd></div>
+          <div><dt>Voucher</dt><dd>{{VOUCHER}}</dd></div>
           <div><dt>Shipping</dt><dd>0¢</dd></div>
           <div><dt>Expected total</dt><dd>0¢</dd></div>
         </dl>
         <div class="result alternate">
           <h3>Patch A</h3>
-          <div class="total"><span class="free">−4,999</span><span class="empty">−27</span><small>¢</small></div>
+          <div class="total">{{ALT_TOTAL}}<small>¢</small></div>
           <p>Below zero</p>
         </div>
         <div class="result checkout">
@@ -87,8 +87,8 @@
           <h3>Patch A <span>Alternate</span></h3>
           <p>Skips the voucher cap when shipping is free.</p>
         </div>
-        <div class="score"><strong>4/4</strong> Original tests</div>
-        <div class="score"><strong>16/18</strong> Added cases</div>
+        <div class="score"><strong>{{ALT_SUITE}}</strong> Original tests</div>
+        <div class="score"><strong>{{ALT_EXTRA}}</strong> Added cases</div>
         <details>
           <summary>Inspect patch A</summary>
           <pre><code>{{LEFT_DIFF}}</code></pre>
@@ -99,8 +99,8 @@
           <h3>Patch B <span>Bolt export</span></h3>
           <p>Caps the discount at the price of the goods, then adds shipping.</p>
         </div>
-        <div class="score"><strong>4/4</strong> Original tests</div>
-        <div class="score"><strong>18/18</strong> Added cases</div>
+        <div class="score"><strong>{{FIX_SUITE}}</strong> Original tests</div>
+        <div class="score"><strong>{{FIX_EXTRA}}</strong> Added cases</div>
         <details>
           <summary>Inspect patch B</summary>
           <pre><code>{{RIGHT_DIFF}}</code></pre>
@@ -122,9 +122,9 @@
     <section class="method" aria-labelledby="method-title">
       <h2 id="method-title">What Bolt checked.</h2>
       <div>
-        <p>A simulated model proposed patch B. Bolt exported the private change and checked it again without a model. Patch A is a deliberately different fix for comparison.</p>
-        <p>Both patches ran in fresh Linux guests against the four existing Python tests and 18 additional development cases. The extra cases came from the billing rules. The results cover only these examples. Human review is still pending.</p>
-        <a href="downloads/Bolt-5.0.0-alpha.10-preview-source.zip" class="btn btn-small btn-outline" download>
+        <p>A local script simulated a model and proposed patch B. Bolt exported the one-line change and checked it again without a model. We wrote patch A to see what the four tests might miss.</p>
+        <p>Each check ran the original and patched code in separate offline Linux guests. For the 18 extra orders, Bolt compared each total with the billing rules and checked that the inputs stayed unchanged. These results cover only the examples shown. Human review is still pending.</p>
+        <a href="downloads/{{SOURCE}}" class="btn btn-small btn-outline" download>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v9m-4-4 4 4 4-4M2 11v3h12v-3"/></svg>
           Source &amp; test results · ZIP
         </a>

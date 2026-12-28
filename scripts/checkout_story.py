@@ -12,9 +12,17 @@ REPORT = ROOT / "evidence/alpha7/pricing"
 
 
 def inputs():
+    """Preserve the original measurement ZIP's inventory."""
     return [REPORT / f"{case}.jsonl" for case in pricing.CASES] + [
         REPORT / "report.json", REPORT / "README.md", pricing.ALTERNATE, pricing.DELIVERY,
         pricing.CONTRACT, pricing.LAB / "repair.json"]
+
+
+def current_inputs():
+    """The current source ZIP holds the new receipts, traces and exported patch."""
+    import check_pricing11 as study
+    import check_release11 as preview
+    return [preview.LAB / name for name in (*study.FILES, "pricing/README.md")]
 
 
 def changes(path):
@@ -32,9 +40,9 @@ def outcome(case):
     old = max(cents + fee - voucher, 0)
     expected = cents - min(cents, voucher) + fee
     require((old, expected) == (case["before"], case["after"]), "Unexpected billing rule")
-    # The saved audit has already matched digests of the complete ordered results
-    # with these two disagreeing values and every unchanged argument.
-    alt = pricing.WRONG.get(case["name"], expected)
+    # Recompute the alternate independently of the two misses in the audited digest.
+    alt = fee if fee and voucher >= cents else cents + fee - voucher
+    require(alt == pricing.WRONG.get(case["name"], expected), "Unexpected alternate total")
     return cents, voucher, alt, expected
 
 
@@ -50,9 +58,8 @@ def table(cases):
     return "\n".join(rows)
 
 
-def content(template, cases):
-    parts = {"LEFT_DIFF": changes(pricing.ALTERNATE), "RIGHT_DIFF": changes(pricing.DELIVERY),
-             "TABLE_ROWS": table(cases)}
+def content(template, cases, delivery=pricing.DELIVERY, **parts):
+    parts.update(LEFT_DIFF=changes(pricing.ALTERNATE), RIGHT_DIFF=changes(delivery), TABLE_ROWS=table(cases))
     for key, value in parts.items():
         token = "{{" + key + "}}"
         require(template.count(token) == 1, f"Expected one checkout section {key}")
@@ -60,23 +67,52 @@ def content(template, cases):
     return template
 
 
-def verify(write=False):
-    import check_release10 as preview
-    # The earlier archive and the current release use identical source,
-    # exported diff and development cases. Check both before displaying them.
-    outcomes = pricing.audit(REPORT)
-    build = preview.records(preview.LAB)
-    preview.checkout_check(build, preview.LAB, None)
-    require((preview.LAB / "pricing/checkout.patch").read_bytes() == pricing.DELIVERY.read_bytes(),
-            "Displayed patch differs from the current checkout export")
+def comparison(cases):
+    """Both radio choices come from the alternate's two recorded misses."""
+    examples = {case["name"]: outcome(case) for case in cases if case["name"] in pricing.WRONG}
+    free = examples["oversized voucher on a free shipping order"]
+    empty = examples["empty order with voucher"]
+    require(len(examples) == 2 and free == (5001, 10000, -4999, 0) and empty == (0, 27, -27, 0),
+            "Unexpected interactive examples")
+
+    def amounts(index, suffix=""):
+        return (f'<span class="free">{free[index]:,}{suffix}</span>'
+                f'<span class="empty">{empty[index]:,}{suffix}</span>').replace("-", "−")
+
+    return dict(MERCHANDISE=amounts(0, "¢"), VOUCHER=amounts(1, "¢"), ALT_TOTAL=amounts(2))
+
+
+def render(build):
+    import check_pricing11 as study
+    import check_release11 as preview
+    # Use this release for the page and independently check the older measurement archive.
+    result = study.audit_report(preview.LAB, build)
+    delivery = preview.LAB / "pricing/checkout.patch"
+    require(delivery.read_bytes() == pricing.DELIVERY.read_bytes(), "Checkout exports differ")
     cases = load(pricing.CONTRACT)["cases"]
-    original = load(pricing.LAB / "repair.json")["check"]
-    counts = {name: [receipt["after"]["passed"], receipt["after"]["total"]]
-              for name, receipt in outcomes.items()}
-    require(len(cases) == 18 and [counts[k] for k in pricing.CASES] == [[4, 4], [16, 18], [18, 18]]
-            and original["after"]["passed"] == original["after"]["total"] == 4,
+    checked = load(preview.LAB / study.REPAIR)["check"]
+    original = [checked["after"]["passed"], checked["after"]["total"]]
+    keys = ("original_alternate", "expanded_alternate", "expanded_repair")
+    counts = {case: list(result[key][1:]) for case, key in zip(pricing.CASES, keys, strict=True)}
+    archive = pricing.audit(REPORT)
+    require(len(cases) == 18 and original == [4, 4] and checked["task"] == result["recheck"]
+            and counts == {name: [r["after"]["passed"], r["after"]["total"]] for name, r in archive.items()},
             "Unexpected checkout comparison")
-    html = content(TEMPLATE.read_text(encoding="utf-8"), cases)
+
+    def score(values):
+        return f"{values[0]}/{values[1]}"
+
+    alternate, negative, fixed = pricing.CASES
+    html = content(TEMPLATE.read_text(encoding="utf-8"), cases, delivery, **comparison(cases),
+                   ALT_SUITE=score(counts[alternate]), ALT_EXTRA=score(counts[negative]),
+                   FIX_SUITE=score(original), FIX_EXTRA=score(counts[fixed]),
+                   VERSION=preview.VERSION, REVISION=preview.CONTROLLER[:7], SOURCE=preview.TITLE + "-source.zip")
+    return html, counts
+
+
+def verify(write=False):
+    import check_release11 as preview
+    html, counts = render(preview.records())
     if write:
         PAGE.write_text(html, encoding="utf-8", newline="\n")
     require(PAGE.read_bytes() == html.encode("utf-8"), "Checkout comparison differs from the evidence")
