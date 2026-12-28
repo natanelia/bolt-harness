@@ -191,5 +191,21 @@ class Backend(unittest.TestCase):
         self.assertEqual(model.calls, [altered])
 
 
+class Deliveries(unittest.TestCase):
+    def test_incorrect_save_and_unreported_request_are_separate(self):
+        import paired
+        rows = paired.driver.audit(HERE / "native.jsonl", False)
+        paired.compare_probe(rows, paired.driver.audit(HERE / "scripted.jsonl", True))
+        results = paired.summary(rows)
+        self.assertFalse(results["line"]["complete"])
+        self.assertEqual(results["line"]["exact_saves"], 4)
+        self.assertEqual(results["line"]["exact_answers"], 5)
+        self.assertEqual(results["usual"]["exact_answers"], 1)
+        actual = [r["observation"] for r in rows if r["arm"] == "line"]
+        wrong = [o["case"] for o in actual if o["host_changes"] and not o["grade"]["delivered"]]
+        self.assertEqual(wrong, ["backoff"])
+        self.assertEqual([o["case"] for o in actual if o["status"] == "provider"], ["locale"])
+
+
 if __name__ == "__main__":
     unittest.main()

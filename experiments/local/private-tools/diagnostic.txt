@@ -1,0 +1,14 @@
+DIAGNOSTIC named
+Worker before cleanup 139
+Prior observed actions [(['expected', 'offered', 'usage', 'result'], 'inspect'), (['expected', 'offered'], None)]
+Exception at []
+Known class ['error']
+RuntimeError
+elapsed 41.404
+DIAGNOSTIC short
+Worker before cleanup 139
+Prior observed actions [(['expected', 'controller', 'offered', 'usage', 'result'], 'inspect'), (['expected', 'controller', 'offered'], None)]
+Exception at []
+Known class ['error']
+RuntimeError
+elapsed 21.173

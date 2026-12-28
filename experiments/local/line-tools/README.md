@@ -37,3 +37,24 @@ python3 -ISB "$lab/paired.py" --compare "$out/model.jsonl" "$out/script.jsonl"
 ```
 
 The final command checks the event chain, identities, controller openings, decision counts, grades, usage and initial model-facing hashes. It does not load weights or run a tool. `new_delivered` is an inherited field for two projects added during an earlier study. All six projects are exposed here.
+
+## Known project results
+
+The [24 CPU observations](native.jsonl) favor the smaller format on these development tasks, but show a third incorrect direct save across the two studies. In this run the incorrect change was in the backoff setting. All five saves stayed partial. No adoption.
+
+| Observation | Guided | Short |
+| --- | ---: | ---: |
+| Exact cited answers | 1/6 | 5/6 |
+| Exact saves | 0/6 | 4/6 |
+| Other saves | 0 | 1 |
+| Requests with usage | 15/15 | 11/12 |
+| Reported input / output tokens | 14,856 / 458 | 2,984 / 209 |
+| Prompt content bytes presented | 66,969 | 12,175 |
+| Elapsed including startup | 744.93 s | 280.58 s |
+
+The locale edit stopped without a complete report. A closing summary is insufficient evidence for a save. The [independent questions and changes](../fresh-questions/README.md) had two more incorrect saves and a lower delivery rate. Do not use this adapter for Trusted work.
+
+```sh
+lab=experiments/local/line-tools
+python3 -ISB "$lab/paired.py" --compare "$lab/native.jsonl" "$lab/scripted.jsonl"
+```

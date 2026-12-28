@@ -1,5 +1,7 @@
 # Keep the named path and source span in the grammar
 
+**Retired experiment.** The [additional trials](../private-tools/README.md#transfer-outcome) recorded an early worker exit. Keep this decoder out of real projects.
+
 The [initial decoder](../cross-folder/README.md) and the [permission-aware subset](../sandbox-actions/README.md) missed both development cases. The model picked an invalid read, tried an edit with no source evidence or read repeatedly. Can a small CPU model do better when the local runtime constrains the *arguments* that are already known?
 
 This is an experimental [decoder option](adapter.py) for a fresh Sandboxed request, separate from the shipped peer. The original user goal, policy, permission, project, schema identity, prompt bytes, sampling settings and action format stay unchanged. The processor has no task list, expected answers or replacement rules. It never invokes a tool or supplies new text.

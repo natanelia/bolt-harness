@@ -45,6 +45,24 @@ class Study(unittest.TestCase):
             with self.assertRaises(study.InvalidMethod):
                 study.grade(row, row["case"], "scripted", self.source[row["case"]], None)
 
+    def test_transfer_still_includes_the_lost_attempt_and_all_dropped_decisions(self):
+        result, rows = study.audit(HERE / "transfer-native.jsonl", *self.initial)
+        self.assertEqual(result["lost"], 1)
+        self.assertEqual(result["attempted"], 8)
+        self.assertEqual(result["outcomes"]["07"], "lost")
+        self.assertEqual({n for n, grade in result["outcomes"].items() if grade == "delivered"}, {"01", "03"})
+        self.assertEqual(result["private_edits"], 0)
+        self.assertEqual(result["withheld"], 3)
+        self.assertEqual(result["decode_reports"], 14)
+        self.assertEqual(result["reported_turns"], 11)
+        self.assertEqual(result["downgrades"], 7)
+        row = deepcopy(next(r for r in rows if r["case"] == "01"))
+        step = row["steps"][0]
+        step["offered"] = step["controller"]
+        name = row["case"]
+        with self.assertRaises(study.InvalidMethod):
+            study.grade(row, name, "candidate", self.source[name], self.initial[1][name])
+
     def test_short_or_reordered_or_duplicated_capture_fails(self):
         lines = self.path.read_bytes().splitlines(keepends=True)
         with tempfile.TemporaryDirectory() as tmp:
