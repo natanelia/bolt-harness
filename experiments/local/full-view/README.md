@@ -59,3 +59,16 @@ Per-request token count sequences matched across all 24 within-reuse decoder pai
 ```sh
 python3 -ISB experiments/local/full-view/compare_reads.py --audit experiments/local/full-view/results.jsonl
 ```
+
+## Why did it stop?
+
+After revealing the results, [four separate diagnostics](observed.jsonl) replayed the standard decoder with prefix reuse on q01, q04, q11 and q12. All 13 model decisions led to inspections. Each session recorded two repeated reads and stopped for lack of new information. The controller withheld an answer every time. Timing events identify operation classes only. These four examples cannot establish the reason for every other miss.
+
+The first diagnostic on q01 did not yield a recording because the observer asked for the internal `problems` field on a public receipt. After switching to `reasons` we ran all four development cases. Removed extra blank lines from the recording and corrected the writer. None of these extra observations count toward the original comparison.
+
+```sh
+p=experiments/local/full-view
+python3 -ISB "$p/observe.py" --audit "$p/observed.jsonl"
+taskset -c 0,1 "$PYTHON" -IBu "$p/observe.py" --standard "$STANDARD" \
+  --gguf "$GGUF" --capture "$OUT/observed.jsonl"
+```
