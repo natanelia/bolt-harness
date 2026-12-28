@@ -68,6 +68,7 @@ const GUIDE: &str =
   /files        list names in one tree           /more         next page
   /find TEXT    local literal search            /view PATH    local excerpt
   /find-all [\"tax\",\"rate\"]    group searches · --parallel for large Linux roots
+  /find @../lib rate   search another folder locally (Sandboxed)
   @../app/cart.py:3-7  include lines in the first model request (Sandboxed)
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
   /require      keep last live scan              /require clear  drop chat requirements
@@ -114,6 +115,7 @@ enum Action {
     Goal(Box<crate::agent::Request>),
     Command(Box<Command>),
     Lookup(Lookup),
+    Folder(String, Vec<String>),
     Login(login::Request),
     Pick(String, Option<Observation>),
     Witness(PathBuf),
@@ -715,9 +717,20 @@ impl Session {
             "pick" => return Ok(Action::Pick(arg.into(), None)),
             "files" if arg.is_empty() => return Ok(Action::Lookup(Lookup::Files)),
             "find" | "find-all" => {
+                if let Some((folder, words)) =
+                    mentions::folder_search(arg).inspect_err(|_| self.last_scan = None)?
+                {
+                    self.last_scan = None;
+                    if self.permissions != b's' {
+                        return Err(Problem::blocked(
+                            "Choose Sandboxed in /permissions to search another folder.",
+                        ));
+                    }
+                    return Ok(Action::Folder(folder.into(), local_queries(op, words)?));
+                }
                 // Consume the previous observation on a malformed request too.
-                // Only /find-all has a structured argument. /find always
-                // preserves the literal text, including leading dashes.
+                // After any folder tag, only /find-all decodes JSON.
+                // Preserve ordinary literals including leading dashes.
                 let option = (op == "find-all")
                     .then(|| arg.strip_prefix("--parallel "))
                     .flatten();
@@ -1001,6 +1014,25 @@ impl Session {
         )
     }
 
+    fn local_folder(
+        &self,
+        name: &str,
+        queries: &[String],
+        ui: &mut Ui,
+        clock: &Clock,
+    ) -> Result<Status> {
+        use source::scan::folder;
+        clock
+            .limits
+            .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
+        let access = self
+            .lookup_access(clock)?
+            .ok_or_else(|| Problem::blocked("Sandboxed access expired. Check /permissions."))?;
+        let (_, result) = folder::find(&access, clock, name, queries, &folder::Drafts::default())?;
+        crate::sandbox::check(&access, clock)?;
+        result.local(name, ui)
+    }
+
     fn lookup(
         &self,
         request: Lookup,
@@ -1201,6 +1233,11 @@ impl Session {
             Action::Start(goal, mode) => self.start(goal, mode, clock, ui),
             Action::Goal(request) => crate::agent::run(*request, self.state.as_deref(), &clock, ui),
             Action::Login(request) => self.login(request, ui, &clock),
+            Action::Folder(path, queries) => {
+                self.cursor = None;
+                self.last_scan = None;
+                self.local_folder(&path, &queries, ui, &clock)
+            }
             Action::Lookup(request) => {
                 self.cursor = None;
                 let prior = self.last_scan.take();

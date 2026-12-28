@@ -341,6 +341,86 @@ fn locate<'a>(path: &Path, deny: &'a Path) -> Result<Target<'a>> {
     })
 }
 
+/// A search holds its own validated root through a single pass. Reopening a
+/// subdirectory verifies the entire path and its binding to the held handle.
+/// Never treat a normal in-project grant as an external search permission.
+pub(super) struct Folder<'a> {
+    pub root: &'a Path,
+    target: Target<'a>,
+    depth: usize,
+}
+
+impl<'a> Folder<'a> {
+    pub fn bind(root: &'a Path, deny: &'a Path) -> Result<Self> {
+        let target = locate(root, deny)?;
+        if target.file.is_some() {
+            return Err(Problem::blocked("Choose a folder to search."));
+        }
+        let depth = root
+            .strip_prefix(volume(root)?)
+            .map_err(|_| denied())?
+            .components()
+            .count();
+        Ok(Self {
+            root,
+            target,
+            depth,
+        })
+    }
+
+    pub fn dir(&self) -> &Dir {
+        &self.target.dir
+    }
+
+    pub fn current(&self) -> Result<()> {
+        self.target.recheck(self.root)
+    }
+
+    pub fn directory(&self, prefix: &str, meta: &Metadata) -> Result<()> {
+        if prefix == "." {
+            return Ok(());
+        }
+        let target = locate(&self.root.join(prefix), self.target.excluded.deny)?;
+        if target.file.is_some()
+            || target.dir_id != key(meta)
+            || target.excluded.id != self.target.excluded.id
+        {
+            return Err(stale_source());
+        }
+        Ok(())
+    }
+
+    pub fn member(&self, prefix: &str, name: &str, count: usize) -> Result<bool> {
+        if count > MAX_ENTRIES {
+            return Err(Problem::exhausted(
+                "Choose a smaller folder. Search exceeds 65,536 entries.",
+            ));
+        }
+        if !eligible(name, false) {
+            return Ok(false);
+        }
+        let mut path = self.root.to_owned();
+        let mut depth = self.depth;
+        if prefix != "." {
+            path.push(prefix);
+            depth += prefix.split('/').count();
+        }
+        path.push(name);
+        if depth >= MAX_DEPTH || self.target.excluded.contains(&path) {
+            return Ok(false);
+        }
+        safe_text(text(&path)?)?;
+        Ok(true)
+    }
+
+    pub fn file(&self, meta: &Metadata) -> Result<()> {
+        if !visible(meta) || self.target.excluded.id == Some(key(meta)) {
+            return Err(denied());
+        }
+        Ok(())
+    }
+}
+
 /// Seal one source on the very handle checked during traversal. A permission
 /// to stage an edit is bounded by the role of the *whole* path, even though
 /// the resulting one-file scope uses a basename.

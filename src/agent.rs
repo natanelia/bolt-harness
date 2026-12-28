@@ -2182,9 +2182,9 @@ impl Agent<'_> {
                 context["permissions"]["host_commands"] = json!(false);
                 context["permissions"]["private_edits"] = json!(write);
                 context["instructions"] = json!(if write {
-                    "Sandboxed. Inspect original paths for current copies. Change spans by exact old/new. Run sandbox with argv [python3 or node, script, ...] and cwd . or ../sibling for relative imports, or a copy folder. Only files inspected this turn enter the offline guest. No host commands. Cite current spans. Edits stay private. Changes and output are unverified."
+                    "Sandboxed. Inspect original paths for current copies. Use folder/** with query to search code, folder for names. Change spans by exact old/new. Run sandbox with argv [python3 or node, script, ...] and cwd . or ../sibling for relative imports, or a copy folder. Only files inspected this turn enter the offline guest. No host commands. Cite current spans. Edits stay private. Changes and output are unverified."
                 } else {
-                    "Sandboxed. Inspect original paths to see current private copies. Finish with current file citations. No edits or execution."
+                    "Sandboxed. Inspect original paths to see current private copies. Use folder/** with query to search code, folder for names. Finish with current file citations. No edits or execution."
                 });
             } else if live {
                 context["project"] = json!(self.r.scope.root);

@@ -97,6 +97,12 @@ Choose **Sandboxed** in `/permissions` to work on two folders without giving Bol
 
 Name relative paths from the starting project, absolute paths, or a path under your home folder. Use `/view ../billing/rate.py` for a local preview. Bolt loads the files the model asks for. A directory listing contains names only. Hidden folders, system paths, sensitive names, links, special files and unsupported source are excluded. Untracked code can be read. A supported file can still contain private information. Only select a model you trust with those excerpts.
 
+**Find a file first.** In alpha.11, say “Find where ../billing calculates the rate and compare it with our checkout.” Bolt can search the folder by content before opening an individual file. Searching returns locations and excerpts. Only an explicit file read can supply a citation, edit handle or input to a script. A later change to a searched file or the set of eligible files invalidates the search, even for a term that had no matches.
+
+For a local search with no model request, use `/find @../billing rate` or `/find-all @"../Billing Kit" ["rate","shipping"]`. Results come from disk. The agent sees your private edits during a chat search. Up to eight matches per term are shown with the total count. Use `/find-all ["@../billing rate"]` to find that exact text in your project.
+
+The search covers eligible source under the named folder. Omitted entries can include entire subfolders. A count of zero makes no claim about them. Choose a smaller subfolder if the scan exceeds 65,536 entries, 1 MiB of names or 4 GiB of content. Any unsafe or oversized source inside the selection stops the entire search. Each file must fit in 128 KiB.
+
 **Point to the exact lines.** In alpha.11 source builds, use a leading `@` on each explicit path on the first line of your message. For example, “Compare @./total.py:1-8 with @../billing/rate.py:2” includes both selections in the first request to the model. Use `@"../Cart Library/fees.mjs":1` for spaces. The marks are optional. You can keep asking in plain language.
 
 Use `@./`, `@../`, `@~/` or an absolute path after `@`. Include up to eight selections and 12 KiB total. A path without a range opens up to 100 lines. Exact ranges must exist and fit within 200 lines each. A rejected reference stops the selection before sending any of it. Use `/view` to look locally. Referencing a file makes it available to the selected model and may use additional context.

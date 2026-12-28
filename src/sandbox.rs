@@ -10,7 +10,7 @@ use crate::{
     edit::{Edit, Workspace},
     problem::{Problem, Result, hash_json, valid_hex},
     runtime::Clock,
-    source::{self, Files, Manifest, across},
+    source::{self, Files, Manifest, across, scan::folder},
     store::trust::Access,
 };
 use serde::{Deserialize, Serialize};
@@ -312,9 +312,10 @@ pub(crate) struct Private {
     next: usize,
     generation: u32,
     folders: BTreeMap<PathBuf, usize>,
+    searches: Vec<folder::Proof>,
 }
 
-fn check(access: &Access, clock: &Clock) -> Result<()> {
+pub(crate) fn check(access: &Access, clock: &Clock) -> Result<()> {
     allowed(clock)?;
     if access.permissions != b's' || !access.trusted() {
         return Err(Problem::blocked("Select Sandboxed access for this chat."));
@@ -349,6 +350,10 @@ impl Private {
 
     pub(crate) fn guard(&self, access: &Access, clock: &Clock) -> Result<()> {
         check(access, clock)?;
+        // A negative search also depends on files that were never opened.
+        for proof in &self.searches {
+            proof.check(access, clock)?;
+        }
         // Neither file timestamps nor a cached lookup prove freshness.
         for (path, copy) in &self.copies {
             clock.guard()?;
@@ -440,6 +445,39 @@ impl Private {
         json!({"omitted":self.copies.len()-files.len(),"files":files})
     }
 
+    fn search(&mut self, access: &Access, clock: &Clock, name: &str, query: &str) -> Result<Value> {
+        let mut drafts = folder::Drafts::default();
+        for (path, file) in &self.copies {
+            if !file.work.patch.is_empty() {
+                drafts.add(
+                    &file.work.scope.entries[&file.local],
+                    path,
+                    &file.work.files[&file.local],
+                )?;
+            }
+        }
+        let (proof, findings) = folder::find(access, clock, name, &[query.to_owned()], &drafts)?;
+        if let Some(prior) = self.searches.iter().find(|p| p.path == proof.path) {
+            if *prior != proof {
+                return Err(Problem::stale("The searched folder changed."));
+            }
+        } else {
+            let cost = |p: &folder::Proof| p.path.as_os_str().len() + size_of::<folder::Proof>();
+            if self.searches.iter().map(cost).sum::<usize>() + cost(&proof) > MAPPING_LIMIT {
+                return Err(Problem::exhausted(
+                    "Search references exceed the private path allowance.",
+                ));
+            }
+            self.searches.push(proof);
+        }
+        let mut answer = findings.value(name);
+        answer["base"] = json!(self.base());
+        answer["next"] = json!(
+            "Inspect the chosen file by its original path for a citation, edit or guest run."
+        );
+        Ok(answer)
+    }
+
     pub(crate) fn inspect(
         &mut self,
         access: &Access,
@@ -451,6 +489,14 @@ impl Private {
     ) -> Result<Value> {
         check(access, clock)?;
         let (name, start, end) = (&range.path, range.start, range.end);
+        if let Some(folder) = name.strip_suffix("/**") {
+            if query.is_empty() || start > 1 || end != 0 {
+                return Err(Problem::partial(
+                    "Use folder/** with a literal query and no line range.",
+                ));
+            }
+            return self.search(access, clock, folder, query);
+        }
         // Inspection always takes real paths. A relative path may have
         // the same spelling as a guest alias and must keep its meaning.
         let path = across::resolve(&access.project, access.private_state(), name)?;

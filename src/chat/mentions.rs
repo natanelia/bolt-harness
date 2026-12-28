@@ -82,6 +82,41 @@ pub(super) fn selected(scope: &Scope, goal: &str) -> Result<Option<String>> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn a_folder_search_needs_both_a_location_and_a_literal() {
+        for (raw, folder, words) in [
+            ("@../billing rate", "../billing", "rate"),
+            (
+                r#"@"/tmp/other folder" ["first","next"]"#,
+                "/tmp/other folder",
+                r#"["first","next"]"#,
+            ),
+            ("@~/a\tone\ntwo", "~/a", "one\ntwo"),
+            ("@./src --literal", "./src", "--literal"),
+        ] {
+            assert_eq!(folder_search(raw).unwrap(), Some((folder, words)));
+        }
+        for literal in [
+            "@org/name foo",
+            "email@../foo word",
+            "@deprecated",
+            "--parallel []",
+            r#"["@../shop rate"]"#,
+        ] {
+            assert!(folder_search(literal).unwrap().is_none());
+        }
+        for bad in [
+            "@../shop",
+            "@../shop  ",
+            "@../shop\nrate",
+            r#"@"../shop name"rate"#,
+            r#"@"../shop name rate"#,
+        ] {
+            assert!(folder_search(bad).is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn first_view_never_expands_the_sealed_selection_or_guesses_by_suffix() {
         let dir = tempfile::tempdir().unwrap();
@@ -153,6 +188,41 @@ fn sandbox_lines(selector: &str) -> Option<(&str, usize, usize)> {
         }
         None => Some((selector, 1, 0)),
     }
+}
+
+/// A bare literal stays a literal. Recognize only an explicit path followed
+/// by a separate search term. The JSON form can still quote any literal.
+pub(super) fn folder_search(arg: &str) -> Result<Option<(&str, &str)>> {
+    let Some(marked) = arg.strip_prefix('@') else {
+        return Ok(None);
+    };
+    let quoted = marked.strip_prefix('"');
+    let raw = quoted.unwrap_or(marked);
+    let drive = cfg!(windows)
+        && raw.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        && raw.as_bytes().get(1..3) == Some(b":/");
+    if !(drive
+        || raw.starts_with("./")
+        || raw.starts_with("../")
+        || raw.starts_with('/')
+        || raw.starts_with("~/"))
+    {
+        return Ok(None);
+    }
+    let invalid =
+        || Problem::blocked("Use a folder and search term, such as /find @../billing rate.");
+    let (folder, tail) = if quoted.is_some() {
+        raw.split_once('"').ok_or_else(invalid)?
+    } else {
+        raw.split_at(raw.find(char::is_whitespace).ok_or_else(invalid)?)
+    };
+    if !tail.starts_with([' ', '\t'])
+        || tail.trim().is_empty()
+        || folder.contains(['\n', '\r', '"'])
+    {
+        return Err(invalid());
+    }
+    Ok(Some((folder, tail.trim_start())))
 }
 
 /// /view accepts one name. With or without an @ sigil it stays local.

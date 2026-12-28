@@ -1,6 +1,7 @@
 //! Bounded local investigation. No index, model, journal or project code.
 //! Each selected file is screened while being searched. A second, independent
 //! walk reopens every input and compares content and membership before release.
+pub(crate) mod folder;
 mod lines;
 mod matches;
 use matches::Input;
@@ -466,6 +467,9 @@ impl Scan<'_> {
 
     fn file(&mut self, dir: &Dir, name: &str, path: &str, single: bool) -> Result<()> {
         self.clock.guard()?;
+        if let Input::Folder(scope) = self.input {
+            return self.folder_file(scope, dir, name, path);
+        }
         if self.paths.is_some() {
             let meta = dir
                 .symlink_metadata(name)
@@ -610,6 +614,9 @@ impl Scan<'_> {
         let meta = dir
             .dir_metadata()
             .map_err(|e| Problem::io("Cannot identify directory", e))?;
+        if let Input::Folder(scope) = self.input {
+            scope.folder.directory(prefix, &meta)?;
+        }
         self.mark(b'd', prefix, &meta);
         // Keep sibling labels in one allocation. The name allowance bounds
         // every offset, including labels not yet validated for opening.
@@ -628,6 +635,12 @@ impl Scan<'_> {
             }
             if self.entries.is_multiple_of(128) {
                 self.clock.guard()?;
+            }
+            if let Input::Folder(scope) = self.input
+                && !scope.folder.member(prefix, name, self.entries)?
+            {
+                self.omitted += 1;
+                return Ok(());
             }
             if kind == Kind::Omitted
                 || kind == Kind::File && (!selection::code(name) || !filter.includes(name))

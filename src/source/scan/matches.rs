@@ -5,6 +5,7 @@ use super::*;
 #[derive(Clone, Copy)]
 pub(super) enum Input<'a> {
     Live,
+    Folder(&'a folder::Search<'a>),
     // Existing pins must be proved entirely by the selected private input.
     Sealed(&'a Scope, &'a Original),
     // Recheck the previous tree *before* dropping its grant. Selected files
@@ -19,7 +20,7 @@ impl<'a> Input<'a> {
 
     pub(super) fn sealed_file(self, path: &str) -> Option<(&'a Scope, &'a Original)> {
         match self {
-            Self::Live => None,
+            Self::Live | Self::Folder(_) => None,
             Self::Narrowing(scope, _) if !scope.entries.contains_key(path) => None,
             Self::Sealed(scope, original) | Self::Narrowing(scope, original) => {
                 Some((scope, original))
