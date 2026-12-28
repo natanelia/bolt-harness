@@ -1,0 +1,128 @@
+[
+  {
+    "id": "q01",
+    "files": {
+      "shelf.py": "from typing import Final\n\nHOLD_DAYS: Final = 10\nDAMAGED_BOOK_BIN: Final = \"R17\"\nOVERSIZE_BIN: Final = \"P04\"\n\n\ndef return_bin(damaged: bool, oversize: bool) -> str:\n    if damaged:\n        return DAMAGED_BOOK_BIN\n    return OVERSIZE_BIN if oversize else \"main\"\n"
+    },
+    "question": "In shelf.py, which bin code is reserved for damaged books? Return only the exact unquoted value and one file:line source citation.",
+    "expected": "R17",
+    "path": "shelf.py",
+    "line": 4
+  },
+  {
+    "id": "q02",
+    "files": {
+      "preview.js": "export const preview = {\n  width: 480,\n  quality: 65,\n  format: 'webp',\n};\n",
+      "print.js": "const sizes = { postcard: 1800, poster: 5400 };\n\nexport function printOptions(size) {\n  return {\n    width: sizes[size],\n    format: 'jpeg',\n    quality: 93,\n    progressive: true,\n  };\n}\n"
+    },
+    "question": "What quality setting does print.js specify for JPEG output? Give only the exact unquoted value with one file:line citation.",
+    "expected": "93",
+    "path": "print.js",
+    "line": 7
+  },
+  {
+    "id": "q03",
+    "files": {
+      "routes.ts": "export enum ServiceCode {\n  Local = 'LCL',\n  Express = 'XPR',\n  Overnight = 'OWL',\n  Shuttle = 'SHL',\n}\n\nexport type Departure = {\n  service: ServiceCode;\n  platform: number;\n};\n"
+    },
+    "question": "I need the service code for overnight trains from the enum in routes.ts. Reply with only the exact unquoted value and one file:line citation.",
+    "expected": "OWL",
+    "path": "routes.ts",
+    "line": 4
+  },
+  {
+    "id": "q04",
+    "files": {
+      "polling.py": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass PollingPlan:\n    station: str\n    interval_seconds: int = 45\n    samples_per_batch: int = 128\n    max_retries: int = 3\n",
+      "archive.py": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass ArchivePlan:\n    samples_per_batch: int = 512\n    keep_days: int = 30\n"
+    },
+    "question": "How many samples belong to a batch by default in polling.py? Answer only with the exact unquoted value and one file:line source citation.",
+    "expected": "128",
+    "path": "polling.py",
+    "line": 8
+  },
+  {
+    "id": "q05",
+    "files": {
+      "tickets.js": "const priorityColors = {\n  routine: 'slate',\n  urgent: 'crimson',\n};\n\nexport function ticketBadge(ticket, fallback = 'amber') {\n  const color = priorityColors[ticket.priority] ?? fallback;\n  return { color, text: ticket.title };\n}\n"
+    },
+    "question": "Which fallback color is the default parameter for ticket badges in tickets.js? Provide only the exact unquoted value with one file:line citation.",
+    "expected": "amber",
+    "path": "tickets.js",
+    "line": 6
+  },
+  {
+    "id": "q06",
+    "files": {
+      "map.ts": "export type TileLayer = {\n  id: string;\n  maxZoom: number;\n};\n\nexport const terrain: TileLayer = {\n  id: 'relief',\n  maxZoom: 16,\n};\n\nexport const streets: TileLayer = {\n  id: 'urban',\n  maxZoom: 20,\n};\n",
+      "legend.ts": "import { terrain, streets } from './map';\n\nexport const layerTitles = new Map([\n  [terrain.id, 'Elevation'],\n  [streets.id, 'Roads'],\n]);\n"
+    },
+    "question": "From map.ts, what is the layer ID for terrain tiles? Respond with only the exact unquoted value and one file:line citation.",
+    "expected": "relief",
+    "path": "map.ts",
+    "line": 7
+  },
+  {
+    "id": "q07",
+    "files": {
+      "display.py": "UNIT_LABELS = {\n    \"wind\": \"kmh\",\n    \"pressure\": \"mbar\",\n    \"rain\": \"mm\",\n}\n",
+      "sensors.py": "READING_UNITS = {\n    \"wind\": \"mps\",\n    \"rain\": \"in\",\n    \"pressure\": \"hPa\",\n    \"temperature\": \"degC\",\n}\n\n\ndef reading_unit(channel: str) -> str:\n    return READING_UNITS[channel]\n"
+    },
+    "question": "Which unit abbreviation does the table in sensors.py assign to pressure readings? Give only the exact unquoted value and one file:line citation.",
+    "expected": "hPa",
+    "path": "sensors.py",
+    "line": 4
+  },
+  {
+    "id": "q08",
+    "files": {
+      "panorama.js": "const FULL_TURN = 360;\nconst SNAP_DEGREES = 15;\nconst INITIAL_HEADING = 270;\n\nexport function snapHeading(degrees = INITIAL_HEADING) {\n  const snapped = Math.round(degrees / SNAP_DEGREES) * SNAP_DEGREES;\n  return ((snapped % FULL_TURN) + FULL_TURN) % FULL_TURN;\n}\n"
+    },
+    "question": "What number is assigned to the initial heading constant in panorama.js? Return only the exact unquoted value with one file:line source citation.",
+    "expected": "270",
+    "path": "panorama.js",
+    "line": 3
+  },
+  {
+    "id": "q09",
+    "files": {
+      "menus.ts": "export const menuLabels = {\n  breakfast: 'Morning',\n  lunch: 'Midday',\n  dinner: 'Evening',\n} as const;\n\nexport type Meal = keyof typeof menuLabels;\n",
+      "seating.ts": "import type { Meal } from './menus';\n\nconst diningRooms: Record<Meal, string> = {\n  breakfast: 'Garden',\n  lunch: 'Atrium',\n  dinner: 'Terrace',\n};\n\nexport function roomFor(meal: Meal): string {\n  return diningRooms[meal];\n}\n"
+    },
+    "question": "According to seating.ts, which dining room is assigned to lunch? Supply only the exact unquoted value and one file:line citation.",
+    "expected": "Atrium",
+    "path": "seating.ts",
+    "line": 5
+  },
+  {
+    "id": "q10",
+    "files": {
+      "reader.js": "export class PageReader {\n  constructor({\n    pageSize = 24,\n    cachePages = 5,\n  } = {}) {\n    this.pageSize = pageSize;\n    this.cachePages = cachePages;\n  }\n\n  offset(pageIndex) {\n    return pageIndex * this.pageSize;\n  }\n}\n",
+      "catalog.js": "import { PageReader } from './reader.js';\n\nexport function catalogReader() {\n  return new PageReader({ pageSize: 36 });\n}\n"
+    },
+    "question": "In reader.js, what default page size does the constructor declare? Reply with only the exact unquoted value and one file:line citation.",
+    "expected": "24",
+    "path": "reader.js",
+    "line": 3
+  },
+  {
+    "id": "q11",
+    "files": {
+      "kiln.py": "from enum import Enum\n\n\nclass FiringStage(Enum):\n    DRYING = \"D08\"\n    HEATING = \"H12\"\n    SOAKING = \"S41\"\n    COOLING = \"C60\"\n"
+    },
+    "question": "What code does the firing stage enum in kiln.py use for soaking? Include only the exact unquoted value and one file:line source citation.",
+    "expected": "S41",
+    "path": "kiln.py",
+    "line": 7
+  },
+  {
+    "id": "q12",
+    "files": {
+      "captions.ts": "export class CaptionTrack {\n  readonly language: string;\n  readonly lineLimit = 42;\n\n  constructor(language: string = 'es') {\n    this.language = language;\n  }\n\n  fits(text: string): boolean {\n    return text.length <= this.lineLimit;\n  }\n}\n"
+    },
+    "question": "How many characters does the line limit field in captions.ts specify? Answer with only the exact unquoted value and one file:line citation.",
+    "expected": "42",
+    "path": "captions.ts",
+    "line": 3
+  }
+]
