@@ -1,0 +1,143 @@
+{
+  "engines": {
+    "tla-ts": {
+      "controls": {
+        "hide_failure": {
+          "steps": 4,
+          "violated": "Settled"
+        },
+        "install_after_change": {
+          "steps": 7,
+          "violated": "Verified"
+        },
+        "install_after_stop": {
+          "steps": 7,
+          "violated": "Protected"
+        },
+        "keep_after_close": {
+          "steps": 8,
+          "violated": "Isolated"
+        },
+        "keep_partial_digest": {
+          "steps": 6,
+          "violated": "Restart"
+        },
+        "never_recover": {
+          "steps": 4,
+          "violated": "Recoverable"
+        },
+        "retry_eof": {
+          "steps": 6,
+          "violated": "NoRetry"
+        },
+        "retry_failed_load": {
+          "steps": 4,
+          "violated": "NoRetry"
+        },
+        "retry_without_turn": {
+          "steps": 5,
+          "violated": "NoDispatch"
+        },
+        "reuse_grant": {
+          "steps": 6,
+          "violated": "Authority"
+        },
+        "skip_last_block": {
+          "steps": 3,
+          "violated": "Verified"
+        },
+        "skip_stamp": {
+          "steps": 5,
+          "violated": "Verified"
+        },
+        "skip_wrong_bytes": {
+          "steps": 5,
+          "violated": "Verified"
+        },
+        "uncertain_cleanup": {
+          "steps": 8,
+          "violated": "NoRetry"
+        }
+      },
+      "depth": 13,
+      "distinct": 111,
+      "generated": 181,
+      "version": "0.0.24"
+    },
+    "tlc": {
+      "controls": {
+        "hide_failure": {
+          "steps": 4,
+          "violated": "Settled"
+        },
+        "install_after_change": {
+          "steps": 7,
+          "violated": "Verified"
+        },
+        "install_after_stop": {
+          "steps": 7,
+          "violated": "Protected"
+        },
+        "keep_after_close": {
+          "steps": 8,
+          "violated": "Isolated"
+        },
+        "keep_partial_digest": {
+          "steps": 6,
+          "violated": "Restart"
+        },
+        "never_recover": {
+          "steps": 4,
+          "violated": "Recoverable"
+        },
+        "retry_eof": {
+          "steps": 6,
+          "violated": "NoRetry"
+        },
+        "retry_failed_load": {
+          "steps": 4,
+          "violated": "NoRetry"
+        },
+        "retry_without_turn": {
+          "steps": 5,
+          "violated": "NoDispatch"
+        },
+        "reuse_grant": {
+          "steps": 6,
+          "violated": "Authority"
+        },
+        "skip_last_block": {
+          "steps": 3,
+          "violated": "Verified"
+        },
+        "skip_stamp": {
+          "steps": 5,
+          "violated": "Verified"
+        },
+        "skip_wrong_bytes": {
+          "steps": 5,
+          "violated": "Verified"
+        },
+        "uncertain_cleanup": {
+          "steps": 8,
+          "violated": "NoRetry"
+        }
+      },
+      "depth": 13,
+      "distinct": 111,
+      "generated": 181,
+      "version": "1.8.0"
+    }
+  },
+  "inputs": {
+    "formal/activation/Activation.cfg": "9c6155092defbc1d6dbaece56df3d1939ce3d04d2e4b20a3600915b9fc591b65",
+    "formal/activation/Activation.tla": "c85f0116cc2f2c549704f5394ea068c5ae6f790b6164d3187991d608bbbdc064",
+    "formal/activation/check_activation.py": "099007563f03f636d64c1da7ba14c7ab99544723dc6663812c8566df65d3b109",
+    "formal/check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "formal/selected/verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956",
+    "integrations/local/chat.py": "07ba5213d1e3343bfb3caab4aa77159708e739fb7386d4a9396f33eeb7dbad74",
+    "integrations/local/peer.py": "dbe827527d3f0f05191ef0d0e5703ea3f7e382ba8abeea07dea44444c937da48",
+    "scripts/test_local_activation.py": "3e573e63a34a18f33f0ab58f71b93f0881097b0b4928d663bd7eb21ae551e7a9"
+  },
+  "source": "0fcd6b3b882ae9730b1bad550ce7d47314bd4d13"
+}
