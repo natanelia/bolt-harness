@@ -18,7 +18,7 @@ A fresh PTY opens the actual alpha.10 app in an empty project. Timing starts bef
 
 One warm-up pair excluded, then 100 pairs in randomized order with seed 834719. Intel Xeon Platinum 8573C on Linux x86-64 6.18.64, CPUs 0–1, Python 3.12.14. Same host as the long interactive soak. One throttled interval out of 1,755. Warm file cache, no attempt to simulate first installation, eviction, another OS or a different model. The isolated controller PSS may vary with executable sharing. Compare the two treatments from this capture.
 
-Reproduce from the repository root with the executable and launcher hashes in the header.
+Reproduce the original capture using the source at `1b83ad8` with the executable and launcher hashes in the header. The current reader also accepts the exact archived record for offline replay. New captures use the [alpha.11 profile](../../alpha11/STUDY.md#saved-local-model-profile).
 
 ```sh
 taskset -c 0,1 python3 -IB scripts/bench_local_chat.py --binary "$BH" --launcher "$STARTER" \

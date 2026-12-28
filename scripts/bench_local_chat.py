@@ -20,8 +20,12 @@ import check_local_chat as setup
 from check_chat import terminal
 from compare import distribution, environment, require
 
-SCHEMA = "bolt.local-open/1"
-CONTROL = "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10"
+SCHEMA = "bolt.local-open/2"
+CONTROL = "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe"
+STARTER = "4a15829580d8aefa2ca2b80c30e5c05ad4be48d1fa0e1efe83d6295a395621df"
+# Exact body of the earlier, separately configured alpha.10 trial, excluding the final seal.
+EARLIER = "66a28127fb89cfafe203a8da1af2830919d0828bf61858a1f0067f75310ea18d"
+OPTIONS = dict(threads=2, guided=False, reuse_prefix=False, memory_mib=4096)
 ARMS = ("direct", "deferred")
 ROOT = HERE.parents[1]
 LOCAL = ROOT / "integrations/local"
@@ -36,7 +40,8 @@ def sha(path):
 def files():
     paths = [HERE, setup.LAUNCHER, LOCAL / "peer.py", *(HERE.parent / name for name in (
         "check_local_chat.py", "check_chat.py", "check_statusline.py", "compare.py")),
-        *(LOCAL / "native" / name for name in ("src/main.rs", "src/checks.rs", "src/setup.rs", "Cargo.lock", "Cargo.toml"))]
+        *(LOCAL / "native" / name for name in ("src/main.rs", "src/checks.rs", "src/setup.rs", "src/supervision.rs",
+                                               "Cargo.lock", "Cargo.toml"))]
     return {str(p.relative_to(ROOT)): sha(p) for p in paths}
 
 
@@ -76,9 +81,14 @@ def one(root, kind, exe, args, bh, weights):
             folder = (worker / "cwd").resolve(strict=True)
             profile = json.loads((folder / "profile.json").read_bytes())
             require(profile == dict(model_sha256=setup.MODEL, schema="bolt.local/1", socket=str(folder / "peer.sock"),
-                                    reuse_prefix=True, memory_mib=4096), "Unexpected model or profile")
+                                    memory_mib=OPTIONS["memory_mib"]), "Unexpected model or profile")
             background = exe if kind == "deferred" else Path(sys.executable)
             require((worker / "exe").samefile(background), "Wrong waiting process")
+            # Charge both processes at the actual prompt. Reject any hidden descendants.
+            def children(process):
+                return [pid for task in (process / "task").iterdir() for pid in (task / "children").read_text().split()]
+
+            require(children(controller) == [worker.name] and not children(worker), "Unexpected prompt processes")
             for proc in (controller, worker):
                 mapped = (proc / "maps").read_text()
                 require("libllama" not in mapped and str(weights) not in mapped, "Weights or decoder loaded early")
@@ -102,20 +112,22 @@ def record(args, emit):
     paths = [p.resolve(strict=True) for p in (args.binary, args.launcher, args.gguf)]
     bh, binary, weights = paths
     identities = list(map(sha, paths[:2]))
-    require(identities[0] == CONTROL, "Different release control")
+    require(identities == [CONTROL, STARTER], "Different controller or launcher")
     method = files()
     with tempfile.TemporaryDirectory(prefix="bolt-profile-") as tmp:
         root = Path(tmp)
         project = root / "project"
         project.mkdir()
         cfg = ["-IB", str(setup.LAUNCHER), str(bh), "--gguf", str(weights),
-               "--reuse-prefix", "--guided", "--sha256", setup.MODEL]
+               "--threads", str(OPTIONS["threads"]), "--sha256", setup.MODEL]
         before = environment()
         start = timer()
         entry = setup.prepare(binary, cfg, root, project)
         prepared = timer() - start
+        profile = json.loads(Path(entry[1][0]).read_bytes())
+        require(all(profile[k] == v for k, v in OPTIONS.items()), "Unexpected launch options")
         arms = dict(direct=(sys.executable, cfg), deferred=entry)
-        emit(dict(schema=SCHEMA, drivers=method, control=CONTROL, launcher=identities[1],
+        emit(dict(schema=SCHEMA, drivers=method, control=CONTROL, launcher=identities[1], options=OPTIONS,
                   model=setup.MODEL, model_bytes=weights.stat().st_size, prepare_ns=prepared,
                   seed=args.seed, rounds=args.rounds, arch=platform.machine(), python=platform.python_version(),
                   kernel=platform.release(), cpus=sorted(os.sched_getaffinity(0)), before=before,
@@ -150,8 +162,12 @@ def audit(stream):
         return val
 
     header = take()
-    require(header["schema"] == SCHEMA and header["drivers"] == files() and header["model"] == setup.MODEL
-            and header["control"] == CONTROL and re.fullmatch("[0-9a-f]{64}", header["launcher"])
+    historical = header["schema"] == "bolt.local-open/1"
+    if not historical:
+        require(header["schema"] == SCHEMA and header["drivers"] == files()
+                and header["control"] == CONTROL and header["launcher"] == STARTER
+                and encode(header.get("options")) == encode(OPTIONS), "Changed release or profile")
+    require(header["model"] == setup.MODEL
             and header["arch"] == "x86_64" and header["cpu"] and set(header["cpus"])
             and positive(header["rounds"]) and header["rounds"] <= 500 and positive(header["seed"])
             and positive(header["prepare_ns"]) and positive(header["model_bytes"])
@@ -180,6 +196,7 @@ def audit(stream):
             rows.append(pair["results"])
     require(set(take()) == {"after"} and take(True) == dict(digest=chain.hexdigest()) and not stream.read(1),
             "Missing final state or invalid digest")
+    require(not historical or chain.hexdigest() == EARLIER, "Changed historical release trial")
     return header, rows
 
 

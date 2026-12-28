@@ -12,7 +12,7 @@ import bench_local_chat as lab
 
 def rows():
     records = [dict(schema=lab.SCHEMA, drivers=lab.files(), model=lab.setup.MODEL, arch="x86_64",
-                    control=lab.CONTROL, launcher="a"*64, prepare_ns=1280000, seed=483, cpus=[4],
+                    control=lab.CONTROL, launcher=lab.STARTER, options=lab.OPTIONS.copy(), prepare_ns=1280000, seed=483, cpus=[4],
                     cpu="Generated", rounds=3, model_bytes=1200000000)]
     for i, order in lab.schedule(3, 483):
         arms = {}
@@ -47,6 +47,7 @@ class Launch(unittest.TestCase):
 
     def test_identity_order_and_screen(self):
         for path, value in (([0, "control"], "f"*64), ([0, "model"], "b"*64), ([0, "drivers"], {}),
+                            ([0, "launcher"], "d"*64), ([0, "options", "guided"], True),
                             ([0, "rounds"], 2), ([1, "order"], ["direct"] * 2), ([2, "pair"], True),
                             ([3, "results", "deferred", "screen"], "a"*64), ([2, "results", "direct", "ns"], 0)):
             data = deepcopy(self.observed)
@@ -56,6 +57,17 @@ class Launch(unittest.TestCase):
             obj[path[-1]] = value
             with self.subTest(path=path), self.assertRaises(ValueError):
                 lab.audit(io.BytesIO(seal(data)))
+
+    def test_archive_is_exact_and_cannot_stand_in_for_a_fresh_launch(self):
+        with (lab.ROOT / "evidence/development/local-open/launch.jsonl").open("rb") as old:
+            header, data = lab.audit(old)
+        self.assertEqual(len(data), 100)
+        self.assertNotEqual(header["schema"], lab.SCHEMA)
+        self.assertNotEqual(header["control"], lab.CONTROL)
+        rows = deepcopy(self.observed)
+        rows[0]["schema"] = header["schema"]
+        with self.assertRaisesRegex(ValueError, "historical"):
+            lab.audit(io.BytesIO(seal(rows)))
 
     def test_read_or_memory_missing(self):
         for arm, domain, field, value in (("direct", "app", "rchar", 1234),
