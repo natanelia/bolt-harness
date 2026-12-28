@@ -2,9 +2,20 @@
 
 Bolt's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
 
+## Sandboxed access across folders
+
+[SandboxedChat](SandboxedChat.md) checks all four permissions. Sandboxed
+can read eligible paths across folders, edit private copies and run a
+supported script in an offline guest. A successful run stays unverified.
+Every operation rechecks the session grant. Switching permissions in this
+chat keeps the cache identity while dropping cross-folder history. The
+[paired evidence](SandboxedChat.report.json) includes a same-letter renewal
+at each of ten boundaries. [Replay any control](SandboxedChat.md#reproduce)
+with either a mutation or witness name.
+
 ## Chat permissions in revision 3
 
-[ChatPermissions](ChatPermissions.tla) models [the three permissions](../docs/PRD.md#3-one-conversation-and-three-permissions) in an ongoing project chat. A fresh selection creates a new grant generation even when the user picks the same permission again. Full access also requires a matching in-memory grant in this terminal. A peer's selection or a restart cannot supply that grant.
+[ChatPermissions](ChatPermissions.tla) covers the original Read only, Trusted and Full access choices. [The current PRD](../docs/PRD.md#3-one-conversation-and-four-permissions) also includes Sandboxed. A fresh selection creates a new grant generation even when the user picks the same permission again. Full access also requires a matching in-memory grant in this terminal. A peer's selection or a restart cannot supply that grant.
 
 | Decision | What the model checks | Related implementation |
 | --- | --- | --- |

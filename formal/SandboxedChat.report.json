@@ -1,0 +1,1296 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 13,
+      "generated": 2634,
+      "mutations": {
+        "accept_exit": {
+          "steps": 11,
+          "violated": "Unverified"
+        },
+        "accept_failedSave": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "accept_hook": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "accept_managed": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "accept_paste": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "accept_prose": {
+          "steps": 9,
+          "violated": "Unverified"
+        },
+        "accept_stalePrompt": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "active_package": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "adopt_private": {
+          "steps": 11,
+          "violated": "Archived"
+        },
+        "allow_account": {
+          "steps": 2,
+          "violated": "Binding"
+        },
+        "allow_addon": {
+          "steps": 5,
+          "violated": "Screened"
+        },
+        "allow_ambiguous": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_apply": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_auto": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_cancel": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_collision": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_destination": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_extraFile": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_host": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_link": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_missingGuest": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_model": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_mount": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_network": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_none": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_old": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_oldCopy": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_oldDiff": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_otherTask": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_outsideScope": {
+          "steps": 5,
+          "violated": "Screened"
+        },
+        "allow_pathPolicy": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_policy": {
+          "steps": 2,
+          "violated": "Binding"
+        },
+        "allow_priorTask": {
+          "steps": 5,
+          "violated": "Screened"
+        },
+        "allow_revision": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_revoke": {
+          "steps": 2,
+          "violated": "Binding"
+        },
+        "allow_root": {
+          "steps": 2,
+          "violated": "Binding"
+        },
+        "allow_secondStale": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_secret": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_sensitive": {
+          "steps": 5,
+          "violated": "Screened"
+        },
+        "allow_tooLarge": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_unloaded": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_unsupported": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_untargeted": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_untrustedImage": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_untyped": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "autosave": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "bridge_revocation": {
+          "steps": 2,
+          "violated": "Rotate"
+        },
+        "change_folder": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "change_login": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "change_prefix": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "change_schema": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "consume_anyway": {
+          "steps": 9,
+          "violated": "Withheld"
+        },
+        "cross_project": {
+          "steps": 2,
+          "violated": "Lookup"
+        },
+        "deliver_anyway": {
+          "steps": 10,
+          "violated": "Withheld"
+        },
+        "discard_cache": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "edit_anyway": {
+          "steps": 6,
+          "violated": "Withheld"
+        },
+        "edit_neighbor": {
+          "steps": 6,
+          "violated": "Atomic"
+        },
+        "external_addon": {
+          "steps": 2,
+          "violated": "Lookup"
+        },
+        "f_from_disk": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "fake_hit": {
+          "steps": 2,
+          "violated": "Accounting"
+        },
+        "forget_followup": {
+          "steps": 8,
+          "violated": "Screened"
+        },
+        "forget_pending": {
+          "steps": 9,
+          "violated": "LostReply"
+        },
+        "give_s_autoExport": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_diskScan": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_host": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_install": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_network": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_save": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "ignore_account": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_edit": {
+          "steps": 9,
+          "violated": "Unverified"
+        },
+        "ignore_inputs": {
+          "steps": 5,
+          "violated": "Recheck"
+        },
+        "ignore_limit": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_policy": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_renewal": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_restart": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_revocation": {
+          "steps": 6,
+          "violated": "Recheck"
+        },
+        "ignore_root": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_run": {
+          "steps": 11,
+          "violated": "Unverified"
+        },
+        "import_command_edit": {
+          "steps": 9,
+          "violated": "Disposable"
+        },
+        "inherit_otherTerminal": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "inherit_restart": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "install_after_switch": {
+          "steps": 11,
+          "violated": "Private"
+        },
+        "install_grant": {
+          "steps": 10,
+          "violated": "Private"
+        },
+        "keep_scratch": {
+          "steps": 9,
+          "violated": "Disposable"
+        },
+        "keep_ticket": {
+          "steps": 11,
+          "violated": "Archived"
+        },
+        "load_anyway": {
+          "steps": 3,
+          "violated": "Withheld"
+        },
+        "lose_full": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "lose_trusted": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "never_export": {
+          "steps": 11,
+          "violated": "Complete"
+        },
+        "old_epoch": {
+          "steps": 2,
+          "violated": "Generation"
+        },
+        "omit_b": {
+          "steps": 6,
+          "violated": "Atomic"
+        },
+        "online": {
+          "steps": 8,
+          "violated": "Offline"
+        },
+        "partial_batch": {
+          "steps": 6,
+          "violated": "Atomic"
+        },
+        "partial_image": {
+          "steps": 8,
+          "violated": "Copies"
+        },
+        "persist_nothing": {
+          "steps": 2,
+          "violated": "Persist"
+        },
+        "reset_usage": {
+          "steps": 2,
+          "violated": "Accounting"
+        },
+        "resurrect_handle": {
+          "steps": 2,
+          "violated": "Prune"
+        },
+        "retain_external": {
+          "steps": 2,
+          "violated": "Prune"
+        },
+        "run_anyway": {
+          "steps": 9,
+          "violated": "Withheld"
+        },
+        "s_from_disk": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "same_letter": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "same_user_again": {
+          "steps": 2,
+          "violated": "Prune"
+        },
+        "send_anyway": {
+          "steps": 5,
+          "violated": "Withheld"
+        },
+        "skip_collect": {
+          "steps": 10,
+          "violated": "Recheck"
+        },
+        "skip_edit": {
+          "steps": 7,
+          "violated": "Recheck"
+        },
+        "skip_export": {
+          "steps": 11,
+          "violated": "Recheck"
+        },
+        "skip_finish": {
+          "steps": 10,
+          "violated": "Recheck"
+        },
+        "skip_followup": {
+          "steps": 9,
+          "violated": "Recheck"
+        },
+        "skip_launch": {
+          "steps": 9,
+          "violated": "Recheck"
+        },
+        "skip_project": {
+          "steps": 6,
+          "violated": "Recheck"
+        },
+        "skip_readA": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "skip_readB": {
+          "steps": 5,
+          "violated": "Recheck"
+        },
+        "skip_reprojection": {
+          "steps": 9,
+          "violated": "Drained"
+        },
+        "skip_stage": {
+          "steps": 8,
+          "violated": "Recheck"
+        },
+        "stale_image": {
+          "steps": 8,
+          "violated": "Copies"
+        },
+        "warmup": {
+          "steps": 2,
+          "violated": "Accounting"
+        },
+        "weaken_ask": {
+          "steps": 2,
+          "violated": "Narrow"
+        },
+        "write_readonly": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "write_through": {
+          "steps": 6,
+          "violated": "Private"
+        }
+      },
+      "states": 1376,
+      "version": "0.0.24",
+      "witnesses": {
+        "AskSandbox": {
+          "steps": 2,
+          "violated": "UnreachableAskSandbox"
+        },
+        "BadSecond": {
+          "steps": 6,
+          "violated": "UnreachableBadSecond"
+        },
+        "ChangedInput": {
+          "steps": 9,
+          "violated": "UnreachableChangedInput"
+        },
+        "ClaimAndSuccess": {
+          "steps": 12,
+          "violated": "UnreachableClaimAndSuccess"
+        },
+        "Failed": {
+          "steps": 12,
+          "violated": "UnreachableFailed"
+        },
+        "FullHost": {
+          "steps": 2,
+          "violated": "UnreachableFullHost"
+        },
+        "KeptSandbox": {
+          "steps": 2,
+          "violated": "UnreachableKeptSandbox"
+        },
+        "Lost": {
+          "steps": 9,
+          "violated": "UnreachableLost"
+        },
+        "OfflineOnly": {
+          "steps": 7,
+          "violated": "UnreachableOfflineOnly"
+        },
+        "PeerBlocked": {
+          "steps": 2,
+          "violated": "UnreachablePeerBlocked"
+        },
+        "Private": {
+          "steps": 11,
+          "violated": "UnreachablePrivate"
+        },
+        "Read": {
+          "steps": 9,
+          "violated": "UnreachableRead"
+        },
+        "RefusedModel": {
+          "steps": 10,
+          "violated": "UnreachableRefusedModel"
+        },
+        "RenewAt_collect": {
+          "steps": 10,
+          "violated": "UnreachableRenewAt_collect"
+        },
+        "RenewAt_edit": {
+          "steps": 7,
+          "violated": "UnreachableRenewAt_edit"
+        },
+        "RenewAt_export": {
+          "steps": 11,
+          "violated": "UnreachableRenewAt_export"
+        },
+        "RenewAt_finish": {
+          "steps": 10,
+          "violated": "UnreachableRenewAt_finish"
+        },
+        "RenewAt_followup": {
+          "steps": 9,
+          "violated": "UnreachableRenewAt_followup"
+        },
+        "RenewAt_launch": {
+          "steps": 9,
+          "violated": "UnreachableRenewAt_launch"
+        },
+        "RenewAt_project": {
+          "steps": 6,
+          "violated": "UnreachableRenewAt_project"
+        },
+        "RenewAt_readA": {
+          "steps": 4,
+          "violated": "UnreachableRenewAt_readA"
+        },
+        "RenewAt_readB": {
+          "steps": 5,
+          "violated": "UnreachableRenewAt_readB"
+        },
+        "RenewAt_stage": {
+          "steps": 8,
+          "violated": "UnreachableRenewAt_stage"
+        },
+        "Renewed": {
+          "steps": 2,
+          "violated": "UnreachableRenewed"
+        },
+        "Reselected": {
+          "steps": 2,
+          "violated": "UnreachableReselected"
+        },
+        "RestartBlocked": {
+          "steps": 2,
+          "violated": "UnreachableRestartBlocked"
+        },
+        "RunOnly": {
+          "steps": 11,
+          "violated": "UnreachableRunOnly"
+        },
+        "Scratch": {
+          "steps": 8,
+          "violated": "UnreachableScratch"
+        },
+        "StaleExport": {
+          "steps": 13,
+          "violated": "UnreachableStaleExport"
+        },
+        "SwitchFS": {
+          "steps": 2,
+          "violated": "UnreachableSwitchFS"
+        },
+        "SwitchSF": {
+          "steps": 2,
+          "violated": "UnreachableSwitchSF"
+        },
+        "SwitchSR": {
+          "steps": 2,
+          "violated": "UnreachableSwitchSR"
+        },
+        "SwitchSY": {
+          "steps": 2,
+          "violated": "UnreachableSwitchSY"
+        },
+        "SwitchYS": {
+          "steps": 2,
+          "violated": "UnreachableSwitchYS"
+        },
+        "ToFullNoExport": {
+          "steps": 11,
+          "violated": "UnreachableToFullNoExport"
+        },
+        "TrustedSave": {
+          "steps": 2,
+          "violated": "UnreachableTrustedSave"
+        },
+        "TwoEditsToTrusted": {
+          "steps": 13,
+          "violated": "UnreachableTwoEditsToTrusted"
+        },
+        "TwoFolders": {
+          "steps": 4,
+          "violated": "UnreachableTwoFolders"
+        },
+        "UnchangedNeighbor": {
+          "steps": 8,
+          "violated": "UnreachableUnchangedNeighbor"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 13,
+      "generated": 2634,
+      "mutations": {
+        "accept_exit": {
+          "steps": 11,
+          "violated": "Unverified"
+        },
+        "accept_failedSave": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "accept_hook": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "accept_managed": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "accept_paste": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "accept_prose": {
+          "steps": 9,
+          "violated": "Unverified"
+        },
+        "accept_stalePrompt": {
+          "steps": 2,
+          "violated": "Human"
+        },
+        "active_package": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "adopt_private": {
+          "steps": 11,
+          "violated": "Archived"
+        },
+        "allow_account": {
+          "steps": 2,
+          "violated": "Binding"
+        },
+        "allow_addon": {
+          "steps": 5,
+          "violated": "Screened"
+        },
+        "allow_ambiguous": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_apply": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_auto": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_cancel": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_collision": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_destination": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_extraFile": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_host": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_link": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_missingGuest": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_model": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_mount": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_network": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_none": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_old": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_oldCopy": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_oldDiff": {
+          "steps": 10,
+          "violated": "Deliberate"
+        },
+        "allow_otherTask": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_outsideScope": {
+          "steps": 5,
+          "violated": "Screened"
+        },
+        "allow_pathPolicy": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_policy": {
+          "steps": 2,
+          "violated": "Binding"
+        },
+        "allow_priorTask": {
+          "steps": 5,
+          "violated": "Screened"
+        },
+        "allow_revision": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_revoke": {
+          "steps": 2,
+          "violated": "Binding"
+        },
+        "allow_root": {
+          "steps": 2,
+          "violated": "Binding"
+        },
+        "allow_secondStale": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_secret": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_sensitive": {
+          "steps": 5,
+          "violated": "Screened"
+        },
+        "allow_tooLarge": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_unloaded": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "allow_unsupported": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_untargeted": {
+          "steps": 3,
+          "violated": "Targeted"
+        },
+        "allow_untrustedImage": {
+          "steps": 7,
+          "violated": "Offline"
+        },
+        "allow_untyped": {
+          "steps": 6,
+          "violated": "Exact"
+        },
+        "autosave": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "bridge_revocation": {
+          "steps": 2,
+          "violated": "Rotate"
+        },
+        "change_folder": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "change_login": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "change_prefix": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "change_schema": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "consume_anyway": {
+          "steps": 9,
+          "violated": "Withheld"
+        },
+        "cross_project": {
+          "steps": 2,
+          "violated": "Lookup"
+        },
+        "deliver_anyway": {
+          "steps": 10,
+          "violated": "Withheld"
+        },
+        "discard_cache": {
+          "steps": 2,
+          "violated": "Identity"
+        },
+        "edit_anyway": {
+          "steps": 6,
+          "violated": "Withheld"
+        },
+        "edit_neighbor": {
+          "steps": 6,
+          "violated": "Atomic"
+        },
+        "external_addon": {
+          "steps": 2,
+          "violated": "Lookup"
+        },
+        "f_from_disk": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "fake_hit": {
+          "steps": 2,
+          "violated": "Accounting"
+        },
+        "forget_followup": {
+          "steps": 8,
+          "violated": "Screened"
+        },
+        "forget_pending": {
+          "steps": 9,
+          "violated": "LostReply"
+        },
+        "give_s_autoExport": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_diskScan": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_host": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_install": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_network": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "give_s_save": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "ignore_account": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_edit": {
+          "steps": 9,
+          "violated": "Unverified"
+        },
+        "ignore_inputs": {
+          "steps": 5,
+          "violated": "Recheck"
+        },
+        "ignore_limit": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_policy": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_renewal": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_restart": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_revocation": {
+          "steps": 6,
+          "violated": "Recheck"
+        },
+        "ignore_root": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "ignore_run": {
+          "steps": 11,
+          "violated": "Unverified"
+        },
+        "import_command_edit": {
+          "steps": 9,
+          "violated": "Disposable"
+        },
+        "inherit_otherTerminal": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "inherit_restart": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "install_after_switch": {
+          "steps": 11,
+          "violated": "Private"
+        },
+        "install_grant": {
+          "steps": 10,
+          "violated": "Private"
+        },
+        "keep_scratch": {
+          "steps": 9,
+          "violated": "Disposable"
+        },
+        "keep_ticket": {
+          "steps": 11,
+          "violated": "Archived"
+        },
+        "load_anyway": {
+          "steps": 3,
+          "violated": "Withheld"
+        },
+        "lose_full": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "lose_trusted": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "never_export": {
+          "steps": 11,
+          "violated": "Complete"
+        },
+        "old_epoch": {
+          "steps": 2,
+          "violated": "Generation"
+        },
+        "omit_b": {
+          "steps": 6,
+          "violated": "Atomic"
+        },
+        "online": {
+          "steps": 8,
+          "violated": "Offline"
+        },
+        "partial_batch": {
+          "steps": 6,
+          "violated": "Atomic"
+        },
+        "partial_image": {
+          "steps": 8,
+          "violated": "Copies"
+        },
+        "persist_nothing": {
+          "steps": 2,
+          "violated": "Persist"
+        },
+        "reset_usage": {
+          "steps": 2,
+          "violated": "Accounting"
+        },
+        "resurrect_handle": {
+          "steps": 2,
+          "violated": "Prune"
+        },
+        "retain_external": {
+          "steps": 2,
+          "violated": "Prune"
+        },
+        "run_anyway": {
+          "steps": 9,
+          "violated": "Withheld"
+        },
+        "s_from_disk": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "same_letter": {
+          "steps": 2,
+          "violated": "Ephemeral"
+        },
+        "same_user_again": {
+          "steps": 2,
+          "violated": "Prune"
+        },
+        "send_anyway": {
+          "steps": 5,
+          "violated": "Withheld"
+        },
+        "skip_collect": {
+          "steps": 10,
+          "violated": "Recheck"
+        },
+        "skip_edit": {
+          "steps": 7,
+          "violated": "Recheck"
+        },
+        "skip_export": {
+          "steps": 11,
+          "violated": "Recheck"
+        },
+        "skip_finish": {
+          "steps": 10,
+          "violated": "Recheck"
+        },
+        "skip_followup": {
+          "steps": 9,
+          "violated": "Recheck"
+        },
+        "skip_launch": {
+          "steps": 9,
+          "violated": "Recheck"
+        },
+        "skip_project": {
+          "steps": 6,
+          "violated": "Recheck"
+        },
+        "skip_readA": {
+          "steps": 4,
+          "violated": "Recheck"
+        },
+        "skip_readB": {
+          "steps": 5,
+          "violated": "Recheck"
+        },
+        "skip_reprojection": {
+          "steps": 9,
+          "violated": "Drained"
+        },
+        "skip_stage": {
+          "steps": 8,
+          "violated": "Recheck"
+        },
+        "stale_image": {
+          "steps": 8,
+          "violated": "Copies"
+        },
+        "warmup": {
+          "steps": 2,
+          "violated": "Accounting"
+        },
+        "weaken_ask": {
+          "steps": 2,
+          "violated": "Narrow"
+        },
+        "write_readonly": {
+          "steps": 2,
+          "violated": "Authority"
+        },
+        "write_through": {
+          "steps": 6,
+          "violated": "Private"
+        }
+      },
+      "states": 1376,
+      "version": "1.8.0",
+      "witnesses": {
+        "AskSandbox": {
+          "steps": 2,
+          "violated": "UnreachableAskSandbox"
+        },
+        "BadSecond": {
+          "steps": 6,
+          "violated": "UnreachableBadSecond"
+        },
+        "ChangedInput": {
+          "steps": 9,
+          "violated": "UnreachableChangedInput"
+        },
+        "ClaimAndSuccess": {
+          "steps": 12,
+          "violated": "UnreachableClaimAndSuccess"
+        },
+        "Failed": {
+          "steps": 12,
+          "violated": "UnreachableFailed"
+        },
+        "FullHost": {
+          "steps": 2,
+          "violated": "UnreachableFullHost"
+        },
+        "KeptSandbox": {
+          "steps": 2,
+          "violated": "UnreachableKeptSandbox"
+        },
+        "Lost": {
+          "steps": 9,
+          "violated": "UnreachableLost"
+        },
+        "OfflineOnly": {
+          "steps": 7,
+          "violated": "UnreachableOfflineOnly"
+        },
+        "PeerBlocked": {
+          "steps": 2,
+          "violated": "UnreachablePeerBlocked"
+        },
+        "Private": {
+          "steps": 11,
+          "violated": "UnreachablePrivate"
+        },
+        "Read": {
+          "steps": 9,
+          "violated": "UnreachableRead"
+        },
+        "RefusedModel": {
+          "steps": 10,
+          "violated": "UnreachableRefusedModel"
+        },
+        "RenewAt_collect": {
+          "steps": 10,
+          "violated": "UnreachableRenewAt_collect"
+        },
+        "RenewAt_edit": {
+          "steps": 7,
+          "violated": "UnreachableRenewAt_edit"
+        },
+        "RenewAt_export": {
+          "steps": 11,
+          "violated": "UnreachableRenewAt_export"
+        },
+        "RenewAt_finish": {
+          "steps": 10,
+          "violated": "UnreachableRenewAt_finish"
+        },
+        "RenewAt_followup": {
+          "steps": 9,
+          "violated": "UnreachableRenewAt_followup"
+        },
+        "RenewAt_launch": {
+          "steps": 9,
+          "violated": "UnreachableRenewAt_launch"
+        },
+        "RenewAt_project": {
+          "steps": 6,
+          "violated": "UnreachableRenewAt_project"
+        },
+        "RenewAt_readA": {
+          "steps": 4,
+          "violated": "UnreachableRenewAt_readA"
+        },
+        "RenewAt_readB": {
+          "steps": 5,
+          "violated": "UnreachableRenewAt_readB"
+        },
+        "RenewAt_stage": {
+          "steps": 8,
+          "violated": "UnreachableRenewAt_stage"
+        },
+        "Renewed": {
+          "steps": 2,
+          "violated": "UnreachableRenewed"
+        },
+        "Reselected": {
+          "steps": 2,
+          "violated": "UnreachableReselected"
+        },
+        "RestartBlocked": {
+          "steps": 2,
+          "violated": "UnreachableRestartBlocked"
+        },
+        "RunOnly": {
+          "steps": 11,
+          "violated": "UnreachableRunOnly"
+        },
+        "Scratch": {
+          "steps": 8,
+          "violated": "UnreachableScratch"
+        },
+        "StaleExport": {
+          "steps": 13,
+          "violated": "UnreachableStaleExport"
+        },
+        "SwitchFS": {
+          "steps": 2,
+          "violated": "UnreachableSwitchFS"
+        },
+        "SwitchSF": {
+          "steps": 2,
+          "violated": "UnreachableSwitchSF"
+        },
+        "SwitchSR": {
+          "steps": 2,
+          "violated": "UnreachableSwitchSR"
+        },
+        "SwitchSY": {
+          "steps": 2,
+          "violated": "UnreachableSwitchSY"
+        },
+        "SwitchYS": {
+          "steps": 2,
+          "violated": "UnreachableSwitchYS"
+        },
+        "ToFullNoExport": {
+          "steps": 11,
+          "violated": "UnreachableToFullNoExport"
+        },
+        "TrustedSave": {
+          "steps": 2,
+          "violated": "UnreachableTrustedSave"
+        },
+        "TwoEditsToTrusted": {
+          "steps": 13,
+          "violated": "UnreachableTwoEditsToTrusted"
+        },
+        "TwoFolders": {
+          "steps": 4,
+          "violated": "UnreachableTwoFolders"
+        },
+        "UnchangedNeighbor": {
+          "steps": 8,
+          "violated": "UnreachableUnchangedNeighbor"
+        }
+      }
+    }
+  },
+  "files": {
+    "SandboxedChat.cfg": "7f29c35a7c14cc53f49a469e3723eb78c67515ad0dd35674d6fb71f62aa8805f",
+    "SandboxedChat.tla": "5497f881284e12a1eca38e990d3f9dac12c1864821a9c3e99840860d3fbf10d5",
+    "audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "check_sandboxed_chat.py": "b2bb18bce5ab7d5bbb3dcd0484c52d97de146ffcd7b8d99405f335d80a95ec04",
+    "package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95"
+  }
+}
