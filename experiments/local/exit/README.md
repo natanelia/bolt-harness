@@ -35,3 +35,15 @@ taskset -c 0,1 "$PYTHON" -IB scripts/check_local_welcome.py --install "$INSTALL"
 taskset -c 2,3 "$PYTHON" -IB "$p/close.py" --before "$COMBINED" --after "$QUITREADY" \
   --gguf "$MODEL" --rounds 4 --capture "$OUT/pilot.jsonl"
 ```
+
+## Equal allowance plan
+
+Keep the response and grading criteria. Compare the normal and retained-model worker on **100 paired interruptions** plus a warm-up pair. Both get [two seconds](lazyclose.patch) to stop after losing the terminal when an actual model descriptor was selected. The idle and scripted workers keep the short deadline. Apply `lazyclose.patch` to both builds and `quitready.patch` only to the second one. Each build needs its own target folder.
+
+The [pinned runner](equal.py) calls the exact pilot recorder with the two build pins and includes itself in the method check. The primary measure is elapsed time after `/exit` until the supervisor has collected the worker. Compare paired ratios, p50, p95, maximum, unclean returns and missing evidence. Protect time from Ctrl+C to the editor and time from `/exit` until the terminal exits. Include failed terminations. Stop on incomplete observation, lost cancellation, leftover endpoint, host mutation or surviving worker. Long native load, large models and abrupt cancellation are distinct concerns.
+
+```sh
+taskset -c 2,3 nice -n 10 "$PYTHON" -IB experiments/local/exit/equal.py \
+  --before "$NORMAL" --after "$RETAINED" --gguf "$MODEL" \
+  --rounds 100 --capture "$OUT/equal.jsonl"
+```
