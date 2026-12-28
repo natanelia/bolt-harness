@@ -1,0 +1,384 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 8,
+      "distinct": 970,
+      "generated": 1104,
+      "mutations": {
+        "accept_new_pin": {
+          "steps": 7,
+          "violated": "Comparison"
+        },
+        "always_retry": {
+          "steps": 7,
+          "violated": "Walks"
+        },
+        "exceed_limit": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "grant_replaced": {
+          "steps": 2,
+          "violated": "Access"
+        },
+        "ignore_binding": {
+          "steps": 7,
+          "violated": "Walks"
+        },
+        "ignore_contents": {
+          "steps": 7,
+          "violated": "Walks"
+        },
+        "ignore_device": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "ignore_disagreement": {
+          "steps": 8,
+          "violated": "Comparison"
+        },
+        "ignore_guard_activity": {
+          "steps": 7,
+          "violated": "Moving"
+        },
+        "ignore_offline": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "ignore_partial": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "ignore_path": {
+          "steps": 7,
+          "violated": "Walks"
+        },
+        "ignore_unsupported": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "old_revision": {
+          "steps": 7,
+          "violated": "Contents"
+        },
+        "old_shortcut": {
+          "steps": 7,
+          "violated": "Moving"
+        },
+        "quiet_bytes": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "quiet_error": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "quiet_lost": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "quiet_overflow": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "reject_fallback": {
+          "steps": 6,
+          "violated": "Available"
+        },
+        "retain_monitor": {
+          "steps": 6,
+          "violated": "Release"
+        },
+        "skip_final_check": {
+          "steps": 7,
+          "violated": "Access"
+        },
+        "skip_retry_entry": {
+          "steps": 8,
+          "violated": "Walks"
+        },
+        "skip_retry_exit": {
+          "steps": 8,
+          "violated": "Access"
+        },
+        "stale_hits": {
+          "steps": 8,
+          "violated": "Contents"
+        }
+      },
+      "version": "0.0.24",
+      "witnesses": {
+        "AfterPoll": {
+          "steps": 7,
+          "violated": "NeverAfterPoll"
+        },
+        "FolderFlat": {
+          "steps": 7,
+          "violated": "NeverFolderFlat"
+        },
+        "FolderWrite": {
+          "steps": 7,
+          "violated": "NeverFolderWrite"
+        },
+        "FreshHit": {
+          "steps": 8,
+          "violated": "NeverFreshHit"
+        },
+        "GuardFlat": {
+          "steps": 7,
+          "violated": "NeverGuardFlat"
+        },
+        "GuardWrite": {
+          "steps": 7,
+          "violated": "NeverGuardWrite"
+        },
+        "MissedWrite": {
+          "steps": 7,
+          "violated": "NeverMissedWrite"
+        },
+        "NewGrant": {
+          "steps": 8,
+          "violated": "NeverNewGrant"
+        },
+        "Offline": {
+          "steps": 8,
+          "violated": "NeverOffline"
+        },
+        "Overflow": {
+          "steps": 8,
+          "violated": "NeverOverflow"
+        },
+        "Partial": {
+          "steps": 8,
+          "violated": "NeverPartial"
+        },
+        "ProjectFlat": {
+          "steps": 7,
+          "violated": "NeverProjectFlat"
+        },
+        "ProjectWrite": {
+          "steps": 7,
+          "violated": "NeverProjectWrite"
+        },
+        "Quiet": {
+          "steps": 7,
+          "violated": "NeverQuiet"
+        },
+        "SilentMove": {
+          "steps": 7,
+          "violated": "NeverSilentMove"
+        },
+        "StalePin": {
+          "steps": 6,
+          "violated": "NeverStalePin"
+        },
+        "TreeFlat": {
+          "steps": 7,
+          "violated": "NeverTreeFlat"
+        },
+        "TreeWrite": {
+          "steps": 7,
+          "violated": "NeverTreeWrite"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 8,
+      "distinct": 970,
+      "generated": 1104,
+      "mutations": {
+        "accept_new_pin": {
+          "steps": 7,
+          "violated": "Comparison"
+        },
+        "always_retry": {
+          "steps": 7,
+          "violated": "Walks"
+        },
+        "exceed_limit": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "grant_replaced": {
+          "steps": 2,
+          "violated": "Access"
+        },
+        "ignore_binding": {
+          "steps": 7,
+          "violated": "Walks"
+        },
+        "ignore_contents": {
+          "steps": 7,
+          "violated": "Walks"
+        },
+        "ignore_device": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "ignore_disagreement": {
+          "steps": 8,
+          "violated": "Comparison"
+        },
+        "ignore_guard_activity": {
+          "steps": 7,
+          "violated": "Moving"
+        },
+        "ignore_offline": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "ignore_partial": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "ignore_path": {
+          "steps": 7,
+          "violated": "Walks"
+        },
+        "ignore_unsupported": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "old_revision": {
+          "steps": 7,
+          "violated": "Contents"
+        },
+        "old_shortcut": {
+          "steps": 7,
+          "violated": "Moving"
+        },
+        "quiet_bytes": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "quiet_error": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "quiet_lost": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "quiet_overflow": {
+          "steps": 5,
+          "violated": "Coverage"
+        },
+        "reject_fallback": {
+          "steps": 6,
+          "violated": "Available"
+        },
+        "retain_monitor": {
+          "steps": 6,
+          "violated": "Release"
+        },
+        "skip_final_check": {
+          "steps": 7,
+          "violated": "Access"
+        },
+        "skip_retry_entry": {
+          "steps": 8,
+          "violated": "Walks"
+        },
+        "skip_retry_exit": {
+          "steps": 8,
+          "violated": "Access"
+        },
+        "stale_hits": {
+          "steps": 8,
+          "violated": "Contents"
+        }
+      },
+      "version": "1.8.0",
+      "witnesses": {
+        "AfterPoll": {
+          "steps": 7,
+          "violated": "NeverAfterPoll"
+        },
+        "FolderFlat": {
+          "steps": 7,
+          "violated": "NeverFolderFlat"
+        },
+        "FolderWrite": {
+          "steps": 7,
+          "violated": "NeverFolderWrite"
+        },
+        "FreshHit": {
+          "steps": 8,
+          "violated": "NeverFreshHit"
+        },
+        "GuardFlat": {
+          "steps": 7,
+          "violated": "NeverGuardFlat"
+        },
+        "GuardWrite": {
+          "steps": 7,
+          "violated": "NeverGuardWrite"
+        },
+        "MissedWrite": {
+          "steps": 7,
+          "violated": "NeverMissedWrite"
+        },
+        "NewGrant": {
+          "steps": 8,
+          "violated": "NeverNewGrant"
+        },
+        "Offline": {
+          "steps": 8,
+          "violated": "NeverOffline"
+        },
+        "Overflow": {
+          "steps": 8,
+          "violated": "NeverOverflow"
+        },
+        "Partial": {
+          "steps": 8,
+          "violated": "NeverPartial"
+        },
+        "ProjectFlat": {
+          "steps": 7,
+          "violated": "NeverProjectFlat"
+        },
+        "ProjectWrite": {
+          "steps": 7,
+          "violated": "NeverProjectWrite"
+        },
+        "Quiet": {
+          "steps": 7,
+          "violated": "NeverQuiet"
+        },
+        "SilentMove": {
+          "steps": 7,
+          "violated": "NeverSilentMove"
+        },
+        "StalePin": {
+          "steps": 6,
+          "violated": "NeverStalePin"
+        },
+        "TreeFlat": {
+          "steps": 7,
+          "violated": "NeverTreeFlat"
+        },
+        "TreeWrite": {
+          "steps": 7,
+          "violated": "NeverTreeWrite"
+        }
+      }
+    }
+  },
+  "inputs": {
+    "formal/audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "formal/check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "formal/check_sandboxed_chat.py": "b2bb18bce5ab7d5bbb3dcd0484c52d97de146ffcd7b8d99405f335d80a95ec04",
+    "formal/observed-folder/ObservedFolder.cfg": "982414bfca1ed6ef1dd559bddb83afa59c3a17b022d547945877cca2fc0c6487",
+    "formal/observed-folder/ObservedFolder.tla": "69939be5f8e225159a3305eba790a7a5f9e5e5bfb5fc17012663602587d5e9a1",
+    "formal/observed-folder/check_observed.py": "713034fad74f89693134172ea5ddab0606b263086b75bfbc885654ef074c77ed",
+    "formal/package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95",
+    "formal/recorded.py": "2e8fb4aa1472fe5b99fcb4a7132517bdd412c4c8f2d2009ca1a688cf4c859d7e",
+    "formal/selected/verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956",
+    "scripts/check_sandbox_moves.py": "0346d35e1d9ad2570e9bf9b0a0a89f94e50053d82ed3fa7bb420c9212df2f96a",
+    "src/source/scan.rs": "106f698a88ef478fc867d94e338be3d7bbdbf1510ba9cfd54e7034742d311fb3",
+    "src/source/scan/activity.rs": "776501cf4ec84230d581a00d19a52c9c4497d5dc56c671afc4c03c04671597cd",
+    "src/source/scan/folder.rs": "fc6a26b22ef680c3583610ae3788cb494783893ab3ca0bfb4ce043d8bed50a6a"
+  },
+  "revision": "37d41ade39b95a1834e5cc1597a10ba4acad5f3d"
+}
