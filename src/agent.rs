@@ -289,7 +289,7 @@ pub(crate) fn run_planned(
         } else {
             crate::host::allowed(clock)?;
         }
-        if !req.grant.summary().is_empty()
+        if !req.grant.no_paths()
             || !matches!(req.intent, "chat" | "ask")
             || req.test.is_some()
             || req.contract.is_some()

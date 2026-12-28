@@ -553,15 +553,18 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
                 unchanged()
                 guest_results.append(dict(status=status, runs=runs))
             send(b"/exit\r")
-    # Exercise the three permission choices through the real terminal.
+    # Exercise the four permission choices through the real terminal.
     suite.unlink(missing_ok=True)
     source.write_bytes(BODY)
     initial = tree(project)
-    def offer():
+    def offer(*, managed=False):
         send(ASK + b"\r")
         data = receive(fd, b"then Enter")
         require(b"Trust this project?" in data and b"[o]" not in data
-                and all(label in data for label in (b"[r] Read only", b"[y] Trusted", b"[f] Full access"))
+                and b"[r] Read only" in data and b"Saved for this project" in data
+                and (b"Managed policy limits" in data) is managed
+                and all((label in data) is not managed
+                        for label in (b"[y] Trusted", b"[s] Sandboxed", b"[f] Full access", b"This chat only"))
                 and b"untracked" in data and b"Type " not in data and SOURCE.encode() not in data,
                 "Expected one compact prompt before reading files")
 
@@ -613,11 +616,17 @@ def exercise(binary, home, key, profile, read_count, expect_receipt_stop, guest)
         send(b"/exit\r")
 
     before = trace(), journals()
-    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key, BOLT_MANAGED_POLICY=str(policy)) as (_, fd, _):
+    trust_before = {file: file.read_bytes() for file in grants()}
+    with terminal(binary, home, options, BOLT_LOCAL_SECRET=key, BOLT_MANAGED_POLICY=str(policy)) as (proc, fd, _):
         read()
-        offer()
-        send(b"\x03")
-        read()
+        for hidden in (b"y", b"s", b"f"):
+            offer(managed=True)
+            type_code(proc, fd, hidden)
+            denial = read()
+            require(b"Managed policy denied" in denial or b"unavailable with managed policy" in denial,
+                    "Hidden shortcut bypassed policy")
+            require({file: file.read_bytes() for file in grants()} == trust_before
+                    and (trace(), journals()) == before, "Hidden choice changed trust or dispatched work")
         send(b"/exit\r")
 
     config = profile.read_bytes()

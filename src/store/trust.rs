@@ -148,11 +148,9 @@ impl Access {
             Target::ChatGpt(profile, model, _) => {
                 format!("ChatGPT ({profile}, {model}), using your plan")
             }
-            Target::Local(plan) if plan.reuse_prefix => {
-                "the selected local model (retains one prompt prefix for reuse)".into()
-            }
-            Target::Local(plan) if plan.fixture() => "the offline demo model".into(),
-            Target::Local(_) => "the selected local model".into(),
+            Target::Local(plan) if plan.reuse_prefix => "Local · caches one prefix".into(),
+            Target::Local(plan) if plan.fixture() => "Offline demo".into(),
+            Target::Local(_) => "Local".into(),
         }
     }
 

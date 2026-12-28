@@ -87,6 +87,8 @@ Use `/learning` to inspect the [repeated-question routine](LEARNING.md). Add **C
 | **s · Sandboxed** | Inspect eligible source in any folder. Edit private copies and run supported scripts in the offline Linux guest. No host commands or direct saves. | Current terminal only |
 | **f · Full access** | Read live paths and run programs directly as your OS user in any folder, with network access. This includes changing and deleting files. | Current terminal only |
 
+The source preview after alpha.11 groups Read only and Trusted under **Saved for this project**. Sandboxed and Full access appear under **This chat only**. A managed policy can hide choices it prevents. Typing a hidden letter cannot grant the missing rights. Pressing Enter alone never accepts a choice.
+
 **n** cancels. Each choice can share your prompt, permitted source including untracked code and tool results with the selected model. Sandboxed and Full access are unavailable under a managed policy. When you change permissions, the new choice applies to subsequent actions. It cannot undo a previous operation or recall data that has already been sent.
 
 ### Work across folders

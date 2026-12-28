@@ -885,7 +885,7 @@ impl Session {
                 id: self.select_id(arg)?,
             },
             "ask" | "fix" if !arg.is_empty() => {
-                if setup.scope.grant.summary().is_empty() {
+                if setup.scope.grant.no_paths() {
                     return Err(Problem::blocked(
                         "Select project files with /read or /file, or describe the task without a command for a preview.",
                     ));
@@ -1120,6 +1120,11 @@ impl Session {
             .from
             .as_ref()
             .or(self.setup.scope.fork.as_ref());
+        if selected.is_none() && grant.no_paths() {
+            return Err(Problem::blocked(
+                "No source files selected. Use /permissions for this project or /read PATH for one file.",
+            ));
+        }
         if request.is_listing() {
             if selected.is_some() {
                 return Err(Problem::blocked(

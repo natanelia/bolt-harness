@@ -127,11 +127,16 @@ def exercise(bh, root):
 
         with terminal(bh, root, ["chat", *common, *flags], **managed) as (_, fd, _):
             greeting = clean(receive(fd, marker), plain)
-            help_text = submit(b"/help")
+            guide = submit(b"/help")
+            if not plain:
+                require(b"/help all" in guide and b"/permissions" in guide and b"/review" in guide,
+                        "Quick help must show how to reach the reference and project choices")
+            help_text = guide if plain else submit(b"/help all")
             require(b"/find-all" in help_text and b"/sessions" in help_text,
-                    "Missing grouped search or session navigation in help")
-            require(all((b"Ctrl+J" in text) == (not plain) for text in (greeting, help_text)),
-                    "Multiline shortcuts should be offered only in editor mode")
+                    "Missing grouped search or session navigation in the full reference")
+            require((b"Ctrl+J" in help_text) == (not plain)
+                    and (not plain or b"Ctrl+J" not in greeting + guide),
+                    "Multiline shortcuts belong only in the editor reference")
             listing(submit(b"/sessions"))
             require(b"Start with bh chat --session" in submit(b"/session"), "Silent session attach")
             # A project replacement under the same absolute path invalidates
@@ -145,20 +150,19 @@ def exercise(bh, root):
             os.write(fd, b"/exit\r")
 
         # This policy denies the default provider before starting a task. The
-        # editor restores failed input. A line terminal restores it on /edit.
+        # Both editors keep the unsent request available on /edit.
         with terminal(bh, root, ["chat", "--read", "entry.py", *common, *flags], **managed) as (_, fd, _):
             clean(receive(fd, marker), plain)
             goal = b"Explain the entry"
             denied = submit(goal)
             require(b"Managed policy denied" in denied, "Expected an offline provider denial")
-            require((b"Ctrl+U" in denied) == (not plain) and
-                    (b"/edit  append to previous request" in denied) == plain,
-                    "Failure hint does not match this terminal's editing controls")
-            if plain:
-                os.write(fd, b"/edit\r")
-                clean(receive(fd, marker + goal), plain)
-                require(b"Managed policy denied" in submit(b" in one sentence"),
-                        "Restored goal did not stay under the same policy")
+            require(b"/edit  recall this request" in denied, "Missing pre-dispatch recovery hint")
+            os.write(fd, b"/edit\r")
+            restored = clean(receive(fd, marker + goal if plain else goal), plain)
+            require(goal in restored and b"Managed policy denied" not in restored,
+                    "Restoring a denied request must only populate the editor")
+            require(b"Managed policy denied" in submit(b" in one sentence"),
+                    "Restored goal did not stay under the same policy")
             os.write(fd, b"/exit\r" if plain else b"\x15/exit\r")
 
         # Select the older checkpoint. Browsing a newer one never switches

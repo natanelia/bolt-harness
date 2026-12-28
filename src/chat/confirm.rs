@@ -77,9 +77,8 @@ fn collect(
         let instruction = format!("Type {challenge} and press Enter.");
         let prompt = if matches!(gate, Gate::Project(_)) {
             format!(
-                "{prefix}\n  [r] Read only   {}   [s] Sandboxed   [f] Full access\n  [n] Cancel    {}",
-                ui.style("[y] Trusted", "1;38;5;75"),
-                ui.style("then Enter", "2")
+                "{prefix}\n  [n] Cancel   {}",
+                ui.style("Pick a letter, then Enter", "2")
             )
         } else if ui.inline() {
             format!(

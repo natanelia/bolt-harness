@@ -213,6 +213,9 @@ impl Approval {
     pub fn allows_deletion(&self) -> bool {
         !self.delete.is_empty()
     }
+    pub(crate) fn no_paths(&self) -> bool {
+        self.readonly() && self.read.is_empty() && self.contexts.is_empty()
+    }
     pub fn readonly(&self) -> bool {
         self.files.is_empty()
             && self.scopes.is_empty()
@@ -647,7 +650,7 @@ impl Approval {
             }
         }
         // An authenticated live chat seals the root identity only.
-        if paths.is_empty() && !(project && self.summary().is_empty()) {
+        if paths.is_empty() && !(project && self.no_paths()) {
             return Err(Problem::blocked(
                 if self.readonly() && !self.contexts.is_empty() {
                     "No source files selected. Check --context DIR and its filters or use --read PATH."

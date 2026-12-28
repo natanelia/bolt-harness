@@ -7,6 +7,103 @@ use crate::store::trust::Access;
 use serde_json::json;
 use std::fmt::Write as _;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Choices {
+    Read,
+    Project,
+    All,
+}
+
+// Keep the entire disclosure above the fresh-input barrier. Each effect
+// appears next to its key, in both wide terminals and plain scrollback.
+fn project_notice(
+    ui: &Ui,
+    cols: usize,
+    title: &str,
+    root: &str,
+    route: &str,
+    choices: Choices,
+) -> String {
+    let mut out = format!("\n  {}", ui.style(title, "1"));
+    if title.len() + root.len() + 4 < cols && root.is_ascii() {
+        out.push_str("  ");
+    } else {
+        out.push_str("\n  ");
+    }
+    out.push_str(&printable(root));
+    let _ = write!(out, "\n  Model  {}", printable(route));
+    let note = |out: &mut String, key: &str, description: &str| {
+        let wide = !key.is_empty() && cols >= 68;
+        let indent = if wide {
+            19
+        } else if key.is_empty() {
+            2
+        } else {
+            4
+        };
+        if key.is_empty() {
+            out.push('\n');
+        } else {
+            let _ = write!(out, "\n  {}", ui.style(key, "1"));
+            if !wide {
+                out.push('\n');
+            }
+        }
+        let pad = if wide { indent - key.len() - 2 } else { indent };
+        let _ = write!(out, "{:pad$}", "");
+        // Only the static ASCII guidance wraps. Preserve complete project
+        // and account identities above for copy/paste and screen readers.
+        let mut used = indent;
+        for word in description.split_ascii_whitespace() {
+            if used > indent {
+                if used + 1 + word.len() >= cols {
+                    let _ = write!(out, "\n{:indent$}", "");
+                    used = indent;
+                } else {
+                    out.push(' ');
+                    used += 1;
+                }
+            }
+            out.push_str(word);
+            used += word.len();
+        }
+    };
+    note(
+        &mut out,
+        "",
+        "May share prompts, code (even untracked), tool results and up to two recent turns.",
+    );
+    let _ = write!(
+        out,
+        "\n\n  {}",
+        ui.style("Saved for this project", "1;38;5;75")
+    );
+    note(&mut out, "[r] Read only", "Inspect code. No edits.");
+    if choices != Choices::Read {
+        note(
+            &mut out,
+            "[y] Trusted",
+            "Edit directly, even without tests.",
+        );
+    }
+    if choices == Choices::All {
+        let _ = write!(out, "\n\n  {}", ui.style("This chat only", "1;38;5;75"));
+        note(
+            &mut out,
+            "[s] Sandboxed",
+            "Read across folders. Edit copies. Run in an offline Linux guest.",
+        );
+        note(
+            &mut out,
+            "[f] Full access",
+            "Run unsandboxed as you. Can use the network and change or delete files anywhere without asking.",
+        );
+    } else {
+        note(&mut out, "", "Managed policy limits your choices.");
+    }
+    out
+}
+
 impl Session {
     /// A fresh goal can preview the project. Never expand an existing
     /// selection, check, continuation, or explicit scope to the entire tree.
@@ -14,7 +111,7 @@ impl Session {
         let setup = &self.setup;
         let selection = &setup.scope;
         !line.trim_start().starts_with('/')
-            && selection.grant.summary().is_empty()
+            && selection.grant.no_paths()
             && selection.pins.len() == 0
             && self.required.is_empty()
             && selection.test.is_none()
@@ -61,18 +158,29 @@ impl Session {
             || !access.trusted()
             || (access.across_folders() && access.token() != self.memory.grant())
         {
-            let title = ui.style(
-                if force {
-                    "Permissions"
-                } else {
-                    "Trust this project?"
-                },
-                "1",
-            );
-            let mut description = format!(
-                "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Follow-ups can include the last two requests and short replies. /forget clears them.\n  Trusted writes project files directly, even without tests.\n  Sandboxed can read code across folders. Edits stay private.\n  Supported programs run only in the offline Linux guest.\n  Full access runs unsandboxed commands as you, with network access.\n  It can read, change or delete files anywhere without further approval.",
-                printable(root),
-                printable(&access.label())
+            let title = if force {
+                "Permissions"
+            } else {
+                "Trust this project?"
+            };
+            let choices = if clock.limits.policy_id.is_none() {
+                Choices::All
+            } else if clock
+                .limits
+                .permit(Some(base), &[Right::Edit, Right::Publish])
+                .is_ok()
+            {
+                Choices::Project
+            } else {
+                Choices::Read
+            };
+            let mut description = project_notice(
+                ui,
+                terminal::size().0,
+                title,
+                root,
+                &access.label(),
+                choices,
             );
             if let Some(addons) = setup.addons.summary() {
                 description.push_str("\n  Share selected advice and read-only tool results. Sandboxed and Full access pause these add-ons.\n");
@@ -597,6 +705,57 @@ impl<'a> Preview<'a> {
         confirm::prompt(ui, clock, plain, pending, "Request")?;
         ui.previewed(task, false);
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn permission_choices_keep_consequences_and_duration_in_narrow_scrollback() {
+        let ui = Ui::new(false, true);
+        let mut expected = String::new();
+        for cols in [124, 80, 72, 68, 67, 52, 40, 34] {
+            let notice = project_notice(
+                &ui,
+                cols,
+                "Permissions",
+                "/work/site",
+                "offline demo",
+                Choices::All,
+            );
+            assert!(notice.lines().all(|s| s.len() < cols), "{cols}\n{notice}");
+            let text = notice
+                .split_ascii_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert!(text.contains("untracked"));
+            assert!(text.contains("Saved for this project [r] Read only"));
+            assert!(text.contains("[y] Trusted Edit directly, even without tests."));
+            assert!(
+                text.contains("This chat only [s] Sandboxed Read across folders. Edit copies.")
+            );
+            assert!(text.contains(
+                "offline Linux guest. [f] Full access Run unsandboxed as you. Can use the network"
+            ));
+            assert!(text.contains("delete files anywhere without asking."));
+            if expected.is_empty() {
+                expected = text;
+            } else {
+                assert_eq!(expected, text);
+            }
+        }
+        for choices in [Choices::Project, Choices::Read] {
+            let notice = project_notice(&ui, 80, "Permissions", "/project", "demo", choices);
+            assert!(notice.contains("Managed policy") && notice.contains("[r] Read only"));
+            assert_eq!(notice.contains("[y] Trusted"), choices == Choices::Project);
+            assert!(!notice.contains("[s]") && !notice.contains("[f]"));
+        }
+        let path = "/work/名字/checkout";
+        let model = "ChatGPT (personal, requested model), using your plan";
+        let notice = project_notice(&ui, 40, "Trust this project?", path, model, Choices::All);
+        assert!(notice.contains(path) && notice.contains(model));
     }
 }
 
