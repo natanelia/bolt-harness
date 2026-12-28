@@ -296,6 +296,17 @@ python3 -EsB scripts/check_release10.py --records evidence/alpha10 \
 
 Before delivery, [verify the paired LLVM ZIP](RELEASE10_CHECKS.md#2-check-downloads-and-the-paired-llvm-readback), run the [installation test](NATIVE_VALIDATION.md#test-the-installation-offline) on the exact single-platform downloads and check the [full evidence inventory](RELEASE10_CHECKS.md#3-bind-current-observations). The [alpha.9 capture](../evidence/alpha9/platforms/README.md) is a historical example. Earlier samples cannot establish a new build’s performance.
 
+### Compact app downloads
+
+Produce five smaller archives after checking the full distribution. Use the same checkout as the source ZIP. Each file has `-app-` in its name and a separate checksum. The executable, `BUILD.json` and license bytes must match the full developer package. The compact package keeps [the first-run guide](APP.md), local adapters, examples and the offline installation checks. The source ZIP remains available separately for compiling Bolt, running the full audits and reading the raw measurements.
+
+```sh
+python3 -ISB scripts/package_apps.py --distribution "$DIST" --out "$DIST/apps"
+python3 -ISB scripts/package_apps.py --distribution "$DIST" --verify "$DIST/apps"
+```
+
+The packager refuses an existing output directory. Verification requires the exact file inventory, readback, digests and permissions. Neither command runs an executable from an archive. Follow the [native installation test](NATIVE_VALIDATION.md#test-the-installation-offline) on each supported OS.
+
 ### Historical alpha.6 inputs
 
 `scripts/check_alpha6.py` audits older samples using `evidence/alpha6/inputs.json.gz`. This pinned data holds the controller input blobs from `7e7893ca3a0dfac1b4a05c26e59c2bd87fe58e01` and the sign-in test and fixture from `dec68b8a3f4639ccab0d78600ce86c99d6346672`. The offline audit reads those bytes without executing them. Measurements apply only to the binary and harness identified by the corresponding report. For a working source build, `python3 scripts/test_inputs.py` independently checks the sorted checker inputs, including the pinned guest probe.

@@ -1,0 +1,100 @@
+"""Exercise the compact Linux, macOS and Windows archive path using inert data."""
+from contextlib import redirect_stdout
+import hashlib
+import io
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import package_apps as app
+from package_apps import sha
+
+EPOCH = 1_700_000_000
+
+
+class SmallDownloads(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.apps = self.root / "new"
+        self.enterContext(redirect_stdout(io.StringIO()))
+        self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("App audit ran a program")))
+        paths = set(app.KEEP) | app.packages.EXAMPLES | {
+            "integrations/local/peer.py", "examples/addons/vouchers.json", "tests/fixtures/lanes/test.py",
+            "licenses/rust/licenses/LICENSE", "src/main.rs", "scripts/smoke.sh", "benchmark/raw.csv"}
+        self.shared = {name: ("public " + name).encode() for name in paths}
+        self.binaries = {t: t.encode() for t in app.packages.TARGETS}
+        all_files = dict(self.shared)
+        for t, data in self.binaries.items():
+            all_files[f"bin/{t}/{app.program(t)}"] = data
+        self.all_archive = app.package.make_archive(self.root, app.release.TITLE + "-all", all_files, EPOCH, True)
+        self.bundle = SimpleNamespace(
+            common={k: sha(v) for k, v in self.shared.items()},
+            archives={self.all_archive.name: sha(self.all_archive.read_bytes())},
+            meta={"executables": {k: {"sha256": sha(v), "bytes": len(v)} for k, v in self.binaries.items()}})
+
+    def test_five_portable_packages_reproducible_exact_contents(self):
+        app.make(self.apps, self.root, self.bundle)
+        actual = app.check(self.apps, self.bundle)
+        other = self.root / "second"
+        app.make(other, self.root, self.bundle)
+        self.assertEqual(app.check(other, self.bundle), actual)
+        self.assertEqual(len(actual), 5)
+        for t, value in self.binaries.items():
+            path = self.apps / app.archive_name(t)
+            self.assertEqual(actual[path.name], hashlib.sha256(path.read_bytes()).hexdigest())
+            contents = app.inspect(path.read_bytes(), t, self.bundle, include=True)
+            self.assertEqual(contents[app.program(t)], value)
+            self.assertEqual(contents["START.md"], self.shared[app.START])
+            self.assertFalse({"src/main.rs", "benchmark/raw.csv", "scripts/smoke.sh", app.START} & contents.keys())
+            for name in ("integrations/local/peer.py", "scripts/check_install.py", "THIRD_PARTY_NOTICES.txt",
+                         "tests/fixtures/lanes/test.py", "BUILD.json"):
+                self.assertEqual(contents[name], self.shared[name])
+        with self.assertRaises(FileExistsError):
+            app.make(self.apps, self.root, self.bundle)
+
+    def test_no_partial_or_unaudited_input(self):
+        with self.assertRaisesRegex(ValueError, "Missing app"):
+            app.select({k: v for k, v in self.shared.items() if k != "scripts/check_host.py"})
+        self.all_archive.write_bytes(b"unknown")
+        with self.assertRaisesRegex(ValueError, "Combined package changed"):
+            app.make(self.apps, self.root, self.bundle)
+        self.assertFalse(self.apps.exists())
+
+    def test_mixed_directory_and_bad_hash(self):
+        app.make(self.apps, self.root, self.bundle)
+        old = self.apps / "expired"
+        old.write_bytes(b"old")
+        with self.assertRaisesRegex(ValueError, "Unexpected or missing"):
+            app.check(self.apps, self.bundle)
+        old.unlink()
+        item = self.apps / app.archive_name("linux-x86_64")
+        item.write_bytes(item.read_bytes() + b"changed")
+        with self.assertRaisesRegex(ValueError, "Wrong app checksum"):
+            app.check(self.apps, self.bundle)
+
+    def test_wrong_app_rejected_even_after_repack(self):
+        for t in ("linux-x86_64", "windows-arm64", "macos-universal"):
+            for change in ("program", "without_license", "installer", "extra"):
+                with self.subTest(t=t, change=change), tempfile.TemporaryDirectory() as tmp:
+                    fields = {k: self.shared[v] for k, v in app.select(self.bundle.common).items()}
+                    fields[app.program(t)] = self.binaries[t]
+                    if change == "program":
+                        fields[app.program(t)] = b"different file"
+                    elif change == "without_license":
+                        del fields["licenses/rust/licenses/LICENSE"]
+                    elif change == "installer":
+                        fields["scripts/check_install.py"] = b"wrong script"
+                    else:
+                        fields["unexpected.py"] = b"more"
+                    path = app.package.make_archive(Path(tmp), app.TITLE + "-" + t, fields, EPOCH,
+                                                    t.startswith("windows"))
+                    with self.assertRaises(ValueError):
+                        app.inspect(path.read_bytes(), t, self.bundle)
+
+
+if __name__ == "__main__":
+    unittest.main()

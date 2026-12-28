@@ -4,7 +4,7 @@
 
 ## Choose the archive
 
-The archive names start with `Bolt-5.0.0-alpha.10-preview-`. Use a native terminal and Python for your processor. For example, choose Windows ARM64 on an ARM laptop even if the OS can run x64 applications.
+Platform downloads from the website start with `Bolt-5.0.0-alpha.10-preview-app-`. Each contains a short `START.md`, licenses, examples, local adapters and offline checks. Full developer packages omit the `app-` marker and add source code, documentation and measurement records. Use the checksum list for the files you downloaded. Use a native terminal and Python for your processor. For example, choose Windows ARM64 on an ARM laptop even if the OS can run x64 applications.
 
 | Archive ending | Report field `host.bh_target` | Release check |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ These builds have no publisher signature or Apple notarization. A checksum can d
 ### Linux and macOS
 
 ```sh
-archive=Bolt-5.0.0-alpha.10-preview-linux-x86_64.tar.gz
+archive=Bolt-5.0.0-alpha.10-preview-app-linux-x86_64.tar.gz
 folder=${archive%.tar.gz}
 expected=$(awk -v file="$archive" '$2 == file {print $1}' SHA256SUMS)
 case "$(uname -s)" in
@@ -45,7 +45,7 @@ fi
 ### Windows PowerShell
 
 ```powershell
-$archive = 'Bolt-5.0.0-alpha.10-preview-windows-x86_64.zip'
+$archive = 'Bolt-5.0.0-alpha.10-preview-app-windows-x86_64.zip'
 $folder = [IO.Path]::GetFileNameWithoutExtension($archive)
 $rows = @(Get-Content -LiteralPath .\SHA256SUMS -ErrorAction Stop |
   Where-Object { $_.EndsWith("  $archive") })
@@ -63,7 +63,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Bolt failed to start' }
 
 Expect `5.0.0-alpha.10`. From the extracted folder, run `./bh` on Linux or macOS and `.\bh.exe` in Windows PowerShell. Type `/help` to explore the controls and `/exit` to leave. To work in a project, open a terminal in its directory and run Bolt using the executable’s absolute path. No system-wide installation is required.
 
-For a [first task](TERMINAL_GOALS.md), check the selected model and permissions before submitting a message. Read only can still send permitted code to the chosen model. Trusted can save eligible project changes. Full access lets commands run as you in any folder, use the network and modify or delete files without further confirmation. The [offline checkout walkthrough](QUICKSTART.md) is a way to try local tools without sending code.
+For a [first task](TERMINAL_GOALS.md), check the selected model and permissions before submitting a message. Read only can still send permitted code to the chosen model. Trusted can save eligible project changes. Sandboxed lets you work across folders on private copies. Full access lets commands run as you in any folder, use the network and modify or delete files without further confirmation. The [offline checkout walkthrough](QUICKSTART.md) is a way to try local tools without sending code.
 
 ## Test the installation offline
 
