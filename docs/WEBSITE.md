@@ -18,11 +18,11 @@ The separate [checkout comparison](../website/checkout.html) uses [alpha.7 reche
 
 ## Read the benchmarks
 
-[Study](../website/measurements.html#compare) compares Bolt, Codex, Claude Code, Antigravity and Pi. [Tool study](../website/measurements.html#lab) covers startup, six search workloads and eight excerpts from a 32 MiB file. Both selectors start on alpha.9 at `f0a380a` and independently offer alpha.8 and alpha.7. None of these measurements describes the alpha.10 download. Antigravity lacked a matching offline provider for the read and edit trials. Its rows show why those values are missing. These workloads cannot predict time to a correct fix.
+[Study](../website/measurements.html#compare) compares Bolt, Codex, Claude Code, Antigravity and Pi. [Tool study](../website/measurements.html#lab) covers startup, six search workloads and eight excerpts from a 32 MiB file. Both selectors start on alpha.10 at `d893691`. Each offers the alpha.9, alpha.8 and alpha.7 studies independently. The alpha.10 records use the Linux x86-64 executable shipped in this preview. Each other version describes its own build. Antigravity lacked a matching offline provider for the read and edit trials. Its rows show why those values are missing. These workloads cannot predict time to a correct fix.
 
-The homepage and [first prompt table](../website/measurements.html#prompt) use the same 100 default launches with warm caches on Linux x86-64. Median time was 0.59 ms and median proportional set size was 1.05 MiB. No model ran. The five-CLI screen test and the alpha.9 peak RSS read trial use separate launches.
+The homepage and [first prompt table](../website/measurements.html#prompt) use the same 100 default launches with warm caches on Linux x86-64. Median time was 0.79 ms and median proportional set size was 1.74 MiB. No model ran. The five-CLI screen test and peak RSS read trial use separate launches. They measure different endpoints.
 
-The source ZIP includes records for all three releases under `evidence/alpha9`, `evidence/alpha8` and `evidence/alpha7`. The separate `bolt-measurements.zip` preserves the **alpha.7** CLI, file and terminal studies, 500 additional startup pairs per launch mode, checkout patches and rechecks, and methodology notes.
+The source ZIP includes records for all four releases under `evidence/alpha10`, `evidence/alpha9`, `evidence/alpha8` and `evidence/alpha7`. The separate `bolt-measurements.zip` preserves the **alpha.7** CLI, file and terminal studies, 500 additional startup pairs per launch mode, checkout patches and rechecks, and methodology notes.
 
 ## Capture the terminal gallery
 
@@ -41,26 +41,27 @@ Inspect the SVGs and compare the two capture receipts. Stage all four SVGs and t
 Run these offline checks from the complete repository on Linux with Python 3.11 or later.
 
 ```sh
+python3 -EsB scripts/site_release10.py
 python3 -EsB scripts/site_release9.py
 python3 -EsB scripts/site_cli.py
 python3 -EsB scripts/site_evidence.py
 python3 -B scripts/check_website.py
 ```
 
-The first three audit alpha.9, alpha.8 and alpha.7 respectively. Those releases used a different chat prompt. The auditor validates each driver digest, then uses the historical prompt in a private module for those three data files only. Add `--write` to a site generator only when regenerating its outputs. Test the protocol and release separation from `scripts/` with `python3 -B -m unittest test_package_site test_site_cli test_site_release9`.
+The first command checks alpha.10 against its build records. The next three check alpha.9, alpha.8 and alpha.7 respectively. Earlier releases used a different chat prompt. The auditor validates each driver digest, then uses the historical prompt in a private module for those three data files only. Add `--write` to a site generator only when regenerating its outputs. Test the protocol and release separation from `scripts/` with `python3 -B -m unittest test_package_site test_site_cli test_site_release9 test_site_release10`.
 
 The website check validates local links, anchors, download names and example evidence. With Playwright and Chromium installed, add `--browser` for offline charts, bottom bar interaction, keyboard navigation, forced colors, seven simulated platform hints, 19 responsive layouts and the no-script fallback. Use `--chromium PATH` to choose a browser. Add `--require-downloads` to verify staged archives against `SHA256SUMS`. Local checksums do not authenticate a publisher.
 
-Commit reviewed assets and evidence before [packaging verified builds](BUILD.md#package-verified-builds). With the distribution in `dist/alpha10`, choose fresh ZIP names.
+Commit reviewed assets and evidence before [packaging verified builds](BUILD.md#package-verified-builds). After [building the compact app downloads](BUILD.md#compact-app-downloads) in `dist/alpha10/apps`, choose fresh ZIP names.
 
 ```sh
 python3 -EsB scripts/site_evidence.py --archive dist/bolt-measurements.zip
-python3 -EsB scripts/package_site.py --distribution dist/alpha10 \
+python3 -EsB scripts/package_site.py --distribution dist/alpha10 --apps dist/alpha10/apps \
   --measurements dist/bolt-measurements.zip \
   --out dist/Bolt-5.0.0-alpha.10-website.zip
 ```
 
-The packager compares committed assets and audited reports with the source ZIP, verifies downloads and reads back the finished archive. The local ZIP includes five platform builds, the Linux guest, source, measurements and checksums. Nothing is published.
+The packager compares committed assets and audited reports with the source ZIP, verifies downloads and reads back the finished archive. The local ZIP includes five compact platform apps, the Linux guest, source, measurements and checksums. Nothing is published.
 
 ## Artwork and optional glass
 

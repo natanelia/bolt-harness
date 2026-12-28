@@ -31,6 +31,8 @@ CONTROL = "fdf7b23"
 REVISION = study.CODE[:7]
 # Shipping another build must never relabel the earlier prompt or CLI trials.
 DOWNLOAD_VERSION = "5.0.0-alpha.10"
+CURRENT_VERSION = "5.0.0-alpha.10"
+CURRENT_REVISION = "d893691"
 PROMPT_VERSION = "5.0.0-alpha.9"
 PROMPT_REVISION = "f0a380a"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
@@ -41,7 +43,7 @@ def study_scope(version, site):
     require((version, study.VERSION) == (DOWNLOAD_VERSION, "5.0.0-alpha.7"),
             "Review the website download and measured versions before packaging")
     for name in ("index.html", "measurements.html", "checkout.html"):
-        release, revision = (PROMPT_VERSION, PROMPT_REVISION) if name != "checkout.html" else (study.VERSION, REVISION)
+        release, revision = (CURRENT_VERSION, CURRENT_REVISION) if name != "checkout.html" else (study.VERSION, REVISION)
         label = (f'<span data-study>Bolt {release} · '
                  f'<code data-measure="revision">{revision}</code></span>').encode()
         require(site[name].count(label) == site[name].count(b" data-study") == 1,
@@ -256,7 +258,7 @@ def file_views(folder, trial, reference, read, *, historical=True):
     codex = reference["binaries"]["codex"]["sha256"]
     path = folder / "excerpts.jsonl"
     header, *rows, _ = read(path)
-    file_profile(header, reference, bench_ranges)
+    file_profile(header, reference, bench_ranges, historical=historical)
     require(header["binaries"]["bolt"]["sha256"] == trial and header["kib"] == 32768
             and header["binaries"]["codex"]["sha256"] == codex, "Excerpt experiment changed")
     stats = bench_ranges.audit(path, verbose=False)
@@ -320,7 +322,7 @@ def landing(results, html):
 
 def verify_pages(results, write=False):
     counts = checkout_story.verify(write)
-    # Current first-prompt values belong to site_release9.py, separate from the archived series.
+    # Current first-prompt values belong to site_release10.py, separate from the archived series.
     data = chart_bytes(results)
     if write:
         TARGET.write_bytes(data)

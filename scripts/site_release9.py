@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the alpha.9 landing figures and charts from offline reports. Never start an agent."""
+"""Build the alpha.9 archived prompt and charts from offline reports. Never start an agent."""
 import argparse
 import json
 
@@ -73,15 +73,12 @@ def chart_bytes(data):
 
 
 def prompt_pages(site, data):
-    home = charts.landing(data, site["index.html"].decode())
     page = site["measurements.html"].decode()
-    label = f'<span data-study>Bolt {release.VERSION} · <code data-measure="revision">{data["bh"]["revision"]}</code></span>'
-    require(home.count('href="measurements.html#prompt"') == 1 and page.count('id="prompt"') == 1
-            and home.count(label) == page.count(label) == 1
+    label = f'Bolt {release.VERSION} · <code>{data["bh"]["revision"]}</code>'
+    require(page.count('id="previous9-prompt"') == 1 and page.count(label) == 1
             and "evidence/alpha9/terminal/start.jsonl" in page,
-            "Missing first-prompt link, build or raw evidence")
-    return {"index.html": home.encode(),
-            "measurements.html": previous.prompt_table(page, data["bh"], "data-prompt")}
+            "Missing earlier first-prompt study, build or raw evidence")
+    return {"measurements.html": previous.prompt_table(page, data["bh"], "data-previous9")}
 
 
 def verify(site, result=None):

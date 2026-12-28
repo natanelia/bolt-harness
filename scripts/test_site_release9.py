@@ -47,9 +47,7 @@ class ReleaseCli(unittest.TestCase):
             values = sorted(bh[name])
             for index, suffix in ((49, ""), (94, "95")):
                 number = f"{values[index] / scale:.2f}"
-                self.assertIn(f'data-prompt="{key}{suffix}">{number} {unit}'.encode(), self.page)
-                if index == 49:
-                    self.assertIn(f'data-measure="{key}">{number}</span> <small>{unit}</small>'.encode(), self.home)
+                self.assertIn(f'data-previous9="{key}{suffix}">{number} {unit}'.encode(), self.page)
         records = (site.release.LAB / "files/read-peak.jsonl").read_bytes().splitlines()[1:-1]
         rss = sorted(r["maxrss_kib"] for r in map(json.loads, records) if r["trial"] and r["arm"] == "bolt")
         self.assertEqual(len(rss), 100)
@@ -57,10 +55,9 @@ class ReleaseCli(unittest.TestCase):
 
     def test_prompt_display_and_archive_links_must_be_fresh(self):
         original = {"index.html": self.home, "measurements.html": self.page, site.TARGET.name: self.chart}
-        for name, token in (("index.html", b'data-measure="time">'),
-                            ("measurements.html", b'data-prompt="pss95">'),
+        for name, token in (("measurements.html", b'data-previous9="pss95">'),
                             ("measurements.html", b"evidence/alpha9/terminal/start.jsonl"),
-                            ("index.html", b"measurements.html#prompt")):
+                            ("measurements.html", b"previous9-prompt")):
             with self.subTest(name=name, token=token), self.assertRaises(ValueError):
                 changed = original[name].replace(token, token + b"1" if token.endswith(b">") else b"changed")
                 site.verify({**original, name: changed}, self.result)

@@ -11,7 +11,7 @@
     search: [["group", "Bolt"], ["codex4", "Codex + rg"], ["rg4", "Direct rg"]],
     read: [["bolt", "Bolt"], ["codex", "Codex + sed"], ["sed", "Direct sed"]]
   };
-  const colors = ["#ffb18d", "#baafff", "#7fd6fc"];
+  const colors = ["#ffb18d", "#baafff", "#7fd6fc", "#87dfb7"];
   const tasks = {terminal: "Time to first prompt", search: "Four literal searches", read: "Eight file excerpts"};
   const buttons = [...document.querySelectorAll("[data-kind]")];
   const switches = [...document.querySelectorAll("[data-stat]")];
@@ -59,7 +59,7 @@
   }
 
   function detail(data, revision) {
-    const [bolt, comparison, direct] = series;
+    const [bolt, comparison, direct, parallel] = series;
     const winCount = bolt.times.filter((v,i) => v < comparison.times[i]).length;
     const winner = [...series].sort((a,b) => rank(a.times,50)-rank(b.times,50))[0].name;
     if (kind === "terminal") {
@@ -73,16 +73,20 @@
         " compared with build "+data.earlier+" ("+(rank(data.controlMemory,50)/1024).toFixed(2)+
         " MiB). PSS counts private pages and the process’s share of shared pages.";
     } else {
-      $("scope").textContent = "Bolt finished ahead of Codex in "+winCount+" of 100 pairs";
+      $("scope").textContent = (parallel ? "Bolt’s default" : "Bolt")+
+        " finished ahead of Codex in "+winCount+" of 100 pairs";
       $("title").textContent = "What ran?";
-      const faster = winner+" had the lowest median among the three paths shown. ";
+      const faster = winner+" had the lowest median. ";
+      const extra = parallel ? "The optional three-reader search beat Codex in "+
+        parallel.times.filter((v,i) => v < comparison.times[i]).length+
+        " of 100 pairs. Both Bolt paths searched and rechecked all 8,192 files. " : "";
       const workload = kind === "search"
         ? "Bolt’s /find-all checked four literals together in a warm terminal. Codex ran one ripgrep command with four threads. "+direct.name+" ran it outside Codex. The download also includes one-thread runs and four separate Bolt queries. "
         : "A fresh Bolt process read eight ranges in one request. We compared that with one sed invocation through Codex and the same command run directly. All three returned the same 2,048 bytes. ";
       const rss = data.peakRssKib;
       const memory = rss ? " In 100 separate reads, Bolt’s peak RSS was "+rss.p50.toLocaleString("en-US")+
         " KiB at the median and "+rss.p95.toLocaleString("en-US")+" KiB at p95. This counts the fresh Bolt process only." : "";
-      $("detail").textContent = faster + workload + "Bolt build "+revision+" screens the source and rechecks the selected bytes. The direct tools perform less work." + memory;
+      $("detail").textContent = faster + extra + workload + "Bolt build "+revision+" screens the source and rechecks the selected bytes. The direct tools perform less work." + memory;
     }
   }
 
@@ -106,7 +110,10 @@
   function draw(reset = true) {
     const study = studies[picker.selectedIndex];
     const data = study[condition.value];
-    series = tools[kind].map(([key,name],i) => ({name,times: data[key], color: colors[i]}));
+    const arms = data.parallel
+      ? [["group", "Bolt · default"], ...tools[kind].slice(1), ["parallel", "Bolt · 3 readers"]]
+      : tools[kind];
+    series = arms.map(([key,name],i) => ({name,times: data[key], color: colors[i]}));
     const peak = Math.max(...series.flatMap(a => a.times))/1e6;
     // Keep a shared linear scale. Even a single slow trial stays visible.
     const magnitude = 10**Math.floor(Math.log10(peak/4));
@@ -152,7 +159,7 @@
   });
   condition.addEventListener("change", () => draw());
   const picker = $("tool-study");
-  const studies = [releaseCli, currentTimings, timings];
+  const studies = [previewCli, releaseCli, currentTimings, timings];
   for (const [index, study] of studies.entries()) {
     const bolt = study.commands[0].tools.find(tool => tool.id === "bolt");
     picker.add(new Option("Bolt " + bolt.version + " · " + study.bh.revision, String(index)));

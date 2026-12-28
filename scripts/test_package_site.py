@@ -3,6 +3,7 @@ import io
 from pathlib import Path
 import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -12,7 +13,7 @@ import package_site as web
 
 VERSION = "5.0.0-alpha.10"
 LABEL = '<span data-study>Bolt 5.0.0-alpha.7 · <code data-measure="revision">53bdf00</code></span>'.encode()
-HOME = LABEL.replace(b"alpha.7", b"alpha.9").replace(b"53bdf00", b"f0a380a")
+HOME = LABEL.replace(b"alpha.7", b"alpha.10").replace(b"53bdf00", b"d893691")
 DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.10</p>'
 PREFIX = f"Bolt-{VERSION}-preview-"
 SAMPLES = "evidence/alpha7/cli/pss.jsonl"
@@ -69,6 +70,10 @@ class SitePackage(unittest.TestCase):
             path.write_bytes(path.name.encode())
         self.verify_release = self.enterContext(patch.object(web.site_release9, "verify",
                                                return_value=[self.release, *self.latest]))
+        self.preview = self.root / "evidence/alpha10/cli/receipt.json"
+        self.preview.parent.mkdir(parents=True)
+        self.preview.write_bytes(b"preview")
+        self.verify_preview = self.enterContext(patch.object(web.site_release10, "verify", return_value=[self.preview]))
         self.audit = self.enterContext(patch.object(web, "site_evidence", wraps=web.site_evidence))
         self.audit.inputs.return_value = ({"audit": True}, self.inputs)
         self.audit.verify_site.return_value = web.sha(self.site["measurement-data.js"])
@@ -81,6 +86,7 @@ class SitePackage(unittest.TestCase):
             src.writestr(self.source.stem + "/" + GUIDE, b"guide")
             src.writestr(self.source.stem + "/" + CURRENT, b"current")
             src.writestr(self.source.stem + "/" + RELEASE, b"release")
+            src.writestr(self.source.stem + "/evidence/alpha10/cli/receipt.json", b"preview")
             for path in self.latest:
                 src.writestr(self.source.stem + "/" + path.relative_to(self.root).as_posix(), path.name.encode())
             src.writestr(self.source.stem + "/" + PROMPT, b"prompt")
@@ -112,6 +118,46 @@ class SitePackage(unittest.TestCase):
 
     def build(self):
         return web.package(self.dist, self.data, self.out)
+
+    def test_five_compact_apps_keep_the_source_and_guest_links(self):
+        folder = self.root / "apps"
+        folder.mkdir()
+        compact = {}
+        for target in web.TARGETS:
+            ending = target + web.suffix(target)
+            original, name = PREFIX + ending, PREFIX + "app-" + ending
+            self.site["index.html"] = self.site["index.html"].replace(original.encode(), name.encode())
+            data = b"compact " + target.encode()
+            (folder / name).write_bytes(data)
+            compact[name] = web.sha(data)
+        self.snapshot.return_value = self.archive()
+        with zipfile.ZipFile(self.source) as src:
+            contents = {name: src.read(name) for name in src.namelist()}
+        contents[self.source.stem + "/website/index.html"] = self.site["index.html"]
+        with zipfile.ZipFile(self.source, "w") as src:
+            for name, raw in contents.items():
+                src.writestr(name, raw)
+        sums = web.checksums(self.manifest)
+        sums[self.source.name] = web.sha(self.source.read_bytes())
+        self.manifest.write_text("".join(f"{v}  {k}\n" for k, v in sums.items()))
+        full = SimpleNamespace(archives=sums.copy())
+        with self.assertRaisesRegex(ValueError, "links"):
+            self.build()
+        with patch("package_apps.audited", return_value=full), patch("package_apps.check", return_value=compact):
+            prefix = web.package(self.dist, self.data, self.out, folder)
+            with zipfile.ZipFile(self.out) as bundle:
+                links = prefix + "downloads/"
+                self.assertEqual({name.removeprefix(links) for name in bundle.namelist() if name.startswith(links)},
+                                 compact.keys() | {PREFIX+"source.zip", PREFIX+"linux-guest.tar.gz",
+                                                   web.SUMS, web.MEASUREMENTS})
+                for name, digest in compact.items():
+                    self.assertEqual(web.sha(bundle.read(links + name)), digest)
+            (folder / next(iter(compact))).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Wrong checksum"):
+                web.package(self.dist, self.data, self.root / "damaged.zip", folder)
+            full.archives[self.source.name] = "8" * 64
+            with self.assertRaisesRegex(ValueError, "distribution changed"):
+                web.package(self.dist, self.data, self.root / "stale.zip", folder)
 
     def test_portable_and_reproducible(self):
         preview = self.root / "website"
@@ -159,6 +205,11 @@ class SitePackage(unittest.TestCase):
                 self.build()
         self.assertFalse(self.out.exists())
 
+    def test_requires_same_preview_capture_in_download(self):
+        self.preview.write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, "Current study report"):
+            self.build()
+
     def test_specific_download_and_historical_study_pair(self):
         self.assertEqual(web.site_evidence.study_scope(VERSION, self.site), "evidence/alpha7/")
         for other in ("5.0.0-alpha.11", "5.0.0-alpha.9", "5.0.0-alpha.8", "5.0.0-alpha.7", "5.0.0"):
@@ -168,8 +219,8 @@ class SitePackage(unittest.TestCase):
             body = self.site[name]
             label, other = (HOME, LABEL) if name != "checkout.html" else (LABEL, HOME)
             for changed in (body.replace(label, b""), body + label, body.replace(label, other),
-                            body.replace(label, HOME.replace(b"5.0.0-alpha.9", VERSION.encode())),
-                            body.replace(label, HOME.replace(b"alpha.9", b"alpha.8")),
+                            body.replace(label, HOME.replace(VERSION.encode(), b"5.0.0-alpha.9")),
+                            body.replace(label, HOME.replace(b"alpha.10", b"alpha.8")),
                             body.replace(label, label.replace(b"revision", b"outdated"))):
                 with self.subTest(page=name), self.assertRaisesRegex(ValueError, "study label"):
                     web.site_evidence.study_scope(VERSION, {**self.site, name:changed})

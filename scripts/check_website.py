@@ -97,8 +97,8 @@ def downloads(names, required):
     version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT/"Cargo.toml").read_text(), re.M)[1]
     require(f'Unsigned preview · {version}<span>' in (SITE/"index.html").read_text(encoding="utf-8"),
             "Homepage must disclose the signed status and version of the direct download")
-    artifacts = ("linux-x86_64.tar.gz", "linux-arm64.tar.gz", "macos-universal.tar.gz",
-                 "windows-x86_64.zip", "windows-arm64.zip", "source.zip", "linux-guest.tar.gz")
+    artifacts = ("app-linux-x86_64.tar.gz", "app-linux-arm64.tar.gz", "app-macos-universal.tar.gz",
+                 "app-windows-x86_64.zip", "app-windows-arm64.zip", "source.zip", "linux-guest.tar.gz")
     expected = {f"Bolt-{version}-preview-{name}" for name in artifacts}
     expected.update(("bolt-measurements.zip", "SHA256SUMS"))
     require(expected == names, f"Unexpected or missing download links: {sorted(expected ^ names)}")
@@ -653,10 +653,13 @@ def audited_conditions(views, release):
     if "terminal" in views:
         import bench_first_screen
         path = release / "terminal.jsonl"
-        header, stats = bench_first_screen.audit(path)
+        from contextlib import nullcontext
+        import revision3_cli
         metrics = ("screen_ns", "first_byte_ns", "wait4_maxrss_kib", "pss_kib")
         memory = release / "pss.jsonl"
-        head, pss = bench_first_screen.audit_pss(memory)
+        with revision3_cli.controls() if release.parent.name == "alpha10" else nullcontext():
+            header, stats = bench_first_screen.audit(path)
+            head, pss = bench_first_screen.audit_pss(memory)
         require(head["binaries"] == header["binaries"] and head["cycles"] == header["cycles"],
                 "Mismatched first-screen memory trial")
         # Use the common counterbalanced order to check the separate memory series.
@@ -750,7 +753,8 @@ def check_comparison(page):
     page.locator('.comparison-note summary').click()
     picker = page.get_by_role("combobox", name="Study", exact=True)
     require(picker.is_visible() and picker.input_value() == "0", "Current study must be selected initially")
-    studies = (("alpha9", "releaseCli.commands"), ("alpha8", "currentTimings.commands"), ("alpha7", "timings.commands"))
+    studies = (("alpha10", "previewCli.commands"), ("alpha9", "releaseCli.commands"),
+               ("alpha8", "currentTimings.commands"), ("alpha7", "timings.commands"))
     require(picker.locator("option").count() == len(studies), "Wrong CLI study count")
     for index, (release, dataset) in enumerate(studies):
         if index:
@@ -765,9 +769,9 @@ def check_comparison(page):
                 and label in page.locator("#quantity").text_content(), "Wrong or unannounced CLI study")
         require(page.locator("#tool-study").input_value() == "0", "CLI selection changed the tool study")
         mcp = page.locator("#mcp-note")
-        require(mcp.is_visible() == (index == 0)
-                and (not index or not mcp.text_content()), "MCP result crossed studies")
-        if not index:
+        require(mcp.is_visible() == (release == "alpha9")
+                and (release == "alpha9" or not mcp.text_content()), "MCP result crossed studies")
+        if release == "alpha9":
             require("shop/pricing.py:7" in mcp.inner_text() and "registration only" in mcp.inner_text(),
                     "Missing citation or Antigravity limitation")
         check_study(page, {v["id"]: v for v in page.evaluate(dataset)}, folder / "cli")
@@ -837,11 +841,13 @@ def lab_rows(folder, kind, size, file):
     from decimal import Decimal, ROUND_HALF_UP
 
     if kind == "terminal":
-        path = folder / "terminal/start.jsonl"
+        path = folder / ("interactive/welcome.jsonl" if folder.name == "alpha10" else "terminal/start.jsonl")
         keys, timing = ("trial", "control"), "start_ns"
     else:
         path = folder / "files" / (file + ".jsonl")
         keys = ("group", "codex4", "rg4") if kind == "search" else ("bolt", "codex", "sed")
+        if folder.name == "alpha10" and kind == "search" and size == "tree":
+            keys += ("parallel",)
         timing = "ns"
     entries = [json.loads(line) for line in path.read_bytes().splitlines()][1:-1]
     rows = []
@@ -858,9 +864,9 @@ def lab_rows(folder, kind, size, file):
 def check_lab(page):
     check_measurement_link(page, "lab", "#tools-title", ".tools-heading .study")
     picker = page.get_by_role("combobox", name="Tool study", exact=True)
-    releases = ("alpha9", "alpha8", "alpha7")
+    releases = ("alpha10", "alpha9", "alpha8", "alpha7")
     require(picker.input_value() == "0" and picker.locator("option").count() == len(releases),
-            "Expected the release and both historical tool studies")
+            "Expected the preview and three historical tool studies")
     selected = page.locator("#study option:checked").text_content()
     reader = page.locator("#inspect")
     searches = (("large", "32768-1"), ("medium", "8192-1"), ("small", "128-1"),
@@ -890,7 +896,13 @@ def check_lab(page):
             detail = page.locator("#detail").text_content()
             require(page.locator("#rows td").all_text_contents() == lab_rows(folder, kind, size, file)
                     and revision in detail, f"Inconsistent {release} {size} study")
-            if index == 0 and kind == "read":
+            concurrent = release == "alpha10" and size == "tree"
+            require(("three-reader" in detail) == concurrent, "Concurrent reading crossed study boundaries")
+            if concurrent:
+                require("56 of 100 pairs" in detail and "in 1 of 100 pairs" in page.locator("#scope").text_content()
+                        and page.locator("#trace polyline").count() == 4,
+                        "Default and optional results were mixed")
+            if release in ("alpha9", "alpha10") and kind == "read":
                 records = (folder / "files/read-peak.jsonl").read_bytes().splitlines()[1:-1]
                 rss = sorted(r["maxrss_kib"] for r in map(json.loads, records) if r["trial"] and r["arm"] == "bolt")
                 require(len(rss) == 100 and f"{rss[49]:,} KiB at the median and {rss[94]:,} KiB at p95" in detail,
@@ -934,12 +946,13 @@ def check_interactions(page):
     medians = page.locator("#prompt td[data-prompt]:first-of-type").all_text_contents()
     require(len(medians) == 2 and medians == home_stats,
             "First-prompt medians differ across pages")
-    disclosure = page.locator("#previous-prompt summary")
-    disclosure.press("Enter")
-    require(page.locator("#previous-prompt table").is_visible()
-            and "alpha.8" in disclosure.inner_text(), "Missing alpha.8 prompt table")
-    fits(page, "expanded prompt history")
-    disclosure.press("Enter")
+    for selector, study in (("#previous9-prompt", "alpha.9"), ("#previous-prompt", "alpha.8")):
+        disclosure = page.locator(selector + " summary")
+        disclosure.press("Enter")
+        require(page.locator(selector + " table").is_visible()
+                and study in disclosure.inner_text(), f"Missing {study} prompt table")
+        fits(page, "expanded prompt history")
+        disclosure.press("Enter")
     page.go_back()
     page.set_viewport_size({"width": 390, "height": 850})
     page.locator(".menu-toggle").press("Enter")
