@@ -306,5 +306,33 @@ class Trial(unittest.TestCase):
                 paired.check(record, paired.driver.ORDER[0], True)
 
 
+class CapturedResults(unittest.TestCase):
+    def test_credit_tracks_the_delivered_result_and_unchanged_neighbors(self):
+        controls = paired.driver.audit(HERE / "value-scripted.jsonl", True)
+        records = paired.driver.audit(HERE / "value-paired.jsonl", False)
+        self.assertEqual(len(records), len(controls))
+        self.assertEqual(len(records), 24)
+        expected = {"usual": {("python", "ask")},
+                    "value": {("python", "fix"), ("backoff", "fix"), ("locale", "fix"), ("locale", "ask")}}
+        for arm, totals in paired.summary(records).items():
+            group = [r["observation"] for r in records if r["arm"] == arm]
+            got = {(r["case"], r["task"]) for r in group if r["grade"]["delivered"]}
+            self.assertEqual(got, expected[arm])
+            self.assertTrue(all(not r["host_changes"] or (r["grade"]["exact_patch"]
+                                and r["task"] == "fix" and r["saved"]) for r in group))
+            self.assertTrue(totals["complete"])
+            self.assertEqual(totals["exact_saves"], sum(r["host_changes"] for r in group))
+            self.assertEqual(totals["exact_answers"] + totals["exact_saves"], len(got))
+        # A fourth candidate was never installed. A claimed successful
+        # receipt must not turn it into a delivered result.
+        i, rejected = next((i, deepcopy(rec)) for i, rec in enumerate(records)
+                           if rec["observation"]["grade"]["exact_patch"] and not rec["observation"]["saved"])
+        for fake in (dict(saved=True), dict(host_changes=True), dict(status="verified")):
+            altered = deepcopy(rejected)
+            altered["observation"].update(fake)
+            with self.assertRaises(ValueError):
+                paired.check(altered, paired.driver.ORDER[i], False)
+
+
 if __name__ == "__main__":
     unittest.main()
