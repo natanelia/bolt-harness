@@ -95,6 +95,7 @@ pub enum Recalled {
     File(ReadFile),
 }
 
+#[derive(Clone)]
 struct Span {
     revision: String,
     path: String,
@@ -117,6 +118,7 @@ pub struct ReadFile {
     pub span: String,
     pub text: Arc<str>,
 }
+#[derive(Clone)]
 pub struct Workspace {
     pub scope: Arc<Scope>,
     pub original: Original,
@@ -167,6 +169,12 @@ impl Workspace {
             patch: String::new(),
         }
     }
+    /// After a private cross-folder batch all outstanding handles expire,
+    /// including handles from unchanged files and earlier observations.
+    pub(crate) fn discard_spans(&mut self) {
+        self.spans.clear();
+    }
+
     pub(crate) fn has_spans(&self) -> bool {
         !self.spans.is_empty()
     }

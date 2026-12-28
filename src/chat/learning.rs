@@ -208,7 +208,7 @@ impl Learner {
     // assume model capability from its name or release date. Offer one trial,
     // then challenge by omission. A model cannot change its own setting.
     fn family(r: &Receipt) -> Option<usize> {
-        if r.host_commands.is_some() || !r.limits.help_level.auto() {
+        if (r.host_commands.is_some() || r.sandbox.is_some()) || !r.limits.help_level.auto() {
             return None;
         }
         match r.intent.as_str() {
@@ -258,7 +258,7 @@ impl Learner {
             || !r.limits.help_level.auto()
             || r.intent != "ask"
             || r.frozen.is_some()
-            || r.host_commands.is_some()
+            || (r.host_commands.is_some() || r.sandbox.is_some())
             || r.parent.is_some()
             || r.addons.is_some()
             || r.session.is_some()

@@ -77,7 +77,7 @@ fn collect(
         let instruction = format!("Type {challenge} and press Enter.");
         let prompt = if matches!(gate, Gate::Project(_)) {
             format!(
-                "{prefix}\n  [r] Read only    {}    [f] Full access\n  [n] Cancel    {}",
+                "{prefix}\n  [r] Read only   {}   [s] Sandboxed   [f] Full access\n  [n] Cancel    {}",
                 ui.style("[y] Trusted", "1;38;5;75"),
                 ui.style("then Enter", "2")
             )
@@ -112,7 +112,7 @@ fn collect(
                 && line.next == b"y"
             {
                 match keys[0].to_ascii_lowercase() {
-                    choice @ (b'y' | b'f' | b'r') => {
+                    choice @ (b'y' | b's' | b'f' | b'r') => {
                         **mode = choice;
                         keys[0] = b'y';
                     }

@@ -778,7 +778,23 @@ impl Ui {
         if let Ok(grade) = r.grade(false) {
             self.progress("behavior", json!(&grade), &witness(&grade))?;
         }
-        self.diff(&r.patch)?;
+        if let Some(report) = &r.sandbox {
+            let mut note =
+                String::from("Sandboxed · observations at task time · no project files saved");
+            for file in &report.changes {
+                note.push_str(&format!(
+                    "\n  {}  ←  {}",
+                    printable(&file.name),
+                    printable(&file.path.to_string_lossy())
+                ));
+            }
+            self.progress(
+                "sandbox_review",
+                json!({"changes":report.changes,"digest":report.digest(),"verified":false}),
+                &note,
+            )?;
+        }
+        self.diff(r.display_patch())?;
         if let Some(report) = impact {
             report.show(self, r)?;
         }
@@ -966,7 +982,7 @@ impl Ui {
             self.summary = Some(Box::new(crate::chat::statusline::Summary::capture(r)));
         }
         self.patch_shown = self.inline()
-            && (!r.patch.is_empty()
+            && (!r.display_patch().is_empty()
                 || (r.host_commands.is_some_and(|n| n > 0) && !r.answer.is_empty()))
             && r.pending.is_none();
         Ok(())
@@ -1036,13 +1052,16 @@ impl Ui {
                 msg.push_str(&format!("\n\n{}\n", printable(&r.answer)));
             }
         }
+        if !reviewed && let Some(report) = &r.sandbox {
+            msg.push_str(&format!("\n  Sandboxed · {} private files changed · {} guest attempts · observations at task time only", report.changes.len(), report.runs.len()));
+        }
         if !reviewed && let Some(count) = r.host_commands {
             msg.push_str(&format!(
                 "\n  Full access · {count} host command attempts · observations at task time only"
             ));
         }
         for v in &r.refs {
-            if !reviewed && v["live"] == true {
+            if !reviewed && (v["live"] == true || v["sandboxed"] == true) {
                 msg.push_str(&format!(
                     "\n  Source    {} · line {} · {}",
                     printable(v["path"].as_str().unwrap_or("")),
@@ -1111,7 +1130,9 @@ impl Ui {
             if !after.failures.is_empty() {
                 msg.push_str(&format!("\n  Mismatch  {}", witness(&after)));
             }
-        } else if self.chat != Chat::Off && !r.patch.is_empty() && (!reviewed || r.frozen.is_some())
+        } else if self.chat != Chat::Off
+            && !r.display_patch().is_empty()
+            && (!reviewed || r.frozen.is_some())
         {
             msg.push_str(if r.frozen.is_some() {
                 "\n  Checks    No complete result for this patch."
@@ -1138,14 +1159,21 @@ impl Ui {
             ));
         }
         if reviewed {
-            if !r.patch.is_empty() {
+            if !r.display_patch().is_empty() {
                 msg.push_str(match r.host {
                     Some(true) => "\n     Saved to project  ·  ",
                     Some(false) => "\n     Checkout untouched  ·  ",
                     None => "\n     Check project for partial changes  ·  ",
                 });
                 msg.push_str(&self.style("/review", "1;38;5;75"));
-                msg.push_str(" for full diff");
+                if r.sandbox.is_some() {
+                    msg.push_str(" for paths and diff");
+                    if status == Status::Partial {
+                        msg.push_str("  ·  /export DIR to keep a copy");
+                    }
+                } else {
+                    msg.push_str(" for full diff");
+                }
             }
             return msg;
         }
@@ -1200,7 +1228,7 @@ impl Ui {
                 }
             }
         }
-        if !r.patch.is_empty() {
+        if !r.display_patch().is_empty() {
             let review = if self.chat != Chat::Off {
                 "/review"
             } else {
@@ -1211,7 +1239,7 @@ impl Ui {
                 Some(false) => "checkout untouched",
                 None => "installation unknown",
             };
-            msg.push_str(&format!("\n  Changes   {} patch bytes · {location}\n  Review    {review} {}\n  Revision  {}",r.patch.len(),r.task,r.revision));
+            msg.push_str(&format!("\n  Changes   {} patch bytes · {location}\n  Review    {review} {}\n  Revision  {}",r.display_patch().len(),r.task,r.revision));
         }
         if let Some(rates) = r.bedrock.as_ref().and_then(|p| p.rates.as_ref()) {
             let estimates = &r.usage.estimates;

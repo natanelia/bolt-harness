@@ -61,8 +61,11 @@ class CacheService(Service):
         ctx = json.loads(user["content"])
         require("cache-sample" not in head["content"] and "names.ts" not in head["content"],
                 "User data crossed into policy")
-        require("cache-sample" in ctx["goal"] and not ctx["permissions"]["live"],
-                "Wrong project scope")
+        access = ctx["permissions"]
+        sandbox = "cache-sample 6 " in ctx["goal"]
+        require("cache-sample" in ctx["goal"] and access["live"] == sandbox
+                and access.get("sandboxed", False) == sandbox and not access["host_commands"]
+                and access.get("private_edits", False) == sandbox, "Wrong project scope")
         self.policies.append((head["content"], request["text"]))
         self.history.append((enabled, stable, ctx["permissions"]["project_edits"]))
         request["model"] = MODEL
@@ -151,6 +154,15 @@ def exercise(root, peer, unit):
         second = request(3, True, True)
         require(first != second and "cache-sample 3" in second, "Stale prefix")
         require(b"6/6 reports" in step(b"/cache"), "Cache telemetry missing")
+        step(b"/permissions", b"then Enter")
+        type_code(proc, master, b"s")
+        require(b"Sandboxed" in step(), "Did not enter the sandbox")
+        request(6, True, False)
+        step(b"/permissions", b"then Enter")
+        type_code(proc, master, b"y")
+        require(b"Trusted" in step(), "Did not return to the project")
+        request(7, True, True)
+        require(b"10/10 reports" in step(b"/cache"), "Sandbox permission lost usage or disabled caching")
         step(b"/cache auto")
         request(4, False, True)
         step(b"/cache prefix")
@@ -167,11 +179,11 @@ def exercise(root, peer, unit):
                 expected["prefix_cache"] = True
             require(code == 0 and events[-1]["receipt"]["chatgpt"] == expected,
                     "Wrong cache choice on receipt replay")
-        require(peer.calls == [*AUTH, *([RESPONSES] * 10)] and tree(work) == initial,
+        require(peer.calls == [*AUTH, *([RESPONSES] * 14)] and tree(work) == initial,
                 "Unexpected request, source change or repeated sign-in")
         require(all(item == peer.policies[0] for item in peer.policies),
                 "Permission switch changed the policy or schema")
-        return dict(tasks=5, calls=10, explicit=4, policy_variants=1,
+        return dict(tasks=7, calls=14, explicit=8, policy_variants=1,
                     replays=len(receipts), remote_calls=0)
     finally:
         if proc.poll() is None:

@@ -78,7 +78,7 @@ const GUIDE: &str =
   /session      checkpoint and recent turns     /sessions     browse this project
   /tasks        recent tasks                     /review [ID]  inspect results and diff
   /accept [ID]  /revise [ID]  /reject [ID]       review and record one local decision
-  /export DIR   review and export a verified patch and its inverse to a fresh directory
+  /export DIR   export a verified patch and inverse or a private sandbox diff after review
   /history [ID] retained revisions              /resume ID    continue unfinished work
   /fork [ID]    start from a retained patch     /rewind rN    choose a previous patch
   /base         select the working view         /why [ID]     guidance, evidence and timing
@@ -178,6 +178,7 @@ impl Session {
     fn permission_label(&self) -> &'static str {
         match self.permissions {
             b'y' => "Trusted",
+            b's' => "Sandboxed",
             b'f' => "Full access",
             b'r' => "Read only",
             _ => "No files selected",
@@ -980,6 +981,26 @@ impl Session {
             .limits
             .permit(Some(&self.setup.scope.base), &[crate::policy::Right::Read])?;
         clock.guard()?;
+        if let Lookup::View(name) = &request
+            && self.permissions == b's'
+        {
+            crate::sandbox::allowed(clock)?;
+            let access = self
+                .lookup_access(clock)?
+                .ok_or_else(|| Problem::blocked("Sandboxed access expired. Check /permissions."))?;
+            access.current(clock)?;
+            let result = crate::sandbox::preview(&access, name, clock)?;
+            access.current(clock)?;
+            let mut text = result["text"].as_str().unwrap_or_default().to_owned();
+            if result["more"] == true {
+                text.push_str("… Preview shortened. Ask for a specific range.");
+            }
+            return Ok(Answer {
+                status: ui.answer(&text, result)?,
+                cursor: None,
+                scan: None,
+            });
+        }
         if let Lookup::View(name) = &request
             && self.permissions == b'f'
             && self.offer_preview("")

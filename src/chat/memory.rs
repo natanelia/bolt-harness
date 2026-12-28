@@ -94,9 +94,9 @@ impl Memory {
         }
         if self.grant() != approved {
             self.learning.forget();
-            if approved.is_none_or(|token| token.last() != Some(&b'f')) {
-                self.turns.retain(|turn| !turn.live);
-            }
+            // Never transfer a live turn across permission boundaries.
+            // The signed-in account and compatible prefix namespace survive.
+            self.turns.retain(|turn| !turn.live);
             self.grant = approved.map(<[u8]>::to_vec);
         }
     }
@@ -156,12 +156,13 @@ impl Memory {
             Status::Verified if task.host == Some(true) => "checked and saved",
             Status::Verified => "checked private patch",
             Status::Partial if task.host == Some(true) => "saved without checks",
+            Status::Partial if task.sandbox.is_some() => "private sandbox result, unverified",
             Status::Partial if task.host_commands.is_some_and(|n| n > 0) => {
                 "command ran, effects unverified"
             }
             _ => return,
         };
-        let live = task.host_commands.is_some();
+        let live = task.host_commands.is_some() || task.sandbox.is_some();
         let mut targets = Vec::new();
         let mut reply = None;
         if !live && task.status == Status::Answered && task.revision == task.scope.revision {

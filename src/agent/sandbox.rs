@@ -1,0 +1,191 @@
+//! A separate dispatcher for cross-folder work. Neither a malformed guest
+//! request nor a provider reply can reach the unsandboxed host dispatcher.
+use super::*;
+use crate::{policy::Right, provider::Invocation, sandbox::runner};
+
+impl Agent<'_> {
+    pub(super) fn sandbox_action(&mut self, action: Action) -> Result<Option<Observation>> {
+        let access = self
+            .trust
+            .as_ref()
+            .filter(|a| a.permissions == b's' && a.trusted())
+            .ok_or_else(|| Problem::blocked("This chat has no sandbox grant."))?;
+        access.check_task(&self.r, self.clock)?;
+        crate::sandbox::allowed(self.clock)?;
+        let write = self.r.intent == "chat";
+        match action {
+            Action::Inspect(Inspection::Range {
+                path,
+                start,
+                end,
+                query,
+                ..
+            }) => self.timed("inspect", |s, m| {
+                let view = s.private.as_mut().unwrap().inspect(
+                    s.trust.as_ref().unwrap(),
+                    s.clock,
+                    write,
+                    &path,
+                    start,
+                    end,
+                    &query,
+                )?;
+                m.bytes_out = serde_json::to_vec(&view).unwrap().len() as u64;
+                Ok(Some(Observation::Data(view)))
+            }),
+            Action::Change {
+                base,
+                edits,
+                finish: None,
+            } if write => {
+                if self
+                    .r
+                    .limits
+                    .max_changes
+                    .is_some_and(|n| self.r.usage.edits >= n)
+                {
+                    return Err(Problem::exhausted("Private edit limit reached."));
+                }
+                let result = self.timed("sandbox_edit", |s, m| {
+                    let report = s.r.sandbox.as_mut().unwrap();
+                    let result = s.private.as_mut().unwrap().change(
+                        s.trust.as_ref().unwrap(),
+                        s.clock,
+                        &base,
+                        &edits,
+                        report,
+                    )?;
+                    s.r.usage.edits = report.edits;
+                    m.bytes_out = report.patch.len() as u64;
+                    Ok(result)
+                })?;
+                self.ui.progress(
+                    "private_edit",
+                    result.clone(),
+                    &format!(
+                        "  •  Edited privately  ·  {}  ·  no files saved",
+                        result["changed"].as_array().map_or(0, Vec::len)
+                    ),
+                )?;
+                Ok(Some(Observation::Data(result)))
+            }
+            Action::Run(Invocation::Command { name, cwd, argv }) if write && name == "sandbox" => {
+                self.sandbox_run(cwd, argv).map(Observation::Data).map(Some)
+            }
+            Action::Discover { name } if name == "workspace" => {
+                let mut view = self.private.as_ref().unwrap().catalog();
+                view["project"] = json!(self.r.scope.root);
+                view["sandboxed"] = json!(true);
+                Ok(Some(Observation::Data(view)))
+            }
+            Action::Discover { name } if name == "tools" => {
+                Ok(Some(Observation::Data(provider::schema(self.tools()))))
+            }
+            Action::Finish { answer, refs } => {
+                if answer.trim().is_empty() {
+                    return Err(Problem::partial("Provide a brief conclusion."));
+                }
+                let completed = self.r.usage.edits > 0 || self.r.usage.guest_attempts > 0;
+                if !completed && refs.is_empty() {
+                    return Err(Problem::partial("Cite a current sandbox file span."));
+                }
+                self.r.refs = self.private.as_ref().unwrap().cite(&refs)?;
+                self.r.answer = answer;
+                if !completed
+                    && self
+                        .r
+                        .trace
+                        .spans
+                        .iter()
+                        .any(|span| span.operation == "sandbox_edit")
+                {
+                    self.r.issue(Problem::partial(
+                        "No private edit succeeded. Inspect fresh spans before another change.",
+                    ));
+                } else if completed {
+                    self.r.issue(Problem::partial("Sandbox result only. No project files were saved or independently verified."));
+                } else {
+                    self.r.status = Status::Answered;
+                }
+                Ok(None)
+            }
+            Action::Run(Invocation::Command { .. }) => Err(Problem::blocked(
+                "Host commands cannot run under Sandboxed access. Only an authorized offline guest can run a copied script.",
+            )),
+            _ => Err(Problem::blocked(
+                "Sandboxed access permits targeted inspections, private replacements and supported guest runs only.",
+            )),
+        }
+    }
+
+    fn sandbox_run(&mut self, cwd: String, argv: Vec<String>) -> Result<Value> {
+        self.guard()?;
+        self.clock
+            .limits
+            .permit(Some(&self.r.scope.root), &[Right::Guest])?;
+        if self
+            .r
+            .limits
+            .max_guest_runs
+            .is_some_and(|n| self.r.usage.guest_attempts >= u32::from(n))
+        {
+            return Err(Problem::exhausted("Guest attempt limit reached."));
+        }
+        self.clock.admit()?;
+        if let Some(local) = &self.r.local {
+            local.admit(self.clock, true)?;
+        }
+        let (task, files) = runner::prepare(&self.private.as_ref().unwrap().files(), &cwd, &argv)?;
+        let request = hash_json(
+            "bolt.sandbox.run/1",
+            &(guest::IMAGE, guest::PROFILE, &cwd, &argv, &task, &files),
+        );
+        if self
+            .r
+            .sandbox
+            .as_ref()
+            .unwrap()
+            .runs
+            .iter()
+            .any(|(_, prior)| prior == &request)
+        {
+            return Err(Problem::partial(
+                "Already ran this program on the same sandbox inputs.",
+            ));
+        }
+        self.timed("isolation", |s, _| {
+            s.engine = Some(guest::ready(s.clock)?);
+            Ok(())
+        })?;
+        self.ui.event(
+            "sandbox_run",
+            json!({"request":request}),
+            &format!(
+                "  •  Offline guest  ·  {} {}",
+                crate::ui::printable(&argv[0]),
+                crate::ui::printable(&argv[1])
+            ),
+        )?;
+        let effect = self.intent("sandbox", request.clone())?;
+        self.r.usage.guest_attempts += 1;
+        self.r
+            .sandbox
+            .as_mut()
+            .unwrap()
+            .runs
+            .push((effect.clone(), request));
+        let response = self.timed("sandbox", |s, m| {
+            let body = guest::run(s.engine()?, &effect, &task, &files, s.clock, m, || {
+                s.recheck()
+            })?;
+            let view = runner::observe(&task, body)?;
+            // Script exit is an observation. The emulator and driver have
+            // separate exits, and none of them verifies a requested change.
+            m.script_exit = view["code"].as_u64().and_then(|v| u8::try_from(v).ok());
+            Ok(view)
+        });
+        self.settle(effect, &response)?;
+        self.guard()?;
+        response
+    }
+}

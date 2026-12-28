@@ -214,9 +214,16 @@ impl History {
         // Partition without a second map or copying serialized values.
         let members = fields.as_object()?;
         let project = members.contains_key("permissions");
+        let sandboxed = members
+            .get("permissions")
+            .is_some_and(|p| p["sandboxed"] == true);
         let group = |key: &str| match key {
             _ if !project => 0,
             "conversation" | "goal" => 1,
+            // Project catalogs are sealed once. A sandbox lists open
+            // copies, so each read can change it. Keep this live inventory
+            // after the breakpoint and prior evidence on every turn.
+            "files" | "omissions" if sandboxed => 3,
             "base" | "checks" | "recent" => 2,
             "guidance"
             | "pending"
@@ -635,6 +642,27 @@ mod tests {
         let mut new_rights = fields.clone();
         new_rights["permissions"]["live"] = true.into();
         assert!(!build(&mut h, new_rights).starts_with(before_goal));
+    }
+
+    #[test]
+    fn sandbox_keeps_changing_copies_out_of_the_cached_project_prefix() {
+        let mut h = History::default();
+        let mut fields = json!({"permissions":{"sandboxed":true,"project_edits":false},
+            "files":[],"omissions":0,"base":"r0","goal":"Compare two files","checks":null});
+        let a = h.render(fields.clone(), "policy", |_, _| ()).unwrap();
+        fields["files"] = json!([{"copy":"folder1/é.py", "path":"/app/é.py"}]);
+        fields["omissions"] = json!(1);
+        fields["base"] = json!("r1");
+        let b = h.render(fields.clone(), "policy", |_, _| ()).unwrap();
+        let (stable, live) = b.project_parts().unwrap();
+        assert_eq!(stable, a.project_parts().unwrap().0);
+        assert!(live.starts_with(r#""base":"r1""#) && live.contains("é.py"));
+        fields["recent"] = json!([]);
+        assert_eq!(serde_json::from_str::<Value>(b.content()).unwrap(), fields);
+        assert_eq!(
+            b.content().len(),
+            serde_json::to_vec(&fields).unwrap().len()
+        );
     }
 
     #[test]

@@ -14,6 +14,7 @@ mod policy;
 mod provider;
 mod recipe;
 mod runtime;
+mod sandbox;
 mod sink;
 mod source;
 mod store;
@@ -40,7 +41,7 @@ use ui::Ui;
     name = "bh",
     version,
     about = "Bolt · coding agent with ChatGPT sign-in",
-    long_about = "Open bh in a project and describe a task. Sign in with /login or choose a local model. Use /permissions to select Read only, Trusted or Full access. Trusted can save changes to the project. Full access runs commands directly on your computer. Scripted tasks use explicit file grants and private patches.",
+    long_about = "Open bh in a project and describe a task. Sign in with /login or choose a local model. Use /permissions to select Read only, Trusted, Sandboxed or Full access. Trusted can save changes to the project. Sandboxed works across folders on private copies. Full access runs commands directly on your computer. Scripted tasks use explicit file grants and private patches.",
     after_help = "Examples\n  bh chat --context src\n  bh login\n  bh login status\n  bh models\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy\n  bh logout"
 )]
 struct Cli {

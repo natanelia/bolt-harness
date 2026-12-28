@@ -111,7 +111,9 @@ impl Holds {
 
     pub(super) fn close(&mut self, effect: &str, active: Option<&Dispatch>) -> Result<()> {
         if self.held().is_none_or(|l| l.effect != effect)
-            || active.is_some_and(|d| matches!(d.operation.as_str(), "guest" | "guest_group"))
+            || active.is_some_and(|d| {
+                matches!(d.operation.as_str(), "guest" | "guest_group" | "sandbox")
+            })
         {
             return Err(damaged());
         }
@@ -126,7 +128,7 @@ impl Holds {
         revision: &str,
         engine: Option<&str>,
     ) -> Result<()> {
-        if self.issued.is_none() && matches!(operation, "guest" | "guest_group") {
+        if self.issued.is_none() && matches!(operation, "guest" | "guest_group" | "sandbox") {
             return self.physical.observe(engine);
         }
         if engine.is_some() {
@@ -136,7 +138,7 @@ impl Holds {
             return Ok(());
         }
         match operation {
-            "guest_group" => Err(damaged()),
+            "guest_group" | "sandbox" => Err(damaged()),
             "guest" if self.retired || self.starts.len() >= 36 => Err(damaged()),
             "guest" => {
                 self.starts.push((effect.to_owned(), revision.to_owned()));

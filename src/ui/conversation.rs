@@ -77,6 +77,13 @@ impl Ui {
             "inspect" if payload["path"].is_string() => "Read",
             "inspect" => "Inspected source",
             "discover" => "Looked up a tool",
+            "run" if payload["sandboxed"] == true => {
+                return format!(
+                    "  {}  Guest exited  {}  ·  unverified",
+                    self.style("•", "38;5;75"),
+                    payload["code"]
+                );
+            }
             "run" if payload["host"] == true => {
                 if payload["success"] == true {
                     "Command finished"
@@ -143,7 +150,9 @@ impl Ui {
             Status::Failed | Status::Unresolved => ("×", "1;31"),
             _ => ("!", "1;33"),
         };
-        let title = if r.status == Status::Partial && r.host_commands.is_some_and(|n| n > 0) {
+        let title = if r.status == Status::Partial && r.sandbox.is_some() {
+            "Sandboxed · unverified"
+        } else if r.status == Status::Partial && r.host_commands.is_some_and(|n| n > 0) {
             "Host commands · unchecked"
         } else if r.status == Status::Partial && !r.patch.is_empty() && r.frozen.is_none() {
             "Unverified patch"

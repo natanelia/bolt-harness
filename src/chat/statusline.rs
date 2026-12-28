@@ -371,7 +371,7 @@ impl Session {
             self.permissions != 0 && order.contains(&Project) && !order.contains(&Permission);
         // Keep live machine access visible even when a long model or project
         // name would occupy the entire default row. Respect explicit layouts.
-        let first = implicit && self.permissions == b'f' && order == DEFAULT;
+        let first = implicit && matches!(self.permissions, b's' | b'f') && order == DEFAULT;
         let mut cells = Vec::with_capacity(order.len() + usize::from(implicit));
         if first {
             cells.push(self.status_cell(Permission));

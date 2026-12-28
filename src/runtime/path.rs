@@ -102,7 +102,7 @@ impl Trace {
                     }
                 }
                 "session" => attached += d,
-                "baseline" | "candidate"
+                "baseline" | "candidate" | "sandbox"
                     if s.metrics.qemu_elapsed_us.is_some() || s.metrics.effect_id.is_some() =>
                 {
                     guest += d;

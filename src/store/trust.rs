@@ -118,7 +118,7 @@ impl Access {
         };
         let saved = record(&location, &project)?.filter(|v| {
             v.len() == 97
-                && matches!(v[96], b'r' | b'y' | b'f')
+                && matches!(v[96], b'r' | b'y' | b's' | b'f')
                 && v.starts_with(binding.as_bytes())
                 && v[64..96].iter().all(u8::is_ascii_hexdigit)
         });
@@ -133,6 +133,14 @@ impl Access {
             binding,
             saved,
         })
+    }
+
+    pub(crate) fn across_folders(&self) -> bool {
+        matches!(self.permissions, b's' | b'f')
+    }
+
+    pub(crate) fn private_state(&self) -> &Path {
+        &self.location
     }
 
     pub(crate) fn label(&self) -> String {
@@ -190,6 +198,13 @@ impl Access {
 
     pub(crate) fn check_task(&self, r: &Receipt, clock: &Clock) -> Result<()> {
         self.check_root(&r.scope)?;
+        if (self.permissions == b's') != r.sandbox.is_some()
+            || (self.permissions == b'f') != r.host_commands.is_some()
+        {
+            return Err(Problem::blocked(
+                "The task no longer matches your permission.",
+            ));
+        }
         let same = match &self.target {
             Target::Local(plan) => r.local.as_ref() == Some(plan),
             Target::ChatGpt(profile, model, owner) => {
@@ -202,7 +217,7 @@ impl Access {
             }
         };
         let expected = match &self.selection {
-            Some(selection) if self.permissions != b'f' => selection.pinned(),
+            Some(selection) if !self.across_folders() => selection.pinned(),
             _ => None,
         };
         if !same || r.addons.as_deref() != expected || r.bedrock.is_some() {
@@ -246,6 +261,14 @@ impl Access {
     }
 
     pub(crate) fn guard(&self) -> Result<()> {
+        if self.permissions == b's' {
+            let (project, dir) = root(&self.project)?;
+            if project != self.project || crate::source::directory_id(&dir)? != self.identity {
+                return Err(Problem::stale(
+                    "The project folder changed. Check /permissions.",
+                ));
+            }
+        }
         if self.trusted() && record(&self.location, &self.project)? != self.saved {
             return Err(Problem::blocked(
                 "Project trust was revoked or changed. Start a new request.",
@@ -291,6 +314,7 @@ impl Receipt {
         !self.patch.is_empty()
             && self.scope.inventory.project
             && self.host_commands.is_none()
+            && self.sandbox.is_none()
             && !self.outstanding()
             && ((self.status == Status::Verified && self.problems.is_empty())
                 || (self.status == Status::Partial

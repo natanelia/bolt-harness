@@ -459,3 +459,69 @@ fn transfer(
         undo_bytes: inverse.map_or(0, |item| item.patch.len()),
     })
 }
+
+/// Export is the only way to take a sandbox patch out of private storage.
+/// Reuse the normal inert writer and its exclusive directory creation,
+/// complete marker, readback and destination checks. No inverse or apply.
+pub(crate) fn review_sandbox(
+    store: &Store,
+    r: &Receipt,
+    access: &trust::Access,
+    path: &Path,
+    clock: &Clock,
+    approve: impl FnOnce(&Path, &str) -> Result<()>,
+) -> Result<String> {
+    let report = r
+        .sandbox
+        .as_ref()
+        .filter(|report| {
+            r.status == Status::Partial
+                && !r.outstanding()
+                && !report.patch.is_empty()
+                && r.host == Some(false)
+                && r.valid_host()
+                && r.patch.is_empty()
+        })
+        .ok_or_else(|| Problem::blocked("Choose a completed sandbox patch in this project."))?;
+    let manifest = serde_json::to_vec_pretty(&json!({
+        "schema":"bolt.sandbox.export/1","task":r.task,"verified":false,
+        "host_changes":false,"paths":"private copies","changes":report.changes,
+        "patch_digest":hash_json("bolt.patch/1", &report.patch),
+        "report_digest":report.digest()
+    }))
+    .map_err(|_| damaged())?;
+    let artifacts = [
+        ("change.patch", report.patch.as_bytes()),
+        ("sandbox.json", &manifest[..]),
+    ];
+    let material = Material {
+        receipt: r,
+        path,
+        clock,
+        artifacts: &artifacts,
+        domain: "bolt.sandbox.export/1",
+    };
+    let check = || {
+        access.check_task(r, clock)?;
+        clock
+            .limits
+            .permit(Some(&access.project), &[Right::Read, Right::Export])?;
+        r.current()?;
+        if store.read(&r.task)? != *r {
+            return Err(Problem::stale("The sandbox result changed during review."));
+        }
+        let slot = Slot::open(path, &access.project)?;
+        excludes(Some(access.private_state()), &slot.location, &slot.parent)?;
+        for parent in report
+            .changes
+            .iter()
+            .filter_map(|f| f.path.parent())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            clock.guard()?;
+            excludes(Some(parent), &slot.location, &slot.parent)?;
+        }
+        report.check_export(access, clock)
+    };
+    material.process(Target::Confirm(Box::new(approve)), check)
+}

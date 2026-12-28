@@ -1,5 +1,6 @@
 //! One owner for the bounded coding loop. Tool data and model proposals are
 //! untrusted. Only a fresh grade of the delivered revision can close a fix.
+mod sandbox;
 use crate::provider::projection::Tracking;
 use crate::{
     contract::{self, Evidence, Frozen, Grade, REQUIRED, Structure},
@@ -66,6 +67,7 @@ enum Driver {
 }
 struct Agent<'a> {
     reads: crate::host::Reads,
+    private: Option<Box<crate::sandbox::Private>>,
     conversation: Option<Value>,
     catalog: Option<source::Catalog>,
     opening: Option<crate::chat::Opening>,
@@ -142,6 +144,8 @@ fn plan(req: &Request, r: &Receipt) -> Value {
     let sandbox = match &r.frozen {
         Some(f) if f.plan.vm() => "isolated offline Linux guest · no host project execution",
         Some(f) => f.plan.label(),
+        None if r.sandbox.is_some() => "private cross-folder copies · offline guest only",
+        None if r.host_commands.is_some() => "unsandboxed commands as your OS user",
         None => "private text only · no execution or verification",
     };
     let mut preview = json!({"intent":req.intent,"selection":r.scope.paths(),"inventory":r.scope.inventory,"base":r.scope.revision,
@@ -276,8 +280,15 @@ pub(crate) fn run_planned(
         req.grant.restrict();
     }
     let live = preview.as_ref().is_some_and(crate::chat::Preview::live);
+    let sandboxed = preview
+        .as_ref()
+        .is_some_and(crate::chat::Preview::sandboxed);
     if live {
-        crate::host::allowed(clock)?;
+        if sandboxed {
+            crate::sandbox::allowed(clock)?;
+        } else {
+            crate::host::allowed(clock)?;
+        }
         if !req.grant.summary().is_empty()
             || !matches!(req.intent, "chat" | "ask")
             || req.test.is_some()
@@ -567,7 +578,8 @@ pub(crate) fn run_planned(
         None
     };
     let mut r = Receipt {
-        host_commands: live.then_some(0),
+        sandbox: sandboxed.then(Box::default),
+        host_commands: (live && !sandboxed).then_some(0),
         host: Some(false),
         install_identity: None,
         install_index: None,
@@ -852,7 +864,7 @@ pub(crate) fn run_planned(
         None
     };
     let mark = r.trace.start(clock, "plan", &r.revision);
-    let catalog = if trust.is_some() && r.host_commands.is_none() {
+    let catalog = if trust.is_some() && !live {
         source::Catalog::new(&r.scope, &req.goal)
     } else {
         None
@@ -874,6 +886,7 @@ pub(crate) fn run_planned(
     };
     let mut agent = Agent {
         reads: Default::default(),
+        private: sandboxed.then(Box::default),
         conversation,
         catalog,
         opening,
@@ -906,6 +919,11 @@ pub(crate) fn run_planned(
     // A lost model reply and a failed launcher removal are independent.
     // Cancellation, revocation and exhaustion must still take this path.
     if let Err(problem) = agent.retire_launcher() {
+        agent.r.issue(problem);
+    }
+    if agent.private.is_some()
+        && let Err(problem) = agent.guard()
+    {
         agent.r.issue(problem);
     }
     let r = &mut agent.r;
@@ -944,10 +962,14 @@ pub(crate) fn run_planned(
     let mut delivery_lock = match (agent.log, store.as_ref()) {
         (Some(log), Some(store)) => {
             Some(log.commit(r, clock, store, &agent.workspace.original, || {
-                agent
-                    .trust
-                    .as_ref()
-                    .map_or(Ok(()), |access| access.current(clock))
+                // Sandbox copies sit outside the empty project selection.
+                // Reopen them on both sides of the receipt durability barrier.
+                match (&agent.private, &agent.trust) {
+                    (Some(private), Some(access)) => private.guard(access, clock),
+                    (Some(_), None) => Err(Problem::blocked("Missing sandbox grant.")),
+                    (None, Some(access)) => access.current(clock),
+                    (None, None) => Ok(()),
+                }
             })?)
         }
         (None, None) if r.limits.no_history && r.local_read() => None,
@@ -995,7 +1017,7 @@ pub(crate) fn run_planned(
                 p
             })?;
         }
-        if let Some(patch) = ui.inline_patch(&r.patch) {
+        if let Some(patch) = ui.inline_patch(r.display_patch()) {
             ui.diff(&patch)?;
         }
         ui.result(r, None, false)
@@ -1003,6 +1025,12 @@ pub(crate) fn run_planned(
 }
 
 impl Agent<'_> {
+    fn active_base(&self) -> String {
+        self.private
+            .as_ref()
+            .map_or_else(|| self.workspace.alias(), |private| private.base())
+    }
+
     fn ready(&self) -> Result<()> {
         self.clock.guard()?;
         if let Some(problem) = &self.launch_error {
@@ -1038,6 +1066,14 @@ impl Agent<'_> {
     fn recheck(&self) -> Result<()> {
         self.permissions()?;
         self.r.scope.guard(&self.workspace.original)?;
+        if let Some(private) = &self.private {
+            private.guard(
+                self.trust
+                    .as_ref()
+                    .ok_or_else(|| Problem::blocked("Missing sandbox grant."))?,
+                self.clock,
+            )?;
+        }
         if let Some(f) = &self.r.frozen {
             f.current(&self.workspace.original)?;
         }
@@ -1050,7 +1086,7 @@ impl Agent<'_> {
     ) -> Result<T> {
         let mark = self.r.trace.start(self.clock, name, &self.r.revision);
         let mut metrics = Metrics::default();
-        if name == "host" {
+        if matches!(name, "host" | "sandbox") {
             metrics.effect_id = self.r.pending.clone();
         } else if matches!(name, "chatgpt" | "codex" | "local" | "bedrock" | "session") {
             metrics.effect_id = self.r.pending.clone();
@@ -1089,7 +1125,9 @@ impl Agent<'_> {
         let effect = store::id()?;
         // Task launchers already have a durable physical lease. A model
         // request or a logical start must never acquire its own removal right.
-        let engine = if matches!(name, "guest" | "guest_group") && !self.r.limits.task_launcher {
+        let engine = if matches!(name, "guest" | "guest_group" | "sandbox")
+            && !self.r.limits.task_launcher
+        {
             Some(self.engine()?.binding().to_owned())
         } else {
             None
@@ -1734,6 +1772,7 @@ impl Agent<'_> {
         // or model dispatch. No restore, patch or baseline can take this path.
         let deferred = self.trust.is_some()
             && self.r.host_commands.is_none()
+            && self.r.sandbox.is_none()
             && matches!(req.intent, "ask" | "chat")
             && matches!(req.provider, Some(Route::Local | Route::ChatGpt))
             && (req.intent == "chat" || self.r.frozen.is_none());
@@ -2081,11 +2120,25 @@ impl Agent<'_> {
             );
         }
         if let Some(access) = &self.trust {
-            let live = access.permissions == b'f';
+            let live = access.across_folders();
             let write = self.r.intent != "ask";
             context["permissions"] =
                 json!({"live":live,"project_edits":write && !live,"host_commands":write && live});
-            if live {
+            if let Some(private) = &self.private {
+                let mut view = private.catalog();
+                context["files"] = view["files"].take();
+                context["omissions"] = view["omitted"].take();
+                context["base"] = json!(private.base());
+                context["project"] = json!(self.r.scope.root);
+                context["permissions"]["sandboxed"] = json!(true);
+                context["permissions"]["host_commands"] = json!(false);
+                context["permissions"]["private_edits"] = json!(write);
+                context["instructions"] = json!(if write {
+                    "Sandboxed. Inspect files or folders anywhere by path, including absolute paths. Files lists only opened copies. Inspect using the original path, never a copy name. Use change on current spans with exact old/new. Edits stay private. To run a script first inspect all inputs, then run name sandbox with cwd a copy folder and argv [python3 or node, script, ...]. Only opened copies exist in the offline guest. No host commands. Finish with refs for questions. Changes and program output are unverified."
+                } else {
+                    "Sandboxed. Inspect files and folders by path. Finish with current file citations. No edits or execution."
+                });
+            } else if live {
                 context["project"] = json!(self.r.scope.root);
                 context["instructions"] = json!(if write {
                     "Full access. Inspect any path. Use run host for commands or direct edits. No frozen files or automatic checks."
@@ -2148,6 +2201,7 @@ impl Agent<'_> {
             self.recheck_addons()?;
         } else if self.trust.is_some()
             && self.r.host_commands.is_none()
+            && self.r.sandbox.is_none()
             && matches!(driver, Driver::Local(_) | Driver::ChatGpt(_))
         {
             // Only construct a request from the immutable project seal.
@@ -2160,7 +2214,7 @@ impl Agent<'_> {
             self.guard()?;
         }
         let turn = self.r.usage.decisions + 1;
-        let alias = self.workspace.alias();
+        let alias = self.active_base();
         match driver {
             Driver::Session(session) => {
                 let mut msg = json!({"turn":turn,"base":alias,"revision":self.r.revision,
@@ -2290,7 +2344,7 @@ impl Agent<'_> {
     }
 
     fn note_observation(&mut self, op: &str, payload: &Value) -> bool {
-        if self.r.host_commands.is_some() {
+        if self.r.host_commands.is_some() || self.r.sandbox.is_some() {
             return self.results.insert(hash_json(
                 "bolt.live.observation/1",
                 &(op, payload.get("revision").unwrap_or(payload)),
@@ -2400,7 +2454,10 @@ impl Agent<'_> {
             let result = match action {
                 Ok(Action::Change {
                     finish: Some(_), ..
-                }) if self.r.intent == "ask" || self.r.host_commands.is_some() => {
+                }) if self.r.intent == "ask"
+                    || self.r.host_commands.is_some()
+                    || self.r.sandbox.is_some() =>
+                {
                     return Err(Problem::blocked(
                         "A combined replacement requires Trusted project access.",
                     ));
@@ -2499,7 +2556,7 @@ impl Agent<'_> {
                     };
                     (
                         Observation::Data(
-                            json!({"rejected":p.reason,"hint":hint,"base":self.workspace.alias(),"fresh":std::mem::take(&mut self.conflict)}),
+                            json!({"rejected":p.reason,"hint":hint,"base":self.active_base(),"fresh":std::mem::take(&mut self.conflict)}),
                         ),
                         false,
                     )
@@ -2548,7 +2605,7 @@ impl Agent<'_> {
                 payload["span"].as_str().unwrap_or("")
             )
         };
-        let mut observation = json!({"op":op,"base":self.workspace.alias()});
+        let mut observation = json!({"op":op,"base":self.active_base()});
         observation["result"] = payload;
         if session {
             self.ui.event("observation", observation, &text)?;
@@ -2558,7 +2615,10 @@ impl Agent<'_> {
                 .push_result(
                     std::mem::take(&mut self.last_lookup),
                     &observation,
-                    !progress && op == "inspect" && self.r.host_commands.is_none(),
+                    !progress
+                        && op == "inspect"
+                        && self.r.host_commands.is_none()
+                        && self.r.sandbox.is_none(),
                 )
                 .ok_or_else(|| {
                     Problem::exhausted(
@@ -2566,7 +2626,7 @@ impl Agent<'_> {
                     )
                 })?;
             let display =
-                json!({"op":op,"base":self.workspace.alias(),"progress":progress,"bytes":bytes});
+                json!({"op":op,"base":self.active_base(),"progress":progress,"bytes":bytes});
             self.ui.event("observation", display, &text)?;
         }
         Ok(())
@@ -2699,8 +2759,8 @@ impl Agent<'_> {
                 m.bytes_out = serde_json::to_vec(&view).unwrap().len() as u64;
                 Ok(Some(Observation::Data(view)))
             }),
-            Action::Run(provider::Invocation::Host { cwd, argv, .. })
-                if self.r.intent == "chat" =>
+            Action::Run(provider::Invocation::Command { name, cwd, argv })
+                if self.r.intent == "chat" && name == "host" =>
             {
                 let count = self.r.host_commands.unwrap();
                 if self.r.limits.max_changes.is_some_and(|n| count >= n) {
@@ -2762,6 +2822,9 @@ impl Agent<'_> {
     }
 
     fn act(&mut self, action: Action) -> Result<Option<Observation>> {
+        if self.private.is_some() {
+            return self.sandbox_action(action);
+        }
         if self.r.host_commands.is_some() {
             return self.live_action(action);
         }
@@ -2871,7 +2934,7 @@ impl Agent<'_> {
             Action::Run(_) | Action::Change { .. } if readonly => Err(Problem::blocked(
                 "A read-only investigation cannot change or execute code.",
             )),
-            Action::Run(provider::Invocation::Host { .. }) => {
+            Action::Run(provider::Invocation::Command { .. }) => {
                 Err(Problem::blocked("Host commands require Full access."))
             }
             Action::Run(provider::Invocation::Required { name }) => {
@@ -2965,6 +3028,12 @@ impl Agent<'_> {
                 let answer_only = readonly
                     || (self.r.intent == "chat"
                         && self.r.usage.edits == 0
+                        && !self
+                            .r
+                            .trace
+                            .spans
+                            .iter()
+                            .any(|span| span.operation == "change")
                         && self.r.usage.checks == 0
                         && self.r.patch.is_empty()
                         && self.r.revision == self.r.scope.revision);

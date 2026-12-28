@@ -59,7 +59,7 @@ impl Session {
         }
         if force
             || !access.trusted()
-            || (access.permissions == b'f' && access.token() != self.memory.grant())
+            || (access.across_folders() && access.token() != self.memory.grant())
         {
             let title = ui.style(
                 if force {
@@ -70,12 +70,12 @@ impl Session {
                 "1",
             );
             let mut description = format!(
-                "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Follow-ups can include the last two requests and short replies. /forget clears them.\n  Trusted writes project files directly, even without tests.\n  Full access runs unsandboxed commands as you, with network access.\n  It can read, change or delete files anywhere without further approval.",
+                "\n  {title}  {}\n  Share prompts, code (including untracked files) and tool results with {}.\n  Follow-ups can include the last two requests and short replies. /forget clears them.\n  Trusted writes project files directly, even without tests.\n  Sandboxed can read code across folders. Edits stay private.\n  Supported programs run only in the offline Linux guest.\n  Full access runs unsandboxed commands as you, with network access.\n  It can read, change or delete files anywhere without further approval.",
                 printable(root),
                 printable(&access.label())
             );
             if let Some(addons) = setup.addons.summary() {
-                description.push_str("\n  Share selected advice and read-only tool results. Full access pauses these add-ons.\n");
+                description.push_str("\n  Share selected advice and read-only tool results. Sandboxed and Full access pause these add-ons.\n");
                 description.push_str(&addons);
             }
             ui.event("trust", json!({}), &description)?;
@@ -87,6 +87,9 @@ impl Session {
                 return Err(Problem::stale(
                     "The project or model changed. Please try again.",
                 ));
+            }
+            if choice == b's' {
+                crate::sandbox::allowed(clock)?;
             }
             if choice == b'f' {
                 crate::host::allowed(clock)?;
@@ -103,6 +106,7 @@ impl Session {
                 json!({}),
                 match choice {
                     b'r' => "  Read only. Use /permissions to change access.",
+                    b's' => "  Sandboxed for this chat. Cross-folder reads and private edits only. Guest runs are offline.",
                     b'f' => "  Full access for this chat. Commands run as you in any folder.",
                     _ => "  Trusted. Use /untrust to revoke.",
                 },
@@ -170,10 +174,14 @@ impl Session {
             confirm::preview(ui, &clock, self.plain, &mut self.unfinished_confirmation)?;
             None
         };
-        if access.as_ref().is_some_and(|a| a.permissions == b'f') {
-            // Full access is live. Pin only the initial folder and account.
+        if let Some(across) = access.as_ref().filter(|a| a.across_folders()) {
+            // Both cross-folder grants are session-only. Pin only the initial folder and account.
             // Never walk an entire disk or reuse a frozen checkout after a command.
-            crate::host::allowed(&clock)?;
+            if across.permissions == b's' {
+                crate::sandbox::allowed(&clock)?;
+            } else {
+                crate::host::allowed(&clock)?;
+            }
             let intent = if mode == confirm::Mode::Ask {
                 "ask"
             } else {
@@ -520,7 +528,10 @@ pub(crate) enum Preview<'a> {
 
 impl<'a> Preview<'a> {
     pub(crate) fn live(&self) -> bool {
-        matches!(self,Self::Project(a, _, _) if a.permissions == b'f')
+        matches!(self,Self::Project(a, _, _) if a.across_folders())
+    }
+    pub(crate) fn sandboxed(&self) -> bool {
+        matches!(self,Self::Project(a, _, _) if a.permissions == b's')
     }
     pub(crate) fn project_root(&self) -> Option<(&std::path::Path, &str)> {
         match self {

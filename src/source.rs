@@ -2,6 +2,7 @@
 //! operation. There is no repository discovery or evaluation on this path.
 mod catalog;
 pub(crate) use catalog::Catalog;
+pub(crate) mod across;
 mod glob;
 mod listing;
 #[cfg(all(
@@ -801,6 +802,7 @@ pub struct Scope {
 
 /// Bound to a freshly sealed working view. A deserialized receipt cannot
 /// supply these bytes or opt into live-task reuse.
+#[derive(Clone)]
 pub struct Original {
     revision: String,
     files: Files,

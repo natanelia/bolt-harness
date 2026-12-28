@@ -128,7 +128,10 @@ fn guest_effect<'a>(r: &'a Receipt, dispatch: Option<&'a Dispatch>) -> Result<Pe
         .as_deref()
         .ok_or_else(|| Problem::blocked("This task has no pending effect."))?;
     let record = dispatch.ok_or_else(damaged)?;
-    if !matches!(record.operation.as_str(), "guest" | "guest_group") {
+    if !matches!(
+        record.operation.as_str(),
+        "guest" | "guest_group" | "sandbox"
+    ) {
         return Err(Problem::recovery(
             "Provider usage requires separate reconciliation with the provider. No retry.",
         ));
@@ -138,15 +141,22 @@ fn guest_effect<'a>(r: &'a Receipt, dispatch: Option<&'a Dispatch>) -> Result<Pe
             "A logical guest run cannot identify a task launcher. No removal.",
         ));
     }
-    let plan = r.frozen.as_ref().ok_or_else(damaged)?;
     let request = &record.request;
-    let matched = if record.operation == "guest_group" {
+    let matched = if record.operation == "sandbox" {
+        r.sandbox.as_ref().is_some_and(|s| {
+            s.runs
+                .iter()
+                .any(|(id, digest)| id == effect && digest == request)
+        })
+    } else if record.operation == "guest_group" {
+        let plan = r.frozen.as_ref().ok_or_else(damaged)?;
         r.limits.group_launcher
             && plan
                 .ordered_group_digest(&r.revision, r.first_test(&r.revision))
                 .as_ref()
                 == Some(request)
     } else {
+        let plan = r.frozen.as_ref().ok_or_else(damaged)?;
         !r.limits.group_launcher
             && (0..plan.plan.members())
                 .any(|index| plan.guest_digest(index, &r.revision).as_ref() == Some(request))

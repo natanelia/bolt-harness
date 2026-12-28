@@ -87,7 +87,7 @@ Bolt accepts only one complete, consistent action after matching the streamed me
 
 ## What can be reused
 
-Bolt sends the fixed policy as the first developer message and the task as a separate user message. A file's text cannot insert a developer message. For one route and help setting, a change between Read only, Trusted and Full access preserves the policy and action schema. The current permissions stay in the task, and Bolt checks them at dispatch. Revoking project access also clears local conversation memory. It cannot recall information already sent.
+Bolt sends the fixed policy as the first developer message and the task as a separate user message. A file's text cannot insert a developer message. For one route and help setting, a change among Read only, Trusted, Sandboxed and Full access preserves the policy and action schema. The current permissions stay in the task, and Bolt checks them at dispatch. Revoking project access also clears local conversation memory. It cannot recall information already sent.
 
 The [OpenAI prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching/) describes how GPT-6.2 and newer models place top-level instructions after cacheable input. Leading developer messages can participate in automatic reuse. The default policy is implicit. Bolt does not opt into a longer cache lifetime, add padding, send a cache identifier or store server conversations. Model minimums, routing, retention, intervening changes and a cold start can prevent hits. The wire tests establish the structure and stable bytes. An actual hit needs a provider report.
 
@@ -96,6 +96,8 @@ Use `/cache` to see the share of input tokens read from cache, the number of req
 **Optional prefix caching.** In an ordinary ChatGPT project chat, use `/permissions` to select access, then `/cache prefix` to request explicit breakpoints after the fixed policy and the stable portion of the current request. Changing observations, quotas and retry advice stay beyond the last write. Both pieces of the user message retain their original authority. **Cache writes can cost more** and the service can reject or miss a breakpoint. This choice currently recognizes `gpt-6.2-sol`, `gpt-6.2-astra` and `gpt-6.3-astra`. Check account terms before enabling it. The test route validates request structure and accounting only.
 
 Use `/cache auto` to return to automatic behavior. Neither command sends a model request. A deliberate permission change in this chat keeps the preference while Bolt checks current access on every task. The authorized context may change. Revocation, `/forget`, a different account or project, and session exit clear the preference. Explicit selections outside ordinary project chat keep the default. A rejected explicit request never silently retries with a different policy.
+
+In Sandboxed, the list of open copies changes as Bolt reads files. The serializer places this list after the stable breakpoint. The [offline client test](../scripts/check_cache_chat.py) checks the policy, tool schema, breakpoint positions, request count and replay across permission changes. These synthetic results cannot establish a provider cache hit rate.
 
 Explicit project receipts include `chatgpt.prefix_cache: true`. Earlier receipts and ordinary implicit requests omit that field. Reports and receipts distinguish reads from writes.
 

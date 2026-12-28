@@ -2,7 +2,7 @@
 
 **An agentic coding harness with direct ChatGPT sign-in** · Rust CLI · `bh` · 5.0.0-alpha.10 (development build)
 
-**[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. Choose **Read only**, **Trusted** or **Full access**. Use `/permissions` between messages. Trusted can save project changes. Full access can run commands as you in any folder, including commands that use the network or delete files. Use `/untrust` to forget the project. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
+**[Start a chat](docs/TERMINAL_GOALS.md)**. Open `bh` in a project and type what you need. One prompt handles questions and changes. Choose **Read only**, **Trusted**, **Sandboxed** or **Full access**. Use `/permissions` between messages. Trusted can save project changes. [Sandboxed](docs/TERMINAL_GOALS.md#work-across-folders) can inspect code across folders, edit private copies and run supported scripts in an offline guest. Full access can run commands as you in any folder, including commands that use the network or delete files. Use `/untrust` to forget the project. Type `/` for commands, `?` for shortcuts or [`/statusline`](docs/TERMINAL_GOALS.md#customize-the-bottom-bar) to choose what stays under the composer.
 
 Chat starts with **No task limit**. Choose a deadline or decision and edit limits when you need them. Managed restrictions, resource and spending controls still apply. Press **Ctrl+C** to stop.
 

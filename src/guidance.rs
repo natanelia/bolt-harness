@@ -264,6 +264,7 @@ impl Coaching {
 fn adaptive(r: &Receipt) -> bool {
     matches!(r.provider.as_str(), "local" | "chatgpt")
         && r.host_commands.is_none()
+        && r.sandbox.is_none()
         && r.addons.is_none()
 }
 

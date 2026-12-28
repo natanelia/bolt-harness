@@ -13,6 +13,7 @@ pub mod meter;
 mod order;
 mod pool;
 mod publication;
+pub(crate) use publication::review_sandbox;
 pub use publication::{Package, VerifyExport, export, review_export};
 mod recent;
 mod recovery;
@@ -374,7 +375,7 @@ impl Store {
             clock.guard()?;
             let item = match store.read(&id) {
                 Ok(r) => json!({"task":id,"intent":r.intent,"provider":r.provider,
-                    "recorded":r.status,"started_ms":r.started_ms,"patch_bytes":r.patch.len(),
+                    "recorded":r.status,"started_ms":r.started_ms,"patch_bytes":r.display_patch().len(),
                     "files":r.scope.entries.len(),"first_path":r.scope.entries.keys().next(),
                     "pending":r.outstanding(),"same_build":r.checker==contract::checker_id()}),
                 Err(_) => {
@@ -598,6 +599,8 @@ pub struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) host_commands: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sandbox: Option<Box<crate::sandbox::Report>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub addons: Option<Box<crate::addons::Plan>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pins: Vec<crate::source::scan::Pin>,
@@ -694,7 +697,9 @@ impl Receipt {
         } else {
             hash_json("bolt.authorized-task/1", &task)
         };
-        let base = if self.host_commands.is_some() {
+        let base = if self.sandbox.is_some() {
+            hash_json("bolt.sandbox.task/1", &base)
+        } else if self.host_commands.is_some() {
             hash_json("bolt.host.task/1", &base)
         } else {
             base
@@ -975,6 +980,7 @@ impl Receipt {
                 || !self.valid_host()
                 || self.host_commands.is_some_and(|n| n != 0)
                 || (self.host_commands.is_none()
+                    && self.sandbox.is_none()
                     && !edit::valid_refs(&self.scope, &self.refs, &self.revision, base))
                 || self.answer.is_empty()
                 || !self.patch.is_empty())
@@ -987,7 +993,68 @@ impl Receipt {
         }
         Ok(candidate)
     }
+    /// Display only. Publication, verification and fork all use the ordinary
+    /// patch and must never interpret virtual sandbox names as host paths.
+    pub(crate) fn display_patch(&self) -> &str {
+        self.sandbox
+            .as_ref()
+            .map_or(&self.patch, |report| &report.patch)
+    }
+
     fn valid_host(&self) -> bool {
+        if let Some(report) = &self.sandbox {
+            return self.host_commands.is_none()
+                && self.host == Some(false)
+                && matches!(self.provider.as_str(), "local" | "chatgpt")
+                && (self.intent == "chat"
+                    || (self.intent == "ask" && report.edits == 0 && report.runs.is_empty()))
+                && self.scope.entries.is_empty()
+                // The starting project is a pinned anchor with an empty
+                // selection. Never authorize a frozen subtree in this grant.
+                && self.scope.inventory.project
+                && self.scope.inventory.directories.is_empty()
+                && self.scope.inventory.globs.is_empty()
+                && self.scope.inventory.omitted == 0
+                && self.pins.is_empty()
+                && self.addons.is_none()
+                && self.recipe.is_none()
+                && self.parent.is_none()
+                && self.session.is_none()
+                && self.follow.is_none()
+                && self.frozen.is_none()
+                && self.before.is_none()
+                && self.after.is_none()
+                && self.limits.policy_id.is_none()
+                && !self.limits.bare
+                && !self.limits.no_history
+                && !self.limits.group_launcher
+                && !self.limits.task_launcher
+                && self.status != Status::Verified
+                && (self.status != Status::Answered
+                    || (report.edits == 0 && report.runs.is_empty() &&
+                    !self.trace.spans.iter().any(|s| s.operation=="sandbox_edit")))
+                && self.trace.spans.iter().filter(|s| s.operation=="sandbox_edit" && s.outcome=="complete").count() == report.edits as usize
+                && self.limits.max_changes.is_none_or(|n| report.edits <= n)
+                && self
+                    .limits
+                    .max_guest_runs
+                    .is_none_or(|n| report.runs.len() <= usize::from(n))
+                && self.usage.edits == report.edits
+                && self.usage.checks == 0
+                && self.usage.guest_attempts as usize == report.runs.len()
+                && self.patch.is_empty()
+                && self.revision == self.scope.revision
+                && report.valid()
+                && self.refs.len() <= 16
+                && self.refs.iter().all(|v| {
+                    v["sandboxed"] == true
+                        && v["path"]
+                            .as_str()
+                            .is_some_and(|s| Path::new(s).is_absolute())
+                        && v["line"].as_u64().is_some_and(|n| n > 0)
+                        && v["revision"].as_str().is_some_and(|s| valid_hex(s, 64))
+                });
+        }
         let Some(count) = self.host_commands else {
             return true;
         };
@@ -1107,7 +1174,8 @@ impl Receipt {
             .project_tokens(&self.trace, &self.provider, &mut usage);
         // A stale receipt from another build cannot establish which image
         // it used from this binary's constants.
-        let known_guest = self.frozen.as_ref().is_some_and(|f| f.plan.vm())
+        let known_guest = (self.frozen.as_ref().is_some_and(|f| f.plan.vm())
+            || self.sandbox.as_ref().is_some_and(|s| !s.runs.is_empty()))
             && self.checker == contract::checker_id();
         let billing = match self.provider.as_str() {
             "none" => "No provider.",
@@ -1135,6 +1203,12 @@ impl Receipt {
             "answer":self.answer,"references":self.refs,"explain_change":self.explain_change,
             "obligations":self.obligation_summary(),
             "scope_limit":self.frozen.as_ref().map(|f|f.plan.limitation()).unwrap_or("No executable acceptance contract.")});
+        if let Some(sandbox) = &self.sandbox {
+            result["sandboxed"] = json!({"verified":false,"private_edits":sandbox.edits,
+                "changed_files":sandbox.changes.len(),"patch_bytes":sandbox.patch.len(),
+                "digest":sandbox.digest(),"guest_attempts":sandbox.runs.len(),
+                "script_exits":self.trace.spans.iter().filter(|s|s.operation=="sandbox").map(|s|s.metrics.script_exit).collect::<Vec<_>>()});
+        }
         if let Some(n) = self.host_commands {
             result["host_commands"] = json!(n);
             if n > 0 {
@@ -1544,12 +1618,13 @@ fn replay_frames(
     let mut model_effects = vec![];
     let mut mcp_intent = None;
     let mut host_effects = Vec::new();
+    let mut sandbox_runs = Vec::new();
     let mut codex_attempts = 0usize;
     let mut bedrock_attempts = 0usize;
     let mut lines = vec![];
     let mut chatgpt_attempts = 0usize;
     let mut local_attempts = 0usize;
-    let mut edits = 0;
+    let mut edits = 0u32;
     let mut first_revision = None;
     while !data.is_empty() {
         physical += 1;
@@ -1667,6 +1742,7 @@ fn replay_frames(
                         | "guest_group"
                         | "mcp"
                         | "host"
+                        | "sandbox"
                 )
                 && effects.insert(effect.clone()) =>
             {
@@ -1696,6 +1772,8 @@ fn replay_frames(
                         return Err(damaged());
                     }
                     attempts.push(request.clone());
+                } else if operation == "sandbox" {
+                    sandbox_runs.push((effect.clone(), request.clone()));
                 } else if operation == "host" {
                     host_effects.push(effect.clone());
                 } else if operation == "mcp" {
@@ -1829,6 +1907,7 @@ fn replay_frames(
                         r.limits.group_launcher == guest_groups.contains_key(revision)
                     })
                     && guest_attempts.values().map(Vec::len).sum::<usize>()
+                        + sandbox_runs.len()
                         == r.usage.guest_attempts as usize
                     && guest_attempts.iter().all(|(revision, requests)| {
                         r.frozen.as_ref().is_some_and(|f| {
@@ -1871,6 +1950,14 @@ fn replay_frames(
                         .map(|s| s.metrics.effect_id.as_ref())
                         .eq(host_effects.iter().map(Some))
                     && r.valid_host()
+                    && r.sandbox.as_ref().map_or(&[][..], |s| s.runs.as_slice())
+                        == sandbox_runs
+                    && r.trace
+                        .spans
+                        .iter()
+                        .filter(|s| s.operation == "sandbox")
+                        .map(|s| s.metrics.effect_id.as_ref())
+                        .eq(sandbox_runs.iter().map(|(id, _)| Some(id)))
                     && codex_attempts == r.usage.codex_invocations as usize
                     && chatgpt_attempts == r.usage.chatgpt_requests as usize
                     && (r.provider == "chatgpt" || chatgpt_attempts == 0)
@@ -1908,7 +1995,8 @@ fn replay_frames(
                     && (r.status != Status::Verified || r.validate_regrade().is_ok())
                     && Some(r.binding()) == binding
                     && r.revision == current
-                    && edits == r.usage.edits
+                    && u64::from(edits) + u64::from(r.sandbox.as_ref().map_or(0, |s| s.edits))
+                        == u64::from(r.usage.edits)
                     && candidate.as_deref().unwrap_or("") == r.patch =>
             {
                 if let Some(origin) = &r.parent
@@ -2023,6 +2111,7 @@ mod project_journals {
             install_identity: None,
             install_index: None,
             host_commands: None,
+            sandbox: None,
             addons: None,
             pins: vec![],
             follow: None,

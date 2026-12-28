@@ -404,6 +404,8 @@ pub struct Metrics {
     pub worker_rss_kib: Option<u64>,
     pub command_exit: Option<i32>,
     pub driver_exit: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script_exit: Option<u8>,
     pub truncated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stdout_lost: Option<[u64; 2]>,
@@ -434,6 +436,9 @@ pub struct Span {
 impl Span {
     fn streams_valid(&self) -> bool {
         let m = &self.metrics;
+        if m.script_exit.is_some() != (self.operation == "sandbox" && self.outcome == "complete") {
+            return false;
+        }
         for (lost, count) in [(m.stdout_lost, m.bytes_out), (m.stderr_lost, m.bytes_err)] {
             if let Some([a, b]) = lost
                 && (a >= b || b != count || !m.truncated)
@@ -460,7 +465,10 @@ impl Span {
             HttpBody => matches!(self.operation.as_str(), "chatgpt" | "bedrock"),
             CliStdout => self.operation == "codex",
             LocalFrame => self.operation == "local",
-            GuestStdout => matches!(self.operation.as_str(), "baseline" | "candidate"),
+            GuestStdout => matches!(
+                self.operation.as_str(),
+                "baseline" | "candidate" | "sandbox"
+            ),
         } || (m.headers_us.is_some() && source != HttpBody)
             || (m.first_text_us.is_some()
                 && (self.operation != "chatgpt" || m.first_byte_us.is_none()))

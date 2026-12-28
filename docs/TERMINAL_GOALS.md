@@ -1,6 +1,6 @@
 # Your first task in Bolt
 
-Open Bolt in a project folder and type a question or describe a change. Use the same prompt for both. Select read-only access for investigation. Trusted and Full access can write directly to your checkout.
+Open Bolt in a project folder and type a question or describe a change. Use the same prompt for both. Read only stays in this project. Sandboxed works across folders on private copies. Trusted and Full access can write directly to your checkout.
 
 **No task limit** is the default in `bh`, `bh chat` and `bh tui`. Chat has no preset deadline, decision count or edit count. Press **Ctrl+C** to stop. For example, `bh chat --timeout 600 --max-decisions 12 --max-edits 4` sets all three limits. Each flag also works independently.
 
@@ -20,7 +20,7 @@ In a color terminal your requests appear on the right. Bolt shows its work and t
 
 ## Customize the bottom bar
 
-The bottom bar starts with the model, project and shortcut hint. Your access appears beside the project. Full access moves to the front of the default bar so it stays visible in narrow terminals. Type `/statusline` and press Enter to preview another layout.
+The bottom bar starts with the model, project and shortcut hint. Your access appears beside the project. Sandboxed or Full access moves to the front of the default bar so it stays visible in narrow terminals. Type `/statusline` and press Enter to preview another layout.
 
 - Press **Tab** to cycle through Default, Minimal, Coding, Usage and Off.
 - Type to filter the 44 available fields. Use **↑ ↓** to move, **Space** to add or remove a field, then **← →** to move a selected field earlier or later. **Ctrl+U** clears the filter.
@@ -58,11 +58,11 @@ Use `/find-all ["invoice_total","delivery_fee"]` for several literal searches. O
 
 In Read only or Trusted project chat you can write `Explain @src/cart.py:14-31` or `Compare @src/price.ts and @tests/price.test.ts`. Bolt opens the named lines before the first model decision and supplies current citation handles. This does not grant access. `@./` requires an exact project match. A missing explicit path stops the request locally. Only mention files you want the selected model to see.
 
-Use up to eight space-separated file references with a combined 12 KiB opening. For line ranges, specify lines for each file. A bare reference opens up to 100 lines. A question starting with `Read` or `Inspect` followed by an exact approved path can also start with that file if it fits in 4 KiB. Full access keeps using live inspection.
+Use up to eight space-separated file references with a combined 12 KiB opening. For line ranges, specify lines for each file. A bare reference opens up to 100 lines. A question starting with `Read` or `Inspect` followed by an exact approved path can also start with that file if it fits in 4 KiB. Sandboxed and Full access use targeted path inspection.
 
 ## Large projects
 
-A normal project request starts with a shortlist of up to 24 approved files and 2 KiB of path names. Exact path, filename and stem mentions get priority. Bolt labels incomplete lists and the model can page through matching paths or search the entire selected scope for a literal. The shortlist only changes the initial context. Bolt moves the sealed working files used to select tests into the same task. It checks the selection, contents, directory membership, model and permission again before dispatch. Each new message gets a fresh capture. Every path and content claim still depends on the sealed selection. Full access uses live inspection instead. [Offline catalog test](../scripts/check_catalog.py)
+A normal project request starts with a shortlist of up to 24 approved files and 2 KiB of path names. Exact path, filename and stem mentions get priority. Bolt labels incomplete lists and the model can page through matching paths or search the entire selected scope for a literal. The shortlist only changes the initial context. Bolt moves the sealed working files used to select tests into the same task. It checks the selection, contents, directory membership, model and permission again before dispatch. Each new message gets a fresh capture. Every path and content claim still depends on the sealed selection. Sandboxed and Full access start with an empty file list and open paths on demand. [Offline catalog test](../scripts/check_catalog.py)
 
 ## Project permissions
 
@@ -70,9 +70,9 @@ Check the folder and model when Bolt asks **Trust this project?** Choose a lette
 
 **A name in your request.** With `/help-level guided`, a fresh Read only or Trusted project request can start from the exact line that mentions a named symbol. Try “Which integer initializes batch_size?” A single name in backticks also works. Bolt looks in the approved files for one literal occurrence on a short Python, JavaScript or TypeScript line that resembles a definition. The lookup supplies a fresh span, never permission or a verdict. Duplicate hits, multiple names, a prior conversation, a pinned selection or an add-on leave the choice to the model. A miss still costs one lookup. Check `/why` for its time and bytes. Auto waits until a rejected request or repeated lookup leaves the model without a span. It can then try once within the existing budget. Minimal skips both. See [how Bolt adapts](LEARNING.md#starting-from-a-name).
 
-**Follow-ups.** Ordinary project chat keeps up to two earlier requests in memory. On the same view Bolt can include a short prior answer and the locations it cited. After a Trusted save, Bolt can point to the first changed line in up to three files, including after you return to Read only. For either kind of hint, each file must still be in scope with the same content and file permissions on disk. These are hints for fresh inspection. They cannot authorize another action. Changing the source drops the old answer from the next request. Leaving Full access removes live turns. Changing project, account or external grant clears this memory. Type `/forget` to clear it yourself.
+**Follow-ups.** Ordinary project chat keeps up to two earlier requests in memory. On the same view Bolt can include a short prior answer and the locations it cited. After a Trusted save, Bolt can point to the first changed line in up to three files, including after you return to Read only. For either kind of hint, each file must still be in scope with the same content and file permissions on disk. These are hints for fresh inspection. They cannot authorize another action. Changing the source drops the old answer from the next request. Leaving Sandboxed or Full access removes those turns from model context. Your sign-in, compatible prompt prefix and usage counters can carry across a deliberate change. Changing project, account or external grant clears this memory. Type `/forget` to clear it yourself.
 
-Use `/skill PATH`, `/extension PATH` or `/code-mode on` to select reviewed, read-only add-ons. Approve the exact selection once with your project permissions. Repeated messages can use the same selection. A different tool list or changed document needs a fresh decision. Full access pauses these add-ons. A launcher-provided MCP connection keeps its separate review and one-call limit.
+Use `/skill PATH`, `/extension PATH` or `/code-mode on` to select reviewed, read-only add-ons. Approve the exact selection once with your project permissions. Repeated messages can use the same selection. A different tool list or changed document needs a fresh decision. Sandboxed and Full access pause these add-ons. A launcher-provided MCP connection keeps its separate review and one-call limit.
 
 Use `/learning` to inspect the [repeated-question routine](LEARNING.md). Add **Cache share** to the status line to see the share of input tokens read from cache on turns that report it. A star means partial coverage. A missing value stays unknown. A compatible, explicitly enabled [local CPU peer](../integrations/local/README.md) can reuse one prompt prefix. An intentional permission change keeps its namespace within this chat. Every new action is checked against the current permission.
 
@@ -80,11 +80,24 @@ Use `/learning` to inspect the [repeated-question routine](LEARNING.md). Add **C
 | --- | --- | --- |
 | **r · Read only** | Inspect supported source and answer questions. No edits or project tests. | Saved for this folder and model |
 | **y · Trusted** | Inspect the project, run supported checks in isolation and save changes to eligible existing source files. | Saved for this folder and model |
+| **s · Sandboxed** | Inspect eligible source in any folder. Edit private copies and run supported scripts in the offline Linux guest. No host commands or direct saves. | Current terminal only |
 | **f · Full access** | Read live paths and run programs directly as your OS user in any folder, with network access. This includes changing and deleting files. | Current terminal only |
 
-**n** cancels. Each choice can share your prompt, permitted source including untracked code and tool results with the selected model. Full access is unavailable under a managed policy. When you change permissions, the new choice applies to subsequent actions. It cannot undo a previous operation or recall data that has already been sent.
+**n** cancels. Each choice can share your prompt, permitted source including untracked code and tool results with the selected model. Sandboxed and Full access are unavailable under a managed policy. When you change permissions, the new choice applies to subsequent actions. It cannot undo a previous operation or recall data that has already been sent.
 
 ### Work across folders
+
+Choose **Sandboxed** in `/permissions` to work on two folders without giving Bolt permission to change either checkout.
+
+> Compare total.py with the rate calculation in ../billing/rate.py. Adjust both in private and show me the diff.
+
+Name relative paths from the starting project, absolute paths, or a path under your home folder. Use `/view ../billing/rate.py` for a local preview. Bolt loads the files the model asks for. A directory listing contains names only. Hidden folders, system paths, sensitive names, links, special files and unsupported source are excluded. Untracked code can be read. A supported file can still contain private information. Only select a model you trust with those excerpts.
+
+A private edit needs exact current text. Bolt rechecks the originals before accepting a batch. If one file changed, the entire batch stops. `/review` shows each private name, original path and diff. `/export DIR` asks before creating a new directory outside the affected folders and Bolt state. It writes `change.patch`, `sandbox.json` with original paths and file hashes, and a `COMPLETE` seal. Treat the package as private. Review and merge it manually. Switching permissions never applies the patch.
+
+On a [configured Linux x86-64 host](RUNNER.md), a model can run a Python, JavaScript or TypeScript file against the opened copies. Each run starts in a fresh offline guest. The guest sees `project/` plus virtual folders such as `folder1/`. Host absolute paths, dependencies and other files are unavailable there. Generated scratch changes do not become edits. The script exit and output are unverified observations. If the guest is unavailable, execution stops. Use `/ask` to exclude both edits and execution for one question.
+
+The working set has an 8 MiB copy allowance, 256 active spans and a 160 KiB combined diff. The current guest accepts 64 source files, 128 KiB per source and 512 KiB of packed input including metadata and the driver. These are limits on a single isolated launch. They do not limit how many files a project can have. Each output stream has a 4 KiB limit. Bolt reports when inputs or results do not fit.
 
 In Full access, name files in the message. For example, ask “Compare the translations in ~/app/en.json and ~/site/en.json and add the missing entries to the site.” Relative paths still start in your original project. Type `/view /absolute/path` to preview a short text file locally. Use `/project PATH` only to change the starting folder in a chat without a saved checkpoint.
 

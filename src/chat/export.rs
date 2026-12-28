@@ -1,4 +1,4 @@
-//! A separate one-use input path for an inert, verified package. A model
+//! A separate one-use input path for an inert, reviewed package. A model
 //! reply, command submission or previous prompt cannot supply the response.
 use super::*;
 use crate::{policy::Right, store};
@@ -21,6 +21,47 @@ impl Session {
             .permit(Some(&project), &[Right::Read, Right::Export])?;
         let db = store::Store::open(self.state.as_deref(), Some(&project), false)?;
         let r = db.read(task)?;
+        if r.sandbox.is_some() {
+            let access = self
+                .lookup_access(clock)?
+                .filter(|a| a.permissions == b's')
+                .ok_or_else(|| {
+                    Problem::blocked(
+                        "Choose Sandboxed in /permissions to export a private sandbox diff.",
+                    )
+                })?;
+            let seal = store::review_sandbox(
+                &db,
+                &r,
+                &access,
+                path,
+                clock,
+                |destination, seal| {
+                    let exact = destination
+                        .to_str()
+                        .filter(|p| !p.chars().any(char::is_control))
+                        .ok_or_else(|| Problem::blocked("Choose a readable UTF-8 destination."))?;
+                    ui.review(&r, None)?;
+                    ui.progress("export", json!({"sandboxed":true}), &format!(
+                    "Export private diff · unverified\n  Destination  {exact}\n  Package      {seal}\n  Files        change.patch and sandbox.json with original paths\n  No changes will be applied."))?;
+                    ui.confirm_notice(clock)?;
+                    confirm::prompt(
+                        ui,
+                        clock,
+                        self.plain,
+                        &mut self.unfinished_confirmation,
+                        "Export",
+                    )
+                    .map(drop)
+                },
+            )?;
+            return ui.answer(
+                &format!(
+                    "Exported private diff · unverified · checkout untouched\n  Seal      {seal}"
+                ),
+                json!({"seal":seal,"host_changes":false,"verified":false,"sandboxed":true}),
+            );
+        }
         if r.scope.root != project
             || r.status != Status::Verified
             || r.limits.policy_id != clock.limits.policy_id

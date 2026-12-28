@@ -93,7 +93,7 @@ pub enum Inspection {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Invocation {
-    Host {
+    Command {
         name: String,
         cwd: String,
         argv: Vec<String>,
@@ -229,10 +229,14 @@ impl Action {
                     }
                 }
             }
-            Self::Run(Invocation::Host { name, cwd, argv }) => {
-                if name != "host" || argv.is_empty() || argv.len() > 256 || argv[0].is_empty() {
+            Self::Run(Invocation::Command { name, cwd, argv }) => {
+                if !matches!(name.as_str(), "host" | "sandbox")
+                    || argv.is_empty()
+                    || argv.len() > 256
+                    || argv[0].is_empty()
+                {
                     return Err(Problem::partial(
-                        "Use run with name host, a working directory and a nonempty argv.",
+                        "Use run with the authorized name, a working directory and a nonempty argv.",
                     ));
                 }
                 if cwd.contains(['\r', '\n', '\t']) || argv[0].contains(['\r', '\n', '\t']) {
@@ -351,8 +355,12 @@ fn action_schema(tools: ToolSet, session: bool) -> Value {
         actions.push(object(
             json!({"op":op("inspect"),"path_contains":text,"offset":number}),
         ));
-        actions.push(object(json!({"op":op("run"),"name":op("host"),"cwd":text,
-            "argv":{"type":"array","items":text,"minItems":1,"maxItems":256}})));
+        // Keep the same grammar when access changes. An operation name
+        // always selects exactly one executor. Never fall back to the host.
+        for command in ["host", "sandbox"] {
+            actions.push(object(json!({"op":op("run"),"name":op(command),"cwd":text,
+                "argv":{"type":"array","items":text,"minItems":1,"maxItems":256}})));
+        }
     }
     if !session && tools.skill_slots > 0 {
         // Slot names keep the grammar free of external text and cannot
