@@ -119,6 +119,9 @@ pub struct PathCursor {
 pub struct Observation {
     lines: Option<String>,
     pin: Pin,
+    // Keep a single tree comparison across intervening member views.
+    // Never keep hits, text or a usable selection from the earlier search.
+    tree: Option<Box<Pin>>,
     policy: Option<String>,
 }
 
@@ -127,13 +130,31 @@ impl Observation {
         &self.pin
     }
 
+    pub(crate) fn after_view(&mut self, prior: Option<Self>) {
+        let Some(previous) = prior else { return };
+        if self.pin.directory || previous.policy != self.policy {
+            return;
+        }
+        let tree = if previous.pin.directory {
+            Some(Box::new(previous.pin))
+        } else {
+            previous.tree
+        };
+        self.tree = tree.filter(|p| selection::member(&p.path, &self.pin.path));
+    }
+
     fn matches(&self, scan: &Scan<'_>, path: &str, directory: bool, revision: &str) -> bool {
+        let pin = if directory {
+            self.tree.as_deref().unwrap_or(&self.pin)
+        } else {
+            &self.pin
+        };
         self.policy == scan.clock.limits.policy_id
             && scan.paths.is_none()
             && scan.input.live()
-            && self.pin.path == path
-            && self.pin.directory == directory
-            && self.pin.revision == revision
+            && pin.path == path
+            && pin.directory == directory
+            && pin.revision == revision
     }
 }
 
@@ -933,6 +954,7 @@ impl Scan<'_> {
             status: ui.answer(&text, result)?,
             cursor,
             scan: Some(Observation {
+                tree: None,
                 lines: None,
                 pin: Pin {
                     path: path.to_owned(),
@@ -1464,6 +1486,46 @@ mod tests {
     }
 
     #[test]
+    fn member_views_keep_one_comparison_without_reviving_a_selection() {
+        let make = |path: &str, directory: bool| Observation {
+            tree: None,
+            lines: directory.then(|| "lib/rate.py:1".into()),
+            pin: Pin {
+                directory,
+                path: path.into(),
+                revision: if directory { "tree" } else { "member" }.into(),
+            },
+            policy: None,
+        };
+        let clock = Clock::new(Limits::new(20, 1024), Arc::new(AtomicBool::new(false)));
+        let scan = scanner(&clock, &[], None).unwrap();
+        let mut prior = make("lib", true);
+        for path in ["lib/a.py", "lib/sub/b.js", "lib/a.py"] {
+            let mut current = make(path, false);
+            current.after_view(Some(prior));
+            assert!(current.matches(&scan, "lib", true, "tree"));
+            assert!(current.matches(&scan, path, false, "member"));
+            assert!(!current.matches(&scan, ".", true, "tree"));
+            assert!(!current.matches(&scan, "lib", true, "new"));
+            assert!(!current.matches(&scan, "lib", false, "tree"));
+            assert!(current.selection().is_err());
+            assert_eq!(current.pin().path, path);
+            prior = current;
+        }
+        let mut outside = make("library/same.py", false);
+        outside.after_view(Some(prior));
+        assert!(outside.tree.is_none());
+        let mut member = make("lib/same.py", false);
+        let mut old = make("lib", true);
+        old.policy = Some("expired".into());
+        member.after_view(Some(old));
+        assert!(member.tree.is_none());
+        let mut replacement = make("app", true);
+        replacement.after_view(Some(make("lib", true)));
+        assert!(replacement.tree.is_none());
+    }
+
+    #[test]
     fn changed_second_walk_exposes_a_different_revision_even_without_a_hit() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("same.py");
@@ -1495,6 +1557,7 @@ mod tests {
         let (version, hits) = pass("price");
         assert_eq!(hits, 1);
         let mut prior = Observation {
+            tree: None,
             lines: None,
             pin: Pin {
                 directory: true,

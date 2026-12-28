@@ -163,6 +163,7 @@ mod tests {
             let mut scan = scanner(&clock, &terms, None).unwrap();
             let revision = scan.pass(path, ".", true).unwrap();
             Observation {
+                tree: None,
                 lines: lines(&scan.patterns),
                 policy: None,
                 pin: Pin {

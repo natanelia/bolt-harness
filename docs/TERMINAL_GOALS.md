@@ -56,6 +56,8 @@ After choosing project permissions in this chat, try `/files`, `/find invoice_to
 
 Use `/find-all ["invoice_total","delivery_fee"]` for several literal searches. On a large, flat Linux x86-64 source directory, `/find-all --parallel ["invoice_total","delivery_fee"]` can use [three readers](SEARCH8192.md). It reports when it falls back to the ordinary reader.
 
+You can search a folder, read a match, then search again. Bolt reopens every eligible file and rechecks membership. If the full revision still matches, that fresh read is enough. A changed tree takes a second pass. A preview only keeps the folder digest for comparison. `/pick matches` still requires a new search after a preview.
+
 ## Point to a file in your message
 
 In Read only or Trusted project chat you can write `Explain @src/cart.py:14-31` or `Compare @src/price.ts and @tests/price.test.ts`. Bolt opens the named lines before the first model decision and supplies current citation handles. This does not grant access. `@./` requires an exact project match. A missing explicit path stops the request locally. Only mention files you want the selected model to see.

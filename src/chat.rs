@@ -399,6 +399,12 @@ impl Session {
         Ok(id.into())
     }
     fn parse(&mut self, op: &str, arg: &str, ordinary: bool) -> Result<Action> {
+        if matches!(op, "project" | "permissions" | "untrust" | "login") {
+            // A newly granted project, even with the same permission, starts
+            // with a fresh comparison. The model prefix is independent.
+            self.last_scan = None;
+            self.cursor = None;
+        }
         if op == "project" && !arg.is_empty() {
             return Ok(Action::Project(PathBuf::from(arg)));
         }
@@ -1190,8 +1196,11 @@ impl Session {
                 self.cursor = None;
                 let prior = self.last_scan.take();
                 self.lookup(request, ui, &clock, prior.as_ref())
-                    .map(|answer| {
+                    .map(|mut answer| {
                         self.cursor = answer.cursor;
+                        if let Some(scan) = &mut answer.scan {
+                            scan.after_view(prior);
+                        }
                         self.last_scan = answer.scan;
                         if matches!(self.cursor, Some(Cursor::Paths(_))) {
                             println!("  /more  next page of names");

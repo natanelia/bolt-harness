@@ -208,6 +208,7 @@ mod tests {
         previous.offset = 12;
         assert!(!ok(&previous));
         let observation = Observation {
+            tree: None,
             lines: None,
             pin: Pin {
                 path: "shop".into(),
