@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import archived11
 import check_release11 as gate
 import audit_sandbox11 as sandbox
 
@@ -72,7 +73,7 @@ class Release(unittest.TestCase):
             row = rows[name] = json.loads((folder / (name + ".json")).read_bytes())
             self.assertEqual(row["binary"], gate.EXECUTABLE)
             path = gate.ROOT / "scripts" / ("check_" + driver + ".py")
-            self.assertEqual(row["script"], gate.sha(path.read_bytes()))
+            self.assertEqual(row["script"], archived11.recorder(path))
         login = rows["login"]
         self.assertFalse(login["external_network"] or login["live_login"] or login["real_inference"])
         self.assertTrue(login["empty_path"])

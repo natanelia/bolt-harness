@@ -1,0 +1,28 @@
+"""Offline-only recorder identities in 97571bd and the corresponding reviewed readers.
+
+The executable and checker are independently pinned by check_release11.
+Use this table only for replay of alpha.11. Captures identify their own code.
+"""
+from recorded_reader import verified
+
+RECORDS = {
+    # alpha.12 adds explicit Sandboxed and managed permission display checks.
+    "scripts/check_chat_goal.py": (
+        "9b7df9bc975e9517fbf8657ee5fa0ce7a65a4a310ded13e6f6b4e12518876556",
+        "b7b8392623e392c8a49a33f02fcc924c0a0a6f3d9586c48500095301aba6f3f1",
+    ),
+    # Replay .11 from its immutable checker source on subsequent releases.
+    "scripts/check_addon_repair.py": (
+        "95737f9ca097a7447df67f93a4bbfdc60d2630dd9e1ce14ea12adbb25a6dfed7",
+        "270380a3e1cc6ce7a957b75343276dfb9428c14ee4b13d329cbe495ff642c72d",
+    ),
+    # Only offline replay reads this map. New captures require matching sources.
+    "scripts/check_pricing11.py": (
+        "b965abbac17dfb6eac1a818713053b26bd3b96e19659b043863ee032a8949d12",
+        "3c05351ebd8b406f18dabc05602388930fce73c116256b8429e11369b2be2053",
+    ),
+}
+
+
+def recorder(path):
+    return verified(path, RECORDS, "alpha.11")

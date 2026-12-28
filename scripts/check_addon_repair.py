@@ -26,6 +26,7 @@ import threading
 import time
 
 import archived10
+import check_release11 as alpha11
 import audit_platforms as platforms
 import audit_platforms8 as alpha8
 import bench_engine_probe as engine
@@ -315,6 +316,8 @@ def audit_report(path: Path, sha256: str):
     elif sha256 == archived10.LINUX:
         from check_release10 import receipt_inputs
         source = receipt_inputs(sha256)
+    elif sha256 == alpha11.EXECUTABLE:
+        source = alpha11.input_files()
     else:
         source = platforms.current_inputs(ROOT)
     _, checker = check_fingerprint(source, engine.IMAGE, True)

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 
+import archived11
 import check_addon_repair as repair
 import check_pricing10 as previous
 import check_release11 as release
@@ -28,7 +29,7 @@ REPAIR, FOLDER = previous.REPAIR, previous.FOLDER
 FILES = (REPAIR, "pricing/report.json", "pricing/checkout.patch", *(f"pricing/{case}.jsonl" for case in CASES))
 
 
-def driver():
+def driver(*, archived=False):
     """Give the shared three-case grader a private module and current recorder identities."""
     study = previous.driver()
     study.release = release
@@ -37,8 +38,11 @@ def driver():
     def reference(path, binary):
         require(binary == release.EXECUTABLE, "Wrong alpha.11 controller")
         summary, trials, patch = original(path, binary)
+        if archived:
+            summary["producer"] = archived11.recorder(Path(repair.__file__))
+        wrapper = archived11.recorder(HERE) if archived else sha(HERE)
         summary.update(schema="bolt.checkout-boundaries/5", controller=release.CONTROLLER,
-                       shared=summary["wrapper"], wrapper=sha(HERE), peer=sha(Path(repair.peer.__file__)),
+                       shared=summary["wrapper"], wrapper=wrapper, peer=sha(Path(repair.peer.__file__)),
                        addons=sha(Path(repair.addons.__file__)), handbook=sha(repair.addons.HANDBOOK))
         return summary, trials, patch
 
@@ -67,7 +71,7 @@ def replay(folder, build=None):
         require(build.version == release.VERSION and build.header["revision"] == release.CONTROLLER
                 and build.linux["sha256"] == release.EXECUTABLE and build.image == IMAGE
                 and build.checker == checker, "Different checkout build")
-    study = driver()
+    study = driver(archived=True)
     path = folder / REPAIR
     proof = study.reference(path, release.EXECUTABLE)
     summary = proof[0]
@@ -109,6 +113,8 @@ def capture(folder, binary):
     binary = binary.resolve(strict=True)
     body = read(binary, 32 * MIB)
     require(package.sha(body) == release.EXECUTABLE, "Wrong alpha.11 executable")
+    require(release.core.platform.version_at(release.ROOT) == release.VERSION,
+            "Run capture from the original alpha.11 release source")
     package.inspect_native(LINUX, body)
     image, _, checker = package.controller_identity(release.input_files(), {LINUX: body}, True)
     require(image == IMAGE, "Unexpected checkpoint image")

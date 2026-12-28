@@ -4,7 +4,7 @@ First column is the recorder in 1b83ad89722a116cf47e5d40ff24268d9eb178ae.
 The second column is the approved reader. Hashes for other inputs are never
 translated. In particular a new measurement must always use live identities.
 """
-from hashlib import sha256
+from recorded_reader import verified
 from pathlib import Path
 
 LINUX = "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10"
@@ -28,7 +28,7 @@ RECORDS = {
     ),
     "scripts/check_addon_repair.py": (
         "aed1cd43f9d5d01a269edfed5507a913babbeed4ed353c8ad586397451433709",
-        "95737f9ca097a7447df67f93a4bbfdc60d2630dd9e1ce14ea12adbb25a6dfed7",
+        "270380a3e1cc6ce7a957b75343276dfb9428c14ee4b13d329cbe495ff642c72d",
     ),
     "scripts/check_pricing10.py": (
         "833a5c5fa539994b8ba51f52e6febe83eb47d6963284bbf06fa7256949b2149a",
@@ -46,19 +46,4 @@ def pinned(path):
 
 
 def recorder(path):
-    """Verify the reader at this exact source path before using its old identity."""
-    relative = path.relative_to(ROOT).as_posix()
-    if not path.is_file() or path.is_symlink():
-        raise ValueError("Missing or linked reader for " + relative)
-    with path.open("rb") as stream:
-        data = stream.read(2 * 1024 * 1024 + 1)
-    if not data or len(data) > 2 * 1024 * 1024:
-        raise ValueError("Invalid alpha.10 reader size for " + relative)
-    actual = sha256(data).hexdigest()
-    versions = RECORDS.get(relative)
-    if versions is None:
-        return actual
-    recorded, reviewed = versions
-    if actual != reviewed:
-        raise ValueError("Unreviewed alpha.10 reader for " + relative)
-    return recorded
+    return verified(path, RECORDS, "alpha.10")
