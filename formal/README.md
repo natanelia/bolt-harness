@@ -71,6 +71,16 @@ python3 -ISB formal/check_project_addons.py --audit /tmp/new-project-addons.json
 python3 -EsB scripts/check_project_skills.py /absolute/path/to/bh
 ```
 
+## Finishing an exact edit in one decision
+
+[GuidedFinish](GuidedFinish.md) follows one guided change plus a closing
+summary from the current prompt through private sealing and the Trusted save
+barriers. A combined finish can save a file while the result remains
+unverified. The [runtime test](check_guided_finish_runtime.py) tries a
+misleading summary, a cue from an earlier decision, concurrent revocation
+and renewal, and exact UTF-8 boundaries. The [reproduction guide](GuidedFinish.md#reproduce)
+includes the offline audit and both model checkers.
+
 ## Saving and reviewing a Trusted edit
 
 [TrustedSave](TrustedSave.tla) follows a project save after the private journal commits. File A can succeed before file B is denied or interrupted. The saved prefix stays visible in the model, the effect remains unresolved and the original files remain on hold. The journal added `Installing` and `Installed` records in `b71a7d4` and save timing in `5b154d0`. The model explores 102 journal suffixes and 91 backup and timing combinations. It retains all 420 older cases for task files with separate `.install` and `.installed` markers.

@@ -1,0 +1,1136 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 10,
+      "generated": 1084,
+      "mutations": {
+        "absent_old": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "accept_every_span": {
+          "steps": 3,
+          "violated": "Current"
+        },
+        "accept_late": {
+          "steps": 10,
+          "violated": "Verdict"
+        },
+        "accept_private": {
+          "steps": 7,
+          "violated": "Verdict"
+        },
+        "accept_summary": {
+          "steps": 10,
+          "violated": "Verdict"
+        },
+        "accept_unknown": {
+          "steps": 10,
+          "violated": "Verdict"
+        },
+        "after_guard": {
+          "steps": 6,
+          "violated": "Conclusion"
+        },
+        "allow_badBase": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_badSpan": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_blank": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_branch": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_changed": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_checkFail": {
+          "steps": 6,
+          "violated": "NoPromotion"
+        },
+        "allow_corrupt": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "allow_crash": {
+          "steps": 9,
+          "violated": "Lost"
+        },
+        "allow_delete": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_deletion": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_deny": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_drift": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_emptyOld": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_fileLimit": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_follow": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_intentSync": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "allow_latePolicy": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_lateRenew": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_lateRevoke": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_limit": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_lost": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "allow_missingCheck": {
+          "steps": 6,
+          "violated": "NoPromotion"
+        },
+        "allow_newCR": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_newLF": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_noEdits": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_noSpan": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_null": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_number": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_oldCR": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_oldLF": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_oldSpan": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_parent": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_preimage": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_priorEdit": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_problem": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_protected": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_race": {
+          "steps": 9,
+          "violated": "Lost"
+        },
+        "allow_recipe": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_replace": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_replay": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_revokeBeforeIntent": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "allow_same": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_sealGuard": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_sensitive": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_session": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_several": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_shortIntent": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "allow_spanDigest": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_staged": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_staleBase": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "allow_sync": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_syncFailure": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "allow_torn": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "allow_unknown": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_unsafeEdit": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_unsupported": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_wide": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_wrongCandidate": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_wrongGrant": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_wrongTarget": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "always_decline": {
+          "steps": 7,
+          "violated": "Complete"
+        },
+        "blanket_fallback": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "charge_extra": {
+          "steps": 6,
+          "violated": "Calls"
+        },
+        "commit_missing": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "drop_last_position": {
+          "steps": 2,
+          "violated": "Unique"
+        },
+        "drop_unpaired": {
+          "steps": 3,
+          "violated": "Ordinary"
+        },
+        "early_prose": {
+          "steps": 4,
+          "violated": "PrivateFirst"
+        },
+        "empty_batch": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "failed_baseline": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "first_match": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "first_only": {
+          "steps": 2,
+          "violated": "Unique"
+        },
+        "forget_pending": {
+          "steps": 3,
+          "violated": "NoEffect"
+        },
+        "generic_chat": {
+          "steps": 3,
+          "violated": "Current"
+        },
+        "hide_uncertainty": {
+          "steps": 10,
+          "violated": "Recovery"
+        },
+        "ignore_effect": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "ignore_problem": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "implicit": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "implicit_finish": {
+          "steps": 6,
+          "violated": "Conclusion"
+        },
+        "long_replacement": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "long_summary": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "lose_late_stop": {
+          "steps": 10,
+          "violated": "Stop"
+        },
+        "lose_prefix": {
+          "steps": 2,
+          "violated": "Preserve"
+        },
+        "lose_suffix": {
+          "steps": 2,
+          "violated": "Preserve"
+        },
+        "lost_original": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "many_edits": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "no_room": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "offer_contract": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "offer_explanation": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "partial_only": {
+          "steps": 7,
+          "violated": "Explicit"
+        },
+        "prior_turn": {
+          "steps": 3,
+          "violated": "Current"
+        },
+        "prose_verifies": {
+          "steps": 6,
+          "violated": "NoPromotion"
+        },
+        "revoke_ignored": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "same_rights": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "schema_is_offer": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "skip_overlaps": {
+          "steps": 2,
+          "violated": "Unique"
+        },
+        "skip_postimage": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "start_check_early": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "tool_is_grant": {
+          "steps": 3,
+          "violated": "Current"
+        },
+        "truncate_replacement": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "truncate_summary": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "unsettled_reply": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "vary_schema": {
+          "steps": 2,
+          "violated": "Stable"
+        },
+        "wide_line": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "wrong_result": {
+          "steps": 2,
+          "violated": "Preserve"
+        }
+      },
+      "states": 619,
+      "version": "0.0.24",
+      "witnesses": {
+        "Checked": {
+          "steps": 10,
+          "violated": "UnreachableChecked"
+        },
+        "CheckedLate": {
+          "steps": 10,
+          "violated": "UnreachableCheckedLate"
+        },
+        "CheckedLost": {
+          "steps": 10,
+          "violated": "UnreachableCheckedLost"
+        },
+        "Fallback": {
+          "steps": 10,
+          "violated": "UnreachableFallback"
+        },
+        "FreshBeforeSwap": {
+          "steps": 9,
+          "violated": "UnreachableFreshBeforeSwap"
+        },
+        "Generic": {
+          "steps": 3,
+          "violated": "UnreachableGeneric"
+        },
+        "Incomplete": {
+          "steps": 7,
+          "violated": "UnreachableIncomplete"
+        },
+        "IntentLost": {
+          "steps": 8,
+          "violated": "UnreachableIntentLost"
+        },
+        "Late": {
+          "steps": 10,
+          "violated": "UnreachableLate"
+        },
+        "Later": {
+          "steps": 10,
+          "violated": "UnreachableLater"
+        },
+        "LostAck": {
+          "steps": 10,
+          "violated": "UnreachableLostAck"
+        },
+        "Middle": {
+          "steps": 2,
+          "violated": "UnreachableMiddle"
+        },
+        "MoreProblems": {
+          "steps": 7,
+          "violated": "UnreachableMoreProblems"
+        },
+        "NoProgress": {
+          "steps": 7,
+          "violated": "UnreachableNoProgress"
+        },
+        "Omitted": {
+          "steps": 7,
+          "violated": "UnreachableOmitted"
+        },
+        "Overlap": {
+          "steps": 2,
+          "violated": "UnreachableOverlap"
+        },
+        "Pending": {
+          "steps": 3,
+          "violated": "UnreachablePending"
+        },
+        "PostSeal": {
+          "steps": 7,
+          "violated": "UnreachablePostSeal"
+        },
+        "Raced": {
+          "steps": 9,
+          "violated": "UnreachableRaced"
+        },
+        "ReadOnly": {
+          "steps": 3,
+          "violated": "UnreachableReadOnly"
+        },
+        "Renewed": {
+          "steps": 3,
+          "violated": "UnreachableRenewed"
+        },
+        "Saved": {
+          "steps": 10,
+          "violated": "UnreachableSaved"
+        },
+        "SealFailed": {
+          "steps": 5,
+          "violated": "UnreachableSealFailed"
+        },
+        "StaleOffer": {
+          "steps": 3,
+          "violated": "UnreachableStaleOffer"
+        },
+        "Unguided": {
+          "steps": 3,
+          "violated": "UnreachableUnguided"
+        },
+        "Unverified": {
+          "steps": 10,
+          "violated": "UnreachableUnverified"
+        },
+        "WrongBase": {
+          "steps": 4,
+          "violated": "UnreachableWrongBase"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 10,
+      "generated": 1084,
+      "mutations": {
+        "absent_old": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "accept_every_span": {
+          "steps": 3,
+          "violated": "Current"
+        },
+        "accept_late": {
+          "steps": 10,
+          "violated": "Verdict"
+        },
+        "accept_private": {
+          "steps": 7,
+          "violated": "Verdict"
+        },
+        "accept_summary": {
+          "steps": 10,
+          "violated": "Verdict"
+        },
+        "accept_unknown": {
+          "steps": 10,
+          "violated": "Verdict"
+        },
+        "after_guard": {
+          "steps": 6,
+          "violated": "Conclusion"
+        },
+        "allow_badBase": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_badSpan": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_blank": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_branch": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_changed": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_checkFail": {
+          "steps": 6,
+          "violated": "NoPromotion"
+        },
+        "allow_corrupt": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "allow_crash": {
+          "steps": 9,
+          "violated": "Lost"
+        },
+        "allow_delete": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_deletion": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_deny": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_drift": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_emptyOld": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_fileLimit": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_follow": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_intentSync": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "allow_latePolicy": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_lateRenew": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_lateRevoke": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_limit": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_lost": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "allow_missingCheck": {
+          "steps": 6,
+          "violated": "NoPromotion"
+        },
+        "allow_newCR": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_newLF": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_noEdits": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_noSpan": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_null": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_number": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_oldCR": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_oldLF": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_oldSpan": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_parent": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_preimage": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_priorEdit": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_problem": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_protected": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_race": {
+          "steps": 9,
+          "violated": "Lost"
+        },
+        "allow_recipe": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_replace": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_replay": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_revokeBeforeIntent": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "allow_same": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_sealGuard": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_sensitive": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_session": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_several": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_shortIntent": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "allow_spanDigest": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_staged": {
+          "steps": 9,
+          "violated": "Fresh"
+        },
+        "allow_staleBase": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "allow_sync": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "allow_syncFailure": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "allow_torn": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "allow_unknown": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_unsafeEdit": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "allow_unsupported": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_wide": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "allow_wrongCandidate": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_wrongGrant": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "allow_wrongTarget": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "always_decline": {
+          "steps": 7,
+          "violated": "Complete"
+        },
+        "blanket_fallback": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "charge_extra": {
+          "steps": 6,
+          "violated": "Calls"
+        },
+        "commit_missing": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "drop_last_position": {
+          "steps": 2,
+          "violated": "Unique"
+        },
+        "drop_unpaired": {
+          "steps": 3,
+          "violated": "Ordinary"
+        },
+        "early_prose": {
+          "steps": 4,
+          "violated": "PrivateFirst"
+        },
+        "empty_batch": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "failed_baseline": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "first_match": {
+          "steps": 5,
+          "violated": "Exact"
+        },
+        "first_only": {
+          "steps": 2,
+          "violated": "Unique"
+        },
+        "forget_pending": {
+          "steps": 3,
+          "violated": "NoEffect"
+        },
+        "generic_chat": {
+          "steps": 3,
+          "violated": "Current"
+        },
+        "hide_uncertainty": {
+          "steps": 10,
+          "violated": "Recovery"
+        },
+        "ignore_effect": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "ignore_problem": {
+          "steps": 7,
+          "violated": "Accounted"
+        },
+        "implicit": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "implicit_finish": {
+          "steps": 6,
+          "violated": "Conclusion"
+        },
+        "long_replacement": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "long_summary": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "lose_late_stop": {
+          "steps": 10,
+          "violated": "Stop"
+        },
+        "lose_prefix": {
+          "steps": 2,
+          "violated": "Preserve"
+        },
+        "lose_suffix": {
+          "steps": 2,
+          "violated": "Preserve"
+        },
+        "lost_original": {
+          "steps": 8,
+          "violated": "Durable"
+        },
+        "many_edits": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "no_room": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "offer_contract": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "offer_explanation": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "partial_only": {
+          "steps": 7,
+          "violated": "Explicit"
+        },
+        "prior_turn": {
+          "steps": 3,
+          "violated": "Current"
+        },
+        "prose_verifies": {
+          "steps": 6,
+          "violated": "NoPromotion"
+        },
+        "revoke_ignored": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "same_rights": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "schema_is_offer": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "skip_overlaps": {
+          "steps": 2,
+          "violated": "Unique"
+        },
+        "skip_postimage": {
+          "steps": 10,
+          "violated": "Acknowledged"
+        },
+        "start_check_early": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "tool_is_grant": {
+          "steps": 3,
+          "violated": "Current"
+        },
+        "truncate_replacement": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "truncate_summary": {
+          "steps": 2,
+          "violated": "Shape"
+        },
+        "unsettled_reply": {
+          "steps": 3,
+          "violated": "Blocked"
+        },
+        "vary_schema": {
+          "steps": 2,
+          "violated": "Stable"
+        },
+        "wide_line": {
+          "steps": 2,
+          "violated": "Offered"
+        },
+        "wrong_result": {
+          "steps": 2,
+          "violated": "Preserve"
+        }
+      },
+      "states": 619,
+      "version": "1.8.0",
+      "witnesses": {
+        "Checked": {
+          "steps": 10,
+          "violated": "UnreachableChecked"
+        },
+        "CheckedLate": {
+          "steps": 10,
+          "violated": "UnreachableCheckedLate"
+        },
+        "CheckedLost": {
+          "steps": 10,
+          "violated": "UnreachableCheckedLost"
+        },
+        "Fallback": {
+          "steps": 10,
+          "violated": "UnreachableFallback"
+        },
+        "FreshBeforeSwap": {
+          "steps": 9,
+          "violated": "UnreachableFreshBeforeSwap"
+        },
+        "Generic": {
+          "steps": 3,
+          "violated": "UnreachableGeneric"
+        },
+        "Incomplete": {
+          "steps": 7,
+          "violated": "UnreachableIncomplete"
+        },
+        "IntentLost": {
+          "steps": 8,
+          "violated": "UnreachableIntentLost"
+        },
+        "Late": {
+          "steps": 10,
+          "violated": "UnreachableLate"
+        },
+        "Later": {
+          "steps": 10,
+          "violated": "UnreachableLater"
+        },
+        "LostAck": {
+          "steps": 10,
+          "violated": "UnreachableLostAck"
+        },
+        "Middle": {
+          "steps": 2,
+          "violated": "UnreachableMiddle"
+        },
+        "MoreProblems": {
+          "steps": 7,
+          "violated": "UnreachableMoreProblems"
+        },
+        "NoProgress": {
+          "steps": 7,
+          "violated": "UnreachableNoProgress"
+        },
+        "Omitted": {
+          "steps": 7,
+          "violated": "UnreachableOmitted"
+        },
+        "Overlap": {
+          "steps": 2,
+          "violated": "UnreachableOverlap"
+        },
+        "Pending": {
+          "steps": 3,
+          "violated": "UnreachablePending"
+        },
+        "PostSeal": {
+          "steps": 7,
+          "violated": "UnreachablePostSeal"
+        },
+        "Raced": {
+          "steps": 9,
+          "violated": "UnreachableRaced"
+        },
+        "ReadOnly": {
+          "steps": 3,
+          "violated": "UnreachableReadOnly"
+        },
+        "Renewed": {
+          "steps": 3,
+          "violated": "UnreachableRenewed"
+        },
+        "Saved": {
+          "steps": 10,
+          "violated": "UnreachableSaved"
+        },
+        "SealFailed": {
+          "steps": 5,
+          "violated": "UnreachableSealFailed"
+        },
+        "StaleOffer": {
+          "steps": 3,
+          "violated": "UnreachableStaleOffer"
+        },
+        "Unguided": {
+          "steps": 3,
+          "violated": "UnreachableUnguided"
+        },
+        "Unverified": {
+          "steps": 10,
+          "violated": "UnreachableUnverified"
+        },
+        "WrongBase": {
+          "steps": 4,
+          "violated": "UnreachableWrongBase"
+        }
+      }
+    }
+  },
+  "files": {
+    "GuidedFinish.cfg": "857fe9d8a170c77f690c36d4d9b29d6df8cc0e52d87d334ae5e6bfcee9a4159c",
+    "GuidedFinish.tla": "c24197f1a2945077927961f4e363d60ceb2a891586103310d2961c2d6a44c133",
+    "audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "check_guided_finish.py": "db3ab4df5fc0c1d598f724686001a54efe8da1ee7850c069a63bc3a8bc7724cf",
+    "package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95"
+  }
+}
