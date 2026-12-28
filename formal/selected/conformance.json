@@ -1,0 +1,55 @@
+{
+  "inputs": {
+    "Selected.cfg": "5de1bd4f5685c4ef793dc1d883913d45c93bb455e401a130dfb4d25224895533",
+    "Selected.report.json": "198aa0bc678c771fca1a172bdb9b691dc3aacd5ee016fceff7705d433eab0edf",
+    "Selected.tla": "b0e642d5fab57650af92ac3b29cfda288d476ea4f9d980b242023387c978944b",
+    "conform.py": "59a413bdf9c075d6e76d6a49614cb24054138cca355f8e1db9deb34561a6731d",
+    "runtime.py": "f0365ba8eb125943eb35b11cecb7e85e03499c39bf26fa14e4c177daf4b9be81",
+    "runtime.report.json": "23a31edccd4d430bc04534e8c1959d5aff561868aa6ca869b82c74c5e476dc0f",
+    "verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956"
+  },
+  "results": {
+    "tla-ts": {
+      "alias": 15,
+      "aliasWide": 7,
+      "ask": 15,
+      "editA": 11,
+      "editB": 11,
+      "editC": 11,
+      "invalid": 3,
+      "late": 14,
+      "lateAnswer": "unreachable",
+      "missing": 6,
+      "pair": 15,
+      "range": 7,
+      "renew": 11,
+      "reordered": "unreachable",
+      "revoke": 11,
+      "sentOnStop": "unreachable",
+      "shrink": 11,
+      "stop": 10,
+      "wide": 7
+    },
+    "tlc": {
+      "alias": 15,
+      "aliasWide": 7,
+      "ask": 15,
+      "editA": 11,
+      "editB": 11,
+      "editC": 11,
+      "invalid": 3,
+      "late": 14,
+      "lateAnswer": "unreachable",
+      "missing": 6,
+      "pair": 15,
+      "range": 7,
+      "renew": 11,
+      "reordered": "unreachable",
+      "revoke": 11,
+      "sentOnStop": "unreachable",
+      "shrink": 11,
+      "stop": 10,
+      "wide": 7
+    }
+  }
+}

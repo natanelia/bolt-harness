@@ -1,0 +1,405 @@
+{
+  "binary": "d144fa43158cc59c3a1118e4da124da20fbb8dfb75962005a26f8ef369493da9",
+  "cache_scopes": 4,
+  "decisions": 20,
+  "driver": "f0365ba8eb125943eb35b11cecb7e85e03499c39bf26fa14e4c177daf4b9be81",
+  "host": "Linux",
+  "host_changes": false,
+  "inference": false,
+  "inputs": {
+    "integrations/local/peer.py": "8de03fc7cefc941ef758c63cf29e81221b050399ec6dece1e884ddfb63428d3a",
+    "scripts/check_conversation.py": "cae2adcac9a47826a0a7530e2c979e1c407ec6e660a44d4daf84ef04b194c628",
+    "scripts/check_sandbox.py": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+    "scripts/check_statusline.py": "f0384b77ac093980a0bb6bf2fe7624ee2eea6076c94d01487e484f112d1b220b"
+  },
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "schema": "bolt.sandbox-check/1",
+  "stale_before_task": true,
+  "static_prefixes": 1,
+  "traces": {
+    "afterRenew": {
+      "decisions": 1,
+      "exit": 0,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 3,
+      "stages": [
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "afterRevoke": {
+      "decisions": 1,
+      "exit": 0,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 4,
+      "stages": [
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "afterShrink": {
+      "decisions": 1,
+      "exit": 0,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 2,
+      "stages": [
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "alias": {
+      "decisions": 1,
+      "exit": 0,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "aliasWide": {
+      "decisions": 0,
+      "exit": 2,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect"
+      ]
+    },
+    "ask": {
+      "decisions": 1,
+      "exit": 0,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "beforeRenew": {
+      "decisions": 2,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 2,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local",
+        "sandbox_edit",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "beforeRevoke": {
+      "decisions": 2,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 3,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local",
+        "sandbox_edit",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "beforeShrink": {
+      "decisions": 2,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local",
+        "sandbox_edit",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "draft": {
+      "decisions": 2,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local",
+        "sandbox_edit",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "editA": {
+      "decisions": 0,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": true,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize"
+      ]
+    },
+    "editB": {
+      "decisions": 0,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": true,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize"
+      ]
+    },
+    "editC": {
+      "decisions": 0,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": true,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize"
+      ]
+    },
+    "invalid": {
+      "decisions": 0,
+      "exit": 2,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": []
+    },
+    "late": {
+      "decisions": 1,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "missing": {
+      "decisions": 0,
+      "exit": 2,
+      "last": "Blocked",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect"
+      ]
+    },
+    "narrowed": {
+      "decisions": 2,
+      "exit": 0,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 1,
+      "stages": [
+        "context",
+        "authorize",
+        "local",
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "pair": {
+      "decisions": 1,
+      "exit": 0,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "privateAgain": {
+      "decisions": 2,
+      "exit": 5,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize",
+        "local",
+        "sandbox_edit",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "range": {
+      "decisions": 0,
+      "exit": 2,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect"
+      ]
+    },
+    "renew": {
+      "decisions": 0,
+      "exit": 2,
+      "last": "complete",
+      "nonce_only": true,
+      "restored": true,
+      "scope": 2,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize"
+      ]
+    },
+    "revoke": {
+      "decisions": 0,
+      "exit": 2,
+      "last": "complete",
+      "nonce_only": true,
+      "restored": true,
+      "scope": 3,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize"
+      ]
+    },
+    "sameLetter": {
+      "decisions": 1,
+      "exit": 0,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": false,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "context",
+        "authorize",
+        "local"
+      ]
+    },
+    "shrink": {
+      "decisions": 0,
+      "exit": 2,
+      "last": "complete",
+      "nonce_only": true,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize"
+      ]
+    },
+    "stop": {
+      "decisions": 0,
+      "exit": 130,
+      "last": "Cancelled",
+      "nonce_only": true,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect",
+        "context",
+        "authorize"
+      ]
+    },
+    "wide": {
+      "decisions": 0,
+      "exit": 2,
+      "last": "complete",
+      "nonce_only": false,
+      "restored": true,
+      "scope": 1,
+      "stages": [
+        "inspect",
+        "inspect"
+      ]
+    }
+  }
+}

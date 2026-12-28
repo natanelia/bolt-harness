@@ -1,0 +1,63 @@
+{
+  "binary": "9f3f260087d5dd035aae19f0d977e54aa08936cc333831c16bd62cdc361207ba",
+  "inputs": {
+    "Selected.cfg": "5de1bd4f5685c4ef793dc1d883913d45c93bb455e401a130dfb4d25224895533",
+    "Selected.report.json": "198aa0bc678c771fca1a172bdb9b691dc3aacd5ee016fceff7705d433eab0edf",
+    "Selected.tla": "b0e642d5fab57650af92ac3b29cfda288d476ea4f9d980b242023387c978944b",
+    "conform.py": "59a413bdf9c075d6e76d6a49614cb24054138cca355f8e1db9deb34561a6731d",
+    "moved.py": "a29852b52ddd0135362f733ac7d2d8a1316bfdf424c544e87aaaef1538124b27",
+    "runtime.py": "f0365ba8eb125943eb35b11cecb7e85e03499c39bf26fa14e4c177daf4b9be81",
+    "runtime.report.json": "23a31edccd4d430bc04534e8c1959d5aff561868aa6ca869b82c74c5e476dc0f",
+    "scripts/check_sandbox_sync.py": "e4e7a67682546b6baf19716f38d2ccde2407e3fee2af0384b61d4ed1d5c8f8c2",
+    "src/agent.rs": "b3a675f58e00dc8b118bfde20398b93d543c193e02181a709f80c52d21f18029",
+    "src/agent/sandbox.rs": "09316a164608e8234b4d56107e5599e8e5291e334113a6af96aa54769e2b18e7",
+    "verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956"
+  },
+  "kernel": "6.18.64",
+  "results": {
+    "tla-ts": {
+      "alias": 15,
+      "aliasWide": 7,
+      "ask": 15,
+      "editA": 11,
+      "editB": 11,
+      "editC": 11,
+      "invalid": 3,
+      "late": 14,
+      "lateAnswer": "unreachable",
+      "missing": 6,
+      "pair": 15,
+      "range": 7,
+      "renew": 11,
+      "reordered": "unreachable",
+      "revoke": 11,
+      "sentOnStop": "unreachable",
+      "shrink": 11,
+      "stop": 10,
+      "wide": 7
+    },
+    "tlc": {
+      "alias": 15,
+      "aliasWide": 7,
+      "ask": 15,
+      "editA": 11,
+      "editB": 11,
+      "editC": 11,
+      "invalid": 3,
+      "late": 14,
+      "lateAnswer": "unreachable",
+      "missing": 6,
+      "pair": 15,
+      "range": 7,
+      "renew": 11,
+      "reordered": "unreachable",
+      "revoke": 11,
+      "sentOnStop": "unreachable",
+      "shrink": 11,
+      "stop": 10,
+      "wide": 7
+    }
+  },
+  "revision": "4f7eaf1c73e23bf7042007b18a983ab5791e2b6b",
+  "variant": "moved_guard"
+}

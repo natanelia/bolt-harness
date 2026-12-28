@@ -1,0 +1,745 @@
+{
+  "engines": {
+    "tla-ts": {
+      "variants": {
+        "moved_guard": {
+          "Available": {
+            "steps": 15,
+            "violated": "NeverAvailable"
+          },
+          "BlockedA": {
+            "steps": 12,
+            "violated": "NeverBlockedA"
+          },
+          "BlockedB": {
+            "steps": 12,
+            "violated": "NeverBlockedB"
+          },
+          "BlockedC": {
+            "steps": 12,
+            "violated": "NeverBlockedC"
+          },
+          "DuringSend": {
+            "steps": 14,
+            "violated": "NeverDuringSend"
+          },
+          "EarlierA": {
+            "steps": 11,
+            "violated": "NeverEarlierA"
+          },
+          "EarlierB": {
+            "steps": 11,
+            "violated": "NeverEarlierB"
+          },
+          "EarlierC": {
+            "steps": 11,
+            "violated": "NeverEarlierC"
+          },
+          "GrantAtJournal": {
+            "steps": 12,
+            "violated": "NeverGrantAtJournal"
+          },
+          "StoppedAtJournal": {
+            "steps": 12,
+            "violated": "NeverStoppedAtJournal"
+          },
+          "early_body": {
+            "steps": 11,
+            "violated": "EarlyRefusal"
+          },
+          "graph": {
+            "depth": 16,
+            "distinct": 333,
+            "generated": 433
+          },
+          "ignore_stop": {
+            "steps": 12,
+            "violated": "Authority"
+          },
+          "remove_rescan": {
+            "steps": 12,
+            "violated": "PostGuard"
+          },
+          "skip_grant": {
+            "steps": 12,
+            "violated": "Authority"
+          },
+          "skip_unselected": {
+            "steps": 12,
+            "violated": "PostGuard"
+          },
+          "stale_prepared": {
+            "steps": 9,
+            "violated": "PrepareGrant"
+          }
+        },
+        "post_journal": {
+          "Available": {
+            "steps": 15,
+            "violated": "NeverAvailable"
+          },
+          "BlockedA": {
+            "steps": 12,
+            "violated": "NeverBlockedA"
+          },
+          "BlockedB": {
+            "steps": 12,
+            "violated": "NeverBlockedB"
+          },
+          "BlockedC": {
+            "steps": 12,
+            "violated": "NeverBlockedC"
+          },
+          "DuringSend": {
+            "steps": 14,
+            "violated": "NeverDuringSend"
+          },
+          "GrantAtJournal": {
+            "steps": 12,
+            "violated": "NeverGrantAtJournal"
+          },
+          "StoppedAtJournal": {
+            "steps": 12,
+            "violated": "NeverStoppedAtJournal"
+          },
+          "graph": {
+            "depth": 16,
+            "distinct": 319,
+            "generated": 419
+          },
+          "remove_rescan": {
+            "steps": 12,
+            "violated": "PostGuard"
+          }
+        },
+        "shipped": {
+          "Alias": {
+            "steps": 15,
+            "violated": "NeverAlias"
+          },
+          "AliasOver": {
+            "steps": 7,
+            "violated": "NeverAliasOver"
+          },
+          "Ask": {
+            "steps": 15,
+            "violated": "NeverAsk"
+          },
+          "Available": {
+            "steps": 15,
+            "violated": "NeverAvailable"
+          },
+          "Both": {
+            "steps": 15,
+            "violated": "NeverBoth"
+          },
+          "DuringJournal": {
+            "steps": 14,
+            "violated": "NeverDuringJournal"
+          },
+          "DuringSend": {
+            "steps": 14,
+            "violated": "NeverDuringSend"
+          },
+          "FreshB": {
+            "steps": 16,
+            "violated": "NeverFreshB"
+          },
+          "GrantAtJournal": {
+            "steps": 12,
+            "violated": "NeverGrantAtJournal"
+          },
+          "MissingSecond": {
+            "steps": 6,
+            "violated": "NeverMissingSecond"
+          },
+          "NewTicket": {
+            "steps": 15,
+            "violated": "NeverNewTicket"
+          },
+          "NoFirst": {
+            "steps": 3,
+            "violated": "NeverNoFirst"
+          },
+          "NonceEditb": {
+            "steps": 11,
+            "violated": "NeverNonceEditb"
+          },
+          "NonceEditc": {
+            "steps": 11,
+            "violated": "NeverNonceEditc"
+          },
+          "NonceRenew": {
+            "steps": 11,
+            "violated": "NeverNonceRenew"
+          },
+          "NonceRevoke": {
+            "steps": 11,
+            "violated": "NeverNonceRevoke"
+          },
+          "NonceShrink": {
+            "steps": 11,
+            "violated": "NeverNonceShrink"
+          },
+          "NonceStop": {
+            "steps": 10,
+            "violated": "NeverNonceStop"
+          },
+          "OneNamespace": {
+            "steps": 15,
+            "violated": "NeverOneNamespace"
+          },
+          "RenewBetweenReads": {
+            "steps": 7,
+            "violated": "NeverRenewBetweenReads"
+          },
+          "ReopenA": {
+            "steps": 9,
+            "violated": "NeverReopenA"
+          },
+          "ResetAfterLoss": {
+            "steps": 15,
+            "violated": "NeverResetAfterLoss"
+          },
+          "StoppedAtJournal": {
+            "steps": 12,
+            "violated": "NeverStoppedAtJournal"
+          },
+          "ask_edits": {
+            "steps": 8,
+            "violated": "Projection"
+          },
+          "bad_restore": {
+            "steps": 2,
+            "violated": "NoFallback"
+          },
+          "block_everything": {
+            "steps": 11,
+            "violated": "Usable"
+          },
+          "cached_first": {
+            "steps": 6,
+            "violated": "PerRead"
+          },
+          "cached_second": {
+            "steps": 7,
+            "violated": "PerRead"
+          },
+          "carry_draft": {
+            "steps": 15,
+            "violated": "NoCarry"
+          },
+          "carry_goal": {
+            "steps": 15,
+            "violated": "NoCarry"
+          },
+          "carry_handle": {
+            "steps": 15,
+            "violated": "NoCarry"
+          },
+          "charge_after_dedup": {
+            "steps": 7,
+            "violated": "Limits"
+          },
+          "double_alias": {
+            "steps": 7,
+            "violated": "Whole"
+          },
+          "graph": {
+            "depth": 16,
+            "distinct": 325,
+            "generated": 425
+          },
+          "guess_size": {
+            "steps": 5,
+            "violated": "Attempts"
+          },
+          "ignore_bytes": {
+            "steps": 7,
+            "violated": "Limits"
+          },
+          "ignore_revoke": {
+            "steps": 11,
+            "violated": "IntentGate"
+          },
+          "ignore_stop": {
+            "steps": 12,
+            "violated": "Authority"
+          },
+          "lazy_parse": {
+            "steps": 5,
+            "violated": "Parsed"
+          },
+          "letter_only": {
+            "steps": 6,
+            "violated": "PerRead"
+          },
+          "new_key_on_choice": {
+            "steps": 15,
+            "violated": "Cache"
+          },
+          "no_final_grant": {
+            "steps": 12,
+            "violated": "Authority"
+          },
+          "only_selected": {
+            "steps": 11,
+            "violated": "IntentGate"
+          },
+          "open_disk": {
+            "steps": 7,
+            "violated": "Whole"
+          },
+          "retain_revoked_key": {
+            "steps": 15,
+            "violated": "Cache"
+          },
+          "revoked_answer": {
+            "steps": 14,
+            "violated": "CurrentAnswer"
+          },
+          "rights_in_prefix": {
+            "steps": 15,
+            "violated": "Cache"
+          },
+          "same_letter": {
+            "steps": 14,
+            "violated": "NewGrant"
+          },
+          "send_before_intent": {
+            "steps": 11,
+            "violated": "Order"
+          },
+          "short_range": {
+            "steps": 7,
+            "violated": "Limits"
+          },
+          "skip_capacity": {
+            "steps": 7,
+            "violated": "Limits"
+          },
+          "skip_missing": {
+            "steps": 7,
+            "violated": "LocalOnly"
+          },
+          "skip_opening": {
+            "steps": 6,
+            "violated": "OpeningGate"
+          },
+          "stale_answer": {
+            "steps": 14,
+            "violated": "CurrentAnswer"
+          },
+          "stale_intent": {
+            "steps": 11,
+            "violated": "IntentGate"
+          },
+          "stale_prepare": {
+            "steps": 9,
+            "violated": "PrepareGate"
+          },
+          "stream_first": {
+            "steps": 5,
+            "violated": "LocalOnly"
+          },
+          "trim_second": {
+            "steps": 8,
+            "violated": "Projection"
+          },
+          "unscreened": {
+            "steps": 8,
+            "violated": "Projection"
+          },
+          "warmup": {
+            "steps": 14,
+            "violated": "Quiet"
+          },
+          "wrong_second": {
+            "steps": 7,
+            "violated": "Whole"
+          }
+        }
+      },
+      "version": "0.0.24"
+    },
+    "tlc": {
+      "variants": {
+        "moved_guard": {
+          "Available": {
+            "steps": 15,
+            "violated": "NeverAvailable"
+          },
+          "BlockedA": {
+            "steps": 12,
+            "violated": "NeverBlockedA"
+          },
+          "BlockedB": {
+            "steps": 12,
+            "violated": "NeverBlockedB"
+          },
+          "BlockedC": {
+            "steps": 12,
+            "violated": "NeverBlockedC"
+          },
+          "DuringSend": {
+            "steps": 14,
+            "violated": "NeverDuringSend"
+          },
+          "EarlierA": {
+            "steps": 11,
+            "violated": "NeverEarlierA"
+          },
+          "EarlierB": {
+            "steps": 11,
+            "violated": "NeverEarlierB"
+          },
+          "EarlierC": {
+            "steps": 11,
+            "violated": "NeverEarlierC"
+          },
+          "GrantAtJournal": {
+            "steps": 12,
+            "violated": "NeverGrantAtJournal"
+          },
+          "StoppedAtJournal": {
+            "steps": 12,
+            "violated": "NeverStoppedAtJournal"
+          },
+          "early_body": {
+            "steps": 11,
+            "violated": "EarlyRefusal"
+          },
+          "graph": {
+            "depth": 16,
+            "distinct": 333,
+            "generated": 433
+          },
+          "ignore_stop": {
+            "steps": 12,
+            "violated": "Authority"
+          },
+          "remove_rescan": {
+            "steps": 12,
+            "violated": "PostGuard"
+          },
+          "skip_grant": {
+            "steps": 12,
+            "violated": "Authority"
+          },
+          "skip_unselected": {
+            "steps": 12,
+            "violated": "PostGuard"
+          },
+          "stale_prepared": {
+            "steps": 9,
+            "violated": "PrepareGrant"
+          }
+        },
+        "post_journal": {
+          "Available": {
+            "steps": 15,
+            "violated": "NeverAvailable"
+          },
+          "BlockedA": {
+            "steps": 12,
+            "violated": "NeverBlockedA"
+          },
+          "BlockedB": {
+            "steps": 12,
+            "violated": "NeverBlockedB"
+          },
+          "BlockedC": {
+            "steps": 12,
+            "violated": "NeverBlockedC"
+          },
+          "DuringSend": {
+            "steps": 14,
+            "violated": "NeverDuringSend"
+          },
+          "GrantAtJournal": {
+            "steps": 12,
+            "violated": "NeverGrantAtJournal"
+          },
+          "StoppedAtJournal": {
+            "steps": 12,
+            "violated": "NeverStoppedAtJournal"
+          },
+          "graph": {
+            "depth": 16,
+            "distinct": 319,
+            "generated": 419
+          },
+          "remove_rescan": {
+            "steps": 12,
+            "violated": "PostGuard"
+          }
+        },
+        "shipped": {
+          "Alias": {
+            "steps": 15,
+            "violated": "NeverAlias"
+          },
+          "AliasOver": {
+            "steps": 7,
+            "violated": "NeverAliasOver"
+          },
+          "Ask": {
+            "steps": 15,
+            "violated": "NeverAsk"
+          },
+          "Available": {
+            "steps": 15,
+            "violated": "NeverAvailable"
+          },
+          "Both": {
+            "steps": 15,
+            "violated": "NeverBoth"
+          },
+          "DuringJournal": {
+            "steps": 14,
+            "violated": "NeverDuringJournal"
+          },
+          "DuringSend": {
+            "steps": 14,
+            "violated": "NeverDuringSend"
+          },
+          "FreshB": {
+            "steps": 16,
+            "violated": "NeverFreshB"
+          },
+          "GrantAtJournal": {
+            "steps": 12,
+            "violated": "NeverGrantAtJournal"
+          },
+          "MissingSecond": {
+            "steps": 6,
+            "violated": "NeverMissingSecond"
+          },
+          "NewTicket": {
+            "steps": 15,
+            "violated": "NeverNewTicket"
+          },
+          "NoFirst": {
+            "steps": 3,
+            "violated": "NeverNoFirst"
+          },
+          "NonceEditb": {
+            "steps": 11,
+            "violated": "NeverNonceEditb"
+          },
+          "NonceEditc": {
+            "steps": 11,
+            "violated": "NeverNonceEditc"
+          },
+          "NonceRenew": {
+            "steps": 11,
+            "violated": "NeverNonceRenew"
+          },
+          "NonceRevoke": {
+            "steps": 11,
+            "violated": "NeverNonceRevoke"
+          },
+          "NonceShrink": {
+            "steps": 11,
+            "violated": "NeverNonceShrink"
+          },
+          "NonceStop": {
+            "steps": 10,
+            "violated": "NeverNonceStop"
+          },
+          "OneNamespace": {
+            "steps": 15,
+            "violated": "NeverOneNamespace"
+          },
+          "RenewBetweenReads": {
+            "steps": 7,
+            "violated": "NeverRenewBetweenReads"
+          },
+          "ReopenA": {
+            "steps": 9,
+            "violated": "NeverReopenA"
+          },
+          "ResetAfterLoss": {
+            "steps": 15,
+            "violated": "NeverResetAfterLoss"
+          },
+          "StoppedAtJournal": {
+            "steps": 12,
+            "violated": "NeverStoppedAtJournal"
+          },
+          "ask_edits": {
+            "steps": 8,
+            "violated": "Projection"
+          },
+          "bad_restore": {
+            "steps": 2,
+            "violated": "NoFallback"
+          },
+          "block_everything": {
+            "steps": 11,
+            "violated": "Usable"
+          },
+          "cached_first": {
+            "steps": 6,
+            "violated": "PerRead"
+          },
+          "cached_second": {
+            "steps": 7,
+            "violated": "PerRead"
+          },
+          "carry_draft": {
+            "steps": 15,
+            "violated": "NoCarry"
+          },
+          "carry_goal": {
+            "steps": 15,
+            "violated": "NoCarry"
+          },
+          "carry_handle": {
+            "steps": 15,
+            "violated": "NoCarry"
+          },
+          "charge_after_dedup": {
+            "steps": 7,
+            "violated": "Limits"
+          },
+          "double_alias": {
+            "steps": 7,
+            "violated": "Whole"
+          },
+          "graph": {
+            "depth": 16,
+            "distinct": 325,
+            "generated": 425
+          },
+          "guess_size": {
+            "steps": 5,
+            "violated": "Attempts"
+          },
+          "ignore_bytes": {
+            "steps": 7,
+            "violated": "Limits"
+          },
+          "ignore_revoke": {
+            "steps": 11,
+            "violated": "IntentGate"
+          },
+          "ignore_stop": {
+            "steps": 12,
+            "violated": "Authority"
+          },
+          "lazy_parse": {
+            "steps": 5,
+            "violated": "Parsed"
+          },
+          "letter_only": {
+            "steps": 6,
+            "violated": "PerRead"
+          },
+          "new_key_on_choice": {
+            "steps": 15,
+            "violated": "Cache"
+          },
+          "no_final_grant": {
+            "steps": 12,
+            "violated": "Authority"
+          },
+          "only_selected": {
+            "steps": 11,
+            "violated": "IntentGate"
+          },
+          "open_disk": {
+            "steps": 7,
+            "violated": "Whole"
+          },
+          "retain_revoked_key": {
+            "steps": 15,
+            "violated": "Cache"
+          },
+          "revoked_answer": {
+            "steps": 14,
+            "violated": "CurrentAnswer"
+          },
+          "rights_in_prefix": {
+            "steps": 15,
+            "violated": "Cache"
+          },
+          "same_letter": {
+            "steps": 14,
+            "violated": "NewGrant"
+          },
+          "send_before_intent": {
+            "steps": 11,
+            "violated": "Order"
+          },
+          "short_range": {
+            "steps": 7,
+            "violated": "Limits"
+          },
+          "skip_capacity": {
+            "steps": 7,
+            "violated": "Limits"
+          },
+          "skip_missing": {
+            "steps": 7,
+            "violated": "LocalOnly"
+          },
+          "skip_opening": {
+            "steps": 6,
+            "violated": "OpeningGate"
+          },
+          "stale_answer": {
+            "steps": 14,
+            "violated": "CurrentAnswer"
+          },
+          "stale_intent": {
+            "steps": 11,
+            "violated": "IntentGate"
+          },
+          "stale_prepare": {
+            "steps": 9,
+            "violated": "PrepareGate"
+          },
+          "stream_first": {
+            "steps": 5,
+            "violated": "LocalOnly"
+          },
+          "trim_second": {
+            "steps": 8,
+            "violated": "Projection"
+          },
+          "unscreened": {
+            "steps": 8,
+            "violated": "Projection"
+          },
+          "warmup": {
+            "steps": 14,
+            "violated": "Quiet"
+          },
+          "wrong_second": {
+            "steps": 7,
+            "violated": "Whole"
+          }
+        }
+      },
+      "version": "1.8.0"
+    }
+  },
+  "hashes": {
+    "crates/bolt-core/src/projection.rs": "106b85508849941ebe83698c6601cc98224975061cbc1b2a1698d5d425ab8a2e",
+    "formal/check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "formal/selected/Selected.cfg": "5de1bd4f5685c4ef793dc1d883913d45c93bb455e401a130dfb4d25224895533",
+    "formal/selected/Selected.tla": "b0e642d5fab57650af92ac3b29cfda288d476ea4f9d980b242023387c978944b",
+    "formal/selected/verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956",
+    "scripts/check_sandbox_refs.py": "0475ab26d57173c082acf37271d1c5b8c8f7d7680dff6d1ec85c7f61597eeb09",
+    "src/agent.rs": "844c08271aca159816bf491c6c0112b81736aa21611241bf65ba13d70393478d",
+    "src/agent/sandbox.rs": "e2ccaf4584343dc1fbb23f594e8a625a61c38ea1698c73904319ede9d9056573",
+    "src/chat/memory.rs": "b36efbfb399257b53c4db83c150afc1a2f18f50cd8181ddb10ea69152190b155",
+    "src/chat/mentions.rs": "ad58b9fa7d16dbfae898b3d962699f51cd308740dd772bbb4ce28d09135c78aa",
+    "src/provider/local.rs": "3981ff73d4d84e9c7b2ff00ea483344e5ad0c25bc06bd243172db8debfb5dd6c",
+    "src/provider/local/unix.rs": "10c81b56f4973c66aabd681f3ea1a3bd43191c3155534a6d2a3ccb971941662a",
+    "src/sandbox.rs": "c2e19f043d982862efa5b8b64485f90b76d3e9130dd4b29ba891f1b5d1c822a4",
+    "src/store/trust.rs": "fdc029729132f5ea45f50f986a1cd9a88129f50c7ed493addcda4d90f3985307"
+  },
+  "revision": "465020359aa7704d47baab37ea74a0ff70cc36f4"
+}

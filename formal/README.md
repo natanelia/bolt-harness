@@ -18,6 +18,10 @@ request. The chat keeps a task ID and digest. Only files inspected again
 can enter the next guest. Failed attempts preserve the previous proposal,
 and `/base` returns to disk without erasing the receipts.
 
+[Selecting exact lines](selected/README.md) checks a group of `@` references
+on top of an active draft, a permission change and a concurrent file save.
+The model distinguishes capturing the copy, saving intent and sending it.
+
 ## Chat permissions in revision 3
 
 [ChatPermissions](ChatPermissions.tla) covers the original Read only, Trusted and Full access choices. [The current PRD](../docs/PRD.md#3-one-conversation-and-four-permissions) also includes Sandboxed. A fresh selection creates a new grant generation even when the user picks the same permission again. Full access also requires a matching in-memory grant in this terminal. A peer's selection or a restart cannot supply that grant.
