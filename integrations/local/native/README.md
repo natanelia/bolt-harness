@@ -10,7 +10,7 @@ Select `/permissions` and ask about the code. **Read only** keeps the conversati
 
 ## Build from source or choose another profile
 
-This optional companion is separate from the alpha.10 app. It needs a trusted Bolt executable, Python 3.11 or newer, a CPU installation of `llama-cpp-python==0.3.19` and your own trusted GGUF model. It uses Linux process descriptors and `openat2`. Only Linux x86-64 has been exercised. There is no GPU, model download or automatic network fallback.
+This source build uses bh-local 0.3.0. The earlier alpha.10 download includes bh-local 0.2.0. It needs a trusted Bolt executable, Python 3.11 or newer, a CPU installation of `llama-cpp-python==0.3.19` and your own trusted GGUF model. It uses Linux process descriptors and `openat2`. Only Linux x86-64 has been exercised. There is no GPU, model download or automatic network fallback.
 
 1. Install `bh-local` or build it from the source checkout. The release build needs Rust 1.91 or later and the locked dependencies. It does not compile the main application.
 
@@ -24,7 +24,7 @@ This optional companion is separate from the alpha.10 app. It needs a trusted Bo
 
    ```sh
    mkdir -m 700 -p "$HOME/.config/bolt-models"
-   /opt/models/venv/bin/python -IB /opt/bolt/chat.py /opt/bolt/bh \
+   /opt/models/venv/bin/python -IB /opt/bolt/integrations/local/chat.py /opt/bolt/bh \
        --gguf /opt/models/coder.gguf --memory-mib 4096 --threads 2 \
        --save-profile "$HOME/.config/bolt-models/coder.json"
    ```
@@ -39,24 +39,28 @@ The private file stores only the selected program paths, model identity, file me
 
 The launcher checks the profile and opens the selected model descriptor at startup. Ordinary metadata changes stop a stale selection. Only the designated controller process can activate the interpreter. Before starting it the listener checks both Python sources against the ones in the build. The authenticated local peer compares the complete file digest to the selected identity **before** loading the model. There is no shortcut based solely on file timestamps. The trusted app, Python installation and model must remain under your control.
 
-One idle Rust process waits on the chat lifetime and private socket. It becomes the CPU peer on first use. It does not run a polling loop or start a permanent service. On exit the listener or activated peer removes the temporary profile and socket. Killing the listener itself, sudden power loss or a stalled native operation can prevent immediate cleanup. No listener has authority to commit or apply a change.
+One small Rust listener waits on the terminal and the private socket. It starts Python only on the first authenticated controller connection. After the model starts there are three processes to account for. The terminal and the listener remain small. The Python worker holds the model. The listener stays asleep until the terminal or worker exits, then reaps that worker and removes only its own unchanged socket and temporary profile. It never recursively deletes a directory.
+
+The CPU worker gets up to two seconds for orderly shutdown when the controller exits. The listener can stop an unresponsive worker using its process descriptor. The terminal does not wait for native teardown. During a chat, Ctrl+C stops the current request. If verification is interrupted you can ask another question. Bolt rechecks the whole file first. No model process or token cache is shared with another terminal. A stopped OS, a missing supervisor or files changed by another application can leave private temporary entries. These safeguards depend on a trusted runtime and model. They do not sandbox an untrusted interpreter.
 
 ## Verify locally
 
-From the repository root with `STARTER`, `BH`, `PYTHON` and `GGUF` set to trusted absolute paths, use the scripted fixture first. The last two checks require the [pinned development weights](../../../experiments/local/TRANSFER10.md) and do not support arbitrary weights. The test creates disposable projects. It never invokes an external model.
+From the repository root set `INSTALL` to an absolute path containing `bh`, `bh-local` and the matching `integrations/local/{chat,peer}.py`. Set `PYTHON` and `GGUF` to trusted absolute paths. Start with the scripted fixture. The last two checks require the [pinned development weights](../../../experiments/local/TRANSFER10.md) and do not support arbitrary weights. The test creates disposable projects. It never invokes an external model.
 
 ```sh
 cargo test --locked --offline --manifest-path integrations/local/native/Cargo.toml
 python3 -ISB scripts/test_local_chat.py
 python3 -ISB scripts/test_bench_local_chat.py
-python3 -IB scripts/check_local_chat.py "$BH" --launcher "$STARTER" --fixture
-"$PYTHON" -IB scripts/check_local_chat.py "$BH" --launcher "$STARTER" --gguf "$GGUF"
-"$PYTHON" -IB scripts/check_local_chat.py "$BH" --launcher "$STARTER" --gguf "$GGUF" --infer
+python3 -IB scripts/check_local_supervised.py --install "$INSTALL"
+"$PYTHON" -IB scripts/check_local_welcome.py --install "$INSTALL" --gguf "$GGUF" --supervised
+"$PYTHON" -IB scripts/check_local_supervised.py --install "$INSTALL" --gguf "$GGUF" --infer --interrupt-at 25
 ```
 
 The [paired launch benchmark](../../../scripts/bench_local_chat.py) times each first editable prompt, samples both processes' PSS and logical read volume, and records the one-time profile setup separately. No model request is made during timing. Each pair uses the same controller, memory, model, cache configuration and generated checkout. One warm-up is excluded and arm order is shuffled. The measurements end at the prompt, so they cannot predict first-answer latency.
 
 ```sh
+BH="$INSTALL/bh"
+STARTER="$INSTALL/bh-local"
 taskset -c 0,1 "$PYTHON" -IB scripts/bench_local_chat.py --binary "$BH" --launcher "$STARTER" \
     --gguf "$GGUF" --rounds 100 --capture "$OUT/launch.jsonl"
 python3 -ISB scripts/bench_local_chat.py --audit "$OUT/launch.jsonl"
@@ -66,7 +70,7 @@ python3 -ISB scripts/bench_local_chat.py --audit "$OUT/launch.jsonl"
 
 The [Linux x86-64 guide](LOCAL.md) covers setup with the assembled app. This preview combines the pinned terminal archive and a separate, unsigned launcher. It includes the exact launcher and peer sources. No weights or Python runtime are bundled. The model experiments in this repository are excluded.
 
-Build on Linux from the repository root after producing the two pinned inputs. Choose a new directory, set `APP` to the alpha.10 x86-64 Linux app archive and set `STARTER` to the static `bh-local` executable. The packager refuses other builds. The final check needs a populated offline Cargo cache. It uses an isolated fixture to exercise the installation and requires all linked crates to have notices.
+To reproduce the 0.2.0 archive, use the alpha.10 source tree at `1b83ad8` and build on Linux from the repository root after producing the two pinned inputs. Choose a new directory, set `APP` to the alpha.10 x86-64 Linux app archive and set `STARTER` to the static `bh-local` executable. The packager refuses other builds. The final check needs a populated offline Cargo cache. It uses an isolated fixture to exercise the installation and requires all linked crates to have notices.
 
 ```sh
 python3 -ISB scripts/test_package_local.py

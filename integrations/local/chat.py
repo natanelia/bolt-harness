@@ -233,6 +233,7 @@ def worker(pidfd, fd, listening=None, first=None):
 
     here = Path.cwd()
     original = private(here)
+    supervisor = None
     owned = listening is None
     if owned and any(here.iterdir()):
         raise ValueError
@@ -248,7 +249,6 @@ def worker(pidfd, fd, listening=None, first=None):
         for number in (listening, pidfd, fd, first):
             if number >= 0:
                 os.set_inheritable(number, False)
-        owned = True
     try:
         # One bounded launcher frame on a private pipe, never a command argument.
         raw = sys.stdin.buffer.read(4097)
@@ -257,8 +257,21 @@ def worker(pidfd, fd, listening=None, first=None):
         cfg = SimpleNamespace(**json.loads(raw))
         key = bytes.fromhex(cfg.key)
         del raw, cfg.key
-        if os.getppid() != cfg.pid or len(key) != 32:
+        if len(key) != 32:
             return 1
+        if owned:
+            if os.getppid() != cfg.pid:
+                return 1
+        else:
+            # The listener now supervises us. Only the original controller
+            # may connect. Check its inherited pidfd, parent and every socket.
+            if cfg.supervisor == cfg.pid or os.getppid() != cfg.supervisor:
+                return 1
+            supervisor = os.pidfd_open(cfg.supervisor)
+            info = Path(f"/proc/self/fdinfo/{pidfd}").read_text(encoding="ascii")
+            if os.getppid() != cfg.supervisor or not any(
+                    row.split() == ["Pid:", str(cfg.pid)] for row in info.splitlines()):
+                return 1
         sys.path.insert(0, str(HERE))
         import peer
         cap = cfg.memory_mib * MIB
@@ -289,6 +302,8 @@ def worker(pidfd, fd, listening=None, first=None):
             events = select.poll()
             events.register(server, select.POLLIN)
             events.register(pidfd, select.POLLIN)
+            if supervisor is not None:
+                events.register(supervisor, select.POLLIN)
             if listening is None:
                 os.write(1, b"R")
             # Never route model diagnostics to the user's terminal.
@@ -300,12 +315,15 @@ def worker(pidfd, fd, listening=None, first=None):
                     connection, first = socket.socket(fileno=first), None
                 else:
                     ready = dict(events.poll(timeout))
-                    if pidfd in ready:
+                    if pidfd in ready or supervisor in ready:
                         return 0
                     if server.fileno() not in ready:
                         continue
                     connection = server.accept()[0]
                 with connection as conn:
+                    if supervisor is not None and any(
+                            number in (pidfd, supervisor) for number, _ in events.poll(0)):
+                        return 0
                     pid, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
                     if pid != cfg.pid or uid != os.geteuid():
                         continue
@@ -315,6 +333,8 @@ def worker(pidfd, fd, listening=None, first=None):
                         # The controller reports failure. Never echo request bodies.
                         pass
     finally:
+        if supervisor is not None:
+            os.close(supervisor)
         if owned:
             cleanup(here, original)
 

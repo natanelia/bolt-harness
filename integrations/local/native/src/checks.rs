@@ -1,5 +1,6 @@
 use super::*;
 use std::os::unix::fs::{PermissionsExt, symlink};
+use std::{fs::OpenOptions, os::unix::fs::OpenOptionsExt};
 
 fn example() -> Profile {
     Profile {

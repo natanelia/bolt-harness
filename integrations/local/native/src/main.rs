@@ -12,22 +12,24 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::{
     env,
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{self, Read, Write},
     net::Shutdown,
     os::{
         fd::{AsRawFd, OwnedFd},
         unix::{
-            fs::{MetadataExt, OpenOptionsExt},
+            fs::MetadataExt,
             net::{UnixListener, UnixStream},
             process::CommandExt,
         },
     },
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     time::Duration,
 };
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
+
+mod supervision;
 
 const MIB: u64 = 1 << 20;
 const PROFILE: u64 = 8192;
@@ -181,8 +183,15 @@ fn matches_file(path: &Path, expected: &[u8]) -> io::Result<()> {
 #[serde(deny_unknown_fields)]
 struct Job {
     profile: Profile,
+    directory: [u64; 2],
     pid: i32,
     key: String,
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.key.zeroize();
+    }
 }
 
 // Never use a command string, an inherited environment or a path from the
@@ -201,14 +210,31 @@ fn activate(
     parent: &OwnedFd,
     model: Option<&File>,
     initial: &UnixStream,
-) -> io::Result<()> {
+) -> io::Result<Child> {
     let p = &job.profile;
     matches_file(&p.bridge, BRIDGE)?;
     matches_file(&p.bridge.with_file_name("peer.py"), PEER)?;
-    let config = Zeroizing::new(serde_json::to_vec(&json!({
-        "pid":job.pid, "key":job.key, "threads":p.threads,"memory_mib":p.memory_mib,
-        "model":p.model,"guided":p.guided,"reuse_prefix":p.reuse_prefix
-    }))?);
+    #[derive(Serialize)]
+    struct Activation<'a> {
+        supervisor: u32,
+        pid: i32,
+        key: &'a str,
+        threads: u8,
+        memory_mib: u64,
+        model: Option<&'a str>,
+        guided: bool,
+        reuse_prefix: bool,
+    }
+    let config = Zeroizing::new(serde_json::to_vec(&Activation {
+        supervisor: std::process::id(),
+        pid: job.pid,
+        key: &job.key,
+        threads: p.threads,
+        memory_mib: p.memory_mib,
+        model: p.model.as_deref(),
+        guided: p.guided,
+        reuse_prefix: p.reuse_prefix,
+    })?);
     let mut runtime = Command::new(&p.python);
     runtime
         .env_clear()
@@ -231,10 +257,10 @@ fn activate(
     if let Some(file) = model {
         fcntl_setfd(file, FdFlags::empty())?;
     }
-    Err(runtime.exec())
+    runtime.spawn()
 }
 
-fn serve(job: Job, directory: &Path) -> io::Result<()> {
+fn serve(job: Job, directory: &Path, owned: &mut supervision::Endpoint) -> io::Result<()> {
     let p = &job.profile;
     p.valid()?;
     let controller = getppid().ok_or(io::ErrorKind::BrokenPipe)?;
@@ -243,7 +269,7 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
     require(getppid() == Some(controller))?;
     let model = p.open_model()?;
     let path = directory.join("peer.sock");
-    let listener = UnixListener::bind(&path)?;
+    let listener = owned.listen(&path)?;
     let mut profile = json!({
         "schema":"bolt.local/1","socket":path, "memory_mib": p.memory_mib,
         "model_sha256": p.model.clone().unwrap_or_else(||
@@ -252,14 +278,11 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
     if p.reuse_prefix {
         profile["reuse_prefix"] = json!(true);
     }
-    let mut out = OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .mode(0o600)
-        .open("profile.json")?;
-    out.write_all(&serde_json::to_vec(&profile)?)?;
-    drop(out);
+    owned.publish(&serde_json::to_vec(&profile)?)?;
     require(rustix::io::write(io::stdin(), b"R")? == 1)?;
+    // The launcher closes its end on successful exec. If exec fails, the
+    // launcher sends an abort before waiting for cleanup.
+    require(io::stdin().read(&mut [0; 1])? == 0)?;
     let mut fds = [
         PollFd::new(&parent, PollFlags::IN),
         PollFd::new(&listener, PollFlags::IN),
@@ -273,7 +296,11 @@ fn serve(job: Job, directory: &Path) -> io::Result<()> {
                 let (first, _) = listener.accept()?;
                 let who = rustix::net::sockopt::socket_peercred(&first)?;
                 if who.pid == controller && who.uid == geteuid() {
-                    return activate(&job, &listener, &parent, model.as_ref(), &first);
+                    let child = activate(&job, &listener, &parent, model.as_ref(), &first)?;
+                    // Do not retain a connected socket, model or controller key.
+                    let loaded = model.is_some();
+                    drop((first, listener, model, job));
+                    return supervision::reap(child, Some(&parent), loaded);
                 }
             }
             Ok(_) => return Err(io::ErrorKind::BrokenPipe.into()),
@@ -292,56 +319,75 @@ fn hold() -> io::Result<()> {
                 .is_some_and(|name| name.starts_with("bolt-chat-") && name.len() == 18)
             && fs::read_dir(&dir)?.next().is_none(),
     )?;
-    owner(&File::open(".")?, true)?;
-    let mut bytes = Zeroizing::new(vec![]);
-    io::stdin().take(2 * PROFILE + 1).read_to_end(&mut bytes)?;
-    require(bytes.len() as u64 <= 2 * PROFILE)?;
-    let job = serde_json::from_slice(&bytes)?;
-    let outcome = serve(job, &dir);
-    // On activation Python inherits the listener and cleans up. On idle
-    // exit or an error, remove only the endpoint inside the original cwd.
-    for file in ["profile.json", "peer.sock"] {
-        match fs::remove_file(file) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-    }
-    if fs::metadata(&dir)
-        .is_ok_and(|m| fs::metadata(".").is_ok_and(|c| c.ino() == m.ino() && c.dev() == m.dev()))
-    {
-        fs::remove_dir(&dir)?;
-    }
-    outcome
+    let cwd = File::open(".")?;
+    owner(&cwd, true)?;
+    let job = read_job(&cwd)?;
+    let mut owned = supervision::Endpoint::default();
+    let result = serve(job, &dir, &mut owned);
+    result.and(owned.cleanup(&dir))
+}
+
+fn read_job(cwd: &File) -> io::Result<Job> {
+    // Bypass the process-wide buffered stdin for the private job body.
+    let mut input = UnixStream::from(rustix::io::dup(io::stdin())?);
+    let sender = rustix::net::sockopt::socket_peercred(&input)?;
+    require(sender.uid == geteuid() && getppid() == Some(sender.pid))?;
+    let mut header = [0; 4];
+    input.read_exact(&mut header)?;
+    let length = u32::from_be_bytes(header);
+    require(u64::from(length) <= 2 * PROFILE)?;
+    let mut bytes = Zeroizing::new(vec![0; length as usize]);
+    input.read_exact(&mut bytes)?;
+    let job: Job = serde_json::from_slice(&bytes)?;
+    let identity = cwd.metadata()?;
+    require(
+        job.pid == sender.pid.as_raw_nonzero().get()
+            && job.directory == [identity.dev(), identity.ino()],
+    )?;
+    Ok(job)
 }
 
 fn start(profile: Profile) -> io::Result<()> {
     let mut secret = Zeroizing::new([0u8; 32]);
     getrandom::fill(secret.as_mut()).map_err(|_| io::ErrorKind::Other)?;
-    let job = Job {
-        profile,
-        pid: std::process::id() as i32,
-        key: hex::encode(*secret),
-    };
     let directory = tempfile::Builder::new()
         .prefix("bolt-chat-")
         .rand_bytes(8)
         .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
-        .tempdir_in("/tmp")?;
-    require(!directory.path().starts_with(env::current_dir()?))?;
+        .tempdir_in("/tmp")?
+        .keep(); // A TempDir drop recursively deletes unknown entries.
+    let pin = checked(rustix::fs::CWD, &directory, true)?;
+    let identity = pin.metadata()?;
+    let job = Job {
+        profile,
+        directory: [identity.dev(), identity.ino()],
+        pid: std::process::id() as i32,
+        key: hex::encode(*secret),
+    };
+    let result = launch(&job, &directory);
+    // An error before the broker starts may leave an empty directory.
+    // After a successful exec only the broker remains responsible.
+    result.and(supervision::remove_empty(&directory, &pin))
+}
+
+fn launch(job: &Job, directory: &Path) -> io::Result<()> {
+    require(!directory.starts_with(env::current_dir()?))?;
     let (mut link, worker) = UnixStream::pair()?;
     link.set_read_timeout(Some(Duration::from_secs(8)))?;
-    let mut broker = Command::new(env::current_exe()?)
+    let broker = Command::new(env::current_exe()?)
         .arg("--listen")
         .env_clear()
         .process_group(0)
         .stdin(Stdio::from(OwnedFd::from(worker)))
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .current_dir(directory.path())
+        .current_dir(directory)
         .spawn()?;
     let mut launch = || -> io::Result<()> {
-        link.write_all(&Zeroizing::new(serde_json::to_vec(&job)?))?;
-        link.shutdown(Shutdown::Write)?;
+        let message = Zeroizing::new(serde_json::to_vec(job)?);
+        require(message.len() as u64 <= 2 * PROFILE)?;
+        link.write_all(&(message.len() as u32).to_be_bytes())?;
+        link.write_all(&message)?;
         let mut ready = [0];
         link.read_exact(&mut ready)?;
         require(ready == *b"R")?;
@@ -349,7 +395,7 @@ fn start(profile: Profile) -> io::Result<()> {
         let mut app = Command::new(&p.bolt);
         app.arg("chat")
             .args(["--provider", "local", "--local-profile"])
-            .arg(directory.path().join("profile.json"))
+            .arg(directory.join("profile.json"))
             .arg("--memory-mib")
             .arg((p.memory_mib + 1024).to_string())
             .env("BOLT_LOCAL_SECRET", &job.key);
@@ -359,8 +405,9 @@ fn start(profile: Profile) -> io::Result<()> {
         Err(app.exec())
     };
     let result = launch();
-    let _ = broker.kill();
-    let _ = broker.wait();
+    let _ = link.write_all(b"X");
+    drop(link);
+    let _ = supervision::reap(broker, None, false);
     result
 }
 
