@@ -1,0 +1,13 @@
+{
+  "schema": "bolt.sandbox-check/1",
+  "host": "Linux",
+  "machine": "x86_64",
+  "kernel": "6.18.64",
+  "inference": false,
+  "binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "driver": "535a39e0c0211d7f3f076fbb1943aa65129b0ee3712c787570feeb1059dd5b5a",
+  "previews": 23,
+  "grants": 3,
+  "decisions": 4,
+  "host_changes": false
+}

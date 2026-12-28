@@ -96,9 +96,9 @@ def cli_check(release, path, dist):
 
 def host_check(release, raw):
     from audit_addons import HOST
-    kernel, = re.findall(rb"^Linux (\S+) x86_64$", release.files[PLATFORMS + LINUX + ".txt"], re.M)
+    kernel, = re.findall(rb"^Linux (\S+) x86_64$", release.files[release.platforms + LINUX + ".txt"], re.M)
     wanted = dict(schema="bolt.host-check/1", host="Linux", machine="x86_64", os_release=kernel.decode(),
-                  binary_sha256=release.linux["sha256"], bh_version=VERSION, bh_target=LINUX, passed=HOST,
+                  binary_sha256=release.linux["sha256"], bh_version=release.version, bh_target=LINUX, passed=HOST,
                   scope="local CLI and text contracts only", inference=False, guest=False)
     exact(parse(raw), wanted, "native host check")
     return dict(checks=len(HOST), kernel=kernel.decode(), scope=wanted["scope"])
@@ -134,7 +134,7 @@ def permissions_check(release, raw):
 
 
 def sandbox_identity(release):
-    kernel, = re.findall(rb"^Linux (\S+) x86_64$", release.files[PLATFORMS + LINUX + ".txt"], re.M)
+    kernel, = re.findall(rb"^Linux (\S+) x86_64$", release.files[release.platforms + LINUX + ".txt"], re.M)
     return dict(host="Linux", machine="x86_64", kernel=kernel.decode(), inference=False,
                 binary=release.linux["sha256"], checker=release.checker)
 

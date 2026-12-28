@@ -1,0 +1,104 @@
+{
+  "binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "control": false,
+  "decisions": 0,
+  "driver": "0346d35e1d9ad2570e9bf9b0a0a89f94e50053d82ed3fa7bb420c9212df2f96a",
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "observer": "b193264d21fab0a1ec26665e127c83f2557c7f4aaab1c9f60feb2e8fa79a1f46",
+  "peer": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "project_only": false,
+  "rows": [
+    {
+      "current_hit": true,
+      "disk_hits": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "false_absence": false,
+      "nested": false,
+      "refused": true,
+      "selection": "cross-folder",
+      "subsequent_opens": 3
+    },
+    {
+      "current_hit": true,
+      "disk_hits": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "false_absence": false,
+      "nested": true,
+      "refused": true,
+      "selection": "cross-folder",
+      "subsequent_opens": 3
+    },
+    {
+      "current_hit": true,
+      "disk_hits": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "false_absence": false,
+      "nested": false,
+      "refused": true,
+      "selection": "project",
+      "subsequent_opens": 3
+    },
+    {
+      "current_hit": true,
+      "disk_hits": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "false_absence": false,
+      "nested": true,
+      "refused": true,
+      "selection": "project",
+      "subsequent_opens": 3
+    }
+  ],
+  "schema": "bolt.sandbox-check/1"
+}

@@ -1,0 +1,84 @@
+{
+  "binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+  "driver": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "export": {
+    "files": 2,
+    "manifest": true,
+    "preview_seal": true,
+    "stale_refused": true,
+    "unchanged": true
+  },
+  "guest": true,
+  "guest_runs": [
+    {
+      "attempts": 1,
+      "case": "Test both carried changes",
+      "changed_files": 0,
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "private_edits": 0,
+      "script_exits": [
+        0
+      ],
+      "verified": false
+    },
+    {
+      "attempts": 1,
+      "case": "Test both",
+      "changed_files": 2,
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "private_edits": 1,
+      "script_exits": [
+        0
+      ],
+      "verified": false
+    },
+    {
+      "attempts": 1,
+      "case": "Test both script failure",
+      "changed_files": 0,
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "private_edits": 0,
+      "script_exits": [
+        7
+      ],
+      "verified": false
+    },
+    {
+      "attempts": 2,
+      "case": "Test both JavaScript files",
+      "changed_files": 2,
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "private_edits": 1,
+      "script_exits": [
+        0,
+        0
+      ],
+      "verified": false
+    }
+  ],
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "schema": "bolt.sandbox-check/1",
+  "status_by_exit": {
+    "0": 16,
+    "2": 11,
+    "5": 15
+  },
+  "synthetic_decisions": 113,
+  "tasks": 42
+}

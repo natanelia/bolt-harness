@@ -1,0 +1,32 @@
+{
+  "bh_target": "linux-x86_64",
+  "bh_version": "5.0.0-alpha.11",
+  "binary_sha256": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "guest": false,
+  "host": "Linux",
+  "inference": false,
+  "machine": "x86_64",
+  "os_release": "6.18.64",
+  "passed": [
+    "doctor",
+    "deny_redirected_browser",
+    "deny_redirected_manual",
+    "ask",
+    "grouped_search",
+    "addon_preview",
+    "addon_session",
+    "deny_unselected_code",
+    "reject_wrong_edit",
+    "continue",
+    "focused_repair",
+    "review",
+    "export",
+    "independent_check",
+    "deny_traversal",
+    "checkout_unchanged",
+    "stale_review",
+    "stale_export"
+  ],
+  "schema": "bolt.host-check/1",
+  "scope": "local CLI and text contracts only"
+}

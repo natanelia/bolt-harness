@@ -1,0 +1,2358 @@
+{
+  "alpha10_archive_sha256": "291f83f69c2d5ba7f02a08bb43bdcaf7faac68e5c8feda4f2bcb1e0a100ddc06",
+  "alpha10_builds_sha256": "ad3715b796c1fcc58e5d1ec1b581dc83785ff2f629edfd1ac86f65b3fee895d6",
+  "alpha10_bytes": 8771808,
+  "alpha10_checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+  "alpha10_contract": "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+  "alpha10_history_sha256": "c5fc13817c9ce6069dc47b317994710d5cde9cb834bb240618e70b8c3e01f80f",
+  "alpha10_revision": "d893691cdd8aa414b46f7cd577969747e1479185",
+  "alpha10_sha256": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+  "alpha10_version": "5.0.0-alpha.10",
+  "alpha11_bytes": 8829376,
+  "alpha11_checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+  "alpha11_checker_source": "3fd4dba07896cb1b8267c1a7c60bbcb7ba40c799c001173fa2eba88277a2aa58",
+  "alpha11_contract": "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+  "alpha11_inputs_sha256": "feb619edd7dd208a743abd063a0058cb771441118b0b293e5bcd5f8ef2d0d947",
+  "alpha11_linux_build_sha256": "ffccb9991469c2c0cee3d69e3c09427994e0f3dd02428d561520db274a7bdbb2",
+  "alpha11_revision": "364f5ec401263086ffbff57a90781f0faee23d41",
+  "alpha11_sha256": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "alpha11_version": "5.0.0-alpha.11",
+  "capture_sha256": "d35cdb856891e5752258e6ff40036891cbce250b9abb5b963f1be4676891561b",
+  "checkout_unchanged": true,
+  "checkpoints": [
+    {
+      "audit": {
+        "context_restored": false,
+        "current": false,
+        "effects_replayed": 0,
+        "entries": [
+          {
+            "task": "82614f995a1d7e2acc92467664bbba93",
+            "turn": 1
+          },
+          {
+            "task": "67b6a0047dcbe11da24b79215bb23f64",
+            "turn": 2
+          },
+          {
+            "task": "82938e674ade4fda309fc6b3d34a6899",
+            "turn": 3
+          }
+        ],
+        "grants_restored": 0,
+        "journals_checked": 3,
+        "latest": "82938e674ade4fda309fc6b3d34a6899",
+        "more": false,
+        "recorded": "partial",
+        "replay": "all",
+        "schema": "bolt.session/1",
+        "session": "12f4d1672376bb3e48d9cac0c4b01ed6",
+        "through": 3,
+        "turns": 3
+      },
+      "checkpoint": "424853310300000041b38fcc54a62d027ad7f92306fce35bbb3957fb37faf21f073ee6ba2d0f6d086a0ad386e6b4b05c62a8fd8d8a9850b00e574eb0522d471ea70b06a94ff725e782614f995a1d7e2acc92467664bbba93fbba0a88cf432501117205d7b5a185ffc41d754c49a79f2fe3289f8c6da5787d67b6a0047dcbe11da24b79215bb23f6411d1bb45b1deec04debe716f8cc55470115b5a488bd13be012c93ffe3815dd6082938e674ade4fda309fc6b3d34a6899887827886b5ae1b3f41c8f9cfd48d884a0cc6f147158a5ebe457d76edc5f4033",
+      "journals": [
+        "fab14df2b72d1fcce7063f767edfada0baed1f30ae7c7795fcc664ec3a911f9f",
+        "1858c9a6ac261af72dfd0b3fda1690e9e3e4e8297782ad28d7808259a2949837",
+        "6288ec651d053d32d17b7a3933290a29a04d454f25e3d7dbad91eacc9f8788b7"
+      ]
+    },
+    {
+      "audit": {
+        "context_restored": false,
+        "current": false,
+        "effects_replayed": 0,
+        "entries": [
+          {
+            "task": "82614f995a1d7e2acc92467664bbba93",
+            "turn": 1
+          },
+          {
+            "task": "67b6a0047dcbe11da24b79215bb23f64",
+            "turn": 2
+          },
+          {
+            "task": "82938e674ade4fda309fc6b3d34a6899",
+            "turn": 3
+          },
+          {
+            "task": "f67ee2d444d5031425eff7fbeec0eed1",
+            "turn": 4
+          },
+          {
+            "task": "b8b9efd708a182f3f1e7c0a5a4b9525e",
+            "turn": 5
+          },
+          {
+            "task": "ef2c7b2edb9ec88ea1ffc2642d4c1397",
+            "turn": 6
+          }
+        ],
+        "grants_restored": 0,
+        "journals_checked": 6,
+        "latest": "ef2c7b2edb9ec88ea1ffc2642d4c1397",
+        "more": false,
+        "recorded": "verified",
+        "replay": "all",
+        "schema": "bolt.session/1",
+        "session": "12f4d1672376bb3e48d9cac0c4b01ed6",
+        "through": 6,
+        "turns": 6
+      },
+      "checkpoint": "424853310600000041b38fcc54a62d027ad7f92306fce35bbb3957fb37faf21f073ee6ba2d0f6d08fabb53e68968a139929783961cc4f8f97b98b29120c6549155026fac4bb999ec82614f995a1d7e2acc92467664bbba93fbba0a88cf432501117205d7b5a185ffc41d754c49a79f2fe3289f8c6da5787d67b6a0047dcbe11da24b79215bb23f6411d1bb45b1deec04debe716f8cc55470115b5a488bd13be012c93ffe3815dd6082938e674ade4fda309fc6b3d34a6899887827886b5ae1b3f41c8f9cfd48d884a0cc6f147158a5ebe457d76edc5f4033f67ee2d444d5031425eff7fbeec0eed10d275126f3a2cd2e07963179cddcd83044be336bf1c713d2203b0872578c7b7cb8b9efd708a182f3f1e7c0a5a4b9525e774918271a3d01aa2fffcf9f6748f493d059acc3375c819ec71fa8ec7fbe1c64ef2c7b2edb9ec88ea1ffc2642d4c1397dbc90f6d3c074e71fa28c707a461a0556705c0a426bf86fcea23027ab5de875c",
+      "journals": [
+        "fab14df2b72d1fcce7063f767edfada0baed1f30ae7c7795fcc664ec3a911f9f",
+        "1858c9a6ac261af72dfd0b3fda1690e9e3e4e8297782ad28d7808259a2949837",
+        "6288ec651d053d32d17b7a3933290a29a04d454f25e3d7dbad91eacc9f8788b7",
+        "c5672a86d0bf4997d93e520683896566a84a83d33b6267bb255d2c34ac99f47b",
+        "f323abcafe5d8a3a91a1d2b668ee2012a0d75359424916a0bd4cb17a86e1ac5c",
+        "a2b3ec2aaa4944343266b37753ea0af633d149082a13f8aa4b0972a840ffaffe"
+      ]
+    },
+    {
+      "audit": {
+        "context_restored": false,
+        "current": false,
+        "effects_replayed": 0,
+        "entries": [
+          {
+            "task": "82614f995a1d7e2acc92467664bbba93",
+            "turn": 1
+          },
+          {
+            "task": "67b6a0047dcbe11da24b79215bb23f64",
+            "turn": 2
+          },
+          {
+            "task": "82938e674ade4fda309fc6b3d34a6899",
+            "turn": 3
+          },
+          {
+            "task": "f67ee2d444d5031425eff7fbeec0eed1",
+            "turn": 4
+          },
+          {
+            "task": "b8b9efd708a182f3f1e7c0a5a4b9525e",
+            "turn": 5
+          },
+          {
+            "task": "ef2c7b2edb9ec88ea1ffc2642d4c1397",
+            "turn": 6
+          },
+          {
+            "task": "c5c38abbc26e4f54bc2c60f737b83a8e",
+            "turn": 7
+          }
+        ],
+        "grants_restored": 0,
+        "journals_checked": 7,
+        "latest": "c5c38abbc26e4f54bc2c60f737b83a8e",
+        "more": false,
+        "recorded": "answered",
+        "replay": "all",
+        "schema": "bolt.session/1",
+        "session": "12f4d1672376bb3e48d9cac0c4b01ed6",
+        "through": 7,
+        "turns": 7
+      },
+      "checkpoint": "424853310700000041b38fcc54a62d027ad7f92306fce35bbb3957fb37faf21f073ee6ba2d0f6d08b4e172ab27b8a1a5a0d8a141a89e95c8ca0d81773acb08ebb7bb7b54476fc78e82614f995a1d7e2acc92467664bbba93fbba0a88cf432501117205d7b5a185ffc41d754c49a79f2fe3289f8c6da5787d67b6a0047dcbe11da24b79215bb23f6411d1bb45b1deec04debe716f8cc55470115b5a488bd13be012c93ffe3815dd6082938e674ade4fda309fc6b3d34a6899887827886b5ae1b3f41c8f9cfd48d884a0cc6f147158a5ebe457d76edc5f4033f67ee2d444d5031425eff7fbeec0eed10d275126f3a2cd2e07963179cddcd83044be336bf1c713d2203b0872578c7b7cb8b9efd708a182f3f1e7c0a5a4b9525e774918271a3d01aa2fffcf9f6748f493d059acc3375c819ec71fa8ec7fbe1c64ef2c7b2edb9ec88ea1ffc2642d4c1397dbc90f6d3c074e71fa28c707a461a0556705c0a426bf86fcea23027ab5de875cc5c38abbc26e4f54bc2c60f737b83a8e6b91517cb603152d234faf207b3930742cd8f32775cb19a1026c2a3340806429",
+      "journals": [
+        "fab14df2b72d1fcce7063f767edfada0baed1f30ae7c7795fcc664ec3a911f9f",
+        "1858c9a6ac261af72dfd0b3fda1690e9e3e4e8297782ad28d7808259a2949837",
+        "6288ec651d053d32d17b7a3933290a29a04d454f25e3d7dbad91eacc9f8788b7",
+        "c5672a86d0bf4997d93e520683896566a84a83d33b6267bb255d2c34ac99f47b",
+        "f323abcafe5d8a3a91a1d2b668ee2012a0d75359424916a0bd4cb17a86e1ac5c",
+        "a2b3ec2aaa4944343266b37753ea0af633d149082a13f8aa4b0972a840ffaffe",
+        "c855a69f58cecfba783f016a33f9f486d71f7423508a92aa86d6a2d1acc451cb"
+      ]
+    }
+  ],
+  "claims": {
+    "forward.verified.claims": [
+      {
+        "criterion": "old spelling",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.1",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "new spelling",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.2",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "preserve",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.3",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": true,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "old spelling",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.1",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "new spelling",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.2",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "preserve",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.3",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": true,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "supported",
+        "verifier": "host literal count"
+      }
+    ],
+    "forward.verified.explain": [
+      {
+        "criterion": "old spelling",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.1",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "new spelling",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.2",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "preserve",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.3",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": true,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "old spelling",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.1",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "new spelling",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.2",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "preserve",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.3",
+        "inputs": [
+          "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+          "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": true,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "stale",
+        "verifier": "host literal count"
+      }
+    ],
+    "rollback.verified.claims": [
+      {
+        "criterion": "old spelling",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.1",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "new spelling",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.2",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "preserve",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.3",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": true,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "old spelling",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.1",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "new spelling",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.2",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "supported",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "preserve",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.3",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": true,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "supported",
+        "verifier": "host literal count"
+      }
+    ],
+    "rollback.verified.explain": [
+      {
+        "criterion": "old spelling",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.1",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "new spelling",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.2",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "preserve",
+        "evidence_refs": [
+          "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca"
+        ],
+        "id": "baseline.3",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": true,
+        "scope": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "old spelling",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.1",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "new spelling",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.2",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": false,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "stale",
+        "verifier": "host literal count"
+      },
+      {
+        "criterion": "preserve",
+        "evidence_refs": [
+          "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687"
+        ],
+        "id": "candidate.3",
+        "inputs": [
+          "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+          "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+          "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916"
+        ],
+        "origin": "operator contract",
+        "preserve": true,
+        "scope": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "state": "stale",
+        "verifier": "host literal count"
+      }
+    ]
+  },
+  "drivers": {
+    "integrations/local/peer.py": "dbe827527d3f0f05191ef0d0e5703ea3f7e382ba8abeea07dea44444c937da48",
+    "scripts/bench_more.py": "4636684f9757bcce179207661fafed84b9c8fb0699de87d89cd8a0a863153bfa",
+    "scripts/check_chat_export.py": "0b0727081209936d208453ef39f8a0bcb4ce8fd50e87e29c6f845909b34830f6",
+    "scripts/check_conversation.py": "cae2adcac9a47826a0a7530e2c979e1c407ec6e660a44d4daf84ef04b194c628",
+    "scripts/check_cross_journal.py": "b85876e9eecf7ffe01c6de789b78896ffdf04ab9d53ff648ba8f51130de8fbbc",
+    "scripts/check_sandbox.py": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+    "scripts/check_statusline.py": "f0384b77ac093980a0bb6bf2fe7624ee2eea6076c94d01487e484f112d1b220b",
+    "scripts/check_upgrade10.py": "de5477ddb7b85178771af6589bf0d8c2931f8a5a7d45e469bc00f8a0bc218d8d",
+    "scripts/check_upgrade11.py": "00dd54154ff2d8af472fa951068e0474829431dee38f6eb5f0eefbac67c97a95"
+  },
+  "effects_replayed": 0,
+  "exports": {
+    "forward.partial": {
+      "base": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+      "base_sha256": "8d4fde3f1285b376e1fdeb121036e20a78ea240e7ec947d213a7540ee5033b98",
+      "candidate": "dd27d330ab7846f90c621cc5da80a704e13846b396d0101ef697085fea7c946a",
+      "patch_bytes": 142,
+      "patch_digest": "df5dd7775652682411b2f12f98a882a03e047e21b82e9b06d2d2f29f50f8350d",
+      "patch_sha256": "5ce90fa262ec583fc6cc4d3883b380c0213c7812cb96ccca9cd8b7acac51a7f6",
+      "receipt_sha256": "4a692880acc0f75d7cf5eb5bf5d47ccad3129f46d6bbb182b8e5d66b4f0e8622",
+      "seal": "c6ae1740380691ab74291c5e087dcac272a1a9aa0bd4064d422553db63c098ed",
+      "status": "partial"
+    },
+    "forward.verified": {
+      "base": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+      "base_sha256": "8d4fde3f1285b376e1fdeb121036e20a78ea240e7ec947d213a7540ee5033b98",
+      "candidate": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+      "patch_bytes": 140,
+      "patch_digest": "1b9c56c6b056266a0248804529461465773bc08f38a1b0e513f5163b2290b577",
+      "patch_sha256": "532fc45c3294c4cf986a95ebc0094aeed481082f55ff20d30892c552d60cbd70",
+      "receipt_sha256": "c22f05fb6e241e1fb0b4ed1d309c2358d8b8a91be7d2bba089a2f0974980ca05",
+      "seal": "917ed29009c1e44580acaed97b10ec626da6864a52ec037681706f59d64615b6",
+      "status": "verified"
+    },
+    "rollback.partial": {
+      "base": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+      "base_sha256": "8d4fde3f1285b376e1fdeb121036e20a78ea240e7ec947d213a7540ee5033b98",
+      "candidate": "dd27d330ab7846f90c621cc5da80a704e13846b396d0101ef697085fea7c946a",
+      "patch_bytes": 142,
+      "patch_digest": "df5dd7775652682411b2f12f98a882a03e047e21b82e9b06d2d2f29f50f8350d",
+      "patch_sha256": "5ce90fa262ec583fc6cc4d3883b380c0213c7812cb96ccca9cd8b7acac51a7f6",
+      "receipt_sha256": "8004569a219bdae17b41e52a73c0b14e7eb2938487d087b63bd71254df4588c5",
+      "seal": "62a71a0c00449b3c5ed7af04f18dea81b3caa9d94ea6c4a51352ceb6d64d99c8",
+      "status": "partial"
+    },
+    "rollback.verified": {
+      "base": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+      "base_sha256": "8d4fde3f1285b376e1fdeb121036e20a78ea240e7ec947d213a7540ee5033b98",
+      "candidate": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+      "patch_bytes": 140,
+      "patch_digest": "1b9c56c6b056266a0248804529461465773bc08f38a1b0e513f5163b2290b577",
+      "patch_sha256": "532fc45c3294c4cf986a95ebc0094aeed481082f55ff20d30892c552d60cbd70",
+      "receipt_sha256": "4b975875e7d53bcb21c6992da312601aaeb1b3cca32865a570ee07ea5f2de5b8",
+      "seal": "2e340d38ed170dda842d43f43ba46e48c407fc4e5c3cfbc166c34c5b2256102b",
+      "status": "verified"
+    }
+  },
+  "grants_restored": 0,
+  "guest_runs": 0,
+  "inference": false,
+  "mixed_turns": 6,
+  "original_journals_unchanged": true,
+  "outcomes": {
+    "create": "answered",
+    "deny_candidate": "stale",
+    "deny_from": "blocked",
+    "forward.missing_grant": "blocked",
+    "forward.partial.author_recovery": "answered",
+    "forward.partial.claims": "partial",
+    "forward.partial.deny_export": "stale",
+    "forward.partial.deny_inspect": "stale",
+    "forward.partial.explain": "partial",
+    "forward.partial.export": "answered",
+    "forward.partial.inspect": "answered",
+    "forward.partial.reader_recovery": "answered",
+    "forward.partial.recheck": "failed",
+    "forward.partial.require_opt_in": "blocked",
+    "forward.partial.review": "partial",
+    "forward.partial.wrong_seal": "blocked",
+    "forward.read": "answered",
+    "forward.verified.author_recovery": "answered",
+    "forward.verified.claims": "verified",
+    "forward.verified.deny_export": "stale",
+    "forward.verified.deny_inspect": "stale",
+    "forward.verified.explain": "stale",
+    "forward.verified.export": "answered",
+    "forward.verified.inspect": "answered",
+    "forward.verified.reader_recovery": "answered",
+    "forward.verified.recheck": "verified",
+    "forward.verified.resealed": "blocked",
+    "forward.verified.review": "stale",
+    "forward.verified.wrong_seal": "blocked",
+    "forward.wrong_root": "blocked",
+    "forward_audit": "answered",
+    "mixed_audit": "answered",
+    "new_fix": "verified",
+    "new_ungraded": "partial",
+    "old_audit": "answered",
+    "reject": "failed",
+    "repair": "verified",
+    "rollback.missing_grant": "blocked",
+    "rollback.partial.author_recovery": "answered",
+    "rollback.partial.claims": "partial",
+    "rollback.partial.deny_export": "stale",
+    "rollback.partial.deny_inspect": "stale",
+    "rollback.partial.explain": "partial",
+    "rollback.partial.export": "answered",
+    "rollback.partial.inspect": "answered",
+    "rollback.partial.reader_recovery": "answered",
+    "rollback.partial.recheck": "failed",
+    "rollback.partial.require_opt_in": "blocked",
+    "rollback.partial.review": "partial",
+    "rollback.partial.wrong_seal": "blocked",
+    "rollback.read": "answered",
+    "rollback.verified.author_recovery": "answered",
+    "rollback.verified.claims": "verified",
+    "rollback.verified.deny_export": "stale",
+    "rollback.verified.deny_inspect": "stale",
+    "rollback.verified.explain": "stale",
+    "rollback.verified.export": "answered",
+    "rollback.verified.inspect": "answered",
+    "rollback.verified.reader_recovery": "answered",
+    "rollback.verified.recheck": "verified",
+    "rollback.verified.resealed": "blocked",
+    "rollback.verified.review": "stale",
+    "rollback.verified.wrong_seal": "blocked",
+    "rollback.wrong_root": "blocked",
+    "rollback_append": "answered",
+    "rollback_audit": "answered",
+    "roundtrip": "answered",
+    "swapped.new.audit": "unresolved",
+    "swapped.new.resume": "unresolved",
+    "swapped.old.audit": "unresolved",
+    "swapped.old.resume": "unresolved",
+    "torn.latest_only": "answered",
+    "torn.new.audit": "unresolved",
+    "torn.new.recover": "unresolved",
+    "torn.old.audit": "unresolved",
+    "torn.old.recover": "unresolved",
+    "ungraded": "partial",
+    "wrong_revision": "stale"
+  },
+  "platform": "linux-x86_64",
+  "production_ready": false,
+  "receipts": {
+    "forward.partial": {
+      "after": null,
+      "answer": "Unchecked.",
+      "base": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+      "before": null,
+      "billing": "Client controls the account. Client inference, tokens and billing are unobserved by Bolt.",
+      "candidate": "dd27d330ab7846f90c621cc5da80a704e13846b396d0101ef697085fea7c946a",
+      "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+      "contract": null,
+      "critical_path": {
+        "client_wait_us": 24,
+        "controller_us": 4601,
+        "decision_gaps_us": 1165,
+        "dependent_work_us": 4625,
+        "elapsed_us": 7414,
+        "failed_operations": 0,
+        "guest_host_intervals": null,
+        "guest_stages_us": 0,
+        "included_in_guest": {
+          "driver_us": null,
+          "qemu_us": null
+        },
+        "included_in_model": {
+          "first_decoded_text_us": null,
+          "header_samples": 0,
+          "observed_first_byte_us": null,
+          "response_headers_us": null,
+          "samples": 0,
+          "text_samples": 0
+        },
+        "model_request_us": 0,
+        "outside_path_us": 2789,
+        "post_eligible_us": null,
+        "span_ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      },
+      "elapsed_us": 7414,
+      "exit": 5,
+      "explain_change": false,
+      "first_eligible_us": null,
+      "guest_profile": null,
+      "history": "journal",
+      "host_changes": false,
+      "intent": "run",
+      "inventory": {
+        "directories": [],
+        "membership": "708e3b6509774c411f7fd018315cff34fbe3292d1e599d61a7936990d77247a8",
+        "omitted": 0
+      },
+      "limits": {
+        "bare": true,
+        "max_changes": 4,
+        "max_guest_runs": 5,
+        "max_model_calls": 12,
+        "memory_mib": 1024,
+        "paid_api_limit_microusd": 0,
+        "seconds": 600
+      },
+      "longest": {
+        "cache": "none",
+        "charge_microusd": 0,
+        "controller_cpu_us": 1100,
+        "decision_gap_us": 1,
+        "finish_us": 3149,
+        "gap_class": "unknown",
+        "memory_scope": "controller",
+        "metrics": {
+          "bytes_err": 0,
+          "bytes_in": 0,
+          "bytes_out": 0,
+          "command_exit": null,
+          "driver_exit": null,
+          "first_byte_us": null,
+          "guest_driver_us": null,
+          "guest_uptime_at_driver_us": null,
+          "qemu_cpu_us": null,
+          "qemu_elapsed_us": null,
+          "qemu_rss_kib": null,
+          "truncated": false,
+          "worker_rss_kib": null
+        },
+        "operation": "journal_open",
+        "outcome": "complete",
+        "parents": [
+          3
+        ],
+        "queue_us": 1116,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "seq": 4,
+        "start_us": 1117,
+        "task": "82938e674ade4fda309fc6b3d34a6899"
+      },
+      "memory": {
+        "aggregate_enforced": false,
+        "controller_pss_peak_sample_kib": 7032,
+        "controller_vmhwm_estimate_kib": 7604,
+        "emulator_address_limit_mib": 512,
+        "guest_limit_mib": 256,
+        "guest_worker_peak_rss_kib": null,
+        "host_available_start_mib": 5638,
+        "host_finish": {
+          "available_mib": 5638,
+          "cgroup_v2": {
+            "current_bytes": 11267772416,
+            "high_bytes": null,
+            "high_events": 0,
+            "lifetime_peak_bytes": 17179873280,
+            "limit_bytes": 17179869184,
+            "oom_events": 0,
+            "oom_kills": 0,
+            "pressure_full_total_us": null,
+            "pressure_some_total_us": null,
+            "swap_bytes": 0
+          },
+          "macos_footprint_bytes": null,
+          "macos_peak_footprint_bytes": null,
+          "macos_pressure_level": null,
+          "windows_peak_working_set_bytes": null,
+          "windows_working_set_bytes": null
+        },
+        "host_start": {
+          "available_mib": 5638,
+          "cgroup_v2": {
+            "current_bytes": 11267395584,
+            "high_bytes": null,
+            "high_events": 0,
+            "lifetime_peak_bytes": 17179873280,
+            "limit_bytes": 17179869184,
+            "oom_events": 0,
+            "oom_kills": 0,
+            "pressure_full_total_us": null,
+            "pressure_some_total_us": null,
+            "swap_bytes": 0
+          },
+          "macos_footprint_bytes": null,
+          "macos_peak_footprint_bytes": null,
+          "macos_pressure_level": null,
+          "windows_peak_working_set_bytes": null,
+          "windows_working_set_bytes": null
+        },
+        "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+        "qemu_peak_rss_kib": null,
+        "reserved_mib": 640,
+        "safety_margin_mib": 128,
+        "workload_cgroup_peak_kib": null
+      },
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 0,
+        "details": "bh explain",
+        "observations": 1,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 1
+      },
+      "parent": null,
+      "patch_bytes": 142,
+      "patch_digest": "df5dd7775652682411b2f12f98a882a03e047e21b82e9b06d2d2f29f50f8350d",
+      "policy": "bolt.explicit-scope/1",
+      "provider": "session",
+      "reasons": [
+        {
+          "reason": "No test or verification contract was selected.",
+          "status": "partial"
+        }
+      ],
+      "recipe": null,
+      "references": [],
+      "review": "pending",
+      "runner": null,
+      "schema": "bolt.receipt/1",
+      "scope": [
+        {
+          "bytes": 60,
+          "create": false,
+          "editable": true,
+          "path": "names.ts"
+        }
+      ],
+      "scope_limit": "No executable acceptance contract.",
+      "session": {
+        "id": "12f4d1672376bb3e48d9cac0c4b01ed6",
+        "turn": 3
+      },
+      "started_ms": 1798466796328,
+      "status": "partial",
+      "task": "82938e674ade4fda309fc6b3d34a6899",
+      "unresolved_effects": [],
+      "usage": {
+        "api_key_calls": 0,
+        "billed_microusd": null,
+        "cache": {
+          "coverage": null,
+          "covered_cached_tokens": null,
+          "covered_input_tokens": null,
+          "eligible_hit_rate": null,
+          "observed_hit_rate": null,
+          "observed_share": null,
+          "positive_reads": null,
+          "reporting_turns": 0
+        },
+        "cached_input_tokens": null,
+        "chatgpt_requests": 0,
+        "checks": 0,
+        "codex_invocations": 0,
+        "decisions": 3,
+        "edits": 1,
+        "guest_attempts": 0,
+        "input_tokens": null,
+        "invalid_actions": 0,
+        "new_input_tokens": null,
+        "non_reasoning_output_tokens": null,
+        "output_tokens": null,
+        "reasoning_tokens": null,
+        "repeated_reads": 0,
+        "reported_turns": 0,
+        "token_coverage": {
+          "attempts": null,
+          "cache_reports": 0,
+          "complete": false,
+          "effective_cached_share": null,
+          "eligible_hit_rate": null,
+          "reasoning_reports": 0,
+          "reported": 0,
+          "scope": "reported turns only",
+          "source": "client unobserved"
+        }
+      }
+    },
+    "forward.verified": {
+      "after": {
+        "baseline": false,
+        "check": "exact literal counts only · no code execution",
+        "contract": "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+        "example": {
+          "actual": 0,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687",
+        "passed": 3,
+        "revision": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "skips": 0,
+        "total": 3
+      },
+      "answer": "",
+      "base": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+      "before": {
+        "baseline": true,
+        "check": "exact literal counts only · no code execution",
+        "contract": "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+        "example": {
+          "actual": 1,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca",
+        "passed": 3,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "skips": 0,
+        "total": 3
+      },
+      "billing": "Client controls the account. Client inference, tokens and billing are unobserved by Bolt.",
+      "candidate": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+      "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+      "contract": "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+      "critical_path": {
+        "client_wait_us": 15,
+        "controller_us": 6813,
+        "decision_gaps_us": 18422,
+        "dependent_work_us": 6828,
+        "elapsed_us": 26700,
+        "failed_operations": 1,
+        "guest_host_intervals": null,
+        "guest_stages_us": 0,
+        "included_in_guest": {
+          "driver_us": null,
+          "qemu_us": null
+        },
+        "included_in_model": {
+          "first_decoded_text_us": null,
+          "header_samples": 0,
+          "observed_first_byte_us": null,
+          "response_headers_us": null,
+          "samples": 0,
+          "text_samples": 0
+        },
+        "model_request_us": 0,
+        "outside_path_us": 19872,
+        "post_eligible_us": 1295,
+        "span_ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ]
+      },
+      "elapsed_us": 26700,
+      "exit": 0,
+      "explain_change": false,
+      "first_eligible_us": 25405,
+      "guest_profile": null,
+      "history": "journal",
+      "host_changes": false,
+      "intent": "fix",
+      "inventory": {
+        "directories": [],
+        "membership": "708e3b6509774c411f7fd018315cff34fbe3292d1e599d61a7936990d77247a8",
+        "omitted": 0
+      },
+      "limits": {
+        "bare": true,
+        "max_changes": 4,
+        "max_guest_runs": 5,
+        "max_model_calls": 12,
+        "memory_mib": 1024,
+        "paid_api_limit_microusd": 0,
+        "seconds": 600
+      },
+      "longest": {
+        "cache": "none",
+        "charge_microusd": 0,
+        "controller_cpu_us": 716,
+        "decision_gap_us": 3,
+        "finish_us": 5241,
+        "gap_class": "unknown",
+        "memory_scope": "controller",
+        "metrics": {
+          "bytes_err": 0,
+          "bytes_in": 0,
+          "bytes_out": 0,
+          "command_exit": null,
+          "driver_exit": null,
+          "first_byte_us": null,
+          "guest_driver_us": null,
+          "guest_uptime_at_driver_us": null,
+          "qemu_cpu_us": null,
+          "qemu_elapsed_us": null,
+          "qemu_rss_kib": null,
+          "truncated": false,
+          "worker_rss_kib": null
+        },
+        "operation": "journal_open",
+        "outcome": "complete",
+        "parents": [
+          4
+        ],
+        "queue_us": 2957,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "seq": 5,
+        "start_us": 2960,
+        "task": "67b6a0047dcbe11da24b79215bb23f64"
+      },
+      "memory": {
+        "aggregate_enforced": false,
+        "controller_pss_peak_sample_kib": 7116,
+        "controller_vmhwm_estimate_kib": 7604,
+        "emulator_address_limit_mib": 512,
+        "guest_limit_mib": 256,
+        "guest_worker_peak_rss_kib": null,
+        "host_available_start_mib": 5640,
+        "host_finish": {
+          "available_mib": 5638,
+          "cgroup_v2": {
+            "current_bytes": 11267072000,
+            "high_bytes": null,
+            "high_events": 0,
+            "lifetime_peak_bytes": 17179873280,
+            "limit_bytes": 17179869184,
+            "oom_events": 0,
+            "oom_kills": 0,
+            "pressure_full_total_us": null,
+            "pressure_some_total_us": null,
+            "swap_bytes": 0
+          },
+          "macos_footprint_bytes": null,
+          "macos_peak_footprint_bytes": null,
+          "macos_pressure_level": null,
+          "windows_peak_working_set_bytes": null,
+          "windows_working_set_bytes": null
+        },
+        "host_start": {
+          "available_mib": 5640,
+          "cgroup_v2": {
+            "current_bytes": 11264933888,
+            "high_bytes": null,
+            "high_events": 0,
+            "lifetime_peak_bytes": 17179873280,
+            "limit_bytes": 17179869184,
+            "oom_events": 0,
+            "oom_kills": 0,
+            "pressure_full_total_us": null,
+            "pressure_some_total_us": null,
+            "swap_bytes": 0
+          },
+          "macos_footprint_bytes": null,
+          "macos_peak_footprint_bytes": null,
+          "macos_pressure_level": null,
+          "windows_peak_working_set_bytes": null,
+          "windows_working_set_bytes": null
+        },
+        "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+        "qemu_peak_rss_kib": null,
+        "reserved_mib": 640,
+        "safety_margin_mib": 128,
+        "workload_cgroup_peak_kib": null
+      },
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 0,
+        "details": "bh explain",
+        "observations": 1,
+        "required": "exact literal counts only · no code execution",
+        "scope": "selected files only",
+        "stale": 1
+      },
+      "parent": {
+        "decisions": 2,
+        "elapsed_us": 7182,
+        "prior_check": "02768d8056ef53dee82fe59837e13c39d5280a4754a14a871c40f336a7e4bfec",
+        "revision": "adbd1257099ea5224f63352d01ef520ed1868999b37c60fa075c6b73dcc61c65",
+        "status": "failed",
+        "task": "82614f995a1d7e2acc92467664bbba93"
+      },
+      "patch_bytes": 140,
+      "patch_digest": "1b9c56c6b056266a0248804529461465773bc08f38a1b0e513f5163b2290b577",
+      "policy": "bolt.explicit-scope/1",
+      "provider": "session",
+      "reasons": [],
+      "recipe": null,
+      "references": [],
+      "review": "pending",
+      "runner": null,
+      "schema": "bolt.receipt/1",
+      "scope": [
+        {
+          "bytes": 60,
+          "create": false,
+          "editable": true,
+          "path": "names.ts"
+        }
+      ],
+      "scope_limit": "Literal counts only. No project code executed.",
+      "session": {
+        "id": "12f4d1672376bb3e48d9cac0c4b01ed6",
+        "turn": 2
+      },
+      "started_ms": 1798466796290,
+      "status": "verified",
+      "task": "67b6a0047dcbe11da24b79215bb23f64",
+      "unresolved_effects": [],
+      "usage": {
+        "api_key_calls": 0,
+        "billed_microusd": null,
+        "cache": {
+          "coverage": null,
+          "covered_cached_tokens": null,
+          "covered_input_tokens": null,
+          "eligible_hit_rate": null,
+          "observed_hit_rate": null,
+          "observed_share": null,
+          "positive_reads": null,
+          "reporting_turns": 0
+        },
+        "cached_input_tokens": null,
+        "chatgpt_requests": 0,
+        "checks": 3,
+        "codex_invocations": 0,
+        "decisions": 2,
+        "edits": 2,
+        "guest_attempts": 0,
+        "input_tokens": null,
+        "invalid_actions": 0,
+        "new_input_tokens": null,
+        "non_reasoning_output_tokens": null,
+        "output_tokens": null,
+        "reasoning_tokens": null,
+        "repeated_reads": 0,
+        "reported_turns": 0,
+        "token_coverage": {
+          "attempts": null,
+          "cache_reports": 0,
+          "complete": false,
+          "effective_cached_share": null,
+          "eligible_hit_rate": null,
+          "reasoning_reports": 0,
+          "reported": 0,
+          "scope": "reported turns only",
+          "source": "client unobserved"
+        }
+      }
+    },
+    "rollback.partial": {
+      "after": null,
+      "answer": "Unchecked.",
+      "base": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+      "before": null,
+      "billing": "Client controls the account. Client inference, tokens and billing are unobserved by Bolt.",
+      "candidate": "dd27d330ab7846f90c621cc5da80a704e13846b396d0101ef697085fea7c946a",
+      "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+      "contract": null,
+      "critical_path": {
+        "client_wait_us": 48,
+        "controller_us": 4147,
+        "decision_gaps_us": 1602,
+        "dependent_work_us": 4195,
+        "elapsed_us": 6480,
+        "failed_operations": 0,
+        "guest_host_intervals": null,
+        "guest_stages_us": 0,
+        "included_in_guest": {
+          "driver_us": null,
+          "qemu_us": null
+        },
+        "included_in_model": {
+          "first_decoded_text_us": null,
+          "header_samples": 0,
+          "observed_first_byte_us": null,
+          "response_headers_us": null,
+          "samples": 0,
+          "text_samples": 0
+        },
+        "model_request_us": 0,
+        "outside_path_us": 2285,
+        "post_eligible_us": null,
+        "span_ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      },
+      "elapsed_us": 6480,
+      "exit": 5,
+      "explain_change": false,
+      "first_eligible_us": null,
+      "guest_profile": null,
+      "history": "journal",
+      "host_changes": false,
+      "intent": "run",
+      "inventory": {
+        "directories": [],
+        "membership": "708e3b6509774c411f7fd018315cff34fbe3292d1e599d61a7936990d77247a8",
+        "omitted": 0
+      },
+      "limits": {
+        "bare": true,
+        "max_changes": 4,
+        "max_guest_runs": 5,
+        "max_model_calls": 12,
+        "memory_mib": 1024,
+        "paid_api_limit_microusd": 0,
+        "seconds": 600
+      },
+      "longest": {
+        "cache": "none",
+        "charge_microusd": 0,
+        "controller_cpu_us": 1032,
+        "decision_gap_us": 1,
+        "finish_us": 4122,
+        "gap_class": "unknown",
+        "memory_scope": "controller",
+        "metrics": {
+          "bytes_err": 0,
+          "bytes_in": 0,
+          "bytes_out": 0,
+          "command_exit": null,
+          "driver_exit": null,
+          "first_byte_us": null,
+          "guest_driver_us": null,
+          "guest_uptime_at_driver_us": null,
+          "qemu_cpu_us": null,
+          "qemu_elapsed_us": null,
+          "qemu_rss_kib": null,
+          "truncated": false,
+          "worker_rss_kib": null
+        },
+        "operation": "journal_open",
+        "outcome": "complete",
+        "parents": [
+          3
+        ],
+        "queue_us": 1172,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "seq": 4,
+        "start_us": 1173,
+        "task": "b8b9efd708a182f3f1e7c0a5a4b9525e"
+      },
+      "memory": {
+        "aggregate_enforced": false,
+        "controller_pss_peak_sample_kib": 6612,
+        "controller_vmhwm_estimate_kib": 6620,
+        "emulator_address_limit_mib": 512,
+        "guest_limit_mib": 256,
+        "guest_worker_peak_rss_kib": null,
+        "host_available_start_mib": 5623,
+        "host_finish": {
+          "available_mib": 5646,
+          "cgroup_v2": {
+            "current_bytes": 11259465728,
+            "high_bytes": null,
+            "high_events": 0,
+            "lifetime_peak_bytes": 17179873280,
+            "limit_bytes": 17179869184,
+            "oom_events": 0,
+            "oom_kills": 0,
+            "pressure_full_total_us": null,
+            "pressure_some_total_us": null,
+            "swap_bytes": 0
+          },
+          "macos_footprint_bytes": null,
+          "macos_peak_footprint_bytes": null,
+          "macos_pressure_level": null,
+          "windows_peak_working_set_bytes": null,
+          "windows_working_set_bytes": null
+        },
+        "host_start": {
+          "available_mib": 5623,
+          "cgroup_v2": {
+            "current_bytes": 11282857984,
+            "high_bytes": null,
+            "high_events": 0,
+            "lifetime_peak_bytes": 17179873280,
+            "limit_bytes": 17179869184,
+            "oom_events": 0,
+            "oom_kills": 0,
+            "pressure_full_total_us": null,
+            "pressure_some_total_us": null,
+            "swap_bytes": 0
+          },
+          "macos_footprint_bytes": null,
+          "macos_peak_footprint_bytes": null,
+          "macos_pressure_level": null,
+          "windows_peak_working_set_bytes": null,
+          "windows_working_set_bytes": null
+        },
+        "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+        "qemu_peak_rss_kib": null,
+        "reserved_mib": 640,
+        "safety_margin_mib": 128,
+        "workload_cgroup_peak_kib": null
+      },
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 0,
+        "details": "bh explain",
+        "observations": 1,
+        "required": null,
+        "scope": "selected files only",
+        "stale": 1
+      },
+      "parent": null,
+      "patch_bytes": 142,
+      "patch_digest": "df5dd7775652682411b2f12f98a882a03e047e21b82e9b06d2d2f29f50f8350d",
+      "policy": "bolt.explicit-scope/1",
+      "provider": "session",
+      "reasons": [
+        {
+          "reason": "No test or verification contract was selected.",
+          "status": "partial"
+        }
+      ],
+      "recipe": null,
+      "references": [],
+      "review": "pending",
+      "runner": null,
+      "schema": "bolt.receipt/1",
+      "scope": [
+        {
+          "bytes": 60,
+          "create": false,
+          "editable": true,
+          "path": "names.ts"
+        }
+      ],
+      "scope_limit": "No executable acceptance contract.",
+      "session": {
+        "id": "12f4d1672376bb3e48d9cac0c4b01ed6",
+        "turn": 5
+      },
+      "started_ms": 1798466796724,
+      "status": "partial",
+      "task": "b8b9efd708a182f3f1e7c0a5a4b9525e",
+      "unresolved_effects": [],
+      "usage": {
+        "api_key_calls": 0,
+        "billed_microusd": null,
+        "cache": {
+          "coverage": null,
+          "covered_cached_tokens": null,
+          "covered_input_tokens": null,
+          "eligible_hit_rate": null,
+          "observed_hit_rate": null,
+          "observed_share": null,
+          "positive_reads": null,
+          "reporting_turns": 0
+        },
+        "cached_input_tokens": null,
+        "chatgpt_requests": 0,
+        "checks": 0,
+        "codex_invocations": 0,
+        "decisions": 3,
+        "edits": 1,
+        "guest_attempts": 0,
+        "input_tokens": null,
+        "invalid_actions": 0,
+        "new_input_tokens": null,
+        "non_reasoning_output_tokens": null,
+        "output_tokens": null,
+        "reasoning_tokens": null,
+        "repeated_reads": 0,
+        "reported_turns": 0,
+        "token_coverage": {
+          "attempts": null,
+          "cache_reports": 0,
+          "complete": false,
+          "effective_cached_share": null,
+          "eligible_hit_rate": null,
+          "reasoning_reports": 0,
+          "reported": 0,
+          "scope": "reported turns only",
+          "source": "client unobserved"
+        }
+      }
+    },
+    "rollback.verified": {
+      "after": {
+        "baseline": false,
+        "check": "exact literal counts only · no code execution",
+        "contract": "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+        "example": {
+          "actual": 0,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687",
+        "passed": 3,
+        "revision": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "skips": 0,
+        "total": 3
+      },
+      "answer": "",
+      "base": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+      "before": {
+        "baseline": true,
+        "check": "exact literal counts only · no code execution",
+        "contract": "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+        "example": {
+          "actual": 1,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca",
+        "passed": 3,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "skips": 0,
+        "total": 3
+      },
+      "billing": "Client controls the account. Client inference, tokens and billing are unobserved by Bolt.",
+      "candidate": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+      "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+      "contract": "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+      "critical_path": {
+        "client_wait_us": 16,
+        "controller_us": 5873,
+        "decision_gaps_us": 1765,
+        "dependent_work_us": 5889,
+        "elapsed_us": 9119,
+        "failed_operations": 0,
+        "guest_host_intervals": null,
+        "guest_stages_us": 0,
+        "included_in_guest": {
+          "driver_us": null,
+          "qemu_us": null
+        },
+        "included_in_model": {
+          "first_decoded_text_us": null,
+          "header_samples": 0,
+          "observed_first_byte_us": null,
+          "response_headers_us": null,
+          "samples": 0,
+          "text_samples": 0
+        },
+        "model_request_us": 0,
+        "outside_path_us": 3230,
+        "post_eligible_us": 1138,
+        "span_ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "elapsed_us": 9119,
+      "exit": 0,
+      "explain_change": false,
+      "first_eligible_us": 7981,
+      "guest_profile": null,
+      "history": "journal",
+      "host_changes": false,
+      "intent": "fix",
+      "inventory": {
+        "directories": [],
+        "membership": "708e3b6509774c411f7fd018315cff34fbe3292d1e599d61a7936990d77247a8",
+        "omitted": 0
+      },
+      "limits": {
+        "bare": true,
+        "max_changes": 4,
+        "max_guest_runs": 5,
+        "max_model_calls": 12,
+        "memory_mib": 1024,
+        "paid_api_limit_microusd": 0,
+        "seconds": 600
+      },
+      "longest": {
+        "cache": "none",
+        "charge_microusd": 0,
+        "controller_cpu_us": 354,
+        "decision_gap_us": 30,
+        "finish_us": 7321,
+        "gap_class": "unknown",
+        "memory_scope": "controller",
+        "metrics": {
+          "bytes_err": 0,
+          "bytes_in": 0,
+          "bytes_out": 0,
+          "command_exit": null,
+          "driver_exit": null,
+          "first_byte_us": null,
+          "guest_driver_us": null,
+          "guest_uptime_at_driver_us": null,
+          "qemu_cpu_us": null,
+          "qemu_elapsed_us": null,
+          "qemu_rss_kib": null,
+          "truncated": false,
+          "worker_rss_kib": null
+        },
+        "operation": "seal",
+        "outcome": "complete",
+        "parents": [
+          11
+        ],
+        "queue_us": 4778,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "seq": 12,
+        "start_us": 4808,
+        "task": "ef2c7b2edb9ec88ea1ffc2642d4c1397"
+      },
+      "memory": {
+        "aggregate_enforced": false,
+        "controller_pss_peak_sample_kib": 6616,
+        "controller_vmhwm_estimate_kib": 6624,
+        "emulator_address_limit_mib": 512,
+        "guest_limit_mib": 256,
+        "guest_worker_peak_rss_kib": null,
+        "host_available_start_mib": 5653,
+        "host_finish": {
+          "available_mib": 5653,
+          "cgroup_v2": {
+            "current_bytes": 11251560448,
+            "high_bytes": null,
+            "high_events": 0,
+            "lifetime_peak_bytes": 17179873280,
+            "limit_bytes": 17179869184,
+            "oom_events": 0,
+            "oom_kills": 0,
+            "pressure_full_total_us": null,
+            "pressure_some_total_us": null,
+            "swap_bytes": 0
+          },
+          "macos_footprint_bytes": null,
+          "macos_peak_footprint_bytes": null,
+          "macos_pressure_level": null,
+          "windows_peak_working_set_bytes": null,
+          "windows_working_set_bytes": null
+        },
+        "host_start": {
+          "available_mib": 5653,
+          "cgroup_v2": {
+            "current_bytes": 11251404800,
+            "high_bytes": null,
+            "high_events": 0,
+            "lifetime_peak_bytes": 17179873280,
+            "limit_bytes": 17179869184,
+            "oom_events": 0,
+            "oom_kills": 0,
+            "pressure_full_total_us": null,
+            "pressure_some_total_us": null,
+            "swap_bytes": 0
+          },
+          "macos_footprint_bytes": null,
+          "macos_peak_footprint_bytes": null,
+          "macos_pressure_level": null,
+          "windows_peak_working_set_bytes": null,
+          "windows_working_set_bytes": null
+        },
+        "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget. Host cgroup counters can include other work. Null counters are unavailable.",
+        "qemu_peak_rss_kib": null,
+        "reserved_mib": 640,
+        "safety_margin_mib": 128,
+        "workload_cgroup_peak_kib": null
+      },
+      "obligations": {
+        "authority": "new authorization required on continuation",
+        "current": 0,
+        "details": "bh explain",
+        "observations": 1,
+        "required": "exact literal counts only · no code execution",
+        "scope": "selected files only",
+        "stale": 1
+      },
+      "parent": null,
+      "patch_bytes": 140,
+      "patch_digest": "1b9c56c6b056266a0248804529461465773bc08f38a1b0e513f5163b2290b577",
+      "policy": "bolt.explicit-scope/1",
+      "provider": "session",
+      "reasons": [],
+      "recipe": null,
+      "references": [],
+      "review": "pending",
+      "runner": null,
+      "schema": "bolt.receipt/1",
+      "scope": [
+        {
+          "bytes": 60,
+          "create": false,
+          "editable": true,
+          "path": "names.ts"
+        }
+      ],
+      "scope_limit": "Literal counts only. No project code executed.",
+      "session": {
+        "id": "12f4d1672376bb3e48d9cac0c4b01ed6",
+        "turn": 6
+      },
+      "started_ms": 1798466796741,
+      "status": "verified",
+      "task": "ef2c7b2edb9ec88ea1ffc2642d4c1397",
+      "unresolved_effects": [],
+      "usage": {
+        "api_key_calls": 0,
+        "billed_microusd": null,
+        "cache": {
+          "coverage": null,
+          "covered_cached_tokens": null,
+          "covered_input_tokens": null,
+          "eligible_hit_rate": null,
+          "observed_hit_rate": null,
+          "observed_share": null,
+          "positive_reads": null,
+          "reporting_turns": 0
+        },
+        "cached_input_tokens": null,
+        "chatgpt_requests": 0,
+        "checks": 2,
+        "codex_invocations": 0,
+        "decisions": 2,
+        "edits": 1,
+        "guest_attempts": 0,
+        "input_tokens": null,
+        "invalid_actions": 0,
+        "new_input_tokens": null,
+        "non_reasoning_output_tokens": null,
+        "output_tokens": null,
+        "reasoning_tokens": null,
+        "repeated_reads": 0,
+        "reported_turns": 0,
+        "token_coverage": {
+          "attempts": null,
+          "cache_reports": 0,
+          "complete": false,
+          "effective_cached_share": null,
+          "eligible_hit_rate": null,
+          "reasoning_reports": 0,
+          "reported": 0,
+          "scope": "reported turns only",
+          "source": "client unobserved"
+        }
+      }
+    }
+  },
+  "rechecks": {
+    "forward.partial": {
+      "after": {
+        "baseline": false,
+        "check": "exact literal counts only · no code execution",
+        "contract": "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+        "example": {
+          "actual": 0,
+          "arguments_unchanged": true,
+          "before": 0,
+          "expected": 1,
+          "input": {
+            "literal": "Gray",
+            "path": "names.ts"
+          },
+          "name": "new spelling"
+        },
+        "failures": [
+          "new spelling"
+        ],
+        "observed_digest": "216b05cae14de8c8497f5fdf21163492edb329461d35c5a02aef1058545aeb55",
+        "passed": 2,
+        "revision": "dd27d330ab7846f90c621cc5da80a704e13846b396d0101ef697085fea7c946a",
+        "skips": 0,
+        "total": 3
+      },
+      "before": {
+        "baseline": true,
+        "check": "exact literal counts only · no code execution",
+        "contract": "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+        "example": {
+          "actual": 1,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca",
+        "passed": 3,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "skips": 0,
+        "total": 3
+      },
+      "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+      "status": "failed",
+      "task": "a8ec464842fc084ffbdf960f807fafe9"
+    },
+    "forward.verified": {
+      "after": {
+        "baseline": false,
+        "check": "exact literal counts only · no code execution",
+        "contract": "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+        "example": {
+          "actual": 0,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687",
+        "passed": 3,
+        "revision": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "skips": 0,
+        "total": 3
+      },
+      "before": {
+        "baseline": true,
+        "check": "exact literal counts only · no code execution",
+        "contract": "17c0a16f06997a7a136accc834d3661b5bc60fde560f30a2bfde758b5a23f966",
+        "example": {
+          "actual": 1,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca",
+        "passed": 3,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "skips": 0,
+        "total": 3
+      },
+      "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+      "status": "verified",
+      "task": "1470878b0c836879592bb9172e62f36a"
+    },
+    "rollback.partial": {
+      "after": {
+        "baseline": false,
+        "check": "exact literal counts only · no code execution",
+        "contract": "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+        "example": {
+          "actual": 0,
+          "arguments_unchanged": true,
+          "before": 0,
+          "expected": 1,
+          "input": {
+            "literal": "Gray",
+            "path": "names.ts"
+          },
+          "name": "new spelling"
+        },
+        "failures": [
+          "new spelling"
+        ],
+        "observed_digest": "216b05cae14de8c8497f5fdf21163492edb329461d35c5a02aef1058545aeb55",
+        "passed": 2,
+        "revision": "dd27d330ab7846f90c621cc5da80a704e13846b396d0101ef697085fea7c946a",
+        "skips": 0,
+        "total": 3
+      },
+      "before": {
+        "baseline": true,
+        "check": "exact literal counts only · no code execution",
+        "contract": "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+        "example": {
+          "actual": 1,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca",
+        "passed": 3,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "skips": 0,
+        "total": 3
+      },
+      "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+      "status": "failed",
+      "task": "718725c06be9325450c079528c4e5885"
+    },
+    "rollback.verified": {
+      "after": {
+        "baseline": false,
+        "check": "exact literal counts only · no code execution",
+        "contract": "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+        "example": {
+          "actual": 0,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "65d586a97fff076a0be28176b49cb98b9e1c5378cc7e912e5edc15b3e86db687",
+        "passed": 3,
+        "revision": "02697130f170e37c9e0619dc9ec00bd0db8d269082ecd7b1359f5fa0655f4e33",
+        "skips": 0,
+        "total": 3
+      },
+      "before": {
+        "baseline": true,
+        "check": "exact literal counts only · no code execution",
+        "contract": "8a183c53ec2802cc718dcfe1c03511e397410e63403a96f26f205f5dac98ac19",
+        "example": {
+          "actual": 1,
+          "arguments_unchanged": true,
+          "before": 1,
+          "expected": 0,
+          "input": {
+            "literal": "Grey",
+            "path": "names.ts"
+          },
+          "name": "old spelling"
+        },
+        "failures": [],
+        "observed_digest": "b96978be5ab7d7befce84d6b922571f8e71cc115eb85b85f398b8d3f3b4645ca",
+        "passed": 3,
+        "revision": "357273146d498fe040a5a2882dc37fdd1e2caed2f40118a0fb8856e7c3036916",
+        "skips": 0,
+        "total": 3
+      },
+      "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+      "status": "verified",
+      "task": "035b5a6b21a11a1ee71bc55143e759fb"
+    }
+  },
+  "rollback_copy_turns": 7,
+  "route": "scripted-session-and-canned-local-peer",
+  "sandboxed": {
+    "forward": {
+      "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+      "checks": 0,
+      "downgrade_export_blocked": true,
+      "downgrade_view_blocked": true,
+      "host_changes": false,
+      "journal_sha256": "3267565c09f00800b61918d179732f7ecd1c716fcf21e71e3edf10c67a5e775f",
+      "operations": [
+        "inspect",
+        "inspect",
+        "change",
+        "inspect",
+        "finish"
+      ],
+      "patch": "--- a/folder1/rate.py\n+++ b/folder1/rate.py\n@@ -1 +1 @@\n-RATE = 40\n+RATE = 60\n--- a/project/total.py\n+++ b/project/total.py\n@@ -1,2 +1,2 @@\n from folder1.rate import RATE\n-print('result', RATE + 2)\n+print('result', RATE + 3)\n",
+      "reader_export": "stale",
+      "reader_reasons": [
+        "partial",
+        "stale"
+      ],
+      "reader_status": "partial",
+      "recovery": {
+        "current": false,
+        "effects_replayed": 0,
+        "events": [
+          {
+            "kind": "start",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 1
+          },
+          {
+            "effect": "e269b96fee89f5f2e945e9d0fabf0d0f",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 2
+          },
+          {
+            "effect": "e269b96fee89f5f2e945e9d0fabf0d0f",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 3
+          },
+          {
+            "effect": "11a2eb3a638bcc35de02d810c08be8cb",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 4
+          },
+          {
+            "effect": "11a2eb3a638bcc35de02d810c08be8cb",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 5
+          },
+          {
+            "effect": "316b754dc52b7362d08732b0390213b9",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 6
+          },
+          {
+            "effect": "316b754dc52b7362d08732b0390213b9",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 7
+          },
+          {
+            "effect": "14168ebe19eec6a9ca840aee34d532c9",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 8
+          },
+          {
+            "effect": "14168ebe19eec6a9ca840aee34d532c9",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 9
+          },
+          {
+            "effect": "86ac679a489690280c15d0dfb9464153",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 10
+          },
+          {
+            "effect": "86ac679a489690280c15d0dfb9464153",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 11
+          },
+          {
+            "kind": "prepared",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 12
+          },
+          {
+            "kind": "delivery",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 13
+          }
+        ],
+        "grants_restored": 0,
+        "launcher": null,
+        "more": false,
+        "pending": null,
+        "recorded": "partial",
+        "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+        "schema": "bolt.recovery/1",
+        "state": "complete",
+        "task": "7bb6f8a01fb706d67062c379ec1557f8",
+        "through": 13,
+        "watermark": 13
+      },
+      "review": {
+        "changes": [
+          {
+            "after": {
+              "bytes": 10,
+              "content": "941ec389b0163dc483b9a6bd7da02d1b274f277ba29d406bc31df404e49b0b3f",
+              "mode": 384,
+              "path": "folder1/rate.py",
+              "present": true,
+              "revision": "c4d9c7980283901204305d42b9c3ce432614a99ff663e49cfd1a10f63ace6aca"
+            },
+            "before": {
+              "bytes": 10,
+              "content": "8484b249133dcdbace98893ca7863bf52e9bf7e0b03b0da8a543e613c6b40d8a",
+              "mode": 384,
+              "path": "folder1/rate.py",
+              "present": true,
+              "revision": "6b7c8d520fc129001fcdf6babefb793875a22d3305922fc30f47a7b85a8cf5b8"
+            },
+            "name": "folder1/rate.py",
+            "patch_bytes": 78,
+            "path": "/tmp/bolt-sandbox-_mfsaktt/other/rate.py",
+            "seal": "88dbf4c90eb89ebae2f0d015f8e9cfa87947777be49be8237d0b45ca557ba133"
+          },
+          {
+            "after": {
+              "bytes": 56,
+              "content": "35d2083a3ff08fa9e67b8311bcfc54e1df1964153aad7fe4aac9b2ae0b358005",
+              "mode": 384,
+              "path": "project/total.py",
+              "present": true,
+              "revision": "db543b093e8f0dde72c151e400a7af058870cd1c0542312c66df70348d7acce5"
+            },
+            "before": {
+              "bytes": 56,
+              "content": "3f1b9c4a54cf8ac324f502e29550461461c69da4a8790bc5c8c7095a3dcd7af1",
+              "mode": 384,
+              "path": "project/total.py",
+              "present": true,
+              "revision": "1e8280aec48f873ae3799a5261532e0858029a8b7e711271e899bf93fd3205d6"
+            },
+            "name": "project/total.py",
+            "patch_bytes": 147,
+            "path": "/tmp/bolt-sandbox-_mfsaktt/project/total.py",
+            "seal": "972e97e396feea5e9faa28ec6d03c57f4e030eccb193036d37c33c6491177159"
+          }
+        ],
+        "digest": "9e16136fcbc2ec4b93af1d498b5591b3a3a65ba3b868cfaf7c67ef22cbfd352f",
+        "verified": false
+      },
+      "root": "/tmp/bolt-sandbox-_mfsaktt",
+      "sandboxed": {
+        "changed_files": 2,
+        "digest": "9e16136fcbc2ec4b93af1d498b5591b3a3a65ba3b868cfaf7c67ef22cbfd352f",
+        "guest_attempts": 0,
+        "patch_bytes": 225,
+        "prior": null,
+        "private_edits": 1,
+        "script_exits": [],
+        "verified": false
+      },
+      "task": "7bb6f8a01fb706d67062c379ec1557f8"
+    },
+    "rollback": {
+      "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+      "checks": 0,
+      "downgrade_export_blocked": true,
+      "downgrade_view_blocked": true,
+      "host_changes": false,
+      "journal_sha256": "33bcd4aed1d7c8c03055e9faeee50cec8ad7830d7b3873eea16fcd68c0508899",
+      "operations": [
+        "inspect",
+        "inspect",
+        "change",
+        "inspect",
+        "finish"
+      ],
+      "patch": "--- a/folder1/rate.py\n+++ b/folder1/rate.py\n@@ -1 +1 @@\n-RATE = 40\n+RATE = 60\n--- a/project/total.py\n+++ b/project/total.py\n@@ -1,2 +1,2 @@\n from folder1.rate import RATE\n-print('result', RATE + 2)\n+print('result', RATE + 3)\n",
+      "reader_export": "stale",
+      "reader_reasons": [
+        "partial",
+        "stale"
+      ],
+      "reader_status": "partial",
+      "recovery": {
+        "current": false,
+        "effects_replayed": 0,
+        "events": [
+          {
+            "kind": "start",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 1
+          },
+          {
+            "effect": "50d98033149ac80d61be76b489be420d",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 2
+          },
+          {
+            "effect": "50d98033149ac80d61be76b489be420d",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 3
+          },
+          {
+            "effect": "7cf74937e23ef2fc20d1d56f3a22744f",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 4
+          },
+          {
+            "effect": "7cf74937e23ef2fc20d1d56f3a22744f",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 5
+          },
+          {
+            "effect": "9479ea5faaafbdcfc0bfef42d5845b6e",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 6
+          },
+          {
+            "effect": "9479ea5faaafbdcfc0bfef42d5845b6e",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 7
+          },
+          {
+            "effect": "8b1859f4d7dbd2fe837f5079255f4667",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 8
+          },
+          {
+            "effect": "8b1859f4d7dbd2fe837f5079255f4667",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 9
+          },
+          {
+            "effect": "95308af1fd6e6a85cca33aa59994ea0c",
+            "kind": "intent",
+            "operation": "local",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 10
+          },
+          {
+            "effect": "95308af1fd6e6a85cca33aa59994ea0c",
+            "kind": "settled",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 11
+          },
+          {
+            "kind": "prepared",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 12
+          },
+          {
+            "kind": "delivery",
+            "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+            "sequence": 13
+          }
+        ],
+        "grants_restored": 0,
+        "launcher": null,
+        "more": false,
+        "pending": null,
+        "recorded": "partial",
+        "revision": "11254897a2901e1003cc1c7e01a165ecb833f291ec867742a6a3e979a6babfe9",
+        "schema": "bolt.recovery/1",
+        "state": "complete",
+        "task": "d92c0eddc15c7aa79570fd34e9adc1fc",
+        "through": 13,
+        "watermark": 13
+      },
+      "review": {
+        "changes": [
+          {
+            "after": {
+              "bytes": 10,
+              "content": "941ec389b0163dc483b9a6bd7da02d1b274f277ba29d406bc31df404e49b0b3f",
+              "mode": 384,
+              "path": "folder1/rate.py",
+              "present": true,
+              "revision": "c4d9c7980283901204305d42b9c3ce432614a99ff663e49cfd1a10f63ace6aca"
+            },
+            "before": {
+              "bytes": 10,
+              "content": "8484b249133dcdbace98893ca7863bf52e9bf7e0b03b0da8a543e613c6b40d8a",
+              "mode": 384,
+              "path": "folder1/rate.py",
+              "present": true,
+              "revision": "6b7c8d520fc129001fcdf6babefb793875a22d3305922fc30f47a7b85a8cf5b8"
+            },
+            "name": "folder1/rate.py",
+            "patch_bytes": 78,
+            "path": "/tmp/bolt-sandbox-at_hbfn5/other/rate.py",
+            "seal": "4c9940f60aa1422b3fe1667eaea2de57c78433128f5c23dc6a9c8fd2571471eb"
+          },
+          {
+            "after": {
+              "bytes": 56,
+              "content": "35d2083a3ff08fa9e67b8311bcfc54e1df1964153aad7fe4aac9b2ae0b358005",
+              "mode": 384,
+              "path": "project/total.py",
+              "present": true,
+              "revision": "db543b093e8f0dde72c151e400a7af058870cd1c0542312c66df70348d7acce5"
+            },
+            "before": {
+              "bytes": 56,
+              "content": "3f1b9c4a54cf8ac324f502e29550461461c69da4a8790bc5c8c7095a3dcd7af1",
+              "mode": 384,
+              "path": "project/total.py",
+              "present": true,
+              "revision": "1e8280aec48f873ae3799a5261532e0858029a8b7e711271e899bf93fd3205d6"
+            },
+            "name": "project/total.py",
+            "patch_bytes": 147,
+            "path": "/tmp/bolt-sandbox-at_hbfn5/project/total.py",
+            "seal": "02ef6ac7cc13ece12c9fb6b3651458a81d110a3c1e058dd87157fd28295586d8"
+          }
+        ],
+        "digest": "6ae074d23cae2fcb7c323c0f8ee1d512772713f95a8c352b66c468d052313780",
+        "verified": false
+      },
+      "root": "/tmp/bolt-sandbox-at_hbfn5",
+      "sandboxed": {
+        "changed_files": 2,
+        "digest": "6ae074d23cae2fcb7c323c0f8ee1d512772713f95a8c352b66c468d052313780",
+        "guest_attempts": 0,
+        "patch_bytes": 225,
+        "prior": null,
+        "private_edits": 1,
+        "script_exits": [],
+        "verified": false
+      },
+      "task": "d92c0eddc15c7aa79570fd34e9adc1fc"
+    }
+  },
+  "schema": "bolt.upgrade/2",
+  "verified_claims_made_stale_per_direction": 6
+}

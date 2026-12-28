@@ -1,0 +1,132 @@
+{
+  "binary": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe",
+  "cases": [
+    {
+      "calls": [
+        "run",
+        "run"
+      ],
+      "case": "Missing script @./bill.mjs",
+      "exit": 5,
+      "guest_attempts": 0,
+      "guest_profile": null,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "run"
+      ],
+      "case": "Wrong folder @./bill.mjs",
+      "exit": 5,
+      "guest_attempts": 0,
+      "guest_profile": null,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "verified": false
+    },
+    {
+      "calls": [
+        "run"
+      ],
+      "case": "Above parent @./bill.mjs",
+      "exit": 2,
+      "guest_attempts": 0,
+      "guest_profile": null,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "verified": false
+    },
+    {
+      "calls": [
+        "run"
+      ],
+      "case": "Cross folder argument @./bill.mjs",
+      "exit": 2,
+      "guest_attempts": 0,
+      "guest_profile": null,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "verified": false
+    },
+    {
+      "calls": [
+        "run"
+      ],
+      "case": "Clashing name @./bill.mjs @./project/bill.mjs",
+      "exit": 2,
+      "guest_attempts": 0,
+      "guest_profile": null,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "verified": false
+    },
+    {
+      "calls": [
+        "change",
+        "run",
+        "finish"
+      ],
+      "case": "Test @./bill.mjs with @\"../Cart Library/fees.mjs\" increased by 35",
+      "exit": 5,
+      "guest_attempts": 1,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "script_exits": [
+        0
+      ],
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "finish"
+      ],
+      "case": "Run @\"../Cart Library/label.ts\" with @./values.ts",
+      "exit": 5,
+      "guest_attempts": 1,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "script_exits": [
+        0
+      ],
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "finish"
+      ],
+      "case": "Run @./rates/print.py against @../other/rate.py",
+      "exit": 5,
+      "guest_attempts": 1,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "script_exits": [
+        0
+      ],
+      "verified": false
+    }
+  ],
+  "checker": "d98f180155e1066037d6936868c8273292ca8ef498d73921c395cdc4b1969568",
+  "decisions": 14,
+  "driver": "3963b6facebfabcbe364347b220f98b8add91c1f5a8c08a271298e0777f36b84",
+  "driver_peer": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "guest": true,
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "schema": "bolt.sandbox-check/1",
+  "tasks": 8
+}
