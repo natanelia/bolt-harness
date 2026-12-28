@@ -105,14 +105,18 @@ def host_check(release, raw):
 
 
 def recovery_check(release, raw):
-    import bench_recovery10 as resume
+    if release.version == VERSION:
+        import bench_recovery10 as resume
+    else:
+        import bench_recovery11 as resume
+        require(release.version == resume.VERSION, "Unknown recovery release")
     require(0 < len(raw) <= 2 * MIB, "Oversized recovery series")
     report = parse(raw)
     checksum = report.pop("sha256")
     require(checksum == resume.digest(report), "Damaged recovery report")
     result = resume.audit(report)
     plan = report["protocol"]
-    exact(plan["build"], dict(sha256=release.linux["sha256"], version="bh " + VERSION,
+    exact(plan["build"], dict(sha256=release.linux["sha256"], version="bh " + release.version,
                               revision=release.header["revision"]), "recovery executable")
     return dict(trials=plan["cycles"], sessions=plan["sessions"], turns=plan["turns"],
                 p95_below_target=result["p95_below_target"],
@@ -395,7 +399,7 @@ def observation(release, name, path, dist):
         import bench_terminal_residency
         result = bench_terminal_residency.audit(path)
         require(result["profile"] == "release" and result["cycles"] >= 100 and result["drivers_match"]
-                and result["arch"] == "x86_64" and result["version"] == VERSION and result["retention_guard"] is True
+                and result["arch"] == "x86_64" and result["version"] == release.version and result["retention_guard"] is True
                 and result["binary"] == release.linux["sha256"]
                 and parse(raw.partition(b"\n")[0])["binary_bytes"] == release.linux["bytes"],
                 "Wrong release, profile or retention result")
@@ -426,7 +430,7 @@ def observation(release, name, path, dist):
     digest = sha(raw)
     bundled = False
     if dist and path.resolve().is_relative_to(release.path.resolve()):
-        key = SERIES + path.resolve().relative_to(release.path.resolve()).as_posix()
+        key = release.series + path.resolve().relative_to(release.path.resolve()).as_posix()
         if key in dist.common:
             require(dist.common[key] == digest, "Packaged observation differs for " + name)
             bundled = True

@@ -16,3 +16,13 @@ A single setup round of the offline CLI study completed all available scenarios 
 An initial file-tool setup with CPUs 0–1 reached the 8,192-file condition and stopped. Bolt correctly declined to start three readers when only two CPUs were available. The fixture requires an explicit two-pass reader count. The complete eight-condition preflight passed on CPUs 0–3. Both launch clock forms also passed a two-pair setup. No setup measurements enter the 100-round series.
 
 The [offline checker](../../scripts/check_release11.py) binds the candidate and measured programs to the recorded release. No result from this plan can establish provider latency, account entitlement, cache hits, fees, live task quality or a speed ratio for the entire coding experience.
+
+## Terminal pressure and recovery
+
+Use the same Linux release and quiet-window rules. Beyond startup, check that normal interaction and recovery remain usable at these loads.
+
+- Compare the composer with the pinned alpha.9 prompt for 100 pairs per [terminal size](../../scripts/bench_typing10.py), measuring the first character and subsequent editing. Inspect the actual bytes in a PTY. Measure [retained memory](../../scripts/bench_terminal_residency.py) for 100 large reads, then [one and ten sessions](../../scripts/bench_churn.py) over 100 cycles of three pages per session on 4 MiB files. Investigate 2 MiB growth per controller or additional descriptors.
+- Run 100 [500 MiB output trials](../../scripts/bench_flood_chat.py). Check the first output, echo and stop path under pressure. Compare p95 with 50 ms for echo and 30 ms for rendering. A PTY exchange cannot measure a desktop compositor or physical key-to-pixel latency.
+- Check [recovery](../../scripts/bench_recovery11.py) with 10,000 sessions and 5,000 saved turns. Measure 100 launches per operation after one warm-up. Compare session listing with 50 ms and prompt restoration with 150 ms at p95. Keep explicit history audit separate. Use the earlier fixture's exact controls and timing boundaries with a new release ID, transcript and script identity.
+
+Two-pair typing and retention checks, a two-trial 32 MiB output check and four recovery setup trials passed. These checks do not contribute any timed samples. The separately paced, longer alpha.10 retention run uses different bytes and cannot satisfy the alpha.11 release requirement.
