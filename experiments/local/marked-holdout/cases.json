@@ -1,0 +1,204 @@
+[
+  {
+    "id": "m01",
+    "kind": "read",
+    "question": "In @../other/telemetry.ts:2-3 what unit does unitFor return for wind? Cite the source line. Reply with only the unquoted value, one space and the relative path:line.",
+    "source": [
+      "export function unitFor(sensor: string): string {",
+      "  if (sensor === \"pressure\") return \"kPa\";",
+      "  if (sensor === \"wind\") return \"knots\";",
+      "  return \"unknown\";",
+      "}"
+    ],
+    "decoy": [
+      "export const unitFor = (sensor: string) => sensor === \"wind\" ? \"mph\" : \"other\";"
+    ],
+    "line": 3,
+    "value": "knots"
+  },
+  {
+    "id": "m02",
+    "kind": "edit",
+    "question": "In @../other/gallery.js increase the number of visible thumbnails from 6 to 8 in the private copy. Change only the slice limit and leave the column count alone.",
+    "source": [
+      "export const columns = 6;",
+      "",
+      "export function visibleThumbnails(images) {",
+      "  return images.slice(0, 6);",
+      "}"
+    ],
+    "decoy": [
+      "export const visibleThumbnails = images => images.slice(0, 12);"
+    ],
+    "line": 4,
+    "replacement": "  return images.slice(0, 8);"
+  },
+  {
+    "id": "m03",
+    "kind": "read",
+    "question": "Which HTTP status does @../other/failures.py return for an out_of_stock error? Cite the source line. Reply with only the integer, one space and the relative path:line.",
+    "source": [
+      "def http_status(error):",
+      "    if error == \"out_of_stock\":",
+      "        return 409",
+      "    return 400"
+    ],
+    "decoy": [
+      "def http_status(error):",
+      "    return 422"
+    ],
+    "line": 3,
+    "value": "409"
+  },
+  {
+    "id": "m04",
+    "kind": "edit",
+    "question": "In the private copy of @../other/serial.ts:2 change serialKey to use toUpperCase instead of toLowerCase. Keep the display name conversion as it is.",
+    "source": [
+      "export function serialKey(serial: string) {",
+      "  return serial.trim().toLowerCase();",
+      "}",
+      "export const displayName = (name: string) => name.toLowerCase();"
+    ],
+    "decoy": [
+      "export const serialKey = (serial: string) => serial.trim();"
+    ],
+    "line": 2,
+    "replacement": "  return serial.trim().toUpperCase();"
+  },
+  {
+    "id": "m05",
+    "kind": "read",
+    "question": "In @../other/stationery.js:1 which paper size is the default for a shipping label? Cite the source line. Reply with only the unquoted value, one space and the relative path:line.",
+    "source": [
+      "export const defaultLabelSize = \"A6\";",
+      "export const defaultInvoiceSize = \"A4\";"
+    ],
+    "decoy": [
+      "export const defaultLabelSize = \"A5\";"
+    ],
+    "line": 1,
+    "value": "A6"
+  },
+  {
+    "id": "m06",
+    "kind": "edit",
+    "question": "Make a private one-line fix in @../other/shapes.py so square_perimeter multiplies the side by 4 instead of 3. Keep the triangle calculation unchanged.",
+    "source": [
+      "def triangle_perimeter(side):",
+      "    return 3 * side",
+      "",
+      "def square_perimeter(side):",
+      "    return 3 * side"
+    ],
+    "decoy": [
+      "def square_perimeter(side):",
+      "    return 2 * side"
+    ],
+    "line": 5,
+    "replacement": "    return 4 * side"
+  },
+  {
+    "id": "m07",
+    "kind": "read",
+    "question": "What page size does @../other/feeds.ts specify for inventoryFeed? Cite the source line. Reply with only the integer, one space and the relative path:line.",
+    "source": [
+      "export const stockFeed = { pageSize: 200 };",
+      "export const inventoryFeed = {",
+      "  format: \"csv\",",
+      "  pageSize: 175,",
+      "};"
+    ],
+    "decoy": [
+      "export const inventoryFeed = { pageSize: 250 };"
+    ],
+    "line": 4,
+    "value": "175"
+  },
+  {
+    "id": "m08",
+    "kind": "edit",
+    "question": "In @../other/bindings.js:4-6 fix detach in the private copy by replacing addEventListener with removeEventListener on that one line. Leave attach unchanged.",
+    "source": [
+      "export function attach(el, handler) {",
+      "  el.addEventListener(\"click\", handler);",
+      "}",
+      "export function detach(el, handler) {",
+      "  el.addEventListener(\"click\", handler);",
+      "}"
+    ],
+    "decoy": [
+      "export function detach(el) { el.onclick = null; }"
+    ],
+    "line": 5,
+    "replacement": "  el.removeEventListener(\"click\", handler);"
+  },
+  {
+    "id": "m09",
+    "kind": "read",
+    "question": "In @../other/outline.py:4 what is the default width argument for wrap_note? Cite the source line. Reply with only the integer, one space and the relative path:line.",
+    "source": [
+      "def wrap_title(title, width=72):",
+      "    return title[:width]",
+      "",
+      "def wrap_note(text, width=54):",
+      "    return text[:width]"
+    ],
+    "decoy": [
+      "def wrap_note(text, width=48):",
+      "    return text[:width]"
+    ],
+    "line": 4,
+    "value": "54"
+  },
+  {
+    "id": "m10",
+    "kind": "edit",
+    "question": "In the private copy of @../other/timetable.ts move the weekday opening time from 09:00 to 09:30. Change only that time and keep the weekend schedule intact.",
+    "source": [
+      "export const openingHours = {",
+      "  weekday: \"09:00\",",
+      "  weekend: \"09:00\",",
+      "} as const;"
+    ],
+    "decoy": [
+      "export const openingHours = { weekday: \"08:00\" };"
+    ],
+    "line": 2,
+    "replacement": "  weekday: \"09:30\","
+  },
+  {
+    "id": "m11",
+    "kind": "read",
+    "question": "Which layout name does @../other/printout.js choose for a trial plan? Cite the source line. Reply with only the unquoted value, one space and the relative path:line.",
+    "source": [
+      "export function receiptLayout(plan) {",
+      "  return plan === \"trial\" ? \"compact\" : \"standard\";",
+      "}"
+    ],
+    "decoy": [
+      "export const receiptLayout = () => \"minimal\";"
+    ],
+    "line": 2,
+    "value": "compact"
+  },
+  {
+    "id": "m12",
+    "kind": "edit",
+    "question": "In @../other/journal.py:2 make append_note append instead of truncating the journal. In the private copy change only the file mode from w to a.",
+    "source": [
+      "def append_note(path, text):",
+      "    with open(path, \"w\", encoding=\"utf-8\") as journal:",
+      "        journal.write(text)",
+      "",
+      "def reset(path):",
+      "    open(path, \"w\").close()"
+    ],
+    "decoy": [
+      "def append_note(path, text):",
+      "    path.write_text(text)"
+    ],
+    "line": 2,
+    "replacement": "    with open(path, \"a\", encoding=\"utf-8\") as journal:"
+  }
+]
