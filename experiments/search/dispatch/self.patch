@@ -63,7 +63,19 @@
                  .map(|()| Some(frame));
              let stop = result.is_err();
              if publish.send(result).is_err() || stop {
-@@ -212,7 +214,7 @@
+@@ -204,6 +206,11 @@
+     }
+ 
+     fn execute(&self, scan: &mut Scan<'_>) -> Result<usize> {
++        // No first group means no receiver to take the initial permit.
++        // Return before starting any worker, independent of thread order.
++        if self.entries.is_empty() {
++            return Ok(0);
++        }
+         thread::scope(|scope| {
+             let mut lanes = Vec::with_capacity(WORKERS);
+             let mut gates: Vec<_> = (0..WORKERS)
+@@ -212,7 +219,7 @@
                      (signal, Some(wait))
                  })
                  .collect();
@@ -72,7 +84,7 @@
                  self.clock.guard()?;
                  let permit = gates[first].1.take().unwrap();
                  let advance = gates[(first + 1) % WORKERS].0.clone();
-@@ -233,11 +235,38 @@
+@@ -233,11 +240,38 @@
                  }
                  lanes.push(Lane { recycle, done });
              }
@@ -112,7 +124,7 @@
                  let Some(mut frame) = lane.done.recv().map_err(interrupted)?? else {
                      break;
                  };
-@@ -255,10 +284,44 @@
+@@ -255,10 +289,44 @@
      clock.limits.pool_mib.is_none()
          && clock.limits.memory_mib >= needed
          && available.is_some_and(|mib| mib >= needed)
@@ -158,7 +170,7 @@
      pub(super) fn batches(&mut self, dir: &Dir, names: &str, entries: &[Entry]) -> Result<usize> {
          // Charge the worst-case page for every group before dispatch.
          // At most two pages and one metadata vector per worker are live.
-@@ -327,11 +390,11 @@
+@@ -327,11 +395,11 @@
      fn headroom_and_selection_limits_precede_dispatch() {
          let mut clock = clock();
          let need = CONTROLLER_MIB + EXTRA_MIB;
@@ -172,11 +184,10 @@
          clock.limits.pool_mib = Some(256);
          assert!(!capacity(&clock, Some(need), cpus));
          clock.limits.pool_mib = None;
-@@ -422,6 +485,71 @@
-         }
+@@ -423,6 +491,71 @@
      }
  
-+    #[test]
+     #[test]
 +    fn worker_lanes_release_each_other_at_every_terminal_width() {
 +        let project = tempfile::tempdir().unwrap();
 +        let count = 5 * WORKERS * WIDTH + 1;
@@ -241,6 +252,7 @@
 +        }
 +    }
 +
-     #[test]
++    #[test]
      fn first_unfit_group_stops_later_reads_and_earlier_failure_wins() {
          let project = tempfile::tempdir().unwrap();
+         let (dir, names, entries) = fixture(project.path(), 4 * WIDTH);

@@ -28,7 +28,7 @@ for name in duo quad self; do
     here="$PWD/$lab/$name.patch"
     (cd "$RUN/$name" &&
         git apply --whitespace=error "$here" &&
-        cargo test --offline --locked --bin bh source::scan &&
+        cargo test --offline --locked --features checkpoint --bin bh source::scan &&
         cargo zigbuild --offline --locked --release --target x86_64-unknown-linux-musl --features checkpoint --bin bh &&
         cp target/x86_64-unknown-linux-musl/release/bh "$RUN/bh-$name") || exit 1
 done
@@ -42,6 +42,20 @@ python3 -ISB "$lab/measure.py" --audit "$RUN/development.jsonl"
 The test uses generated files, an empty home for Codex and the read-only, network-disabled `command/exec` interface to the same ripgrep as the direct reference. It sends no model request. Every measured arm gets one excluded warm-up. Each round shuffles all arms. Each Bolt search starts with a cleared selection and a new `/context .` outside the clock. Wall time includes writing the command, reading the complete answer and receiving the next prompt. Each terminal has its own executable inode. For Bolt, process CPU includes the worker threads, memory is proportional set size (PSS) just after the answer and peak RSS is approximate. No CPU or memory ratio is inferred for the other tools. They return matching file locations from one pass, while Bolt also returns excerpts and rechecks the live tree. This compares tools under different obligations.
 
 Reject any changed match, revision, omitted file, invalid result on [23 controls](../../../scripts/bench_parallel_search.py) or altered workload. Exclude incomplete captures. In the pilot, screen by the worst ratio of median and p95 wall time relative to the corresponding release command. Check CPU and PSS against the release and flag increases above 5%. Repeat promising cases with a fresh seed and at least 100 rounds before interpreting latency. Absolute results and paired wins matter more than a pilot ranking. A narrow synthetic win cannot make a new default safe.
+
+### Empty input and build identity
+
+A test entered an empty plan directly. In the four-reader experiment, the first worker could exit before the controller sent its initial permit. This returned an incomplete-batch error. The public command requires thousands of entries before making a plan. All three patches now return immediately on zero entries and exercise the same terminal lengths, fallbacks and ordered errors.
+
+Use independent build directories as above. A shared Cargo target with older source timestamps once reused the same test executable across separate trees. Those apparent passes were discarded. The repeat checked the compiler's reported source directory, the content hash of each distinct test binary and all 21 search tests per build with the checkpoint feature enabled.
+
+| Reader | Search tests | SHA-256 of the local test executable |
+| --- | ---: | --- |
+| duo | 21/21 | `4433af9ac313f2f886a9d3fd499a610d83b1243fdc04109c3a5a51c355d192e8` |
+| quad | 21/21 | `38626f517b34dbd6d6784b060f4f13c7317f92060dd50e656d001701d7a31aca` |
+| self | 21/21 | `a007321547dd07d8c7f64e07eac9aae17574c8f071b3f9c1d389ccf58c5d40ac` |
+
+These debug artifacts contain machine-specific build paths. Their hashes distinguish the local executions. Do not use them as release checksums.
 
 ## Check the ordering protocol
 

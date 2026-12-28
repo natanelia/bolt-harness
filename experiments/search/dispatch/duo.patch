@@ -54,7 +54,19 @@
                  .map(|()| Some(frame));
              let stop = result.is_err();
              if publish.send(result).is_err() || stop {
-@@ -259,6 +261,40 @@
+@@ -204,6 +206,11 @@
+     }
+ 
+     fn execute(&self, scan: &mut Scan<'_>) -> Result<usize> {
++        // No first group means no receiver to take the initial permit.
++        // Return before starting any worker, independent of thread order.
++        if self.entries.is_empty() {
++            return Ok(0);
++        }
+         thread::scope(|scope| {
+             let mut lanes = Vec::with_capacity(WORKERS);
+             let mut gates: Vec<_> = (0..WORKERS)
+@@ -259,6 +266,40 @@
  }
  
  impl Scan<'_> {
@@ -95,3 +107,75 @@
      pub(super) fn batches(&mut self, dir: &Dir, names: &str, entries: &[Entry]) -> Result<usize> {
          // Charge the worst-case page for every group before dispatch.
          // At most two pages and one metadata vector per worker are live.
+@@ -423,6 +464,71 @@
+     }
+ 
+     #[test]
++    fn worker_lanes_release_each_other_at_every_terminal_width() {
++        let project = tempfile::tempdir().unwrap();
++        let count = 5 * WORKERS * WIDTH + 1;
++        let (dir, names, entries) = fixture(project.path(), count);
++        let clock = clock();
++        let queries = ["new group".to_owned()];
++        for verify in [false, true] {
++            for end in [
++                0,
++                1,
++                WIDTH,
++                WIDTH + 1,
++                2 * WIDTH,
++                3 * WIDTH + 5,
++                4 * WIDTH,
++                4 * WIDTH + 1,
++                9 * WIDTH,
++                count - 1,
++                count,
++            ] {
++                let mut ord = scanner(&clock, &queries, None).unwrap();
++                let mut par = scanner(&clock, &queries, None).unwrap();
++                ord.verify = verify;
++                par.verify = verify;
++                for (span, _) in &entries[..end] {
++                    let name = &names[span.start as usize..span.end as usize];
++                    ord.file(&dir, name, name, false).unwrap();
++                }
++                let plan = Plan {
++                    dir: &dir,
++                    clock: &clock,
++                    names: &names,
++                    entries: &entries[..end],
++                    verify,
++                };
++                assert_eq!(plan.execute(&mut par).unwrap(), end);
++                assert_eq!(par.bytes, ord.bytes);
++                assert_eq!(par.tree.finalize(), ord.tree.finalize());
++                assert_eq!(par.patterns[0].hits, ord.patterns[0].hits);
++                assert_eq!(par.patterns[0].matches, ord.patterns[0].matches);
++            }
++        }
++        for slot in 0..(4 * WORKERS + 1) {
++            let name = project.path().join(format!("f{:04}.ts", slot * WIDTH));
++            let contents = fs::read(&name).unwrap();
++            fs::write(&name, vec![b'a'; PAGE]).unwrap();
++            let mut scan = scanner(&clock, &queries, None).unwrap();
++            let plan = Plan {
++                dir: &dir,
++                clock: &clock,
++                names: &names,
++                entries: &entries,
++                verify: false,
++            };
++            assert_eq!(plan.execute(&mut scan).unwrap(), slot * WIDTH);
++            assert_eq!(scan.files, slot * WIDTH);
++            fs::write(&name, [0xff]).unwrap();
++            let mut scan = scanner(&clock, &queries, None).unwrap();
++            assert!(plan.execute(&mut scan).is_err());
++            assert_eq!(scan.files, slot * WIDTH);
++            fs::write(&name, contents).unwrap();
++        }
++    }
++
++    #[test]
+     fn first_unfit_group_stops_later_reads_and_earlier_failure_wins() {
+         let project = tempfile::tempdir().unwrap();
+         let (dir, names, entries) = fixture(project.path(), 4 * WIDTH);
