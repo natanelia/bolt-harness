@@ -16,6 +16,8 @@ Each build also handled five invalid commands with zero guest launches. These co
 
 These observations come from the actual terminal, scripted decisions and five separate runs in the offline Linux guest. Exit 5 with a script result means partial. These examples do not establish a verified patch, a model's ability to request the right files or availability on a different OS.
 
+[The matching TLA+ study](../../../formal/common-layout/README.md) exercises 176 choices of files, working directory and access changes under both TLC and tla-ts.
+
 ## Repeat
 
 Use a Linux x86-64 machine with the [checkpoint guest profile](../../../docs/RUNNER.md) already installed. Set `PREVIOUS` to the absolute path of the trusted alpha.11 controller. The first command checks that the three previously unsupported launches still fail on that build. To run only the five negative cases on a new build omit `--guest`.

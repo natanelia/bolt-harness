@@ -6,6 +6,8 @@ Bolt's TLA+ models describe decisions the harness makes even when a model return
 
 ## Sandboxed access across folders
 
+[The nested layout model](common-layout/README.md) checks how a script imports from another branch without opening unselected files. A working directory can select among the opened copies. It cannot enlarge the tree or restore an expired grant. TLC and tla-ts agreed on 882 reachable states and detected all 36 deliberate errors.
+
 [SandboxedChat](SandboxedChat.md) checks all four permissions. Sandboxed
 can read eligible paths across folders, edit private copies and run a
 supported script in an offline guest. A successful run stays unverified.
