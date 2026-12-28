@@ -1,6 +1,7 @@
 //! Bounded UTF-8 prompt editor. Only the visible draft is redrawn.
 //! Normal command output stays in the terminal's native scrollback.
 pub(crate) mod ahead;
+pub mod completion;
 mod composer;
 mod frame;
 mod status;
@@ -21,6 +22,7 @@ const PASTE_END: &[u8] = b"\x1b[201~";
 #[derive(Default)]
 pub struct Editor {
     composer: Composer,
+    names: Option<Box<completion::Menu>>,
     status: Vec<String>,
     draft: String,
     cursor: usize,
@@ -59,6 +61,7 @@ impl Editor {
         *self = Self::interactive(self.composer.entries, self.composer.color);
     }
     fn refilter(&mut self) {
+        self.cancel_names();
         self.composer.selected = 0;
         self.composer.dismissed = false;
     }
@@ -174,10 +177,11 @@ impl Editor {
             }
             let up = matches!(&self.escape[1..], b"[A" | b"OA");
             let down = matches!(&self.escape[1..], b"[B" | b"OB");
-            if (up || down) && self.navigate(down) {
+            if (up || down) && (self.navigate_names(down) || self.navigate(down)) {
                 self.escape.clear();
                 return None;
             }
+            self.cancel_names();
             match &self.escape[1..] {
                 b"[A" | b"OA" if self.draft.is_empty() => self.restore(),
                 b"[A" | b"OA" => self.cursor = 0,
@@ -196,6 +200,13 @@ impl Editor {
             }
             self.escape.clear();
             return None;
+        }
+        if self.names.is_some() && b != 27 {
+            if matches!(b, b'\t' | b'\r') {
+                self.fill_name();
+                return None;
+            }
+            self.cancel_names();
         }
         match b {
             27 => self.escape.push(b),
@@ -239,6 +250,16 @@ impl Editor {
     }
 
     pub fn prompt(&mut self, label: &str, plain: bool, cancel: &AtomicBool) -> io::Result<Input> {
+        self.prompt_with_names(label, plain, cancel, &mut |_| None)
+    }
+
+    pub fn prompt_with_names(
+        &mut self,
+        label: &str,
+        plain: bool,
+        cancel: &AtomicBool,
+        request: &mut dyn FnMut(&str) -> Option<completion::Pending>,
+    ) -> io::Result<Input> {
         let mut stdout = io::stdout().lock();
         let raw = if plain {
             None
@@ -268,15 +289,27 @@ impl Editor {
                 break Input::Clear;
             }
             let single_esc = self.escape.as_slice() == [27];
-            if !terminal::ready(if single_esc { 32 } else { 80 })? {
+            // Only poll at input latency while an explicitly requested
+            // lookup is outstanding. Ordinary editing has no helper thread.
+            if !terminal::ready(if single_esc {
+                32
+            } else if self.waiting() {
+                8
+            } else {
+                80
+            })? {
                 let changed = terminal::size();
                 let dismissed = single_esc && {
                     self.escape.clear();
                     self.dismiss_panel()
                 };
-                if raw.is_some() && (changed != size || dismissed) {
+                let ready = self.refresh_names();
+                if raw.is_some() && (changed != size || dismissed || ready) {
                     size = changed;
                     self.composer.resize(size);
+                    if self.composer.small {
+                        self.cancel_names();
+                    }
                     write!(stdout, "{}", self.render(label, size, &mut frame))?;
                     stdout.flush()?;
                 }
@@ -289,6 +322,9 @@ impl Editor {
             if raw.is_some() {
                 size = terminal::size();
                 self.composer.resize(size);
+                if self.composer.small {
+                    self.cancel_names();
+                }
                 if !dirty && let Some(delta) = self.incremental(&buf[..n], size, &mut frame) {
                     stdout.write_all(delta)?;
                     stdout.flush()?;
@@ -310,6 +346,9 @@ impl Editor {
                     if b >= 32 {
                         self.character(b);
                     }
+                } else if b == b'\t' && self.request_names(request) {
+                    dirty = true;
+                    continue;
                 } else if let Some(input) = self.key(b) {
                     break 'outer input;
                 }
@@ -321,6 +360,7 @@ impl Editor {
                 dirty = false;
             }
         };
+        self.cancel_names();
         if raw.is_some() {
             write!(stdout, "{}\x1b[?2004l", frame.erase())?;
             if let Input::Submit(line) = &outcome

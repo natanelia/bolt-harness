@@ -18,6 +18,7 @@ pub(super) struct Frame {
     overflow: bool,
     rails: bool,
     panel: Panel,
+    names: bool,
 }
 
 impl Frame {
@@ -74,7 +75,7 @@ impl Frame {
             || self.overflow
             || overflow;
         let mut out = if full { self.erase() } else { String::new() };
-        let mut repaint_panel = full || self.panel != panel;
+        let mut repaint_panel = full || self.panel != panel || self.names || editor.names.is_some();
         if full && rails {
             composer.rule(&mut out, width, true);
             out.push_str("\r\n");
@@ -158,13 +159,12 @@ impl Frame {
             composer.rule(&mut out, width, false);
             out.push_str("\r\n");
             let start = out.len();
-            let extra = composer.footer(
-                &mut out,
-                &editor.draft,
-                width,
-                size.1.saturating_sub(rows + 3 + usize::from(tools)),
-                &editor.status,
-            );
+            let available = size.1.saturating_sub(rows + 3 + usize::from(tools));
+            let extra = if let Some(menu) = &editor.names {
+                menu.render(&mut out, width, available, composer.color)
+            } else {
+                composer.footer(&mut out, &editor.draft, width, available, &editor.status)
+            };
             if extra == 0 {
                 out.truncate(start - 2);
             }
@@ -172,6 +172,7 @@ impl Frame {
             self.column = usize::MAX;
         }
         self.panel = panel;
+        self.names = editor.names.is_some();
         self.rails = rails;
         self.size = size;
         self.indent = indent;
@@ -199,6 +200,8 @@ impl Editor {
     ) -> Option<&'a [u8]> {
         if frame.rows == 0
             || frame.size != size
+            || frame.names
+            || self.names.is_some()
             || (self.composer.enabled()
                 && (self.draft.is_empty()
                     || self.composer.dismissed

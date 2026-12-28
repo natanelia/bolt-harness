@@ -13,7 +13,7 @@ pub(super) struct Composer {
     pub selected: usize,
     pub dismissed: bool,
     pub compact: bool,
-    small: bool,
+    pub(super) small: bool,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
@@ -217,6 +217,9 @@ impl Editor {
     }
 
     pub(super) fn dismiss_panel(&mut self) -> bool {
+        if self.cancel_names() {
+            return true;
+        }
         match self.composer.panel(&self.draft) {
             Panel::Commands(_) => self.composer.dismissed = true,
             Panel::Shortcuts => self.reset(),

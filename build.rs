@@ -12,6 +12,7 @@ const INPUTS: &[&str] = &[
     "crates/bolt-core/src/disclosure/words_x86.rs",
     "crates/bolt-core/src/editor.rs",
     "crates/bolt-core/src/editor/ahead.rs",
+    "crates/bolt-core/src/editor/completion.rs",
     "crates/bolt-core/src/editor/composer.rs",
     "crates/bolt-core/src/editor/frame.rs",
     "crates/bolt-core/src/editor/status.rs",
