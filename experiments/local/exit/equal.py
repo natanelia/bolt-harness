@@ -18,7 +18,19 @@ BINDINGS = {
     "before":{"chat.py":"d0916d33e7b8b43fadab7cf7d332a3d308349fe4fb67b160cb8c2f8f6633f096","peer.py":PEER},
     "after":{"chat.py":"cef6f6402eeccee64f0c0cbbc9ad1930bc02382347b5eb719eafb8affc58805e","peer.py":PEER},
 }
-pilot_files, check_pilot = close.driver, close.audit
+pilot_files, check_pilot, watched = close.driver, close.audit, close.watched
+
+
+def live_handles(proc):
+    # The fixture may finish a model file read between listing fdinfo and
+    # reading that temporary entry. Retry only the entire observation.
+    for attempt in range(5):
+        try:
+            return watched(proc)
+        except FileNotFoundError as exc:
+            if (attempt == 4 or not exc.filename or Path(exc.filename).parent != proc/"fdinfo"
+                    or not Path(exc.filename).name.isdecimal() or not (proc/"fdinfo").is_dir()):
+                raise
 
 
 def methods():
@@ -47,5 +59,6 @@ if __name__ == "__main__":
     # both method checks. The observation and acceptance rules stay fixed.
     close.ARMS = BUILDS
     close.driver = methods
+    close.watched = live_handles
     close.audit = results
     close.main()

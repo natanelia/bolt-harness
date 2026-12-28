@@ -47,3 +47,7 @@ taskset -c 2,3 nice -n 10 "$PYTHON" -IB experiments/local/exit/equal.py \
   --before "$NORMAL" --after "$RETAINED" --gguf "$MODEL" \
   --rounds 100 --capture "$OUT/equal.jsonl"
 ```
+
+[The first equal-allowance recording](partial.jsonl) stopped after the warm-up and 15 pairs. All 32 recorded sessions had status 0 and removed their endpoints. While measuring the next worker, a file descriptor disappeared between enumerating and reading the process's descriptor information. There is no terminal record for that measurement. Treat this recording as incomplete. Its recorder is in `8b7b438`.
+
+For the independent repeat, the diagnostic can retry the complete descriptor observation up to four times when a numbered entry disappears while the same descriptor directory is present. It still requires both expected pidfds, a matching interpreter, a completed model read and the correct mapping. [Tests](test_equal.py) reject persistent loss, worker exit and unrelated missing files. No chat or cancelled request is retried by that loop.
