@@ -1,0 +1,147 @@
+{
+  "binary": "ff4f363e2ac6f106c779a37faaf69e6bbfe7ec0f8713c43cf59ed4a5407519d6",
+  "cases": [
+    {
+      "actions": [
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 0,
+      "goal": "/ask Local rate",
+      "refs": 1
+    },
+    {
+      "actions": [
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 0,
+      "goal": "/ask Sibling rate",
+      "refs": 1
+    },
+    {
+      "actions": [
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 0,
+      "goal": "/ask Exactly one KiB",
+      "refs": 1
+    },
+    {
+      "actions": [
+        "inspect",
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 0,
+      "goal": "/ask No automatic line with two hits",
+      "refs": 1
+    },
+    {
+      "actions": [
+        "inspect",
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 0,
+      "goal": "/ask No automatic line with overlap",
+      "refs": 1
+    },
+    {
+      "actions": [
+        "inspect",
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 0,
+      "goal": "/ask No automatic line over one KiB",
+      "refs": 1
+    },
+    {
+      "actions": [
+        "inspect",
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 0,
+      "goal": "/ask No automatic line without a match",
+      "refs": 1
+    },
+    {
+      "actions": [
+        "inspect",
+        "change",
+        "finish"
+      ],
+      "changed": 1,
+      "edits": 1,
+      "exit": 5,
+      "goal": "Raise the sibling rate",
+      "refs": 0
+    },
+    {
+      "actions": [
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 0,
+      "goal": "/ask Private follow up",
+      "refs": 1
+    },
+    {
+      "actions": [
+        "inspect",
+        "inspect",
+        "change",
+        "change",
+        "inspect",
+        "change",
+        "finish"
+      ],
+      "changed": 2,
+      "edits": 2,
+      "exit": 5,
+      "goal": "Two file edit",
+      "refs": 0
+    },
+    {
+      "actions": [
+        "inspect",
+        "finish"
+      ],
+      "changed": 0,
+      "edits": 0,
+      "exit": 5,
+      "goal": "/ask Stale sibling",
+      "refs": 0
+    }
+  ],
+  "control": false,
+  "decisions": 32,
+  "driver": "810746cca5f14516f9d8ba8263ab42bf2fc521e9f309ebb0161645c5a7c02b2a",
+  "host": "Linux",
+  "host_changes": false,
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "peer": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "schema": "bolt.sandbox-check/1",
+  "stale_checked": true
+}

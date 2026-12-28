@@ -34,3 +34,22 @@ python3 -EsB formal/check_permissions_runtime.py "$BH_AFTER"
 The [audit](audit.py) checks event counts, outcomes, binary pins and available driver hashes from Git. This provides a consistency check for the recordings. The [terminal fixture](../../../scripts/check_sandbox_refs.py) exercises behavior directly.
 
 The [sibling layout exercise](layout/README.md) uses a later controller. Three more programs imported code from neighboring folders in their original spelling. Five invalid commands stopped without a launch.
+
+## Can a private search remove the next read?
+
+Five exact lines saved one model request each. The same nine tasks took [28 decisions before](citation-reference.json) and [23 with automatic citations](citation.json). A scripted local peer requested a precise line only when the search had no citation. It checked the file, line number, byte range, revision, permission and text before using the result.
+
+| Shared cases | Earlier | Automatic |
+| --- | ---: | ---: |
+| Project hit, sibling hit and an exact 1 KiB line | 9 | 6 |
+| Repeated, overlapping, over 1 KiB and absent | 12 | 12 |
+| Private edit followed by a question about the draft | 7 | 5 |
+
+The updated build also handled two extra tasks with nine decisions. One used two files named `rate.py`. After changing the sibling, the fixture attempted to reuse the project file's old citation. Bolt rejected it despite unchanged bytes, issued a fresh one on request and kept both edits private. During the other task an editor saved a new value of the same length and restored the previous modification time. The old answer was withheld.
+
+The [driver](../../../scripts/check_sandbox_search.py) used Linux x86-64 on both sides. The earlier build is release musl at `452db91`. The candidate is debug GNU at `ccc0ed5`. Compare only action counts, outcomes and references. The study has no evidence about provider charges, speed, token savings or how often a model would choose this action. No model inference ran.
+
+```sh
+python3 -ISB scripts/check_sandbox_search.py "$BEFORE" --control
+python3 -ISB scripts/check_sandbox_search.py "$AFTER"
+```

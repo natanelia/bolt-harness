@@ -10,6 +10,8 @@ In alpha.11 source builds, a [Sandboxed file reference](TERMINAL_GOALS.md#work-a
 
 A [sibling import](TERMINAL_GOALS.md#work-across-folders) can keep its original spelling in alpha.11. The [terminal checks](../scripts/check_sandbox_layout.py) cover edited JavaScript, a TypeScript entry in a sibling folder, a nested Python script, stale draft omissions and five refused commands. No host folders are mounted.
 
+[Exact private matches](../evidence/development/sandbox11/README.md#can-a-private-search-remove-the-next-read) can now provide the line and edit handle together. The same nine scripted tasks took 23 decisions instead of 28. Live inference costs remain unmeasured.
+
 **Gate B remains open.** Bolt is a terminal coding agent. It can investigate selected code, work through successive edits, retain the first candidate that meets the declared checks and deliver an inert patch for review. The same checker handles diffs from other tools. A successful check establishes the recorded contract on that revision. Broader correctness, live provider performance and developer acceptance require separate evidence.
 
 [Sandboxed](TERMINAL_GOALS.md#work-across-folders) adds a session-only choice between Trusted and Full access. It reaches across folders with private edits, supported offline guest runs and explicit diff export. The [terminal checks](../scripts/check_sandbox.py) exercise the private batch, stale source, downgrade, revocation, guest failures and cache continuity. The [bounded formal model](../formal/SandboxedChat.md) checks permission and edit ordering. Native guest validation covers Linux x86-64.

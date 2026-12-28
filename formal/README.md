@@ -1,5 +1,7 @@
 # Checking the controller with TLA+
 
+The [private sibling model](sibling/README.md) checks how a new turn selects files from an earlier draft for relative imports or stable private names. Both engines explored 646 distinct states and detected 14 deliberately changed behaviors.
+
 Bolt's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
 
 ## Sandboxed access across folders
