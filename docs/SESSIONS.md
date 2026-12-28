@@ -17,7 +17,7 @@ In a narrow terminal, use `/session 2` to see row 2’s full ID. You can use a f
 
 An unsuccessful open leaves the current chat and draft intact. If the terminal disconnects while Bolt confirms `/session new`, an empty checkpoint may appear in the list. It grants no access. Clear explicit file and check selections before changing chats. A successful change drops the editor's recalled request, active private draft, live permissions, context and cache preference. Saved project permissions still apply on later requests. Use `/tasks` to find an earlier patch. Changing `/permissions` in the same chat keeps the compatible model prefix. A separate chat starts fresh.
 
-The [terminal test](../scripts/check_sessions_tty.py) covers both plain and color terminals, reordered rows, a replaced project, unavailable records and policy changes. The [two-session exercise](../scripts/check_session_switch.py) follows a private edit, a failed open, a new chat and a return to the first session. Local navigation makes zero model calls.
+The [session model](../formal/session-open/README.md) checks when the switch takes effect if the folder, policy or output channel changes. The [terminal test](../scripts/check_sessions_tty.py) covers both plain and color terminals, reordered rows, a replaced project, unavailable records and policy changes. The [two-session exercise](../scripts/check_session_switch.py) follows a private edit, a failed open, a new chat and a return to the first session. Local navigation makes zero model calls.
 
 ## Start from a shell
 

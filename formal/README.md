@@ -6,6 +6,8 @@ Bolt's TLA+ models describe decisions the harness makes even when a model return
 
 ## Sandboxed access across folders
 
+[The session navigation model](session-open/README.md) checks selection during a reorder, loss of the confirmation message and changes to project identity or policy. It covers both the earlier and corrected order of these operations.
+
 [The nested layout model](common-layout/README.md) checks how a script imports from another branch without opening unselected files. A working directory can select among the opened copies. It cannot enlarge the tree or restore an expired grant. TLC and tla-ts agreed on 882 reachable states and detected all 36 deliberate errors.
 
 [SandboxedChat](SandboxedChat.md) checks all four permissions. Sandboxed

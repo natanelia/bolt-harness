@@ -1,0 +1,546 @@
+{
+  "cases": 110,
+  "engines": {
+    "tla-ts": {
+      "before": {
+        "beforeDetached": {
+          "steps": 8,
+          "violated": "NeverbeforeDetached"
+        },
+        "beforeEmptyFile": {
+          "steps": 8,
+          "violated": "NeverbeforeEmptyFile"
+        },
+        "beforeFailedConfirmation": {
+          "steps": 8,
+          "violated": "NeverbeforeFailedConfirmation"
+        },
+        "beforeLatePolicy": {
+          "steps": 8,
+          "violated": "NeverbeforeLatePolicy"
+        },
+        "beforeRootReplacement": {
+          "steps": 8,
+          "violated": "NeverbeforeRootReplacement"
+        }
+      },
+      "depth": 8,
+      "distinct": 880,
+      "fixed": {
+        "fixedDetached": {
+          "steps": 8,
+          "violated": "NeverfixedDetached"
+        },
+        "fixedEmptyFile": {
+          "steps": 8,
+          "violated": "NeverfixedEmptyFile"
+        },
+        "fixedFailedConfirmation": {
+          "steps": 8,
+          "violated": "NeverfixedFailedConfirmation"
+        },
+        "fixedLatePolicy": {
+          "steps": 8,
+          "violated": "NeverfixedLatePolicy"
+        },
+        "fixedRootReplacement": {
+          "steps": 8,
+          "violated": "NeverfixedRootReplacement"
+        }
+      },
+      "generated": 990,
+      "mutants": {
+        "accept_zero_pad": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "allow_prefix": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "attach_preview": {
+          "steps": 8,
+          "violated": "Unchanged"
+        },
+        "cache_namespace": {
+          "steps": 8,
+          "violated": "Cold"
+        },
+        "cache_preference": {
+          "steps": 8,
+          "violated": "Cold"
+        },
+        "false_ack": {
+          "steps": 8,
+          "violated": "NoFalseSuccess"
+        },
+        "ignore_files": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_follow": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_glob": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_pins": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_test": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_witness": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "keep_page": {
+          "steps": 8,
+          "violated": "Attached"
+        },
+        "keep_row_in_new_project": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "keep_row_on_forget": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "lost_list": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "miss_interrupt": {
+          "steps": 6,
+          "violated": "Valid"
+        },
+        "miss_replacement": {
+          "steps": 6,
+          "violated": "Valid"
+        },
+        "miss_revocation": {
+          "steps": 6,
+          "violated": "Valid"
+        },
+        "recall_draft": {
+          "steps": 8,
+          "violated": "Cold"
+        },
+        "replay_effect": {
+          "steps": 6,
+          "violated": "Quiet"
+        },
+        "request_model": {
+          "steps": 2,
+          "violated": "Quiet"
+        },
+        "restore_choice": {
+          "steps": 8,
+          "violated": "NoRights"
+        },
+        "restore_ticket": {
+          "steps": 8,
+          "violated": "NoRights"
+        },
+        "reuse_prior_page": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "show_foreign": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "show_old_policy": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "show_unresolved": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "skip_list_policy": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "skip_list_root": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "skip_policy": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "skip_retain": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "skip_root": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "skip_unsettled": {
+          "steps": 6,
+          "violated": "Valid"
+        },
+        "sort_again": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "switch_before_ack": {
+          "steps": 8,
+          "violated": "Unchanged"
+        },
+        "use_old_latest": {
+          "steps": 8,
+          "violated": "Attached"
+        },
+        "write_on_open": {
+          "steps": 8,
+          "violated": "Creation"
+        },
+        "wrong_receipt": {
+          "steps": 6,
+          "violated": "Valid"
+        }
+      },
+      "version": "0.0.24",
+      "witnesses": {
+        "Closed": {
+          "steps": 8,
+          "violated": "NeverClosed"
+        },
+        "Fresh": {
+          "steps": 8,
+          "violated": "NeverFresh"
+        },
+        "Latest": {
+          "steps": 8,
+          "violated": "NeverLatest"
+        },
+        "LookOnly": {
+          "steps": 8,
+          "violated": "NeverLookOnly"
+        },
+        "Narrow": {
+          "steps": 8,
+          "violated": "NeverNarrow"
+        },
+        "NoNumber": {
+          "steps": 8,
+          "violated": "NeverNoNumber"
+        },
+        "Pinned": {
+          "steps": 8,
+          "violated": "NeverPinned"
+        },
+        "ReceiptGone": {
+          "steps": 8,
+          "violated": "NeverReceiptGone"
+        },
+        "Updated": {
+          "steps": 8,
+          "violated": "NeverUpdated"
+        },
+        "UseID": {
+          "steps": 8,
+          "violated": "NeverUseID"
+        }
+      }
+    },
+    "tlc": {
+      "before": {
+        "beforeDetached": {
+          "steps": 8,
+          "violated": "NeverbeforeDetached"
+        },
+        "beforeEmptyFile": {
+          "steps": 8,
+          "violated": "NeverbeforeEmptyFile"
+        },
+        "beforeFailedConfirmation": {
+          "steps": 8,
+          "violated": "NeverbeforeFailedConfirmation"
+        },
+        "beforeLatePolicy": {
+          "steps": 8,
+          "violated": "NeverbeforeLatePolicy"
+        },
+        "beforeRootReplacement": {
+          "steps": 8,
+          "violated": "NeverbeforeRootReplacement"
+        }
+      },
+      "depth": 8,
+      "distinct": 880,
+      "fixed": {
+        "fixedDetached": {
+          "steps": 8,
+          "violated": "NeverfixedDetached"
+        },
+        "fixedEmptyFile": {
+          "steps": 8,
+          "violated": "NeverfixedEmptyFile"
+        },
+        "fixedFailedConfirmation": {
+          "steps": 8,
+          "violated": "NeverfixedFailedConfirmation"
+        },
+        "fixedLatePolicy": {
+          "steps": 8,
+          "violated": "NeverfixedLatePolicy"
+        },
+        "fixedRootReplacement": {
+          "steps": 8,
+          "violated": "NeverfixedRootReplacement"
+        }
+      },
+      "generated": 990,
+      "mutants": {
+        "accept_zero_pad": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "allow_prefix": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "attach_preview": {
+          "steps": 8,
+          "violated": "Unchanged"
+        },
+        "cache_namespace": {
+          "steps": 8,
+          "violated": "Cold"
+        },
+        "cache_preference": {
+          "steps": 8,
+          "violated": "Cold"
+        },
+        "false_ack": {
+          "steps": 8,
+          "violated": "NoFalseSuccess"
+        },
+        "ignore_files": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_follow": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_glob": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_pins": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_test": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "ignore_witness": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "keep_page": {
+          "steps": 8,
+          "violated": "Attached"
+        },
+        "keep_row_in_new_project": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "keep_row_on_forget": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "lost_list": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "miss_interrupt": {
+          "steps": 6,
+          "violated": "Valid"
+        },
+        "miss_replacement": {
+          "steps": 6,
+          "violated": "Valid"
+        },
+        "miss_revocation": {
+          "steps": 6,
+          "violated": "Valid"
+        },
+        "recall_draft": {
+          "steps": 8,
+          "violated": "Cold"
+        },
+        "replay_effect": {
+          "steps": 6,
+          "violated": "Quiet"
+        },
+        "request_model": {
+          "steps": 2,
+          "violated": "Quiet"
+        },
+        "restore_choice": {
+          "steps": 8,
+          "violated": "NoRights"
+        },
+        "restore_ticket": {
+          "steps": 8,
+          "violated": "NoRights"
+        },
+        "reuse_prior_page": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "show_foreign": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "show_old_policy": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "show_unresolved": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "skip_list_policy": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "skip_list_root": {
+          "steps": 3,
+          "violated": "Page"
+        },
+        "skip_policy": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "skip_retain": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "skip_root": {
+          "steps": 5,
+          "violated": "Scope"
+        },
+        "skip_unsettled": {
+          "steps": 6,
+          "violated": "Valid"
+        },
+        "sort_again": {
+          "steps": 4,
+          "violated": "Reference"
+        },
+        "switch_before_ack": {
+          "steps": 8,
+          "violated": "Unchanged"
+        },
+        "use_old_latest": {
+          "steps": 8,
+          "violated": "Attached"
+        },
+        "write_on_open": {
+          "steps": 8,
+          "violated": "Creation"
+        },
+        "wrong_receipt": {
+          "steps": 6,
+          "violated": "Valid"
+        }
+      },
+      "version": "1.8.0",
+      "witnesses": {
+        "Closed": {
+          "steps": 8,
+          "violated": "NeverClosed"
+        },
+        "Fresh": {
+          "steps": 8,
+          "violated": "NeverFresh"
+        },
+        "Latest": {
+          "steps": 8,
+          "violated": "NeverLatest"
+        },
+        "LookOnly": {
+          "steps": 8,
+          "violated": "NeverLookOnly"
+        },
+        "Narrow": {
+          "steps": 8,
+          "violated": "NeverNarrow"
+        },
+        "NoNumber": {
+          "steps": 8,
+          "violated": "NeverNoNumber"
+        },
+        "Pinned": {
+          "steps": 8,
+          "violated": "NeverPinned"
+        },
+        "ReceiptGone": {
+          "steps": 8,
+          "violated": "NeverReceiptGone"
+        },
+        "Updated": {
+          "steps": 8,
+          "violated": "NeverUpdated"
+        },
+        "UseID": {
+          "steps": 8,
+          "violated": "NeverUseID"
+        }
+      }
+    }
+  },
+  "implementations": {
+    "0a558b0ec97c2dc3ee3579a8d46ecc146824120a": {
+      "crates/bolt-core/src/editor.rs": "b546d84e3e74e86d4a27e1359429d2e75257a7aae183073833c69a721e18978c",
+      "scripts/check_session_switch.py": "46e5af2c3582543db2b21eb21e8ed1a731ea5c3432225d7176493e0638ae236a",
+      "scripts/check_sessions_tty.py": "5ad2d50fb5513bc607a56086e75ef457a7dda9614d557efa008d9ce3615472ab",
+      "src/chat.rs": "5970c2b81d7eaa2bf538ecee4e26317fe5f1bc01c4be427947976e1298cd3d28",
+      "src/chat/checkpoint.rs": "a7ff719ffdbc464aa15586974ffcc21399ed3332e541a46e366770d96a99253d",
+      "src/chat/memory.rs": "b36efbfb399257b53c4db83c150afc1a2f18f50cd8181ddb10ea69152190b155",
+      "src/chat/start.rs": "d0933e96d68cad628df7c90f9f5b062eed4affcb2a8c5fcf5d7f1666c796e5ce",
+      "src/chat/statusline.rs": "c0c88018af0842299b56812437ac4eda69e5bffbd6a8eee3becf26be87a9ad0a",
+      "src/policy.rs": "92c55e3cfcfd8fe142aab383f62e785069cf7100175d6c878fe2ec57c5b5247f",
+      "src/sink.rs": "ab2974f4cf369a4c590d9aea80ce636078501f096134a05849020e0bbd8e3cd5",
+      "src/store/session.rs": "8bf4bd11285a8775b50a7e0fd39fe3b3c2161386c3373d98ad45a2f24a0f69fc",
+      "src/ui.rs": "157aff4ec22871eb4d9f98d1e448f6dc4c1ee3f25995965650d41cb2b53633cb"
+    },
+    "89dabec56e2afc208e7ce127b24aa048559075c5": {
+      "crates/bolt-core/src/editor.rs": "b546d84e3e74e86d4a27e1359429d2e75257a7aae183073833c69a721e18978c",
+      "scripts/check_session_switch.py": "46e5af2c3582543db2b21eb21e8ed1a731ea5c3432225d7176493e0638ae236a",
+      "scripts/check_sessions_tty.py": "e6ece9309741f1fbb8eca69c9af0341c875d4c840e9dbbdf897a108fd9a28233",
+      "src/chat.rs": "da8341c6cec77881be8978ae78ce38dcb0196f908fc849c2a112a07485dbcd75",
+      "src/chat/checkpoint.rs": "c8d09788893375e346f9d7cb8c3f1f4ee883166e9a319234a7299db604cc495b",
+      "src/chat/memory.rs": "b36efbfb399257b53c4db83c150afc1a2f18f50cd8181ddb10ea69152190b155",
+      "src/chat/start.rs": "2aa3d6087172fc07a3d2de8c6af6c321056cf7e2f77310534c9ceafc972ef862",
+      "src/chat/statusline.rs": "c0c88018af0842299b56812437ac4eda69e5bffbd6a8eee3becf26be87a9ad0a",
+      "src/policy.rs": "92c55e3cfcfd8fe142aab383f62e785069cf7100175d6c878fe2ec57c5b5247f",
+      "src/sink.rs": "ab2974f4cf369a4c590d9aea80ce636078501f096134a05849020e0bbd8e3cd5",
+      "src/store/session.rs": "246e59f52a5785f5d86360fb4294cb343341c19adff50a8fd1318fab9de83a59",
+      "src/ui.rs": "157aff4ec22871eb4d9f98d1e448f6dc4c1ee3f25995965650d41cb2b53633cb"
+    }
+  },
+  "inputs": {
+    "formal/audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "formal/check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "formal/check_sandboxed_chat.py": "b2bb18bce5ab7d5bbb3dcd0484c52d97de146ffcd7b8d99405f335d80a95ec04",
+    "formal/package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95",
+    "formal/recorded.py": "2e8fb4aa1472fe5b99fcb4a7132517bdd412c4c8f2d2009ca1a688cf4c859d7e",
+    "formal/selected/verify.py": "cc3ca6232b11484b1e4a891f89c40f00eebc3bfa6202e0f96d6cef4b0eecf956",
+    "formal/session-open/SessionOpen.cfg": "7c9add2926cdcc7802612795f22f4514a28c160ceadfeb8c7f683dd4ec5e970d",
+    "formal/session-open/SessionOpen.tla": "de0d183118bff068d9bbf8efa482b0818cfb84358b0d761d5f943e56d6e5e0e6",
+    "formal/session-open/verify_session.py": "0196d0712484345e6ed92c67cebfb6191e2086d3fa412ba95466221bc3f87f40"
+  }
+}
