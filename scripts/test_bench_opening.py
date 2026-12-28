@@ -1,4 +1,4 @@
-"""Offline integrity checks for the two opening protocols and their grades."""
+"""Offline integrity checks for the opening protocols and their grades."""
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -10,9 +10,10 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_opening as first
 from bench_finish import trial as second
+from bench_guided import trial as brief
 
 ARCHIVE = first.HERE.parents[1] / "evidence/development/opening"
-ARMS = ((first, "opening"), (second, "finish"))
+ARMS = ((first, "opening"), (second, "finish"), (brief, "guided"))
 
 
 class OpeningEvidence(unittest.TestCase):
@@ -26,6 +27,27 @@ class OpeningEvidence(unittest.TestCase):
                 self.assertEqual((summary["exact_answers"], summary["exact_saves"]), (6, 6))
                 self.assertEqual(summary["new_delivered"], 4)
                 self.assertEqual(summary["reported"]["local_requests"], 18)
+
+    def test_report_all_model_outcomes_including_missing_usage_and_unsaved_work(self):
+        rows = {}
+        for ref, study, variant, expected in (
+            (first, "opening", "ordinary", (0, 0, 0, 26, 27)),
+            (first, "opening", "guided", (2, 6, 0, 25, 25)),
+            (first, "opening", "choices", (2, 6, 0, 26, 26)),
+            (second, "finish", "choices", (2, 2, 0, 20, 20)),
+            (brief, "guided", "choices", (2, 0, 0, 18, 18)),
+        ):
+            with self.subTest(study=study, variant=variant), patch("subprocess.Popen", side_effect=AssertionError):
+                sample = ref.audit(ARCHIVE/f"{study}-{variant}.jsonl", variant)
+                rows[study, variant] = sample
+                result = ref.summary(sample)
+                counts = result["reported"]
+                self.assertEqual((result["exact_answers"], sum(r["grade"]["exact_patch"] for r in sample),
+                                  result["exact_saves"], counts["reported_turns"], counts["local_requests"]), expected)
+                self.assertEqual(result["complete"], expected[-1] == expected[-2])
+        first.compare(rows["opening", "guided"], rows["opening", "choices"])
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            first.compare(rows["finish", "choices"], rows["guided", "choices"])
 
     def test_equal_goals_do_not_guarantee_identical_opening_bytes(self):
         a = first.audit(ARCHIVE/"opening-scripted.jsonl")

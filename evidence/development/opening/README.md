@@ -18,3 +18,30 @@ python3 -IB scripts/test_bench_opening.py
 ```
 
 Capture requires a private machine with enough headroom for the pinned [local model](../local/README.md), the matching interpreter and the exact development binary. Logs contain identities, counts, grades, timings and action labels. They omit model replies and private connection details. Replay uses Python only and rejects changed controls, substituted patches and missing rows. The local digest detects corruption. It cannot prove authorship.
+
+## Local inference, 28 December
+
+Each row includes all twelve attempted tasks with Qwen2.5-Coder-1.5B-Instruct Q4_K_M, llama-cpp-python 0.3.19 and two CPU threads. The deadline was 240 seconds per task with at most four decisions and two changes. No remote model or paid endpoint was used. Prompt bytes include all decisions. Private patches are exact matches to the expected file changes, including the preservation examples. A qualified save also requires the agent to finish and the controller to confirm installation.
+
+| Development condition | Exact answers / 6 | Exact private patches / 6 | Exact saves / 6 | Requests | Input / output tokens | Prompt bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Ordinary](opening-ordinary.jsonl) | 0 | 0 | 0 | 27 | 11,824 / 1,535* | 49,345 |
+| [Guided first observation](opening-guided.jsonl) | 2 | 6 | 0 | 25 | 26,218 / 1,161 | 116,568 |
+| [Same opening and filtered actions](opening-choices.jsonl) | 2 | 6 | 0 | 26 | 27,296 / 1,031 | 121,238 |
+| [Optional combined finish](finish-choices.jsonl) | 2 | 2 | 0 | 20 | 20,449 / 837 | 91,832 |
+| [Shorter instructions and combined finish](guided-choices.jsonl) | 2 | 0 | 0 | 18 | 13,658 / 977 | 60,283 |
+
+\* One ordinary request failed at the provider boundary. Its usage is unknown. The row includes 26 reports. Comparing token cost per delivery for an arm with zero deliveries is undefined. Other processes shared the host. Task order differed and cases were exposed during development. The raw wall times are useful diagnostics and cannot support a timing ranking.
+
+The two guided opening runs produced the right private bytes on all six repairs, then stopped without a confirmed save. The filtered run recorded three consecutive change decisions for each repair. The harness kept the originals intact and withheld a successful verdict. A separate model decision still controls completion of an unchecked task.
+
+The [shorter reference](brief.patch) on top of `2982e84` reduced total prompt bytes by 34.4% relative to the combined-finish condition. It lost both exact candidates without improving delivered results. We removed this variant. Its [scripted control](guided-scripted.jsonl) passed all twelve tasks. The identical initial prompts in the first guided pair isolate one decoding choice. Prompt and binary changes make the other rows separate observations. A single small checkpoint and six exposed examples cannot establish a default for other models.
+
+```sh
+d=evidence/development/opening
+python3 -IB scripts/bench_opening.py --audit "$d/opening-ordinary.jsonl"
+python3 -IB scripts/bench_opening.py --audit "$d/opening-choices.jsonl" --pair "$d/opening-guided.jsonl"
+python3 -IB scripts/bench_finish.py --audit "$d/finish-choices.jsonl"
+python3 -IB scripts/bench_guided.py --audit "$d/guided-choices.jsonl"
+python3 -IB scripts/test_bench_opening.py
+```
