@@ -35,3 +35,18 @@ taskset -c 2,3 python3 -IB "$lab/study.py" --ordinary "$BEFORE" --permissions "$
 ```
 
 Set the install paths to folders containing `bh`, `bh-local` and `integrations/local/{peer,chat}.py`. Exact digests are checked at both ends of the run. Use Python 3.11 or later with `llama-cpp-python==0.3.19` on Linux x86-64. The [study](study.py) does not save question text or answer bodies. It retains hashes, scope metadata, citations and token counters. The [tests](test_study.py) exercise stale and misplaced citations, missing results, writes, wrong literals, statuses and schedule balance.
+
+## Independent read results
+
+**Three exact deliveries out of eight, up from zero.** The smaller set of available actions helped the 1.5B model on three questions. Five missed the requested result. The ordinary setup blocked every request on the first decision, so its lower time measures early stops. Neither route provides strong general evidence of coding quality.
+
+| Setting | Exact and cited | Partial | Blocked | Model calls | Input + output | Median wall | Peer peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 0/8 | 0 | 8 | 8 | 2,905 + 504 | 31.394 s | 2,389,292 KiB |
+| Permissions | 3/8 | 4 | 1 | 24 | 10,414 + 700 | 65.193 s | 2,407,836 KiB |
+
+[All sixteen receipts in reduced form](read.jsonl) preserve the actual usage. Every attempt had an unchanged source tree and the expected base. No edit, check, external call or execution was observed. No cached token counts were reported with prefix retention off. The maximum sampled terminal PSS was 6,696 KiB for ordinary and 7,108 KiB for permissions. Across all eight questions, including failures, elapsed time from submission to editor return totaled 247.145 and 523.153 seconds respectively. Profile creation added 21.903 and 20.508 seconds.
+
+The new route answered h01, h02 and h06. It stopped after two model calls on h04 and returned partial results on h03, h05, h07 and h08 after three or four calls. The five misses had no final citations. These records show the status, counts and sizes for each attempt. They cannot identify a particular incorrect tool argument. Inspecting the failures makes this now a development set. Later improvements require fresh questions.
+
+These were CPU trials on one Linux x86-64 host (Xeon Platinum 8573C, kernel 6.18.64, CPUs 2–3, Python 3.12.14). Inference was sequential within the comparison. Other work ran on the same machine, including private site assembly and an independent package check on separate CPU cores. The eight pairs share a model, machine and task type. They do not establish a reliable rate, a performance default or a ranking against other clients. To audit both attempts for every project, run `python3 -ISB experiments/local/launcher-reads/study.py --audit experiments/local/launcher-reads/read.jsonl`.
