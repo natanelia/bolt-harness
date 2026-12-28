@@ -16,7 +16,7 @@ Each row has 100 pairs per condition after warm-up, with eight copies of each ex
 | `bh chat` | 0.676 / 1.476 | 0.778 / 1.441 | 1.589 / 3.479 | 1.672 / 3.645 |
 | `bh tui` | 0.708 / 1.556 | 0.782 / 1.600 | 1.504 / 3.205 | 1.617 / 3.080 |
 
-The new default took 0.122 ms more at p50. It had a lower p95 in this run. All three paths used more memory at the prompt. The median process PSS went from 1,072 to 1,780 KiB. File-backed pages accounted for 696 KiB of the 708 KiB difference. Anonymous PSS increased by 12 KiB. This is a difference at startup, separate from retained growth after work.
+The new default took 0.122 ms more at p50. It had a lower p95 in this run. All three paths used more memory at the prompt. The median process PSS went from 1,072 to 1,780 KiB. File-backed pages accounted for 696 KiB of the 708 KiB difference. Anonymous PSS increased by 12 KiB. A [separate page probe](../../../experiments/terminal/preview-pages/README.md) traced 684 KiB of the increase to executable pages. This is a difference at startup, separate from retained growth after work.
 
 | Median at the default prompt | Alpha.9, KiB | Alpha.10, KiB |
 | --- | ---: | ---: |
