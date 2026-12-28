@@ -81,3 +81,16 @@ taskset -c 0,1 "$PYTHON" -IB scripts/bench_release_decodes.py --capture "$WORK/p
 Both arms had 15 reported decisions for 12 tasks. Five tasks stopped on an unrelated lookup, three repeated a read of the target and four ended with an answer. Only the integer question had both the correct value and citation. Three repairs received answers without edits. The trial used CPUs 0 and 1 on a shared Linux host while other local model trials used CPUs 2 and 3. The different launch times cannot establish a scheduling effect.
 
 Use `python3 -ISB scripts/bench_release_decodes.py --audit evidence/development/opening/preview-paired.jsonl`. The next [line presentation](../../../experiments/local/line-tools/README.md) changes the first choice, where this loss occurred.
+
+### Earlier opening controller with the CPU model
+
+[All 24 fresh attempts](isolated-paired.jsonl) on the older opening build used the same synthetic cases. The model generated exact private patches on every repair in both arms. Delivery differed at the decision **after** the first change.
+
+| Older controller only | Cited answers | Exact private results | Exact saves | Reports / calls | Reported input / output tokens | Total including peer setup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Guided | 2/6 | 6/6 | 0/6 | 26/26 | 27,296 / 1,031 | 1,396.79 s |
+| Inspect again after editing | 2/6 | 6/6 | 3/6 | 23/24 | 23,869 / 894 | 1,445.81 s |
+
+In the second arm the model finished after changing the Python, backoff and locale files. These three saves matched the expected files. They still carry a **partial** verdict because no independent project checks were selected. Two other repairs reread the target and attempted another edit. The JavaScript repair lost the response after its first change. Its missing usage remains unknown and the attempt stays in the denominator.
+
+The two builds put the bottleneck at different decisions. Reinspection only helped on the build that reached an edit. Alpha.10 never reached one in this trial. Retain both results and require a fresh evaluation on the intended controller before changing its defaults. Use `python3 -ISB scripts/bench_isolated_decodes.py --audit evidence/development/opening/isolated-paired.jsonl` to replay all pairs.

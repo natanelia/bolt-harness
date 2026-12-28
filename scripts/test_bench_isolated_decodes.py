@@ -31,6 +31,21 @@ class IsolatedDecodes(unittest.TestCase):
         with self.assertRaises(ValueError):
             lab.audit(SCRIPTED, False)
 
+    def test_opening_repaired_bytes_are_not_confirmed_saves(self):
+        with patch("subprocess.Popen", side_effect=AssertionError):
+            rows = lab.audit(ROOT / "isolated-paired.jsonl", False)
+            base, focus = (lab.summary(rows)[key] for key in ("usual", "inspect_again"))
+        for arm, saves in ((base, 0), (focus, 3)):
+            self.assertEqual((arm["exact_answers"], arm["exact_candidates"], arm["exact_saves"]), (2, 6, saves))
+        self.assertTrue(base["complete"])
+        self.assertFalse(focus["complete"])
+        self.assertEqual((focus["reported"]["reported_turns"], focus["reported"]["local_requests"]), (23, 24))
+        self.assertEqual(focus["status"]["provider"], 1)
+        delivered = [r["observation"] for r in rows if r["observation"]["task"] == "fix"
+                     and r["observation"]["grade"]["delivered"]]
+        self.assertEqual({r["case"] for r in delivered}, {"python", "backoff", "locale"})
+        self.assertTrue(all(r["status"] == "partial" for r in delivered))
+
     def test_different_binaries_are_distinct_experiments(self):
         path = ROOT/"preview-scripted.jsonl"
         with patch("subprocess.Popen", side_effect=AssertionError):
