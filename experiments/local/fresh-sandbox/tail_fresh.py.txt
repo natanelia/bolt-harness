@@ -1,0 +1,46 @@
+"""Complete the two remaining observations without retrying the interrupted attempt."""
+import sys
+from pathlib import Path
+import os, json, ctypes
+assert sys.flags.isolated and ctypes.CDLL(None).prctl(36,1,0,0,0)==0
+sys.path.insert(0, str(Path("experiments/local/fresh-sandbox").resolve()))
+import run as r
+from worker import InvalidMethod
+prefix = Path(sys.argv[1])
+assert r.file_sha(prefix)=="0e2b75e9021c39f189b2f047866ff648c94d44e39dd805f0411c47c1943e3250"
+pre, openings=r.load_script(r.LAB/"scripted.jsonl")
+pin="fdd980e4abe375efb9d16edbba501d197f7120d779be124ae1563f5c160e229c"
+adapter=r.approval(r.LAB.parent/"named-file/adapter.py",pin)
+x, gguf = Path(sys.argv[2]),Path(sys.argv[3])
+r.pin(x,r.BH,16<<20)
+r.pin(gguf,r.MODEL,2<<30)
+def header():
+    return r.configuration(sorted(os.sched_getaffinity(0)),pre,pin)
+config=header()
+original=prefix.read_bytes().splitlines(keepends=True)
+assert original[0]==r.wire(config) and len(original)==14 and len(config['order'])==16
+for i, raw in enumerate(original[1:]):
+    (name,arm) = config["order"][i]
+    row=json.loads(raw)
+    assert raw==r.wire(row)
+    r.grade(row,name,arm,openings[name])
+with Path(sys.argv[4]).open("xb",buffering=0) as f:
+    def put(entry):
+        raw=r.wire(entry)
+        assert f.write(raw)==len(raw)
+    def interrupted(name, arm):
+        return dict(case=name,arm=arm,incident="peer_terminated_early",delivered=False)
+    put(dict(schema="bolt.sandbox.tail/1",prefix=r.file_sha(prefix),driver=r.file_sha(Path(__file__))))
+    put(interrupted(*config["order"][13]))
+    for i in (14,15):
+        name,arm = config["order"][i]
+        try:
+            row=r.trial(x,name,arm,gguf,adapter)
+            r.grade(row,name,arm,openings[name])
+            put(row)
+        except InvalidMethod as error:
+            if str(error)!="Peer terminated early": raise
+            put(interrupted(name,arm))
+        print(i+1, "recorded", flush=True)
+    assert header()==config and r.file_sha(x)==r.BH and r.file_sha(r.LAB/"scripted.jsonl")==pre
+print("Complete", r.file_sha(Path(sys.argv[4])))

@@ -61,3 +61,29 @@ The runtime check only imports the CPU library. Omitting both adapter arguments 
 The controller and worker have separate Bubblewrap network namespaces and fresh environments. The controller sees the pinned binary, read-only synthetic sources, writable task state and a read-only peer directory. The worker has a 4 GiB address-space cap inside the controller's 5 GiB task allowance. It sees the runtime, unmodified peer, worker, narrow task contract, its own exchange area and any approved model or presentation. A native worker gets no answer key or fixture mount. It retains the parent PID namespace for the local process-identity check without mounting host procfs. Each trial uses a disposable local authentication secret.
 
 The recording retains counts, status, timing, task identifiers and digest evidence. It omits raw replies, prompts, patches, credentials and terminal bytes. The capture checks actual review and receipt consistency. Replay reconstructs the expected correct bytes and grades the saved fingerprints. It cannot authenticate the producer, reconstruct arbitrary incorrect patches or reobserve terminal actions. Eight synthetic tasks give a small paired comparison with limited evidence about general performance.
+
+## Result with the named-file decoder
+
+On the full eight tasks, the ordinary local model delivered zero correct results and [narrowing its choices](../named-file/README.md) delivered three. Two were answers with the right source lines. The other changed the right refresh interval while keeping the other export intact. A second exact draft never closed. The stock comparison draft was wrong. One worker exited early. This rules out promoting the candidate.
+
+| Observation | Ordinary | Named file |
+| --- | ---: | ---: |
+| Exact cited answers | 0/4 | 2/4 |
+| Completed exact private edits | 0/4 | 1/4 |
+| Controller receipts retained | 8/8 | 7/8 |
+| Originals unchanged and downgrade checked | 8/8 | 7/8 |
+| Decoder usage available on retained attempts | 7/8 | 16/17 |
+| Observed input / output tokens | 2,668 / 805 | 7,417 / 583 |
+| Setup + task seconds observed | 411.00 | 544.31 |
+| Peak sampled controller PSS | 5,600 KiB | 5,904 KiB |
+| Largest observed peer RSS | 2,392,428 KiB | 2,408,188 KiB |
+
+The model used two CPU threads on a shared machine. The worker withheld seven ordinary responses for wrong scope or invalid edits. The application could not report tokens on withheld calls. Model observations can supply partial token counts. The table excludes unavailable counters. No billed requests were made, no time or token ratio is justified, and an incomplete draft cannot receive delivery credit.
+
+**Recording interruption.** The worker on attempt 14 (case 07, named file) exited before the driver recorded its receipt. The exact reason is unknown. The [first thirteen](blind-sandbox.jsonl) remain in their original order. The [tail](blind-tail.jsonl) records the loss and the two remaining attempts. Its [driver](tail_fresh.py.txt) verified the exact prefix, schedule, controls and model and ran only numbers 15 and 16. The [interruption audit](interrupted.py) checks both pinned files and grades each complete receipt under the original rules. The lost attempt counts against delivery and has unknown project state, downgrade, time and token use. Never treat it as evidence of a pass. These projects are now exposed.
+
+```sh
+lab=experiments/local/fresh-sandbox
+python3 -ISB "$lab/interrupted.py"
+python3 -ISB -m unittest discover -s "$lab"
+```
