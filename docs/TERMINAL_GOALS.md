@@ -78,7 +78,7 @@ Check the folder and model when Bolt asks **Trust this project?** Choose a lette
 
 Use `/skill PATH`, `/extension PATH` or `/code-mode on` to select reviewed, read-only add-ons. Approve the exact selection once with your project permissions. Repeated messages can use the same selection. A different tool list or changed document needs a fresh decision. Sandboxed and Full access pause these add-ons. A launcher-provided MCP connection keeps its separate review and one-call limit.
 
-Use `/learning` to inspect the [repeated-question routine](LEARNING.md). Add **Cache share** to the status line to see the share of input tokens read from cache on turns that report it. A star means partial coverage. A missing value stays unknown. A compatible, explicitly enabled [local CPU peer](../integrations/local/README.md) can reuse one prompt prefix. An intentional permission change keeps its namespace within this chat. Every new action is checked against the current permission.
+Use `/learning` to inspect the [repeated-question routine](LEARNING.md). Add **Cache share** to the status line to see the share of input tokens read from cache on turns that report it. A star means partial coverage. A missing value stays unknown. A compatible, explicitly enabled [local CPU peer](../integrations/local/README.md) can reuse one prompt prefix. An intentional permission change keeps its namespace within this chat. Every new action is checked against the current permission. In [one local replay](../evidence/alpha11/prefix/README.md), each permission change reused some tokens. Total reuse depends on what changes, the model and its cache policy.
 
 | Choice | What Bolt can do | Lifetime |
 | --- | --- | --- |

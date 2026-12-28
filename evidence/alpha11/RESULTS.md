@@ -54,6 +54,10 @@ Eight excerpts from one 32 MiB file took 44.65 ms with Bolt, 81.73 ms through Co
 
 Opening a [saved model profile](local/README.md) took **3.62 / 6.09 ms** to reach the prompt. Median combined PSS was 1,299 KiB across the terminal and its waiting helper. Opening the Python bridge directly took 1,416.29 / 1,709.73 ms and 12,792 KiB. All 100 pairs reached the same screen with weights unloaded. The saved route moves model verification to the first question. Profile creation took 1.776 seconds once.
 
+## Reuse across permissions
+
+A [CPU replay](prefix/README.md) reused tokens on 34 of 34 eligible calls, including every one of 12 permission changes. It reused all 9,355 eligible matching tokens. Those tokens represent **71.57% of all 13,072 input tokens**. The first question and first request after `/forget` started cold. A scripted peer chose each action. The local model evaluated the prompts and its one-token outputs were discarded. Hosted cache performance remains unknown.
+
 ## What these checks establish
 
 - [Sandboxed access](runtime/README.md) lets a developer inspect code across folders, draft changes privately, run supported scripts on copied inputs and export a reviewed diff. [Upgrade and rollback](upgrade/README.md) exercise saved history and stale drafts on disposable copies.

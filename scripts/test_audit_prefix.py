@@ -67,3 +67,41 @@ class PermissionControls(unittest.TestCase):
         current = SimpleNamespace(version=release.VERSION, linux={"sha256": release.EXECUTABLE})
         with self.assertRaisesRegex(ValueError, "Wrong controller"):
             gate.prefix_check(current, OLD, None)
+
+    def test_real_replay_covers_every_grant_and_the_forget_boundary(self):
+        release11 = release.records()
+        actual = gate.prefix_check(release11, NEW, None)
+        self.assertFalse(actual["provider_cache_observed"] or actual["bundled"])
+        self.assertEqual((actual["pairs"], actual["decoder_calls"], actual["scopes"]), (16, 72, 2))
+        full, parts = actual["retain"], actual["breakdown"]
+        self.assertEqual(full["input_tokens"], full["evaluated"] + full["cached_input_tokens"])
+        self.assertEqual(parts["initial"]["cached_input_tokens"], 0)
+        self.assertEqual(parts["after_forget"]["cached_input_tokens"], 0)
+        for field, total in full.items():
+            self.assertEqual(sum(record[field] for record in parts.values()), total)
+        first = json.loads((NEW / "paired.jsonl").read_bytes().splitlines()[0])["config"]
+        files = dict(first["drivers"])
+        files["integrations/local/peer.py"] = first["peer"]
+        for name in ("scripted.jsonl", "paired.jsonl"):
+            files[release11.series + "prefix/" + name] = gate.sha((NEW / name).read_bytes())
+        bundle = SimpleNamespace(common=files)
+        self.assertTrue(gate.prefix_check(release11, NEW, bundle)["bundled"])
+        for name in ("integrations/local/peer.py", release11.series + "prefix/paired.jsonl"):
+            risk = SimpleNamespace(common={**files, name: "0"*64})
+            with self.subTest(missing=name), self.assertRaisesRegex(ValueError, "Packaged prefix"):
+                gate.prefix_check(release11, NEW, risk)
+
+    def test_an_independently_valid_presentation_must_match_the_original_control(self):
+        release11 = release.records()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "scripted.jsonl").write_bytes((NEW / "scripted.jsonl").read_bytes())
+            rows = list(map(json.loads, (NEW / "paired.jsonl").read_bytes().splitlines()))
+            rows[1]["prompt_bytes"] += 1
+            body = b"".join(map(encode, rows[:-1]))
+            rows[-1]["digest"] = hashlib.sha256(body).hexdigest()
+            out = path / "paired.jsonl"
+            out.write_bytes(body + encode(rows[-1]))
+            self.assertEqual(replay(release.VERSION, out).returncode, 0)
+            with self.assertRaisesRegex(ValueError, "retained control"):
+                gate.prefix_check(release11, path, None)

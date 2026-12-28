@@ -16,6 +16,13 @@ def prefix_check(release, path, dist):
     cfg = header.get("config") if isinstance(header, dict) else None
     require(isinstance(cfg, dict) and cfg.get("binary") == release.linux["sha256"]
             and cfg.get("scripted") == sha(data[scripted]), "Wrong controller or preflight for the local prefix trial")
+    if release.version == "5.0.0-alpha.11":
+        # Compare the observations themselves, even if the recorder and the
+        # digest of the separate control agree. Never treat a matching byte
+        # count as proof of identical prompts or of reuse by a provider.
+        fixed = data[scripted].splitlines()[1:-1]
+        require(len(fixed) == 36 and data[paired].splitlines()[1:37] == fixed,
+                "Displayed request sizes, permissions or order differ from the retained control")
     # The prefix replay uses its own import path and checks the identities of
     # the recorder, peer, protocol, route, model and controller. Never load code
     # from the supplied observation directory.

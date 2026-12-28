@@ -2,7 +2,7 @@
 
 This offline development experiment separates two questions. Does the Linux controller keep one cache identity across permission changes? How many tokens does the CPU backend actually skip when it sees those requests in sequence?
 
-[Alpha.11 scripted control](../../../evidence/alpha11/prefix/scripted.jsonl) · [Earlier alpha.10 result](../../../evidence/alpha10/prefix/README.md) · [Paired observations](../../../evidence/alpha10/prefix/paired.jsonl)
+[Alpha.11 results](../../../evidence/alpha11/prefix/README.md) · [Paired observations](../../../evidence/alpha11/prefix/paired.jsonl) · [Alpha.11 scripted control](../../../evidence/alpha11/prefix/scripted.jsonl) · [Earlier alpha.10 result](../../../evidence/alpha10/prefix/README.md)
 
 ## What happens
 
@@ -23,7 +23,7 @@ lab=experiments/local/permission-prefix
 out=$(mktemp -d)
 python3 -ISB -m unittest discover -s "$lab" -v
 python3 -ISB "$lab/preview11.py" --binary "$BH" --capture "$out/scripted.jsonl"
-taskset -c 2,3 "$PYTHON" -IBu "$lab/preview11.py" --binary "$BH" \
+taskset -c 0,1 "$PYTHON" -IBu "$lab/preview11.py" --binary "$BH" \
     --gguf "$GGUF" --scripted "$out/scripted.jsonl" --capture "$out/paired.jsonl"
 python3 -ISB "$lab/preview11.py" --audit "$out/paired.jsonl" --scripted "$out/scripted.jsonl"
 ```
