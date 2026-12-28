@@ -1,0 +1,14 @@
+{
+  "binary": "9de4b7a8680d24afbec5d7bb2d64eac5bd84c9fde0f9b07af4f2ac5a3318b0b5",
+  "busy": false,
+  "delay_ms": 3000,
+  "driver": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "elapsed_ns": 95989038,
+  "experiment": "eddc6793730153fd012e204ab219863dc59a33262e16633c5d2dc3afafadd637",
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "model_calls": 0,
+  "schema": "bolt.sandbox-check/1"
+}

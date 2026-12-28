@@ -24,3 +24,26 @@ The first target is one terminal frame at 60 Hz (16.7 ms) for a small menu and p
 The reader considered metadata for every matching entry, although it displayed five rows and retained eight. First try avoiding metadata for a name that provably cannot reach the first eight rows. Require a ninth eligible name before skipping for this reason so the truncation indicator stays exact. Compare with a complete directory listing and repeat the [file observation](../../../scripts/check_sandbox_tab.py), including revocation.
 
 **Separate follow-up.** The input loop waits up to 8 ms before checking a pending result. After the directory comparison, test waking the Unix editor on completion. Use the same workload and fresh sessions with the preceding version as control. Use the small menu time as the primary measure for this change. Include the explicit cost in file descriptors while a lookup is in flight. Reject a change that causes stale input, lost cancellation or retained descriptors.
+
+### Interrupted comparison
+
+The first paired run stopped on the single-match lookup for the candidate in measured pair 29. The next Tab displayed “Lookup busy” while the previous worker was exiting. The [incomplete trace](interrupted.jsonl) contains the warm-up and 28 complete pairs. It has no final seal, fails the timing audit and contributes **zero** samples to the comparison below. The [file-open check](interrupted-boundary.json) had passed separately. Keep the original failure even if later timings improve.
+
+[Reproduction](handoff.py) used separate disposable copies of `4c62d9b` and `6392dce`. Run `python3 -ISB handoff.py --prepare /outside/copy/src/chat/completion.rs` on each, build each with `cargo build --locked --profile quick --features checkpoint --bin bh`, then run the driver with `--before path/to/old/bh` or `--after path/to/fixed/bh`. Only the experiment adds a three-second hold after returning an answer. Select `Cart Library/` then request names inside it, well before thread exit. The [original](handoff-before.json) refused. The [fix](handoff-after.json) showed `fees.mjs`. Use these outcomes only to check the handoff. Both made zero model calls.
+
+The picker now marks the directory read finished before handing the menu to the input loop. An unfinished read still occupies the slot after cancellation. Both arms of the next comparison include the fix.
+
+## Look up metadata only while a name could reach the page
+
+[Paired measurements](early.jsonl) on the machine above, same four operations per trial. Linux x86-64 musl release with `checkpoint`, `6392dce` vs `302e822`. The reader still walks the directory. After seeing nine eligible names it skips metadata for unexamined names that already sort later than the last retained row. A directory suffix can only move a row later. Excluded names never decide whether to show the “more” indicator.
+
+| Response | Full reader p50 / p95 ms | Earlier filter p50 / p95 ms | Faster pairs | Median paired ratio |
+| --- | ---: | ---: | ---: | ---: |
+| All 8,192 match | 35.864 / 45.316 | 11.696 / 16.824 | 99 / 100 | 0.3326 |
+| One out of 8,192 | 11.534 / 13.000 | 11.830 / 12.944 | 28 / 100 | 1.0262 |
+| Small directory | 9.197 / 10.605 | 9.112 / 10.337 | 59 / 100 | 0.9926 |
+| Key after Tab | 0.066 / 0.289 | 0.060 / 0.248 | 63 / 100 | 0.9589 |
+
+The broad lookup became faster. The single match was 0.296 ms slower at the median. Process CPU across all measured operations fell from 3,570 ms to 1,000 ms at 10 ms accounting precision. No throttled periods. After the 30 ms settle interval both terminals had three descriptors, two threads and 5,108 KiB median PSS. The process high-water marks were both 5,172 KiB. PSS includes pages of the executable, which can be shared, and cannot predict a whole task's memory. Both [original](fixed-boundary.json) and [optimized](early-boundary.json) passed the separate file-open and permission checks at 40, 80 and 114 columns.
+
+Run `taskset -c 3 python3 -ISB time_menu.py --first /path/to/earlier/bh --candidate /path/to/later/bh --capture new.jsonl --rounds 100` from this folder on Linux. Use `python3 -ISB time_menu.py --audit early.jsonl` to summarize the saved data and `python3 -ISB test_time_menu.py` to test the audit. Each pair uses two already open terminals and warm filesystem caches. Times start at input and end at a rendered response. There is no model, network, checkout indexing, process startup or content search in this timing.
