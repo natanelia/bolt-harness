@@ -1,0 +1,713 @@
+{
+  "engines": {
+    "tla-ts": {
+      "depth": 18,
+      "generated": 401,
+      "mutations": {
+        "allow_account": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_alias": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "allow_base": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_budget": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "allow_cancel": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_expired": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "allow_f": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_forget": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_lastEditFailed": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_lateGrant": {
+          "steps": 6,
+          "violated": "Fresh"
+        },
+        "allow_lateInput": {
+          "steps": 6,
+          "violated": "Fresh"
+        },
+        "allow_lost": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_missing": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "allow_noFinish": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_outstanding": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "allow_peer": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_policy": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_r": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_renew": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_restart": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_revoke": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_root": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_s": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_seal": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "allow_sync": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_unfinished": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "allow_y": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "bad_patch": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "base_erases_child": {
+          "steps": 11,
+          "violated": "History"
+        },
+        "base_resets_cache": {
+          "steps": 2,
+          "violated": "BaseOnly"
+        },
+        "base_revokes": {
+          "steps": 2,
+          "violated": "BaseOnly"
+        },
+        "carry_authorized": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "carry_handles": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "carry_inspected": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "carry_restored": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "carry_result": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "digest_alone": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "discard_after_failed_edit": {
+          "steps": 9,
+          "violated": "Retained"
+        },
+        "discard_on_answer": {
+          "steps": 8,
+          "violated": "Retained"
+        },
+        "discard_on_error": {
+          "steps": 8,
+          "violated": "Retained"
+        },
+        "discard_on_failedRun": {
+          "steps": 8,
+          "violated": "Retained"
+        },
+        "discard_patch": {
+          "steps": 6,
+          "violated": "Rebuilt"
+        },
+        "disk_preimage": {
+          "steps": 8,
+          "violated": "Exact"
+        },
+        "disk_script": {
+          "steps": 8,
+          "violated": "Guest"
+        },
+        "incremental_only": {
+          "steps": 9,
+          "violated": "History"
+        },
+        "install_on_trust": {
+          "steps": 2,
+          "violated": "Host"
+        },
+        "lost_first_file": {
+          "steps": 9,
+          "violated": "History"
+        },
+        "never_advance": {
+          "steps": 9,
+          "violated": "Progress"
+        },
+        "no_inspect": {
+          "steps": 8,
+          "violated": "Exact"
+        },
+        "old_handle": {
+          "steps": 8,
+          "violated": "Exact"
+        },
+        "overwrite_receipt": {
+          "steps": 9,
+          "violated": "History"
+        },
+        "previous_helper": {
+          "steps": 17,
+          "violated": "Guest"
+        },
+        "restore_handles": {
+          "steps": 5,
+          "violated": "Unopened"
+        },
+        "restore_inspected": {
+          "steps": 5,
+          "violated": "Unopened"
+        },
+        "restore_result": {
+          "steps": 5,
+          "violated": "Unopened"
+        },
+        "review_first": {
+          "steps": 18,
+          "violated": "Review"
+        },
+        "review_last_request": {
+          "steps": 9,
+          "violated": "Review"
+        },
+        "review_missing": {
+          "steps": 2,
+          "violated": "Review"
+        },
+        "roll_back": {
+          "steps": 10,
+          "violated": "History"
+        },
+        "skip_first": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "skip_second": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "task_alone": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "unopened_helper": {
+          "steps": 8,
+          "violated": "Guest"
+        },
+        "unopened_script": {
+          "steps": 8,
+          "violated": "Guest"
+        },
+        "use_first_again": {
+          "steps": 15,
+          "violated": "Rebuilt"
+        },
+        "verified_edit": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "verified_run": {
+          "steps": 8,
+          "violated": "Guest"
+        }
+      },
+      "states": 238,
+      "version": "0.0.24",
+      "witnesses": {
+        "BackToDisk": {
+          "steps": 11,
+          "violated": "UnreachableBackToDisk"
+        },
+        "BothChanged": {
+          "steps": 9,
+          "violated": "UnreachableBothChanged"
+        },
+        "ChangedAgain": {
+          "steps": 14,
+          "violated": "UnreachableChangedAgain"
+        },
+        "Drift": {
+          "steps": 6,
+          "violated": "UnreachableDrift"
+        },
+        "FailureKeeps": {
+          "steps": 18,
+          "violated": "UnreachableFailureKeeps"
+        },
+        "LostCommit": {
+          "steps": 10,
+          "violated": "UnreachableLostCommit"
+        },
+        "Missing": {
+          "steps": 4,
+          "violated": "UnreachableMissing"
+        },
+        "NewGuest": {
+          "steps": 17,
+          "violated": "UnreachableNewGuest"
+        },
+        "NoInheritedSpan": {
+          "steps": 8,
+          "violated": "UnreachableNoInheritedSpan"
+        },
+        "OnlyHelper": {
+          "steps": 8,
+          "violated": "UnreachableOnlyHelper"
+        },
+        "OnlyScript": {
+          "steps": 8,
+          "violated": "UnreachableOnlyScript"
+        },
+        "ReadKeeps": {
+          "steps": 18,
+          "violated": "UnreachableReadKeeps"
+        },
+        "Regrant": {
+          "steps": 3,
+          "violated": "UnreachableRegrant"
+        },
+        "RepeatS": {
+          "steps": 11,
+          "violated": "UnreachableRepeatS"
+        },
+        "RestoreOnly": {
+          "steps": 6,
+          "violated": "UnreachableRestoreOnly"
+        },
+        "Review": {
+          "steps": 2,
+          "violated": "UnreachableReview"
+        },
+        "StaleUnopened": {
+          "steps": 5,
+          "violated": "UnreachableStaleUnopened"
+        },
+        "ToTrusted": {
+          "steps": 11,
+          "violated": "UnreachableToTrusted"
+        }
+      }
+    },
+    "tlc": {
+      "depth": 18,
+      "generated": 401,
+      "mutations": {
+        "allow_account": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_alias": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "allow_base": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_budget": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "allow_cancel": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_expired": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "allow_f": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_forget": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_lastEditFailed": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_lateGrant": {
+          "steps": 6,
+          "violated": "Fresh"
+        },
+        "allow_lateInput": {
+          "steps": 6,
+          "violated": "Fresh"
+        },
+        "allow_lost": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_missing": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "allow_noFinish": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_outstanding": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "allow_peer": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_policy": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_r": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_renew": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_restart": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_revoke": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_root": {
+          "steps": 3,
+          "violated": "Local"
+        },
+        "allow_s": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "allow_seal": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "allow_sync": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "allow_unfinished": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "allow_y": {
+          "steps": 2,
+          "violated": "Released"
+        },
+        "bad_patch": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "base_erases_child": {
+          "steps": 11,
+          "violated": "History"
+        },
+        "base_resets_cache": {
+          "steps": 2,
+          "violated": "BaseOnly"
+        },
+        "base_revokes": {
+          "steps": 2,
+          "violated": "BaseOnly"
+        },
+        "carry_authorized": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "carry_handles": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "carry_inspected": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "carry_restored": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "carry_result": {
+          "steps": 10,
+          "violated": "NoCarry"
+        },
+        "digest_alone": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "discard_after_failed_edit": {
+          "steps": 9,
+          "violated": "Retained"
+        },
+        "discard_on_answer": {
+          "steps": 8,
+          "violated": "Retained"
+        },
+        "discard_on_error": {
+          "steps": 8,
+          "violated": "Retained"
+        },
+        "discard_on_failedRun": {
+          "steps": 8,
+          "violated": "Retained"
+        },
+        "discard_patch": {
+          "steps": 6,
+          "violated": "Rebuilt"
+        },
+        "disk_preimage": {
+          "steps": 8,
+          "violated": "Exact"
+        },
+        "disk_script": {
+          "steps": 8,
+          "violated": "Guest"
+        },
+        "incremental_only": {
+          "steps": 9,
+          "violated": "History"
+        },
+        "install_on_trust": {
+          "steps": 2,
+          "violated": "Host"
+        },
+        "lost_first_file": {
+          "steps": 9,
+          "violated": "History"
+        },
+        "never_advance": {
+          "steps": 9,
+          "violated": "Progress"
+        },
+        "no_inspect": {
+          "steps": 8,
+          "violated": "Exact"
+        },
+        "old_handle": {
+          "steps": 8,
+          "violated": "Exact"
+        },
+        "overwrite_receipt": {
+          "steps": 9,
+          "violated": "History"
+        },
+        "previous_helper": {
+          "steps": 17,
+          "violated": "Guest"
+        },
+        "restore_handles": {
+          "steps": 5,
+          "violated": "Unopened"
+        },
+        "restore_inspected": {
+          "steps": 5,
+          "violated": "Unopened"
+        },
+        "restore_result": {
+          "steps": 5,
+          "violated": "Unopened"
+        },
+        "review_first": {
+          "steps": 18,
+          "violated": "Review"
+        },
+        "review_last_request": {
+          "steps": 9,
+          "violated": "Review"
+        },
+        "review_missing": {
+          "steps": 2,
+          "violated": "Review"
+        },
+        "roll_back": {
+          "steps": 10,
+          "violated": "History"
+        },
+        "skip_first": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "skip_second": {
+          "steps": 5,
+          "violated": "Required"
+        },
+        "task_alone": {
+          "steps": 4,
+          "violated": "Required"
+        },
+        "unopened_helper": {
+          "steps": 8,
+          "violated": "Guest"
+        },
+        "unopened_script": {
+          "steps": 8,
+          "violated": "Guest"
+        },
+        "use_first_again": {
+          "steps": 15,
+          "violated": "Rebuilt"
+        },
+        "verified_edit": {
+          "steps": 9,
+          "violated": "Private"
+        },
+        "verified_run": {
+          "steps": 8,
+          "violated": "Guest"
+        }
+      },
+      "states": 238,
+      "version": "1.8.0",
+      "witnesses": {
+        "BackToDisk": {
+          "steps": 11,
+          "violated": "UnreachableBackToDisk"
+        },
+        "BothChanged": {
+          "steps": 9,
+          "violated": "UnreachableBothChanged"
+        },
+        "ChangedAgain": {
+          "steps": 14,
+          "violated": "UnreachableChangedAgain"
+        },
+        "Drift": {
+          "steps": 6,
+          "violated": "UnreachableDrift"
+        },
+        "FailureKeeps": {
+          "steps": 18,
+          "violated": "UnreachableFailureKeeps"
+        },
+        "LostCommit": {
+          "steps": 10,
+          "violated": "UnreachableLostCommit"
+        },
+        "Missing": {
+          "steps": 4,
+          "violated": "UnreachableMissing"
+        },
+        "NewGuest": {
+          "steps": 17,
+          "violated": "UnreachableNewGuest"
+        },
+        "NoInheritedSpan": {
+          "steps": 8,
+          "violated": "UnreachableNoInheritedSpan"
+        },
+        "OnlyHelper": {
+          "steps": 8,
+          "violated": "UnreachableOnlyHelper"
+        },
+        "OnlyScript": {
+          "steps": 8,
+          "violated": "UnreachableOnlyScript"
+        },
+        "ReadKeeps": {
+          "steps": 18,
+          "violated": "UnreachableReadKeeps"
+        },
+        "Regrant": {
+          "steps": 3,
+          "violated": "UnreachableRegrant"
+        },
+        "RepeatS": {
+          "steps": 11,
+          "violated": "UnreachableRepeatS"
+        },
+        "RestoreOnly": {
+          "steps": 6,
+          "violated": "UnreachableRestoreOnly"
+        },
+        "Review": {
+          "steps": 2,
+          "violated": "UnreachableReview"
+        },
+        "StaleUnopened": {
+          "steps": 5,
+          "violated": "UnreachableStaleUnopened"
+        },
+        "ToTrusted": {
+          "steps": 11,
+          "violated": "UnreachableToTrusted"
+        }
+      }
+    }
+  },
+  "files": {
+    "SandboxDraft.cfg": "4ab48b333f23700f531b5ceee7777ed5e1c0266160a377bbcdca44799113100a",
+    "SandboxDraft.tla": "6618c8d3526612d48aa7d8468c40b73fb314294d680fc0fa04806e0728c51c0a",
+    "audit.py": "95faf7fd8ea718f7662a0d26f8e2add6d002f4f9a8b8df4fc5bec6a2bcccfd18",
+    "check.py": "55094000c073ac116d0c4e6f0d983c43e6546606fd44976fbe49a76c67151a41",
+    "check_sandbox_draft.py": "28444ae3c37d3e699baf63506153378a3e01873b2ce75bff1e43685b524f93a7",
+    "check_sandboxed_chat.py": "b2bb18bce5ab7d5bbb3dcd0484c52d97de146ffcd7b8d99405f335d80a95ec04",
+    "package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95"
+  }
+}
