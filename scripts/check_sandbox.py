@@ -10,6 +10,7 @@ from collections import Counter
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import secrets
@@ -22,6 +23,8 @@ import time
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
 from check_chat import receive
+from check_evidence import digest
+from check_upgrade10 import canonical, parse
 from check_chat_export import type_code
 from check_conversation import authorize, records, terminal
 from check_statusline import START, AT_INPUT, lines
@@ -30,6 +33,15 @@ from compare import require
 ENTRY = "from folder1.rate import RATE\nprint('result', RATE + 2)\n"
 SOURCE = "RATE = 40\n"
 SENTINEL = "private sibling reference"
+JS_SOURCE = "export const fee = 550;\n"
+JS_ENTRY = (
+    "import {fee} from '../folder1/fees.mjs';\n"
+    "import {existsSync, writeFileSync} from 'node:fs';\n"
+    "const scratch = '/tmp/bolt-cart-probe';\n"
+    "if (existsSync(scratch) || existsSync('./total.py')) process.exit(9);\n"
+    "writeFileSync(scratch, String(fee));\n"
+    "console.log(process.argv[2], 2400 + fee);\n"
+)
 
 
 def read(path):
@@ -61,6 +73,12 @@ def decide(ctx, root):
     require(info.get("sandboxed") and not info["host_commands"] and not info["project_edits"]
             and info["private_edits"] == (ctx["mode"] == "chat"), f"Wrong sandbox scope {info}")
     require(ctx["project"] == str(root / "project"), "Project anchor moved")
+    if goal == "Missing runner":
+        if not items:
+            return read("would_run.py")
+        require(len(items) == 1 and fresh[0]["copy"] == "project/would_run.py",
+                "Unexpected dispatch after isolation failed")
+        return tool("sandbox", "project", "python3", "would_run.py")
     if goal == "Forbidden command":
         return tool("host", str(root / "project"), "/bin/false")
     if goal == "Wrong guest program":
@@ -115,6 +133,28 @@ def decide(ctx, root):
             return dict(op="change", base=ctx["base"],
                         edits=[dict(span=fresh[-1]["span"], old="40", new="66")])
         return reply("Saved only in folder two.")
+    if goal == "Test both JavaScript files":
+        if not items:
+            return read("cart.mjs")
+        if len(items) == 1:
+            return read("../Cart Library/fees.mjs")
+        if len(items) == 2:
+            require(fresh[0]["text"] == JS_ENTRY and fresh[1]["text"] == JS_SOURCE
+                    and fresh[1]["copy"] == "folder1/fees.mjs", "Wrong JavaScript inputs")
+            return dict(op="change", base=ctx["base"], edits=[
+                dict(span=fresh[1]["span"], old="550", new="600"),
+                dict(span=fresh[0]["span"], old="2400", new="2500")])
+        if len(items) == 3:
+            require(set(items[-1]["changed"]) == {"project/cart.mjs", "folder1/fees.mjs"},
+                    "Missing JavaScript change")
+            return tool("sandbox", "project", "node", "cart.mjs", "first cart")
+        value = items[-1]
+        label = "first cart" if len(items) == 4 else "second cart"
+        require(value["code"] == 0 and value["stdout"] == label+" 3100\n" and not value["verified"],
+                "JavaScript lost a draft, argument or clean scratch")
+        if len(items) == 4:
+            return tool("sandbox", "project", "node", "cart.mjs", "second cart")
+        return reply("The edited cart total is 3100.")
     if goal == "Test both script failure":
         if not items:
             return read("stop.ts")
@@ -234,9 +274,56 @@ def receipt(binary, root, task):
     return child.returncode, last["receipt"], events
 
 
+def check_package(target, root, preview, task_id, record):
+    """Reconstruct both manifest revisions and the exported envelope independently."""
+    require({file.name for file in target.iterdir()} == {"change.patch", "sandbox.json", "COMPLETE"},
+            "Unexpected package inventory")
+    patch = (target / "change.patch").read_bytes()
+    data = (target / "sandbox.json").read_bytes()
+    seal = digest("bolt.sandbox.export/1", patch, data).encode()
+    require((target / "COMPLETE").read_bytes() == seal and seal in preview,
+            "Package differs from the approved digest")
+    encoded = json.dumps(patch.decode(), ensure_ascii=False).encode()
+    mapping = parse(data)
+    expected = dict(schema="bolt.sandbox.export/1", task=task_id, verified=False, host_changes=False,
+                    paths="private copies", changes=mapping["changes"], patch_digest=digest("bolt.patch/1", encoded),
+                    report_digest=record["sandboxed"]["digest"])
+    require(canonical(mapping) == canonical(expected), "Inconsistent sandbox manifest")
+    expected = {"project/total.py": (root / "project/total.py", ENTRY, ENTRY.replace("+ 2", "+ 3")),
+                "folder1/rate.py": (root / "other/rate.py", SOURCE, "RATE = 60\n")}
+    require(len(mapping["changes"]) == 2 and str(root).encode() not in patch, "Private path or file count")
+    tail = patch
+    for item in mapping["changes"]:
+        name = item["name"]
+        require(name in expected, "Unexpected private path")
+        path, before, after = expected.pop(name)
+        mode = path.stat().st_mode & 0o7777
+        require(item["path"] == str(path) and path.read_text() == before, "Original path mismatch")
+        for key, value in (("before", before), ("after", after)):
+            content = digest("bolt.file/1", value.encode())
+            revision = digest("bolt.working/1", name.encode(), b"file", mode.to_bytes(4, "big"), content.encode())
+            manifest = dict(path=name, mode=mode, present=True, bytes=len(value.encode()),
+                            content=content, revision=revision)
+            require(canonical(item[key]) == canonical(manifest), "Wrong input or candidate revision")
+        n = item["patch_bytes"]
+        require(type(n) is int and 0 < n <= len(tail), "Invalid private diff length")
+        part, tail = tail[:n], tail[n:]
+        first = f"--- a/{name}\n+++ b/{name}\n".encode()
+        require(part.startswith(first + b"@@ ") and part.endswith(b"\n"), "Wrong private diff header")
+        lines = part[len(first):].decode().splitlines(keepends=True)[1:]
+        require(all(line[0] in " +-" for line in lines)
+                and "".join(line[1:] for line in lines if line[0] != "+") == before
+                and "".join(line[1:] for line in lines if line[0] != "-") == after,
+                "Private diff does not reconstruct the reviewed change")
+    require(not expected and not tail, "Unaccounted file or patch bytes")
+
+
 def verify(binary, root, env, guest):
     state = root / "state"
     results = Counter()
+    bindings = set()
+    guest_runs = []
+    tasks = set()
 
     def task(chat, goal, status, expect=None):
         previous = set(state.glob("*.bolt"))
@@ -257,16 +344,27 @@ def verify(binary, root, env, guest):
         task_id = new.pop().stem
         rc, record, events = receipt(binary, root, task_id)
         require(rc in status, f"Unexpected status for {goal} ({rc}) {text[-900:]}")
+        require(record["schema"] == "bolt.receipt/1" and record["task"] == task_id and task_id not in tasks
+                and record["exit"] == rc and not record["unresolved_effects"], "Inconsistent terminal receipt")
+        tasks.add(task_id)
+        bindings.add(record["checker"])
         if goal not in ("Probe permission", "Unknown command under full"):
             report = record.get("sandboxed", {})
             require(report.get("verified") is False and record["host_changes"] is False,
                     f"Invalid sandbox evidence {str(record)[:360]}")
+            if report["guest_attempts"]:
+                guest_runs.append(dict(case=goal, guest_profile=record["guest_profile"], image=record["runner"],
+                                       private_edits=report["private_edits"], changed_files=report["changed_files"],
+                                       attempts=report["guest_attempts"], script_exits=report["script_exits"],
+                                       verified=report["verified"], host_changes=record["host_changes"], exit=rc))
         results[rc] += 1
         return task_id, record, events
 
     def untouched():
         require((root / "project/total.py").read_text() == ENTRY and
-                (root / "other/rate.py").read_text() == SOURCE, "Original files changed")
+                (root / "other/rate.py").read_text() == SOURCE and
+                (root / "Cart Library/fees.mjs").read_text() == JS_SOURCE and
+                (root / "project/cart.mjs").read_text() == JS_ENTRY, "Original files changed")
         require(not list(state.glob("*-original")) and not list(state.glob("*.install")), "Host write staged")
 
     with terminal(binary, root, env) as chat:
@@ -309,12 +407,7 @@ def verify(binary, root, env, guest):
                 "Missing fresh export approval")
         type_code(chat.child, chat.fd, code)
         chat.prompt(b"", None, "Exported private diff")
-        patch = (target / "change.patch").read_text()
-        mapping = json.loads((target / "sandbox.json").read_text())
-        require((target / "COMPLETE").is_file() and mapping["task"] == task_id and not mapping["verified"]
-                and {a["path"] for a in mapping["changes"]} == {str(root / "project/total.py"), str(root / "other/rate.py")}
-                and "+RATE = 60" in patch and "RATE + 3" in patch and str(root) not in patch,
-                "Inert export did not preserve path map and diff")
+        check_package(target, root, preview, task_id, record)
         untouched()
         chat.prompt(f"/export {target}", None, "absent")
         late = root / "late"
@@ -384,6 +477,12 @@ def verify(binary, root, env, guest):
             require(failed["sandboxed"]["script_exits"] == [7] and failed["sandboxed"]["private_edits"] == 0
                     and failed["usage"]["checks"] == 0 and failed["sandboxed"]["verified"] is False,
                     "Confused script, supervisor and contract outcomes")
+            chat.prompt("/base", None, "Starting from disk")
+            _, cart, _ = task(chat, "Test both JavaScript files", [5], "The edited cart total is 3100.")
+            require(cart["sandboxed"]["script_exits"] == [0, 0] and cart["sandboxed"]["guest_attempts"] == 2
+                    and cart["sandboxed"]["changed_files"] == 2 and cart["sandboxed"]["private_edits"] == 1
+                    and cart["usage"]["checks"] == 0, "Unexpected JavaScript guest report")
+            chat.prompt("/base", None, "Starting from disk")
         task(chat, "Refuse new content", [2, 5])
         require((root / "other/rate.py").read_text() == "RATE = 41\n", "Concurrent save lost")
         (root / "other/rate.py").write_text(SOURCE)
@@ -414,10 +513,19 @@ def verify(binary, root, env, guest):
         chat.prompt(b"\x15/base\r", None, "Starting from disk")
         task(chat, "Expect disk", [0], "Disk data.")
         untouched()
-    return dict(status_by_exit=dict(results), synthetic_decisions=len(records(root)), guest=guest)
+    checker, = bindings
+    return dict(status_by_exit=dict(results), synthetic_decisions=len(records(root)), guest=guest,
+                checker=checker, tasks=len(tasks), guest_runs=guest_runs,
+                export=dict(files=2, manifest=True, preview_seal=True, unchanged=True, stale_refused=True))
 
 
-def run(binary, guest):
+def sha(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def run(binary, guest, *, check=verify):
+    identity = dict(binary=sha(binary), driver=sha(HERE))
     with tempfile.TemporaryDirectory(prefix="bolt-sandbox-", dir="/tmp") as folder:
         root = Path(folder)
         env = dict(PATH=os.defpath, HOME=str(root), BOLT_LOCAL_SECRET=secrets.token_hex(32),
@@ -425,6 +533,9 @@ def run(binary, guest):
         (root / "project/project").mkdir(parents=True)
         (root / "other").mkdir()
         (root / "third").mkdir()
+        (root / "Cart Library").mkdir()
+        (root / "Cart Library/fees.mjs").write_text(JS_SOURCE)
+        (root / "project/cart.mjs").write_text(JS_ENTRY)
         (root / "third/more.py").write_text("OTHER = 1\n")
         (root / "project/total.py").write_text(ENTRY)
         (root / "project/project/total.py").write_text("VALUE = 3\n")
@@ -440,7 +551,10 @@ def run(binary, guest):
                 require(select.select([proc.stdout], [], [], 5)[0] and
                         proc.stdout.readline().strip() == os.fsencode(root / "model/profile.json"),
                         "Synthetic peer did not start")
-                return verify(binary, root, env, guest)
+                result = check(binary, root, env, guest)
+                require(identity == dict(binary=sha(binary), driver=sha(HERE)), "Capture inputs changed")
+                return dict(schema="bolt.sandbox-check/1", host=platform.system(), machine=platform.machine(),
+                            kernel=platform.release(), inference=False, **identity, **result)
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)
@@ -456,4 +570,4 @@ if __name__ == "__main__":
         args = parser.parse_args()
         if not sys.platform.startswith("linux"):
             parser.error("The synthetic local prefix peer requires Linux.")
-        print(json.dumps(run(args.binary.resolve(strict=True), args.guest)))
+        print(json.dumps(run(args.binary.resolve(strict=True), args.guest), indent=2, sort_keys=True))

@@ -1,0 +1,27 @@
+{
+  "absence": {
+    "attempts": 0,
+    "draft_retained": true,
+    "exit": 2,
+    "fallback": false,
+    "local_control": true,
+    "operations": [
+      "inspect",
+      "run"
+    ],
+    "recovered": true,
+    "script_exits": [],
+    "source_unchanged": true,
+    "verified": false
+  },
+  "binary": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+  "checker": "a1b52fa15dade44bd835ecf903f2982a092df13eb0e0f59ab2605baa1143821d",
+  "driver": "978da92c30e0b3fd9a36607da773aecd719de29dc9a7aeada60b194b885e220d",
+  "fixture": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "guest": false,
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "schema": "bolt.sandbox-absence/1"
+}

@@ -15,6 +15,10 @@ python3 -ISB formal/check_permissions_runtime.py "$BH"
 python3 -ISB formal/check_guided_finish_runtime.py "$BH" --scratch "$SCRATCH"
 python3 -ISB formal/check_memory_runtime.py "$BH" --scratch "$SCRATCH"
 python3 -EsB scripts/check_sandbox.py "$BH"
+python3 -ISB scripts/check_sandbox_absence.py "$BH"
+python3 -ISB scripts/check_sandbox.py "$BH" --guest
 ```
+
+[Missing guest](absence.json) uses a fresh offline Linux namespace, system Python, the controller and the test scripts. Only the temporary test directories are writable. A fixed control program successfully wrote a marker inside the namespace. The test cleared the marker and asked Bolt to run that program in Sandboxed. Bolt stopped with exit 2, recorded no guest attempt or host change, preserved the draft in the composer and still opened a sibling file. The marker stayed absent. The launcher requires Bubblewrap, a merged `/usr` layout and `/usr/bin/python3`. It never stops or alters the machine’s Docker service.
 
 On the Linux x86-64 host with the pinned offline guest, `scripts/check_sandbox.py "$BH" --guest` completed 41 requests with 107 scripted decisions. The expected exits were 16 successful answers, 14 partial results and 11 denials. This includes running two successive drafts in fresh guests without writing either source folder. These checks do not qualify other platforms, actual model decisions or arbitrary workloads.
