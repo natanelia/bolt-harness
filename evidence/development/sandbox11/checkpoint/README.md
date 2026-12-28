@@ -1,0 +1,7 @@
+# Can I reopen a chat that edited two folders?
+
+The [Linux terminal test](../../../../scripts/check_sandbox_session.py) started a new checkpoint, granted Sandboxed access and asked for two private edits. A scripted local peer made five decisions. Both the [alpha.10 download](alpha10.json) and the [withdrawn 37d41ad build](before.json) returned recovery status 6. They wrote no project files. The controller allowed the request but refused a valid session anchor when replaying the receipt before delivery. Sending the request again could duplicate work.
+
+The [corrected debug build](dbg.json) accepted the anchor under the existing per-turn checks. It completed two drafts with partial status and four cited answers. A read-only question saw the first draft. After a downgrade and regrant the model saw disk content. After the second draft, a new controller could review it. Export without a fresh grant was denied and the subsequent answer used disk content. Full checkpoint replay agreed with all five tasks before restart and all six after it. No prior model request was rerun.
+
+Use `python3 -ISB scripts/check_sandbox_session.py /path/to/bh` with a trusted build on Linux. For the two older builds pass `--control` to require the delivery failure. The fixture uses temporary original files and a local socket. It makes no provider request and does not certify a patch. These development receipts predate the final package.

@@ -1022,7 +1022,6 @@ impl Receipt {
                 && self.addons.is_none()
                 && self.recipe.is_none()
                 && self.parent.is_none()
-                && self.session.is_none()
                 && self.follow.is_none()
                 && self.frozen.is_none()
                 && self.before.is_none()
@@ -1888,6 +1887,8 @@ fn replay_frames(
                             && matches!(r.intent.as_str(), "ask" | "fix" | "run" | "chat")
                     })
                     && !r.limits.no_history
+                    // A checkpoint may index a Sandboxed receipt just like a
+                    // project turn. Its anchor restores no draft or permission.
                     && r.session.as_ref().is_none_or(|s| {
                         s.valid() && matches!(r.intent.as_str(), "ask" | "fix" | "run" | "chat")
                     })

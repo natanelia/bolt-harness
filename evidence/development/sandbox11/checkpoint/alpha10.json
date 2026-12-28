@@ -1,0 +1,14 @@
+{
+  "binary": "486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10",
+  "control": true,
+  "decisions": 5,
+  "delivery_blocked": true,
+  "driver": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "host": "Linux",
+  "host_changes": false,
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "observer": "5c9f64e8ee9808b5f2704350fbbb53547964c80b5f7986209ae8bef6cef80d22",
+  "schema": "bolt.sandbox-check/1"
+}

@@ -2,7 +2,11 @@
 
 Run `bh chat --session new` from a project root. Save the session ID in the greeting. Each submitted investigation or repair gets a separate task ID. Use `/session` for the most recent twelve references and `/review` for the latest task. Local navigation such as `/find` and `/view` does not add a turn.
 
-After closing Bolt, run `bh chat --session SESSION_ID` from the same project. Choose the same private `--state` directory if you changed it. The last task is available for review. The editor starts without the old prompt. Choose files, checks and an account for the next task. Use `/resume TASK_ID` or `/fork TASK_ID` with the required selection if you intend to carry forward a private edit. Every new request uses fresh authorization, checks and task limits.
+After closing Bolt, run `bh chat --session SESSION_ID` from the same project. Choose the same private `--state` directory if you changed it. The last task is available for review. The editor starts without the old prompt. Choose files, checks and an account for the next task. For private project edits, use `/resume TASK_ID` or `/fork TASK_ID` with the required selection. Every new request uses fresh authorization, checks and task limits.
+
+**Sandboxed in alpha.11.** A checkpoint can record a cross-folder task. Follow-ups in the same chat can read the current draft. After a downgrade or restart, `/review` still shows the historical result. The next Sandboxed turn starts from disk and needs a fresh grant. Reopening a session never exports a draft, restores permission or runs a previous command.
+
+**Upgrading from alpha.10.** Avoid combining Sandboxed with `--session` in that build. It could call the model and then withhold the result during delivery. If a checkpoint already says recovery is required, inspect the affected task with `bh recover TASK_ID`. Keep the state directory. A new binary cannot reconstruct a missing delivery or rule out a provider charge. The [checkpoint test](../scripts/check_sandbox_session.py) exercises this failure and the corrected path.
 
 ## Find a session
 
