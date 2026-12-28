@@ -15,29 +15,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_recovery10 as b
 
 
-def fixture():
-    config = b.protocol(True)
-    ids = iter(f"{i:032x}" for i in range(100))
+def fixture(smoke=True):
+    config = b.protocol(smoke)
+    ids = iter(f"{i:032x}" for i in range(2 * config["sessions"] + config["turns"] + 1))
     ordered = [[next(ids), next(ids)] for _ in range(config["sessions"])]
     key = next(ids)
     tasks = [next(ids) for _ in range(config["turns"])]
     store = dict(ids=b.digest([ordered, key, tasks]),
-                 page=dict(files=24, bytes=90000, sha256="a"*64, project_empty=True,
+                 page=dict(files=2*len(ordered), bytes=90000 if smoke else 2_000_000, sha256="a"*64, project_empty=True,
                            source_sha256=b.proof(b.named.SOURCE)["sha256"]),
-                 history=dict(files=14, bytes=80000, sha256="b"*64,
-                              checkpoint=dict(bytes=72+48*13, sha256="c"*64)))
+                 history=dict(files=len(tasks)+1, bytes=80000 if smoke else 1_000_000, sha256="b"*64,
+                              checkpoint=dict(bytes=72+48*len(tasks), sha256="c"*64)))
     host = dict(cpus=[4], kernel="test", machine="x86_64", quota="test", model="test", python="test")
     env = dict(cpu="test", memory_events="test", memory_limit="test", load=[0, 1, 2], pressure={}, io="")
     outputs = b.outputs(ordered, key, tasks)
     rows = []
-    for n, order in b.schedule(4):
+    for n, order in b.schedule(config["cycles"]):
         arms = {a: dict(wall_ns=(n or 100)*1000, cpu_us=2, user_us=1, system_us=1,
                         output=b.proof(outputs[a])) for a in order}
         arms["prompt"]["edit"] = b.proof(b.ECHO + b.CLEAR)
         rows.append(dict(trial=n, order=order, arms=arms))
     return dict(protocol=config, host=host, before=dict(env, time_ns=10), after=dict(env, time_ns=90000),
-                workers=1, setup_ns=10000, ordered=ordered, session=key, tasks=tasks, append_ns=[50]*13,
-                initial=store, final=copy.deepcopy(store), warmup=rows[0], measured_ns=50000,
+                workers=1, setup_ns=10000 if smoke else 1_000_000,
+                ordered=ordered, session=key, tasks=tasks, append_ns=[50]*len(tasks),
+                initial=store, final=copy.deepcopy(store), warmup=rows[0], measured_ns=50000 if smoke else 50_000_000,
                 samples=rows[1:], controls=b.controls(ordered, key, tasks), summary=b.summary(rows[1:]))
 
 

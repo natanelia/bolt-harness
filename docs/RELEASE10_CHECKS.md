@@ -49,8 +49,10 @@ python3 -EsB scripts/check_release10.py --records "$RECORDS" --dist "$DIST" \
   --upgrade "$RUN/upgrade.json" --host "$RUN/host.json" --cli "$RECORDS/cli" \
   --typing "$RUN/typing.json" --residency "$RUN/residency.jsonl" \
   --churn "$RUN/churn.jsonl" --welcome "$RUN/welcome.jsonl" \
-  --continuous "$RUN/continuous.jsonl" \
-  --require inputs dist guest llvm upgrade host cli typing residency churn welcome continuous --json
+  --continuous "$RUN/continuous.jsonl" --flood "$RUN/flood.jsonl" \
+  --sandbox "$RECORDS/runtime/sandbox.json" --absence "$RECORDS/runtime/absence.json" \
+  --permissions "$RECORDS/runtime/permissions.json" --recovery "$RUN/recovery.json" \
+  --require inputs dist guest llvm upgrade host cli typing residency churn welcome continuous flood sandbox absence permissions recovery --json
 ```
 
 | Flag | Recording to supply |
@@ -58,6 +60,10 @@ python3 -EsB scripts/check_release10.py --records "$RECORDS" --dist "$DIST" \
 | `--upgrade` | [Alpha.8 upgrade and disposable rollback](UPGRADE10.md) captured with `--builds "$RECORDS/platforms/builds.jsonl"`. A development trial is ineligible. |
 | `--host` | [check_host.py](../scripts/check_host.py) Linux x86-64 checklist from the same kernel and controller as the native smoke log. |
 | `--cli` | The complete 100-round [scripted CLI study](../scripts/revision3_cli.py). Keep only the plan, receipt and five JSON Lines series here. Use [cli10_report.py](../scripts/cli10_report.py) for the detailed timing table. |
+| `--recovery` | [Session recovery](RECOVERY10.md) with 10,000 sessions and a separate 5,000-turn history. Require all 100 samples per endpoint, intact content, the 13 refusal controls and the time to reach an editable prompt. |
+| `--permissions` | One connected [walk through all 16 permission transitions](../formal/check_permissions_runtime.py), plus a revoked reference, a late reply and an interrupted command. The provider is scripted and cache hits remain unknown. |
+| `--absence` | [Denied run](../scripts/check_sandbox_absence.py) in a disposable Linux namespace with Python available and the guest absent. Requires an editable prompt and a working local view after the denial. |
+| `--sandbox` | [Cross-folder conversation](../scripts/check_sandbox.py) with `"$BH" --guest`. Require both the Python draft and follow-up, a real TypeScript error, two fresh JavaScript runs and an unchanged original after exporting the private diff. Driver, binary, guest image and checker must match. |
 | `--typing` | [bench_typing10.py](../scripts/bench_typing10.py) with the pinned alpha.9 control and at least 100 pairs for all three default geometries. |
 | `--residency` | [bench_terminal_residency.py](../scripts/bench_terminal_residency.py) with `run "$BH" --profile release --cycles 100`. Includes an independently changed final excerpt and cleanup. |
 | `--flood` | [Chat under terminal pressure](FLOOD_CHAT.md) version 2. Require 100 complete 500 MiB trials with raw editor echoes, cited answers, blocked writes and cancellation. Warnings remain visible in the release report. |

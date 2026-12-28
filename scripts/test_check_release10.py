@@ -321,6 +321,93 @@ class Preview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "LLVM readback"):
             gate.audit(self.lab, **options)
 
+    def test_resume_checks_controller_and_full_population(self):
+        import test_recovery10 as resume
+
+        def wrapped(row):
+            return encode(dict(row, sha256=resume.b.digest(row)))
+
+        path = self.tmp / "recovery.json"
+        example = resume.fixture(smoke=False)
+        path.write_bytes(wrapped(example))
+        with self.assertRaisesRegex(ValueError, "recovery executable"):
+            gate.audit(self.lab, recovery=path)
+        build = dict(sha256=sha(self.bodies[gate.LINUX]), version="bh " + gate.VERSION, revision=REVISION)
+        with patch.object(resume.b, "BUILD", build):
+            example["protocol"]["build"] = build
+            path.write_bytes(wrapped(example))
+            result = gate.audit(self.lab, recovery=path)["checked"]["recovery"]
+            self.assertEqual((result["trials"], result["turns"], result["sessions"]), (100, 5000, 10000))
+            self.assertEqual(result["p95_below_target"], dict(page=True, prompt=True))
+            path.write_bytes(wrapped(resume.fixture()))
+            with self.assertRaises((AssertionError, ValueError)):
+                gate.audit(self.lab, recovery=path)
+            path.write_bytes(encode(dict(example, sha256="a" * 64)))
+            with self.assertRaisesRegex(ValueError, "Damaged recovery"):
+                gate.audit(self.lab, recovery=path)
+        self.assertTrue(gate.investigations(dict(recovery=dict(p95_below_target=dict(page=False)))))
+
+    def test_missing_guest_requires_positive_control_and_retained_prompt(self):
+        result = dict(operations=["inspect", "run"], exit=2, local_control=True, source_unchanged=True,
+                      draft_retained=True, fallback=False, verified=False, attempts=0, script_exits=[], recovered=True)
+        record = dict(schema="bolt.sandbox-absence/1", host="Linux", machine="x86_64", kernel="test",
+                      binary=sha(self.bodies[gate.LINUX]), checker=self.checker, inference=False, guest=False,
+                      driver=sha((SCRIPTS / "check_sandbox_absence.py").read_bytes()),
+                      fixture=sha((SCRIPTS / "check_sandbox.py").read_bytes()), absence=result)
+        path = put(self.tmp / "absence.json", encode(record))
+        self.assertEqual(gate.audit(self.lab, absence=path)["checked"]["absence"]["exit"], 2)
+        for delta in (dict(exit=0), dict(fallback=True), dict(operations=["inspect"]), dict(local_control=False),
+                      dict(attempts=1), dict(script_exits=[0]), dict(draft_retained=False), dict(recovered=False)):
+            path.write_bytes(encode(dict(record, absence=dict(result, **delta))))
+            with self.subTest(change=delta), self.assertRaisesRegex(ValueError, "missing guest"):
+                gate.audit(self.lab, absence=path)
+
+    def test_permission_walk_is_complete_connected_and_makes_no_cache_claim(self):
+        put(gate.ROOT / "formal/check_permissions_runtime.py", b"test driver")
+        changes = "rr ry yr rs sr rf fy yy ys sy yf fs ss sf ff fr".split()
+        matrix = dict(transitions=changes, generations=17, requests=55, stable_envelopes=1,
+                      cache_reporting="unavailable")
+        record = dict(schema="bolt.permissions-test/2", binary=sha(self.bodies[gate.LINUX]), inference=False,
+                      script=sha((gate.ROOT / "formal/check_permissions_runtime.py").read_bytes()),
+                      matrix=matrix, prior_span="expired", late_reply="blocked",
+                      child="stopped on downgrade and regrant, exit 6, no retry")
+        path = put(self.tmp / "permissions.json", encode(record))
+        checked = gate.audit(self.lab, permissions=path)["checked"]
+        self.assertEqual(checked["permissions"]["transitions"], 16)
+        for delta in (dict(transitions=changes[:-1]), dict(transitions=sorted(changes)),
+                      dict(transitions=changes + ["rr"]), dict(stable_envelopes=2), dict(cache_reporting="100%")):
+            path.write_bytes(encode(dict(record, matrix=dict(matrix, **delta))))
+            with self.subTest(change=delta), self.assertRaisesRegex(ValueError, "permission"):
+                gate.audit(self.lab, permissions=path)
+
+    def test_sandbox_runs_are_required_on_this_guest_and_build(self):
+        def run(name, edits, exits):
+            return dict(case=name, guest_profile="linux-amd64/qemu-checkpoint/1", image=self.image,
+                        private_edits=edits, changed_files=2 if edits else 0, attempts=len(exits),
+                        script_exits=exits, verified=False, host_changes=False, exit=5)
+
+        rows = [run("Test both carried changes", 0, [0]), run("Test both", 1, [0]),
+                run("Test both script failure", 0, [7]), run("Test both JavaScript files", 1, [0, 0])]
+        export = dict(files=2, manifest=True, preview_seal=True, unchanged=True, stale_refused=True)
+        example = dict(schema="bolt.sandbox-check/1", host="Linux", machine="x86_64", kernel="test",
+                       inference=False, binary=sha(self.bodies[gate.LINUX]), checker=self.checker,
+                       driver=sha((SCRIPTS / "check_sandbox.py").read_bytes()), tasks=42, synthetic_decisions=113,
+                       status_by_exit={"0": 16, "2": 11, "5": 15}, guest=True, guest_runs=rows, export=export)
+        path = put(self.tmp / "sandbox.json", encode(example))
+        checked = gate.audit(self.lab, sandbox=path, required=("sandbox",))["checked"]["sandbox"]
+        self.assertEqual((checked["guest_runs"], checked["tasks"], checked["export_files"]), (5, 42, 2))
+        changes = [dict(driver="b" * 64), dict(binary="f" * 64), dict(checker="e" * 64), dict(inference=True),
+                   dict(synthetic_decisions=107), dict(tasks=41), dict(guest=False, guest_runs=[]),
+                   dict(guest_runs=rows[1:]), dict(guest_runs=rows[::-1]), dict(export=dict(export, stale_refused=False)),
+                   dict(guest_runs=[*rows[:2], dict(rows[2], script_exits=[0]), rows[-1]])]
+        for field in (dict(image="unpinned"), dict(verified=True), dict(host_changes=True), dict(changed_files=1),
+                      dict(script_exits=[0]), dict(attempts=True), dict(exit=0)):
+            changes.append(dict(guest_runs=[*rows[:-1], dict(rows[-1], **field)]))
+        for delta in changes:
+            with self.subTest(change=delta), self.assertRaisesRegex(ValueError, "sandboxed guest"):
+                path.write_bytes(encode(dict(example, **delta)))
+                gate.audit(self.lab, sandbox=path)
+
     def test_release_host_and_upgrade_bind_both_binary_and_checker(self):
         u = gate.upgrade
         host = dict(schema="bolt.host-check/1", host="Linux", machine="x86_64", os_release="test",

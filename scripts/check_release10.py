@@ -33,7 +33,8 @@ LAB = ROOT / SERIES
 LINUX = "linux-x86_64"
 MIB = 1 << 20
 SIGNING = "Developer build. No publisher signing or notarization."
-EVIDENCE = ("upgrade", "host", "cli", "residency", "churn", "soak", "typing", "welcome", "continuous", "flood")
+EVIDENCE = ("upgrade", "host", "cli", "residency", "churn", "soak", "typing", "welcome", "continuous", "flood",
+            "sandbox", "absence", "permissions", "recovery")
 CHECKS = ("inputs", "binary", "capture", "build", "dist", "guest", "llvm", *EVIDENCE)
 read = platform.read
 parse = upgrade.parse
@@ -315,9 +316,8 @@ def readback_check(release, dist, llvm, report):
                 verifier_rerun=False)
 
 
-def cli_check(release, path, dist):
-    # Run the same seven-file replay used by cli10_report. The command can
-    # also audit an external capture before BUILD.json exists.
+def cli_study(release, path):
+    """Bind a seven-file capture to the source, build log and checker without BUILD.json."""
     from cli10_report import lab
     result = lab.audit(path, 100)
     require(result["status"] == "complete" and result["rounds"] == 100 and result["study"] == "100-round"
@@ -325,6 +325,12 @@ def cli_check(release, path, dist):
     exact(result["binaries"]["bolt"], dict(release.linux, version="bh " + VERSION), "CLI executable")
     receipt = lab.read_record(path / "receipt.json")
     exact(receipt, lab.receipt(path, lab.hashes(path), result), "CLI capture")
+    return result, receipt
+
+
+def cli_check(release, path, dist):
+    from cli10_report import lab
+    result, receipt = cli_study(release, path)
     files = {lab.filename(k): v for k, v in receipt["files"].items()}
     files.update({"plan.json": receipt["plan"], "receipt.json": sha(lab.cli.encode(receipt))})
     bundled = dist and any(SERIES + "cli/" + name in dist.common for name in files)
@@ -344,6 +350,77 @@ def host_check(release, raw):
                   scope="local CLI and text contracts only", inference=False, guest=False)
     exact(parse(raw), wanted, "native host check")
     return dict(checks=len(HOST), kernel=kernel.decode(), scope=wanted["scope"])
+
+
+def recovery_check(release, raw):
+    import bench_recovery10 as resume
+    require(0 < len(raw) <= 2 * MIB, "Oversized recovery series")
+    report = parse(raw)
+    checksum = report.pop("sha256")
+    require(checksum == resume.digest(report), "Damaged recovery report")
+    result = resume.audit(report)
+    plan = report["protocol"]
+    exact(plan["build"], dict(sha256=release.linux["sha256"], version="bh " + VERSION,
+                              revision=release.header["revision"]), "recovery executable")
+    return dict(trials=plan["cycles"], sessions=plan["sessions"], turns=plan["turns"],
+                p95_below_target=result["p95_below_target"],
+                wall_ns={key: value["wall_ns"] for key, value in result["summary"].items()})
+
+
+def permissions_check(release, raw):
+    report = parse(raw)
+    changes = report["matrix"]["transitions"]
+    require(type(changes) is list and sorted(changes) == sorted(a + b for a in "rysf" for b in "rysf")
+            and all(a[-1] == b[0] for a, b in zip(changes, changes[1:])), "Incomplete permission walk")
+    expected = dict(schema="bolt.permissions-test/2", binary=release.linux["sha256"],
+                    script=sha(read(ROOT / "formal/check_permissions_runtime.py")), inference=False,
+                    matrix=dict(transitions=changes, generations=17, requests=55, stable_envelopes=1,
+                                cache_reporting="unavailable"), prior_span="expired", late_reply="blocked",
+                    child="stopped on downgrade and regrant, exit 6, no retry")
+    exact(report, expected, "permission transition checks")
+    return dict(transitions=len(changes), stable_envelopes=1, scope="Scripted provider. Cache hits unknown.")
+
+
+def sandbox_identity(release):
+    kernel, = re.findall(rb"^Linux (\S+) x86_64$", release.files[PLATFORMS + LINUX + ".txt"], re.M)
+    return dict(host="Linux", machine="x86_64", kernel=kernel.decode(), inference=False,
+                binary=release.linux["sha256"], checker=release.checker)
+
+
+def absence_check(release, raw):
+    expected = dict(schema="bolt.sandbox-absence/1", **sandbox_identity(release), guest=False,
+                    driver=sha(read(Path(__file__).with_name("check_sandbox_absence.py"))),
+                    fixture=sha(read(Path(__file__).with_name("check_sandbox.py"))),
+                    absence=dict(operations=["inspect", "run"], exit=2, local_control=True, source_unchanged=True,
+                                 draft_retained=True, fallback=False, verified=False, attempts=0,
+                                 script_exits=[], recovered=True))
+    exact(parse(raw), expected, "missing guest check")
+    return dict(exit=2, draft_retained=True, scope="Refused execution without a guest. Local view recovered.")
+
+
+def sandbox_check(release, raw):
+    """Require the supported guest runs as well as the no-execution and private edit cases."""
+    cases = [
+        ("Test both carried changes", 0, [0]),
+        ("Test both", 1, [0]),
+        ("Test both script failure", 0, [7]),
+        ("Test both JavaScript files", 1, [0, 0]),
+    ]
+    # changed_files counts a new diff in this receipt. A guest can read a
+    # previous draft without claiming that it wrote another private revision.
+    runs = [dict(case=name, guest_profile="linux-amd64/qemu-checkpoint/1", image=release.image,
+                 private_edits=edits, changed_files=2 * edits, attempts=len(exits),
+                 script_exits=exits, verified=False, host_changes=False, exit=5)
+            for name, edits, exits in cases]
+    expected = dict(schema="bolt.sandbox-check/1", **sandbox_identity(release),
+                    driver=sha(read(Path(__file__).with_name("check_sandbox.py"))),
+                    tasks=42, synthetic_decisions=113, status_by_exit={"0": 16, "2": 11, "5": 15},
+                    guest=True, guest_runs=runs,
+                    export=dict(files=2, manifest=True, preview_seal=True, unchanged=True, stale_refused=True))
+    exact(parse(raw), expected, "sandboxed guest and export checks")
+    return dict(tasks=expected["tasks"], scripted_decisions=expected["synthetic_decisions"],
+                guest_runs=sum(row["attempts"] for row in runs), export_files=expected["export"]["files"],
+                scope="Cross-folder drafts, offline Python, TypeScript and JavaScript, and explicit export")
 
 
 def typing_check(release, raw):
@@ -466,6 +543,14 @@ def observation(release, name, path, dist):
                    "check_idle_memory", "check_prompt_memory")}
     elif name == "host":
         summary = host_check(release, raw)
+    elif name == "recovery":
+        summary = recovery_check(release, raw)
+    elif name == "permissions":
+        summary = permissions_check(release, raw)
+    elif name == "absence":
+        summary = absence_check(release, raw)
+    elif name == "sandbox":
+        summary = sandbox_check(release, raw)
     elif name == "flood":
         summary = flood_check(release, raw)
     elif name == "typing":
@@ -500,6 +585,9 @@ OPEN = (
 
 def investigations(checked):
     warnings = []
+    for key, below in checked.get("recovery", {}).get("p95_below_target", {}).items():
+        if not below:
+            warnings.append(f"Checkpoint benchmark {key} reached or exceeded its p95 target.")
     for flag in checked.get("flood", {}).get("flags", []):
         warnings.append(f"The PTY flood tripped the {flag} guard.")
     typing = checked.get("typing", {})
