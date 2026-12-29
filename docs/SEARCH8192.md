@@ -1,5 +1,17 @@
 # Searching 8,192 files and reading 32 MiB
 
+## Alpha.13 development build
+
+Start with `/context .`. Choose one of these commands depending on the kind of answer you need.
+
+| Terminal command | What the answer means | Median / p95 on 8,192 files |
+| --- | --- | ---: |
+| `/find-all --live ["tax","rate"]` | Screened live matches in one pass. No pin or reusable selection. | 28.35 / 40.09 ms |
+| `/find-all --parallel ["tax","rate"]` | Checked matches with a revision. First lookup reads the full tree twice. | 50.38 / 94.91 ms |
+| Bare `rg -j4` | Literal match locations | 32.53 / 39.40 ms |
+
+The [measured workload, raw samples, failure controls and limits](../experiments/search/readback/README.md) use four generated terms, warm Linux x86-64 storage and 100 trials per arm. Fresh-process live p95 still trails ripgrep. The commands above illustrate the syntax. Checked search remains the default. The alpha.12 downloads predate these changes.
+
 ## Alpha.12 terminal comparison
 
 The [100 paired trials](../evidence/alpha12/files/README.md) used a generated tree of 8,192 small TypeScript files totaling 4 MiB. Each arm answered the same four queries with the file cache warm. The terminal was already open. The machine was shared with a separate client study. Absolute times across releases come from different runs.

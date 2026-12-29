@@ -1,0 +1,2 @@
+{"engine": "tla-ts", "version": "0.0.24", "counts": [3107, 949, 16], "mutants": {"lost_group": {"violated": "Full", "steps": 14}, "wrong_answer": {"violated": "Full", "steps": 3}, "lost_result": {"violated": "Full", "steps": 16}, "overbook": {"violated": "Bounded", "steps": 7}}}
+{"engine": "tlc", "version": "1.8.0", "counts": [3107, 949, 16], "mutants": {"lost_group": {"violated": "Full", "steps": 14}, "wrong_answer": {"violated": "Full", "steps": 3}, "lost_result": {"violated": "Full", "steps": 16}, "overbook": {"violated": "Bounded", "steps": 7}}}
