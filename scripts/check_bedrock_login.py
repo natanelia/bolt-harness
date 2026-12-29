@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import pty
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -327,7 +328,7 @@ esac
     return cases
 
 
-def requests(binary,root):
+def requests(binary,root,sdk=None):
     """Only a cfg(test) binary accepts this port. No AWS endpoint is contacted."""
     d=fresh(root,"chat")
     config_file,credentials=config(d)
@@ -351,6 +352,10 @@ def requests(binary,root):
             assert auth.startswith("AWS4-HMAC-SHA256 Credential="+IAM.decode()+"/")
             assert "/eu-west-1/bedrock/aws4_request" in auth
             assert len(replies)<4
+            if sdk:
+                sdk(d,dict(path=self.path,body=data.decode(),contentType=self.headers["Content-Type"],
+                           date=self.headers["X-Amz-Date"],token=self.headers["X-Amz-Security-Token"],
+                           hash=self.headers["X-Amz-Content-Sha256"],authorization=auth))
             replies.append(json.loads(data))
             if len(replies)%2:
                 action=dict(op="inspect",path="names.ts",start=1,end=1,query="")
@@ -409,22 +414,48 @@ def identity(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+class SdkCheck:
+    def __init__(self, modules):
+        self.modules = modules.resolve(strict=True)
+        self.node = shutil.which("node")
+        self.driver = Path(__file__).resolve().with_name("check_bedrock_request.cjs")
+        self.report = dict(driver=identity(self.driver), requests=0)
+        if not self.node:
+            raise SystemExit("The optional SDK comparison needs Node.js.")
+
+    def __call__(self, home, request):
+        # Resolve credentials in the disposable home with no inherited AWS settings.
+        result = subprocess.run([self.node, self.driver, self.modules], input=json.dumps(request),
+                                cwd=home, env=dict(HOME=str(home), AWS_EC2_METADATA_DISABLED="true"),
+                                text=True, stdout=subprocess.PIPE, check=True, timeout=8)
+        versions = json.loads(result.stdout)
+        assert versions == self.report.setdefault("versions", versions)
+        self.report["requests"] += 1
+
+
 if __name__=="__main__":
     if not __debug__:
         raise SystemExit("Run this check with Python assertions enabled.")
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("--fixture",type=Path,help="Rust bh unit-test executable for local Converse replies")
+    parser.add_argument("--sdk-modules",type=Path,help="Trusted local node_modules for offline SDK signature comparison")
     args=parser.parse_args()
+    if args.sdk_modules and not args.fixture:
+        parser.error("--sdk-modules requires --fixture")
     binary = args.binary.resolve(strict=True)
     fixture = args.fixture.resolve(strict=True) if args.fixture else None
     before = dict(binary=identity(binary), script=identity(Path(__file__)),
                   fixture=identity(fixture) if fixture else None)
+    sdk = SdkCheck(args.sdk_modules) if args.sdk_modules else None
     with tempfile.TemporaryDirectory(prefix="bolt-aws-login-") as tmp:
         root=Path(tmp).resolve()
         cases=check(binary,root)
         if fixture:
-            cases+=requests(fixture,root)
+            cases+=requests(fixture,root,sdk)
+        if sdk:
+            assert sdk.report["requests"] == 4 and sdk.report["driver"] == identity(sdk.driver)
+            before["sdk"] = sdk.report
         assert before["binary"] == identity(binary) and before["script"] == identity(Path(__file__))
         assert not fixture or before["fixture"] == identity(fixture)
         print(json.dumps(dict(schema="bolt.bedrock-login/1", **before, scenarios=cases,

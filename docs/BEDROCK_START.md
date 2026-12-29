@@ -2,7 +2,7 @@
 
 Open Bolt in your project. Type **`/login bedrock`** or choose **Amazon Bedrock** from `/login`.
 
-1. Choose your AWS profile. Type part of its name to filter the list or move with the arrow keys. If you use AWS IAM Identity Center, Bolt offers to open your browser when the session needs a refresh.
+1. Choose your AWS profile. Type part of its name to filter the list or move with the arrow keys. For a name that begins with an account number, keep typing the digits. Press Ctrl+U to clear the filter. If you use AWS IAM Identity Center, Bolt offers to open your browser when the session needs a refresh.
 2. Check the region and choose a model enabled for your account. To use another one, choose **Enter a model or inference profile ID**. You can also change the region.
 3. Confirm the profile, region, model and AWS charges. Choose **Use and remember selection** to keep these choices for later. In a new chat, `/login bedrock` offers your saved selection. Press Esc to leave an existing connection unchanged.
 
