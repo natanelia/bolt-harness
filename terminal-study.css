@@ -1,0 +1,96 @@
+body {
+  background: radial-gradient(ellipse 70% 580px at 88% 0%,#20456280,transparent),
+              linear-gradient(180deg,#0b1c30,#10283e 48rem,#0b1c30);
+  min-height:100vh;
+}
+main.wrap, footer.wrap { max-width:1050px }
+.mast { padding:clamp(40px,5vw,75px) 0 32px }
+.edition { font-weight:550; color:var(--accent); font-size:15px }
+.edition span { font-weight:430; margin-left:14px; padding-left:16px; border-left:1px solid #ffffff42; color:var(--muted) }
+h1 { margin:16px 0 14px; font-size:clamp(39px,5.4vw,76px); line-height:1.05 }
+h1 span,.notes a,.archive:hover strong { color:var(--accent) }
+.mast p:last-child { font-size:clamp(17px,1.55vw,21px); max-width:60ch; color:#c7d9e9; letter-spacing:-.02em; text-wrap:pretty }
+.plot {
+  padding:clamp(22px,3.4vw,44px); border-radius:30px;
+  border:1px solid #ffffff1f; background:linear-gradient(125deg,#203e57b0,#12293fcd);
+  box-shadow:inset 0 1px 0 #ffffff0c,0 20px 65px #06142240;
+}
+.switcher, .archive, footer, .record, .row-head { display:flex; align-items:center; justify-content:space-between; gap:14px }
+.switcher p { color:#c5d6e7; font-size:14px }
+.switcher p span { margin:0 4px }
+fieldset { margin:0; min-width:0; display:flex; padding:4px; border-radius:40px; background:#07192999; border:1px solid #ffffff10 }
+.sr, input[type=radio] { position:absolute; width:1px; height:1px; margin:0; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+label { cursor:pointer; flex:1 0 auto }
+label span { display:block; padding:10px 22px; border-radius:30px; text-align:center; font-weight:550; font-size:15px; line-height:1.5; white-space:nowrap; color:#cadbea }
+label:hover span { color:white }
+input:checked + span { color:#11283f; background:#f3f8fb }
+input:focus-visible + span { outline:3px solid var(--accent); outline-offset:3px }
+.plot:has(input:checked) .chart { display:none }
+.plot:has(input[value=ten]:checked) .ten,
+.plot:has(input[value=one]:checked) .one,
+.plot:has(input[value=start]:checked) .start { display:block }
+.chart { padding-top:32px }
+.chart h2 { font-size:clamp(23px,2.2vw,32px); line-height:1.15; letter-spacing:-.04em }
+.chart p { margin-top:7px; color:var(--muted); font-size:15px }
+.chart ol { margin:26px 0; list-style:none; padding:0; display:grid; gap:18px }
+.row-head { display:grid; grid-template-columns:9em 1fr 8em; gap:24px; font-size:clamp(17px,1.6vw,21px); letter-spacing:-.025em }
+.row-head b { font-weight:540 }
+.value { text-align:right; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums }
+.value small { font-size:.8em; font-weight:450; margin-left:.14em }
+.track { height:10px; border-radius:20px; background:#ffffff10; overflow:hidden }
+.track i { height:100%; display:block; width:var(--size); background:#9bbfdd; border-radius:inherit }
+.bolt { color:var(--accent) }
+.bolt i { background:var(--accent) }
+aside { border-top:1px solid var(--line); padding-top:18px; color:var(--muted); font-size:15px }
+aside strong { color:#e4eff8; font-weight:560 }
+.chart details { margin-bottom:22px; font-size:14px; color:var(--muted) }
+summary { cursor:pointer; padding:4px 0 }
+summary:hover { color:var(--accent) }
+.record,dt,dd { margin:0; font-variant-numeric:tabular-nums }
+.record { padding-top:8px; flex-wrap:wrap; gap:0 12px }
+.notes { margin:54px 0; display:grid; grid-template-columns:minmax(190px,1fr) 2fr; gap:30px }
+.notes h2 { font-size:clamp(26px,2.5vw,36px) }
+.notes p,dl { margin:0 0 20px; line-height:1.7; color:#c4d8e8; overflow-wrap:anywhere }
+.notes summary { padding:16px 0; font-size:18px; font-weight:530; letter-spacing:-.02em }
+.notes details { border-top:1px solid var(--line) }
+.notes details:last-child { border-bottom:1px solid var(--line) }
+.notes a { text-decoration:underline; text-underline-offset:4px }
+dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px }
+.archive { color:var(--muted); background:#ffffff06; border:1px solid var(--line); padding:22px 26px; border-radius:20px }
+.archive strong { color:white; font-size:19px; letter-spacing:-.03em; font-weight:550 }
+.archive span:last-child { font-size:30px }
+footer { margin:40px auto; color:var(--muted) }
+footer a:first-child { font-weight:650; color:white; margin-right:auto }
+@media(max-width:720px) {
+  .switcher { flex-direction:column; gap:10px; align-items:start }
+  fieldset { width:100% }
+  label span { padding:11px 6px; font-size:14px }
+  .chart { padding-top:16px }
+  .chart ol { gap:17px; margin:18px 0 }
+  .row-head { grid-template-columns:1fr auto; gap:6px 8px }
+  .track { grid-column:1/-1; grid-row:2; height:7px }
+  .plot { border-radius:22px; padding:20px }
+  .notes { grid-template-columns:1fr; gap:16px; margin:40px 0 }
+  .archive { padding:16px 18px }
+  .mast { padding:34px 0 22px }
+  .mast p:last-child { font-size:16px }
+}
+@media(max-width:390px) {
+  .plot { padding:14px }
+  label span { padding:12px 3px; font-size:13px }
+  .row-head { font-size:16px }
+  .mast h1 { font-size:clamp(30px,9.5vw,37px) }
+  .record { display:block }
+  .record span { display:block }
+}
+@media(forced-colors:active) {
+  input:checked + span { outline:2px solid Highlight }
+  .track i { background:Highlight; forced-color-adjust:none }
+}
+@supports not selector(:has(input:checked)) {
+  .switcher fieldset { display:none }
+}
+@media print {
+  .plot .chart, .plot:has(input:checked) .chart { display:block; break-inside:avoid }
+  .switcher fieldset, .site-header { display:none }
+}

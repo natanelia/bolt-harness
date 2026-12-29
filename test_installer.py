@@ -5,6 +5,7 @@ import re
 import unittest
 
 from bash_overlay import COMMAND, metrics
+from chat_study import NAMES, aggregate
 
 ROOT = Path(__file__).parent/"dist"
 
@@ -32,25 +33,33 @@ class Installer(unittest.TestCase):
                                  "Bolt-5.0.0-alpha.14-preview-linux-guest.tar.gz"})
 
     def test_both_homepage_sections_match_the_study(self):
-        raw = (ROOT/"assets/open-chats.txt").read_bytes()
-        data = json.loads(raw)
-        rows = data["samples"]
-        self.assertEqual(data["version"], "5.0.0-alpha.14")
-        self.assertEqual(len(rows), 100)
-        self.assertTrue(all(len(row["ten_kib"]) == 10 for row in rows))
+        raw = (ROOT/"assets/chat-trials.txt").read_bytes()
+        stats = aggregate(raw)
         body = (ROOT/"index.html").read_text()
         hero = body.split('id="headline"', 1)[1].split('</section>', 1)[0]
         speed = body.split('id="speed"', 1)[1].split('</section>', 1)[0]
-        study = (ROOT/"measurements.html").read_text().split('id="open-chats"', 1)[1].split('</section>', 1)[0]
-        for values, scale, unit in (([r["prompt_ns"] for r in rows], 1e6, "ms"),
-                                    ([sum(r["ten_kib"]) for r in rows], 1024, "MiB")):
-            median, p95 = (f"{sorted(values)[i]/scale:.2f} {unit}" for i in (49, 94))
+        study = (ROOT/"measurements.html").read_text()
+        for page in (body, study):
+            self.assertNotRegex(page, r"alpha\.(?:12|14)\b")
+            self.assertIn("alpha.16", page)
+        for key, unit in (("start", "ms"), ("ten", "MiB")):
+            expected = f"{stats[key]['bolt'][0]:.2f} {unit}"
             for section in (hero, speed):
-                self.assertIn(median, re.sub("<[^>]*>", "", section))
-                self.assertIn('href="measurements.html#open-chats"', section)
+                self.assertIn(expected, re.sub("<[^>]*>", "", section))
                 self.assertIn("10 idle chats combined", section)
-                self.assertIn("alpha.14", section)
-            self.assertIn(f"<td>{median}</td><td>{p95}</td>", study)
+                self.assertIn("alpha.16", section)
+        self.assertIn('href="measurements.html#open-chats"', hero)
+        self.assertIn('href="measurements.html#method"', speed)
+        self.assertIn('href="history.html"', study)
+        self.assertIn("Antigravity</strong> stopped at sign-in", study)
+        self.assertEqual(study.count('type="radio"'), 3)
+        for key in stats:
+            chart = study.split(f'class="chart {key}"')[1].split("</section>")[0]
+            self.assertEqual(chart.count('class="row-head '), 4)
+            self.assertNotIn("Antigravity", chart)
+            for arm, values in stats[key].items():
+                self.assertIn(f"<b>{NAMES[arm]}</b>", chart)
+                self.assertIn(f'{values[0]:,.2f} <small>', chart)
         with self.assertRaises(ValueError):
             metrics(raw + b" ")
 

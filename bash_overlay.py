@@ -1,6 +1,7 @@
 """Build the current script-only site from the audited alpha.14 snapshot."""
 from hashlib import sha256
-import json
+from chat_study import aggregate
+from render_study import render, archive
 import re
 from pathlib import Path
 
@@ -8,7 +9,7 @@ ROOT = Path(__file__).resolve().parent
 
 REPO = "https://github.com/natanelia/bolt-harness"
 COMMAND = "curl -fsSL https://raw.githubusercontent.com/natanelia/bolt-harness/main/install.sh | bash"
-SAMPLES = "32d61a37e30d0bd7dc976cb96ebbed55f28dd0a7535049d14ed62a15cb7ec449"
+SAMPLES = "9f98401bd800f90ea5f6e98b1f4909375ce0f093b8902945f7724637698829fc"
 BLOCK = f'''        <div class="bash-install">
           <p>Install or update Bolt in Terminal on macOS or Linux.</p>
           <div class="bash-command"><code id="bash-line">{COMMAND}</code><button id="copy-install" type="button" hidden>Copy</button></div>
@@ -58,11 +59,8 @@ COPY = """
 def metrics(raw):
     if sha256(raw).hexdigest() != SAMPLES:
         raise ValueError("Review the new open-chat measurements before publication")
-    rows = json.loads(raw)["samples"]
-    # Use the same nearest-rank medians as the downloadable study.
-    memory = sorted(sum(r["ten_kib"]) for r in rows)[49] / 1024
-    prompt = sorted(r["prompt_ns"] for r in rows)[49] / 1e6
-    return f"{memory:.2f}", f"{prompt:.2f}"
+    values = aggregate(raw)
+    return f"{values['ten']['bolt'][0]:.2f}", f"{values['start']['bolt'][0]:.2f}"
 
 
 def replace_section(text, start, stop, replacement):
@@ -79,19 +77,22 @@ def home(page, raw):
           <a class="launch-proof" href="measurements.html#open-chats" aria-label="See Linux startup and memory benchmarks">
             <span><b>{memory} MiB</b>10 idle chats combined</span>
             <span><b>{prompt} ms</b>to first prompt</span>
-            <span class="proof-link">Linux medians · alpha.14 <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
+            <span class="proof-link">Linux medians · alpha.16 <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
           </a>
         </p>
 ''')
-    page = replace_section(page, '        <p class="label">Recorded performance', '        <a class="jump" href="measurements.html">', f'''        <p class="label">Recorded performance · alpha.14</p>
+    page = replace_section(page, '        <p class="label">Recorded performance', '        <a class="jump" href="measurements.html">', f'''        <p class="label">Recorded performance · alpha.16</p>
         <h2 id="speed-heading">Quick to open.<br> Light on memory.</h2>
         <div class="figures">
           <p><b>{memory} <small>MiB</small></b>10 idle chats combined</p>
           <p><b>{prompt} <small>ms</small></b>Time to first prompt</p>
         </div>
-        <p class="study-line">Medians from 100 warm trials on Linux x86-64. We timed the first chat, then measured shared memory proportionally across all ten idle chats.</p>
+        <p class="study-line">Linux x86-64 medians from 10 groups of idle chats and 100 warm launches. Memory includes CLI helpers and counts shared pages proportionally.</p>
         <a class="jump" href="measurements.html#open-chats">See how we measured <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
 ''')
+    page = page.replace('Simulated checkout repair · alpha.12', 'Simulated checkout repair')
+    page = page.replace('Compare Bolt, Codex, Claude Code, Antigravity and Pi', 'Compare Bolt, Codex, Claude Code and Pi')
+    page = page.replace('measurements.html#open-chats">See how we measured', 'measurements.html#method">See how we measured')
     page = replace_section(page, '            <button id="choose"', '          </div>', '')
     page = page.replace('>Download</a>', '>Install</a>', 1).replace('>Get Bolt</span>', '>Install Bolt</span>')
     page = page.replace('Unsigned preview · 5.0.0-alpha.14<span></span>', 'Unsigned preview · alpha.16')
@@ -115,22 +116,19 @@ def companion(page):
 
 
 def overlay(items):
-    # Delay only the landing page until both it and the audited samples arrive.
     index = None
-    samples = (ROOT / "open-chats.txt").read_bytes()
-    yield "assets/open-chats.txt", samples
+    samples = (ROOT / "chat-trials.txt").read_bytes()
+    metrics(samples)
+    yield "assets/chat-trials.txt", samples
+    yield "assets/open-chats.txt", (ROOT / "open-chats.txt").read_bytes()
+    yield "terminal-study.css", (ROOT / "terminal-study.css").read_bytes()
     for name, data in items:
         if name == "index.html":
             index = data.decode()
             continue
         if name == "measurements.html":
-            anchor = b'    <section class="method" id="prompt" aria-labelledby="prompt-title" tabindex="-1">'
-            study = (ROOT / "open-chats.html").read_bytes()
-            if data.count(anchor) != 1 or b'id="open-chats"' in data:
-                raise ValueError("Review the benchmark sections")
-            data = data.replace(anchor, study + anchor)
-            data = data.replace(b"We measured alpha.12.", b"CLI comparison on alpha.12. Open chats on alpha.14.")
-            data = data.replace(b"Download alpha.14", b"Install Bolt")
+            yield "history.html", archive(data.decode()).encode()
+            data = render(data.decode(), aggregate(samples)).encode()
         elif name == "local.html":
             data = companion(data.decode()).encode()
         elif name in ("source.html", "guest.html"):
@@ -150,6 +148,6 @@ def overlay(items):
                 r"downloads/(?:(?:source|guest)-[0-9]+[.]bin|bolt-measurements[.]zip|Bolt-Local-startup[.]jsonl)", name):
             continue
         yield name, data
-    if index is None or samples is None:
+    if index is None:
         raise ValueError("Missing homepage or raw samples")
     yield "index.html", home(index, samples).encode()

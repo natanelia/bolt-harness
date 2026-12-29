@@ -122,7 +122,7 @@ def verify(directory, executable):
             check(page.locator("#download a[download]").count() == 0, "Unexpected alternate installer")
             for name, pin in sums.items():
                 if name.endswith("-source.zip") and (root / "source.html").is_file():
-                    page.goto(origin + "/measurements.html")
+                    page.goto(origin + "/history.html")
                     page.locator('a[href="source.html"]').first.click()
                     page.wait_for_url(origin + "/source.html")
                     receive(page, page.locator("#get"), pin, name, 90000)
@@ -130,7 +130,7 @@ def verify(directory, executable):
                 if name.endswith("-linux-guest.tar.gz"):
                     continue
                 if name == "bolt-measurements.zip":
-                    page.goto(origin + "/measurements.html")
+                    page.goto(origin + "/history.html")
                 else:
                     page.goto(origin + "/index.html#download")
                 link = page.locator(f'a[href="downloads/{name}"][download]:visible').last

@@ -1,0 +1,52 @@
+    <div class="mast">
+      <p class="edition">Bolt alpha.16 <span>Linux x86-64</span></p>
+      <h1>Terminal benchmarks<span>.</span></h1>
+      <p>Compare the memory used by open chats and the time to reach the first prompt.</p>
+    </div>
+    <section class="plot" id="open-chats" aria-label="Harness comparison">
+      <div class="switcher">
+        <fieldset>
+          <legend class="sr">Choose a benchmark</legend>
+          <label><input type="radio" name="metric" value="ten" checked><span>10 chats</span></label>
+          <label><input type="radio" name="metric" value="one"><span>1 chat</span></label>
+          <label><input type="radio" name="metric" value="start"><span>Startup</span></label>
+        </fieldset>
+        <p>Median <span>·</span> Lower is better</p>
+      </div>
+      @CHARTS@
+      <aside><strong>Antigravity</strong> stopped at sign-in. We excluded its login screen from the comparison.</aside>
+    </section>
+    <div class="notes" id="method">
+      <h2>How we measured</h2>
+      <div>
+        <p>We opened each CLI in a fresh, offline Linux terminal. Each editor had to show three typed letters. We left the text unsent, so these numbers cover idle terminals and exclude inference, builds and tests.</p>
+        <details>
+          <summary>What counts as memory?</summary>
+          <p>Every tenth round, we measured the first chat, opened nine more in batches of three, then measured all ten while they stayed open. We waited half a second after each set was ready. We summed Linux proportional set size (PSS) across the CLI processes and their helpers in each group before calculating the median. Shared memory is divided among the processes using it. If a helper started or stopped during a reading, we recorded the interruption and sampled the same live session again.</p>
+          <p>The measurement excludes terminal emulators, the test driver and sandbox overhead. Each chat has its own temporary home, so the results describe independent sessions. Sharing a background service can change memory use.</p>
+        </details>
+        <details>
+          <summary>When does the startup timer stop?</summary>
+          <p>Timing starts immediately before launching the first CLI and ends when its prompt reaches the terminal reader. We checked typing separately. The timer excludes sandbox setup, screen painting and model responses. The first launch of each group is timed alone.</p>
+        </details>
+        <details>
+          <summary>Versions and settings</summary>
+          <dl>@VERSIONS@</dl>
+          <p>All runs used 120 × 40 terminals and isolated working directories with external networking off. Bolt and Pi used signed-out editors. Codex used a local placeholder provider and <code>--no-daemon</code>. An earlier pilot starting nine more Codex clients at once with default daemon settings timed out during shutdown. We used standalone Codex and limited launches to three at once for every CLI in this study. Claude Code used a preselected theme, a placeholder endpoint and <code>CLAUDE_CODE_NO_FLICKER=0</code>. Both used an empty, trusted test directory. No live credentials were loaded.</p>
+          <p>We tested Antigravity during setup. It required sign-in to reach chat. The other four tools completed a warm-up before the measured rounds.</p>
+        </details>
+        <details>
+          <summary>Machine and raw data</summary>
+          <p>Intel Xeon Platinum 8573C · Linux x86-64 · four-CPU quota · 16 GiB limit. The host was shared. We shuffled CLI order across 100 warm launches per tool. Ten rounds per tool also measured memory. Values use nearest-rank medians. The range is the smallest to largest observation.</p>
+          <p><a href="assets/chat-trials.txt" download="bolt-terminal-trials.jsonl">Download samples (JSONL)</a> · <a href="https://github.com/natanelia/bolt-harness/blob/main/evidence/alpha16/README.md">Reproduce the study</a></p>
+        </details>
+      </div>
+    </div>
+    <a class="archive" href="history.html">
+      <span><strong>Earlier benchmark studies</strong><br>File search, large reads, edits and CLI commands on previous releases</span>
+      <span aria-hidden="true">→</span>
+    </a>
+  </main>
+  <footer class="wrap"><a href="index.html">Bolt</a><a href="index.html#demo">Examples</a><a href="index.html#download">Install Bolt</a></footer>
+</body>
+</html>
