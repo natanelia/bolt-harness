@@ -12,8 +12,11 @@ PORTABLE = "Bolt-5.0.0-alpha.14-preview-app-macos-universal.tar.gz"
 
 
 class Installer(unittest.TestCase):
-    def test_mac_primary_and_portable_alternative(self):
+    def test_bash_primary_and_portable_alternatives(self):
         body = (ROOT/"index.html").read_text()
+        self.assertIn("curl -fsSL https://raw.githubusercontent.com/natanelia/bolt-harness/main/install.sh | bash", body)
+        self.assertIn("~/.local/bin/bh", body)
+        self.assertIn("Install Bolt", (ROOT/"bolt.js").read_text())
         self.assertIn(f'href="downloads/{PKG}" data-os="macOS" download', body)
         self.assertEqual(body.count('data-os="macOS"'), 1)
         self.assertIn(f'href="downloads/{PORTABLE}" download>Portable Mac archive', body)

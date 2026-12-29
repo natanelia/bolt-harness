@@ -210,7 +210,7 @@ def assets(archive, bundle):
                 "Screenshot content differs from the two recorded sessions")
 
 
-def stage(bundle, digest, destination, verify, local=None, measurements=None, installer=None):
+def stage(bundle, digest, destination, verify, local=None, measurements=None, installer=None, bash=False):
     require(bool(local) == bool(measurements), "Supply the local archive and measurements together")
     require(stat.S_ISREG(bundle.lstat().st_mode) and bundle.stat().st_size < 320 * MIB,
             "Expected a bounded local website ZIP")
@@ -237,6 +237,11 @@ def stage(bundle, digest, destination, verify, local=None, measurements=None, in
                 sys.path.insert(0, str(ROOT))
                 from installer_overlay import overlay as install
                 items = install(items, installer)
+            if bash:
+                import sys
+                sys.path.insert(0, str(ROOT))
+                from bash_overlay import overlay as add_bash
+                items = add_bash(items)
             for path, data in items:
                 require(path.casefold() not in folded and 0 < len(data) < MAX_ASSET, "Collision or oversized asset")
                 folded.add(path.casefold())
@@ -271,6 +276,7 @@ if __name__ == "__main__":
     command.add_argument("--sha256", required=True, help="Trusted SHA-256 of the complete website ZIP")
     command.add_argument("--local", type=Path, help="Pinned companion archive")
     command.add_argument("--measurements", type=Path, help="Matching startup trial")
+    command.add_argument("--bash", action="store_true", help="Show the public GitHub Bash installer")
     command.add_argument("--mac-installer", type=Path, help="Verified universal alpha.12 package")
     mode = command.add_mutually_exclusive_group(required=True)
     mode.add_argument("--out", type=Path, help="Create a new directory and check its contents")
@@ -278,6 +284,6 @@ if __name__ == "__main__":
     args = command.parse_args()
     os.umask(0o077)
     try:
-        stage(args.bundle, args.sha256, args.out or args.verify, args.verify is not None, args.local, args.measurements, args.mac_installer)
+        stage(args.bundle, args.sha256, args.out or args.verify, args.verify is not None, args.local, args.measurements, args.mac_installer, args.bash)
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as err:
         command.error(str(err))
