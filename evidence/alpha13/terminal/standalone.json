@@ -1,0 +1,86 @@
+{
+  "binary": "137e42bc338b726b4a30545c7ebafe0ff7c6b8bb5fd24d5c9067dd95e07afaa8",
+  "cases": [
+    {
+      "case": "doctor",
+      "exit": 0,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "status",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "login",
+      "exit": 2,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "logout",
+      "exit": 0,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "models",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "ask",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "fix",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "run",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "ci",
+      "exit": 2,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "bedrock_consent",
+      "exit": 2,
+      "observed": [
+        "execve"
+      ]
+    },
+    {
+      "case": "bedrock_missing",
+      "exit": 4,
+      "observed": [
+        "execve"
+      ]
+    }
+  ],
+  "empty_path": true,
+  "live_account": false,
+  "schema": "bolt.standalone/1",
+  "script": "e18290d013ee00b16ed0c1e8c840ddaf3c8d670c2f495403341cf6cb293254f5"
+}

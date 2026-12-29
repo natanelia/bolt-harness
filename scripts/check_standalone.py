@@ -10,6 +10,33 @@ import tempfile
 from compare import require, sha, terminal, tree
 
 
+def idle(usage):
+    # An empty receipt still describes the source and scope of counters.
+    # Zero attempts are fully accounted for. Check the counters recursively.
+    groups = {"transport": "request_bodies", "token_coverage": "attempts", "cache": "reporting_turns"}
+    if not isinstance(usage, dict) or not {"api_key_calls", "chatgpt_requests", "billed_microusd",
+                                           "codex_invocations", "decisions", "edits"} <= usage.keys():
+        return False
+    if not all(isinstance(usage.get(group), dict) and usage[group].get(count) == 0
+               for group, count in groups.items()):
+        return False
+    metadata = {
+        ("token_coverage", "complete"): True,
+        ("token_coverage", "scope"): "reported turns only",
+        ("token_coverage", "source"): "provider",
+        ("transport", "scope"): "serialized bodies on measured attempts, excludes headers and framing",
+    }
+
+    def empty(path, value):
+        if path in metadata:
+            return type(value) is type(metadata[path]) and value == metadata[path]
+        if not path or (len(path) == 1 and path[0] in groups):
+            return all(empty((*path, key), item) for key, item in value.items())
+        return value is None or (type(value) in (int, float) and value == 0)
+
+    return empty((), usage)
+
+
 def observe(binary, root):
     work, home, empty = root/"project", root/"home", root/"empty"
     for folder in (work, home, empty):
@@ -30,6 +57,10 @@ def observe(binary, root):
         ("fix", ["fix","Fix label","--file","app.ts"], 4),
         ("run", ["run","Fix label","--file","app.ts"], 4),
         ("ci", ["ask","Locate label","--read","app.ts"], 2),
+        ("bedrock_consent", ["ask","Locate label","--read","app.ts","--provider","bedrock"], 2),
+        ("bedrock_missing", ["ask","Locate label","--read","app.ts","--provider","bedrock",
+                             "--aws-profile","missing","--model","anthropic.claude-3-haiku-20240307-v1:0",
+                             "--region","us-east-1","--allow-metered"], 4),
     ):
         path = root/(name+".trace")
         cmd = ["/usr/bin/strace","-qq","-f","-e","trace=execve,execveat,%network",
@@ -53,8 +84,12 @@ def observe(binary, root):
         if name in ("ask","fix","run"):
             receipt = last["receipt"]
             require(receipt["provider"]=="chatgpt" and not receipt["host_changes"] and
-                    not receipt["unresolved_effects"] and not any(receipt["usage"].values()),
+                    not receipt["unresolved_effects"] and idle(receipt["usage"]),
                     "Unexpected charge, provider or mutation")
+        if name == "bedrock_consent":
+            require("--allow-metered" in last["reason"], "Missing billing consent")
+        if name == "bedrock_missing":
+            require("AWS profile unavailable" in last["reason"], "Unexpected profile fallback")
         data["cases"].append(dict(case=name,exit=code,observed=calls))
     require(tree(work)==original and not any(home.iterdir()) and not any(empty.iterdir())
             and not (root/"missing").exists() and sha(binary)==data["binary"],
@@ -71,4 +106,4 @@ if __name__=="__main__":
         report = observe(args.binary.resolve(strict=True), Path(tmp))
     with args.out.open("x",encoding="utf-8") as stream:
         stream.write(json.dumps(report,indent=2,sort_keys=True)+"\n")
-    print("Nine entry points passed with no child executable or network system call.")
+    print(len(report["cases"]), "entry points passed with no child executable or network system call.")

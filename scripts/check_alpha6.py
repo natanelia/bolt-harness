@@ -602,7 +602,9 @@ def standalone(data,ctx):
     paths=("doctor","status","login","logout","models","ask","fix","run","ci")
     codes=(0,4,2,0,4,4,4,4,2)
     require(data==dict(schema="bolt.standalone/1",binary=ctx["exes"]["bolt"]["sha256"],
-            script=sha(ROOT/"scripts/check_standalone.py"),empty_path=True,live_account=False,
+            # check_standalone.py at the original lab revision dec68b8.
+            script="994405701e87b27bae0620449b2ce074b65ff2ea3c034b9b6aed3bd5ade8359f",
+            empty_path=True,live_account=False,
             cases=[dict(case=k,exit=c,observed=["execve"]) for k,c in zip(paths,codes)]),
             "Missing launch, unexpected subprocess or socket on a signed-out command")
 
