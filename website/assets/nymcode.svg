@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="NymCode">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" role="img" aria-label="NymCode">
   <defs>
-    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#235ff1"/>
-      <stop offset="1" stop-color="#102458"/>
+    <linearGradient id="flight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0aa0ff"/>
+      <stop offset="0.38" stop-color="#1125d0"/>
+      <stop offset="0.65" stop-color="#2760ff"/>
+      <stop offset="1" stop-color="#02e6c7"/>
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="46" height="46" rx="13" fill="url(#ink)"/>
-  <path fill="#fff" d="M10 37V11h7l14 16V11h7v26h-7L17 21v16z"/>
-  <path fill="#66f5dd" d="M10 37h7V21l-7 8zM31 11v16l7-8v-8z"/>
+  <path fill="#091d46" d="M0 91C10 76 10 54 16 33C26 38 32 47 36 57Q31 79 14 86Q23 72 23 56Q16 84 0 91ZM100 9C90 24 90 46 84 67C74 62 68 53 64 43Q69 21 86 14Q77 28 77 44Q84 16 100 9Z"/>
+  <path fill="url(#flight)" d="M2 23C26 0 47 10 58 38C69 66 79 74 98 77C74 100 53 90 42 62C31 34 21 26 2 23Z"/>
 </svg>

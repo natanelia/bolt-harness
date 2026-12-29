@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#c9eafb">
   <title>NymCode · AI coding harness for your terminal</title>
   <meta name="description" content="Run coding agents side by side in your terminal. NymCode starts in milliseconds and leaves memory for your editor, tests and builds.">
-  <link rel="icon" href="assets/nymcode.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/nymcode-favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
@@ -25,7 +25,7 @@
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5.5 5.5L20 6"/></symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
-    <symbol id="spark" viewBox="0 0 24 24"><path d="M4 20V4l16 16V4 M4 4h5 M15 20h5"/></symbol>
+    <symbol id="nym" viewBox="0 0 100 100"><path fill="currentColor" stroke="none" d="M0 91Q8 72 15 34Q27 40 35 58Q28 85 0 91ZM100 9Q92 28 85 66Q73 60 65 42Q72 15 100 9ZM2 23C26 0 47 10 58 38C69 66 79 74 98 77C74 100 53 90 42 62C31 34 21 26 2 23Z"/></symbol>
   </svg>
   <header class="site-header">
     <div class="header-inner">
@@ -74,7 +74,7 @@
           <span class="sample-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>nymcode <b>~/checkout</b></span><small>Example</small></span>
           <span class="sample-text">
             <span class="sample-request">Vouchers shouldn’t cover shipping.</span>
-            <span class="sample-nymcode"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg><strong>NymCode</strong><svg class="ico" aria-hidden="true"><use href="#check"/></svg>4 tests passed</span>
+            <span class="sample-nymcode"><svg class="ico" aria-hidden="true"><use href="#nym"/></svg><strong>NymCode</strong><svg class="ico" aria-hidden="true"><use href="#check"/></svg>4 tests passed</span>
             <span>A $30 voucher leaves $5.50 to pay.</span>
             <span class="sample-result"><span>shop/pricing.py <ins>+1</ins> <del>−1</del></span><strong>View diff <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></strong></span>
           </span>
@@ -101,7 +101,7 @@
               <p class="cmd">A $30 voucher wiped out shipping on a $24 order. Make vouchers cover items only.</p>
               <p class="activity">Reproduced the bug <span>·</span> Edited pricing.py</p>
               <div class="answer">
-                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>NymCode</p>
+                <p class="author"><svg class="ico" aria-hidden="true"><use href="#nym"/></svg>NymCode</p>
                 <p>I limited the voucher to the items. The same order now costs <em>$5.50</em> instead of $0.00.</p>
                 <p class="location">shop/pricing.py<span> · line 7</span></p>
                 <pre class="diff" aria-label="One changed line"><del>- return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)</del>
@@ -114,7 +114,7 @@
               <p class="cmd">Let shoppers find “Café” by typing “cafe”. Ignore extra spaces and keep inactive products hidden.</p>
               <p class="activity">Edited src/search.ts <span>·</span> Edited src/terms.ts</p>
               <div class="answer">
-                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>NymCode</p>
+                <p class="author"><svg class="ico" aria-hidden="true"><use href="#nym"/></svg>NymCode</p>
                 <p>Search now ignores accents and spaces around the query. Product names still appear exactly as entered.</p>
                 <p class="location">Results for “cafe”</p>
                 <pre class="diff" aria-label="Search results before and after"><del>- Ice CAFE</del>
@@ -128,7 +128,7 @@
               <p class="cmd">Why do links break when a product ID contains a slash?</p>
               <p class="activity">Read src/route.mjs</p>
               <div class="answer">
-                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>NymCode</p>
+                <p class="author"><svg class="ico" aria-hidden="true"><use href="#nym"/></svg>NymCode</p>
                 <p>The URL builder joins the parts with a slash. It leaves slashes <em>inside</em> a product ID untouched.</p>
                 <p class="location">src/route.mjs<span> · line 2</span></p>
                 <pre class="diff">const path = segments.map(String).join("/");</pre>

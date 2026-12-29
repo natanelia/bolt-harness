@@ -1,6 +1,8 @@
 # NymCode website
 
-Open [index.html](../website/index.html) directly to preview NymCode. The pages run locally without an account or model. The N monogram in the navigation, favicon and train badge comes from [one SVG](../website/assets/nymcode.svg). The badge follows the cab in both camera views.
+Open [index.html](../website/index.html) directly to preview NymCode. The pages run locally without an account or model. The [winged N](../website/assets/nymcode.svg) has a [dark-background variant](../website/assets/nymcode-light.svg) and a [single-color version](../website/assets/nymcode-mono.svg). The [favicon](../website/assets/nymcode-favicon.svg) and small chat marks use solid tips so they stay legible at 16 pixels.
+
+The [enamel emblem](../website/assets/nymcode-cab.svg) is part of the cab paintwork in both WebP files. Its center is at (1486, 599) on desktop and (801, 1319) on mobile. Keep it in the artwork so the poster, WebGL and software renderer all use the same perspective.
 
 **Get NymCode** links to [source installation](BASH_INSTALL.md). The remaining download links identify the earlier Bolt packages. Keep their filenames and checksums intact. The published benchmarks also predate the rename. Update the release packager, reviewed downloads, checksums and site together before publishing NymCode binaries.
 

@@ -98,7 +98,6 @@ img, svg { display: block; }
   }
 }
 .brand { gap: 8px; justify-self: start; font-size: 27px; line-height: 1; font-weight: 715; letter-spacing: -.055em; }
-.brand img { filter: drop-shadow(0 2px 2px #135bc725); }
 .site-nav { gap: clamp(22px, 3vw, 48px); font-size: 15px; font-weight: 545; line-height: 1.2; letter-spacing: -.02em; }
 .site-nav a { padding-block: 12px; }
 .site-nav a, .jump, footer a, .play, .extras a { transition: color var(--ease); }
@@ -134,17 +133,6 @@ img, svg { display: block; }
   mask-image: linear-gradient(transparent, black 11%);
 }
 .journey canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* Cab badge at the painted nose on each poster, including without JS. */
-.journey::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("assets/nymcode.svg") no-repeat 90.34% 64.65% / 3.47% auto;
-  transform: var(--cab-pose, none);
-}
-@media (max-aspect-ratio: 5/6), (max-width: 680px) and (orientation: portrait) {
-  .journey::after { background-position: 86.87% 79.63%; background-size: 4.46% auto; }
-}
 .hero .bound { padding-block: clamp(118px, 9.25vw, 190px) clamp(38px, 4vw, 76px); }
 .hero h1 {
   font-size: min(6.15vw, 108px);
@@ -232,7 +220,7 @@ img, svg { display: block; }
 .sample-nymcode, .sample-result, .sample-result strong, .author { display: flex; align-items: center; gap: 6px; }
 .sample-nymcode { color: #86e9ba; font-size: .92em; }
 .sample-nymcode strong { margin-right: 7px; color: #fff; font-size: 1.08em; }
-.sample-nymcode svg:first-child, .author svg { color: #92cfff; stroke-width: 2.15; }
+.sample-nymcode svg:first-child, .author svg { color: #86e7ff; }
 .sample-result { font-size: .91em; justify-content: space-between; color: #cfe7fa; margin-top: .65em; }
 .sample-result ins, .sample-result del { text-decoration: none; }
 .sample-result ins { color: #86e9ba; }
