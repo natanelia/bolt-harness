@@ -694,6 +694,22 @@ footer .brand { font-size: 23px; margin-right: auto; }
 .bedrock-guide h2 { font-size: clamp(1.65rem, 3vw, 2.15rem); margin: 2.65rem 0 1rem; }
 .bedrock-guide p { color: var(--quiet); font-size: 1.1rem; margin: 1rem 0; line-height: 1.6; }
 .bedrock-guide aside { background: #fff1e7; border-radius: 1rem; padding: 1.2rem 1.4rem; margin: 1.6rem 0; }
-.bedrock-guide pre { margin: 1.2rem 0; padding: 1.25rem; color: #e8f1fa; background: #101d2b;
-  border-radius: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
-.bedrock-guide pre code { color: inherit; font-size: .9rem; background: none; padding: 0; }
+.bedrock-guide code { white-space: nowrap; user-select: all; }
+.bedrock-guide p strong { color: var(--ink); }
+.aws-example {
+  margin: 1.8rem 0 0; border-radius: 20px; padding: clamp(18px, 3vw, 30px);
+  background: radial-gradient(ellipse at 85% -4%, #183a56, transparent 80%), #0e2337;
+  color: #f9fcff; font: 435 clamp(.76rem, 1.65vw, .96rem)/1.68 var(--mono);
+  box-shadow: 0 12px 28px -14px #102b4755, inset 0 0 0 1px #ffffff2b;
+}
+.aws-example figcaption { display: flex; justify-content: space-between; font-size: .88em; color: #c1cdda; }
+.aws-example figcaption span { color: #fff; }
+.aws-example div { margin: 1em 0 1.45em; text-align: right; }
+.aws-example div code { background: #2a485f; display: inline-block; border-radius: .7em; padding: .3em .7em; user-select: all; }
+.aws-example > span { display: block; color: #c1cdda; }
+.aws-example ul { margin: .7em 0 0; padding-left: 1.4em; list-style: none; }
+.aws-example li { padding-block: .1em; }
+.aws-example li:first-child { color: #7ed4ff; font-weight: 580; }
+.aws-example li:first-child::before { content: "›"; display: inline-block; margin-left: -1.4em; width: 1.4em; }
+.aws-example li span { white-space: nowrap; }
+@media (max-width: 405px) { .aws-example li span { white-space: normal; } }

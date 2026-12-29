@@ -319,8 +319,11 @@ def static_checks(require_downloads, binary=None):
                         f"Missing anchor linked from {name}: {link}")
     check_examples({name: pages[name] for name in PAGES})
     guide = "".join(pages["bedrock.html"].parts)
-    require("AWS_BEARER_TOKEN_BEDROCK" in guide and "--allow-metered" in guide
-            and "AWS charges apply" in guide, "The Bedrock setup guide must explain billing")
+    require(all(x in guide for x in ("/login bedrock", "AWS profile", "SSO", "hidden prompt",
+            "AWS charges apply", "/login status", "/logout"))
+            and all(x not in guide for x in ("AWS_BEARER_TOKEN_BEDROCK", "bh chat", "--allow-metered")),
+            "Bedrock setup must explain in-chat profile and key selection, billing and logout")
+    require("/login bedrock" in "".join(pages["index.html"].parts), "Missing in-chat Bedrock command")
     check_screenshots(pages["index.html"], binary)
     print("Checked three product pages, the setup guide, local assets, anchors and all three project examples.")
     downloads(files, require_downloads)
@@ -333,6 +336,24 @@ ORIGIN = "https://bolt.invalid/"
 def fits(page, label):
     size = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     require(size <= 0, f"Horizontal overflow of {size}px at {label}")
+
+
+def check_bedrock(page):
+    page.goto(ORIGIN + "index.html#bedrock")
+    faq = page.locator("details#bedrock")
+    require(faq.evaluate("node => node.open"), "The Bedrock deep link must open the answer")
+    faq.locator('a[href="bedrock.html"]').click()
+    page.wait_for_url(ORIGIN + "bedrock.html")
+    page.evaluate("document.fonts.ready")
+    require(page.locator(".aws-example code").inner_text() == "/login bedrock",
+            "The sign-in command must be copyable without a shell prompt")
+    for width in (320, 390, 768, 1440):
+        page.set_viewport_size({"width": width, "height": 800})
+        fits(page, f"Bedrock guide {width}")
+        require(page.locator(".aws-example").evaluate(
+                "node => node.scrollWidth <= node.clientWidth"), "Account choices overflow")
+    page.get_by_role("link", name="Get Bolt").click()
+    page.wait_for_url(ORIGIN + "index.html#download")
 
 
 def check_example_tabs(page):
@@ -1155,6 +1176,7 @@ def browser_checks(executable, journey=False, captures=None):
         check_gallery(page)
         check_interactions(page)
         check_checkout(page)
+        check_bedrock(page)
         check_accessibility(page)
         check_platforms(context)
         context.close()

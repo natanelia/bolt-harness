@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Use Amazon Bedrock with Bolt</title>
-  <meta name="description" content="Start a Bolt chat using a short-term Amazon Bedrock API key and a model available to your AWS account.">
+  <meta name="description" content="Choose an AWS profile, sign in with SSO or enter a Bedrock key in Bolt. Pick a model and start coding.">
   <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -13,27 +13,31 @@
     <nav aria-label="Bolt"><a href="index.html" class="brand"><img src="assets/bolt.svg" width="30" height="30" alt="">Bolt</a>
       <a href="index.html#download" class="inline">Get Bolt</a></nav>
     <h1>Use Amazon Bedrock.</h1>
-    <p>Start a Bolt chat with a model in your AWS account. You’ll need the <a class="inline" href="index.html#download">Bolt preview</a>, a model ID and a short-term key.</p>
-    <aside><strong>AWS charges apply.</strong> Starting Bolt with <code>--allow-metered</code> authorizes paid calls without a hard dollar cap. Requests can send code, questions and tool results to AWS. Your ChatGPT subscription doesn’t cover these charges.</aside>
-    <h2>Choose a model</h2>
-    <p>Open Amazon Bedrock in the AWS console. Choose a region and an enabled model that supports Converse with named tool choice. Copy the model ID or inference profile ID. An ARN or display name won’t work. Cross-region profiles can send requests to other regions.</p>
-    <p>Generate a <a class="inline" href="https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html">short-term Bedrock API key</a>. Enter it only at a hidden terminal prompt or in your secret manager. Keep it out of chat and project files.</p>
-    <h2>Start on a Mac</h2>
-    <p>After you install the universal package, open Terminal in your project. Paste this block into zsh and answer the prompts. The key stays hidden and the temporary variable goes away when you exit Bolt.</p>
-    <pre><code>(
-  read -r "region?AWS region (e.g. us-east-1): " || exit 1
-  read -r "model?Model or inference profile ID: " || exit 1
-  read -rs "AWS_BEARER_TOKEN_BEDROCK?Bedrock API key (hidden): " || exit 1
-  echo
-  export AWS_BEARER_TOKEN_BEDROCK
-  bh chat --provider bedrock --region "$region" --model "$model" --allow-metered
-)</code></pre>
-    <h2>Using a secret manager</h2>
-    <p>On any platform, set <code>AWS_BEARER_TOKEN_BEDROCK</code> in Bolt’s environment. Replace the region and <code>YOUR_MODEL_ID</code> before starting. With a portable download, use the full path to <code>bh</code> or <code>bh.exe</code>.</p>
-    <pre><code>bh chat --provider bedrock --region us-east-1 --model YOUR_MODEL_ID --allow-metered</code></pre>
-    <h2>Check before you send</h2>
-    <p>Confirm the provider and model in Bolt. Type <code>/permissions</code> and choose <strong>Read only</strong> to explore. Try “Where do we calculate shipping?” when you’re ready to make a paid request. Type <code>/exit</code> to quit.</p>
-    <p>If AWS denies the request, check your key’s expiry, region, model access and IAM permissions. After rotating a key, start a new task.</p>
+    <p>Type <code>/login bedrock</code> in Bolt. Choose an existing AWS profile or use a Bedrock API key.</p>
+
+    <figure class="aws-example">
+      <figcaption><span>Bolt</span>Example</figcaption>
+      <div><code>/login bedrock</code></div>
+      <strong>Amazon Bedrock</strong>
+      <span>Choose how to sign in.</span>
+      <ul>
+        <li>work <span>· SSO · us-east-1</span></li>
+        <li>default <span>· AWS profile · eu-west-1</span></li>
+        <li>Paste a Bedrock API key <span>· hidden</span></li>
+      </ul>
+    </figure>
+
+    <h2>Choose how to sign in</h2>
+    <p><strong>Already use AWS?</strong> Select your profile and press Enter. Bolt reads your existing AWS config and credentials files. For SSO or an assumed role, install <a class="inline" href="https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html">AWS CLI v2</a>. If your SSO session has expired, choose <strong>Open browser</strong> to refresh it.</p>
+    <p><strong>Have a <a class="inline" href="https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html">Bedrock API key</a>?</strong> Choose the key option and paste it at the hidden prompt. Keep it for one chat or save it encrypted in Bolt’s vault. Never put the key in a chat message.</p>
+
+    <h2>Pick your model</h2>
+    <p>Check the region Bolt picked up from your config, or choose one. Select an available model or enter its ID. It needs to support Converse with named tool choice. Bolt can remember your selection for next time.</p>
+    <aside><strong>AWS charges apply.</strong> After you confirm, AWS bills model calls separately from ChatGPT, without a hard dollar cap. Tasks can send messages, code and tool results to AWS. Inference profiles may route requests across regions.</aside>
+
+    <h2>Start a conversation</h2>
+    <p>Use <code>/permissions</code> and choose <strong>Read only</strong> to explore. Ask something like “Where do we calculate shipping?”</p>
+    <p>Check your selection with <code>/login status</code>. Use <code>/login bedrock</code> to change accounts or models. Type <code>/logout</code> to disconnect Bolt while leaving your AWS files and sessions alone.</p>
   </main>
 </body>
 </html>

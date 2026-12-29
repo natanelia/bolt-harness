@@ -282,7 +282,7 @@
             <summary>How do I get started?</summary>
             <p><strong>On macOS</strong>, download the <a class="inline" href="#download">universal installer</a>. Check its SHA-256, open the .pkg and follow Apple Installer. Open Terminal in your project and run <code>bh</code>. This preview is unsigned and unnotarized. If macOS blocks it, leave your security settings intact.</p>
             <p><strong>Using an archive?</strong> Extract the download outside your project. Run the extracted <code>bh</code> or <code>bh.exe</code> from your project’s terminal using its full path.</p>
-            <p>In Bolt, type <code>/login</code> for ChatGPT, or see <a class="inline" href="#bedrock">Amazon Bedrock setup</a>. Ask a question or describe a change, then choose your project permissions.</p>
+            <p>In Bolt, type <code>/login</code> and choose ChatGPT or <a class="inline" href="#bedrock">Amazon Bedrock</a>. Ask a question or describe a change, then choose your project permissions.</p>
           </details>
           <details>
             <summary>Can I use my ChatGPT account?</summary>
@@ -290,7 +290,7 @@
           </details>
           <details id="bedrock">
             <summary>How do I use Amazon Bedrock?</summary>
-            <p>Choose a model in your AWS account and generate a short-term Bedrock API key. AWS bills your usage separately. Follow the <a class="inline" href="bedrock.html">Bedrock setup guide</a> for Mac Terminal or a secret manager. Keep the key out of chat.</p>
+            <p>Type <code>/login bedrock</code> in Bolt. Choose an existing AWS profile or enter a Bedrock API key at the hidden prompt. Pick a model and confirm AWS charges. <a class="inline" href="bedrock.html">See the setup guide</a>.</p>
           </details>
           <details>
             <summary>Can I work in two folders at once?</summary>
