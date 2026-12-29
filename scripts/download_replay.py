@@ -37,6 +37,20 @@ class Review:
         exact(checked["apps"], pins, "approved app hashes")
         return checked["dist"]["metadata"]
 
+    def sandbox(self, result):
+        """Do not accept a missing or stale access exercise under a new release pin."""
+        if self.gate.VERSION == "5.0.0-alpha.10":
+            return  # The first compact app had no cross-folder permission.
+        expected = dict(root="examples/checkout/shop", sibling="../tests/test_checkout.py",
+                        model_connected=False, found="test_checkout.py:7", lines=[7, 9],
+                        denied="Blocked Choose an eligible source path inside this project.",
+                        restart="Blocked No source files selected. Use --scope, --file, --context or --read.")
+        if self.gate.VERSION == "5.0.0-alpha.12":
+            expected.update(picker="filled then cleared", denied_names=True,
+                            restart="Blocked No source files selected. Use /permissions for this project "
+                                    "or /read PATH for one file.")
+        exact(result, expected, "installed cross-folder permissions")
+
     def receipts(self, folder, release):
         gate = self.gate
         data = parse(read(folder / "gate-replay.json"))
@@ -59,6 +73,7 @@ class Review:
         app = parse(raw)
         require(app["schema"] == "bolt.app-install/2" and app["archive"] == name and app["sha256"] == pins[name],
                 "Wrong installed app")
+        self.sandbox(app.get("sandbox"))
         install = app["installation"]
         host_check(release, encode(install["host"]))
         metadata = self.metadata(data, pins)
