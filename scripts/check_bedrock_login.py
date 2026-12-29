@@ -125,6 +125,18 @@ def check(binary,root):
         chat.send(b"2",must=b"Bedrock selected")
         chat.send(b"/login status",must=b"work")
     cases+=["existing_launcher_without_token"]
+    with terminal(binary,d,["chat"],AWS_PROFILE="work") as chat:
+        chat.read(PROMPT)
+        goal=b"Where is the invoice total calculated?"
+        chat.send(goal,PROMPT,b"/login")
+        chat.send(b"/login bedrock",b"Esc cancel",b"work")
+        chat.send(b"",b"Type to filter",b"Bedrock model")
+        chat.send(b"",b"Esc cancel",b"Connect to Bedrock")
+        response=chat.send(b"2",PROMPT,b"Bedrock selected")
+        assert goal not in response
+        chat.send(b"/edit",goal)
+        chat.send(b"\x15/login status",PROMPT,b"work")
+    cases+=["explicit_draft_recall_after_login"]
     d=fresh(root,"named")
     config_file,credentials=config(d)
     original=config_file.read_bytes(), credentials.read_bytes()

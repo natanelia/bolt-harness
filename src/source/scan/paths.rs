@@ -141,7 +141,7 @@ impl Lookup {
         let grants = grant.summary();
         let [("read tree", path)] = grants.as_slice() else {
             return Err(Problem::blocked(
-                "Use /files with a single /context or /scope directory.",
+                "Use /permissions to select the project or give /files a single /context or /scope directory.",
             ));
         };
         let (offset, comparison) = match self {

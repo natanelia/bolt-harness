@@ -1189,7 +1189,7 @@ impl Session {
             .from
             .as_ref()
             .or(self.setup.scope.fork.as_ref());
-        if selected.is_none() && grant.no_paths() {
+        if selected.is_none() && grant.no_paths() && !request.is_listing() {
             return Err(Problem::blocked(
                 "No source files selected. Use /permissions for this project or /read PATH for one file.",
             ));
@@ -1656,22 +1656,16 @@ pub fn run(
         }
         let switching =
             matches!(action, Action::Checkpoint(_)).then(|| session.setup.session.clone());
-        let connection_change = matches!(
-            action,
-            Action::Login(
-                login::Request::Bedrock
-                    | login::Request::Choose
-                    | login::Request::ChatGpt
-                    | login::Request::Disconnect { .. }
-            )
-        );
+        // The previous request stays in the local editor for explicit
+        // /edit after sign-in. Nothing is inserted or resent automatically.
+        let logout = matches!(action, Action::Login(login::Request::Disconnect { .. }));
         let outcome = control
             .during(|| session.perform(action, &cancel, &mut ui))
             .map_err(|_| {
                 Problem::recovery("Lost terminal control. Inspect the last task before continuing.")
             })?;
         if switching.is_some_and(|old| old != session.setup.session)
-            || connection_change && matches!(outcome, Status::Answered)
+            || logout && matches!(outcome, Status::Answered)
         {
             editor.forget();
         }
