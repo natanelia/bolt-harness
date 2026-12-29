@@ -109,9 +109,12 @@ def host_check(release, raw):
 def recovery_check(release, raw):
     if release.version == VERSION:
         import bench_recovery10 as resume
-    else:
+    elif release.version == "5.0.0-alpha.11":
         import bench_recovery11 as resume
-        require(release.version == resume.VERSION, "Unknown recovery release")
+    elif release.version == "5.0.0-alpha.12":
+        import bench_recovery12 as resume
+    else:
+        raise ValueError("Unknown recovery release")
     require(0 < len(raw) <= 2 * MIB, "Oversized recovery series")
     report = parse(raw)
     checksum = report.pop("sha256")
