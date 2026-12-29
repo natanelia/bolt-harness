@@ -266,8 +266,8 @@ def stage(bundle, digest, destination, verify, local=None, measurements=None, in
             disk.add(item.relative_to(destination).as_posix())
     require(disk == names and {"index.html", "checkout.html", "measurements.html", "guest.html"} <= pages.keys(),
             "Unexpected files or missing page")
-    packages = sum(name.endswith(".pkg") for name in names)
-    print(f"Verified {len(names)} files, {links(pages, names)} local references and {8 + int(bool(local)) + packages} release downloads.")
+    packages = sum(name.endswith((".pkg", ".tar.gz", ".zip")) for name in names if name.startswith("downloads/"))
+    print(f"Verified {len(names)} files, {links(pages, names)} local references and {packages} unsplit archive(s).")
 
 
 if __name__ == "__main__":

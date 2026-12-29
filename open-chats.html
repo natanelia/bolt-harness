@@ -1,0 +1,20 @@
+    <section class="method" id="open-chats" aria-labelledby="open-title" tabindex="-1">
+      <div>
+        <h2 id="open-title">Ten open chats</h2>
+        <small class="study">Bolt 5.0.0-alpha.14 · Linux x86-64</small>
+      </div>
+      <div>
+        <p>We ran 100 warm trials. Each time, we started one signed-out Bolt process in a fresh terminal, timed its first editable prompt, then opened nine more. All ten stayed open while we measured their combined memory.</p>
+        <table>
+          <caption>Controller memory and startup · 100 runs</caption>
+          <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">First prompt</th><td>0.58 ms</td><td>1.33 ms</td></tr>
+            <tr><th scope="row">One idle chat</th><td>1.96 MiB</td><td>2.04 MiB</td></tr>
+            <tr><th scope="row">Ten idle chats</th><td>2.65 MiB</td><td>2.69 MiB</td></tr>
+          </tbody>
+        </table>
+        <p>Linux proportional set size (PSS) splits shared pages across processes. That’s why ten chats can use much less than ten times the memory of one. These totals cover Bolt waiting for input. Active agents also need memory for context, tools, tests and any local models. The timing ends when Bolt finishes drawing the prompt. Model responses take additional time.</p>
+        <p><a class="evidence-link" href="assets/open-chats.txt" download>Download all 100 samples</a></p>
+      </div>
+    </section>

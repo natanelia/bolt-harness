@@ -8,15 +8,13 @@ import local_overlay as p
 
 
 class Companion(unittest.TestCase):
-    def test_download_and_guide(self):
-        path = p.ROOT/"dist/downloads"/p.NAME
-        content = p.regular(path, 5*p.MIB, p.HASH)
-        self.assertGreater(len(content), 0)
+    def test_guide_without_bundled_installer(self):
+        self.assertFalse((p.ROOT/"dist/downloads"/p.NAME).exists())
         page = (p.ROOT/"dist/local.html").read_text()
-        self.assertIn('href="downloads/'+p.NAME+'" download', page)
-        self.assertIn(f'<code id="digest">{p.HASH}</code>', page)
-        self.assertIn(f"{len(content)/p.MIB:.1f} MiB", page)
-        self.assertIn("5.0.0-alpha.12 and the 0.3.0 launcher", page)
+        self.assertNotIn(p.NAME, page)
+        self.assertNotIn(p.HASH, page)
+        self.assertIn("alpha.12 and the 0.3.0 launcher", page)
+        self.assertIn("github.com/natanelia/bolt-harness/tree/main/integrations/local/native", page)
         self.assertIn("openat2", page)
         self.assertNotIn("LOCAL_", page)
 
@@ -69,7 +67,7 @@ class Companion(unittest.TestCase):
     def test_previous_releases_unchanged(self):
         root = p.ROOT/"dist"
         header = (root/"index.html").read_text()
-        self.assertEqual(header.count('href="local.html"'), 2)
+        self.assertEqual(header.count('href="local.html"'), 1)
         text = (root/"downloads/SHA256SUMS").read_text()
         self.assertNotIn(p.NAME, text)
         self.assertNotIn("Bolt-Local", text)

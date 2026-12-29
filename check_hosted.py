@@ -79,7 +79,7 @@ def verify(directory, executable):
         pin, name = row.split("  ")
         check(name not in sums and len(pin) == 64, "Unexpected checksum data")
         sums[name] = pin
-    check(len(sums) == 9 and "Bolt-5.0.0-alpha.14-macos-universal.pkg" in sums, "Missing download checksums")
+    check(len(sums) == 3 and "bolt-measurements.zip" in sums, "Missing download checksums")
 
     def serve(route):
         if not route.request.url.startswith(origin + "/") or route.request.method != "GET":
@@ -116,10 +116,14 @@ def verify(directory, executable):
                   "Bedrock setup does not start in Bolt")
             page.get_by_role("link", name="Get Bolt", exact=True).click()
             page.wait_for_url(origin + "/index.html#download")
+            check(page.locator("#bash-line").inner_text().strip() ==
+                  "curl -fsSL https://raw.githubusercontent.com/natanelia/bolt-harness/main/install.sh | bash",
+                  "Wrong install command")
+            check(page.locator("#download a[download]").count() == 0, "Unexpected alternate installer")
             for name, pin in sums.items():
                 if name.endswith("-source.zip") and (root / "source.html").is_file():
-                    page.goto(origin + "/index.html#download")
-                    page.locator('#download a[href="source.html"]').click()
+                    page.goto(origin + "/measurements.html")
+                    page.locator('a[href="source.html"]').first.click()
                     page.wait_for_url(origin + "/source.html")
                     receive(page, page.locator("#get"), pin, name, 90000)
                     continue
@@ -132,7 +136,8 @@ def verify(directory, executable):
                 link = page.locator(f'a[href="downloads/{name}"][download]:visible').last
                 receive(page, link, pin, name)
             page.goto(origin + "/index.html#download")
-            page.locator('#download a[href="guest.html"]').click()
+            page.get_by_text("Can Bolt run my tests?", exact=True).click()
+            page.locator('a[href="guest.html"]').click()
             page.wait_for_url(origin + "/guest.html")
             guest, = (name for name in sums if name.endswith("-linux-guest.tar.gz"))
             receive(page, page.locator("#get"), sums[guest], guest, 90000)
@@ -143,7 +148,7 @@ def verify(directory, executable):
             check(count > 1 and parts == [f"downloads/guest-{i:02}.bin" for i in range(1, count + 1)],
                   "Incomplete or duplicate guest download")
             check(not errors, f"Unexpected page or request errors ({len(errors)})")
-            print(f"Verified 8 screenshots and 9 downloads in Chromium, including the guest rebuilt from {count} parts.")
+            print(f"Verified 8 screenshots and 3 downloads in Chromium, including the guest rebuilt from {count} parts.")
         finally:
             client.close()
             browser.close()

@@ -50,8 +50,9 @@ def inspect(site, chromium, out=None):
         page = context.new_page()
         page.set_default_timeout(7500)
         page.on("pageerror", lambda x: errors.append(str(x)))
-        page.goto(ORIGIN+"/index.html#download")
-        page.get_by_role("link", name="Bolt Local for Linux").click()
+        page.goto(ORIGIN+"/index.html#faq")
+        page.get_by_text("Can I use my ChatGPT account?", exact=True).click()
+        page.get_by_role("link", name="use a local model on Linux").click()
         page.wait_for_url(ORIGIN+"/local.html")
         require(page.get_by_role("heading", level=1).count() == 1, "Heading count")
         page.evaluate("document.fonts.ready")
@@ -101,10 +102,6 @@ def inspect(site, chromium, out=None):
                 require(page.locator("#example-title").bounding_box()["y"]
                         >= page.locator("header").bounding_box()["height"], "Title hidden by header")
                 page.goto(ORIGIN+"/local.html")
-        page.get_by_text("Verify download", exact=True).click()
-        page.get_by_role("button", name="Copy SHA-256").click()
-        page.wait_for_function("document.querySelector('#notice').textContent === 'SHA-256 copied'")
-        require(page.evaluate("navigator.clipboard.readText()") == HASH, "Wrong checksum")
         page.get_by_role("button", name="Copy question").click()
         page.wait_for_function("document.querySelector('#notice').textContent === 'Question copied'")
         require(page.evaluate("navigator.clipboard.readText()") == page.locator("#prompt").text_content(),
@@ -114,7 +111,7 @@ def inspect(site, chromium, out=None):
         # A real Chromium download leaves the route interceptor. Validate the exact
         # browser-visible links and stream their intercepted contents in this offline test.
         page.get_by_text("Why does the first answer take longer?", exact=True).click()
-        for name in [NAME, "Bolt-Local-SHA256SUMS.txt", "Bolt-Local-startup.jsonl"]:
+        for name in ["Bolt-Local-startup.jsonl"]:
             link = page.locator(f'a[download][href="downloads/{name}"]')
             require(link.is_visible(), "Missing download")
             digest = link.evaluate("""async a => {
@@ -124,21 +121,16 @@ def inspect(site, chromium, out=None):
             }""")
             path = site/"downloads"/name
             require(digest == sha256(path.read_bytes()).hexdigest(), "Unexpected browser payload")
-            if name == NAME:
-                require(digest == HASH, "Invalid binary")
-            elif name.endswith(".txt"):
-                require(path.read_text() == f"{HASH}  {NAME}\n", "Invalid checksum file")
-            else:
-                check_rows(path, page.locator("body").inner_text())
+            check_rows(path, page.locator("body").inner_text())
         page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
-        page.locator('button[data-copy="digest"]').click()
+        page.locator('button[data-copy="prompt"]').click()
         page.wait_for_function("document.querySelector('#notice').textContent.startsWith('Use your')")
-        require(page.evaluate("getSelection().toString()") == HASH, "Manual copy unavailable")
+        require(page.evaluate("getSelection().toString()") == page.locator("#prompt").text_content(), "Manual copy unavailable")
         context.close()
         client.close()
         require(not errors, str(errors))
     print("Checked", len(sizes), "viewports with details open and closed, phone navigation, copy controls,"
-          " fallback selection and three exact download payloads.")
+          " fallback selection and the launch samples.")
 
 
 if __name__ == "__main__":
