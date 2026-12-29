@@ -96,10 +96,12 @@ def check(binary,root):
     config(d)
     with terminal(binary,d,["chat"]) as chat:
         chat.read(PROMPT)
-        help_text=re.sub(rb"\x1b\[[0-9;]*m",b"",chat.send(b"/help",PROMPT,b"/login bedrock"))
-        assert b"/login bedrock  AWS profile or Bedrock API key" in help_text
+        help_text=re.sub(rb"\x1b\[[0-9;]*m",b"",chat.send(b"/help",PROMPT,b"/bedrock"))
+        assert re.search(rb"/bedrock +AWS profile or Bedrock API key",help_text)
+        assert re.search(rb"/openai +Sign in with your ChatGPT plan",help_text)
         chat.send(b"/permissions",PROMPT,b"Sign in to ChatGPT or Amazon Bedrock with /login")
-        chat.send(b"/login",b"Esc cancel",b"Amazon Bedrock")
+        picker=chat.send(b"/login",b"Esc cancel",b"Amazon Bedrock")
+        assert b"/bedrock" in picker and b"/openai" in picker
         chat.send(b"\x1b[B",b"Esc cancel",enter=False)
         chat.send(b"",b"Esc cancel",b"work")
         chat.send(b"work",b"Type to filter",b"eu-west-1")
@@ -112,6 +114,28 @@ def check(binary,root):
         chat.send(b"\x1b",PROMPT,b"cancelled",enter=False)
         chat.send(b"/login status",PROMPT,b"work")
     cases+=["help_spacing","provider_hint","ansi_provider","arrow_keys","type_to_filter","escape"]
+
+    with terminal(binary,d,["chat"],NO_COLOR="1") as chat:
+        chat.read(PROMPT)
+        def menu(keys):
+            return chat.send(keys,b"Esc close",enter=False)
+        def cancel():
+            chat.send(b"\x1b",PROMPT,b"Sign-in cancelled",enter=False)
+        panel=menu(b"/login")
+        assert panel.index(b"/bedrock") < panel.index(b"/openai")
+        assert b"/openai" in menu(b" ")
+        filtered=menu(b"b")
+        assert b"/bedrock" in filtered and b"/openai" not in filtered
+        chat.send(b"\t",b"Enter ",b"/login bedrock ",enter=False)
+        chat.send(b"",b"Esc cancel",b"work")
+        cancel()
+        chat.send(b"/bedrock",b"Esc cancel",b"work")
+        cancel()
+        chat.send(b"/login",b"Esc cancel")
+        chat.send(b"/bedrock",b"work")
+        cancel()
+        chat.send(b"/login status",PROMPT,b"Signed out")
+    cases+=["inline_providers","filter_and_tab","bedrock_shortcut","picker_slash_filter"]
     numbers=fresh(root,"numeric")
     shared,creds=config(numbers)
     with shared.open("a") as out:

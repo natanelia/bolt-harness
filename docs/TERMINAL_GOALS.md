@@ -8,6 +8,10 @@ Managed limits, spending controls, memory and storage budgets, context size and 
 
 ## In the terminal
 
+**Choose a provider.** Starting with the alpha.14 development build, typing `/login` shows `/bedrock` for Amazon Bedrock and `/openai` for your ChatGPT plan. Press Space to show only providers, then type the first few letters or use ↑ and ↓. Tab fills the choice and Enter starts sign-in. You can also type either shortcut directly. The menu uses local hints and makes no network requests.
+
+Press Enter on `/login` to open the numbered picker. The earlier `/login bedrock`, `/login chatgpt` and `/login status` commands still work.
+
 **Save a session from chat.** In alpha.12, `/session new` starts recording future task references. To return, type `/sessions`, inspect a row with `/session 1` and use `/session open 1` to continue there. An open starts with fresh model context. [How session history works](SESSIONS.md#stay-in-the-terminal)
 
 Type `/` for commands. Use ↑ and ↓ to choose, Tab to fill in the command, and Esc to close the list. Enter on a partial name fills it in. Press Enter on a complete command to run it. Type `?` in an empty prompt for keyboard shortcuts. Use Ctrl+J for another line, Ctrl+U to clear the draft and ↑ in an empty prompt to recall a request. Ctrl or Alt plus an arrow moves by word in terminals that send these key sequences.

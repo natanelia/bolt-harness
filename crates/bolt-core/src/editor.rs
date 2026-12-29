@@ -58,7 +58,9 @@ impl Editor {
         self.cursor = self.draft.len();
     }
     pub fn forget(&mut self) {
+        let arguments = self.composer.arguments;
         *self = Self::interactive(self.composer.entries, self.composer.color);
+        self.composer.arguments = arguments;
     }
     fn refilter(&mut self) {
         self.cancel_names();

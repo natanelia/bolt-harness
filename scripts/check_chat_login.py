@@ -99,8 +99,11 @@ def check(binary):
         # No valid challenge is ever submitted and no real profile is used.
         with terminal(binary, home, ["chat", "--print", "--account", "work"]) as (_, fd, _):
             clean(receive(fd, PLAIN))
-            for key in (b"x\r", b"\x1b[200~invalid\r\x1b[201~\r"):
-                os.write(fd, b"/login chatgpt\r")
+            for command, key in ((b"/login chatgpt", b"x\r"),
+                                 (b"/login chatgpt", b"\x1b[200~invalid\r\x1b[201~\r"),
+                                 (b"/openai", b"x\r"), (b"/login openai", b"x\r"),
+                                 (b"/login /openai", b"x\r")):
+                os.write(fd, command + b"\r")
                 data = clean(receive(fd, b"Pasting is disabled."))
                 require(b"Sign in to ChatGPT" in data and b"Bolt profile work" in data
                         and re.search(rb"Type [0-9a-f]{8} and press Enter", data),
@@ -112,7 +115,7 @@ def check(binary):
             require("work · Signed out".encode() in clean(receive(fd, PLAIN)),
                     "Cancellation changed the selected profile")
             os.write(fd, b"/exit\r")
-            cases.extend(("mismatch", "paste"))
+            cases.extend(("mismatch", "paste", "openai_shortcut", "login_openai", "login_slash_openai"))
         clean(b"")
         return cases
 

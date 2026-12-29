@@ -32,7 +32,7 @@ Start Bolt in a project folder using the full path to the executable. To try the
 
 **Before sending a message**, check the selected model. Even with Sandboxed access, the model can receive your message, recent conversation, permitted source (including untracked code), paths and tool results. Cloud requests can use quota or credits. [Account and data details](docs/CHATGPT.md#what-the-direct-provider-sends)
 
-1. Enter `/login` and choose **ChatGPT** or **Amazon Bedrock**. Sign in with ChatGPT in your browser or [choose your AWS profile](docs/BEDROCK_START.md). AWS charges apply to Bedrock model calls.
+1. Type `/login` to choose **Amazon Bedrock** or **ChatGPT**. In the alpha.14 development build, you can also type `/bedrock` to [choose your AWS profile](docs/BEDROCK_START.md) or `/openai` to sign in with your ChatGPT plan. AWS charges apply to Bedrock model calls.
 2. Enter `/permissions`, type **r** and press Enter for **Read only**. Check the folder and model with `/show`.
 3. Ask in plain language.
 

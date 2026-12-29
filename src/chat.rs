@@ -51,7 +51,8 @@ const GUIDE: &str =
   /statusline   customize the bottom bar        /status  usage and limits
   /cache [auto|prefix]   see reuse or choose ChatGPT cache boundaries
   /login        ChatGPT or Amazon Bedrock       /login status  check locally
-  /login bedrock  connect an AWS profile or key  /logout  remove the Bedrock sign-in
+  /bedrock      AWS profile or API key          /openai  sign in with ChatGPT
+  /logout       remove the Bedrock sign-in
   /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
@@ -439,6 +440,11 @@ impl Session {
         Ok(id.into())
     }
     fn parse(&mut self, op: &str, arg: &str, ordinary: bool) -> Result<Action> {
+        let (op, arg) = if arg.is_empty() && matches!(op, "bedrock" | "openai") {
+            ("login", op)
+        } else {
+            (op, arg)
+        };
         if matches!(op, "project" | "permissions" | "untrust" | "login") {
             // A newly granted project, even with the same permission, starts
             // with a fresh comparison. The model prefix is independent.
@@ -1457,7 +1463,7 @@ pub fn run(
         Editor::default()
     } else {
         session.welcome(color, profile.as_deref());
-        Editor::interactive(palette::COMMANDS, color)
+        Editor::interactive(palette::COMMANDS, color).with_arguments("login", palette::PROVIDERS)
     };
     let mut picker = completion::Picker::default();
     if matches!(session.setup.provider, Route::Bedrock) {
@@ -1603,7 +1609,7 @@ pub fn run(
             _ => {}
         }
         let goal = matches!(op, "ask" | "fix");
-        if goal || op == "login" {
+        if goal || matches!(op, "login" | "bedrock" | "openai") {
             session.bar.sample = None;
         }
         let parsed = if goal && !arg.is_empty() && session.offer_preview(arg) {

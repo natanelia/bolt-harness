@@ -18,10 +18,10 @@ impl Request {
         match arg {
             "" => Ok(Self::Choose),
             "status" => Ok(Self::Status),
-            "chatgpt" => Ok(Self::ChatGpt),
-            "bedrock" | "amazon-bedrock" => Ok(Self::Bedrock),
+            "openai" | "/openai" | "chatgpt" => Ok(Self::ChatGpt),
+            "bedrock" | "/bedrock" | "amazon-bedrock" => Ok(Self::Bedrock),
             _ => Err(Problem::blocked(
-                "Use /login or /login status. Choose /login bedrock for AWS. Never paste credentials in chat.",
+                "Use /login or /login status. Choose /openai or /bedrock. Never paste credentials in chat.",
             )),
         }
     }
@@ -70,8 +70,8 @@ impl Session {
                 "Sign in",
                 "",
                 &[
-                    "ChatGPT  ·  Use your plan".into(),
-                    "Amazon Bedrock  ·  AWS profile or API key".into(),
+                    "/openai   ·  ChatGPT plan".into(),
+                    "/bedrock  ·  Amazon Bedrock".into(),
                 ],
                 usize::from(aws),
                 self.plain,
@@ -127,8 +127,12 @@ mod tests {
     #[test]
     fn explicit_providers_only_and_no_credentials_in_commands() {
         assert!(matches!(Request::parse("status"), Ok(Request::Status)));
-        assert!(matches!(Request::parse("chatgpt"), Ok(Request::ChatGpt)));
-        assert!(matches!(Request::parse("bedrock"), Ok(Request::Bedrock)));
+        for name in ["chatgpt", "openai", "/openai"] {
+            assert!(matches!(Request::parse(name), Ok(Request::ChatGpt)));
+        }
+        for name in ["bedrock", "amazon-bedrock", "/bedrock"] {
+            assert!(matches!(Request::parse(name), Ok(Request::Bedrock)));
+        }
         for arg in [
             "--account dev",
             "second",
@@ -136,6 +140,9 @@ mod tests {
             "status other",
             "--no-browser",
             "bedrock secret",
+            "/openai secret",
+            "openai extra",
+            "//bedrock",
             "bedrock --profile work",
         ] {
             assert!(Request::parse(arg).is_err());

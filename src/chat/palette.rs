@@ -1,11 +1,18 @@
 //! Slash command discovery. Display order is the ranking. The editor may
 //! borrow and prefix-filter these rows. Only chat dispatch interprets input.
+pub(super) static PROVIDERS: &[(&str, &str)] = &[
+    ("bedrock", "Amazon Bedrock · AWS profile or API key"),
+    ("openai", "OpenAI · ChatGPT plan"),
+];
+
 pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("login", "Sign in with ChatGPT or Amazon Bedrock"),
     ("help", "Show commands and examples"),
     ("fix", "Request a change"),
     ("review", "Inspect changes and test results"),
     ("clear", "Reset file access, checks and add-ons"),
+    ("bedrock", "Sign in to Amazon Bedrock"),
+    ("openai", "Sign in to OpenAI with ChatGPT"),
     ("statusline", "Customize the bottom bar"),
     ("status", "See model, access, limits and usage"),
     ("ask", "Ask a read-only question"),
@@ -75,9 +82,17 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::COMMANDS;
+    use super::{COMMANDS, PROVIDERS};
     use crate::chat::{GUIDE, split};
     use std::collections::BTreeSet;
+
+    #[test]
+    fn provider_suggestions_are_also_commands() {
+        for &(name, _) in PROVIDERS {
+            assert!(COMMANDS.iter().any(|row| row.0 == name));
+            assert!(crate::chat::login::Request::parse(name).is_ok());
+        }
+    }
 
     #[test]
     fn rows_are_unique_displayable_command_tokens() {

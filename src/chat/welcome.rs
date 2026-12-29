@@ -136,7 +136,8 @@ impl Session {
         };
         if matches!(self.setup.provider, Route::ChatGpt | Route::Bedrock) {
             row("/login", "ChatGPT or Amazon Bedrock", "Sign in");
-            row("/login bedrock", "AWS profile or Bedrock API key", "AWS");
+            row("/bedrock", "AWS profile or Bedrock API key", "AWS");
+            row("/openai", "Sign in with your ChatGPT plan", "ChatGPT");
         }
         row("/permissions", "Change access for this chat", "Permissions");
         row("/untrust", "Forget project trust", "Forget trust");
