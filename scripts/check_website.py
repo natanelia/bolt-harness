@@ -557,7 +557,7 @@ def check_home(page):
 
 def check_downloads(page):
     require(page.locator("#download .systems a[download]:visible").count() == 5
-            and page.locator("#download .extras a[download]:visible").count() == 3, "Incomplete downloads")
+            and page.locator("#download .extras a[download]:visible").count() == 4, "Incomplete downloads")
     fits(page, "download list")
 
 
@@ -589,7 +589,7 @@ def check_accessibility(page):
 def check_platforms(context):
     """Browser identity hints choose real download links, never synthesize URLs."""
     for platform, family, agent, expected in (
-            ("MacIntel", "macOS", "macOS", "macos-universal.tar.gz"),
+            ("MacIntel", "macOS", "macOS", "macos-universal.pkg"),
             ("Win32", "Windows", "Win64", "windows-x86_64.zip"),
             ("Win32", "Windows", "Windows ARM64", "windows-arm64.zip"),
             ("Linux x86_64", "Linux", "Linux", "linux-x86_64.tar.gz"),
