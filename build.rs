@@ -57,6 +57,7 @@ const INPUTS: &[&str] = &[
     "src/chat/statusline.rs",
     "src/chat/statusline/picker.rs",
     "src/chat/statusline/usage.rs",
+    "src/chat/update.rs",
     "src/chat/welcome.rs",
     "src/codex.txt",
     "src/console.rs",

@@ -1,0 +1,78 @@
+#!/bin/bash
+# Unprivileged, run only by the interactive Mac client with a clean environment.
+set -euo pipefail
+umask 077
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 GH_NO_EXTENSION_UPDATE_NOTIFIER=1
+cd /
+repo=natanelia/bolt-harness
+prefs=org.bolt.harness.updates
+current=@BUILD@
+action=${1-}
+now=$(date +%s)
+case "$action" in
+    on) defaults write "$prefs" enabled -bool true ;;
+    off) defaults write "$prefs" enabled -bool false; echo off; exit ;;
+    startup)
+        [[ $(defaults read "$prefs" enabled 2>/dev/null) == 1 ]] || exit 0
+        last=$(defaults read "$prefs" checked 2>/dev/null || echo 0)
+        if [[ $last =~ ^[1-9][0-9]{0,10}$ ]] && (( now >= last && now - last < 86400 )); then
+            defaults read "$prefs" offer 2>/dev/null || true
+            exit 0
+        fi ;;
+    check|install) ;;
+    *) exit 2 ;;
+esac
+for cli in /opt/homebrew/bin/gh /usr/local/bin/gh; do
+    [[ -x $cli ]] && break
+done
+[[ -x $cli ]] || exit 1
+# Bound both API lookups and package transfers, including a stalled credential helper.
+fetch() {
+    /usr/bin/perl -e 'alarm shift; exec @ARGV or die' "$1" "$cli" "${@:2}"
+}
+if [[ $action != install ]]; then
+    # Only a published release with the exact installer asset is an offer.
+    rows=$(fetch 12 api --hostname github.com "repos/$repo/releases?per_page=100" --jq '
+      .[] | select(.draft == false) | .tag_name as $tag |
+      .assets[] | select(.state == "uploaded" and .size > 0 and .size <= 33554432) |
+      select(.name == ("Bolt-" + ($tag | ltrimstr("v")) + "-macos-universal.pkg")) |
+      $tag | select(test("^v5[.]0[.]0-alpha[.][1-9][0-9]{0,5}$"))')
+    best=0
+    while IFS= read -r tag; do
+        [[ $tag =~ ^v5\.0\.0-alpha\.([1-9][0-9]{0,5})$ ]] || continue
+        n=${BASH_REMATCH[1]}
+        if (( n > best )); then best=$n; fi
+    done <<< "$rows"
+    (( best > 0 )) || exit 1
+    answer=current
+    if (( best > current )); then answer=5.0.0-alpha.$best; fi
+    if [[ $(defaults read "$prefs" enabled 2>/dev/null) == 1 ]]; then
+        defaults write "$prefs" offer -string "$answer"
+        defaults write "$prefs" checked -int "$now"
+    fi
+    echo "$answer"
+    exit 0
+fi
+n=${2-}
+[[ $n =~ ^[1-9][0-9]{0,5}$ ]] && (( n > current )) || exit 2
+version=5.0.0-alpha.$n
+work=$(mktemp -d /private/tmp/bolt-update.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+file="Bolt-$version-macos-universal.pkg"
+if ! (ulimit -f 32768; fetch 90 release download "v$version" --repo "github.com/$repo" --pattern "$file" --output "$work/update.pkg"); then
+    echo failed; exit 0
+fi
+# The system prompt only authorizes the fixed, root-owned installer helper.
+# A successful download is never authority to install.
+if /usr/bin/osascript - "$work/update.pkg" "$n" <<'APPLESCRIPT' >/dev/null
+on run argv
+    set helper to "/Library/Application Support/Bolt/5.0.0-alpha.@BUILD@/install"
+    set cmd to quoted form of helper & " " & quoted form of (item 1 of argv) & " " & quoted form of (item 2 of argv)
+    do shell script cmd with administrator privileges
+end run
+APPLESCRIPT
+then
+    echo installed
+else
+    echo failed
+fi

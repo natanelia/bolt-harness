@@ -13,6 +13,8 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("clear", "Reset file access, checks and add-ons"),
     ("bedrock", "Sign in to Amazon Bedrock"),
     ("openai", "Sign in to OpenAI with ChatGPT"),
+    #[cfg(target_os = "macos")]
+    ("update", "Check for a Mac update · on, off or install"),
     ("statusline", "Customize the bottom bar"),
     ("status", "See model, access, limits and usage"),
     ("ask", "Ask a read-only question"),

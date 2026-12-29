@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+[[ $3 == / ]]
+for p in /usr /usr/local /usr/local/bin /Library '/Library/Application Support' '/Library/Application Support/Bolt'; do
+    [[ ! -L $p && ( ! -e $p || -d $p ) ]] || exit 1
+done
+dir='/Library/Application Support/Bolt'
+if [[ -d $dir ]]; then
+    [[ $(stat -f %u "$dir") == 0 ]]
+    (( (8#$(stat -f %Lp "$dir") & 022) == 0 ))
+fi
+[[ ! -e "$dir/5.0.0-alpha.@BUILD@" && ! -L "$dir/5.0.0-alpha.@BUILD@" ]]
+bin=/usr/local/bin/bh
+[[ ! -L $bin ]]
+if [[ -e $bin ]]; then
+    [[ -f $bin && $(stat -f %u "$bin") == 0 && $(stat -f %l "$bin") == 1 ]]
+    old=$(pkgutil --pkg-info org.bolt.harness.cli | awk '/^version: / {print $2}')
+    [[ $old =~ ^5\.0\.0\.([1-9][0-9]{0,5})$ ]] || exit 1
+    prior=${BASH_REMATCH[1]}
+    (( prior < @BUILD@ ))
+    if [[ $prior == 14 ]]; then
+        [[ $(shasum -a 256 "$bin" | awk '{print $1}') == 0aaa5936973e7f827e19268c5101b0a0614a74bc081d888f8a9c85a5438a8bd7 ]]
+    else
+        codesign --verify --strict --all-architectures -R='anchor apple generic and identifier "org.bolt.harness.cli" and certificate leaf[subject.OU] = "@TEAM@"' "$bin"
+    fi
+fi

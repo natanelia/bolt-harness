@@ -19,6 +19,8 @@ mod proposal;
 mod review;
 mod start;
 pub(crate) mod statusline;
+#[cfg(any(target_os = "macos", test))]
+mod update;
 mod welcome;
 use crate::{
     Command, Setup, dispatch,
@@ -1465,6 +1467,8 @@ pub fn run(
         session.welcome(color, profile.as_deref());
         Editor::interactive(palette::COMMANDS, color).with_arguments("login", palette::PROVIDERS)
     };
+    #[cfg(target_os = "macos")]
+    let mut updates = update::Updates::open(&session.limits);
     let mut picker = completion::Picker::default();
     if matches!(session.setup.provider, Route::Bedrock) {
         // An existing launcher may supply the paid route and model without
@@ -1534,6 +1538,8 @@ pub fn run(
             .map_err(|e| Problem::io("Terminal disconnected", e))?;
         // A deadline or signal may have interrupted a partially typed
         // confirmation. Its suffix must never become a goal or command.
+        #[cfg(target_os = "macos")]
+        updates.poll();
         let discard = std::mem::take(&mut session.unfinished_confirmation);
         let label = if discard {
             println!("  Unfinished confirmation. Press Enter to discard the rest of the line.");
@@ -1572,6 +1578,11 @@ pub fn run(
         }
         match op {
             "exit" | "quit" if arg.is_empty() => break,
+            #[cfg(target_os = "macos")]
+            "update" => {
+                updates.command(arg);
+                continue;
+            }
             "statusline" => {
                 session.configure_status(arg, &cancel, color)?;
                 continue;
