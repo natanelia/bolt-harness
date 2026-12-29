@@ -6,8 +6,11 @@ import unittest
 
 import archived10
 import archived11
+import archived12
 import check_pricing11
+import check_pricing12
 import check_release11
+import check_release12
 import recorded_reader
 
 
@@ -35,7 +38,7 @@ class Reader(unittest.TestCase):
             recorded_reader.verified(path, versions, "demo", root=root)
 
     def test_all_recorded_inputs_match_reviewed_readers(self):
-        for archive in (archived10, archived11):
+        for archive in (archived10, archived11, archived12):
             for path, (recorded, live) in archive.RECORDS.items():
                 with self.subTest(path=path, archive=archive.__name__):
                     self.assertNotEqual(live, recorded)
@@ -48,6 +51,17 @@ class Reader(unittest.TestCase):
         before, current = summary(True), summary(False)
         for name, key in (("check_addon_repair", "producer"), ("check_pricing11", "wrapper")):
             recorded, reviewed = archived11.RECORDS[f"scripts/{name}.py"]
+            self.assertEqual(before.pop(key), recorded)
+            self.assertEqual(current.pop(key), reviewed)
+        self.assertEqual(before, current)
+
+    def test_new_checkout_capture_keeps_live_identities(self):
+        def summary(archived):
+            driver = check_pricing12.driver(archived=archived)
+            return driver.reference(check_release12.LAB / check_pricing12.REPAIR, check_release12.EXECUTABLE)[0]
+        before, current = summary(True), summary(False)
+        for name, key in (("check_addon_repair", "producer"), ("check_pricing12", "recorder")):
+            recorded, reviewed = archived12.RECORDS[f"scripts/{name}.py"]
             self.assertEqual(before.pop(key), recorded)
             self.assertEqual(current.pop(key), reviewed)
         self.assertEqual(before, current)

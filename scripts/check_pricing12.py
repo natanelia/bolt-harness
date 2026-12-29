@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare the alpha.12 checkout repair with a plausible wrong patch in fresh offline guests."""
 from pathlib import Path
+import archived12
 import check_pricing11 as reference
 import check_release12 as release
 import preview_study
@@ -17,14 +18,17 @@ REPAIR, FOLDER, FILES = _engine.REPAIR, _engine.FOLDER, _engine.FILES
 
 
 def driver(*, archived=False):
-    # The current controller and recorder are pinned in both directions.
-    # Never use the historical alpha.11 hash map for a new observation.
+    # Only the offline replay may resolve an earlier recorder. Captures
+    # always bind the files that actually produced their observations.
     study = _reference(archived=False)
     original = study.reference
 
     def identify(path, binary):
         summary, trials, patch = original(path, binary)
-        summary.update(schema="bolt.checkout-boundaries/6", recorder=sha(HERE),
+        if archived:
+            summary["producer"] = archived12.recorder(Path(reference.repair.__file__))
+        recorder = archived12.recorder(HERE) if archived else sha(HERE)
+        summary.update(schema="bolt.checkout-boundaries/6", recorder=recorder,
                        loader=sha(Path(preview_study.__file__)))
         return summary, trials, patch
 

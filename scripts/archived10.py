@@ -28,7 +28,7 @@ RECORDS = {
     ),
     "scripts/check_addon_repair.py": (
         "aed1cd43f9d5d01a269edfed5507a913babbeed4ed353c8ad586397451433709",
-        "270380a3e1cc6ce7a957b75343276dfb9428c14ee4b13d329cbe495ff642c72d",
+        "74ba53e4d50739361b9718f6cfe1aeb5026daebe9d1b8140d8b114b50c5278fe",
     ),
     "scripts/check_pricing10.py": (
         "833a5c5fa539994b8ba51f52e6febe83eb47d6963284bbf06fa7256949b2149a",

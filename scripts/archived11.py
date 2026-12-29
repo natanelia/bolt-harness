@@ -18,7 +18,7 @@ RECORDS = {
     # Replay .11 from its immutable checker source on subsequent releases.
     "scripts/check_addon_repair.py": (
         "95737f9ca097a7447df67f93a4bbfdc60d2630dd9e1ce14ea12adbb25a6dfed7",
-        "270380a3e1cc6ce7a957b75343276dfb9428c14ee4b13d329cbe495ff642c72d",
+        "74ba53e4d50739361b9718f6cfe1aeb5026daebe9d1b8140d8b114b50c5278fe",
     ),
     # Only offline replay reads this map. New captures require matching sources.
     "scripts/check_pricing11.py": (

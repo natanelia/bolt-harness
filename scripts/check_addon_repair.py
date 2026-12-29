@@ -27,6 +27,7 @@ import time
 
 import archived10
 import check_release11 as alpha11
+import check_release12 as alpha12
 import audit_platforms as platforms
 import audit_platforms8 as alpha8
 import bench_engine_probe as engine
@@ -318,6 +319,8 @@ def audit_report(path: Path, sha256: str):
         source = receipt_inputs(sha256)
     elif sha256 == alpha11.EXECUTABLE:
         source = alpha11.input_files()
+    elif sha256 == alpha12.EXECUTABLE:
+        source = alpha12.input_files()
     else:
         source = platforms.current_inputs(ROOT)
     _, checker = check_fingerprint(source, engine.IMAGE, True)
