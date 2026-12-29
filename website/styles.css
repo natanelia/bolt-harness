@@ -124,7 +124,7 @@ img, svg { display: block; }
 }
 .hero picture, .hero picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero picture { z-index: -2; overflow: hidden; }
-.hero picture img { object-fit: cover; object-position: 62% 62%; }
+.hero picture img { object-fit: cover; object-position: 84% 56%; }
 .hero .bound { padding-block: clamp(118px, 9.25vw, 190px) clamp(38px, 4vw, 76px); }
 .hero h1 {
   font-size: clamp(70px, 7.5vw, 132px);
@@ -476,7 +476,7 @@ footer .brand { font-size: 23px; margin-right: auto; }
 }
 @media (max-width: 1180px) {
   :root { --gutter: 5.5vw; }
-  .hero picture img { object-position: 77% bottom; }
+  .hero picture img { object-position: 84% bottom; }
   .hero h1 + p { width: 46vw; max-width: 460px; font-size: 17px; }
   .hero-actions { gap: 16px; }
   .get a { padding-left: 18px; }
@@ -491,7 +491,11 @@ footer .brand { font-size: 23px; margin-right: auto; }
   .site-nav { font-size: 14px; justify-self: center; gap: 20px; }
   .nav-download { font-size: 14px; padding: 11px 17px; }
   .hero h1 + p { width: 48vw; font-size: 16px; }
-  .hero picture img { object-position: 74% bottom; }
+  .hero picture img { object-position: 88% bottom; }
+  .hero picture::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, #c2e7ffa8 28%, transparent 62%);
+  }
   .sample { font-size: 13px; width: 49vw; }
   .demo-grid { gap: 4%; }
   .workflow-grid { gap: 4%; }
@@ -524,7 +528,6 @@ footer .brand { font-size: 23px; margin-right: auto; }
   .menu-toggle svg { width: 26px; height: 26px; }
   .hero .bound { padding-top: 98px; }
   .hero h1 { font-size: 8.35vw; }
-  .hero picture img { object-position: 76% bottom; }
   .hero h1 + p { width: min(52vw, 400px); }
   .hero-actions { gap: 10px; }
   .get { font-size: 14px; }
@@ -560,13 +563,19 @@ footer .brand { font-size: 23px; margin-right: auto; }
 }
 @media (max-aspect-ratio: 5/6), (max-width: 680px) and (orientation: portrait) {
   .hero { background: var(--paper); }
-  .hero picture { height: calc(100% - 180px); background: #beebf7; }
-  .hero picture img { object-position: center bottom; }
+  .hero picture { height: calc(100% - 184px); background: #a1d7ff; }
+  .hero picture::after { content: none; }
+  /* Preserve both ends of the bridge. Extra space above the scene is sky. */
+  .hero picture img {
+    top: auto; height: auto; object-position: center bottom;
+    -webkit-mask-image: linear-gradient(transparent, black 24%);
+    mask-image: linear-gradient(transparent, black 24%);
+  }
   .hero .bound { padding-block: clamp(104px, 13svh, 154px) 0; }
   .hero h1 { font-size: min(12.2vw, 104px); }
   .hero h1 + p { max-width: 26em; width: 100%; font-size: clamp(17px, 3.6vw, 21px); margin-top: 18px; }
   .hero-actions { gap: 16px; width: 100%; }
-  .sample { width: 100%; max-width: 580px; margin: clamp(174px, 55vw, 522px) auto 32px; background: #11273e; font-size: clamp(13px, 2.55vw, 17px); }
+  .sample { width: 100%; max-width: 580px; margin: clamp(192px, 59vw, 580px) auto 32px; background: #11273e; font-size: clamp(13px, 2.55vw, 17px); }
   .play { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
 }
 @media (max-width: 680px) {
@@ -646,7 +655,7 @@ footer .brand { font-size: 23px; margin-right: auto; }
 @media (max-width: 680px) and (orientation: landscape) {
   .hero h1 { font-size: 58px; }
   .hero h1 + p { width: 69vw; font-size: 15px; max-width: 340px; }
-  .hero picture img { object-position: 69% bottom; }
+  .hero picture img { object-position: 91% bottom; }
   .sample { margin-top: 130px; width: min(100%, 390px); }
   .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(140deg, #c4ecf9ef 14%, #d8f4ffc9 45%, transparent 70%); }
 }

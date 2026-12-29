@@ -65,6 +65,6 @@ The packager compares committed assets and audited reports with the source ZIP, 
 
 ## Artwork and navigation
 
-The coastal train artwork ships as `coast.webp` and `coast-phone.webp`. Keep the [Geist](../website/assets/geist-OFL.txt) and [Geist Mono](../website/assets/geist-mono-OFL.txt) licenses with the assets.
+A high-speed train crosses from a futuristic skyline to an ancient marble city. The two original AI-generated compositions ship as `coast.webp` and `coast-phone.webp`. Keep the [Geist](../website/assets/geist-OFL.txt) and [Geist Mono](../website/assets/geist-mono-OFL.txt) licenses with the assets.
 
 The header uses [CSS glass](../website/glass.css) from first paint. Check the links over the sky, dark examples and light sections. Forced colors, reduced transparency and browsers without backdrop filters get a solid surface.
