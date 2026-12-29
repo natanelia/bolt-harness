@@ -7,7 +7,7 @@
   "drivers": {
     "bench_typing10.py": "7e7c3354415215f4c57bbd65e689d2d71e0fe77cd4bb12b1b1eb928d7da9b9a1",
     "render_access12.py": "c0ddfdfcc1148c89769d651c88952875c3d508d8c01ef715c23835117ed050bd",
-    "render_chat.py": "db6759f9bf8691d1821305937c9cf097b29296ff9bc418d39e667aa718f570dc"
+    "render_chat.py": "90bf1fcb57ae732ce135631abf14432839ee4653c8c4d4a0e2715415699456ab"
   },
   "inference": false,
   "rows": 32,

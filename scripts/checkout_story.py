@@ -20,8 +20,8 @@ def inputs():
 
 def current_inputs():
     """The current source ZIP holds the new receipts, traces and exported patch."""
-    import check_pricing11 as study
-    import check_release11 as preview
+    import check_pricing12 as study
+    import check_release12 as preview
     return [preview.LAB / name for name in (*study.FILES, "pricing/README.md")]
 
 
@@ -83,8 +83,8 @@ def comparison(cases):
 
 
 def render(build):
-    import check_pricing11 as study
-    import check_release11 as preview
+    import check_pricing12 as study
+    import check_release12 as preview
     # Use this release for the page and independently check the older measurement archive.
     result = study.audit_report(preview.LAB, build)
     delivery = preview.LAB / "pricing/checkout.patch"
@@ -111,7 +111,7 @@ def render(build):
 
 
 def verify(write=False):
-    import check_release11 as preview
+    import check_release12 as preview
     html, counts = render(preview.records())
     if write:
         PAGE.write_text(html, encoding="utf-8", newline="\n")

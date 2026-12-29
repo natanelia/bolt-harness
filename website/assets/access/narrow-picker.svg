@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="534" height="312" viewBox="0 0 534 312" role="img" aria-labelledby="title desc">
+<title id="title">Bolt 5.0.0-alpha.12 · Pick a file in a neighboring project</title>
+<desc id="desc">  Sandboxed for this chat. Private edits. Type @../
+then Tab to pick a file.
+╭─────────────────────────────────────────────────╮
+│  Why is shipping free? @../billing/             │
+│  / Commands                          Enter ↵    │
+╰─────────────────────────────────────────────────╯
+› fees.py
+  rates.py
+  returns.py
+  shipping.py
+  tax.py
+  ↑↓ choose   Tab fill   Esc close</desc>
+<rect width="534" height="312" fill="#0d1726"/>
+<g font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="16.6" stroke-width="1.25">
+<text x="32 42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412 422 432 442 452 462 472 482 492 502 512" y="30" fill="#eaf0fa">Sandboxed for this chat. Private edits. Type @../</text>
+<text x="12 22 32 42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242" y="54" fill="#eaf0fa">then Tab to pick a file.</text>
+<path stroke="#9daec5" fill="none" d="M17 84Q17 72 29 72H505Q517 72 517 84"/>
+<path stroke="#9daec5" d="M17 84v24"/>
+<text x="42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372" y="102" fill="#eaf0fa">Why is shipping free? @../billing/</text>
+<path stroke="#9daec5" d="M517 84v24"/>
+<path stroke="#9daec5" d="M17 108v24"/><text x="42 52 62 72 82 92 102 112 122 132" y="126" fill="#9daec5">/ Commands</text>
+<text x="402 412 422 432 442 452 462" y="126" fill="#5fafff" font-weight="bold">Enter ↵</text>
+<path stroke="#9daec5" d="M517 108v24"/>
+<path stroke="#9daec5" fill="none" d="M17 132Q17 144 29 144H505Q517 144 517 132"/>
+<text x="12 22 32 42 52 62 72 82 92" y="174" fill="#5fafff" font-weight="bold">› fees.py</text>
+<text x="32 42 52 62 72 82 92 102" y="198" fill="#9daec5">rates.py</text>
+<text x="32 42 52 62 72 82 92 102 112 122" y="222" fill="#9daec5">returns.py</text>
+<text x="32 42 52 62 72 82 92 102 112 122 132" y="246" fill="#9daec5">shipping.py</text>
+<text x="32 42 52 62 72 82" y="270" fill="#9daec5">tax.py</text>
+<text x="32 42 52 62 72 82 92 102 112" y="294" fill="#9daec5">↑↓ choose</text><text x="152 162 172 182 192 202 212 222" y="294" fill="#9daec5">Tab fill</text><text x="262 272 282 292 302 312 322 332 342" y="294" fill="#9daec5">Esc close</text>
+<rect x="381" y="87" width="1.5" height="19" fill="#5fafff"/>
+</g>
+</svg>
