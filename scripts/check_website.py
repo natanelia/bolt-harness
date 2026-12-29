@@ -1053,7 +1053,75 @@ def check_checkout(page):
     page.wait_for_url(ORIGIN + "index.html#demo")
 
 
-def browser_checks(executable):
+def check_journey(browser, executable, serve, captures, software, issues):
+    """Test both render paths on the bundled pictures with network disabled."""
+    args = ["--disable-background-networking"]
+    if software:
+        args.append("--disable-webgl")
+    instance = browser.chromium.launch(executable_path=executable, headless=True, args=args)
+    context = instance.new_context(service_workers="block", reduced_motion="no-preference")
+    context.route("**/*", serve)
+    page = context.new_page()
+    page.set_default_timeout(10000)
+    page.on("pageerror", lambda error: issues.append(str(error)))
+    page.on("console", lambda msg: issues.append(msg.text) if msg.type == "error" else None)
+    page.add_init_script("""
+      const schedule = requestAnimationFrame;
+      window.framesDrawn = 0;
+      window.requestAnimationFrame = fn => schedule(time => { window.framesDrawn++; fn(time); });
+      window.realFrame = () => new Promise(resolve => schedule(resolve));
+    """)
+    kind = "software" if software else "gpu"
+    for width,height in [(1440, 900), (390, 844), (1024, 768)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        page.goto(ORIGIN+"index.html")
+        page.evaluate("document.fonts.ready")
+        page.locator(".journey img").evaluate("e => e.decode()")
+        hero = page.locator(".hero")
+        canvas = hero.locator("canvas")
+        require(not canvas.count(), "Renderer allocated at rest")
+        bounds = page.locator(".journey").bounding_box()
+        title = page.locator("#headline").bounding_box()
+        buttons = page.locator(".hero-actions").bounding_box()
+        require(bounds and title and buttons, "Missing hero layers")
+        if captures:
+            captures.mkdir(parents=True,exist_ok=True)
+            hero.screenshot(path=captures/f"{kind}-{width}-rest.png")
+        for tag,x,y in [("left",.05,.29),("right",.92,.64)]:
+            page.mouse.move(width*x,height*y)
+            canvas.wait_for()
+            # Wait for quiescence on the real frame clock without choosing a
+            # particular graphics processor's frame time.
+            elapsed = page.evaluate("""async () => {
+              const start = performance.now();
+              let previous = -1, same = 0;
+              while (same < 4) {
+                await realFrame();
+                same = previous === framesDrawn ? same+1 : 0;
+                previous = framesDrawn;
+                if (performance.now()-start>6500) throw Error("Renderer did not settle");
+              }
+              return Math.round(performance.now()-start);
+            }""")
+            observed = canvas.evaluate("""e => e.getContext("2d") ? "software" : "gpu" """)
+            require(observed==kind, f"Expected {kind}, got {observed}")
+            require(page.locator("#headline").bounding_box()==title and
+                    page.locator(".hero-actions").bounding_box()==buttons,
+                    "The camera moved the controls")
+            if captures:
+                hero.screenshot(path=captures/f"{kind}-{width}-{tag}.png")
+            print(f"{kind} {width} {tag} settled in {elapsed} ms.")
+        page.emulate_media(reduced_motion="reduce")
+        canvas.wait_for(state="detached")
+        page.mouse.move(width*.4,height*.6)
+        page.evaluate("realFrame()")
+        require(not canvas.count(), "Motion active despite reduced motion")
+        page.emulate_media(reduced_motion="no-preference")
+    context.close()
+    instance.close()
+
+
+def browser_checks(executable, journey=False, captures=None):
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -1070,6 +1138,11 @@ def browser_checks(executable):
             route.abort()
 
     with sync_playwright() as browser:
+        if journey:
+            for software in (False, True):
+                check_journey(browser, executable, serve, captures, software, issues)
+            require(not issues, "\n".join(issues))
+            return
         instance = browser.chromium.launch(executable_path=executable, headless=True,
                                            args=["--disable-webgl", "--disable-background-networking"])
         context = instance.new_context(service_workers="block", reduced_motion="reduce")
@@ -1104,10 +1177,14 @@ def main():
     parser.add_argument("--browser", action="store_true", help="Run isolated, offline Chromium checks in Playwright")
     parser.add_argument("--chromium", default=shutil.which("chromium"), help="Path to an installed Chromium")
     parser.add_argument("--capture-binary", type=Path, help="Check the terminal capture SHA-256 against this executable")
+    parser.add_argument("--journey", action="store_true", help="Exercise WebGL and software hero cameras in offline Chromium")
+    parser.add_argument("--captures", type=Path, help="Save the rendered hero poses during --journey")
     args = parser.parse_args()
     static_checks(args.require_downloads, args.capture_binary)
     if args.browser:
         browser_checks(args.chromium)
+    if args.journey:
+        browser_checks(args.chromium, True, args.captures)
 
 
 if __name__ == "__main__":

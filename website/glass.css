@@ -9,8 +9,8 @@
   .header-inner {
     background: linear-gradient(165deg, var(--glass-light), transparent 29%, transparent 75%, #ffffff14),
                 var(--glass-tint);
-    -webkit-backdrop-filter: blur(18px) saturate(160%) brightness(var(--glass-brightness));
-    backdrop-filter: blur(18px) saturate(160%) brightness(var(--glass-brightness));
+    -webkit-backdrop-filter: blur(18px) saturate(115%) brightness(var(--glass-brightness));
+    backdrop-filter: blur(18px) saturate(115%) brightness(var(--glass-brightness));
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

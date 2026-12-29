@@ -123,17 +123,17 @@ img, svg { display: block; }
   display: grid;
   align-items: center;
 }
-/* The art and the projected portal share the image's exact coordinate system. */
+/* A single sky fade covers both the original painting and the 3D scene. */
 .journey {
   position: absolute; bottom: 0; width: 100%; z-index: -2;
   pointer-events: none;
 }
 .journey picture, .journey img { display: block; width: 100%; height: auto; }
-.journey img {
+.journey {
   -webkit-mask-image: linear-gradient(transparent, black 11%);
   mask-image: linear-gradient(transparent, black 11%);
 }
-.journey canvas { position: absolute; }
+.journey canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero .bound { padding-block: clamp(118px, 9.25vw, 190px) clamp(38px, 4vw, 76px); }
 .hero h1 {
   font-size: min(6.15vw, 108px);
@@ -586,7 +586,7 @@ footer .brand { font-size: 23px; margin-right: auto; }
 }
 @media (max-aspect-ratio: 5/6), (max-width: 680px) and (orientation: portrait) {
   .hero { grid-template-rows: auto auto auto auto 92vw auto; }
-  .journey img {
+  .journey {
     -webkit-mask-image: linear-gradient(transparent, black 30%);
     mask-image: linear-gradient(transparent, black 30%);
   }

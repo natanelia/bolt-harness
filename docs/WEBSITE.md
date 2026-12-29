@@ -69,4 +69,8 @@ The red Bolt train emerges from an orbital railway onto a prehistoric coastline.
 
 The header uses [CSS glass](../website/glass.css) from first paint. Check the links over the sky, dark examples and light sections. Forced colors, reduced transparency and browsers without backdrop filters get a solid surface.
 
-The portal uses a small transparent canvas aligned to the opening in each painting. Its star positions are projected in perspective. A pointer moves the viewpoint, and clicking or tapping sends a wave through the opening. The train roof masks the effect. No canvas is allocated before interaction or with reduced motion or forced colors. Run `node --test scripts/test_portal.mjs` to check both layouts, clipping, input handling and idle behavior.
+The whole hero uses an off-axis perspective camera. Each of the two original paintings is projected onto a fitted scene with carriage sections, a rounded cab, stone arches, hills, a recessed portal and near grass. Moving the pointer across the hero changes the viewpoint. A tap takes a brief look into the scene. The headline and controls stay in place. The camera has a limited travel range because the paintings show only one view.
+
+The poster is the entire first paint. Interaction allocates one WebGL draw surface or a bounded software renderer of the same geometry. The renderer stops on a still pointer and releases resources when hidden or offscreen. Reduced motion and forced colors keep the poster. There is no animation library, image service or extra texture download.
+
+Run `node --test scripts/test_journey.mjs` for the neutral pose, edge coverage, depth ordering and input handling. Run `python3 scripts/check_website.py --journey` for the offline Chromium suite. Add `--captures /tmp/bolt-poses` to inspect both renderers at desktop, tablet and phone sizes.
