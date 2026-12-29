@@ -17,9 +17,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import package_apps as apps
 
 VERSION = "0.3.0"
-NAME = f"Bolt-Local-{VERSION}-linux-x86_64"
-APP = "Bolt-5.0.0-alpha.11-preview-app-linux-x86_64"
-BOLT = "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe"
+NAME = f"Bolt-Local-{VERSION}-alpha.12-linux-x86_64"
+APP = apps.TITLE + "-linux-x86_64"
+BOLT = apps.release.EXECUTABLE
 STARTER = "4a15829580d8aefa2ca2b80c30e5c05ad4be48d1fa0e1efe83d6295a395621df"
 SOURCE = "c637d852162739bb023e2ea4219f7809dbd13360"
 LOCAL = "integrations/local/"
@@ -73,7 +73,7 @@ def files(app, starter, distribution, pin):
     # The packaging revision contributes to BUILD.json, so an app cannot embed
     # its own final archive hash. Require the external pin and full readback.
     require(type(pin) is str and len(pin) == 64 and app.name == APP + ".tar.gz",
-            "Expected the pinned alpha.11 Linux app")
+            "Expected the pinned alpha.12 Linux app")
     data = read(app, pin)
     result = apps.inspect(data, "linux-x86_64", apps.audited(distribution), include=True)
     selected = index(result)

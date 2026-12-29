@@ -73,7 +73,7 @@ The [Linux x86-64 guide](LOCAL.md) covers setup with the assembled app. This pre
 Use a fresh Cargo target directory and the locked sources from `c637d85` with rustc 1.100.1 on Linux x86-64. The app must come from a [verified full alpha.11 build](../../../docs/BUILD.md#package-verified-builds). Set `DIST` to that build directory and `APP_SHA` to the trusted compact Linux app digest from that release. Keep the approved checksum separate from the file you're checking. The packager checks the distribution, both binaries and the Python code inside the launcher. Any mismatch stops packaging.
 
 ```sh
-APP="$DIST/apps/Bolt-5.0.0-alpha.11-preview-app-linux-x86_64.tar.gz"
+APP="$DIST/apps/Bolt-5.0.0-alpha.12-preview-app-linux-x86_64.tar.gz"
 WORK=$(mktemp -d "$HOME/bolt-local.XXXXXXXX")
 OUT="$WORK/out"
 mkdir -m 700 "$OUT"
@@ -83,7 +83,7 @@ STARTER="$WORK/target/x86_64-unknown-linux-musl/release/bh-local"
 set -- --distribution "$DIST" --app "$APP" --sha256 "$APP_SHA" --launcher "$STARTER"
 python3 -ISB scripts/test_package_local.py
 python3 -ISB scripts/package_local.py "$@" --out "$OUT"
-DOWNLOAD="$OUT/Bolt-Local-0.3.0-linux-x86_64.tar.gz"
+DOWNLOAD="$OUT/Bolt-Local-0.3.0-alpha.12-linux-x86_64.tar.gz"
 python3 -ISB scripts/package_local.py "$@" --audit "$DOWNLOAD"
 python3 -IB scripts/check_local_bundle.py "$@" --archive "$DOWNLOAD"
 ```

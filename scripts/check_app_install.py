@@ -125,6 +125,12 @@ def cross_session(args, env):
 
     with terminal(base, args, env) as chat:
         select_permission(chat, b"s", "Sandboxed")
+        draft = b"Read @../tests/"
+        menu = chat.step(draft + b"\t", b"Tab fill")
+        require(b"test_checkout.py" in menu and witness not in menu, "Unexpected neighboring folder menu")
+        filled = chat.step(b"\t", b"test_checkout.py")
+        require(witness not in filled and tty.START not in filled, "Tab submitted the draft")
+        chat.step(b"\x15", b"Ask Bolt")
         found = chat.step(b"/find @../tests test_voucher\r", tty.START)
         require(witness in found and b"test_checkout.py:7" in found,
                 "Sibling folder search did not find the test " + str(tty.lines(found.partition(tty.START)[0])[-6:]))
@@ -132,11 +138,18 @@ def cross_session(args, env):
         require(out.count(witness) == 1 and b"550" in out and b"test_free_shipping" not in out,
                 "Sibling line selection unavailable " + str(tty.lines(out)[-9:]))
         select_permission(chat, b"r", "Read only")
+        # Read only disables this picker. Observe both the repaint and a
+        # subsequent clear instead of waiting for a Sandboxed-only message.
+        denied = chat.step(draft + b"\t", draft)
+        denied += chat.step(b"\x15", b"Ask Bolt")
+        require(b"test_checkout.py" not in denied and b"Tab fill" not in denied,
+                "File names disclosed after downgrade")
         down = blocked(chat, "Choose an eligible source path inside this project.")
         select_permission(chat, b"s", "Sandboxed")
     with terminal(base, args, env) as chat:
         restart = blocked(chat, "No source files selected.")
-    return dict(root=base, sibling=sibling, found="test_checkout.py:7", lines=[7, 9], denied=down, restart=restart)
+    return dict(root=base, sibling=sibling, picker="filled then cleared", denied_names=True,
+                found="test_checkout.py:7", lines=[7, 9], denied=down, restart=restart)
 
 
 def inside():

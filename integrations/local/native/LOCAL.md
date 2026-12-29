@@ -1,6 +1,6 @@
 # Bolt Local for Linux
 
-Start a terminal chat in your project with a model you already have. This unsigned Linux x86-64 preview includes the Bolt 5.0.0-alpha.11 terminal and bh-local 0.3.0. It needs a trusted local GGUF model, Python 3.11 or later with a CPU build of `llama-cpp-python==0.3.19`, and Linux with pidfd and openat2. No weights or Python environment are bundled.
+Start a terminal chat in your project with a model you already have. This unsigned Linux x86-64 preview includes the Bolt 5.0.0-alpha.12 terminal and bh-local 0.3.0. It needs a trusted local GGUF model, Python 3.11 or later with a CPU build of `llama-cpp-python==0.3.19`, and Linux with pidfd and openat2. No weights or Python environment are bundled.
 
 ## First launch
 

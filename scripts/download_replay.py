@@ -29,10 +29,11 @@ class Review:
         checked = data["checked"]
         if gate.VERSION == "5.0.0-alpha.10":
             return checked["build"]["sha256"]
-        require(gate.VERSION == "5.0.0-alpha.11" and data["schema"] == "bolt.release-check/2"
+        require(gate.VERSION in ("5.0.0-alpha.11", "5.0.0-alpha.12")
+                and data["schema"] == "bolt.release-check/2"
                 and data["not_checked"] == [] and checked.get("inputs") == gate.INPUTS
                 and set(checked) == {"inputs", *gate.OPTIONAL},
-                "Incomplete alpha.11 release")
+                f"Incomplete {gate.VERSION} release")
         exact(checked["apps"], pins, "approved app hashes")
         return checked["dist"]["metadata"]
 

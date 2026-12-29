@@ -19,7 +19,7 @@ class LocalDistribution(unittest.TestCase):
         self.files = {"bh": b"a", "bh-local": b"b", "instructions": b"sample\n"}
 
     def test_supervisor_and_runtime_are_pinned_together(self):
-        import bench_local_chat
+        import bench_local_chat12 as bench_local_chat
         self.assertEqual(bundle.APP + ".tar.gz", bundle.apps.archive_name("linux-x86_64"))
         self.assertEqual(bundle.BOLT, bundle.apps.release.EXECUTABLE)
         self.assertEqual((bundle.BOLT, bundle.STARTER), (bench_local_chat.CONTROL, bench_local_chat.STARTER))

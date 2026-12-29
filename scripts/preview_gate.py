@@ -18,7 +18,10 @@ OPTIONAL = ("binary", "capture", "dist", "apps", "llvm", "runtime", "upgrade", "
 
 def local_launch(release, path, bundle=None):
     """Replay direct and deferred launches for this controller without opening any model."""
-    import bench_local_chat as lab
+    if release.version == "5.0.0-alpha.12":
+        import bench_local_chat12 as lab
+    else:
+        import bench_local_chat as lab
     raw = read(path, MIB)
     header, pairs = lab.audit(io.BytesIO(raw))
     require(header["schema"] == lab.SCHEMA and header["control"] == release.linux["sha256"]
