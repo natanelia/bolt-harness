@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 import check_downloads11 as downloads
-from release_bundle import exact, parse, read, require, sha, snapshot
+from release_bundle import exact, parse, read, require, sha
+from local_receipts import check_bytes
 
 NOTES = downloads.NOTES / "local"
 REPORTS = {
@@ -20,14 +21,6 @@ def capture(folder, name):
     raw = read(folder / (name + ".json"), 8192)
     require(sha(raw) == REPORTS[name], "Changed local " + name + " report")
     return parse(raw)
-
-
-def check_bytes(archive, record):
-    # Hash bounded bytes only. Even a valid receipt must never cause an install.
-    before = snapshot(archive)
-    require(archive.name == record["file"] and before[-1] == record["bytes"], "Unexpected archive name or length")
-    require(sha(read(archive, record["bytes"])) == record["sha256"], "Different local archive")
-    require(snapshot(archive) == before, "Local archive changed while reading")
 
 
 def audit(archive=None, *, folder=NOTES):

@@ -32,7 +32,7 @@ class Companion(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             archive = Path(folder) / NAME
             archive.write_bytes(b"bad companion")
-            with self.assertRaisesRegex(ValueError, "archive differs"):
+            with self.assertRaisesRegex(ValueError, "archive name or length"):
                 review.audit(local=archive)
             with self.assertRaisesRegex(ValueError, "No reviewed companion"):
                 previous.review.audit(local=archive)

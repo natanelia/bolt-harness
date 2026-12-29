@@ -1,7 +1,7 @@
 """Read the Linux companion's setup, restart and real inference evidence without running it."""
 import re
 
-from release_bundle import MIB, encode, exact, parse, read, require, sha
+from release_bundle import MIB, encode, exact, parse, read, require, sha, snapshot
 
 NAMES = ("audit", "fixture", "idle", "infer")
 
@@ -12,6 +12,14 @@ def load(folder):
 
 def fingerprint(records):
     return sha(encode({name: sha(records[name]) for name in NAMES}))
+
+
+def check_bytes(archive, record):
+    # Hash bounded bytes only. Even a valid receipt must never cause an install.
+    before = snapshot(archive)
+    require(archive.name == record["file"] and before[-1] == record["bytes"], "Unexpected archive name or length")
+    require(sha(read(archive, record["bytes"])) == record["sha256"], "Different local archive")
+    require(snapshot(archive) == before, "Local archive changed while reading")
 
 
 def verify(records, pin, filename, install, launch, archive=None):
@@ -60,7 +68,6 @@ def verify(records, pin, filename, install, launch, archive=None):
                     and welcome["cited"] is True and welcome["interpreter_stopped"] is True,
                     "Incomplete cancellation or missing answer")
     if archive is not None:
-        require(archive.name == filename and sha(read(archive, metadata["bytes"])) == metadata["sha256"]
-                and archive.stat().st_size == metadata["bytes"], "Linux companion archive differs")
+        check_bytes(archive, metadata)
     return dict(file=filename, sha256=metadata["sha256"], archive_checked=archive is not None,
                 reports_checked=len(NAMES))
