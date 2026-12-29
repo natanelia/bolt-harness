@@ -17,7 +17,7 @@ def welcome(cols):
     """A short synthetic screen with deliberately nonstandard title placement."""
     bar = "─" * (cols - 3)
     title = "      ◈ Bolt  /  New chat" + (f"    v{chat.VERSION}" if cols >= 55 else "")
-    intro = f"\r\n{title}\r\nWhat should we build?\r\n/login Sign in with ChatGPT   /help Guide\r\n"
+    intro = f"\r\n{title}\r\nWhat should we build?\r\n/login ChatGPT or Bedrock   /help Guide\r\n"
     keys = "    Ctrl+J New line" if cols >= 55 else ""
     end = f"\x1b[{cols-1}G│"
     lines = [f"╭{bar}╮", "│  Ask Bolt to build, fix, or explain…" + end,
@@ -191,7 +191,7 @@ class ChatCapture(unittest.TestCase):
     def test_unexpected_version_stops_before_pty(self):
         old = SimpleNamespace(stderr=b"", returncode=0, stdout=b"bh 5.0.0-alpha.10\n")
         with tempfile.TemporaryDirectory() as folder, patch.object(chat.subprocess, "run", return_value=old), \
-                patch.object(chat, "launch") as launch, self.assertRaisesRegex(ValueError, "alpha.12"):
+                patch.object(chat, "launch") as launch, self.assertRaisesRegex(ValueError, "alpha.13"):
             chat.exercise("bh", Path(folder), 52)
         launch.assert_not_called()
 

@@ -13,9 +13,8 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "website"
 # Validate the deployed build independently of unreleased controller changes.
-PUBLISHED = "5.0.0-alpha.12"
+PUBLISHED = "5.0.0-alpha.13"
 INSTALLER = f"Bolt-{PUBLISHED}-macos-universal.pkg"
-INSTALLER_SHA256 = "674d57cc32228e197450a677add24c3947deefcfdbe80d2c9b39c014871480d8"
 PAGES = ("index.html", "measurements.html", "checkout.html")
 HEADLINE = "Your model, ready to code."
 EXAMPLES = (("find", "checkout", "A", "Fix a bug"),
@@ -122,7 +121,9 @@ def downloads(names, required):
         entry = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](?:\./)?(.+)", line)
         require(entry and entry[2] not in sums, "Malformed or duplicate SHA256SUMS entry")
         sums[entry[2]] = entry[1].lower()
-    require(sums.get(INSTALLER) == INSTALLER_SHA256, "Unexpected macOS installer digest")
+    record = json.loads((ROOT / "evidence/alpha13/downloads/installer.json").read_bytes())
+    require(record["file"] == INSTALLER and sums.get(INSTALLER) == record["sha256"],
+            "Unexpected macOS installer digest")
     for name in sorted(names - {"SHA256SUMS"}):
         digest = hashlib.sha256()
         with (folder/name).open("rb") as stream:
@@ -347,6 +348,10 @@ def check_bedrock(page):
     page.evaluate("document.fonts.ready")
     require(page.locator(".aws-example code").inner_text() == "/login bedrock",
             "The sign-in command must be copyable without a shell prompt")
+    page.locator(".aws-help summary").focus()
+    page.keyboard.press("Enter")
+    require(page.locator(".aws-help[open] code").all_text_contents() == ["~/.aws/config", "~/.aws/credentials"],
+            "Keyboard users need the AWS shared file locations")
     for width in (320, 390, 768, 1440):
         page.set_viewport_size({"width": width, "height": 800})
         fits(page, f"Bedrock guide {width}")

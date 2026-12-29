@@ -434,7 +434,7 @@ img, svg { display: block; }
 .cols { display: grid; grid-template-columns: 39% minmax(0, 1fr); gap: 8%; }
 .questions details { border-bottom: 1px solid var(--line); padding: 21px 0; }
 .questions details:first-child { padding-top: 3px; }
-.questions summary {
+.questions summary, .aws-help summary {
   list-style: none; display: flex; justify-content: space-between; align-items: center;
   font-weight: 540; letter-spacing: -.032em; gap: 16px; font-size: clamp(18px, 1.52vw, 25px);
 }
@@ -696,6 +696,9 @@ footer .brand { font-size: 23px; margin-right: auto; }
 .bedrock-guide aside { background: #fff1e7; border-radius: 1rem; padding: 1.2rem 1.4rem; margin: 1.6rem 0; }
 .bedrock-guide code { white-space: nowrap; user-select: all; }
 .bedrock-guide p strong { color: var(--ink); }
+.aws-help { padding: 1rem 0; border-block: 1px solid var(--line); }
+.aws-help summary { font-size: 1.1rem; }
+.aws-help p:last-child { margin-bottom: 0; }
 .aws-example {
   margin: 1.8rem 0 0; border-radius: 20px; padding: clamp(18px, 3vw, 30px);
   background: radial-gradient(ellipse at 85% -4%, #183a56, transparent 80%), #0e2337;

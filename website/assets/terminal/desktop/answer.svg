@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="830" height="424" viewBox="0 0 830 424" role="img" aria-labelledby="title desc">
-<title id="title">Bolt 5.0.0-alpha.12 · A question with source references</title>
+<title id="title">Bolt 5.0.0-alpha.13 · A question with source references</title>
 <desc id="desc">Scripted local peer. Why does a $30 voucher cover shipping on a $24 cart? Checkout adds the $5.50 shipping fee first. The $30 voucher covers the full $29.50. See shop/pricing.py line 6 and shop/shipping.py line 4.</desc>
 <rect width="830" height="424" fill="#0d1726"/>
 <g font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="16.6" stroke-width="1.25">

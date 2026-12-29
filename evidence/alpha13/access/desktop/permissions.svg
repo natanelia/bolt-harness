@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="424" viewBox="0 0 830 424" role="img" aria-labelledby="title desc">
+<title id="title">Bolt 5.0.0-alpha.13 · Choose what Bolt can access</title>
+<desc id="desc">  /permissions
+
+  Permissions  /tmp/bolt-tour/checkout
+  Model  Offline demo
+  May send prompts, code (even untracked), tool results and two recent turns.
+
+  Saved for this project
+  [r] Read only    Inspect code. No edits.
+  [y] Trusted      Edit directly, even without tests.
+
+  This chat only
+  [s] Sandboxed    Read across folders. Edit copies. Offline Linux guest.
+  [f] Full access  Run unsandboxed as you. Can use the network and change or
+                   delete files anywhere without asking.
+
+  [n] Cancel   Pick a letter, then Enter</desc>
+<rect width="830" height="424" fill="#0d1726"/>
+<g font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="16.6" stroke-width="1.25">
+<text x="40 50 60 70 80 90 100 110 120 130 140 150" y="38" fill="#9daec5">/permissions</text>
+<text x="40 50 60 70 80 90 100 110 120 130 140" y="86" fill="#eaf0fa" font-weight="bold">Permissions</text>
+<text x="170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390" y="86" fill="#eaf0fa">/tmp/bolt-tour/checkout</text>
+<text x="40 50 60 70 80" y="110" fill="#eaf0fa">Model</text><text x="110 120 130 140 150 160 170 180 190 200 210 220" y="110" fill="#eaf0fa">Offline demo</text>
+<text x="40 50 60 70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490 500 510 520 530 540 550 560 570 580 590 600 610 620 630 640 650 660 670 680 690 700 710 720 730 740 750 760 770 780" y="134" fill="#eaf0fa">May send prompts, code (even untracked), tool results and two recent turns.</text>
+<text x="40 50 60 70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250" y="182" fill="#5fafff" font-weight="bold">Saved for this project</text>
+<text x="40 50 60 70 80 90 100 110 120 130 140 150 160" y="206" fill="#eaf0fa" font-weight="bold">[r] Read only</text>
+<text x="210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430" y="206" fill="#eaf0fa">Inspect code. No edits.</text>
+<text x="40 50 60 70 80 90 100 110 120 130 140" y="230" fill="#eaf0fa" font-weight="bold">[y] Trusted</text>
+<text x="210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490 500 510 520 530 540" y="230" fill="#eaf0fa">Edit directly, even without tests.</text>
+<text x="40 50 60 70 80 90 100 110 120 130 140 150 160 170" y="278" fill="#5fafff" font-weight="bold">This chat only</text>
+<text x="40 50 60 70 80 90 100 110 120 130 140 150 160" y="302" fill="#eaf0fa" font-weight="bold">[s] Sandboxed</text>
+<text x="210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490 500 510 520 530 540 550 560 570 580 590 600 610 620 630 640 650 660 670 680 690 700 710 720 730 740" y="302" fill="#eaf0fa">Read across folders. Edit copies. Offline Linux guest.</text>
+<text x="40 50 60 70 80 90 100 110 120 130 140 150 160 170 180" y="326" fill="#eaf0fa" font-weight="bold">[f] Full access</text>
+<text x="210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490 500 510 520 530 540 550 560 570 580 590 600 610 620 630 640 650 660 670 680 690 700 710 720 730 740 750 760 770" y="326" fill="#eaf0fa">Run unsandboxed as you. Can use the network and change or</text>
+<text x="210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490 500 510 520 530 540 550 560 570" y="350" fill="#eaf0fa">delete files anywhere without asking.</text>
+<text x="40 50 60 70 80 90 100 110 120 130" y="398" fill="#eaf0fa">[n] Cancel</text>
+<text x="170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410" y="398" fill="#9daec5">Pick a letter, then Enter</text>
+</g>
+</svg>

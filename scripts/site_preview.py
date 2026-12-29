@@ -63,7 +63,7 @@ def inputs(generation=12):
     bundle = release.records(root, root / "inputs.json.gz")
     cli = root / "cli"
     check_release10.cli_check(bundle, cli, None)
-    require(check_release12.VERSION == charts.CURRENT_VERSION == charts.DOWNLOAD_VERSION
+    require(check_release12.VERSION == charts.CURRENT_VERSION
             and {p.name for p in cli.iterdir()} == NAMES, "Wrong release or incomplete capture")
     prompt, views = prompt_inputs(bundle, generation)
     revision = views["bh"]["revision"]
@@ -140,26 +140,26 @@ def prompt_pages(site, studies):
 
 
 def screens(site):
-    import check_release12
+    import check_release13
     # Check the packaged bytes as well as the original capture in check_website.py.
     script = charts.ROOT / "scripts/render_chat.py"
     for form, columns in (("desktop", 80), ("phone", 52)):
         folder = f"assets/terminal/{form}/"
         meta = json.loads(site[folder + "capture.json"])
-        require(meta["version"] == charts.CURRENT_VERSION and meta["binary_sha256"] == check_release12.EXECUTABLE
+        require(meta["version"] == charts.DOWNLOAD_VERSION and meta["binary_sha256"] == check_release13.EXECUTABLE
                 and meta["columns"] == columns and meta["driver_sha256"] == sha256(script.read_bytes()).hexdigest()
                 and meta["inference"] is False and set(meta["images"]) == {"answer", "welcome", "patch", "draft"},
                 "Mismatched terminal capture")
         for view, image in meta["images"].items():
             require(sha256(site[folder + view + ".svg"]).hexdigest() == image["sha256"], "Changed terminal image")
-    inputs = [script, script.with_name("render_access12.py")]
+    inputs = [script, script.with_name("render_access.py")]
     for size, width in (("desktop", 80), ("narrow", 52)):
-        root = ROOT / "access" / size
+        root = check_release13.LAB / "access" / size
         record = root / "capture.json"
         data = json.loads(read(record))
         inputs.append(record)
-        require(data["binary"] == check_release12.EXECUTABLE and data["columns"] == width
-                and data["version"] == check_release12.VERSION and not data["inference"]
+        require(data["binary"] == check_release13.EXECUTABLE and data["columns"] == width
+                and data["version"] == check_release13.VERSION and not data["inference"]
                 and data["commands"] == ["/permissions"] and set(data["screens"]) == {"permissions", "picker", "filled"}
                 and data["drivers"] == {p.name: sha256(read(p)).hexdigest()
                                         for p in (*inputs[:2], script.with_name("bench_typing10.py"))},

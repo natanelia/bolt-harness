@@ -16,4 +16,4 @@ Press **Tab** again to fill in the reference. The request stays editable. **Ente
 
 [Choose access](narrow/permissions.svg) · [Find a file](narrow/picker.svg) · [Edit before sending](narrow/filled.svg)
 
-The [capture script](../../../scripts/render_access12.py) drove an 80-column and a 52-column Linux pseudoterminal with an offline demo profile. It stopped before sending the prompt. No inference or project script ran. The SVGs reproduce the displayed cells using a dark terminal palette. [Desktop record](desktop/capture.json) · [Narrow record](narrow/capture.json) · [Source access checks](../runtime/README.md)
+The capture script `scripts/render_access12.py` at `2b6fe5c` drove an 80-column and a 52-column Linux pseudoterminal with an offline demo profile. It stopped before sending the prompt. No inference or project script ran. The SVGs reproduce the displayed cells using a dark terminal palette. [Desktop record](desktop/capture.json) · [Narrow record](narrow/capture.json) · [Source access checks](../runtime/README.md)

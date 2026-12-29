@@ -24,7 +24,7 @@ from check_chat_export import type_code
 from check_evidence import digest, require
 from compare import terminal
 
-VERSION = "5.0.0-alpha.12"
+VERSION = "5.0.0-alpha.13"
 HEIGHT = 32
 PRICE = "shop/pricing.py"
 SHIP = "shop/shipping.py"
@@ -221,7 +221,7 @@ def exercise(binary, home, columns):
     version = subprocess.run([binary, "--version"], env=env, cwd=project, capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=5)
     require(version.returncode == 0 and not version.stderr and version.stdout == f"bh {VERSION}\n".encode(),
-            "Requires the matching alpha.12 binary")
+            "Requires the matching alpha.13 binary")
     with launch(binary, home, columns, env) as (_, fd):
         welcome = step(fd)
     key = secrets.token_hex(32)
@@ -326,7 +326,7 @@ def expected(kind, columns):
     header = "◈ Bolt / New chat" + (f" v{VERSION}" if columns >= 55 else "")
     working = f"● Working Ctrl+C to stop • Read {PRICE}"
     body = {
-        "welcome": f"{header} What should we build? /login Sign in with ChatGPT /help Guide",
+        "welcome": f"{header} What should we build? /login ChatGPT or Bedrock /help Guide",
         "answer": f"{ASK} {working} • Read {SHIP} ◈ Bolt {ANSWER} {PRICE}:6 {SHIP}:4",
         "draft": f"{TRY} ● Working Ctrl+C to stop • Read {SHOP}/billing/fees.py • Edited 1 file privately "
                  "folder1/fees.py · changed lines only @@ -1 +1 @@ -SHIPPING_CENTS = 550 +SHIPPING_CENTS = 600 "
@@ -452,7 +452,7 @@ def capture(binary, columns):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("binary", type=Path, help="Trusted Linux alpha.12 bh executable")
+    p.add_argument("binary", type=Path, help="Trusted Linux alpha.13 bh executable")
     p.add_argument("--out", required=True, type=Path, help="New directory for the four SVGs and receipt")
     p.add_argument("--columns", type=int, default=80, help="72–86 columns or 52 for phones")
     args = p.parse_args()

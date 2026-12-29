@@ -28,8 +28,13 @@
     </figure>
 
     <h2>Choose how to sign in</h2>
-    <p><strong>Already use AWS?</strong> Select your profile and press Enter. Bolt reads your existing AWS config and credentials files. For SSO or an assumed role, install <a class="inline" href="https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html">AWS CLI v2</a>. If your SSO session has expired, choose <strong>Open browser</strong> to refresh it.</p>
+    <p><strong>Already use AWS?</strong> Start typing your profile name, then press Enter. Bolt reads your existing AWS config and credentials files. For SSO or an assumed role, install <a class="inline" href="https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html">AWS CLI v2</a>. If your SSO session has expired, choose <strong>Open browser</strong> to refresh it.</p>
     <p><strong>Have a <a class="inline" href="https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html">Bedrock API key</a>?</strong> Choose the key option and paste it at the hidden prompt. Keep it for one chat or save it encrypted in Bolt’s vault. Never put the key in a chat message.</p>
+    <details class="aws-help">
+      <summary>Can’t find your AWS profile?</summary>
+      <p>Press Ctrl+U to clear the filter. Bolt looks in <code>~/.aws/config</code> and <code>~/.aws/credentials</code> under your home folder. Open Bolt in your project folder so those files stay outside the project.</p>
+      <p>A profile with only a region can supply the region for a pasted key. For a profile that uses a custom credential command or prompts for MFA, use temporary AWS credentials or a Bedrock API key.</p>
+    </details>
 
     <h2>Pick your model</h2>
     <p>Check the region Bolt picked up from your config, or choose one. Select an available model or enter its ID. It needs to support Converse with named tool choice. Bolt can remember your selection for next time.</p>

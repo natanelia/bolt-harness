@@ -85,7 +85,8 @@ def comparison(cases):
 def render(build):
     import check_pricing12 as study
     import check_release12 as preview
-    # Use this release for the page and independently check the older measurement archive.
+    import check_release13 as download
+    # The new source package includes the earlier experiment unchanged.
     result = study.audit_report(preview.LAB, build)
     delivery = preview.LAB / "pricing/checkout.patch"
     require(delivery.read_bytes() == pricing.DELIVERY.read_bytes(), "Checkout exports differ")
@@ -106,7 +107,7 @@ def render(build):
     html = content(TEMPLATE.read_text(encoding="utf-8"), cases, delivery, **comparison(cases),
                    ALT_SUITE=score(counts[alternate]), ALT_EXTRA=score(counts[negative]),
                    FIX_SUITE=score(original), FIX_EXTRA=score(counts[fixed]),
-                   VERSION=preview.VERSION, REVISION=preview.CONTROLLER[:7], SOURCE=preview.TITLE + "-source.zip")
+                   VERSION=preview.VERSION, REVISION=preview.CONTROLLER[:7], SOURCE=download.TITLE + "-source.zip")
     return html, counts
 
 

@@ -6,7 +6,7 @@
 
 ![Bolt showing a private diff that changes shipping from $5.50 to $6 in a neighboring folder. Neither project was saved.](website/assets/terminal/desktop/draft.svg)
 
-*Sandboxed in Bolt 5.0.0-alpha.12. This terminal capture used scripted model replies. No tests ran.* [Narrow terminal](website/assets/terminal/phone/draft.svg) · [Saved edit](website/assets/terminal/desktop/patch.svg)
+*Sandboxed in Bolt 5.0.0-alpha.13. This terminal capture used scripted model replies. No tests ran.* [Narrow terminal](website/assets/terminal/phone/draft.svg) · [Saved edit](website/assets/terminal/desktop/patch.svg)
 
 ## Start a chat
 
@@ -52,7 +52,7 @@ Choose **Sandboxed** to keep your project open and work with source elsewhere on
 
 Bolt can send those lines and related source to the model you chose. The originals stay untouched. Use `/find @../billing fee` or `/view ../billing/fees.ts:3-7` to look locally without sending a message. Hidden files, links, sensitive paths and unsupported files are excluded. [How private drafts and isolated runs work](docs/TERMINAL_GOALS.md#work-across-folders)
 
-**Find a file as you type.** In Sandboxed, type `@../billing/` and press Tab. Choose a name with the arrow keys and press Tab to fill in the reference. Check the message before you press Enter. [See what the picker looks like](evidence/alpha12/access/README.md)
+**Find a file as you type.** In Sandboxed, type `@../billing/` and press Tab. Choose a name with the arrow keys and press Tab to fill in the reference. Check the message before you press Enter. [See what the picker looks like](evidence/alpha13/access/README.md)
 
 ## What can Bolt change?
 
@@ -103,9 +103,9 @@ Each request can send selected excerpts and tool results to AWS. Each decision r
 
 ## Choose a build
 
-[App downloads and first run](evidence/alpha12/downloads/README.md) · [Linux local model option](evidence/alpha12/downloads/local/README.md)
+[App downloads and first run](evidence/alpha13/README.md#downloads) · [Linux local model option](evidence/alpha12/downloads/local/README.md)
 
-For the smallest download, choose the `Bolt-5.0.0-alpha.12-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
+For the smallest download, choose the `Bolt-5.0.0-alpha.13-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
 
 | Computer | App archive ending | Tested in this preview |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ For the smallest download, choose the `Bolt-5.0.0-alpha.12-preview-app-` archive
 
 **Building from source** requires Rust 1.91 or later, Cargo, a C toolchain and a linker. In the repository root, run `cargo build --locked --release --features checkpoint`. Start `./target/release/bh` or `.\target\release\bh.exe` from that same folder. [Build instructions and faster development builds](docs/BUILD.md)
 
-The full developer packages include the source, tests, docs and evidence. In the combined archive use the matching executable under `bin/`, such as `bin/macos-universal/bh` or `bin/windows-x86_64/bh.exe`. The source ZIP has no executable. [Platform checks](evidence/alpha12/platforms/README.md) · [Installation checks](docs/BUILD.md#compact-app-downloads)
+The full developer packages include the source, tests, docs and evidence. In the combined archive use the matching executable under `bin/`, such as `bin/macos-universal/bh` or `bin/windows-x86_64/bh.exe`. The source ZIP has no executable. [Platform checks](evidence/alpha13/README.md#platform-checks) · [Installation checks](docs/BUILD.md#compact-app-downloads)
 
 ## For developers
 
@@ -132,7 +132,7 @@ The full developer packages include the source, tests, docs and evidence. In the
 
 ### What we measured
 
-On one Linux x86-64 host, the default [editable prompt](evidence/alpha12/interactive/README.md) took **0.76 ms** at the median and **1.44 ms** at p95. Median proportional memory was **1,760 KiB**. During 100 competing 500 MiB terminal floods, key-to-echo was **1.06 ms at p95**.
+On one Linux x86-64 host running alpha.12, the default [editable prompt](evidence/alpha12/interactive/README.md) took **0.76 ms** at the median and **1.44 ms** at p95. Median proportional memory was **1,760 KiB**. During 100 competing 500 MiB terminal floods, key-to-echo was **1.06 ms at p95**.
 
 [Search and reading trials](evidence/alpha12/files/README.md) found that four grouped queries took **124.05 ms** at the median on 8,192 files. Codex with four ripgrep workers took **71.06 ms**. Bolt’s optional `/find-all --parallel` took **70.46 ms**, split the 100 pairs evenly with Codex and had a slower p95. For eight excerpts from a 32 MiB file, Bolt took **41.68 ms**, Codex **77.75 ms** and direct `sed` **38.00 ms**.
 

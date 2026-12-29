@@ -4,7 +4,7 @@ import json
 import unittest
 from xml.etree import ElementTree
 
-import render_access12 as capture
+import render_access as capture
 
 
 class AccessScreens(unittest.TestCase):
