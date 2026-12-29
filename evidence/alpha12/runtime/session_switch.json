@@ -1,0 +1,22 @@
+{
+  "audit_driver": "5c9f64e8ee9808b5f2704350fbbb53547964c80b5f7986209ae8bef6cef80d22",
+  "binary": "e56e8fb49107254e050e156acaf050557b72605fad692c7d255b8e1ef2ecf0f4",
+  "checked_turns": [
+    3,
+    1
+  ],
+  "drafts_restored": false,
+  "driver": "46e5af2c3582543db2b21eb21e8ed1a731ea5c3432225d7176493e0638ae236a",
+  "driver_peer": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "export_without_grant": false,
+  "failed_open_preserved_context": true,
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "local_requests": 11,
+  "machine": "x86_64",
+  "navigation_requests": 0,
+  "originals_unchanged": true,
+  "schema": "bolt.sandbox-check/1",
+  "scopes": 3
+}

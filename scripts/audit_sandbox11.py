@@ -40,6 +40,11 @@ def script_outputs(release):
 
 
 def audit(release, folder):
+    return replay(release, folder, {})
+
+
+def replay(release, folder, extra, *, layout_cases=None):
+    """Keep the original inventory mandatory when a newer release adds checks."""
     def driver(suffix):
         return sha(read(Path(__file__).with_name("check_sandbox" + suffix + ".py")))
 
@@ -60,6 +65,8 @@ def audit(release, folder):
         moves=dict(control=False, project_only=False, decisions=0, peer=peer, observer=driver("_walks"), rows=rows),
         session=dict(control=False, decisions=18, draft_restored=False, export_without_grant=False, host_changes=False,
                      replayed=[5, 6], exits=[5, 0, 0, 0, 5, 0], observer=driver("_session")))
+    if layout_cases is not None:
+        expected["layout"]["decisions"] = sum(len(row["calls"]) for row in layout_cases)
     digests = {}
 
     def transcript(name):
@@ -67,7 +74,8 @@ def audit(release, folder):
         digests[name] = sha(raw)
         return raw
 
-    require({p.stem for p in folder.glob("*.json")} == SHARED.keys() | expected.keys(),
+    require(not (extra.keys() & (SHARED.keys() | expected.keys())), "Duplicate report name")
+    require({p.stem for p in folder.glob("*.json")} == SHARED.keys() | expected.keys() | extra.keys(),
             "Incomplete or unexpected Sandboxed reports")
     checked = {name: verifier(release, transcript(name)) for name, verifier in SHARED.items()}
     for name, fields in expected.items():
@@ -75,11 +83,16 @@ def audit(release, folder):
         if name in VECTORS:
             key, pin = VECTORS[name]
             cases = report.pop(key)
-            require(sha(encode(cases)) == pin, "Changed recorded cases for " + name)
+            if name == "layout" and layout_cases is not None:
+                exact(cases, layout_cases, "sibling imports")
+            else:
+                require(sha(encode(cases)) == pin, "Changed recorded cases for " + name)
             if name == "layout":
                 require(all(row["image"] == release.image for row in cases if row["guest_attempts"]),
                         "Different guest for sibling imports")
             checked[name] = {key: len(cases)}
         which = peer if name == "session" else driver("_" + name)
         exact(report, dict(schema="bolt.sandbox-check/1", **identity, driver=which, **fields), name + " report")
+    for name, report in extra.items():
+        exact(parse(transcript(name)), report, name + " report")
     return dict(checked, reports=digests, script_outputs=9, moving_matches=len(rows), checkpoint_turns=6, inference=False)

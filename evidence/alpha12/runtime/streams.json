@@ -1,0 +1,176 @@
+{
+  "binary": "e56e8fb49107254e050e156acaf050557b72605fad692c7d255b8e1ef2ecf0f4",
+  "cases": [
+    {
+      "actions": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "pair.py",
+      "outcome": "visible",
+      "script_exits": [
+        7
+      ],
+      "stderr": 4096,
+      "stdout": 4096,
+      "verified": false
+    },
+    {
+      "actions": [
+        "run"
+      ],
+      "exit": 3,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "extra.py",
+      "outcome": "over-limit",
+      "script_exits": [
+        null
+      ],
+      "stderr": 4097,
+      "stdout": 6,
+      "verified": false
+    },
+    {
+      "actions": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "accent.mjs",
+      "outcome": "visible",
+      "script_exits": [
+        0
+      ],
+      "stderr": 2,
+      "stdout": 4096,
+      "verified": false
+    },
+    {
+      "actions": [
+        "run"
+      ],
+      "exit": 3,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "extra.ts",
+      "outcome": "over-limit",
+      "script_exits": [
+        null
+      ],
+      "stderr": 0,
+      "stdout": 4097,
+      "verified": false
+    },
+    {
+      "actions": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "binary.py",
+      "outcome": "withheld",
+      "script_exits": [
+        0
+      ],
+      "stderr": 1,
+      "stdout": 6,
+      "verified": false
+    },
+    {
+      "actions": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "control.ts",
+      "outcome": "withheld",
+      "script_exits": [
+        0
+      ],
+      "stderr": 6,
+      "stdout": 1,
+      "verified": false
+    },
+    {
+      "actions": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "marker.py",
+      "outcome": "withheld",
+      "script_exits": [
+        0
+      ],
+      "stderr": 11,
+      "stdout": 6,
+      "verified": false
+    },
+    {
+      "actions": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "split.py",
+      "outcome": "visible",
+      "script_exits": [
+        0
+      ],
+      "stderr": 4,
+      "stdout": 4096,
+      "verified": false
+    },
+    {
+      "actions": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "guest_profile": "linux-amd64/qemu-checkpoint/1",
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "name": "again.py",
+      "outcome": "visible",
+      "script_exits": [
+        0
+      ],
+      "stderr": 0,
+      "stdout": 3,
+      "verified": false
+    }
+  ],
+  "checker": "04e166a53086c063e0d1cfac1970809de739d717b3ca67ebf1b8bf098245da31",
+  "decisions": 16,
+  "driver": "572e9524b9f012522e720e1eaf58910af0c4b27d4736309eaa0c32f70dd4ded1",
+  "driver_peer": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+  "guest": true,
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "schema": "bolt.sandbox-check/1",
+  "tasks": 9
+}

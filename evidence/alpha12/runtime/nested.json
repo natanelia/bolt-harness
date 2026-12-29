@@ -1,0 +1,169 @@
+{
+  "binary": "e56e8fb49107254e050e156acaf050557b72605fad692c7d255b8e1ef2ecf0f4",
+  "cases": [
+    {
+      "calls": [
+        "run",
+        "run"
+      ],
+      "exit": 5,
+      "goal": "Missing import @./bill.mjs",
+      "guest_attempts": 0,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "stdout": null,
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "run"
+      ],
+      "exit": 5,
+      "goal": "Above all copies @./bill.mjs @\"../../packages/Core Kit/fees.mjs\"",
+      "guest_attempts": 0,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "stdout": null,
+      "verified": false
+    },
+    {
+      "calls": [
+        "run"
+      ],
+      "exit": 2,
+      "goal": "Backtrack @./bill.mjs @\"../../packages/Core Kit/fees.mjs\"",
+      "guest_attempts": 0,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "stdout": null,
+      "verified": false
+    },
+    {
+      "calls": [
+        "run"
+      ],
+      "exit": 2,
+      "goal": "Wrong script @./bill.mjs @\"../../packages/Core Kit/fees.mjs\"",
+      "guest_attempts": 0,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "stdout": null,
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "run"
+      ],
+      "exit": 5,
+      "goal": "Unopened neighbor @./bill.mjs @\"../../packages/Core Kit/fees.mjs\"",
+      "guest_attempts": 0,
+      "host_changes": false,
+      "image": null,
+      "script_exits": [],
+      "stdout": null,
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "goal": "Run @./bill.mjs @\"../../packages/Core Kit/fees.mjs\"",
+      "guest_attempts": 1,
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "script_exits": [
+        0
+      ],
+      "stdout": "total 2950",
+      "verified": false
+    },
+    {
+      "calls": [
+        "change",
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "goal": "Increase the fee by 35 and test @./bill.mjs @\"../../packages/Core Kit/fees.mjs\"",
+      "guest_attempts": 1,
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "script_exits": [
+        0
+      ],
+      "stdout": "total 2985",
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "goal": "Run @\"../../packages/Core Kit/total.ts\" with @./values.ts",
+      "guest_attempts": 1,
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "script_exits": [
+        0
+      ],
+      "stdout": "base 840",
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "goal": "Run @../../../other/verify.py with @./rates.py",
+      "guest_attempts": 1,
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "script_exits": [
+        0
+      ],
+      "stdout": "rate 41",
+      "verified": false
+    },
+    {
+      "calls": [
+        "run",
+        "finish"
+      ],
+      "exit": 5,
+      "goal": "Recheck @./bill.mjs @\"../../packages/Core Kit/fees.mjs\"",
+      "guest_attempts": 1,
+      "host_changes": false,
+      "image": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+      "script_exits": [
+        0
+      ],
+      "stdout": "total 2985",
+      "verified": false
+    }
+  ],
+  "checker": "04e166a53086c063e0d1cfac1970809de739d717b3ca67ebf1b8bf098245da31",
+  "decisions": 19,
+  "driver": "dc9ec0e3828917a5378b956edc039602acd49a0035511f0038abf3316f34be3a",
+  "drivers": {
+    "check_sandbox.py": "cb5fb9c5e465cbe2d1b0779c66d7360ed4575153bbca154f49460398da3f142d",
+    "check_sandbox_streams.py": "572e9524b9f012522e720e1eaf58910af0c4b27d4736309eaa0c32f70dd4ded1"
+  },
+  "guest": true,
+  "host": "Linux",
+  "inference": false,
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "prior": false,
+  "schema": "bolt.sandbox-check/1",
+  "tasks": 10
+}
