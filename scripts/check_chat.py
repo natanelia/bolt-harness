@@ -243,7 +243,7 @@ def filenames(exe, root):
             data = receive(fd,PLAIN,10)
             assert want in data and absent not in data and b"NeverDisplay" not in data, (cmd,data[-400:])
 
-        check(b"/files",b"single /context")
+        check(b"/files",b"No source files selected. Use /permissions",b"part00.py")
         check(b"/context names",b"read tree")
         check(b"/glob *.py",b"*.py")
         check(b"/files",b"36 matching files",b"part32")
