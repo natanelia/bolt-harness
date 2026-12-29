@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="glass.css">
   <script src="navigation.js" defer></script>
   <script src="bolt.js" defer></script>
+  <script src="portal.js" defer></script>
 </head>
 <body id="top">
   <a href="#main" class="skip-link">Skip to content</a>
@@ -45,10 +46,12 @@
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="headline">
-      <picture>
-        <source media="(max-aspect-ratio: 5/6), (max-width: 680px) and (orientation: portrait)" type="image/webp" width="1052" height="1494" srcset="assets/coast-phone.webp">
-        <img alt="" src="assets/coast.webp" width="1672" height="941" fetchpriority="high" decoding="sync">
-      </picture>
+      <div class="journey" aria-hidden="true">
+        <picture>
+          <source media="(max-aspect-ratio: 5/6), (max-width: 680px) and (orientation: portrait)" type="image/webp" width="941" height="1672" srcset="assets/coast-phone.webp">
+          <img alt="" src="assets/coast.webp" width="1672" height="941" fetchpriority="high" decoding="sync">
+        </picture>
+      </div>
       <div class="bound">
         <h1 id="headline">Your model,<br>ready to code.</h1>
         <p>Bolt is a lightweight AI coding harness for your terminal. Pair it with ChatGPT, Amazon Bedrock, or a local model to fix bugs and build features.</p>

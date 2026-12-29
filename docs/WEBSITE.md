@@ -65,6 +65,8 @@ The packager compares committed assets and audited reports with the source ZIP, 
 
 ## Artwork and navigation
 
-A high-speed train crosses from a futuristic skyline to an ancient marble city. The two original AI-generated compositions ship as `coast.webp` and `coast-phone.webp`. Keep the [Geist](../website/assets/geist-OFL.txt) and [Geist Mono](../website/assets/geist-mono-OFL.txt) licenses with the assets.
+The red Bolt train emerges from an orbital railway onto a prehistoric coastline. The two original AI-generated compositions ship as `coast.webp` and `coast-phone.webp`. Keep the [Geist](../website/assets/geist-OFL.txt) and [Geist Mono](../website/assets/geist-mono-OFL.txt) licenses with the assets.
 
 The header uses [CSS glass](../website/glass.css) from first paint. Check the links over the sky, dark examples and light sections. Forced colors, reduced transparency and browsers without backdrop filters get a solid surface.
+
+The portal uses a small transparent canvas aligned to the opening in each painting. Its star positions are projected in perspective. A pointer moves the viewpoint, and clicking or tapping sends a wave through the opening. The train roof masks the effect. No canvas is allocated before interaction or with reduced motion or forced colors. Run `node --test scripts/test_portal.mjs` to check both layouts, clipping, input handling and idle behavior.
