@@ -10,7 +10,18 @@
 
 ## Start a chat
 
-**On macOS** use the [universal Mac installer](docs/MAC_INSTALLER.md) for Apple Silicon or Intel. Launch `bh` from your project in Terminal. This preview is unsigned and unnotarized, so macOS may block it.
+**macOS 13+ and Linux · Apple Silicon, Intel and ARM64**
+Install or update Bolt from Terminal.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/natanelia/bolt-harness/main/install.sh | bash
+```
+
+Launch `~/.local/bin/bh` in your project, or `bh` if that directory is on your PATH. Type `/login` to choose ChatGPT or Amazon Bedrock. No sudo, Node.js or GitHub CLI required.
+
+[Inspect the installer](install.sh) · [Verification, updates and removal](docs/BASH_INSTALL.md)
+
+This alpha.16 preview is unsigned. Apple notarization is pending and macOS may block launch.
 
 **Portable preview.** [Verify and extract the app for your OS](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Open a terminal there and run `./bh` on Linux or macOS, or `.\bh.exe` in Windows PowerShell. [Build from source](#choose-a-build)
 
