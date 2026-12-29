@@ -669,3 +669,15 @@ footer .brand { font-size: 23px; margin-right: auto; }
   .get button { border-left: 1px solid CanvasText; }
   .stops a[aria-selected=true], .screen-tabs a[aria-selected=true] { border: 1px solid Highlight; }
 }
+#bedrock { scroll-margin-top: 6rem; }
+.questions code, .support code { overflow-wrap: anywhere; }
+#download .support + .support { margin-top: .75rem; }
+.bedrock-guide { max-width: 48rem; padding: 2rem 0 6rem; overflow-wrap: anywhere; }
+.bedrock-guide nav { display: flex; align-items: center; justify-content: space-between; }
+.bedrock-guide h1 { font-size: clamp(2.5rem, 5vw, 4.25rem); margin: clamp(3rem, 7vw, 6rem) 0 1.2rem; }
+.bedrock-guide h2 { font-size: clamp(1.65rem, 3vw, 2.15rem); margin: 2.65rem 0 1rem; }
+.bedrock-guide p { color: var(--quiet); font-size: 1.1rem; margin: 1rem 0; line-height: 1.6; }
+.bedrock-guide aside { background: #fff1e7; border-radius: 1rem; padding: 1.2rem 1.4rem; margin: 1.6rem 0; }
+.bedrock-guide pre { margin: 1.2rem 0; padding: 1.25rem; color: #e8f1fa; background: #101d2b;
+  border-radius: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.bedrock-guide pre code { color: inherit; font-size: .9rem; background: none; padding: 0; }

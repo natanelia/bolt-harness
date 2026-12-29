@@ -12,6 +12,10 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "website"
+# Validate the deployed build independently of unreleased controller changes.
+PUBLISHED = "5.0.0-alpha.12"
+INSTALLER = f"Bolt-{PUBLISHED}-macos-universal.pkg"
+INSTALLER_SHA256 = "674d57cc32228e197450a677add24c3947deefcfdbe80d2c9b39c014871480d8"
 PAGES = ("index.html", "measurements.html", "checkout.html")
 HEADLINE = "Your model, ready to code."
 EXAMPLES = (("find", "checkout", "A", "Fix a bug"),
@@ -94,13 +98,15 @@ class Markup(HTMLParser):
 
 
 def downloads(names, required):
-    version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT/"Cargo.toml").read_text(), re.M)[1]
+    version = PUBLISHED
     require(f'Unsigned preview · {version}<span>' in (SITE/"index.html").read_text(encoding="utf-8"),
             "Homepage must disclose the signed status and version of the direct download")
     artifacts = ("app-linux-x86_64.tar.gz", "app-linux-arm64.tar.gz", "app-macos-universal.tar.gz",
                  "app-windows-x86_64.zip", "app-windows-arm64.zip", "source.zip", "linux-guest.tar.gz")
     expected = {f"Bolt-{version}-preview-{name}" for name in artifacts}
-    expected.update(("bolt-measurements.zip", "SHA256SUMS"))
+    expected.update(("bolt-measurements.zip", "SHA256SUMS", INSTALLER))
+    require(f'href="downloads/{INSTALLER}" data-os="macOS" download' in (SITE/"index.html").read_text(),
+            "The automatic macOS download must use the verified installer")
     require(expected == names, f"Unexpected or missing download links: {sorted(expected ^ names)}")
     folder = SITE / "downloads"
     missing = {name for name in names if not (folder/name).is_file()}
@@ -116,6 +122,7 @@ def downloads(names, required):
         entry = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](?:\./)?(.+)", line)
         require(entry and entry[2] not in sums, "Malformed or duplicate SHA256SUMS entry")
         sums[entry[2]] = entry[1].lower()
+    require(sums.get(INSTALLER) == INSTALLER_SHA256, "Unexpected macOS installer digest")
     for name in sorted(names - {"SHA256SUMS"}):
         digest = hashlib.sha256()
         with (folder/name).open("rb") as stream:
@@ -244,7 +251,7 @@ SCREENS = {"start": "welcome", "answer": "answer", "draft": "draft", "change": "
 
 def check_screenshots(home, binary):
     """Verify published dimensions, hashes and outcomes without starting Bolt."""
-    version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
+    version = PUBLISHED
     driver = hashlib.sha256((ROOT / "scripts/render_chat.py").read_bytes()).hexdigest()
     text = " ".join("".join(home.parts).split())
     require(all(s in text for s in ("Captured offline in Bolt with scripted replies", "saved an unverified patch", "draft stayed private", "No tests ran.")),
@@ -286,6 +293,7 @@ def check_screenshots(home, binary):
 
 def static_checks(require_downloads, binary=None):
     pages = {name: Markup(SITE/name) for name in PAGES}
+    pages["bedrock.html"] = Markup(SITE/"bedrock.html")
     files = set()
     for name, page in pages.items():
         for tag, link in page.links:
@@ -302,9 +310,12 @@ def static_checks(require_downloads, binary=None):
             if url.fragment:
                 require(path in pages and unquote(url.fragment) in pages[path].ids,
                         f"Missing anchor linked from {name}: {link}")
-    check_examples(pages)
+    check_examples({name: pages[name] for name in PAGES})
+    guide = "".join(pages["bedrock.html"].parts)
+    require("AWS_BEARER_TOKEN_BEDROCK" in guide and "--allow-metered" in guide
+            and "AWS charges apply" in guide, "The Bedrock setup guide must explain billing")
     check_screenshots(pages["index.html"], binary)
-    print("Checked three pages, local assets, anchors and all three project examples.")
+    print("Checked three product pages, the setup guide, local assets, anchors and all three project examples.")
     downloads(files, require_downloads)
 
 

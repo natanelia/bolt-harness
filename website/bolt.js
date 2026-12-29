@@ -175,3 +175,9 @@
   visitTools();
   window.addEventListener("hashchange", visitTools);
 })();
+
+function showBedrockHelp() {
+  if (location.hash === "#bedrock") document.getElementById("bedrock").open = true;
+}
+showBedrockHelp();
+window.addEventListener("hashchange", showBedrockHelp);

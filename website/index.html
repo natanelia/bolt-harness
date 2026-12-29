@@ -280,11 +280,17 @@
         <div class="questions">
           <details>
             <summary>How do I get started?</summary>
-            <p>Download and extract the preview. Open Bolt in your project’s terminal and type <code>/login</code> to sign in with ChatGPT. Ask a question or describe a change in plain language, then choose your project permissions.</p>
+            <p><strong>On macOS</strong>, download the <a class="inline" href="#download">universal installer</a>. Check its SHA-256, open the .pkg and follow Apple Installer. Open Terminal in your project and run <code>bh</code>. This preview is unsigned and unnotarized. If macOS blocks it, leave your security settings intact.</p>
+            <p><strong>Using an archive?</strong> Extract the download outside your project. Run the extracted <code>bh</code> or <code>bh.exe</code> from your project’s terminal using its full path.</p>
+            <p>In Bolt, type <code>/login</code> for ChatGPT, or see <a class="inline" href="#bedrock">Amazon Bedrock setup</a>. Ask a question or describe a change, then choose your project permissions.</p>
           </details>
           <details>
             <summary>Can I use my ChatGPT account?</summary>
             <p>Yes. Bolt connects directly to ChatGPT without the Codex CLI. Your account’s model access and usage limits apply. You can also configure Amazon Bedrock or connect a local model.</p>
+          </details>
+          <details id="bedrock">
+            <summary>How do I use Amazon Bedrock?</summary>
+            <p>Choose a model in your AWS account and generate a short-term Bedrock API key. AWS bills your usage separately. Follow the <a class="inline" href="bedrock.html">Bedrock setup guide</a> for Mac Terminal or a secret manager. Keep the key out of chat.</p>
           </details>
           <details>
             <summary>Can I work in two folders at once?</summary>
@@ -333,7 +339,7 @@
         <p class="intro">Download the preview for macOS, Windows or Linux.</p>
         <div class="systems">
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#macos"/></svg>macOS 13+</h3>
-            <a href="downloads/Bolt-5.0.0-alpha.12-preview-app-macos-universal.tar.gz" data-os="macOS" download>Apple Silicon &amp; Intel <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.12-macos-universal.pkg" data-os="macOS" download>Installer · Apple Silicon &amp; Intel <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           </div>
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#windows"/></svg>Windows</h3>
             <a href="downloads/Bolt-5.0.0-alpha.12-preview-app-windows-x86_64.zip" data-os="Windows" download>x64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
@@ -344,8 +350,10 @@
             <a href="downloads/Bolt-5.0.0-alpha.12-preview-app-linux-arm64.tar.gz" data-os="Linux" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           </div>
         </div>
+        <p class="support"><strong>Mac installer</strong> · Open the .pkg, then launch <code>bh</code> in Terminal. It installs <code>/usr/local/bin/bh</code> and stops if that command already exists. The package is unnotarized and may be blocked by macOS.</p>
         <p class="support">Unsigned preview builds. Check the SHA-256 before use. Native testing covers Linux x86-64. Cross-compiled builds for other platforms still need native validation.</p>
         <div class="extras">
+          <a href="downloads/Bolt-5.0.0-alpha.12-preview-app-macos-universal.tar.gz" download>Portable Mac archive</a>
           <a href="downloads/Bolt-5.0.0-alpha.12-preview-linux-guest.tar.gz" download>Linux test guest <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           <a href="downloads/Bolt-5.0.0-alpha.12-preview-source.zip" download>Source code <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           <a href="downloads/SHA256SUMS" download>Checksums <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
