@@ -69,7 +69,7 @@ const GUIDE: &str =
   /checks clear  reset future checks             /preview [ID] inspect publication impact
   /files        list names in one tree           /more         next page
   /find TEXT    local literal search            /view PATH    local excerpt
-  /find-all [\"tax\",\"rate\"]    group searches · --parallel for large Linux roots
+  /find-all [\"tax\",\"rate\"]    group searches · --parallel to recheck · --live for one pass
   /find @../lib rate   search another folder locally (Sandboxed)
   @../app/cart.py:3-7  include lines in the first model request (Sandboxed)
   /view PATH:2,40-46   read exact lines together (up to eight ranges, 12 KiB total)
@@ -762,14 +762,29 @@ impl Session {
                 let previous = self.last_folder.take();
                 // Only the grouped form accepts an option. In /find a
                 // leading dash is always part of the literal search.
-                let option = (op == "find-all")
-                    .then(|| arg.strip_prefix("--parallel "))
-                    .flatten();
-                let arg = option.unwrap_or(arg);
+                let (mut parallel, mut live, mut arg) = (false, false, arg);
+                if op == "find-all" {
+                    for _ in 0..2 {
+                        if !parallel && let Some(rest) = arg.strip_prefix("--parallel ") {
+                            parallel = true;
+                            arg = rest.trim_start();
+                        } else if !live && let Some(rest) = arg.strip_prefix("--live ") {
+                            live = true;
+                            arg = rest.trim_start();
+                        } else {
+                            break;
+                        }
+                    }
+                }
                 if let Some((folder, words)) =
                     mentions::folder_search(arg).inspect_err(|_| self.last_scan = None)?
                 {
                     self.last_scan = None;
+                    if live {
+                        return Err(Problem::blocked(
+                            "Use --live in the selected project root. Omit it to search another folder.",
+                        ));
+                    }
                     if self.permissions != b's' {
                         return Err(Problem::blocked(
                             "Choose Sandboxed in /permissions to search another folder.",
@@ -779,7 +794,7 @@ impl Session {
                         folder.into(),
                         local_queries(op, words)?,
                         previous,
-                        option.is_some(),
+                        parallel,
                     ));
                 }
                 // Consume the previous observation on a malformed request too.
@@ -792,7 +807,8 @@ impl Session {
                 };
                 return Ok(Action::Lookup(Lookup::Find {
                     queries,
-                    parallel: option.is_some(),
+                    parallel,
+                    live,
                 }));
             }
             "view" if !arg.is_empty() => return Ok(Action::Lookup(Lookup::View(arg.into()))),
@@ -1185,9 +1201,12 @@ impl Session {
         } else {
             grant = self.setup.scope.pinned()?;
         }
-        if matches!(request, Lookup::Find { parallel: true, .. }) {
+        if matches!(
+            request,
+            Lookup::Find { parallel: true, .. } | Lookup::Find { live: true, .. }
+        ) {
             return Err(Problem::blocked(
-                "Use --parallel with a single /context . or /scope . selection.",
+                "Use --parallel or --live with a single /context . or /scope . selection.",
             ));
         }
         // Live scans and name listings admit themselves. This branch

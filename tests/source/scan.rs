@@ -950,3 +950,83 @@ fn checked_ancestors_cannot_exempt_a_sibling_from_path_rules() {
         assert!(!run.text.contains("never reveal"));
     }
 }
+
+#[test]
+fn live_navigation_returns_locations_without_reusable_evidence() {
+    let repo = Repo::new();
+    for i in 0..20 {
+        repo.write(&format!("misc{i:02}.py"), "αβ\ntag tag\n");
+    }
+    repo.write(".hidden.py", "tag");
+    let lookup = |live: bool| {
+        let mut args = vec![
+            "search",
+            "--context",
+            ".",
+            "--glob",
+            "*.py",
+            "tag",
+            "absent",
+        ];
+        if live {
+            args.push("--live");
+        }
+        repo.run(&args, &[])
+    };
+    let checked = lookup(false);
+    let live = lookup(true);
+    let verified = page(&checked);
+    let result = page(&live);
+    assert_eq!(result["schema"], "bolt.live-search/1");
+    assert_eq!(result["view"], "live, single pass");
+    assert_eq!(result["recheck_us"], 0);
+    for key in ["revision", "comparison", "page", "cursor"] {
+        assert!(result.get(key).is_none());
+    }
+    for key in [
+        "files",
+        "bytes",
+        "omitted",
+        "results",
+        "globs",
+        "host_changes",
+        "model_calls",
+    ] {
+        assert_eq!(result[key], verified[key], "{key}");
+    }
+    assert_eq!(result["results"][0]["matches"], 40);
+    assert_eq!(result["results"][0]["hits"][0]["byte"], 5);
+    assert_eq!(result["results"][0]["hits"].as_array().unwrap().len(), 8);
+    assert_eq!(result["results"][1]["matches"], 0);
+    let bad = repo
+        .command()
+        .args([
+            "search",
+            "--context",
+            ".",
+            "--live",
+            "--expected-revision",
+            verified["revision"].as_str().unwrap(),
+            "tag",
+        ])
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
+    repo.run(&["search", "--live", "--context", "src", "tag"], &[])
+        .expect("blocked", 2);
+    assert!(!repo.state.exists());
+}
+
+#[test]
+fn live_navigation_withholds_all_hits_on_a_late_screening_failure() {
+    let repo = Repo::new();
+    repo.write("a.py", "WORKSPACE_ONLY");
+    repo.write("z.py", "Authorization: private\n");
+    let run = repo.run(
+        &["search", "--context", ".", "--live", "WORKSPACE_ONLY"],
+        &[],
+    );
+    run.expect("blocked", 2);
+    assert!(!run.text.contains("WORKSPACE_ONLY"));
+    assert!(run.events[0].get("result").is_none());
+}

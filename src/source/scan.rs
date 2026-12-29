@@ -60,6 +60,10 @@ pub struct Search {
     /// root of at least 4,096 small files. Uses extra CPU. Falls back to serial.
     #[arg(long, requires = "context")]
     parallel: bool,
+    /// Navigate a live project in one screened pass. No revision or evidence for edits.
+    /// Tries concurrent readers on eligible Linux roots. Requires --context .
+    #[arg(long, requires = "context", conflicts_with = "expected_revision")]
+    live: bool,
     /// Limit --context to matching filenames or project-relative paths. Repeat for a union.
     #[arg(long = "glob", value_name = "PATTERN", requires = "context")]
     globs: Vec<String>,
@@ -228,6 +232,7 @@ pub enum Lookup {
     Find {
         queries: Vec<String>,
         parallel: bool,
+        live: bool,
     },
     View(String),
     More(Cursor),
@@ -432,6 +437,9 @@ struct Scan<'a> {
     clock: &'a Clock,
     project: Option<&'a crate::store::trust::Access>,
     patterns: Vec<Pattern<'a>>,
+    // A navigation request may display screened live matches, but cannot
+    // return a revision, cursor, selection or previous observation.
+    navigation: bool,
     // Only an explicit search can select this path. Count completed
     // files independently on the first walk and on the fresh recheck.
     #[cfg(all(
@@ -853,6 +861,19 @@ impl Scan<'_> {
         comparison: Comparison<'_>,
         ui: &mut Ui,
     ) -> Result<Answer> {
+        if self.navigation
+            && (!folder
+                || path != "."
+                || !self.input.live()
+                || self.paths.is_some()
+                || self.output.is_some()
+                || self.patterns.is_empty()
+                || !matches!(comparison, Comparison::Fresh(None)))
+        {
+            return Err(Problem::blocked(
+                "Live search requires an unpinned project root.",
+            ));
+        }
         let expected = comparison.revision(self, path, folder)?;
         if expected.is_some_and(|id| !crate::problem::valid_hex(id, 64)) {
             return Err(Problem::blocked(
@@ -898,7 +919,9 @@ impl Scan<'_> {
                 Comparison::Previous(_) | Comparison::Names(_) => true,
                 Comparison::Recent(prior) => prior.matches(self, path, folder, &first),
             };
-        let observed = if continued {
+        let observed = if self.navigation {
+            self.clock.elapsed()
+        } else if continued {
             0
         } else {
             let elapsed = self.clock.elapsed();
@@ -925,17 +948,31 @@ impl Scan<'_> {
             self.check_project(base)?;
             return paths.render(self, path, first, observed, ui);
         }
-        let mut text = format!(
-            "Local · {} · {} files · {} bytes · {} omitted · live, rechecked",
-            short(&first),
-            self.files,
-            self.bytes,
-            self.omitted
-        );
-        let mut result = json!({"schema":"bolt.scan/1","scope":path,"directory":folder,"revision":first,
+        let (mut text, mut result) = if self.navigation {
+            (
+                format!(
+                    "Live · {} files · {} bytes · {} omitted · single pass, no revision",
+                    self.files, self.bytes, self.omitted
+                ),
+                json!({"schema":"bolt.live-search/1","scope":path,"directory":true,
+                "view":"live, single pass","files":self.files,"bytes":self.bytes,"omitted":self.omitted,
+                "observed_us":observed,"recheck_us":0,"host_changes":false,"model_calls":0}),
+            )
+        } else {
+            (
+                format!(
+                    "Local · {} · {} files · {} bytes · {} omitted · live, rechecked",
+                    short(&first),
+                    self.files,
+                    self.bytes,
+                    self.omitted
+                ),
+                json!({"schema":"bolt.scan/1","scope":path,"directory":folder,"revision":first,
             "view":"live, rechecked","files":self.files,"bytes":self.bytes,"omitted":self.omitted,
             "observed_us":observed,"recheck_us":self.clock.elapsed().saturating_sub(observed),
-            "host_changes":false,"model_calls":0});
+            "host_changes":false,"model_calls":0}),
+            )
+        };
         if large {
             result["revision_scheme"] = json!(if legacy {
                 "bolt.live-scan/1"
@@ -965,6 +1002,10 @@ impl Scan<'_> {
                 json!({"readers":workers,"observed_files":observed,"rechecked_files":rechecked});
             if workers == 0 {
                 text.push_str("\nUsed the ordinary reader.");
+            } else if self.navigation {
+                text.push_str(&format!(
+                    "\n{workers} concurrent readers · {observed} files searched"
+                ));
             } else {
                 text.push_str(&format!("\n{workers} concurrent readers · {observed} files searched · {rechecked} rechecked in parallel"));
             }
@@ -1017,7 +1058,7 @@ impl Scan<'_> {
         Ok(Answer {
             status: ui.answer(&text, result)?,
             cursor,
-            scan: Some(Observation {
+            scan: (!self.navigation).then(|| Observation {
                 tree: None,
                 lines: None,
                 pin: Pin {
@@ -1057,6 +1098,7 @@ fn scanner<'a>(
         clock,
         project: None,
         patterns,
+        navigation: false,
         #[cfg(all(
             target_os = "linux",
             target_arch = "x86_64",
@@ -1087,6 +1129,21 @@ fn scanner<'a>(
 }
 
 impl Scan<'_> {
+    fn select_search(&mut self, parallel: bool, live: bool) -> Result<()> {
+        self.navigation = live;
+        if parallel
+            || (live
+                && cfg!(all(
+                    target_os = "linux",
+                    target_arch = "x86_64",
+                    target_pointer_width = "64"
+                )))
+        {
+            self.enable_readers()?;
+        }
+        Ok(())
+    }
+
     fn enable_readers(&mut self) -> Result<()> {
         #[cfg(not(all(
             target_os = "linux",
@@ -1110,6 +1167,11 @@ impl Scan<'_> {
 
 impl Search {
     pub fn execute(self, ui: &mut Ui, clock: &Clock) -> Result<Status> {
+        if self.live && self.context.as_deref() != Some(".") {
+            return Err(Problem::blocked(
+                "--live requires --context . to navigate the project root.",
+            ));
+        }
         if self.parallel && self.context.as_deref() != Some(".") {
             return Err(Problem::blocked(
                 "--parallel requires --context . to search the selected root.",
@@ -1121,9 +1183,7 @@ impl Search {
             .or(self.read)
             .ok_or_else(|| Problem::blocked("Specify --context or --read."))?;
         let mut scan = scanner(clock, &self.queries, None)?;
-        if self.parallel {
-            scan.enable_readers()?;
-        }
+        scan.select_search(self.parallel, self.live)?;
         scan.globs = Globs::new(&self.globs)?;
         scan.run(
             &self.base,
@@ -1237,19 +1297,24 @@ impl Lookup {
             Ok(filters) if !folder && !filters.is_empty() => return None,
             Ok(filters) => filters,
         };
-        if let Self::Find { queries, parallel } = self {
+        if let Self::Find {
+            queries,
+            parallel,
+            live,
+        } = self
+        {
             return Some(scanner(clock, queries, None).and_then(|mut scan| {
                 scan.project = project;
-                if *parallel {
-                    if !folder || *path != "." {
-                        return Err(Problem::blocked(
-                            "Use --parallel with a single /context . or /scope . selection.",
-                        ));
-                    }
-                    scan.enable_readers()?;
+                if (*parallel || *live) && (!folder || *path != ".") {
+                    return Err(Problem::blocked(
+                        "Use --parallel or --live with a single /context . or /scope . selection.",
+                    ));
                 }
+                scan.select_search(*parallel, *live)?;
                 scan.globs = filters;
-                let comparison = recent.map_or(Comparison::Fresh(None), Comparison::Recent);
+                let comparison = recent
+                    .filter(|_| !*live)
+                    .map_or(Comparison::Fresh(None), Comparison::Recent);
                 let mut answer = scan.run(base, path, folder, comparison, ui)?;
                 if folder && let Some(observed) = &mut answer.scan {
                     observed.lines = matches::lines(&scan.patterns);

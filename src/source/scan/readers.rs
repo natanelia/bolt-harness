@@ -130,7 +130,9 @@ impl<'a> Frame<'a> {
     }
 
     fn commit(&mut self, scan: &mut Scan<'_>, count: usize) {
-        scan.tree.update(&self.data);
+        if !scan.navigation {
+            scan.tree.update(&self.data);
+        }
         scan.files += count;
         scan.bytes += self.bytes;
         for (to, from) in scan.patterns.iter_mut().zip(&mut self.patterns) {
@@ -292,7 +294,8 @@ pub(super) struct Ordered {
 
 impl Ordered {
     pub(super) fn start(scan: &Scan<'_>, prefix: &str, entries: &[Entry]) -> Option<Self> {
-        if scan.verify
+        if scan.navigation
+            || scan.verify
             || scan.parallel.is_none()
             || !scan.input.live()
             || prefix != "."
