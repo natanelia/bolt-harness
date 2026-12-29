@@ -433,6 +433,15 @@ summary::after { content: "+"; font-weight: 360; line-height: 1; color: var(--bl
 details[open] summary::after { content: "−"; }
 summary:hover { color: var(--blue); }
 .questions p { font-size: clamp(16px, 1.15vw, 19px); margin-top: 12px; }
+.folder-shot, .folder-shot img { display: block; width: 100%; height: auto; }
+.folder-shot { margin: 1.25rem 0 .75rem; border-radius: 15px; overflow: hidden; background: #0d1726; }
+.folder-links { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; }
+.folder-links a { padding-block: .35rem; }
+.folder-links.narrow { display: none; }
+@media (max-width: 600px) {
+  .folder-links { display: none; }
+  .folder-links.narrow { display: flex; }
+}
 .inline { color: var(--blue); text-decoration: underline; text-underline-offset: .15em; }
 .downloads { border-top: 1px solid var(--line); padding-bottom: 72px; }
 .download-title { gap: 18px; flex-wrap: wrap; }

@@ -30,11 +30,11 @@ TARGET = ROOT / "website" / "measurement-data.js"
 CONTROL = "fdf7b23"
 REVISION = study.CODE[:7]
 # Shipping another build must never relabel the earlier prompt or CLI trials.
-DOWNLOAD_VERSION = "5.0.0-alpha.11"
-CURRENT_VERSION = "5.0.0-alpha.11"
-CURRENT_REVISION = "364f5ec"
-PREVIOUS_VERSION = "5.0.0-alpha.10"
-PREVIOUS_REVISION = "d893691"
+DOWNLOAD_VERSION = "5.0.0-alpha.12"
+CURRENT_VERSION = "5.0.0-alpha.12"
+CURRENT_REVISION = "b0ab6b8"
+PREVIOUS_VERSION = "5.0.0-alpha.11"
+PREVIOUS_REVISION = "364f5ec"
 PROMPT_VERSION = "5.0.0-alpha.9"
 PROMPT_REVISION = "f0a380a"
 NAMES = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}

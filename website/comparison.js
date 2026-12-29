@@ -59,7 +59,7 @@
     maxrss_kib: "Linux reports a process peak for the editing command. This excludes Bolt’s separate export and cannot measure simultaneous usage across the process tree."
   };
   const compact = {"read-task": "Read", "edit-task": "Edit", terminal: "Screen", first_byte_ns: "Byte", wait4_maxrss_kib: "RSS", wall_ns: "Wall", maxrss_kib: "RSS"};
-  const studies = [previewCli.commands, alpha10Cli.commands, releaseCli.commands, currentTimings.commands, timings.commands];
+  const studies = [previewCli.commands, alpha11Cli.commands, alpha10Cli.commands, releaseCli.commands, currentTimings.commands, timings.commands];
   const picker = byId("study");
   let views = studies[0];
   const number = new Intl.NumberFormat("en-US", {minimumFractionDigits: 3, maximumFractionDigits: 3});

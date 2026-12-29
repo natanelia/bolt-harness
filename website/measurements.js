@@ -159,7 +159,7 @@
   });
   condition.addEventListener("change", () => draw());
   const picker = $("tool-study");
-  const studies = [previewCli, alpha10Cli, releaseCli, currentTimings, timings];
+  const studies = [previewCli, alpha11Cli, alpha10Cli, releaseCli, currentTimings, timings];
   for (const [index, study] of studies.entries()) {
     const bolt = study.commands[0].tools.find(tool => tool.id === "bolt");
     picker.add(new Option("Bolt " + bolt.version + " · " + study.bh.revision, String(index)));
