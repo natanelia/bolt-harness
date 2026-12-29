@@ -73,6 +73,8 @@ def downloads(data, title):
     apps = "app-" if int(release[1]) >= 10 else ""
     expected = {title + apps + fmt for fmt in FORMATS[:5]}
     expected.update(title + fmt for fmt in FORMATS[5:])
+    if int(release[1]) >= 13:
+        expected.add(title.removesuffix("-preview-") + "-macos-universal.pkg")
     require(set(checks) == expected | {"bolt-measurements.zip"},
             "Wrong release or missing download")
     return checks
@@ -196,6 +198,8 @@ def stage(bundle, digest, destination, verify, local=None, measurements=None, in
                 from local_overlay import overlay
                 items = overlay(items, local, measurements)
             if installer:
+                require(bundle.name == "Bolt-5.0.0-alpha.12-website.zip",
+                        "Only alpha.12 needs the separate installer overlay")
                 import sys
                 sys.path.insert(0, str(ROOT))
                 from installer_overlay import overlay as install
@@ -224,7 +228,8 @@ def stage(bundle, digest, destination, verify, local=None, measurements=None, in
             disk.add(item.relative_to(destination).as_posix())
     require(disk == names and {"index.html", "checkout.html", "measurements.html", "guest.html"} <= pages.keys(),
             "Unexpected files or missing page")
-    print(f"Verified {len(names)} files, {links(pages, names)} local references and {8 + int(bool(local)) + int(bool(installer))} release downloads.")
+    packages = sum(name.endswith(".pkg") for name in names)
+    print(f"Verified {len(names)} files, {links(pages, names)} local references and {8 + int(bool(local)) + packages} release downloads.")
 
 
 if __name__ == "__main__":

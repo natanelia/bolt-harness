@@ -79,7 +79,7 @@ def verify(directory, executable):
         pin, name = row.split("  ")
         check(name not in sums and len(pin) == 64, "Unexpected checksum data")
         sums[name] = pin
-    check(len(sums) == 9 and "Bolt-5.0.0-alpha.12-macos-universal.pkg" in sums, "Missing download checksums")
+    check(len(sums) == 9 and "Bolt-5.0.0-alpha.13-macos-universal.pkg" in sums, "Missing download checksums")
 
     def serve(route):
         if not route.request.url.startswith(origin + "/") or route.request.method != "GET":
@@ -109,6 +109,13 @@ def verify(directory, executable):
                     path = f"assets/terminal/{form}/{stem}.svg"
                     check(picture.evaluate("img => img.currentSrc") == origin + "/" + path, "Wrong responsive shot")
                     receive(page, frame.locator("[download]:visible"), digest(root / path), f"Bolt-{tab}-{form}.svg")
+            page.goto(origin + "/index.html#bedrock")
+            page.locator('#bedrock a[href="bedrock.html"]').click()
+            page.wait_for_url(origin + "/bedrock.html")
+            check(page.locator(".aws-example code").inner_text() == "/login bedrock",
+                  "Bedrock setup does not start in Bolt")
+            page.get_by_role("link", name="Get Bolt", exact=True).click()
+            page.wait_for_url(origin + "/index.html#download")
             for name, pin in sums.items():
                 if name.endswith("-linux-guest.tar.gz"):
                     continue

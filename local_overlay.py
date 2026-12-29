@@ -12,7 +12,10 @@ ROOT = Path(__file__).resolve().parent
 MIB = 1 << 20
 NAME = "Bolt-Local-0.3.0-alpha.12-linux-x86_64.tar.gz"
 HASH = "374fc19ba8fa901f3e29dfe4161fa9b3523d2f371caae5d46270141dc38cbd49"
-LANDING = "8147c4b3cbfb805fbf94eb2efaf9f94b169ca767194c3370517e07a2c3ff434d"
+LANDINGS = {
+    "8147c4b3cbfb805fbf94eb2efaf9f94b169ca767194c3370517e07a2c3ff434d",
+    "71b6441f76d906147f918d546f0b51864011bc0db4761787c745456ae0adf276",
+}
 RAW = "8e7c93beae9512cc12b032c83af94c8e2c16d0a68569d941b6b28f2c1dbbee5e"
 
 
@@ -31,7 +34,7 @@ def regular(path, maximum, pin=None):
 
 
 def local_link(index):
-    require(sha256(index).hexdigest() == LANDING, "New landing page needs a fresh review")
+    require(sha256(index).hexdigest() in LANDINGS, "New landing page needs a fresh review")
     links = [
         (b"or connect a local model.", b'or <a href="local.html"><u>use a local model on Linux</u></a>.'),
         (b'<a href="guest.html">', b'<a href="local.html">Bolt Local for Linux</a>\n          <a href="guest.html">'),

@@ -6,19 +6,28 @@ from build import FORMATS, downloads
 def rows(version, compact):
     root = f"Bolt-5.0.0-alpha.{version}-preview-"
     names = [root + ("app-" if compact and i < 5 else "") + fmt for i, fmt in enumerate(FORMATS)]
+    if version >= 13:
+        names.append(f"Bolt-5.0.0-alpha.{version}-macos-universal.pkg")
     return root, "".join("0"*64 + "  " + n + "\n" for n in names + ["bolt-measurements.zip"]).encode()
 
 
 class Releases(unittest.TestCase):
     def test_source_and_guest_have_no_app_marker(self):
-        for version, new in ((8, False), (9, False), (10, True), (11, True), (12, True)):
+        for version, new in ((8, False), (9, False), (10, True), (11, True), (12, True), (13, True)):
             title, content = rows(version, new)
             checks = downloads(content, title)
             self.assertIn(title + "source.zip", checks)
             self.assertIn(title + "linux-guest.tar.gz", checks)
-            self.assertEqual(len(checks), 8)
+            self.assertEqual(len(checks), 8 + (version >= 13))
             with self.assertRaises(ValueError):
                 downloads(rows(version, not new)[1], title)
+
+    def test_current_release_requires_its_own_installer(self):
+        title, content = rows(13, True)
+        for changed in (b"".join(row for row in content.splitlines(True) if b".pkg" not in row),
+                        content.replace(b"alpha.13-macos-universal.pkg", b"alpha.12-macos-universal.pkg")):
+            with self.assertRaisesRegex(ValueError, "missing download"):
+                downloads(changed, title)
             with self.assertRaises(ValueError):
                 downloads(content.replace(b"linux-guest", b"app-linux-guest"), title)
 

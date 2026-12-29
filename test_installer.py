@@ -3,9 +3,12 @@ from pathlib import Path
 import hashlib
 import unittest
 
-from installer_overlay import PKG, PORTABLE, SHA, home, overlay
+from installer_overlay import home, overlay
 
 ROOT = Path(__file__).parent/"dist"
+PKG = "Bolt-5.0.0-alpha.13-macos-universal.pkg"
+PKG_SHA256 = "f7d3b37ab7a7088a30f9c525001d747f415f3561d43c924a7d88af6c5293fa69"
+PORTABLE = "Bolt-5.0.0-alpha.13-preview-app-macos-universal.tar.gz"
 
 
 class Installer(unittest.TestCase):
@@ -18,15 +21,21 @@ class Installer(unittest.TestCase):
         self.assertIn('href="bedrock.html"', body)
         self.assertNotIn("bh chat", body)
         body = (ROOT/"bedrock.html").read_text()
-        self.assertIn("AWS_BEARER_TOKEN_BEDROCK", body)
-        self.assertIn("--allow-metered", body)
+        for text in ("/login bedrock", "AWS profile", "AWS CLI v2", "hidden prompt", "/logout"):
+            self.assertIn(text, body)
+        self.assertNotIn("AWS_BEARER_TOKEN_BEDROCK", body)
+        self.assertNotIn("--allow-metered", body)
+        self.assertIn("AWS charges apply.", body)
+        self.assertIn("~/.aws/config", body)
+        self.assertIn("~/.aws/credentials", body)
         with self.assertRaises(ValueError):
             home(body)
 
     def test_exact_download(self):
         downloads = ROOT/"downloads"
         digest = hashlib.sha256((downloads/PKG).read_bytes()).hexdigest()
-        self.assertEqual(digest, SHA)
+        self.assertEqual(digest, PKG_SHA256)
+        self.assertTrue((downloads/PKG).read_bytes().startswith(b"xar!"))
         self.assertIn(f"{digest}  {PKG}", (downloads/"SHA256SUMS").read_text().splitlines())
         with self.assertRaises(ValueError):
             list(overlay([], downloads/PORTABLE))
