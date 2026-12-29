@@ -2,7 +2,8 @@
 from package import ROOT
 from release_bundle import encode, exact, parse, read, require, sha
 
-DRIVERS = {"5.0.0-alpha.10": "prefix.py", "5.0.0-alpha.11": "preview11.py"}
+DRIVERS = {"5.0.0-alpha.10": "prefix.py", "5.0.0-alpha.11": "preview11.py",
+           "5.0.0-alpha.12": "preview12.py"}
 
 
 def prefix_check(release, path, dist):
@@ -16,7 +17,7 @@ def prefix_check(release, path, dist):
     cfg = header.get("config") if isinstance(header, dict) else None
     require(isinstance(cfg, dict) and cfg.get("binary") == release.linux["sha256"]
             and cfg.get("scripted") == sha(data[scripted]), "Wrong controller or preflight for the local prefix trial")
-    if release.version == "5.0.0-alpha.11":
+    if release.version in ("5.0.0-alpha.11", "5.0.0-alpha.12"):
         # Compare the observations themselves, even if the recorder and the
         # digest of the separate control agree. Never treat a matching byte
         # count as proof of identical prompts or of reuse by a provider.
