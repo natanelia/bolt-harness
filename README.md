@@ -23,11 +23,9 @@ Launch `~/.local/bin/bh` in your project, or `bh` if that directory is on your P
 
 This alpha.16 preview is unsigned. Apple notarization is pending and macOS may block launch.
 
-**Portable preview.** [Verify and extract the app for your OS](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Open a terminal there and run `./bh` on Linux or macOS, or `.\bh.exe` in Windows PowerShell. [Build from source](#choose-a-build)
-
 ### Find a bug without signing in
 
-A $30 voucher wipes out the shipping fee on a $24 cart in the bundled checkout. Enter these lines one at a time at the Bolt prompt.
+A $30 voucher wipes out the shipping fee on a $24 cart in this repository’s [checkout example](examples/checkout). Launch Bolt in the repository root and enter these lines one at a time at the Bolt prompt.
 
 ```text
 /read examples/checkout/shop/pricing.py
@@ -39,11 +37,11 @@ Look at [line 7](examples/checkout/shop/pricing.py#L7). The code adds [$5.50 for
 
 ### Ask for a fix
 
-Start Bolt in a project folder using the full path to the executable. To try the same bug, use the extracted `examples/checkout` folder as your project.
+Start Bolt in a project folder using the full path to the executable. To try the same bug, use this repository’s `examples/checkout` folder as your project.
 
 **Before sending a message**, check the selected model. Even with Sandboxed access, the model can receive your message, recent conversation, permitted source (including untracked code), paths and tool results. Cloud requests can use quota or credits. [Account and data details](docs/CHATGPT.md#what-the-direct-provider-sends)
 
-1. Type `/login` to choose **Amazon Bedrock** or **ChatGPT**. In the alpha.14 preview, you can also type `/bedrock` to [choose your AWS profile](docs/BEDROCK_START.md) or `/openai` to sign in with your ChatGPT plan. AWS charges apply to Bedrock model calls.
+1. Type `/login` to choose **Amazon Bedrock** or **ChatGPT**. You can also type `/bedrock` to [choose your AWS profile](docs/BEDROCK_START.md) or `/openai` to sign in with your ChatGPT plan. AWS charges apply to Bedrock model calls.
 2. Enter `/permissions`, type **r** and press Enter for **Read only**. Check the folder and model with `/show`.
 3. Ask in plain language.
 
@@ -114,21 +112,11 @@ Each request can send selected excerpts and tool results to AWS. Each decision r
 
 ## Choose a build
 
-[App downloads and first run](evidence/alpha14/README.md#downloads) · [Linux local model option](evidence/alpha12/downloads/local/README.md)
+Use the [install command](#start-a-chat) on macOS 13+ or Linux. It selects your processor automatically. Run the same command to update. Windows users can [build from source](docs/BUILD.md).
 
-For the smallest download, choose the `Bolt-5.0.0-alpha.14-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
-
-| Computer | App archive ending | Tested in this preview |
-| --- | --- | --- |
-| Linux x86-64 | `linux-x86_64.tar.gz` | Native installation, terminal and isolated project checks |
-| Linux ARM64 | `linux-arm64.tar.gz` | Emulated Linux |
-| macOS 13+ on Apple Silicon or Intel | `macos-universal.tar.gz` | Both architectures checked in the binary, no native run |
-| Windows x64 | `windows-x86_64.zip` | Wine on Linux |
-| Windows ARM64 | `windows-arm64.zip` | ARM Wine on emulated Linux |
+[Linux test results and checksums](evidence/alpha16/) · [Mac validation status](docs/BASH_INSTALL.md#release-record)
 
 **Building from source** requires Rust 1.91 or later, Cargo, a C toolchain and a linker. In the repository root, run `cargo build --locked --release --features checkpoint`. Start `./target/release/bh` or `.\target\release\bh.exe` from that same folder. [Build instructions and faster development builds](docs/BUILD.md)
-
-The full developer packages include the source, tests, docs and evidence. In the combined archive use the matching executable under `bin/`, such as `bin/macos-universal/bh` or `bin/windows-x86_64/bh.exe`. The source ZIP has no executable. [Platform checks](evidence/alpha14/README.md#platform-checks) · [Installation checks](docs/BUILD.md#compact-app-downloads)
 
 ## For developers
 

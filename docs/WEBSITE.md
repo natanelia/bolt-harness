@@ -1,5 +1,11 @@
 # Bolt website
 
+The hosted site uses the [site builder](https://github.com/natanelia/bolt-harness/tree/site/build-tools) with `--bash` to transform the reviewed alpha.14 archive. Publish the generated site. The [installer](../install.sh) is the only app installation path on the site. Its pinned payloads live on GitHub. The Linux guest, source and raw evidence remain separate.
+
+The hero and performance section both use the alpha.14 open-chat measurements. The CLI comparisons retain their original version labels. The install command currently delivers alpha.16.
+
+## Archived alpha.14 packaging input
+
 Open [index.html](../website/index.html) directly to preview the site for **Bolt 5.0.0-alpha.14**. The pages run locally without a build, account or model. They make no third-party requests. Real downloads are staged separately in `website/downloads/`. The primary button shows the selected build and architecture where detectable. Review the platform selector before downloading, especially on ARM64 systems whose browser reports an x86 platform.
 
 The homepage presents Bolt as a terminal AI coding harness. One chat handles questions and edits. Users describe the goal, then the agent decides when to inspect a file, change it or use an approved check. The example uses a session-only Sandboxed draft across folders. The FAQ explains which operations are available under each [permission](TERMINAL_GOALS.md#project-permissions). Keep Linux guest checks distinct from commands that run directly on the host. Feature descriptions refer to the current preview. Historical results always carry their measured version.
