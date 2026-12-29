@@ -1,0 +1,59 @@
+#!/bin/bash
+# Run only on the release Mac with the two Developer ID identities in Keychain.
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+cd "$(dirname "$0")"
+[[ $(uname -s) == Darwin ]] || { echo "Apple signing requires macOS."; exit 1; }
+team=${1:-}
+profile=${2:-BoltNotary}
+[[ $team =~ ^[A-Z0-9]{10}$ && $profile =~ ^[A-Za-z0-9_.-]+$ ]] || {
+    echo "Usage: bash sign.command TEAMID1234 [notarytool-profile]"; exit 2;
+}
+version=5.0.0-alpha.@BUILD@
+pkg=Bolt-$version-macos-universal.pkg
+[[ ! -e $pkg && ! -L $pkg ]] || { echo "Move the existing package before signing again."; exit 1; }
+shasum -a 256 -c --quiet SHA256SUMS
+identity() {
+    security find-identity -v | awk -v kind="$1" -v team="$team" '
+      index($0, "\"Developer ID " kind ": ") && index($0, "(" team ")\"") {print $2}'
+}
+app=$(identity Application)
+installer=$(identity Installer)
+[[ $app =~ ^[A-Fa-f0-9]{40}$ && $installer =~ ^[A-Fa-f0-9]{40}$ ]] || {
+    echo "Select one valid Developer ID Application and one Developer ID Installer identity for $team in Keychain."; exit 1;
+}
+work=$(mktemp -d /private/tmp/bolt-sign.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+root="$work/root"
+tools="$root/Library/Application Support/Bolt/$version"
+bin="$root/usr/local/bin/bh"
+mkdir -p "$root/usr/local/bin" "$tools" "$work/scripts"
+cp bh "$bin"
+cp -R licenses THIRD_PARTY_NOTICES.txt "$tools/"
+for tool in install update; do sed "s/@TEAM@/$team/g" "$tool" > "$tools/$tool"; done
+sed "s/@TEAM@/$team/g" preinstall > "$work/scripts/preinstall"
+find "$root" -type d -exec chmod 755 {} +
+find "$root" -type f -exec chmod 644 {} +
+chmod 755 "$bin" "$tools/install" "$tools/update" "$work/scripts/preinstall"
+lipo "$bin" -verify_arch arm64 x86_64
+codesign --force --timestamp --options runtime --identifier org.bolt.harness.cli --sign "$app" "$bin"
+codesign --verify --strict --all-architectures -R="anchor apple generic and identifier \"org.bolt.harness.cli\" and certificate leaf[subject.OU] = \"$team\"" "$bin"
+pkgbuild --root "$root" --install-location / --ownership recommended --scripts "$work/scripts" \
+    --identifier org.bolt.harness.cli --version 5.0.0.@BUILD@ --timestamp --sign "$installer" "$work/$pkg"
+pkgutil --check-signature "$work/$pkg"
+echo "Submitting $pkg to Apple for notarization."
+xcrun notarytool submit "$work/$pkg" --keychain-profile "$profile" --wait --output-format plist > "$work/result.plist"
+status=$(/usr/libexec/PlistBuddy -c 'Print :status' "$work/result.plist")
+if [[ $status != Accepted ]]; then
+    id=$(/usr/libexec/PlistBuddy -c 'Print :id' "$work/result.plist")
+    echo "Apple returned $status for $id. No installer was published."
+    xcrun notarytool log "$id" --keychain-profile "$profile"
+    exit 1
+fi
+xcrun stapler staple "$work/$pkg"
+xcrun stapler validate "$work/$pkg"
+spctl --assess --type install --verbose "$work/$pkg"
+pkgutil --check-signature "$work/$pkg"
+cp -n "$work/$pkg" "$pkg"
+cmp "$work/$pkg" "$pkg"
+shasum -a 256 "$pkg"
