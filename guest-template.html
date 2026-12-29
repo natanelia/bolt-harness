@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c2035">
+<title>Linux guest · Bolt</title>
+<link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+<link rel="stylesheet" href="base.css">
+<style>
+body{background:radial-gradient(65rem 36rem at 88% 5%,#204668,transparent),var(--bg);min-height:100vh}
+main,nav{width:min(93%,69rem);margin:auto}
+nav{padding:1.9rem 0;display:flex;align-items:center;justify-content:space-between}
+nav>a:first-child{display:flex;gap:.45rem;align-items:center;font-size:1.45rem;font-weight:640;letter-spacing:-.04em}
+nav>a:last-child{padding:.55rem 1rem;border:1px solid var(--line);border-radius:4rem;background:#ffffff08;font-size:.93rem}
+main{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;padding:clamp(2rem,7vw,6rem) 0}
+.hero{width:88%;margin-left:auto;max-height:41rem;object-fit:cover;object-position:50% 83%;border-radius:8%/5.5%;box-shadow:0 0 0 .45rem #ffffff1c,0 0 0 .75rem #080f19,0 0 0 .94rem #7392aa59,0 1.8rem 4rem #030e2244}
+article{min-width:0;padding:0 .35rem}
+.eyebrow{font-size:.93rem;letter-spacing:.01em;color:var(--accent);font-weight:570}
+h1{font-size:clamp(2.8rem,5vw,4.6rem);margin:1.1rem 0}
+p{color:#ccdeec;font-size:1.08rem;max-width:33rem;line-height:1.55}
+button[hidden]{display:none}button{font:600 1rem var(--sans);display:block;min-height:3.2rem;padding:0 1.35rem;background:var(--accent);color:#0c2035;cursor:pointer;border-radius:2rem;border:0;margin:2rem 0 .8rem}
+button:hover{background:#ffdbc8}
+#note{font-size:.94rem;color:var(--muted);min-height:1.55rem}
+code{overflow-wrap:anywhere;font-size:.88em}
+section{margin:1.9rem 0;padding:1.25rem;border:1px solid #ffffff25;border-radius:1.3rem;background:linear-gradient(140deg,#ffffff0d,#ffffff04)}
+section p{font-size:.92rem;color:var(--muted);margin-bottom:.5rem}
+section a,details a,.ready{color:var(--accent);text-decoration:underline;text-underline-offset:.2em}
+summary{font-weight:500;font-size:1rem;cursor:pointer;color:var(--paper)}
+details p,details pre{margin:1em 0;font-size:1rem;white-space:normal;overflow-wrap:anywhere}
+.parts{display:flex;flex-wrap:wrap;gap:.9rem}
+@media(max-width:800px){main{display:block;padding:1.1rem .4rem 2rem}nav{padding:1.1rem .6rem}article{margin:auto;max-width:34rem}.hero{display:none}}
+</style>
+<script src="guest-meta.js" defer></script>
+<script src="guest.js" defer></script>
+</head>
+<body>
+<nav aria-label="Main"><a href="./"><img src="assets/bolt.svg" alt="" width="28" height="28">Bolt</a><a href="./#download">All downloads</a></nav>
+<main>
+<article>
+<p class="eyebrow">Optional download for Linux x86-64</p>
+<h1>Run tests with Bolt.</h1>
+<p>The Linux guest lets Bolt run supported Python, JavaScript and TypeScript tests in isolation. You can still explore code and review changes without it.</p>
+<button type="button" hidden id="get">Download guest · GUEST_SIZE</button>
+<p id="note" role="status">Requires rootless Docker and seccomp.</p>
+<a class="ready" hidden id="ready" download>Save the verified guest archive</a>
+<section>
+<p>SHA-256 · <a href="downloads/SHA256SUMS" download>Checksums</a></p>
+<code>GUEST_SHA</code>
+</section>
+<p>Once the archive is verified, open <code>START.md</code> inside the Linux app and follow “Optional guest for Linux x86-64”. The full setup guide is in <code>docs/RUNNER.md</code> in the source ZIP.</p>
+<details style="margin-top:1.5rem">
+<summary>Download in parts</summary>
+<p>For a manual download, save all the parts to an empty folder. Join them in numerical order, starting with Part 1. Save the resulting archive as <code>GUEST_FILE</code> and compare its SHA-256 with the release checksum before opening it.</p>
+<div class="parts">GUEST_PARTS</div>
+</details>
+</article>
+<img class="hero" src="assets/coast-phone.webp" alt="">
+</main>
+</body>
+</html>

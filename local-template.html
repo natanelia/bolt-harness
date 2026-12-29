@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c2035">
+  <title>Bolt Local · Code offline on Linux</title>
+  <meta name="description" content="Use a GGUF model on your CPU to ask about code and draft changes in Bolt. Includes the Linux x86-64 terminal and launcher.">
+  <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="local.css">
+  <link rel="stylesheet" href="glass.css">
+  <script defer src="navigation.js"></script>
+  <script defer src="local.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to Bolt Local</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a href="index.html" class="brand" aria-label="Bolt home"><img src="assets/bolt.svg" alt="" width="29" height="32">Bolt</a>
+      <nav class="site-nav" id="nav" aria-label="Main">
+        <a href="#setup">Setup</a>
+        <a href="#example">Example</a>
+        <a href="#questions">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <a class="btn btn-small btn-outline" href="index.html#download">All downloads</a>
+        <button hidden type="button" class="menu-toggle" aria-controls="nav" aria-expanded="false" aria-label="Open navigation">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="wrap departure" aria-labelledby="tagline">
+      <div class="lead">
+        <p class="eyebrow">Bolt Local</p>
+        <h1 id="tagline">Keep coding<br>offline.</h1>
+        <p class="intro">Ask about a bug or draft a fix with a model running on your CPU. Your code stays on your machine during inference.</p>
+        <p class="needs">Bring a GGUF model and a <a href="#setup">Python runtime</a>. <span class="private">No sign-in required.</span></p>
+        <a class="btn download" href="downloads/LOCAL_BUNDLE" download>Download Bolt Local</a>
+        <p class="file-info">Linux x86-64 · LOCAL_SIZE · Unsigned preview</p>
+        <details class="verify">
+          <summary>Verify download</summary>
+          <p>Compare the file’s SHA-256 with this value before you open it.</p>
+          <code id="digest">LOCAL_DIGEST</code>
+          <div><button type="button" class="copy" data-copy="digest" hidden>Copy SHA-256</button>
+            <a href="downloads/Bolt-Local-SHA256SUMS.txt" download>Save checksum</a></div>
+        </details>
+      </div>
+      <div class="window" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 680px)" srcset="assets/coast-phone.webp">
+          <img src="assets/coast.webp" fetchpriority="high" alt="">
+        </picture>
+      </div>
+    </section>
+    <section class="paper" id="setup" aria-labelledby="setup-title">
+      <div class="wrap grid">
+        <div>
+          <p class="eyebrow">Setup</p>
+          <h2 id="setup-title">Pick your model once.</h2>
+          <p class="deck">The download includes Bolt 5.0.0-alpha.12 and the 0.3.0 launcher. You supply the weights and Python installation.</p>
+        </div>
+        <ol>
+          <li><h3>Check your machine</h3>
+            <p>Use a Linux x86-64 system with <code>pidfd</code> and <code>openat2</code>. You’ll need a trusted GGUF chat model and Python 3.11 or later with the CPU build of <code>llama-cpp-python==0.3.19</code>.</p>
+            <p>We tested with <strong>Qwen2.5-Coder-1.5B-Instruct Q4_K_M</strong>. Other models may need more memory.</p>
+          </li>
+          <li><h3>Open Bolt Local</h3>
+            <p>After checking the download, extract it outside your project. Keep the files together. Open a terminal in your project and launch <code>bh-local</code> from the extracted folder.</p>
+          </li>
+          <li><h3>Choose two paths</h3>
+            <p>Enter the path to your model, then the path to your Python executable. Use full paths or <code>~/</code>. Choose a trusted installation outside the project. Python runs with your account’s permissions.</p>
+            <p>Bolt checks the model file and saves the paths on this machine. Next time, launch <code>bh-local</code> to go straight to chat.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+    <section class="wrap grid example" id="example" aria-labelledby="example-title">
+      <div>
+        <p class="eyebrow">Try the included project</p>
+        <h2 id="example-title">When is shipping free?</h2>
+        <p class="deck">Open Bolt Local in <code>examples/checkout</code>. Type <code>/permissions</code> and choose <strong>Read only</strong>. Ask the question shown here, then check the answer against the code.</p>
+        <button type="button" class="copy" data-copy="prompt" hidden>Copy question</button>
+      </div>
+      <div>
+        <div class="sample">
+          <div class="titlebar"><span>shop/shipping.py</span><span>Example</span></div>
+          <pre class="snippet" tabindex="0" aria-label="Shipping calculation in cents"><code><span>FREE_DELIVERY = <b>5000</b></span>
+<span></span>
+<span></span>
+<span><em>def</em> delivery_fee(subtotal):</span>
+<span>    <em>if</em> subtotal == <b>0</b> <em>or</em> subtotal &gt;= FREE_DELIVERY:</span>
+<span>        <em>return</em> <b>0</b></span>
+<span>    <em>return</em> <b>550</b></span></code></pre>
+          <p class="ask" id="prompt">In shop/shipping.py, when does delivery_fee return zero? Show me the line.</p>
+        </div>
+        <details class="answer"><summary>Check the answer</summary>
+          <p>Line 5 covers two cases. An empty cart ships free, and so does a cart worth at least $50. A $49.99 cart still owes $5.50.</p>
+          <a href="checkout.html">Explore the checkout bug</a>
+        </details>
+      </div>
+    </section>
+    <section class="wrap grid questions" id="questions" aria-labelledby="faq">
+      <div><p class="eyebrow">FAQ</p><h2 id="faq">Using a local model</h2></div>
+      <div>
+        <details><summary>What stays on this machine?</summary>
+          <p>The bundled connection sends your question and permitted source to a local Python process. It needs no cloud model or account. Bolt can keep local history. The selected model, paths and runtime settings live in <code>~/.config/bolt-local/coder.json</code>.</p>
+          <p>Choosing a local model changes who processes your prompt. File and command permissions are separate. <strong>Full access</strong> permits programs that can use the network.</p>
+        </details>
+        <details><summary>Can I draft changes across folders?</summary>
+          <p>Yes. Choose <strong>Sandboxed</strong> in <code>/permissions</code> and name the files in your request. Bolt can read eligible files beyond the project and edit private copies. Use <code>/review</code> to inspect the diff. Original files stay unchanged.</p>
+          <p>Running supported tests requires the <a href="guest.html">separate Linux guest</a>. Check the patch yourself, especially when using a small model.</p>
+        </details>
+        <details><summary>Why does the first answer take longer?</summary>
+          <p>After setup, the terminal opens before Python starts. Your first message starts the model check and loads the weights. Press Ctrl+C to cancel. If you interrupt the check, Bolt starts it over when you ask again.</p>
+          <p>In 100 warm launches on one Linux x86-64 machine, the saved profile reached the prompt in LOCAL_P50 ms at the median and LOCAL_P95 ms at p95. Median memory at the prompt was LOCAL_PSS MiB of proportional set size (PSS) across both processes. One-time profile creation took LOCAL_SETUP seconds. These figures exclude inference.</p>
+          <p>The measurement used two logical CPUs on a Xeon Platinum 8573C, the Qwen model above and the default saved profile. Optional guidance and prompt reuse were off. The model process has a default 4096 MiB address space limit. Resident memory during inference is much higher than at the prompt.</p>
+          <a href="downloads/Bolt-Local-startup.jsonl" download>Download the launch samples</a>
+        </details>
+        <details><summary>What if I use macOS or Windows?</summary>
+          <p>This companion currently supports Linux x86-64. The <a href="index.html#download">regular Bolt preview</a> also has builds for macOS, Windows and Linux ARM64. Those builds still need native validation.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><a class="brand" href="index.html"><img src="assets/bolt.svg" alt="" width="29" height="32">Bolt</a><a href="measurements.html">Benchmarks</a><a href="index.html#download">All downloads</a></footer>
+  <div id="notice" role="status"></div>
+</body>
+</html>
