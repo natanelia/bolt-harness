@@ -100,24 +100,24 @@ mod mac {
             this
         }
 
-        pub(in super::super) fn poll(&mut self) {
-            if let Some(rx) = &self.pending
-                && let Ok(result) = rx.try_recv()
-            {
-                self.pending = None;
-                self.show(&result, true);
-            }
+        pub(in super::super) fn poll(&mut self) -> Option<String> {
+            let result = self.pending.as_ref()?.try_recv().ok()?;
+            self.pending = None;
+            self.offer(&result)
         }
 
-        fn show(&mut self, result: &str, quiet: bool) {
+        fn offer(&mut self, result: &str) -> Option<String> {
             self.offer = newer(VERSION, result);
-            if let Some(n) = self.offer {
-                println!(
-                    "  Bolt {PREFIX}{n} available · /update install to upgrade · restart when ready"
-                );
-            } else if !quiet {
+            self.offer
+                .map(|n| format!("Bolt {PREFIX}{n} available · /update install to upgrade"))
+        }
+
+        fn show(&mut self, result: &str) {
+            if let Some(message) = self.offer(result) {
+                println!("  {message}");
+            } else {
                 match result {
-                    "current" => println!("  Bolt {VERSION} is current."),
+                    "current" => println!("  No newer Mac installer found for Bolt {VERSION}."),
                     "off" => println!("  Automatic checks off."),
                     "installed" => println!(
                         "  Bolt updated. Restart Bolt when ready. This chat is still on {VERSION}."
@@ -126,7 +126,7 @@ mod mac {
                         "  Update cancelled or verification failed. Check the installed version before retrying."
                     ),
                     _ => println!(
-                        "  Cannot check releases. Sign in to github.com with gh and check access to natanelia/bolt-harness."
+                        "  Cannot read the local update folder. Check ~/Library/Application Support/Bolt/Updates."
                     ),
                 }
             }
@@ -151,7 +151,7 @@ mod mac {
                 }
                 _ => {
                     println!(
-                        "  /update checks GitHub · /update on enables daily checks · /update off disables them"
+                        "  /update checks this Mac · /update on enables startup prompts · /update off disables them"
                     );
                     return;
                 }
@@ -159,14 +159,14 @@ mod mac {
             self.pending = None;
             if action == "install" {
                 println!(
-                    "  Downloading Bolt {PREFIX}{n}. macOS will ask for administrator approval."
+                    "  Preparing Bolt {PREFIX}{n}. macOS will ask for administrator approval."
                 );
             } else if action == "on" {
-                println!("  Enabling daily GitHub checks. Use /update off to stop.");
+                println!("  Enabling local update prompts. Use /update off to stop.");
             } else if action != "off" {
-                println!("  Checking private GitHub releases…");
+                println!("  Checking this Mac for an update…");
             }
-            self.show(&invoke(action, n), false);
+            self.show(&invoke(action, n));
         }
     }
 }

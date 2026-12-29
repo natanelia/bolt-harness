@@ -1539,7 +1539,9 @@ pub fn run(
         // A deadline or signal may have interrupted a partially typed
         // confirmation. Its suffix must never become a goal or command.
         #[cfg(target_os = "macos")]
-        updates.poll();
+        if let Some(message) = updates.poll() {
+            println!("  {message}");
+        }
         let discard = std::mem::take(&mut session.unfinished_confirmation);
         let label = if discard {
             println!("  Unfinished confirmation. Press Enter to discard the rest of the line.");
@@ -1551,9 +1553,19 @@ pub fn run(
             editor.set_status(session.status_cells(&cancel));
         }
         let line = match editor
-            .prompt_with_names(label, plain, &cancel, &mut |draft| {
-                picker.request(&session, draft)
-            })
+            .prompt_with_notice(
+                label,
+                plain,
+                &cancel,
+                &mut |draft| picker.request(&session, draft),
+                || {
+                    #[cfg(target_os = "macos")]
+                    if !discard {
+                        return updates.poll();
+                    }
+                    None
+                },
+            )
             .map_err(|e| Problem::io("Cannot read interactive command", e))?
         {
             Input::Clear => {

@@ -262,6 +262,18 @@ impl Editor {
         cancel: &AtomicBool,
         request: &mut dyn FnMut(&str) -> Option<completion::Pending>,
     ) -> io::Result<Input> {
+        self.prompt_with_notice(label, plain, cancel, request, || None)
+    }
+
+    /// Deliver a one-line notice while idle, preserving the active draft and selection.
+    pub fn prompt_with_notice(
+        &mut self,
+        label: &str,
+        plain: bool,
+        cancel: &AtomicBool,
+        request: &mut dyn FnMut(&str) -> Option<completion::Pending>,
+        mut notice: impl FnMut() -> Option<String>,
+    ) -> io::Result<Input> {
         let mut stdout = io::stdout().lock();
         let raw = if plain {
             None
@@ -298,7 +310,16 @@ impl Editor {
                     self.dismiss_panel()
                 };
                 let ready = self.refresh_names();
-                if raw.is_some() && (changed != size || dismissed || ready) {
+                let message = if raw.is_some() {
+                    notice().filter(|m| m.len() <= 256 && m.chars().all(safe))
+                } else {
+                    None
+                };
+                if let Some(text) = &message {
+                    write!(stdout, "{}  {text}\r\n", frame.erase())?;
+                    frame = Frame::default();
+                }
+                if raw.is_some() && (changed != size || dismissed || ready || message.is_some()) {
                     size = changed;
                     self.resize_with_names(size);
                     write!(stdout, "{}", self.render(label, size, &mut frame))?;

@@ -5,6 +5,9 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 cd "$(dirname "$0")"
 [[ $(uname -s) == Darwin ]] || { echo "Apple signing requires macOS."; exit 1; }
 team=${1:-}
+if [[ -z $team ]]; then
+    team=$(security find-identity -v | sed -nE 's/.*"Developer ID Application: .*[(]([A-Z0-9]{10})[)]".*/\1/p' | sort -u)
+fi
 profile=${2:-BoltNotary}
 [[ $team =~ ^[A-Z0-9]{10}$ && $profile =~ ^[A-Za-z0-9_.-]+$ ]] || {
     echo "Usage: bash sign.command TEAMID1234 [notarytool-profile]"; exit 2;
@@ -57,3 +60,15 @@ pkgutil --check-signature "$work/$pkg"
 cp -n "$work/$pkg" "$pkg"
 cmp "$work/$pkg" "$pkg"
 shasum -a 256 "$pkg"
+
+# Stage locally only after successful stapling and Gatekeeper assessment.
+dir="$HOME/Library/Application Support/Bolt/Updates"
+umask 077
+[[ ! -L "${dir%/*}" && ! -L "$dir" ]]
+mkdir -p "$dir"
+stage=$(mktemp "$dir/.installer.XXXXXXXX")
+trap 'rm -rf "$work"; rm -f "$stage"' EXIT
+cp "$pkg" "$stage"
+cmp "$work/$pkg" "$stage"
+ln "$stage" "$dir/$pkg"
+echo "Ready in $dir. Open $pkg for your first installation. For later updates, open Bolt and choose /update install."

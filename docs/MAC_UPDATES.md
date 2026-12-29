@@ -1,31 +1,29 @@
-# Mac updates for Bolt
+# Private Mac updates
 
-The website still distributes alpha.14. It cannot update itself. The first signed, update-capable package needs a one-time installation. Its preflight accepts the exact alpha.14 command with a matching Installer receipt, or an earlier signed Bolt from the same Apple team. It refuses unrelated commands, symlinks, version collisions and downgrades. Keep macOS security settings enabled.
+## Set up your Mac once
 
-## In chat
+The website still offers alpha.14. Use the alpha.16 signing ZIP for this private channel. You need an active Apple Developer Program membership to sign and notarize for distribution. If someone else signs the release for you, install their verified package directly and skip the publisher steps.
 
-Use the signed installation at `/usr/local/bin/bh`. Private updates need GitHub CLI at `/opt/homebrew/bin/gh` or `/usr/local/bin/gh`, signed in to github.com with read access to `natanelia/bolt-harness`. A model sign-in gives no GitHub access. Bolt clears inherited tokens and project settings when starting the helper. Use the normal GitHub CLI login in your home directory.
+1. Install current Xcode, open it once and sign in under Settings → Accounts. Select your team and open Manage Certificates. Create a **Developer ID Application** and a **Developer ID Installer** certificate. Both private keys must be in your login Keychain. Your team’s Account Holder may need to create these identities.
+2. In Terminal, run `xcrun notarytool store-credentials BoltNotary`. Use your Apple Account, team ID and an app-specific password created at account.apple.com. Keep this information on your Mac.
+3. Verify the ZIP checksum against the one supplied separately, extract it and open Terminal in the extracted folder. Run `bash sign.command`. If multiple teams are present, pass your team ID as the first argument. You can pass another Keychain profile name as the second argument.
+4. The script verifies the kit, signs both architectures and the installer, sends the package to Apple, waits for acceptance, staples the ticket and checks Gatekeeper. It leaves the accepted package next to the script and stages a copy in `~/Library/Application Support/Bolt/Updates`. It never publishes a release to a server.
+5. For the first installation, open the resulting `.pkg` and approve Apple Installer. Run `bh` in a new Terminal window. The installer accepts the exact alpha.14 executable with its receipt or an earlier signed Bolt from your team. It refuses unrelated executables, symlinks, version collisions and downgrades. Leave Gatekeeper enabled.
+
+## Future releases
+
+Run step 3 for each new signing kit. Alternatively, put an already signed and notarized package from the same team in the Updates folder. Keep its name intact, for example `Bolt-5.0.0-alpha.17-macos-universal.pkg`. Bolt never looks online for a release. New builds must reach this Mac before a prompt can appear.
 
 | Command | What happens |
-| --- | --- |
-| `/update` | Check the private repository for a newer Mac package. |
-| `/update on` | Check now and enable background checks at chat startup. Successful results are cached for 24 hours. |
-| `/update install` | Download the offered version and ask macOS for administrator approval. Restart Bolt when ready. |
-| `/update off` | Disable future automatic checks and dismiss this offer. A request in progress may finish. |
+|---|---|
+| `/update` | Recheck this Mac for a newer package. |
+| `/update install` | Ask for macOS administrator approval for the offered version. Restart Bolt when ready. |
+| `/update off` | Disable the startup check. Manual checks still work. |
+| `/update on` | Restore the default and check now. |
 
-Automatic checks start disabled. Offers appear between turns so the editor keeps your draft. An automatic check sends a release lookup to GitHub without any prompt or project files. The updater is unavailable in managed, bare and no-history chats. The current process stays on the old version until restarted. If installation is interrupted, verify the installed version before trying again.
+The signed installation checks the folder in the background at chat startup. It prompts for the highest newer 5.0.0 alpha without disturbing your draft. Unmanaged interactive chats with history are eligible. Bare, no-history and managed runs skip updates. No GitHub login, package manager, provider account or third-party utility is required. Apple may contact its services to assess the installer.
 
-## Signing a release
-
-The signing ZIP is for the publisher. Only use a trusted copy with a separately verified SHA-256. It contains both slices of the executable and the release scripts. No signing keys are included.
-
-1. On a Mac with current Xcode command line tools and an active Apple Developer Program membership, install the **Developer ID Application** and **Developer ID Installer** identities with their private keys in the login Keychain. Use one valid identity of each kind for the same team.
-2. Save the notarization account locally with `xcrun notarytool store-credentials BoltNotary`. Complete Apple's prompts in Terminal. Keep credentials, private keys and app-specific passwords out of chat and source control.
-3. Extract the ZIP, open Terminal in the extracted folder and run `bash sign.command YOURTEAMID`. Replace YOURTEAMID with your ten-character Apple team ID. To use another Keychain profile, pass its name as the second argument.
-4. The script checks the kit, signs the universal executable with hardened runtime and a timestamp, signs the component package, submits it to Apple, waits for acceptance, staples and validates the ticket, then checks Gatekeeper. It only copies the final installer into the current directory after all checks pass.
-5. Test a clean installation and an upgrade on both Apple Silicon and Intel with Gatekeeper enabled. Check a declined approval and the next launch. Inspect the resulting package checksum and test the command before release.
-
-The signing script never publishes. For private updates, publish the resulting stapled package as an asset of a **non-draft** release in the private repository. For example, tag `v5.0.0-alpha.15` takes `Bolt-5.0.0-alpha.15-macos-universal.pkg`. The client selects the highest numbered 5.0.0 alpha with a matching asset among the latest 100 releases. The privileged helper checks the Developer ID Installer team, Gatekeeper verdict, package identifier and exact version on a private copy before calling Apple Installer. Website delivery has its own package checks and requires a separate release.
+The filename is a hint. Before installation, Bolt checks the Developer ID Installer team and Gatekeeper. The administrator helper repeats these checks on a private copy and verifies the package identifier and exact version. Test clean installation, upgrade, declined approval and restart on both Apple Silicon and Intel before distribution.
 
 ## Preparing the signing ZIP from source
 

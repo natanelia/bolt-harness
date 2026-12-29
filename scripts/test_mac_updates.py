@@ -24,14 +24,14 @@ class Updates(unittest.TestCase):
         if [ "$1" = write ]; then
             case "$5" in true) echo 1;; false) echo 0;; *) echo "$5";; esac >"$f"
         else cat "$f"; fi""")
-        self.tool("gh", """
-        if [ "$1" = api ]; then cat "$TMP/rows"
-        else
-            [ "$FAIL" != 1 ] || exit 1
-            echo pkg > "${!#}"
-        fi""")
+        self.folder = self.root / "Library/Application Support/Bolt/Updates"
+        self.tool("pkgutil", 'echo "1. Developer ID Installer: Example (ABC1234567)"')
+        self.tool("spctl", 'exit ${BAD:-0}')
         self.tool("osascript", 'cat >/dev/null; exit ${CANCEL:-0}')
-        (self.root / "rows").write_text("v5.0.0-alpha.9\nv5.0.0-alpha.102\nv5.0.0-alpha.19\n")
+
+    def package(self, n):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        return self.folder / f"Bolt-5.0.0-alpha.{n}-macos-universal.pkg"
 
     def tool(self, name, body):
         path = self.bin / name
@@ -42,8 +42,7 @@ class Updates(unittest.TestCase):
         return ((HERE/name).read_text().replace("@BUILD@", "15").replace("@TEAM@", TEAM)
                 .replace("/usr/bin:/bin:/usr/sbin:/sbin", f"{self.bin}:/usr/bin:/bin")
                 .replace("/private/tmp/", str(self.root) + "/")
-                .replace("/usr/bin/osascript", "osascript")
-                .replace("/opt/homebrew/bin/gh /usr/local/bin/gh", str(self.bin / "gh")))
+                .replace("/usr/bin/osascript", "osascript"))
 
     def execute(self, source, *args, success=True, **env):
         result = subprocess.run(["bash", "-c", source, "fixture", *args], cwd=self.root, timeout=5,
@@ -52,33 +51,36 @@ class Updates(unittest.TestCase):
         self.assertEqual(result.returncode == 0, success, result.stderr)
         return result.stdout.strip()
 
-    def test_opt_in_cache_and_off(self):
+    def test_default_prompt_off_and_manual_check(self):
         src = self.script("update")
-        self.execute(src, "startup")
-        self.assertNotIn("gh api", self.history.read_text())
-        self.assertEqual(self.execute(src, "on"), "5.0.0-alpha.102")
+        self.assertEqual(self.execute(src, "startup"), "current")
+        for n in (9, 102, 19):
+            self.package(n).write_text("fixture")
         self.assertEqual(self.execute(src, "startup"), "5.0.0-alpha.102")
         self.assertEqual(self.execute(src, "off"), "off")
-        self.execute(src, "startup")
-        self.assertEqual(self.history.read_text().count("gh api"), 1)
+        self.assertEqual(self.execute(src, "startup"), "")
+        self.assertEqual(self.execute(src, "check"), "5.0.0-alpha.102")
+        self.assertEqual(self.execute(src, "on"), "5.0.0-alpha.102")
+        self.assertNotIn("osascript", self.history.read_text())
 
     def test_no_downgrade_or_untrusted_output(self):
-        rows = self.root / "rows"
-        rows.write_text("v5.0.0-alpha.14\nv5.0.0-alpha.15\nv5.0.0-alpha.19;echo danger\n")
+        for v in ("14", "15", "016", "16;exit", "1"*16):
+            self.package(v).write_text("fixture")
+        self.package(100).symlink_to(self.package(14))
+        self.package(101).touch()
         self.assertEqual(self.execute(self.script("update"), "check"), "current")
-        rows.write_text("not a release")
-        self.execute(self.script("update"), "check", success=False)
 
     def test_install_exact_version_and_failure(self):
         src = self.script("update")
         for v in ("14", "15", "016", "16;exit"):
             self.execute(src, "install", v, success=False)
-        self.assertNotIn("gh release", self.history.read_text())
-        self.assertEqual(self.execute(src, "install", "16", FAIL="1"), "failed")
+        self.package(17).write_text("another version")
+        self.assertEqual(self.execute(src, "install", "16"), "failed")
+        self.package(16).write_text("fixture")
+        self.assertEqual(self.execute(src, "install", "16", BAD="1"), "failed")
         self.assertNotIn("osascript", self.history.read_text())
         self.assertEqual(self.execute(src, "install", "16", CANCEL="1"), "failed")
         self.assertEqual(self.execute(src, "install", "16"), "installed")
-        self.assertIn("gh release download v5.0.0-alpha.16", self.history.read_text())
         self.assertFalse(list(self.root.glob("bolt-update.*")))
 
     def test_existing_installation(self):
@@ -139,6 +141,8 @@ class Updates(unittest.TestCase):
         self.assertNotIn("stapler", self.history.read_text())
         self.execute(src, TEAM, VERDICT="Accepted", BAD="1", success=False)
         self.assertFalse(pkg.exists())
-        self.execute(src, TEAM, VERDICT="Accepted")
+        self.assertFalse(self.folder.exists())
+        self.execute(src, VERDICT="Accepted")
+        self.assertTrue((self.folder / pkg.name).is_file())
         self.assertTrue(pkg.exists())
         self.assertIn("stapler validate", self.history.read_text())
