@@ -38,7 +38,7 @@ def case(binary, language, variant):
     contract, before, after = fixture(language, variant)
     wrong = variant in ("changed-result", "unchanged-source")
     name = contract["entry"]
-    with tempfile.TemporaryDirectory(prefix="bh-equivalence-") as dirname:
+    with tempfile.TemporaryDirectory(prefix="nymcode-equivalence-") as dirname:
         path = Path(dirname)
         repo, patch, plan = path / "project", path / "edit.patch", path / "plan.json"
         repo.mkdir()

@@ -1,6 +1,6 @@
 # Exact references on an active Sandboxed draft
 
-This experiment checks the first selection in Bolt alpha.11 at `465020359aa7704d47baab37ea74a0ff70cc36f4`. It extends [SandboxDraft](../SandboxDraft.md) and [SandboxedChat](../SandboxedChat.md). The controller and release inputs are unchanged by this experiment.
+This experiment checks the first selection in NymCode alpha.11 at `465020359aa7704d47baab37ea74a0ff70cc36f4`. It extends [SandboxDraft](../SandboxDraft.md) and [SandboxedChat](../SandboxedChat.md). The controller and release inputs are unchanged by this experiment.
 
 **The terminal withheld all prompt bytes in seven interrupted handshakes.** The baseline model also shows why saving a request record can leave time for a concurrent edit. Revision `4f7eaf1` compares all originals once more after that record is saved. The terminal and formal results below distinguish these two versions. Here, `shipped` names the baseline in the model. Both builds are development snapshots.
 
@@ -17,9 +17,9 @@ The [capture](runtime.report.json) contains **26 receipts and 20 scripted decisi
 | Clipped range or more than 12 KiB | Both inspections completed. The controller withheld the entire group. |
 | Repeated literal and alias | An identical token was removed before inspection. A second spelling still cost a read and charged bytes. Equal handles collapsed to one view. Two 7 KiB aliases exceeded the allowance. |
 | Ordinary question and `/ask` | One ordered observation contained the private A and current B. The `/ask` views had no edit rights. C stayed unopened. |
-| Changed C before restoration | No task or connection. Bolt requested a deliberate return to disk. |
+| Changed C before restoration | No task or connection. NymCode requested a deliberate return to disk. |
 | During authorization | Edits to A, B or C preserved length, inode and modification time. Each edit, `/stop`, revocation, and a second terminal narrowing or renewing the grant sent only the nonce. Each produced zero decisions. |
-| After authenticated request delivery | The peer changed C before returning its answer. Bolt withheld the obsolete answer. The fixture checked the concurrent save before restoring its synthetic source. |
+| After authenticated request delivery | The peer changed C before returning its answer. NymCode withheld the obsolete answer. The fixture checked the concurrent save before restoring its synthetic source. |
 | Between tasks | Local permission changes and same-letter renewal discarded the live turn, handles and active draft while retaining the compatible routing scope. Three external grant changes caused three fresh scopes on reauthorization. One static prefix and tool schema persisted across all four scopes. |
 
 The fixture checks the actual ordered timing operations, receipt exits, draft identifiers, observed frame counts, span contents, host file identities and bytes. It stores no frames, grants, credentials or raw cache scopes in the report. Its cache counters are simulated. Stable identity cannot establish a provider cache hit.
@@ -31,7 +31,7 @@ The fixture checks the actual ordered timing operations, receipt exits, draft id
 | Boundary | Checked behavior |
 | --- | --- |
 | [Parser](../../src/chat/mentions.rs) and [opening](../../src/agent/sandbox.rs) | Parse before new reads. Check the ticket on each inspection. Reject missing, short or excessive selections. Preserve order and charge alias bytes before removing repeated handles. |
-| [Private copies](../../src/sandbox.rs) and [projection](../../crates/bolt-core/src/projection.rs) | Restore edited bytes. Reopen all loaded origins, including C. Project one complete current observation with the requested authority. An unrepresentable group cannot be split. |
+| [Private copies](../../src/sandbox.rs) and [projection](../../crates/nymcode-core/src/projection.rs) | Restore edited bytes. Reopen all loaded origins, including C. Project one complete current observation with the requested authority. An unrepresentable group cannot be split. |
 | [Request and intent](../../src/agent.rs) | Separate context, authorization, full freshness guard, intent append, final authority check, frame transfer and answer acceptance. A counted local attempt after append need not have exposed data. |
 | [Trust](../../src/store/trust.rs) and [memory](../../src/chat/memory.rs) | A same-letter regrant still changes the ticket. Discard capability and live context separately from eligible static prefix identity. External grant loss rotates the cache scope. |
 
@@ -57,18 +57,18 @@ The model abstracts parsing into representative outcomes, includes no arbitrary 
 
 ## Replay
 
-Use Python 3.11 or newer, the [pinned local formal tools](../README.md#run-locally) and the named Git revision. Set `TLC` to the pinned JAR and `BH` to the captured executable. The PTY test requires Linux and permission to bind temporary Unix sockets. Run from the repository root. All checks here ran on CPU 4, one checker at a time. The driver bounds the Java heap to 128 MiB and the Node old generation to 160 MiB.
+Use Python 3.11 or newer, the [pinned local formal tools](../README.md#run-locally) and the named Git revision. Set `TLC` to the pinned JAR and `NYMCODE` to the captured executable. The PTY test requires Linux and permission to bind temporary Unix sockets. Run from the repository root. All checks here ran on CPU 4, one checker at a time. The driver bounds the Java heap to 128 MiB and the Node old generation to 160 MiB.
 
 ```sh
 here=formal/selected
 taskset -c 4 python3 -ISB "$here/test_evidence.py"
 taskset -c 4 python3 -ISB "$here/verify.py" --tlc-jar "$TLC"
-taskset -c 4 python3 -ISB "$here/runtime.py" "$BH"
+taskset -c 4 python3 -ISB "$here/runtime.py" "$NYMCODE"
 taskset -c 4 python3 -ISB "$here/conform.py" --tlc-jar "$TLC"
 taskset -c 4 python3 -ISB "$here/moved.py"
 # In the same tree, set BH_MOVED to a build of 4f7eaf1.
 taskset -c 4 python3 -ISB "$here/moved.py" --tlc-jar "$TLC" --binary "$BH_MOVED"
-cargo test --offline --locked --features checkpoint --bin bh agent::sandbox::recheck_after_intent -- --ignored --exact --nocapture
+cargo test --offline --locked --features checkpoint --bin nymcode agent::sandbox::recheck_after_intent -- --ignored --exact --nocapture
 ```
 
 The first command checks the archived evidence without the engines or the executable. For a single counterexample or witness, pass `--replay DuringJournal`, `--replay BlockedA` or `--replay DuringSend` to `verify.py`. Full runs compare with the committed records. Use `--record NEW_PATH` for an independent capture.

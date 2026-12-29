@@ -52,7 +52,7 @@ fields! {
     Directory "directory" "Directory" "Path to the selected project";
     SessionId "session" "Session" "Checkpoint ID, when enabled";
     Task "task" "Task" "Short ID for the latest task";
-    Version "version" "Bolt version" "Installed release";
+    Version "version" "NymCode version" "Installed release";
     System "system" "Platform" "Operating system and architecture";
     Input "input" "Input tokens" "Reported in this chat";
     Output "output" "Output tokens" "Reported in this chat";
@@ -274,7 +274,7 @@ impl Session {
                 .as_deref()
                 .map(|id| format!("task {}", crate::problem::short(id)))
                 .unwrap_or_else(missing),
-            Version => format!("Bolt {}", env!("CARGO_PKG_VERSION")),
+            Version => format!("NymCode {}", env!("CARGO_PKG_VERSION")),
             System => format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
             Tokens => t.tokens("tokens", t.input.saturating_add(t.output), t.reports),
             Input => t.tokens("in", t.input, t.reports),

@@ -92,7 +92,7 @@ impl Reply {
                 Ok(serde_json::to_string(&envelope.action).unwrap())
             }
             (Self::Failed(auth), Some(code)) if code != 0 => Err(provider_error(if auth {
-                "Codex rejected the ChatGPT session. Check bh login status and reauthenticate in the official CLI if needed. No fallback was used."
+                "Codex rejected the ChatGPT session. Check nymcode login status and reauthenticate in the official CLI if needed. No fallback was used."
             } else {
                 "Codex declined or failed the turn. No automatic retry or model switch."
             })),

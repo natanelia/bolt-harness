@@ -14,15 +14,15 @@
     },
     result_ns: {
       label: "Result", title: "Time to CLI result", divisor: 1e6, unit: "ms",
-      note: "Timing ends at Bolt’s verified private receipt or another CLI’s final scripted answer. Export and independent grading happen later."
+      note: "Timing ends at NymCode’s verified private receipt or another CLI’s final scripted answer. Export and independent grading happen later."
     },
     edit_ack_ns: {
       label: "Edit status", title: "Edit acknowledged", divisor: 1e6, unit: "ms",
-      note: "For Bolt, we time the first change event. For the other CLIs, we time the scripted provider’s receipt of the edit tool result. The final answer can arrive later."
+      note: "For NymCode, we time the first change event. For the other CLIs, we time the scripted provider’s receipt of the edit tool result. The final answer can arrive later."
     },
     artifact_ns: {
       label: "Artifact", title: "Time to artifact", divisor: 1e6, unit: "ms",
-      note: "After exit, the driver collects the edited file or invokes Bolt again to export its patch and inverse. Timing includes that work. Independent grading follows."
+      note: "After exit, the driver collects the edited file or invokes NymCode again to export its patch and inverse. Timing includes that work. Independent grading follows."
     },
     wall_ns: {
       label: "Wall time", title: "Launch to exit", divisor: 1e6, unit: "ms",
@@ -51,12 +51,12 @@
   };
   const scopes = {
     "read-task": "Find the value of LABEL in a 2,204-byte Python file. A local script stands in for the model.",
-    "edit-task": "Change LABEL from Grey to Gray and preserve FALLBACK. Bolt uses two scripted replies. The other clients use three. We independently check the exact output bytes.",
+    "edit-task": "Change LABEL from Grey to Gray and preserve FALLBACK. NymCode uses two scripted replies. The other clients use three. We independently check the exact output bytes.",
     terminal: "We count editors and sign-in choices as interactive screens. Offline warnings get a separate diagnostic time."
   };
   const editNotes = {
-    wall_ns: "Timing includes startup, reading, editing and shutdown. The artifact measurement also includes collection after exit and Bolt’s separate export.",
-    maxrss_kib: "Linux reports a process peak for the editing command. This excludes Bolt’s separate export and cannot measure simultaneous usage across the process tree."
+    wall_ns: "Timing includes startup, reading, editing and shutdown. The artifact measurement also includes collection after exit and NymCode’s separate export.",
+    maxrss_kib: "Linux reports a process peak for the editing command. This excludes NymCode’s separate export and cannot measure simultaneous usage across the process tree."
   };
   const compact = {"read-task": "Read", "edit-task": "Edit", terminal: "Screen", first_byte_ns: "Byte", wait4_maxrss_kib: "RSS", wall_ns: "Wall", maxrss_kib: "RSS"};
   const studies = [previewCli.commands, alpha11Cli.commands, alpha10Cli.commands, releaseCli.commands, currentTimings.commands, timings.commands];
@@ -233,7 +233,7 @@
       row.append(element("span", tool.name), element("span", tool.version), element("span", output));
       return row;
     }));
-    byId("output-note").textContent = "Bolt build " + view.revision + ". " +
+    byId("output-note").textContent = "NymCode build " + view.revision + ". " +
       (view.note || "Output length varies by tool. We matched each run against that tool’s warm-up output. Preview binaries may share a version number across builds.");
     render();
   }
@@ -241,7 +241,7 @@
   // Keep workload and metric fixed when switching between independent captures.
   for (const [index, study] of studies.entries()) {
     const bolt = study[0].tools.find(tool => tool.id === "bolt");
-    picker.add(new Option("Bolt " + bolt.version + " · " + study[0].revision, String(index)));
+    picker.add(new Option("NymCode " + bolt.version + " · " + study[0].revision, String(index)));
   }
   picker.selectedIndex = 0;
   picker.addEventListener("change", () => {

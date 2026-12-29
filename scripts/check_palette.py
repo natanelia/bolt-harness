@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the slash menu against Rust help and dispatch without building Bolt."""
+"""Check the slash menu against Rust help and dispatch without building NymCode."""
 import argparse
 from pathlib import Path
 import re

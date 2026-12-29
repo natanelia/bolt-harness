@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bundle committed Bolt web assets and the linked downloads. Never publish or run a CLI."""
+"""Bundle committed NymCode web assets and the linked downloads. Never publish or run a CLI."""
 import argparse
 import hashlib
 from html.parser import HTMLParser
@@ -21,7 +21,7 @@ import site_preview
 from check_package_examples import TARGETS, suffix
 from package import ROOT, SUMS, checksums, package_version, require, sha, stream_digest
 
-MEASUREMENTS = "bolt-measurements.zip"
+MEASUREMENTS = "nymcode-measurements.zip"
 
 
 class DownloadLinks(HTMLParser):
@@ -112,8 +112,8 @@ def verify(path, expected):
 
 def installer_pin(version, package, archives):
     """Bind the separate installer receipt to the exact portable app."""
-    name = f"Bolt-{version}-macos-universal.pkg"
-    portable = f"Bolt-{version}-preview-app-macos-universal.tar.gz"
+    name = f"NymCode-{version}-macos-universal.pkg"
+    portable = f"NymCode-{version}-preview-app-macos-universal.tar.gz"
     require(version == "5.0.0-alpha.14" and package.name == name, "Wrong installer release")
     report = json.loads((ROOT / "evidence/alpha14/downloads/installer.json").read_bytes())
     require(report["file"] == name and report["version"] == version
@@ -127,11 +127,11 @@ def package(distribution, measurements, out, apps=None, installer=None):
     require(not out.exists() and out.suffix.lower() == ".zip", "Choose a fresh ZIP path")
     version, site = committed()
     evidence = site_evidence.study_scope(version, site)
-    prefix = f"Bolt-{version}-website/"
-    title = f"Bolt-{version}-preview-"
+    prefix = f"NymCode-{version}-website/"
+    title = f"NymCode-{version}-preview-"
     platforms = {title + ("app-" if apps else "") + target + suffix(target) for target in TARGETS}
     downloads = platforms | {title + "source.zip", title + "linux-guest.tar.gz"}
-    extra = {f"Bolt-{version}-macos-universal.pkg"} if installer else set()
+    extra = {f"NymCode-{version}-macos-universal.pkg"} if installer else set()
     require(DownloadLinks(site).files == downloads | {MEASUREMENTS, SUMS} | extra,
             "Site download links differ from this preview")
     require(len(site) == len(set(name.lower() for name in site)), "Ambiguous website paths")

@@ -6,7 +6,7 @@ use std::{
     process::Command,
 };
 
-const ENV: &str = "BOLT_MANAGED_POLICY";
+const ENV: &str = "NYMCODE_MANAGED_POLICY";
 
 fn rules(r: &Repo) -> Value {
     json!({

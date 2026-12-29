@@ -54,7 +54,7 @@ def exercise(exe, folder):
         return r
 
     first = run("fix", original, script)
-    journal = folder / "private" / (first["task"]+".bolt")
+    journal = folder / "private" / (first["task"]+".nymcode")
     prior = sha(journal)
     fork = original.copy()
     fork[1] = "Apply the approved upstream release to address all 32 development cases and cite the change."

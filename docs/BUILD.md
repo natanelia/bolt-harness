@@ -1,21 +1,21 @@
 # Build and validation
 
-Already have a download? Follow the [installation guide](NATIVE_VALIDATION.md) to check the archive and open a chat. To compile Bolt on your computer, [build the CLI locally](#build-the-cli-locally). To reproduce the unsigned 5.0.0-alpha.14 preview, follow the [cross-build](#reproduce-the-cross-build), [packaging](#package-verified-builds) and [release checks](../evidence/alpha14/README.md).
+Already have a download? Follow the [installation guide](NATIVE_VALIDATION.md) to check the archive and open a chat. To compile NymCode on your computer, [build the CLI locally](#build-the-cli-locally). To reproduce the unsigned 5.0.0-alpha.14 preview, follow the [cross-build](#reproduce-the-cross-build), [packaging](#package-verified-builds) and [release checks](../evidence/alpha14/README.md).
 
 ## During development
 
-Fetch the locked dependencies once with `cargo fetch --locked`. Use a stable target directory across edits. The optional `quick` profile keeps debug assertions, integer overflow checks, incremental compilation and source-line information for Bolt. It skips third-party debug information. The normal `dev` and `test` profiles retain full debugger support. Pick one profile for a work session to avoid building the dependencies twice.
+Fetch the locked dependencies once with `cargo fetch --locked`. Use a stable target directory across edits. The optional `quick` profile keeps debug assertions, integer overflow checks, incremental compilation and source-line information for NymCode. It skips third-party debug information. The normal `dev` and `test` profiles retain full debugger support. Pick one profile for a work session to avoid building the dependencies twice.
 
 ```sh
-cargo check --locked --offline --profile quick --bin bh
-cargo test --locked --offline --profile quick --bin bh guest::tests
-cargo build --locked --offline --profile quick --bin bh
-./target/quick/bh --version
+cargo check --locked --offline --profile quick --bin nymcode
+cargo test --locked --offline --profile quick --bin nymcode guest::tests
+cargo build --locked --offline --profile quick --bin nymcode
+./target/quick/nymcode --version
 ```
 
-If you only need compiler feedback, start with `cargo check --locked --bin bh`. On this host the default profile took 3.00 s per controller edit at the median, compared with 3.30 s in `quick`. The smaller profile used about 91 MiB less target space in that trial. Both profiles reuse artifacts with subsequent commands in the same profile. [Compare all five samples and initial build costs](../evidence/development/build/report.html).
+If you only need compiler feedback, start with `cargo check --locked --bin nymcode`. On this host the default profile took 3.00 s per controller edit at the median, compared with 3.30 s in `quick`. The smaller profile used about 91 MiB less target space in that trial. Both profiles reuse artifacts with subsequent commands in the same profile. [Compare all five samples and initial build costs](../evidence/development/build/report.html).
 
-Run a focused test for behavior. These are separate actions, so running both on every edit can add work. A filter selects tests to run after compilation. The complete unit-test executable is still built. On Windows the executable is `target\quick\bh.exe`. Set `CARGO_TARGET_DIR` only if the default location is unsuitable.
+Run a focused test for behavior. These are separate actions, so running both on every edit can add work. A filter selects tests to run after compilation. The complete unit-test executable is still built. On Windows the executable is `target\quick\nymcode.exe`. Set `CARGO_TARGET_DIR` only if the default location is unsuitable.
 
 Check for a `CARGO_INCREMENTAL=0` environment override or a wrapper that recreates the target directory if even a small edit is slow. [The local trial](../evidence/development/build/README.md) measures the effect on an actual edit. [Cargo profiles](https://doc.rust-lang.org/cargo/reference/profiles.html) describe the tradeoffs. Use `--timings` on any build command and open the Cargo timing report in the target directory to locate expensive crates.
 
@@ -23,16 +23,16 @@ Use a release build for performance measurements and distribution. Optimization 
 
 ### Compile just the code you are changing
 
-The `bolt-core` workspace package contains the terminal input and editor, source screening, context projection and status types. It excludes provider clients, guest launchers and agent state. A package selection lets Cargo skip compiling those dependencies for this test.
+The `nymcode-core` workspace package contains the terminal input and editor, source screening, context projection and status types. It excludes provider clients, guest launchers and agent state. A package selection lets Cargo skip compiling those dependencies for this test.
 
 ```sh
-cargo test --locked --offline --profile quick -p bolt-core --lib
-cargo test --locked --offline --profile quick -p bolt-core --lib editor::
-cargo test --locked --offline --profile quick -p bolt-core --lib disclosure::
-cargo test --locked --offline --profile quick -p bolt-core --lib projection::
+cargo test --locked --offline --profile quick -p nymcode-core --lib
+cargo test --locked --offline --profile quick -p nymcode-core --lib editor::
+cargo test --locked --offline --profile quick -p nymcode-core --lib disclosure::
+cargo test --locked --offline --profile quick -p nymcode-core --lib projection::
 ```
 
-For other controller work select `--bin bh`. For a full pass use `cargo test --locked --offline --profile quick`. The workspace runs both packages and all integration suites by default. Running just the library cannot validate controller integration or release identity. [The measured tradeoff](../evidence/development/build/README.md#test-a-smaller-production-crate) includes the subsequent full CLI build.
+For other controller work select `--bin nymcode`. For a full pass use `cargo test --locked --offline --profile quick`. The workspace runs both packages and all integration suites by default. Running just the library cannot validate controller integration or release identity. [The measured tradeoff](../evidence/development/build/README.md#test-a-smaller-production-crate) includes the subsequent full CLI build.
 
 ### Integration tests
 
@@ -58,8 +58,8 @@ The former `--test acceptance` selector becomes `--test checks acceptance::`, fo
 
 - For type errors use [Cargo check](https://doc.rust-lang.org/cargo/commands/cargo-check.html). It skips final code generation for the checked target. Build scripts and procedural macros still need executable code. Some errors appear only when building or linking.
 - For an unchanged build that still recompiles crates, start with `cargo build -vv` using the same profile, target, feature set and toolchain as the previous command. Check Cargo's `Dirty` lines locally. Verbose logs can contain private paths or environment details. Keep `Cargo.lock` and reuse the target directory. Avoid a routine `cargo clean`.
-- For a slow edit with warm dependencies, run `cargo test --profile quick --bin bh --timings` with the appropriate filter. Compare the time on the local target with the time on dependencies. Check whether the compiler is already using a fast linker before adding flags. The Linux x86-64 test host already used LLD 23.1.5. [Changing the backend](../evidence/development/build/README.md#does-a-different-rust-backend-help) gave little improvement for the measured edit.
-- On a disposable CI runner, a compiler cache such as [sccache](https://github.com/mozilla/sccache/blob/main/docs/Rust.md) can help repeated dependency builds. It has limits on incremental Rust builds and linking. Scope any shared cache to trusted inputs. Bolt configures no compiler wrapper or remote cache.
+- For a slow edit with warm dependencies, run `cargo test --profile quick --bin nymcode --timings` with the appropriate filter. Compare the time on the local target with the time on dependencies. Check whether the compiler is already using a fast linker before adding flags. The Linux x86-64 test host already used LLD 23.1.5. [Changing the backend](../evidence/development/build/README.md#does-a-different-rust-backend-help) gave little improvement for the measured edit.
+- On a disposable CI runner, a compiler cache such as [sccache](https://github.com/mozilla/sccache/blob/main/docs/Rust.md) can help repeated dependency builds. It has limits on incremental Rust builds and linking. Scope any shared cache to trusted inputs. NymCode configures no compiler wrapper or remote cache.
 
 ## Build the CLI locally
 
@@ -68,24 +68,24 @@ Use a trusted copy of this source, a native Rust toolchain with Cargo (Rust 1.91
 ```sh
 cargo fetch --locked
 cargo build --release --locked --offline
-./target/release/bh doctor
-python3 scripts/check_host.py ./target/release/bh
+./target/release/nymcode doctor
+python3 scripts/check_host.py ./target/release/nymcode
 ```
 
-The default Cargo build boots a fresh Linux VM for each isolated check. To use the same guest profile as the alpha.14 preview, run `cargo build --release --locked --offline --features checkpoint`. Keep `BOLT_TRUSTED_GUEST` unset for the distributed profile. Use `./target/release/bh doctor --json` to see the compiled image and profile. Neither build installs the [separate guest](RUNNER.md#install-the-separate-guest). Only native Linux x86-64 supports isolated project checks in this preview.
+The default Cargo build boots a fresh Linux VM for each isolated check. To use the same guest profile as the alpha.14 preview, run `cargo build --release --locked --offline --features checkpoint`. Keep `NYMCODE_TRUSTED_GUEST` unset for the distributed profile. Use `./target/release/nymcode doctor --json` to see the compiled image and profile. Neither build installs the [separate guest](RUNNER.md#install-the-separate-guest). Only native Linux x86-64 supports isolated project checks in this preview.
 
-Type `./target/release/bh` in a terminal for the [interactive chat](TERMINAL_GOALS.md). From a project folder, use the absolute path to your built executable.
+Type `./target/release/nymcode` in a terminal for the [interactive chat](TERMINAL_GOALS.md). From a project folder, use the absolute path to your built executable.
 
 For Windows PowerShell with Rust and C++ build tools installed, use the native executable name. Add `--features checkpoint` to the build command for the preview configuration.
 
 ```powershell
 cargo fetch --locked
 cargo build --release --locked --offline
-.\target\release\bh.exe doctor
-py -3 scripts/check_host.py .\target\release\bh.exe
+.\target\release\nymcode.exe doctor
+py -3 scripts/check_host.py .\target\release\nymcode.exe
 ```
 
-If you downloaded the combined `-all.zip`, compare the full SHA-256 digest with an independently trusted `SHA256SUMS` before extracting the ZIP to a fresh directory. Use the matching executable from the archive root, for example `python3 -ISB scripts/check_host.py bin/macos-universal/bh --build BUILD.json` or `py -3 -ISB scripts/check_host.py bin\windows-x86_64\bh.exe --build BUILD.json`. If extraction dropped Unix mode bits, check the executable’s digest and use `chmod u+x` on that trusted file only. Respect platform trust checks.
+If you downloaded the combined `-all.zip`, compare the full SHA-256 digest with an independently trusted `SHA256SUMS` before extracting the ZIP to a fresh directory. Use the matching executable from the archive root, for example `python3 -ISB scripts/check_host.py bin/macos-universal/nymcode --build BUILD.json` or `py -3 -ISB scripts/check_host.py bin\windows-x86_64\nymcode.exe --build BUILD.json`. If extraction dropped Unix mode bits, check the executable’s digest and use `chmod u+x` on that trusted file only. Respect platform trust checks.
 
 The self-test uses a temporary directory, a synthetic TypeScript file with CRLF line endings, a private child task, and a text contract. It checks refusal of redirected browser and manual login, a grouped search, skill and extension selection, a nested Code Mode lookup, denial without a grant, a one-decision focused repair, an investigation, a negative result, continuation, review, export, independent verification, source preservation, denied traversal and stale input. It requires no provider login, network or Docker. `--out report.json` writes a new report. A successful self-test does not validate the operating system's sandbox, account access, package signing or production workload.
 
@@ -101,27 +101,27 @@ cargo test --workspace --locked --offline --features checkpoint
 On Linux, check cross-folder permissions and draft continuity with the real terminal and a synthetic local model. Add `--guest` to test script exits and file visibility with the [offline runner](RUNNER.md). These tests use synthetic files in a private temporary directory and make no provider calls.
 
 ```sh
-python3 -EsB scripts/check_sandbox.py target/debug/bh
-python3 -EsB scripts/check_sandbox.py target/debug/bh --guest
+python3 -EsB scripts/check_sandbox.py target/debug/nymcode
+python3 -EsB scripts/check_sandbox.py target/debug/nymcode --guest
 ```
 
-The default Rust test run leaves out eight cases requiring a specific environment. Exercise the [two large journal cases](LARGE_JOURNAL.md#reproduce), [synthetic ChatGPT broker](#test-direct-chatgpt-sign-in), [two guest cases](#test-the-checkpoint-guest), sandbox disclosure barrier and two Bedrock loopback cases separately. Use a disposable environment without provider credentials. Only the test executable accepts the local peers. Set `UNIT` to the test executable printed by the first command and `BH` to the corresponding application binary.
+The default Rust test run leaves out eight cases requiring a specific environment. Exercise the [two large journal cases](LARGE_JOURNAL.md#reproduce), [synthetic ChatGPT broker](#test-direct-chatgpt-sign-in), [two guest cases](#test-the-checkpoint-guest), sandbox disclosure barrier and two Bedrock loopback cases separately. Use a disposable environment without provider credentials. Only the test executable accepts the local peers. Set `UNIT` to the test executable printed by the first command and `NYMCODE` to the corresponding application binary.
 
 ```sh
-cargo test --locked --offline --features checkpoint --bin bh --no-run
+cargo test --locked --offline --features checkpoint --bin nymcode --no-run
 "$UNIT" provider::bedrock::tests::converse_and_replay --ignored --exact
-python3 -EsB scripts/check_bedrock_login.py "$BH" --fixture "$UNIT"
-python3 -EsB scripts/check_chat_login.py "$BH"
+python3 -EsB scripts/check_bedrock_login.py "$NYMCODE" --fixture "$UNIT"
+python3 -EsB scripts/check_chat_login.py "$NYMCODE"
 python3 -EsB scripts/check_sandbox_sync.py "$UNIT"
 ```
 
 For an independent Bedrock comparison, use a trusted, local Node.js installation and an absolute path to a separate `node_modules` directory. The release check used `@aws-sdk/credential-provider-ini` 3.974.2, `@smithy/core` 3.43.3 and `@smithy/signature-v4` 5.7.6. The optional driver reads synthetic credentials in a temporary home and signs each of four captured requests locally. The CLI and the default tests have no JavaScript SDK dependency.
 
 ```sh
-python3 -EsB scripts/check_bedrock_login.py "$BH" --fixture "$UNIT" --sdk-modules "$MODULES"
+python3 -EsB scripts/check_bedrock_login.py "$NYMCODE" --fixture "$UNIT" --sdk-modules "$MODULES"
 ```
 
-For alpha.14, use Python 3.11+ on Linux and a trusted source tree with the matching release records. The following audit checks the build records, six target manifests and four smoke transcripts without launching Bolt. To check downloads, add the exact arguments for [archive and LLVM checks](../evidence/alpha14/README.md). A successful audit covers the selected inputs only. Native platform testing, signing, a 48-hour soak, real task trials and the other [production gates](PRD.md#11-release-criteria-and-build-order) are separate.
+For alpha.14, use Python 3.11+ on Linux and a trusted source tree with the matching release records. The following audit checks the build records, six target manifests and four smoke transcripts without launching NymCode. To check downloads, add the exact arguments for [archive and LLVM checks](../evidence/alpha14/README.md). A successful audit covers the selected inputs only. Native platform testing, signing, a 48-hour soak, real task trials and the other [production gates](PRD.md#11-release-criteria-and-build-order) are separate.
 
 ```sh
 python3 -EsB scripts/check_release14.py --records evidence/alpha14
@@ -137,7 +137,7 @@ From the full alpha.9 source or CLI package on Linux with Python 3.11+, run `pyt
 
 To verify the [alpha.8 observations](../evidence/alpha8/RESULTS.md) on Linux with Python 3.11 or later, run `python3 -EsB scripts/check_alpha8.py`. The command uses the recorded observations and makes no requests. Add `--binary PATH` with the original alpha.8 Linux x86-64 executable to verify its identity. Add `--capture DIRECTORY` when you have the full original build capture. The audit compares evidence identities, reads all timed trials and recomputes the chart data, including rejected results. The separate 14-hour retention exercise is optional. Request it with `--require-soak` only with the supplemental evidence installed.
 
-To check the [alpha.7 records](../evidence/alpha7/RESULTS.md), use Python 3.11+ on Linux. Run `python3 -EsB scripts/check_alpha7.py` from the root of a complete source or CLI package. Add `--binary /path/to/alpha7/bh` only when checking the archived alpha.7 Linux x86-64 executable. This verifies its size and SHA-256 without running it. The audit compares the captured builds, platform and guest evidence, terminal receipts, formal results, CLI trials and chart data. A matching aggregate includes deliberately rejected edits and a failed TypeScript run under load. Inspect the fields for the actual outcomes.
+To check the [alpha.7 records](../evidence/alpha7/RESULTS.md), use Python 3.11+ on Linux. Run `python3 -EsB scripts/check_alpha7.py` from the root of a complete source or CLI package. Add `--binary /path/to/alpha7/nymcode` only when checking the archived alpha.7 Linux x86-64 executable. This verifies its size and SHA-256 without running it. The audit compares the captured builds, platform and guest evidence, terminal receipts, formal results, CLI trials and chart data. A matching aggregate includes deliberately rejected edits and a failed TypeScript run under load. Inspect the fields for the actual outcomes.
 
 To validate the alpha.6 file benchmark and release records, run `python3 scripts/check_alpha6.py`. Run `python3 -m unittest discover -s scripts` for the corresponding negative controls and earlier regression tests. These commands work without a model or a guest.
 
@@ -151,32 +151,32 @@ On Linux, the sign-in fixtures need Python 3.11+, the `cryptography` package, a 
 
 ```sh
 cargo build --locked --offline --release --features checkpoint
-unit=$(cargo test --locked --offline --features checkpoint --bin bh \
+unit=$(cargo test --locked --offline --features checkpoint --bin nymcode \
   --config 'profile.test.package.ring.opt-level=3' --no-run --message-format=json |
   python3 -c 'import json,sys; print(next(m["executable"] for m in map(json.loads,sys.stdin) if m.get("executable")))')
-python3 -EsB scripts/check_login.py ./target/release/bh --unit "$unit" --out login.json
+python3 -EsB scripts/check_login.py ./target/release/nymcode --unit "$unit" --out login.json
 python3 -EsB scripts/check_principal.py --unit "$unit" --out principal.json
 python3 -EsB scripts/check_cache_chat.py --unit "$unit"
-python3 -EsB scripts/bench_login.py ./target/release/bh --out login-timing.jsonl
-python3 -EsB scripts/check_standalone.py ./target/release/bh --out standalone.json
+python3 -EsB scripts/bench_login.py ./target/release/nymcode --out login-timing.jsonl
+python3 -EsB scripts/check_standalone.py ./target/release/nymcode --out standalone.json
 ```
 
 The fixtures use a temporary home and empty executable search path. They test real PKCE exchanges with a locally generated issuer, signature and nonce failures, profile integrity, consent, two simultaneous refresh clients, ambiguous renewal, revocation, account changes and cancellation. A synthetic response drives the production action decoder, approval checks, private edits, checker and journal. The release binary independently reviews the saved repair. The fixture cannot validate OpenAI availability, account eligibility, real TLS service compatibility or subscription billing.
 
-For a short release-only check, run just `check_login.py` without `--unit`. The separate `bench_login.py` script times local signed-out status. Optionally pass `--compare-codex /absolute/path/to/codex` to measure the native CLI status command against separate disposable profiles in balanced order. Pass `--previous /absolute/path/to/alpha5/bh` to also check the earlier repair order against the same missing account. This control uses a signed-out CLI fixture for the older binary and starts the matching offline guest twice.
+For a short release-only check, run just `check_login.py` without `--unit`. The separate `bench_login.py` script times local signed-out status. Optionally pass `--compare-codex /absolute/path/to/codex` to measure the native CLI status command against separate disposable profiles in balanced order. Pass `--previous /absolute/path/to/alpha5/nymcode` to also check the earlier repair order against the same missing account. This control uses a signed-out CLI fixture for the older binary and starts the matching offline guest twice.
 
 The last command requires `/usr/bin/strace` and permission to trace child processes. It checks eleven signed-out command paths with an empty executable directory, including missing Bedrock consent and an unavailable AWS profile. Each must show exactly one `execve` and no network calls. The test uses a disposable home. It does not trace any signed-in processes.
 
 To count the model requests for two small investigations, replay fixed decisions on the temporary peer. The answers, source spans and budgets must agree within each pair. This records the UTF-8 request body sizes, excluding headers, transport and replies. It needs no guest.
 
 ```sh
-python3 -EsB scripts/check_direct_repair.py ./target/release/bh --unit "$unit" --reads --out decisions
+python3 -EsB scripts/check_direct_repair.py ./target/release/nymcode --unit "$unit" --reads --out decisions
 ```
 
 With a [working Linux guest profile](RUNNER.md), run a synthetic provider through a full stale-link repair. Its first decision deletes every link. The checker must catch the loss of a valid neighbor before the peer can propose a second edit against the new revision. The release executable reviews and exports the resulting patch after sign-out. This uses three offline guest runs.
 
 ```sh
-python3 -EsB scripts/check_direct_repair.py ./target/release/bh --unit "$unit" --out direct
+python3 -EsB scripts/check_direct_repair.py ./target/release/nymcode --unit "$unit" --out direct
 ```
 
 ### Test the checkpoint guest
@@ -184,7 +184,7 @@ python3 -EsB scripts/check_direct_repair.py ./target/release/bh --unit "$unit" -
 On native Linux x86-64 with the [matching offline guest](RUNNER.md#install-the-separate-guest), run the two guest tests serially on a quiet machine.
 
 ```sh
-cargo test --locked --offline --features checkpoint --bin bh guest::profile:: \
+cargo test --locked --offline --features checkpoint --bin nymcode guest::profile:: \
   -- --ignored --nocapture --test-threads=1
 ```
 
@@ -196,7 +196,7 @@ To exercise the preview's input parser independently on Linux, use a fresh outpu
 cc -std=c11 -O1 -g -fno-omit-frame-pointer -Wall -Wextra -Werror \
   -fsanitize=address,undefined -fno-sanitize-recover=all tests/archive.c -o archive-test
 ./archive-test
-python3 scripts/check_checkpoint.py ./target/release/bh --out guest-probes.json
+python3 scripts/check_checkpoint.py ./target/release/nymcode --out guest-probes.json
 ```
 
 Only the last command needs the matching execution profile. It runs six offline VMs on synthetic inputs. The negative controls require a broken neighbor to fail and an unexpected baseline to stop the task. It also compares two random samples without writing their bytes to the report. These checks do not certify isolation or random number quality.
@@ -204,7 +204,7 @@ Only the last command needs the matching execution profile. It runs six offline 
 To reproduce the stale-link comparison, run the following against an installed preview from a trusted source directory. It performs nine isolated guest checks and one revision conflict. The report directory must be new. The interactive agent trace is a separate observation.
 
 ```sh
-python3 scripts/check_lanes.py ./target/release/bh --out lanes
+python3 scripts/check_lanes.py ./target/release/nymcode --out lanes
 ```
 
 ### Measure a local turn
@@ -212,7 +212,7 @@ python3 scripts/check_lanes.py ./target/release/bh --out lanes
 For a short read-only comparison with the official Codex app-server, see [the quick comparison](FILE_TOOLS.md). The default is three measured cycles with one shared, disposable file client. It starts no guest or inference. Use the separate text-repair driver below for the larger trial.
 
 ```sh
-python3 scripts/measure_cli.py ./target/release/bh --pairs 100 --out cli-runs.jsonl
+python3 scripts/measure_cli.py ./target/release/nymcode --pairs 100 --out cli-runs.jsonl
 ```
 
 This uses two prewritten client sequences on a synthetic exact-text task. Each pair receives the same first failed edit. One client inspects the target again and the other uses the fresh handle supplied with the failed check. The harness must deliver the same revision with all checks present in both runs. The script randomizes order, records one warm-up pair and saves the time from process start through exit, controller samples and the ambient host profile. Inputs are already available. It measures no model inference, user reading time or VM startup.
@@ -223,7 +223,7 @@ The optional operator build uses rootless Docker with BuildKit on Linux x86-64. 
 
 ```sh
 sh scripts/build-linux.sh
-./target/release/bh doctor --live
+./target/release/nymcode doctor --live
 ```
 
 For a separate local checkpoint build use `sh scripts/build-linux.sh --checkpoint`. That build boots two input-free VMs with networking disabled. It saves a distinct state for Python and for Node. Its image ID can change on every build. To test that image include `--features checkpoint` in the test compilation too.
@@ -231,8 +231,8 @@ For a separate local checkpoint build use `sh scripts/build-linux.sh --checkpoin
 The script embeds the locally built image ID in that Rust build. For a guest integration test against the same locally built image, set the printed image ID for the test compilation.
 
 ```sh
-BOLT_TRUSTED_GUEST="sha256:FULL_IMAGE_DIGEST" \
-  cargo test --locked --offline --bin bh -- --ignored --nocapture guest::profile::multi_file_profiles
+NYMCODE_TRUSTED_GUEST="sha256:FULL_IMAGE_DIGEST" \
+  cargo test --locked --offline --bin nymcode -- --ignored --nocapture guest::profile::multi_file_profiles
 ```
 
 A different image or controller changes the checker ID. Old receipts remain historical. Do not silently change the guest underneath a checked task.
@@ -253,7 +253,7 @@ cargo fetch --locked
 Use the same shell for the following steps. Check each result before continuing. `WORK` needs several GiB of available space and permission to run build tools.
 
 ```sh
-WORK=$(mktemp -d "$HOME/bolt-preview.XXXXXXXX")
+WORK=$(mktemp -d "$HOME/nymcode-preview.XXXXXXXX")
 REVISION=00a93578bcead27b3740d873cd817b860ad6263a
 CAPTURE="$WORK/combined"
 python3 -EsB scripts/build_matrix.py --revision "$REVISION" \
@@ -314,7 +314,7 @@ Before delivery, [verify the paired LLVM ZIP](../evidence/alpha14/README.md#down
 
 ### Compact app downloads
 
-Produce five smaller archives after checking the full distribution. Use the same checkout as the source ZIP. Each file has `-app-` in its name and a separate checksum. The executable, `BUILD.json` and license bytes must match the full developer package. The compact package keeps [the first-run guide](APP.md), local adapters, examples and the offline installation checks. The source ZIP remains available separately for compiling Bolt, running the full audits and reading the raw measurements.
+Produce five smaller archives after checking the full distribution. Use the same checkout as the source ZIP. Each file has `-app-` in its name and a separate checksum. The executable, `BUILD.json` and license bytes must match the full developer package. The compact package keeps [the first-run guide](APP.md), local adapters, examples and the offline installation checks. The source ZIP remains available separately for compiling NymCode, running the full audits and reading the raw measurements.
 
 ```sh
 python3 -ISB scripts/package_apps.py --distribution "$DIST" --out "$DIST/apps"

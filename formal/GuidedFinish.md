@@ -105,5 +105,5 @@ python3 -ISB formal/check_guided_finish.py --tlc-jar "$TLC" --jobs 1 --out /tmp/
 python3 -ISB formal/check_guided_finish.py --audit /tmp/GuidedFinish.new.json
 python3 -ISB formal/check_guided_finish.py --audit
 python3 -ISB formal/test_guided_finish.py
-python3 -ISB formal/check_guided_finish_runtime.py /absolute/path/to/bh --scratch /path/to/scratch
+python3 -ISB formal/check_guided_finish_runtime.py /absolute/path/to/nymcode --scratch /path/to/scratch
 ```

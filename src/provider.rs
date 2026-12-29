@@ -14,7 +14,7 @@ use crate::{
     source,
     store::Usage,
 };
-pub use bolt_core::projection;
+pub use nymcode_core::projection;
 pub use projection::ToolSet;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -465,7 +465,7 @@ pub fn find_cli(selected: Option<&Path>, root: Option<&Path>) -> Result<PathBuf>
         .next()
         .ok_or_else(|| {
             provider_error(
-                "The explicit Codex CLI adapter is unavailable. For direct ChatGPT access run bh login and omit --provider codex.",
+                "The explicit Codex CLI adapter is unavailable. For direct ChatGPT access run nymcode login and omit --provider codex.",
             )
         })
 }
@@ -800,7 +800,7 @@ fn stage(binary: &Path, root: Option<&Path>, clock: &Clock) -> Result<(tempfile:
         }
     }
     let directory = tempfile::Builder::new()
-        .prefix("bolt-codex-")
+        .prefix("nymcode-codex-")
         .tempdir()
         .map_err(|e| Problem::io("Cannot create private Codex staging directory", e))?;
     outside_project(root, directory.path())?;
@@ -928,7 +928,7 @@ impl Session {
         let (ask, requests) = mpsc::sync_channel(1);
         let (tx, response) = mpsc::sync_channel(1);
         thread::Builder::new()
-            .name("bh-session".into())
+            .name("nymcode-session".into())
             .stack_size(256 * 1024)
             .spawn(move || {
                 let mut reader = std::io::stdin().lock();

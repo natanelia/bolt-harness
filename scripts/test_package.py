@@ -53,15 +53,15 @@ class Manifest(unittest.TestCase):
     def test_require_unique_hashes_for_flat_download_names(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         manifest = root / SUMS
-        good = "a" * 64 + "  Bolt-1.0.0-app_linux.tar.gz\n"
+        good = "a" * 64 + "  NymCode-1.0.0-app_linux.tar.gz\n"
         manifest.write_text(good)
-        self.assertEqual(checksums(manifest), {"Bolt-1.0.0-app_linux.tar.gz": "a" * 64})
+        self.assertEqual(checksums(manifest), {"NymCode-1.0.0-app_linux.tar.gz": "a" * 64})
         linked = root / "link"
         linked.symlink_to(manifest)
         with self.assertRaises(ValueError):
             checksums(linked)
-        for bad in [good + good, good[1:], good.replace("  ", " "), good.replace("Bolt", "../Bolt"),
-                    good.replace("  Bolt", "  EXAMPLE/"), "A" * 65537]:
+        for bad in [good + good, good[1:], good.replace("  ", " "), good.replace("NymCode", "../NymCode"),
+                    good.replace("  NymCode", "  EXAMPLE/"), "A" * 65537]:
             with self.subTest(sample=bad[:80]), self.assertRaises(ValueError):
                 manifest.write_text(bad)
                 checksums(manifest)
@@ -162,7 +162,7 @@ class ReleaseRecords(unittest.TestCase):
         windows_mcp = "MCP preflight blocked on unsupported platform"
         rows = [
             f"Profile  {label}  native", f"Executable SHA-256  {binary}",
-            "Smoke SHA-256  " + sha(script), "bh " + version,
+            "Smoke SHA-256  " + sha(script), "nymcode " + version,
             "ChatGPT sign-in help and noninteractive denial passed",
             "Private continuation under fresh grants and checks passed",
             "Grouped 128 KiB read and two citations passed",
@@ -178,7 +178,7 @@ class ReleaseRecords(unittest.TestCase):
             "Filtered name listing and ordered line ranges passed",
             "Pinned 1 MiB search and withheld stale preview passed",
             "Private deletion and independent patch replay passed",
-            "BOLT-PORTABLE-PASS",
+            "NYMCODE-PORTABLE-PASS",
         ]
 
         def check(lines, actual_script=script, profile=label):
@@ -190,7 +190,7 @@ class ReleaseRecords(unittest.TestCase):
         # Later previews must also demonstrate a direct pack invocation and
         # a linked session task, without changing alpha.7's historical checks.
         version = "5.0.0-alpha.8"
-        current = ["bh " + version if line.startswith("bh ") else line for line in rows]
+        current = ["nymcode " + version if line.startswith("nymcode ") else line for line in rows]
         extra = ["Direct extension invocation under read-only selection passed",
                  "Project session navigation and latest checkpoint passed"]
         check(current[:-1] + extra + current[-1:])
@@ -208,7 +208,7 @@ class ReleaseRecords(unittest.TestCase):
         with self.assertRaises(ValueError):
             check([rows[0].replace("native", "compatibility only")] + rows[1:])
         with self.assertRaises(ValueError):
-            check([*rows, "bh 5.0.0-alpha.6"])
+            check([*rows, "nymcode 5.0.0-alpha.6"])
         with self.assertRaises(ValueError):
             check([*rows, rows[1]])
         with self.assertRaises(ValueError):

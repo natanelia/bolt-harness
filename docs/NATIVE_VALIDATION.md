@@ -1,5 +1,7 @@
 # Run Bolt on your own machine
 
+> **Legacy release guide.** These instructions use the original Bolt downloads and commands. To install NymCode, follow the [source build and migration guide](BASH_INSTALL.md).
+
 **Use the single-platform archive for your computer.** The unsigned 5.0.0-alpha.14 preview runs from its extracted folder. You can open the terminal and inspect the examples without signing in, installing Codex CLI or setting up a Linux guest. The optional installation test needs Python 3.11 or later.
 
 ## Choose the archive

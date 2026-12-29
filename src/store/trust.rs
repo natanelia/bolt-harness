@@ -420,7 +420,7 @@ impl Store {
         }
         for (i, path) in paths.iter().enumerate() {
             let e = r.scope.entries.get(path).ok_or_else(damaged)?;
-            if !e.editable() || !e.manifest.present || e.manifest.bytes > bolt_core::FILE_CAP {
+            if !e.editable() || !e.manifest.present || e.manifest.bytes > nymcode_core::FILE_CAP {
                 return Err(damaged());
             }
             let bytes = read_checked(&dir, &format!("{i}.before"), e.manifest.bytes)?;

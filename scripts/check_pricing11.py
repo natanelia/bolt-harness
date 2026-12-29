@@ -5,6 +5,7 @@ Only capture starts Bolt. It needs the pinned Linux x86-64 controller, rootless
 Docker and the matching local checkpoint image. All decisions are scripted.
 """
 import argparse
+from recorded_drivers import historical_recorder
 import json
 import os
 from pathlib import Path
@@ -43,7 +44,7 @@ def driver(*, archived=False):
         wrapper = archived11.recorder(HERE) if archived else sha(HERE)
         summary.update(schema="bolt.checkout-boundaries/5", controller=release.CONTROLLER,
                        shared=summary["wrapper"], wrapper=wrapper, peer=sha(Path(repair.peer.__file__)),
-                       addons=sha(Path(repair.addons.__file__)), handbook=sha(repair.addons.HANDBOOK))
+                       addons=sha(Path(repair.addons.__file__)), handbook=(historical_recorder if archived else sha)(repair.addons.HANDBOOK))
         return summary, trials, patch
 
     study.reference = reference

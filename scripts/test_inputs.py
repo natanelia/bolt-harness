@@ -36,8 +36,8 @@ class CheckerInputs(unittest.TestCase):
 
     def test_file_coverage(self):
         for name in ("src/guest/info.rs", "src/guest/launcher.rs",
-                     "crates/bolt-core/Cargo.toml", "crates/bolt-core/src/disclosure.rs",
-                     "crates/bolt-core/src/problem.rs", "src/provider/pages.ld", "guest/suite.py", "guest/suite.mjs", "src/store/recent.rs",
+                     "crates/nymcode-core/Cargo.toml", "crates/nymcode-core/src/disclosure.rs",
+                     "crates/nymcode-core/src/problem.rs", "src/provider/pages.ld", "guest/suite.py", "guest/suite.mjs", "src/store/recent.rs",
                      "tests/fixtures/lanes/acceptance.json", "tests/fixtures/lanes/graph.py",
                      "tests/fixtures/lanes/correct.patch"):
             with self.subTest(name=name):

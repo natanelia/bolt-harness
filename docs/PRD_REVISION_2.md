@@ -1,12 +1,12 @@
-# Bolt 5.0 · Master PRD · Revision 2
+# NymCode 5.0 · Master PRD · Revision 2
 
 20 December 2026 · Decision draft · Replaces the first v5 design
 
 **Product promise.** Deliver a correct, reviewable result within a chosen time, memory and spending budget. Preserve the developer’s existing work. State what was checked and what remains uncertain.
 
-**Change of direction.** Start with one complete, timed path from a reported failure to an accepted patch. Give bh check and bh fix the same independent checker. My previous checker-first plan could validate a patch without ever revealing where the agent lost time generating it. Build the checker as a reusable part of this first experiment.
+**Change of direction.** Start with one complete, timed path from a reported failure to an accepted patch. Give nymcode check and nymcode fix the same independent checker. My previous checker-first plan could validate a patch without ever revealing where the agent lost time generating it. Build the checker as a reusable part of this first experiment.
 
-**The bet.** Bolt should remember which decisions are settled. Keep the answer, its scope, its dependencies and what would invalidate it. Reopen only the questions that a change affects. If the dependency boundary is uncertain, recompute. Apply separate rules to source reads, test results, model context, user intent and authority.
+**The bet.** NymCode should remember which decisions are settled. Keep the answer, its scope, its dependencies and what would invalidate it. Reopen only the questions that a change affects. If the dependency boundary is uncertain, recompute. Apply separate rules to source reads, test results, model context, user intent and authority.
 
 |Assumption to challenge|Revision 2 decision|When to reconsider|
 |---|---|---|
@@ -80,14 +80,14 @@ In offline evaluation, grade intermediate candidates without exposing hidden res
 
 |Surface|Contract|
 |---|---|
-|`bh check --base <snapshot> --patch <file> --contract <id>`|Run the independent checker without a model. Accept a diff from any editor. Reject paths outside the declared base. Report unsupported patch forms.|
-|`bh ask`, `bh fix`, `bh run --json`|Read-only investigation, interactive change or bounded non-interactive task. Show the chosen account, exposure, sandbox, cost ceiling, acceptance scope and included paths before execution.|
-|`bh review <id>`, `bh explain <id>`|Show behavior changes first, then diff, skipped checks, evidence freshness, intervention reasons and actual cost. Expand to sanitized output on demand.|
-|`bh export <id>`, `bh apply <id>`|Export an inert patch by default. Apply only under the host publication contract in section 8. Never imply a commit or push.|
+|`nymcode check --base <snapshot> --patch <file> --contract <id>`|Run the independent checker without a model. Accept a diff from any editor. Reject paths outside the declared base. Report unsupported patch forms.|
+|`nymcode ask`, `nymcode fix`, `nymcode run --json`|Read-only investigation, interactive change or bounded non-interactive task. Show the chosen account, exposure, sandbox, cost ceiling, acceptance scope and included paths before execution.|
+|`nymcode review <id>`, `nymcode explain <id>`|Show behavior changes first, then diff, skipped checks, evidence freshness, intervention reasons and actual cost. Expand to sanitized output on demand.|
+|`nymcode export <id>`, `nymcode apply <id>`|Export an inert patch by default. Apply only under the host publication contract in section 8. Never imply a commit or push.|
 |`/stop`, `/resume`, `/fork`, `/rewind`|Stop new work, recover a task, fork a private revision or select an earlier private revision. Record unresolved external effects on every branch.|
 |`/why`, `/help-level` (auto, minimal, guided), `/forget`|Show the cause and expected cost of added help. Override optional help only. Forget learned local suggestions and revoke future use.|
-|`bh doctor`, `bh doctor --live`|Local readiness without network by default. Separately authorized probes for endpoints and sandbox fixtures, with time limits and distinct unknown states.|
-|`bh learn propose`, `bh learn compare`, `bh learn revert`|Produce, evaluate and reverse a scoped change. No automatic provider spend or repository writes from idle time.|
+|`nymcode doctor`, `nymcode doctor --live`|Local readiness without network by default. Separately authorized probes for endpoints and sandbox fixtures, with time limits and distinct unknown states.|
+|`nymcode learn propose`, `nymcode learn compare`, `nymcode learn revert`|Produce, evaluate and reverse a scoped change. No automatic provider spend or repository writes from idle time.|
 
 Preserve native scrollback, SSH, keyboard interrupt, selection and screen-reader access. Coalesce later updates, detach slow clients and keep failed submissions editable. Saving drafts follows the retention policy.
 
@@ -163,7 +163,7 @@ Do not transfer the bottleneck. If a test runs 30% faster but starves generation
 
 ## 5. Memory is a scheduling constraint
 
-**Three different budgets.** Bound bytes owned by Bolt, measure actual resident memory, and separately limit the whole workload including tools, guest, build cache and local inference. A tiny controller that launches four 2 GiB compilers is an 8 GiB scheduling decision. Do not multiply shared pages by process count or add guest counters to host totals that already include them.
+**Three different budgets.** Bound bytes owned by NymCode, measure actual resident memory, and separately limit the whole workload including tools, guest, build cache and local inference. A tiny controller that launches four 2 GiB compilers is an 8 GiB scheduling decision. Do not multiply shared pages by process count or add guest counters to host totals that already include them.
 
 ### Proposed starting limits
 
@@ -328,7 +328,7 @@ Each proposal contains its scope, triggering observation, deterministic precondi
 
 ### Local experiments · 20 December 2026
 
-The accompanying performance lab contains scripts, raw samples, environment notes and limitations. Linux x86-64, ripgrep 15.2.0, Python 3.12.16 and GCC 14.2.0. All numbers below concern isolated experiments. No production Bolt binary, live inference, billing experiment or Apple Silicon measurement was available.
+The accompanying performance lab contains scripts, raw samples, environment notes and limitations. Linux x86-64, ripgrep 15.2.0, Python 3.12.16 and GCC 14.2.0. All numbers below concern isolated experiments. No production NymCode binary, live inference, billing experiment or Apple Silicon measurement was available.
 
 |Test|Observed result|Decision|
 |---|---|---|
@@ -367,7 +367,7 @@ Starting targets for pinned release builds on a named Linux machine and Apple Si
 ### A fair trial
 
 1. Use 24 consented development tasks from at least six unrelated projects, balanced between TS/JS and Python. Include eight bugs, four features, four refactors, four investigations and four weak-check or incomplete-environment tasks. Include dirty, large and long-running cases. Separate read-only answers from changes.
-2. Pin model, effort, provider, account class, prices, rights, deadlines, runner and equivalent external grading. Randomize paired order. Isolate caches and compare cold, warm and no-reuse runs. Compare Pi, a compatible model-native agent, the minimal Bolt loop and Bolt with one change. Where settings differ report a separate whole-product comparison.
+2. Pin model, effort, provider, account class, prices, rights, deadlines, runner and equivalent external grading. Randomize paired order. Isolate caches and compare cold, warm and no-reuse runs. Compare Pi, a compatible model-native agent, the minimal NymCode loop and NymCode with one change. Where settings differ report a separate whole-product comparison.
 3. Count a qualified success only for a correct delivered result within both time and spend limits, with current evidence and no unresolved effect or incident. Divide all billed dollars and total tokens separately by qualified successes. Zero successes gives an undefined ratio. Charge the full deadline to failed attempts for time-loss metrics. Track p95, review minutes, wrong acceptances, rework and 14-day regressions. Include all attempts. Use blinded product labels in human review.
 4. Choose one primary benefit before evaluation. Estimate needed sample size using pilot variability, repository clustering and 80% power at one-sided 5% error. Use fresh repository families, clustered paired intervals and multiplicity correction for several decisions. Repetitions stay with their task. Missing charges, unreliable intervals or too few families mean experimental.
 5. To promote an efficiency default require the upper confidence bound on the chosen cost, time-loss, token, review or peak-memory ratio below 0.85 and the lower bound on qualified-rate change above −2 percentage points. For a quality default require the latter above +3 points. Protect remaining cost, latency including p95, review, memory and token measures against over 5% deterioration. Set absolute limits for near-zero denominators. Apply safety gates independently.

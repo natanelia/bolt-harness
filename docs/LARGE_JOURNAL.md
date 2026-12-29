@@ -1,13 +1,13 @@
 # Large project journals
 
-A project chat can now record thousands of approved paths in one task. Bolt writes the file names, content digests, identities, modes and permissions in bounded pages. It adds no source bodies to those pages. A private journal can still contain a patch and other permitted evidence.
+A project chat can now record thousands of approved paths in one task. NymCode writes the file names, content digests, identities, modes and permissions in bounded pages. It adds no source bodies to those pages. A private journal can still contain a patch and other permitted evidence.
 
 ## Storage and recovery
 
-- A task journal still has a 4 MiB byte budget. An ordinary frame still has a 768 KiB limit. Project selections above 512 files use metadata pages of up to 128 entries and 128 KiB each. Each page carries its starting index and the total count. Bolt stores the manifest path once, then restores it as the map key.
-- The opener counts the encoded metadata, headers and checksums before creating the journal. It reserves 832 KiB for the prepared receipt, delivery and settlements. The projected receipt must also pass the usual headroom check. An oversized selection fails before Bolt dispatches a model request. Path length and task history affect capacity, so a file count alone cannot guarantee a fit.
+- A task journal still has a 4 MiB byte budget. An ordinary frame still has a 768 KiB limit. Project selections above 512 files use metadata pages of up to 128 entries and 128 KiB each. Each page carries its starting index and the total count. NymCode stores the manifest path once, then restores it as the map key.
+- The opener counts the encoded metadata, headers and checksums before creating the journal. It reserves 832 KiB for the prepared receipt, delivery and settlements. The projected receipt must also pass the usual headroom check. An oversized selection fails before NymCode dispatches a model request. Path length and task history affect capacity, so a file count alone cannot guarantee a fit.
 - Pages immediately follow the start record and share its durability barrier. The normal physical sequence, previous-frame digest and checksum cover each page. Recovery reports a single logical start and its original event sequence. A missing, duplicated, mismatched, late or reordered page cannot produce a delivered receipt. A torn final frame keeps the task incomplete and preserves earlier pending effects.
-- At commit, Bolt compares every decoded row with the corresponding entry in its frozen scope. It checks the full scope header before reusing that immutable map. A new reader rebuilds the complete map from disk. Both paths validate the task binding and delivery digest. The two-pass JSON hash counts bytes, then streams the canonical representation through a 16 KiB buffer. It produces the same value as the earlier serializer without allocating a second serialized project. Existing inline journals remain readable. A local digest detects corruption and cannot authenticate the author.
+- At commit, NymCode compares every decoded row with the corresponding entry in its frozen scope. It checks the full scope header before reusing that immutable map. A new reader rebuilds the complete map from disk. Both paths validate the task binding and delivery digest. The two-pass JSON hash counts bytes, then streams the canonical representation through a 16 KiB buffer. It produces the same value as the earlier serializer without allocating a second serialized project. Existing inline journals remain readable. A local digest detects corruption and cannot authenticate the author.
 - The separate JSON Lines interface sends `scope_page` events to UI clients for large selections. The terminal event includes `scope_pages` counts and a null `scope` for those selections. Exported receipts still include the full scope.
 
 ## Reproduce
@@ -15,17 +15,17 @@ A project chat can now record thousands of approved paths in one task. Bolt writ
 Use the project toolchain and a private temporary directory. The ordinary tests exercise a real 513-file project, an older inline receipt, corruptions with recomputed frame checksums, a lost effect acknowledgement and a selection that exceeds the available space.
 
 ```sh
-cargo test --locked --bin bh store::project_journals
-cargo test --locked --bin bh store::frames::tests
+cargo test --locked --bin nymcode store::project_journals
+cargo test --locked --bin nymcode store::frames::tests
 ```
 
 Run each 16 MiB case in its own process for meaningful high-water memory measurements. The commands below select the optimized test profile used for this probe.
 
 ```sh
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
-cargo test --locked --release --bin bh store::project_journals::roundtrip_flat_project \
+cargo test --locked --release --bin nymcode store::project_journals::roundtrip_flat_project \
   -- --ignored --exact --nocapture
-cargo test --locked --release --bin bh store::project_journals::roundtrip_nested_project \
+cargo test --locked --release --bin nymcode store::project_journals::roundtrip_nested_project \
   -- --ignored --exact --nocapture
 ```
 
@@ -35,7 +35,7 @@ The task remains deliberately partial. This probe exercises storage without runn
 
 ## Linux smoke measurements
 
-On 27 December 2026 we ran each layout in three fresh processes on a shared Linux x86-64 machine. The optimized Bolt 5.0.0-alpha.10 test binary used Rust 1.100.1, 16 code generation units and no cross-crate LTO. Each process created a fresh tree on tmpfs. Source files were warm by the time the journal opened. The timings exclude fixture setup, sealing and cleanup. A busy host and a small sample make these an engineering check only.
+On 27 December 2026 we ran each layout in three fresh processes on a shared Linux x86-64 machine. The optimized NymCode 5.0.0-alpha.10 test binary used Rust 1.100.1, 16 code generation units and no cross-crate LTO. Each process created a fresh tree on tmpfs. Source files were warm by the time the journal opened. The timings exclude fixture setup, sealing and cleanup. A busy host and a small sample make these an engineering check only.
 
 | Layout | Journal bytes | Open ms | Commit ms | Independent read ms |
 | --- | ---: | ---: | ---: | ---: |

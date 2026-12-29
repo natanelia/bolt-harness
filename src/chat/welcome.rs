@@ -7,7 +7,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub(super) fn label(value: &str, room: usize) -> String {
     if value.contains(['\r', '\n', '\t', '\u{2028}', '\u{2029}'])
-        || bolt_core::safe_text(value).is_err()
+        || nymcode_core::safe_text(value).is_err()
     {
         return "…".into();
     }
@@ -55,10 +55,10 @@ impl Session {
         if width >= 27 && height >= 9 {
             let _ = write!(
                 out,
-                "\n  {blue}◈{end} {bold}Bolt{end}  {dim}/  {title}{end}"
+                "\n  {blue}◈{end} {bold}NymCode{end}  {dim}/  {title}{end}"
             );
             if width >= 55 {
-                let gap = width.saturating_sub(16 + title.len() + VERSION.len());
+                let gap = width.saturating_sub(12 + "NymCode".len() + title.len() + VERSION.len());
                 let _ = write!(out, "{dim}{:gap$}v{VERSION}{end}", "");
             }
             out.push('\n');
@@ -86,7 +86,7 @@ impl Session {
                 let _ = writeln!(out, "{dim}{:left$}{hint}{end}\n", "");
             }
         } else {
-            let _ = writeln!(out, " {bold}Bolt{end}");
+            let _ = writeln!(out, " {bold}NymCode{end}");
         }
         print!("{out}");
         if let Some(profile) = profile {
@@ -113,7 +113,7 @@ impl Session {
             ("", "", "")
         };
         let narrow = terminal::size().0 < 57;
-        let mut text = format!("\n  {bold}Working with Bolt{end}\n");
+        let mut text = format!("\n  {bold}Working with NymCode{end}\n");
         if self.offer_preview("") {
             if narrow {
                 text.push_str("  Start with a question or a task.\n");
@@ -161,7 +161,7 @@ impl Session {
         row("/tools", "Inspect add-ons and available tools", "Add-ons");
         row("/statusline", "Customize the bottom bar", "Bottom bar");
         row("/status", "View usage and limits", "Usage");
-        row("/exit", "Leave Bolt", "Quit");
+        row("/exit", "Leave NymCode", "Quit");
         println!("{text}");
     }
 }

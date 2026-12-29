@@ -8,8 +8,8 @@ use rustix::{
 use std::io::IsTerminal;
 
 type Setup<T> = Result<T, &'static str>;
-const PRIVATE: &str = "Use a private ~/.config/bolt-local directory you own (0700), outside the project and without links.";
-const CONFIG: &str = "Cannot open ~/.config/bolt-local/coder.json. Check its permissions, model and original installation.";
+const PRIVATE: &str = "Use a private ~/.config/nymcode-local directory you own (0700), outside the project and without links.";
+const CONFIG: &str = "Cannot open ~/.config/nymcode-local/coder.json. Check its permissions, model and original installation.";
 const ENTRY: &str = "Enter one complete absolute path or a path starting with ~/.";
 
 fn location(line: &str, home: &Path) -> Setup<PathBuf> {
@@ -67,7 +67,7 @@ fn ensure_private(home: &Path) -> Setup<()> {
     let dir = checked(CWD, home, true).map_err(|_| PRIVATE)?;
     personal(&dir)?;
     let config = child(&dir, ".config")?;
-    let folder = child(&config, "bolt-local")?;
+    let folder = child(&config, "nymcode-local")?;
     owner(&folder, true).map_err(|_| PRIVATE)
 }
 
@@ -85,7 +85,7 @@ fn configure(home: &Path, project: &Path, path: &Path, app: &Path, script: &Path
         && tcgetattr(io::stdin()).is_ok_and(|a| a.local_modes.contains(LocalModes::ICANON));
     if !interactive {
         return Err(
-            "Open bh-local in a terminal to choose a model or supply a saved profile path.",
+            "Open nymcode-local in a terminal to choose a model or supply a saved profile path.",
         );
     }
     if !outside(app, project)
@@ -94,10 +94,10 @@ fn configure(home: &Path, project: &Path, path: &Path, app: &Path, script: &Path
         || matches_file(&script.with_file_name("peer.py"), PEER).is_err()
     {
         return Err(
-            "Keep bh-local, bh and the matching integrations folder together outside your project.",
+            "Keep nymcode-local, nymcode and the matching integrations folder together outside your project.",
         );
     }
-    println!("\nBolt Local\n\nUse a model on this computer. No download or sign-in.");
+    println!("\nNymCode Local\n\nUse a model on this computer. No download or sign-in.");
     println!("Enter two trusted paths outside this project. Use / or ~/ to start each path.\n");
     let model = ask("GGUF file", home)?;
     if !outside(&model, project) || checked(CWD, &model, false).is_err() {
@@ -143,12 +143,12 @@ fn configure(home: &Path, project: &Path, path: &Path, app: &Path, script: &Path
 pub(super) fn default_profile() -> Setup<Profile> {
     let home = PathBuf::from(env::var_os("HOME").ok_or(PRIVATE)?);
     let project = env::current_dir().map_err(|_| PRIVATE)?;
-    let path = home.join(".config/bolt-local/coder.json");
+    let path = home.join(".config/nymcode-local/coder.json");
     if !trusted(&home) || path.starts_with(&project) {
         return Err(PRIVATE);
     }
     let exe = env::current_exe().map_err(|_| CONFIG)?;
-    let app = exe.with_file_name("bh");
+    let app = exe.with_file_name("nymcode");
     let script = exe.with_file_name("integrations/local/chat.py");
     match path.try_exists() {
         Ok(true) => {}
@@ -156,7 +156,7 @@ pub(super) fn default_profile() -> Setup<Profile> {
         Err(_) => return Err(CONFIG),
     }
     let profile = Profile::load(&path).map_err(|_| CONFIG)?;
-    if profile.fixture || profile.bolt != app || profile.bridge != script {
+    if profile.fixture || profile.nymcode != app || profile.bridge != script {
         return Err(CONFIG);
     }
     Ok(profile)
@@ -195,7 +195,7 @@ mod tests {
     fn default_directory_is_private_or_refused() {
         let d = tempfile::tempdir().unwrap();
         let home = d.path();
-        let folder = home.join(".config/bolt-local");
+        let folder = home.join(".config/nymcode-local");
         ensure_private(home).unwrap();
         ensure_private(home).unwrap();
         assert_eq!(folder.metadata().unwrap().mode() & 0o777, 0o700);

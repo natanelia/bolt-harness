@@ -161,7 +161,7 @@ fn plan(req: &Request, r: &Receipt) -> Value {
             Some(Route::Bedrock)=>bedrock::BILLING,
             Some(Route::Local)=>local::BILLING,
             Some(Route::Codex)=>"Codex subscription. No API key. Quota and actual charges depend on the account.",
-            Some(Route::Session)=>"Client controls billing. Bolt makes no inference requests and cannot observe client charges.",
+            Some(Route::Session)=>"Client controls billing. NymCode makes no inference requests and cannot observe client charges.",
             None=>"none"
         },
         "contract":r.frozen.as_ref().map(|f|json!({"id":f.id,"scope":f.plan.describe()})),
@@ -224,7 +224,7 @@ pub(crate) fn run_planned(
     clock.admit_controller(matches!(req.provider, Some(Route::Codex)))?;
     if matches!(req.provider, Some(Route::Codex | Route::ChatGpt)) && provider::in_ci() {
         return Err(Problem::blocked(
-            "ChatGPT subscription dispatch is disabled in CI. Use bh check for independent verification.",
+            "ChatGPT subscription dispatch is disabled in CI. Use nymcode check for independent verification.",
         ));
     }
     if req.candidate.is_some()

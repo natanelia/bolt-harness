@@ -62,7 +62,7 @@ impl Sink {
         let count = pending.clone();
         let fail = broken.clone();
         let worker = thread::Builder::new()
-            .name("bh-output".into())
+            .name("nymcode-output".into())
             .stack_size(192 * 1024)
             .spawn(move || {
                 let mut line = None::<String>;

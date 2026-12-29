@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pair the original prompt construction with Bolt's task-local fragments. No inference."""
+"""Pair the original prompt construction with NymCode's task-local fragments. No inference."""
 import argparse
 import hashlib
 import json
@@ -39,7 +39,7 @@ def command(target, output, allocations, control=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path, help="Matching Bolt build supplying the read-only schema")
+    parser.add_argument("binary", type=Path, help="Matching NymCode build supplying the read-only schema")
     parser.add_argument("--release", type=Path, default=Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release")
     parser.add_argument("--control-source", type=Path, help="Compile this trusted prior projection.rs as the original arm")
     parser.add_argument("--pairs", type=int, default=100)
@@ -53,7 +53,7 @@ def main():
     meta = dict(host=platform.platform(), rustc=subprocess.check_output(["rustc", "-V"], text=True).strip(),
                 pairs=args.pairs, binary=digest(binary), schema=hashlib.sha256(schema).hexdigest(),
                 benchmark=digest(ROOT / "scripts/bench_projection.rs"),
-                implementation=digest(ROOT / "crates/bolt-core/src/projection.rs"),
+                implementation=digest(ROOT / "crates/nymcode-core/src/projection.rs"),
                 scope="serialization only, all output compared byte for byte, complete synthetic history per sample")
     if args.control_source:
         meta["control"] = digest(args.control_source)

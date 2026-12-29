@@ -11,7 +11,7 @@ from verify_ir import verify
 
 
 def compatible_triple(target, primary, other):
-    """The prebuilt Darwin sysroot can target earlier deployment versions than bh."""
+    """The prebuilt Darwin sysroot can target earlier deployment versions than nymcode."""
     if target.endswith("-apple-darwin"):
         arch = {"aarch64":"arm64", "x86_64":"x86_64"}[target.split("-")[0]]
         prefix = arch+"-apple-macosx"
@@ -35,13 +35,13 @@ def capture_ir(release, archive, revision, label, target, binary_sha, checkpoint
     archive.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     primary = None
     with zipfile.ZipFile(archive, "x") as z:
-        for path in sorted(release.rglob("bh*.ll")):
+        for path in sorted(release.rglob("nymcode*.ll")):
             require(not path.is_symlink() and re.fullmatch(r"[-a-zA-Z0-9_.]+",path.name),
                     "Unexpected LLVM module path")
             with path.open("rb") as source:
                 head = source.read(256)
-            controller = re.search(rb'(?m)^source_filename = "bh\.[a-f0-9]+-cgu\.\d+"$', head)
-            name = "bh.ll" if controller else "modules/"+path.name
+            controller = re.search(rb'(?m)^source_filename = "nymcode\.[a-f0-9]+-cgu\.\d+"$', head)
+            name = "nymcode.ll" if controller else "modules/"+path.name
             require(name not in paths, "Duplicate LLVM module")
             paths.add(name)
             row = verify(path,dependency=not controller)
@@ -57,7 +57,7 @@ def capture_ir(release, archive, revision, label, target, binary_sha, checkpoint
                     f"Incompatible module {m['file']} for {target} with triple {m['target']}")
         manifest = dict(schema="bolt.llvm/1", revision=revision, platform=label, target=target,
                         profile="release", checkpoint=checkpoint, binary_sha256=binary_sha,
-                        controller="bh.ll", modules=modules)
+                        controller="nymcode.ll", modules=modules)
         encoded = (json.dumps(manifest,sort_keys=True,indent=2)+"\n").encode()
         z.writestr(zip_entry("IR.json"),encoded)
     with zipfile.ZipFile(archive) as z:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-build reviewed Bolt sources at one Git revision with offline Cargo and Zig.
+"""Cross-build reviewed NymCode sources at one Git revision with offline Cargo and Zig.
 
 The working tree is never reset or cleaned. Each binary goes into a new capture
 directory. Use native toolchains for final OS validation and signing.
@@ -66,7 +66,7 @@ def ir_workspace(out, shared, target):
     """Share build scripts and proc macros only within this one trusted capture."""
     require(target in TARGETS.values(), "Unknown target directory")
     if shared is None:
-        with tempfile.TemporaryDirectory(prefix="bolt-llvm-", dir=out) as private:
+        with tempfile.TemporaryDirectory(prefix="nymcode-llvm-", dir=out) as private:
             yield Path(private)
         return
     # Cargo puts host tools under <root>/release and target outputs under
@@ -115,7 +115,7 @@ def main():
     elif args.llvm_ir:
         builds.sort(key=lambda item: item[0]!="linux-x86_64")
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", out/"target")).absolute()
-    host = (tempfile.TemporaryDirectory(prefix="bolt-host-", dir=out)
+    host = (tempfile.TemporaryDirectory(prefix="nymcode-host-", dir=out)
             if args.share_host_tools else nullcontext(None))
     with host as shared, (out/"builds.jsonl").open("x", encoding="utf-8") as trace:
         def log(row):
@@ -127,12 +127,12 @@ def main():
             header["host_tools"] = "private-per-capture"
         log(header)
         for label, target in builds:
-            name = "bh.exe" if "windows" in target else "bh"
+            name = "nymcode.exe" if "windows" in target else "nymcode"
             folder = target
             dest = out/"bin"/folder
             dest.mkdir(mode=0o700, parents=True, exist_ok=False)
             env = dict(os.environ, CARGO_TARGET_DIR=str(target_dir))
-            env.pop("BOLT_TRUSTED_GUEST", None)
+            env.pop("NYMCODE_TRUSTED_GUEST", None)
             env["MACOSX_DEPLOYMENT_TARGET"] = "13.0"
             print(f"Building {folder}", flush=True)
             start = time.monotonic_ns()
@@ -146,7 +146,7 @@ def main():
                 from capture_ir import capture_ir
                 env.pop("CARGO_BUILD_BUILD_DIR", None)
                 directory = ir_workspace(out, shared, target)
-                command_line = ["cargo-zigbuild", "rustc", "--bin", "bh", *common, "--", "--emit=llvm-ir"]
+                command_line = ["cargo-zigbuild", "rustc", "--bin", "nymcode", *common, "--", "--emit=llvm-ir"]
             with directory as work:
                 env["CARGO_TARGET_DIR"] = str(work)
                 with path.open("xb") as handle:
@@ -168,7 +168,7 @@ def main():
                     binary_info["llvm_ir"] = capture_ir(release, out/"ir"/(label+".zip"),
                                                         revision, label, target, binary_sha, args.checkpoint)
                 log(dict(label=label, target=target, exit=0, elapsed_us=elapsed, sha256=binary_sha,
-                         bytes=len(data), image_override=env.get("BOLT_TRUSTED_GUEST"), **binary_info))
+                         bytes=len(data), image_override=env.get("NYMCODE_TRUSTED_GUEST"), **binary_info))
             print(f"  {elapsed/1e6:.1f} s   {len(data):,} bytes", flush=True)
 
 

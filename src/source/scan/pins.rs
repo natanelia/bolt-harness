@@ -37,7 +37,7 @@ impl Pin {
 #[derive(Args, Clone, Default)]
 #[cfg_attr(test, derive(PartialEq))]
 pub struct Pins {
-    /// Require the full revision from a previous bh read or single-file search.
+    /// Require the full revision from a previous nymcode read or single-file search.
     #[arg(long = "expect-read", value_name = "PATH=REVISION")]
     expect_read: Vec<String>,
     /// Require the full revision of an explicitly selected search directory.

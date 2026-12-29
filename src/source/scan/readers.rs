@@ -776,7 +776,7 @@ mod tests {
     #[test]
     fn sandbox_groups_match_serial_source_bytes_on_both_visits() {
         let temp = tempfile::Builder::new()
-            .prefix("bolt-readers-")
+            .prefix("nymcode-readers-")
             .tempdir_in("/tmp")
             .unwrap();
         let peer = temp.path().join("peer");

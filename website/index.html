@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c9eafb">
-  <title>Bolt · AI coding harness for your terminal</title>
-  <meta name="description" content="Run coding agents side by side in your terminal. Bolt starts in milliseconds and leaves memory for your editor, tests and builds.">
-  <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+  <title>NymCode · AI coding harness for your terminal</title>
+  <meta name="description" content="Run coding agents side by side in your terminal. NymCode starts in milliseconds and leaves memory for your editor, tests and builds.">
+  <link rel="icon" href="assets/nymcode.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="glass.css">
   <script src="navigation.js" defer></script>
-  <script src="bolt.js" defer></script>
+  <script src="nymcode.js" defer></script>
   <script src="journey.js" defer></script>
 </head>
 <body id="top">
@@ -25,11 +25,11 @@
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5.5 5.5L20 6"/></symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
-    <symbol id="spark" viewBox="0 0 24 24"><path d="M2 12 12 2l10 10-10 10Z M8 12l4-4 4 4-4 4Z"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M4 20V4l16 16V4 M4 4h5 M15 20h5"/></symbol>
   </svg>
   <header class="site-header">
     <div class="header-inner">
-      <a href="#top" class="brand" aria-label="Bolt home"><img src="assets/bolt.svg" alt="" width="34" height="34">Bolt</a>
+      <a href="#top" class="brand" aria-label="NymCode home"><img src="assets/nymcode.svg" alt="" width="34" height="34">NymCode</a>
       <nav class="site-nav" id="nav" aria-label="Main">
         <a href="#demo">Examples</a>
         <a href="#workflow">Features</a>
@@ -53,28 +53,28 @@
         </picture>
       </div>
       <div class="bound">
-        <h1 id="headline">More agents.<br>Less RAM.</h1>
-        <p>Bolt is an AI coding harness for your terminal. Fix a bug in one tab while another agent reviews a diff.
+        <h1 id="headline">From intent<br>to code.</h1>
+        <p>NymCode is an AI coding harness for your terminal. Fix a bug in one tab while another agent reviews a diff.
           <a class="launch-proof" href="measurements.html#open-chats" aria-label="See Linux startup and memory benchmarks">
             <span><b>2.65 MiB</b>10 idle chats combined</span>
             <span><b>0.58 ms</b>to first prompt</span>
-            <span class="proof-link">Linux medians <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
+            <span class="proof-link">Legacy Linux medians <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
           </a>
         </p>
         <div class="hero-actions">
           <div class="get">
-            <a id="download-now" href="#download" aria-describedby="preview-build"><svg class="ico" aria-hidden="true"><use href="#down"/></svg><span>Get Bolt</span></a>
-            <button id="choose" type="button" aria-expanded="false" aria-controls="platform-list" aria-label="Choose a platform" hidden><svg class="ico" aria-hidden="true"><use href="#chevron"/></svg></button>
+            <a id="download-now" href="#download" aria-describedby="preview-build"><svg class="ico" aria-hidden="true"><use href="#down"/></svg><span>Get NymCode</span></a>
+            <button id="choose" type="button" aria-expanded="false" aria-controls="platform-list" aria-label="Choose a legacy platform download" hidden><svg class="ico" aria-hidden="true"><use href="#chevron"/></svg></button>
             <div id="platform-list" hidden></div>
           </div>
           <a class="play" href="#demo"><span>See examples</span><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
         </div>
-        <p id="preview-build">Unsigned preview · 5.0.0-alpha.14<span></span></p>
+        <p id="preview-build">Source build · 5.0.0-alpha.16<span></span></p>
         <a class="sample" href="#demo" aria-label="View diff for a simulated checkout repair on Linux">
-          <span class="sample-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>bolt <b>~/checkout</b></span><small>Example</small></span>
+          <span class="sample-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>nymcode <b>~/checkout</b></span><small>Example</small></span>
           <span class="sample-text">
             <span class="sample-request">Vouchers shouldn’t cover shipping.</span>
-            <span class="sample-bolt"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg><strong>Bolt</strong><svg class="ico" aria-hidden="true"><use href="#check"/></svg>4 tests passed</span>
+            <span class="sample-nymcode"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg><strong>NymCode</strong><svg class="ico" aria-hidden="true"><use href="#check"/></svg>4 tests passed</span>
             <span>A $30 voucher leaves $5.50 to pay.</span>
             <span class="sample-result"><span>shop/pricing.py <ins>+1</ins> <del>−1</del></span><strong>View diff <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></strong></span>
           </span>
@@ -87,8 +87,8 @@
         <div class="demo-grid">
           <div class="chooser">
             <p class="label">In the terminal</p>
-            <h2 id="demo-title">Give Bolt<br> a task.</h2>
-            <p class="intro">Type one request. Bolt finds the relevant files, makes the change and runs the checks you’ve enabled.</p>
+            <h2 id="demo-title">Give NymCode<br> a task.</h2>
+            <p class="intro">Type one request. NymCode finds the relevant files, makes the change and runs the checks you’ve enabled.</p>
             <div class="stops" aria-label="Example requests">
               <a id="step-1" href="#find"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><strong>Fix a bug</strong><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
               <a id="step-2" href="#fix"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><strong>Build a feature</strong><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
@@ -96,12 +96,12 @@
             </div>
           </div>
           <div class="terminal">
-            <div class="t-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><b>bolt <span></span></b></div>
+            <div class="t-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><b>nymcode <span></span></b></div>
             <div class="scene" id="find" data-project="checkout">
               <p class="cmd">A $30 voucher wiped out shipping on a $24 order. Make vouchers cover items only.</p>
               <p class="activity">Reproduced the bug <span>·</span> Edited pricing.py</p>
               <div class="answer">
-                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>Bolt</p>
+                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>NymCode</p>
                 <p>I limited the voucher to the items. The same order now costs <em>$5.50</em> instead of $0.00.</p>
                 <p class="location">shop/pricing.py<span> · line 7</span></p>
                 <pre class="diff" aria-label="One changed line"><del>- return max(0, merchandise + delivery_fee(merchandise) - voucher_cents)</del>
@@ -114,7 +114,7 @@
               <p class="cmd">Let shoppers find “Café” by typing “cafe”. Ignore extra spaces and keep inactive products hidden.</p>
               <p class="activity">Edited src/search.ts <span>·</span> Edited src/terms.ts</p>
               <div class="answer">
-                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>Bolt</p>
+                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>NymCode</p>
                 <p>Search now ignores accents and spaces around the query. Product names still appear exactly as entered.</p>
                 <p class="location">Results for “cafe”</p>
                 <pre class="diff" aria-label="Search results before and after"><del>- Ice CAFE</del>
@@ -128,7 +128,7 @@
               <p class="cmd">Why do links break when a product ID contains a slash?</p>
               <p class="activity">Read src/route.mjs</p>
               <div class="answer">
-                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>Bolt</p>
+                <p class="author"><svg class="ico" aria-hidden="true"><use href="#spark"/></svg>NymCode</p>
                 <p>The URL builder joins the parts with a slash. It leaves slashes <em>inside</em> a product ID untouched.</p>
                 <p class="location">src/route.mjs<span> · line 2</span></p>
                 <pre class="diff">const path = segments.map(String).join("/");</pre>
@@ -149,10 +149,10 @@
 
     <section class="workflow section" id="workflow" aria-labelledby="workflow-title">
       <div class="bound">
-        <p class="label">Why Bolt</p>
+        <p class="label">Why NymCode</p>
         <h2 id="workflow-title">One chat, on your terms.</h2>
         <div class="workflow-grid">
-          <section id="screenshots" aria-label="Bolt terminal screenshots">
+          <section id="screenshots" aria-label="NymCode terminal screenshots">
             <div class="screen-tabs" aria-label="Terminal screenshots">
               <a id="view-start" href="#screen-start">Start</a>
               <a id="view-answer" href="#screen-answer">Answer</a>
@@ -162,68 +162,68 @@
             <figure id="screen-start">
               <picture>
                 <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/welcome.svg" width="534" height="264">
-                <img src="assets/terminal/desktop/welcome.svg" width="830" height="280" alt="A signed-out Bolt terminal in the checkout folder with a blank composer. Use /login to choose ChatGPT or Bedrock." fetchpriority="low">
+                <img src="assets/terminal/desktop/welcome.svg" width="830" height="280" alt="A signed-out NymCode terminal in the checkout folder with a blank composer. Use /login to choose ChatGPT or Bedrock." fetchpriority="low">
               </picture>
               <figcaption>
                 <span>New chat</span>
                 <span class="shot-desktop">
                   <a href="assets/terminal/desktop/welcome.svg" aria-label="Open image of the new chat in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-                  <a href="assets/terminal/desktop/welcome.svg" aria-label="Download the new chat screenshot as SVG" download="Bolt-start-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                  <a href="assets/terminal/desktop/welcome.svg" aria-label="Download the new chat screenshot as SVG" download="NymCode-start-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
                 </span>
                 <span class="shot-phone">
                   <a href="assets/terminal/phone/welcome.svg" aria-label="Open image of the new chat in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-                  <a href="assets/terminal/phone/welcome.svg" aria-label="Download the new chat screenshot as SVG" download="Bolt-start-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                  <a href="assets/terminal/phone/welcome.svg" aria-label="Download the new chat screenshot as SVG" download="NymCode-start-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
                 </span>
               </figcaption>
             </figure>
             <figure id="screen-answer">
               <picture>
                 <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/answer.svg" width="534" height="432">
-                <img src="assets/terminal/desktop/answer.svg" width="830" height="424" alt="A $30 voucher covers a $24 cart and $5.50 shipping because the fee is added first. Bolt cites shop/pricing.py line 6 and shop/shipping.py line 4." fetchpriority="low">
+                <img src="assets/terminal/desktop/answer.svg" width="830" height="424" alt="A $30 voucher covers a $24 cart and $5.50 shipping because the fee is added first. NymCode cites shop/pricing.py line 6 and shop/shipping.py line 4." fetchpriority="low">
               </picture>
               <figcaption>
                 <span>Two sources</span>
                 <span class="shot-desktop">
                   <a href="assets/terminal/desktop/answer.svg" aria-label="Open image of the cited answer in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-                  <a href="assets/terminal/desktop/answer.svg" aria-label="Download the cited answer screenshot as SVG" download="Bolt-answer-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                  <a href="assets/terminal/desktop/answer.svg" aria-label="Download the cited answer screenshot as SVG" download="NymCode-answer-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
                 </span>
                 <span class="shot-phone">
                   <a href="assets/terminal/phone/answer.svg" aria-label="Open image of the cited answer in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-                  <a href="assets/terminal/phone/answer.svg" aria-label="Download the cited answer screenshot as SVG" download="Bolt-answer-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                  <a href="assets/terminal/phone/answer.svg" aria-label="Download the cited answer screenshot as SVG" download="NymCode-answer-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
                 </span>
               </figcaption>
             </figure>
             <figure id="screen-draft">
               <picture>
                 <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/draft.svg" width="534" height="504">
-                <img src="assets/terminal/desktop/draft.svg" width="830" height="496" alt="In Sandboxed access, Bolt drafts a shipping fee increase from $5.50 to $6 in a sibling billing folder. Neither project is changed. No tests ran." fetchpriority="low">
+                <img src="assets/terminal/desktop/draft.svg" width="830" height="496" alt="In Sandboxed access, NymCode drafts a shipping fee increase from $5.50 to $6 in a sibling billing folder. Neither project is changed. No tests ran." fetchpriority="low">
               </picture>
               <figcaption>
                 <span>Private draft · unverified</span>
                 <span class="shot-desktop">
                   <a href="assets/terminal/desktop/draft.svg" aria-label="Open image of the private draft in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-                  <a href="assets/terminal/desktop/draft.svg" aria-label="Download the private draft screenshot as SVG" download="Bolt-draft-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                  <a href="assets/terminal/desktop/draft.svg" aria-label="Download the private draft screenshot as SVG" download="NymCode-draft-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
                 </span>
                 <span class="shot-phone">
                   <a href="assets/terminal/phone/draft.svg" aria-label="Open image of the private draft in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-                  <a href="assets/terminal/phone/draft.svg" aria-label="Download the private draft screenshot as SVG" download="Bolt-draft-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                  <a href="assets/terminal/phone/draft.svg" aria-label="Download the private draft screenshot as SVG" download="NymCode-draft-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
                 </span>
               </figcaption>
             </figure>
             <figure id="screen-change">
               <picture>
                 <source media="(max-width: 690px), (min-width: 821px) and (max-width: 1180px)" srcset="assets/terminal/phone/patch.svg" width="534" height="456">
-                <img src="assets/terminal/desktop/patch.svg" width="830" height="472" alt="Bolt moves the shipping fee outside the discount in shop/pricing.py. It saves the edit to a temporary project and marks it unverified. No tests ran." fetchpriority="low">
+                <img src="assets/terminal/desktop/patch.svg" width="830" height="472" alt="NymCode moves the shipping fee outside the discount in shop/pricing.py. It saves the edit to a temporary project and marks it unverified. No tests ran." fetchpriority="low">
               </picture>
               <figcaption>
                 <span>Saved · unverified</span>
                 <span class="shot-desktop">
                   <a href="assets/terminal/desktop/patch.svg" aria-label="Open image of the unverified patch in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-                  <a href="assets/terminal/desktop/patch.svg" aria-label="Download the unverified patch screenshot as SVG" download="Bolt-change-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                  <a href="assets/terminal/desktop/patch.svg" aria-label="Download the unverified patch screenshot as SVG" download="NymCode-change-desktop.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
                 </span>
                 <span class="shot-phone">
                   <a href="assets/terminal/phone/patch.svg" aria-label="Open image of the unverified patch in a new tab" target="_blank" rel="noopener">Open image<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-                  <a href="assets/terminal/phone/patch.svg" aria-label="Download the unverified patch screenshot as SVG" download="Bolt-change-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+                  <a href="assets/terminal/phone/patch.svg" aria-label="Download the unverified patch screenshot as SVG" download="NymCode-change-phone.svg">Download<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
                 </span>
               </figcaption>
             </figure>
@@ -241,7 +241,7 @@
             </article>
             <article>
               <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="M3 20h26M9 11l3 2.5L9 16m6 0h5"/></svg>
-              <h3>Teach Bolt your conventions.</h3>
+              <h3>Teach NymCode your conventions.</h3>
               <p>Save your team’s conventions as a skill or connect a local MCP tool to look up rules in your handbook.</p>
             </article>
           </div>
@@ -249,7 +249,7 @@
         <div class="bar-preview" hidden>
           <div>
             <h3>Make the bottom bar yours.</h3>
-            <p>Try a few fields here. Paste the command into Bolt, or type <code>/statusline</code> to see more options like your Git branch and token usage.</p>
+            <p>Try a few fields here. Paste the command into NymCode, or type <code>/statusline</code> to see more options like your Git branch and token usage.</p>
             <fieldset aria-label="Bottom bar preview fields">
               <label><input type="checkbox" value="edits" data-sample="1 edit" checked>Edits</label>
               <label><input type="checkbox" value="patch" data-sample="413 B patch" checked>Patch size</label>
@@ -274,9 +274,9 @@
           <p><b><span data-measure="time">0.76</span> <small>ms</small></b>Median time to first prompt</p>
           <p><b><span data-measure="pss">1.72</span> <small>MiB</small></b>Median memory at first prompt (PSS)</p>
         </div>
-        <p class="study-line"><span data-study>Bolt 5.0.0-alpha.12 · <code data-measure="revision">b0ab6b8</code></span> · 100 warm starts on Linux x86-64.</p>
+        <p class="study-line"><span data-study>NymCode 5.0.0-alpha.12 · <code data-measure="revision">b0ab6b8</code></span> · 100 warm starts on Linux x86-64, measured before the rename.</p>
         <a class="jump" href="measurements.html#prompt">See how we measured <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-        <a class="jump" href="measurements.html">Compare Bolt, Codex, Claude Code, Antigravity and Pi <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a class="jump" href="measurements.html">Compare NymCode, Codex, Claude Code, Antigravity and Pi <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
       </div>
     </section>
 
@@ -286,25 +286,24 @@
         <div class="questions">
           <details>
             <summary>How do I get started?</summary>
-            <p><strong>On macOS</strong>, download the <a class="inline" href="#download">universal installer</a>. Check its SHA-256, open the .pkg and follow Apple Installer. Open Terminal in your project and run <code>bh</code>. This preview is unsigned and unnotarized. If macOS blocks it, leave your security settings intact.</p>
-            <p><strong>Using an archive?</strong> Extract the download outside your project. Run the extracted <code>bh</code> or <code>bh.exe</code> from your project’s terminal using its full path.</p>
-            <p>In Bolt, type <code>/login</code> and choose <code>/openai</code> for ChatGPT or <code>/bedrock</code> for <a class="inline" href="#bedrock">Amazon Bedrock</a>. Ask a question or describe a change, then choose your project permissions.</p>
+            <p>Follow the <a class="inline" href="#download">source build instructions</a>. Open a terminal in your project and launch <code>nymcode</code>.</p>
+            <p>In NymCode, type <code>/login</code> and choose <code>/openai</code> for ChatGPT or <code>/bedrock</code> for <a class="inline" href="#bedrock">Amazon Bedrock</a>. Ask a question or describe a change, then choose your project permissions.</p>
           </details>
           <details>
             <summary>Can I use my ChatGPT account?</summary>
-            <p>Yes. Bolt connects directly to ChatGPT without the Codex CLI. Your account’s model access and usage limits apply. You can also configure Amazon Bedrock or connect a local model.</p>
+            <p>Yes. NymCode connects directly to ChatGPT without the Codex CLI. Your account’s model access and usage limits apply. You can also configure Amazon Bedrock or connect a local model.</p>
           </details>
           <details id="bedrock">
             <summary>How do I use Amazon Bedrock?</summary>
-            <p>Type <code>/bedrock</code> or <code>/login bedrock</code> in Bolt. Choose an existing AWS profile or enter a Bedrock API key at the hidden prompt. Pick a model and confirm AWS charges. <a class="inline" href="bedrock.html">See the setup guide</a>.</p>
+            <p>Type <code>/bedrock</code> or <code>/login bedrock</code> in NymCode. Choose an existing AWS profile or enter a Bedrock API key at the hidden prompt. Pick a model and confirm AWS charges. <a class="inline" href="bedrock.html">See the setup guide</a>.</p>
           </details>
           <details>
             <summary>Can I work in two folders at once?</summary>
-            <p>Yes. Say your checkout and billing code live in separate folders. Connect your model, open <code>/permissions</code> and choose <strong>Sandboxed</strong>. Ask Bolt to compare both folders without leaving the chat.</p>
+            <p>Yes. Say your checkout and billing code live in separate folders. Connect your model, open <code>/permissions</code> and choose <strong>Sandboxed</strong>. Ask NymCode to compare both folders without leaving the chat.</p>
             <p>Want to point to a specific file? Type <code>@../billing/</code> and press Tab. Pick a name and press Tab again. You can still edit your message before you send it.</p>
             <picture class="folder-shot">
               <source media="(max-width: 600px)" srcset="assets/access/narrow-picker.svg" width="534" height="312">
-              <img src="assets/access/desktop-picker.svg" width="830" height="304" loading="lazy" alt="Bolt shows the names in a neighboring billing folder. The selected file is fees.py.">
+              <img src="assets/access/desktop-picker.svg" width="830" height="304" loading="lazy" alt="NymCode shows the names in a neighboring billing folder. The selected file is fees.py.">
             </picture>
             <p class="folder-links">See the terminal
               <a class="inline" href="assets/access/desktop-permissions.svg">Permissions</a>
@@ -318,31 +317,32 @@
             </p>
           </details>
           <details>
-            <summary>Which files can Bolt change?</summary>
-            <p><strong>Read only</strong> lets Bolt inspect supported files in your project and answer questions. It can’t edit files or run project tests.</p>
-            <p><strong>Trusted</strong> lets Bolt run supported checks and save edits to eligible existing source files on Linux and macOS. It can save unverified changes if no check is selected. Bolt remembers Read only or Trusted for the folder and model until you change access or type <code>/untrust</code>.</p>
-            <p><strong>Sandboxed</strong> lets Bolt search eligible source across folders and edit private copies. Try “Compare the shipping rules here and in @../billing/fees.py.” Check the diff in chat and use <code>/export DIR</code> to save a patch. No direct saves or host commands. Access lasts for this chat only.</p>
+            <summary>Which files can NymCode change?</summary>
+            <p><strong>Read only</strong> lets NymCode inspect supported files in your project and answer questions. It can’t edit files or run project tests.</p>
+            <p><strong>Trusted</strong> lets NymCode run supported checks and save edits to eligible existing source files on Linux and macOS. It can save unverified changes if no check is selected. NymCode remembers Read only or Trusted for the folder and model until you change access or type <code>/untrust</code>.</p>
+            <p><strong>Sandboxed</strong> lets NymCode search eligible source across folders and edit private copies. Try “Compare the shipping rules here and in @../billing/fees.py.” Check the diff in chat and use <code>/export DIR</code> to save a patch. No direct saves or host commands. Access lasts for this chat only.</p>
             <p><strong>Full access</strong> can run commands directly as you, use the network and read, change or delete files anywhere your account can. These commands run without a sandbox or another confirmation. Full access lasts for this chat only.</p>
           </details>
           <details id="tools">
-            <summary>How does Bolt use tools?</summary>
-            <p>Bolt can decide when to search or read a file. A read-only extension can combine those steps into one tool. With a local MCP connection on Linux or macOS, Bolt can also make one approved lookup. Type <code>/tools</code> to see what’s enabled.</p>
+            <summary>How does NymCode use tools?</summary>
+            <p>NymCode can decide when to search or read a file. A read-only extension can combine those steps into one tool. With a local MCP connection on Linux or macOS, NymCode can also make one approved lookup. Type <code>/tools</code> to see what’s enabled.</p>
           </details>
           <details>
             <summary>Does my code leave my computer?</summary>
             <p>Local search and file previews stay on your machine. Asking a cloud model can send your request, code including untracked files, and tool results to that provider. Sandboxed keeps the originals unchanged, but the selected model can still receive code. A local model can keep inference on your machine. Commands in Full access can use the network.</p>
           </details>
           <details>
-            <summary>Can Bolt run my tests?</summary>
-            <p>On Linux x86-64, install the <a class="inline" href="downloads/Bolt-5.0.0-alpha.14-preview-linux-guest.tar.gz" download>Linux test guest</a> to run supported Python, JavaScript and TypeScript checks in isolation. Bolt runs the same registered checks before and after a repair. In Sandboxed, the guest runs supported scripts on copies opened for that request. Its output is unverified. Commands in Full access run outside this isolation and do not receive an independent verification.</p>
+            <summary>Can NymCode run my tests?</summary>
+            <p>On Linux x86-64, install the <a class="inline" href="downloads/Bolt-5.0.0-alpha.14-preview-linux-guest.tar.gz" download>Linux test guest</a> to run supported Python, JavaScript and TypeScript checks in isolation. NymCode runs the same registered checks before and after a repair. In Sandboxed, the guest runs supported scripts on copies opened for that request. Its output is unverified. Commands in Full access run outside this isolation and do not receive an independent verification.</p>
           </details>
         </div>
       </div>
     </section>
     <section class="downloads section" id="download" aria-labelledby="download-heading">
       <div class="bound">
-        <div class="download-title"><h2 id="download-heading">Start coding with Bolt.</h2><p class="overline" data-download>5.0.0-alpha.14</p></div>
-        <p class="intro">Download the preview for macOS, Windows or Linux.</p>
+        <div class="download-title"><h2 id="download-heading">Start coding with NymCode.</h2><p class="overline" data-download>5.0.0-alpha.16</p></div>
+        <p class="intro"><a class="inline" href="https://github.com/natanelia/bolt-harness#start-a-chat">Build NymCode from source</a> with Rust 1.91 or later. Run <code>nymcode</code> in your project.</p>
+        <p class="support"><strong>Legacy downloads · Unsigned preview · 5.0.0-alpha.14</strong> · These archives contain Bolt. Launch them with <code>bh</code>.</p>
         <div class="systems">
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#macos"/></svg>macOS 13+</h3>
             <a href="downloads/Bolt-5.0.0-alpha.14-macos-universal.pkg" data-os="macOS" download>Installer · Apple Silicon &amp; Intel <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
@@ -368,7 +368,7 @@
     </section>
   </main>
   <footer class="bound">
-    <a href="#top" class="brand"><img src="assets/bolt.svg" alt="" width="28" height="28">Bolt</a>
+    <a href="#top" class="brand"><img src="assets/nymcode.svg" alt="" width="28" height="28">NymCode</a>
     <a href="measurements.html">Benchmarks</a>
     <a href="#faq">FAQ</a>
     <a href="#top">Back to top ↑</a>

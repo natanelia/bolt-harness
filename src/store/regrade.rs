@@ -289,7 +289,7 @@ impl Store {
     ) -> Result<(Parent, String)> {
         if expected.is_some_and(|id| !valid_hex(id, 64)) {
             return Err(Problem::blocked(
-                "Supply the full candidate ID shown by bh revisions.",
+                "Supply the full candidate ID shown by nymcode revisions.",
             ));
         }
         let frozen = child.frozen.as_ref().ok_or_else(|| {

@@ -2,7 +2,7 @@
 
 The developer asks the store to calculate a total using a private change in
 `../../lib/Core Kit/fee.mjs`. Opening the store script alone puts the script
-under `store/`. Opening both files lets Bolt preserve the import by adding
+under `store/`. Opening both files lets NymCode preserve the import by adding
 `apps/` above `store/` and placing `lib/` next to it. A request to start in
 `../../apps/store` cannot force that larger tree when only the script is open.
 

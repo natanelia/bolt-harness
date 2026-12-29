@@ -7,9 +7,9 @@
     read: [["excerpts", "32 MiB file"]]
   };
   const tools = {
-    terminal: [["trial", "Bolt"], ["control", "Earlier Bolt"]],
-    search: [["group", "Bolt"], ["codex4", "Codex + rg"], ["rg4", "Direct rg"]],
-    read: [["bolt", "Bolt"], ["codex", "Codex + sed"], ["sed", "Direct sed"]]
+    terminal: [["trial", "NymCode"], ["control", "Earlier NymCode"]],
+    search: [["group", "NymCode"], ["codex4", "Codex + rg"], ["rg4", "Direct rg"]],
+    read: [["bolt", "NymCode"], ["codex", "Codex + sed"], ["sed", "Direct sed"]]
   };
   const colors = ["#ffb18d", "#baafff", "#7fd6fc", "#87dfb7"];
   const tasks = {terminal: "Time to first prompt", search: "Four literal searches", read: "Eight file excerpts"};
@@ -68,25 +68,25 @@
       $("title").textContent = "What changed?";
       const delta = rank(data.memory, 50) - rank(data.controlMemory, 50);
       const change = delta === 0 ? "unchanged" : Math.abs(delta)+" KiB "+(delta > 0 ? "higher" : "lower");
-      $("detail").textContent = "Bolt build "+data.revision+" reached the prompt sooner in "+winCount+
+      $("detail").textContent = "NymCode build "+data.revision+" reached the prompt sooner in "+winCount+
         " of 100 pairs. We timed launch through the last cursor move. Median PSS was "+change+
         " compared with build "+data.earlier+" ("+(rank(data.controlMemory,50)/1024).toFixed(2)+
         " MiB). PSS counts private pages and the process’s share of shared pages.";
     } else {
-      $("scope").textContent = (parallel ? "Bolt’s default" : "Bolt")+
+      $("scope").textContent = (parallel ? "NymCode’s default" : "NymCode")+
         " finished ahead of Codex in "+winCount+" of 100 pairs";
       $("title").textContent = "What ran?";
       const faster = winner+" had the lowest median. ";
       const extra = parallel ? "The optional three-reader search beat Codex in "+
         parallel.times.filter((v,i) => v < comparison.times[i]).length+
-        " of 100 pairs. Both Bolt paths searched and rechecked all 8,192 files. " : "";
+        " of 100 pairs. Both NymCode paths searched and rechecked all 8,192 files. " : "";
       const workload = kind === "search"
-        ? "Bolt’s /find-all checked four literals together in a warm terminal. Codex ran one ripgrep command with four threads. "+direct.name+" ran it outside Codex. The download also includes one-thread runs and four separate Bolt queries. "
-        : "A fresh Bolt process read eight ranges in one request. We compared that with one sed invocation through Codex and the same command run directly. All three returned the same 2,048 bytes. ";
+        ? "NymCode’s /find-all checked four literals together in a warm terminal. Codex ran one ripgrep command with four threads. "+direct.name+" ran it outside Codex. The download also includes one-thread runs and four separate NymCode queries. "
+        : "A fresh NymCode process read eight ranges in one request. We compared that with one sed invocation through Codex and the same command run directly. All three returned the same 2,048 bytes. ";
       const rss = data.peakRssKib;
-      const memory = rss ? " In 100 separate reads, Bolt’s peak RSS was "+rss.p50.toLocaleString("en-US")+
-        " KiB at the median and "+rss.p95.toLocaleString("en-US")+" KiB at p95. This counts the fresh Bolt process only." : "";
-      $("detail").textContent = faster + extra + workload + "Bolt build "+revision+" screens the source and rechecks the selected bytes. The direct tools perform less work." + memory;
+      const memory = rss ? " In 100 separate reads, NymCode’s peak RSS was "+rss.p50.toLocaleString("en-US")+
+        " KiB at the median and "+rss.p95.toLocaleString("en-US")+" KiB at p95. This counts the fresh NymCode process only." : "";
+      $("detail").textContent = faster + extra + workload + "NymCode build "+revision+" screens the source and rechecks the selected bytes. The direct tools perform less work." + memory;
     }
   }
 
@@ -111,7 +111,7 @@
     const study = studies[picker.selectedIndex];
     const data = study[condition.value];
     const arms = data.parallel
-      ? [["group", "Bolt · default"], ...tools[kind].slice(1), ["parallel", "Bolt · 3 readers"]]
+      ? [["group", "NymCode · default"], ...tools[kind].slice(1), ["parallel", "NymCode · 3 readers"]]
       : tools[kind];
     series = arms.map(([key,name],i) => ({name,times: data[key], color: colors[i]}));
     const peak = Math.max(...series.flatMap(a => a.times))/1e6;
@@ -162,7 +162,7 @@
   const studies = [previewCli, alpha11Cli, alpha10Cli, releaseCli, currentTimings, timings];
   for (const [index, study] of studies.entries()) {
     const bolt = study.commands[0].tools.find(tool => tool.id === "bolt");
-    picker.add(new Option("Bolt " + bolt.version + " · " + study.bh.revision, String(index)));
+    picker.add(new Option("NymCode " + bolt.version + " · " + study.bh.revision, String(index)));
   }
   picker.selectedIndex = 0;
   picker.addEventListener("change", () => draw(false));

@@ -34,7 +34,7 @@ def inputs():
     reference, *samples, _ = records(path)
     bolt = reference["binaries"]["bolt"]
     require(bolt["version"] == "bh " + release.VERSION and all(bolt[k] == linux[k] for k in ("sha256", "bytes")),
-            "Different Bolt executable or version in CLI study")
+            "Different NymCode executable or version in CLI study")
     with (charts.CLI / "commands.jsonl").open("rb") as stream:
         require(reference["host"] == json.loads(next(stream))["host"], "Review the shared host description")
     # The shared renderers audit all five timing files, runtime joins, counts and percentiles.
@@ -47,7 +47,7 @@ def inputs():
             and [row["arm"] for row in clients if row["arm"] not in matched] == ["agy"],
             "Review the separate MCP results")
     require(sorted(files) == sorted(folder / name for name in NAMES), "Wrong CLI report inventory")
-    note = ("In a separate offline MCP check, Bolt, Codex, Claude Code and Pi cited shop/pricing.py:7. "
+    note = ("In a separate offline MCP check, NymCode, Codex, Claude Code and Pi cited shop/pricing.py:7. "
             "For Antigravity we checked registration only.")
     require(revision == charts.PROMPT_REVISION, "Unexpected release study revision")
     pins = report_prompt9.releases()
@@ -59,7 +59,7 @@ def inputs():
     files.append(start)
     source = release.LAB / "files"
     views.update(charts.file_views(source, linux["sha256"], reference, records))
-    # The time series include Codex and the direct tool. Only the separate Bolt pair samples peak RSS.
+    # The time series include Codex and the direct tool. Only the separate NymCode pair samples peak RSS.
     peak = report_files9.replay(source, pins)["peak"]["maxrss_kib"]["bolt"]
     files.append(source / "read-peak.jsonl")
     views["excerpts"]["peakRssKib"] = {key: peak[key] for key in ("p50", "p95")}
@@ -74,7 +74,7 @@ def chart_bytes(data):
 
 def prompt_pages(site, data):
     page = site["measurements.html"].decode()
-    label = f'Bolt {release.VERSION} · <code>{data["bh"]["revision"]}</code>'
+    label = f'NymCode {release.VERSION} · <code>{data["bh"]["revision"]}</code>'
     require(page.count('id="previous9-prompt"') == 1 and page.count(label) == 1
             and "evidence/alpha9/terminal/start.jsonl" in page,
             "Missing earlier first-prompt study, build or raw evidence")
@@ -110,4 +110,4 @@ if __name__ == "__main__":
             TARGET.with_name(name).write_bytes(body)
     site = {name: TARGET.with_name(name).read_bytes() for name in (*pages, TARGET.name)}
     paths = verify(site, result)
-    print(f"Bolt {release.VERSION} · {len(result[0]['commands'])} CLI workloads · {len(paths)} release reports")
+    print(f"NymCode {release.VERSION} · {len(result[0]['commands'])} CLI workloads · {len(paths)} release reports")

@@ -106,7 +106,7 @@ fn only_consented_examples_can_be_compared_and_one_pair_never_promotes() {
     assert!(!r.state.join(format!("{id}.learn")).exists());
     assert!(r.state.join(format!("{id}.revoked")).exists());
     assert!(r.state.join(format!("{id}.review")).exists());
-    assert!(r.state.join(format!("{id}.bolt")).exists());
+    assert!(r.state.join(format!("{id}.nymcode")).exists());
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn remove_derived_data_with_the_origin_and_bind_cleanup_to_each_preimage() {
         .expect("blocked", 2);
     r.run(&[args, &["--confirm", &get_key(&current)]].concat(), &[])
         .expect("answered", 0);
-    for kind in ["bolt", "review", "learn", "revoked"] {
+    for kind in ["nymcode", "review", "learn", "revoked"] {
         assert!(!r.state.join(format!("{id}.{kind}")).exists());
     }
     assert_eq!(fs::read_to_string(r.work.join("src/a.py")).unwrap(), CODE);

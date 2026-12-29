@@ -89,7 +89,7 @@ fn commit_free_export_and_postimage_observation_cover_line_endings_and_no_newlin
         undo(&repo, run.task(), &copy).expect("stale", 5);
         assert!(!copy.exists());
         let post = source.replace("Grey", "Gray");
-        // This is the test's independent installation. Bolt never writes here.
+        // This is the test's independent installation. NymCode never writes here.
         repo.write("src/view.ts", &post);
         let now = undo(&repo, run.task(), &copy);
         now.expect("answered", 0);

@@ -2,7 +2,7 @@
 //! rest of the message or an editor handle. Its final answer is text only.
 use super::{Clock, Session, Setup};
 use crate::{sandbox, source::across, store::trust::Access};
-use bolt_core::editor::completion::{Answer, Choices, Pending};
+use nymcode_core::editor::completion::{Answer, Choices, Pending};
 use std::{
     path::Path,
     sync::{Arc, Weak, atomic::AtomicBool},
@@ -143,7 +143,7 @@ impl Picker {
         self.active = Arc::downgrade(&cancel);
         let clock = Clock::new(limits, cancel);
         let _ = thread::Builder::new()
-            .name("bolt-names".into())
+            .name("nymcode-names".into())
             .spawn(move || {
                 let answer = target.load(&setup, state.as_deref(), &grant, &clock);
                 // Release the slot before the next Tab can see this answer.

@@ -33,7 +33,7 @@ def inputs():
     reference, *records, _ = read(path)
     bolt = reference["binaries"]["bolt"]
     require(bolt["version"] == "bh " + current.VERSION and all(bolt[k] == linux[k] for k in ("sha256", "bytes")),
-            "The CLI study used a different Bolt version or Linux executable")
+            "The CLI study used a different NymCode version or Linux executable")
     # The page describes the same machine for all studies. Results stay in separate arrays.
     with (archive.CLI / "commands.jsonl").open("rb") as source:
         require(reference["host"] == json.loads(next(source))["host"], "Review the CLI study host description")
@@ -86,7 +86,7 @@ def prompt_table(page, prompt, attribute):
 def prompt_pages(site, prompt):
     # The release owns the landing page. Its predecessor stays visible without JavaScript.
     page = site["measurements.html"].decode()
-    label = f'Bolt {current.VERSION} · <code>{prompt["revision"]}</code>'
+    label = f'NymCode {current.VERSION} · <code>{prompt["revision"]}</code>'
     require(page.count('id="previous-prompt"') == 1 and page.count(label) == 1
             and "evidence/alpha8/terminal/start.jsonl" in page,
             "Missing earlier first-prompt study, build or raw evidence")
@@ -137,7 +137,7 @@ def main():
         TARGET.write_bytes(data)
     require(TARGET.read_bytes() == data, "Stale CLI study. Review the inputs before using --write.")
     count = len(views) - 1 + len(views["commands"])
-    print(f"Bolt {current.VERSION} · {count} conditions · {len(files)} reports · SHA-256 {hashlib.sha256(data).hexdigest()}")
+    print(f"NymCode {current.VERSION} · {count} conditions · {len(files)} reports · SHA-256 {hashlib.sha256(data).hexdigest()}")
 
 
 if __name__ == "__main__":

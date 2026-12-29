@@ -18,7 +18,7 @@ mod unix;
 use unix::Peer;
 
 pub const BILLING: &str =
-    "Local model peer · no metered API call by Bolt · compute costs unobserved";
+    "Local model peer · no metered API call by NymCode · compute costs unobserved";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]

@@ -16,11 +16,11 @@ NS = "{http://www.w3.org/2000/svg}"
 def welcome(cols):
     """A short synthetic screen with deliberately nonstandard title placement."""
     bar = "─" * (cols - 3)
-    title = "      ◈ Bolt  /  New chat" + (f"    v{chat.VERSION}" if cols >= 55 else "")
+    title = "      ◈ NymCode  /  New chat" + (f"    v{chat.VERSION}" if cols >= 55 else "")
     intro = f"\r\n{title}\r\nWhat should we build?\r\n/login ChatGPT or Bedrock   /help Guide\r\n"
     keys = "    Ctrl+J New line" if cols >= 55 else ""
     end = f"\x1b[{cols-1}G│"
-    lines = [f"╭{bar}╮", "│  Ask Bolt to build, fix, or explain…" + end,
+    lines = [f"╭{bar}╮", "│  Ask NymCode to build, fix, or explain…" + end,
              f"│  / Commands{keys}\x1b[{cols-12}GEnter ↵" + end, f"╰{bar}╯",
              "  gpt-6.2-sol · checkout     ? shortcuts"]
     return (intro.encode() + chat.tty.PASTE + "\r\r\n".join(lines).encode()
@@ -48,7 +48,7 @@ def result(saved):
 def replay(event, saved=False):
     completed = SimpleNamespace(stdout=json.dumps(event).encode(), stderr=b"", returncode=event["exit"])
     with patch.object(chat.subprocess, "run", return_value=completed):
-        return chat.receipt("bh", Path("home"), Path("example.bolt"), saved)
+        return chat.receipt("nymcode", Path("home"), Path("example.nymcode"), saved)
 
 
 class ChatCapture(unittest.TestCase):
@@ -135,7 +135,7 @@ class ChatCapture(unittest.TestCase):
                 chat.runs(bad, 72)
         ok = welcome(80)
         for bad in (ok[:-2], ok.replace(b"Guide", b"private"), ok.replace(b"gpt-6.2-sol", b"personal"),
-                    ok.replace(b"Bolt", b"<svg onload='wrong'>"), b"\x1b]52;data" + ok,
+                    ok.replace(b"NymCode", b"<svg onload='wrong'>"), b"\x1b]52;data" + ok,
                     ok.replace(chat.tty.NEW, b"\r\x1b[4C")):
             with self.assertRaises(ValueError):
                 chat.view("welcome", bad, 80)
@@ -162,7 +162,7 @@ class ChatCapture(unittest.TestCase):
             event["receipt"].update(changes)
             proc = SimpleNamespace(stdout=json.dumps(event).encode(), stderr=b"", returncode=5)
             with patch.object(chat.subprocess, "run", return_value=proc):
-                return chat.private_evidence("bh", Path("home"), Path("example.bolt"))
+                return chat.private_evidence("nymcode", Path("home"), Path("example.nymcode"))
 
         self.assertIs(private_result()["host_changes"], False)
         for change in (dict(host_changes=True), dict(status="verified"), dict(unresolved_effects=["x"]),
@@ -183,16 +183,16 @@ class ChatCapture(unittest.TestCase):
 
     def test_existing_directory_no_dispatch(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(chat, "capture") as capture, \
-                patch.object(chat.sys, "argv", ["render_chat.py", "bh", "--out", directory]), \
+                patch.object(chat.sys, "argv", ["render_chat.py", "nymcode", "--out", directory]), \
                 patch.object(chat.sys, "stderr"), self.assertRaises(SystemExit):
             chat.main()
         capture.assert_not_called()
 
     def test_unexpected_version_stops_before_pty(self):
-        old = SimpleNamespace(stderr=b"", returncode=0, stdout=b"bh 5.0.0-alpha.10\n")
+        old = SimpleNamespace(stderr=b"", returncode=0, stdout=b"nymcode 5.0.0-alpha.10\n")
         with tempfile.TemporaryDirectory() as folder, patch.object(chat.subprocess, "run", return_value=old), \
-                patch.object(chat, "launch") as launch, self.assertRaisesRegex(ValueError, "alpha.14"):
-            chat.exercise("bh", Path(folder), 52)
+                patch.object(chat, "launch") as launch, self.assertRaisesRegex(ValueError, "alpha.16"):
+            chat.exercise("nymcode", Path(folder), 52)
         launch.assert_not_called()
 
     def test_geometry_and_policy_checked_before_dispatch(self):
@@ -200,6 +200,6 @@ class ChatCapture(unittest.TestCase):
             for cols in (32, 53, 87):
                 with self.assertRaisesRegex(ValueError, "columns"):
                     chat.capture(Path("unused"), cols)
-            with patch.dict(os.environ, BOLT_MANAGED_POLICY="managed"), self.assertRaisesRegex(ValueError, "unmanaged"):
+            with patch.dict(os.environ, NYMCODE_MANAGED_POLICY="managed"), self.assertRaisesRegex(ValueError, "unmanaged"):
                 chat.capture(Path("unused"), 80)
             exercise.assert_not_called()

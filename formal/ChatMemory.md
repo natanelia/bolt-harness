@@ -1,7 +1,7 @@
 # What survives a follow-up
 
 A developer saves changes to four files, inspects a sibling folder in Full
-access and returns to Read only. Bolt can point to the first changed line of
+access and returns to Read only. NymCode can point to the first changed line of
 up to three of the saved files. It drops the live turn. If a file changed on
 disk it drops that hint too. A line number never substitutes for reading the
 current file.
@@ -116,5 +116,5 @@ local socket support, a built binary and a writable scratch directory. It
 cleans its generated project, fixture and task state on exit.
 
 ```sh
-python3 -ISB formal/check_memory_runtime.py /absolute/path/to/bh --scratch /path/to/scratch
+python3 -ISB formal/check_memory_runtime.py /absolute/path/to/nymcode --scratch /path/to/scratch
 ```

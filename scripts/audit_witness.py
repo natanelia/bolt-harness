@@ -1,6 +1,7 @@
 """Tie the independent guest probe and stale-link repair to an exact release."""
 import archived10
 from package import ROOT
+from recorded_drivers import historical_recorder
 from release_bundle import MIB, encode, exact, parse, read, require, sha
 
 
@@ -35,7 +36,7 @@ def witness_check(release, path, dist):
     require(release.version in ("5.0.0-alpha.10", "5.0.0-alpha.11", "5.0.0-alpha.12"), "Unknown lane study")
     selection = offline.expected(release.linux["sha256"], None)["agent-addons.json"]
     checksum = archived10.recorder if release.version == "5.0.0-alpha.10" else offline.sha
-    selection["inputs"] = {name: checksum(ROOT / name) for name in offline.INPUTS}
+    selection["inputs"] = {name: historical_recorder(ROOT / name) if name.endswith("handbook.py") else checksum(ROOT / name) for name in offline.INPUTS}
     exact(parse(read(path / "offline/agent-addons.json")), selection, "add-on authority")
     require(all(sha(read(path / k, 2 * MIB)) == v for k, v in files.items()),
             "Lane records changed during replay")

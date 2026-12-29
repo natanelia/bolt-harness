@@ -282,7 +282,7 @@ fn torn_and_modified_journals_cannot_restore_success() {
     for corrupt in [true, false] {
         let repo = Repo::new();
         let run = repo.fix();
-        let path = repo.state.join(format!("{}.bolt", run.task()));
+        let path = repo.state.join(format!("{}.nymcode", run.task()));
         let mut raw = fs::read(&path).unwrap();
         if corrupt {
             raw[80] ^= 1;
@@ -303,7 +303,7 @@ fn torn_and_modified_journals_cannot_restore_success() {
 fn restart_at_each_frame_withholds_incomplete_results() {
     let repo = Repo::new();
     let run = repo.fix();
-    let file = repo.state.join(format!("{}.bolt", run.task()));
+    let file = repo.state.join(format!("{}.nymcode", run.task()));
     let raw = fs::read(&file).unwrap();
     let mut labels = Vec::new();
     let mut offset = 0;
@@ -382,7 +382,7 @@ fn private_history_does_not_rerun_tools_or_present_stale_results_as_current() {
     assert_eq!(one.last()["result"]["project_access"], false);
     assert!(!one.text.contains("changed by the developer"));
     repo.run(&["review", run.task()], &[]).expect("stale", 5);
-    fs::write(repo.state.join(format!("{}.bolt", run.task())), "broken").unwrap();
+    fs::write(repo.state.join(format!("{}.nymcode", run.task())), "broken").unwrap();
     let now = repo.run(&["tasks"], &[]);
     assert_eq!(now.last()["result"]["tasks"][0]["recorded"], "unknown");
 }
@@ -539,7 +539,7 @@ fn grouped_read_receipts_require_every_frame_and_the_current_source() {
     repo.write("src/sibling.ts", "export const neighbour = 1;\n");
     let run = repo.run(ASK, &[inspect("src/view.ts"), finish()]);
     run.expect("answered", 0);
-    let file = repo.state.join(format!("{}.bolt", run.task()));
+    let file = repo.state.join(format!("{}.nymcode", run.task()));
     let raw = fs::read(&file).unwrap();
     let mut offset = 0;
     for label in ["start", "prepared", "delivery"] {
@@ -602,7 +602,7 @@ fn concurrent_review_cannot_accept_a_delivery_before_the_writer_releases_it() {
     let repo = Repo::new();
     let run = repo.fix();
     run.expect("verified", 0);
-    let path = repo.state.join(format!("{}.bolt", run.task()));
+    let path = repo.state.join(format!("{}.nymcode", run.task()));
     let file = fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -668,16 +668,19 @@ fn bounded_history_breaks_timestamp_ties_and_skips_symlinks_and_directories() {
     let task = repo.fix();
     task.expect("verified", 0);
     #[cfg(unix)]
-    let latest = repo.state.join(format!("{}.bolt", task.task()));
+    let latest = repo.state.join(format!("{}.nymcode", task.task()));
     let earlier = std::time::UNIX_EPOCH + std::time::Duration::from_secs(900);
     for i in 1..=1025 {
-        let f = fs::File::create(repo.state.join(format!("{i:032x}.bolt"))).unwrap();
+        let f = fs::File::create(repo.state.join(format!("{i:032x}.nymcode"))).unwrap();
         f.set_modified(earlier).unwrap();
     }
-    fs::create_dir(repo.state.join(format!("{}.bolt", "f".repeat(32)))).unwrap();
+    fs::create_dir(repo.state.join(format!("{}.nymcode", "f".repeat(32)))).unwrap();
     #[cfg(unix)]
-    std::os::unix::fs::symlink(&latest, repo.state.join(format!("{}.bolt", "e".repeat(32))))
-        .unwrap();
+    std::os::unix::fs::symlink(
+        &latest,
+        repo.state.join(format!("{}.nymcode", "e".repeat(32))),
+    )
+    .unwrap();
     for n in [1, 2, 10, 50] {
         let page = repo.run(&["tasks", "--limit", &n.to_string()], &[]);
         page.expect("answered", 0);

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="830" height="472" viewBox="0 0 830 472" role="img" aria-labelledby="title desc">
-<title id="title">Bolt 5.0.0-alpha.14 · A saved patch without tests</title>
-<desc id="desc">Scripted local peer. Apply vouchers to items only. Bolt saved the change to a disposable project. No tests ran.</desc>
+<title id="title">NymCode 5.0.0-alpha.16 · A saved patch without tests</title>
+<desc id="desc">Scripted local peer. Apply vouchers to items only. NymCode saved the change to a disposable project. No tests ran.</desc>
 <rect width="830" height="472" fill="#0d1726"/>
 <g font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="16.6" stroke-width="1.25">
 <rect x="460" y="20" width="330" height="24" fill="#303030" shape-rendering="crispEdges"/>
@@ -16,9 +16,9 @@
 <text x="50" y="182" fill="#ff8e97">-</text><text x="100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480" y="182" fill="#ff8e97">return max(0, subtotal + fee - voucher)</text>
 <text x="50" y="206" fill="#77dda9">+</text><text x="100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480" y="206" fill="#77dda9">return max(0, subtotal - voucher) + fee</text>
 <text x="40" y="254" fill="#5fafff">◈</text>
-<text x="70 80 90 100" y="254" fill="#eaf0fa" font-weight="bold">Bolt</text>
-<text x="140" y="254" fill="#ffcb72" font-weight="bold">!</text>
-<text x="160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310" y="254" fill="#ffcb72" font-weight="bold">Unverified patch</text>
+<text x="70 80 90 100 110 120 130" y="254" fill="#eaf0fa" font-weight="bold">NymCode</text>
+<text x="170" y="254" fill="#ffcb72" font-weight="bold">!</text>
+<text x="190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340" y="254" fill="#ffcb72" font-weight="bold">Unverified patch</text>
 <text x="70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440" y="278" fill="#eaf0fa">The $5.50 shipping fee stays separate.</text>
 <text x="70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420 430 440 450 460 470 480 490 500 510 520" y="302" fill="#eaf0fa">No test or verification contract was selected.</text>
 <text x="70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220" y="326" fill="#eaf0fa">Saved to project</text><text x="250" y="326" fill="#eaf0fa">·</text>
@@ -26,7 +26,7 @@
 <text x="360 370 380 390 400 410 420 430 440 450 460 470 480" y="326" fill="#eaf0fa">for full diff</text>
 <path stroke="#9daec5" fill="none" d="M25 356Q25 344 37 344H793Q805 344 805 356"/>
 <path stroke="#9daec5" d="M25 356v24"/>
-<text x="50 60 70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390" y="374" fill="#9daec5">Ask Bolt to build, fix, or explain…</text>
+<text x="50 60 70 80 90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260 270 280 290 300 310 320 330 340 350 360 370 380 390 400 410 420" y="374" fill="#9daec5">Ask NymCode to build, fix, or explain…</text>
 <path stroke="#9daec5" d="M805 356v24"/>
 <path stroke="#9daec5" d="M25 380v24"/>
 <text x="50 60 70 80 90 100 110 120 130 140" y="398" fill="#9daec5">/ Commands</text>

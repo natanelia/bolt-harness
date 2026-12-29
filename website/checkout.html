@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c2035">
-  <title>What four passing tests missed · Bolt</title>
+  <title>What four passing tests missed · NymCode</title>
   <meta name="description" content="Compare two checkout patches that passed the same four tests. See what happens when a voucher is worth more than the order.">
-  <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/nymcode.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="checkout.css">
@@ -17,14 +17,14 @@
   <a class="skip-link" href="#main">Skip to case study</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a href="index.html" class="brand" aria-label="Bolt home"><img src="assets/bolt.svg" alt="" width="29" height="32">Bolt</a>
+      <a href="index.html" class="brand" aria-label="NymCode home"><img src="assets/nymcode.svg" alt="" width="29" height="32">NymCode</a>
       <nav class="site-nav" id="nav" aria-label="Main">
         <a href="#compare">Compare totals</a>
         <a href="#patches">Patches</a>
         <a href="#cases">Test cases</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-small btn-outline" href="index.html#download">Get Bolt
+        <a class="btn btn-small btn-outline" href="index.html#download">Get NymCode
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v9m-4-4 4 4 4-4M2 11v3h12v-3"/></svg>
         </a>
         <button hidden type="button" class="menu-toggle" aria-controls="nav" aria-expanded="false" aria-label="Open navigation">
@@ -38,7 +38,7 @@
       <a class="kicker" href="index.html#demo"><span></span>Examples &nbsp; / &nbsp; Checkout</a>
       <h1>What four passing<br>tests <em>missed.</em></h1>
       <p>Both patches stopped vouchers from paying for shipping. When shipping was free, one patch let the bill go negative.</p>
-      <small class="study">Recorded with <span data-study>Bolt 5.0.0-alpha.12 · <code data-measure="revision">b0ab6b8</code></span></small>
+      <small class="study">Recorded with <span data-study>NymCode 5.0.0-alpha.12 · <code data-measure="revision">b0ab6b8</code></span></small>
     </header>
 
     <fieldset id="compare">
@@ -99,7 +99,7 @@
       </article>
       <article class="checkout">
         <div>
-          <h3>Patch B <span>Bolt export</span></h3>
+          <h3>Patch B <span>NymCode export</span></h3>
           <p>Caps the discount at the price of the goods, then adds shipping.</p>
         </div>
         <div class="score"><strong>4/4</strong> Original tests</div>
@@ -141,10 +141,10 @@
     </details>
 
     <section class="method" aria-labelledby="method-title">
-      <h2 id="method-title">What Bolt checked.</h2>
+      <h2 id="method-title">What NymCode checked.</h2>
       <div>
-        <p>A local script simulated a model and proposed patch B. Bolt exported the one-line change and checked it again without a model. We wrote patch A to see what the four tests might miss.</p>
-        <p>Each check ran the original and patched code in separate offline Linux guests. For the 18 extra orders, Bolt compared each total with the billing rules and checked that the inputs stayed unchanged. These results cover only the examples shown. Human review is still pending.</p>
+        <p>A local script simulated a model and proposed patch B. NymCode exported the one-line change and checked it again without a model. We wrote patch A to see what the four tests might miss.</p>
+        <p>Each check ran the original and patched code in separate offline Linux guests. For the 18 extra orders, NymCode compared each total with the billing rules and checked that the inputs stayed unchanged. These results cover only the examples shown. Human review is still pending.</p>
         <a href="downloads/Bolt-5.0.0-alpha.14-preview-source.zip" class="btn btn-small btn-outline" download>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v9m-4-4 4 4 4-4M2 11v3h12v-3"/></svg>
           Source &amp; test results · ZIP
@@ -152,6 +152,6 @@
       </div>
     </section>
   </main>
-  <footer class="wrap"><a href="index.html#demo">← Back to examples</a><span>Bolt 5.0 · Developer preview</span></footer>
+  <footer class="wrap"><a href="index.html#demo">← Back to examples</a><span>NymCode 5.0 · Developer preview</span></footer>
 </body>
 </html>

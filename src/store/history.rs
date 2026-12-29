@@ -39,9 +39,9 @@ pub struct History {
 
 impl History {
     pub fn chosen(&self) -> Result<&Revision> {
-        self.selected
-            .and_then(|i| self.rows.get(i))
-            .ok_or_else(|| Problem::blocked("Choose an existing private patch from bh revisions."))
+        self.selected.and_then(|i| self.rows.get(i)).ok_or_else(|| {
+            Problem::blocked("Choose an existing private patch from nymcode revisions.")
+        })
     }
 }
 

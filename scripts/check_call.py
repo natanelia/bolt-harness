@@ -9,8 +9,8 @@ import subprocess
 import tempfile
 
 
-def check(bh, root):
-    if "BOLT_MANAGED_POLICY" in os.environ:
+def check(nymcode, root):
+    if "NYMCODE_MANAGED_POLICY" in os.environ:
         raise SystemExit("Run in an isolated fixture environment without a managed policy.")
     if not __debug__:
         raise SystemExit("Run with assertions enabled.")
@@ -47,8 +47,8 @@ def check(bh, root):
             env = os.environ.copy()
             if rights is not None:
                 policy.write_text(json.dumps(dict(policy_record, allow=rights)), encoding="utf-8")
-                env["BOLT_MANAGED_POLICY"] = str(policy)
-            cmd = [bh, "--bare", "--no-history", "--json", "--state", state,
+                env["NYMCODE_MANAGED_POLICY"] = str(policy)
+            cmd = [nymcode, "--bare", "--no-history", "--json", "--state", state,
                    "code", "--base", project, *args]
             proc = subprocess.run(cmd, input=b"", cwd=home, capture_output=True, timeout=5, env=env)
             assert not proc.stderr and proc.returncode == expected, (cases + 1, proc)
@@ -67,7 +67,7 @@ def check(bh, root):
 
         def preview(*args, expected=0):
             nonlocal cases
-            proc = subprocess.run([bh, "--bare", "--print", "--no-history", "--state", state, *args],
+            proc = subprocess.run([nymcode, "--bare", "--print", "--no-history", "--state", state, *args],
                                   input=b"", cwd=home, capture_output=True, timeout=5)
             assert proc.returncode == expected and not state.exists() and before == snapshot()
             cases += 1

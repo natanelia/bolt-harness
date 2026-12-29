@@ -4,13 +4,13 @@
 
 ## Try it offline
 
-Run from the root of an extracted Linux or macOS alpha.8 package. The included kit is ready to use. For a separate copy, set `KIT` to the absolute path of the directory containing this guide. If you built Bolt from source, run from the repository root and replace `./bh` with your binary. Keep it outside the selected project. Review [the pack](review.json) and the skill before selecting them.
+Run from the root of an extracted Linux or macOS alpha.8 package. The included kit is ready to use. For a separate copy, set `KIT` to the absolute path of the directory containing this guide. If you built NymCode from source, run from the repository root and replace `./nymcode` with your binary. Keep it outside the selected project. Review [the pack](review.json) and the skill before selecting them.
 
 ```sh
 KIT=integrations/addons/review-tools
-./bh addons --bare --base examples/checkout \
+./nymcode addons --bare --base examples/checkout \
   --extension "$KIT/review.json" --skill "$KIT/review-boundaries/SKILL.md"
-./bh code --bare --base examples/checkout \
+./nymcode code --bare --base examples/checkout \
   --read shop/pricing.py --read tests/test_checkout.py \
   --extension "$KIT/review.json" \
   --call review.pair \
@@ -25,21 +25,21 @@ Look for the return expression at `shop/pricing.py:7` and the 550-cent expectati
 - `spans` follows input order. A shared line appears once. Identical input strings share one search. Missing, multiple or truncated hits give an empty list without calling `tools.read`. For a narrower result, try more specific literals.
 - Use nonempty single-line strings of at most 160 UTF-8 bytes each. The compact result must fit 12 KiB including JSON overhead. Keep sensitive data out of command arguments.
 
-For an agent task, add `--extension "$KIT/review.json" --skill "$KIT/review-boundaries/SKILL.md"` to `./bh ask` or `./bh chat` with the same source selection. The named tool works without enabling freeform Code Mode. The skill grants no access. Your provider may receive the selected instructions and source, and normal usage charges can apply.
+For an agent task, add `--extension "$KIT/review.json" --skill "$KIT/review-boundaries/SKILL.md"` to `./nymcode ask` or `./nymcode chat` with the same source selection. The named tool works without enabling freeform Code Mode. The skill grants no access. Your provider may receive the selected instructions and source, and normal usage charges can apply.
 
 ## Check the kit in a temporary project
 
 With Python 3.11+ and the same paths, run the following from your extracted package.
 
 ```sh
-python3 -ISB "$KIT/check.py" ./bh "$KIT"
+python3 -ISB "$KIT/check.py" ./nymcode "$KIT"
 ```
 
 On Windows, use PowerShell in the extracted package root. Adjust `$Kit` for a separate copy.
 
 ```powershell
 $Kit = '.\integrations\addons\review-tools'
-py -3 -ISB "$Kit\check.py" .\bh.exe "$Kit"
+py -3 -ISB "$Kit\check.py" .\nymcode.exe "$Kit"
 ```
 
 The check covers 14 Python, TypeScript and JavaScript input pairs and two attached sessions with scripted actions. It verifies the source bytes, offsets, citations, host changes and detached receipts, including the blocked request when the caller selects only the skill. It preserves an existing managed policy. A policy that disallows local tools can block the exercise.

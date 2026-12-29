@@ -335,7 +335,7 @@ mod tests {
             "work/.hidden/rate.py",
             "work/SHOP/other.py",
             "work/shop/src/total.py",
-            "work/bolt_sandbox_driver/other.py",
+            "work/nymcode_sandbox_driver/other.py",
             "work/shop/src/total.py/more.py",
         ] {
             let mut paths = TREE.to_vec();

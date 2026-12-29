@@ -11,10 +11,10 @@ import check_host as host
 
 class PackageChecks(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="bolt package tests ")
+        tmp = tempfile.TemporaryDirectory(prefix="nymcode package tests ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.exe = self.root / "bh.exe"
+        self.exe = self.root / "nymcode.exe"
         self.manifest = self.root / "BUILD.json"
         self.files = {key: ("fixture/" + key).encode() for key in host.TARGETS}
         executables = {key: dict(bytes=len(body), sha256=hashlib.sha256(body).hexdigest())
@@ -66,7 +66,7 @@ class PackageChecks(unittest.TestCase):
 
     def test_malformed(self):
         for field, value in (("schema", ""), ("checker", "a"), ("checkpoint", 1), ("executables", {})):
-            with self.subTest(field=field), self.assertRaisesRegex(RuntimeError, "Expected a Bolt"):
+            with self.subTest(field=field), self.assertRaisesRegex(RuntimeError, "Expected a NymCode"):
                 self.manifest.write_text(json.dumps({**self.build, field: value}))
                 host.package(self.exe, self.manifest)
         for text in ('{"version":"1","version":"2"}', " " * 65537):

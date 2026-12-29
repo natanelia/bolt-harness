@@ -29,13 +29,13 @@ mod mac {
 
     const VERSION: &str = env!("CARGO_PKG_VERSION");
     const HELPER: &str = concat!(
-        "/Library/Application Support/Bolt/",
+        "/Library/Application Support/NymCode/",
         env!("CARGO_PKG_VERSION"),
         "/update"
     );
 
     fn available() -> bool {
-        std::env::current_exe().is_ok_and(|p| p == Path::new("/usr/local/bin/bh"))
+        std::env::current_exe().is_ok_and(|p| p == Path::new("/usr/local/bin/nymcode"))
             && Path::new(HELPER).ancestors().take(3).all(|p| {
                 p.symlink_metadata().is_ok_and(|m| {
                     m.uid() == 0
@@ -88,7 +88,7 @@ mod mac {
             if enabled {
                 let (tx, rx) = mpsc::sync_channel(1);
                 if std::thread::Builder::new()
-                    .name("bolt-update".into())
+                    .name("nymcode-update".into())
                     .spawn(move || {
                         let _ = tx.send(invoke("startup", 0));
                     })
@@ -109,7 +109,7 @@ mod mac {
         fn offer(&mut self, result: &str) -> Option<String> {
             self.offer = newer(VERSION, result);
             self.offer
-                .map(|n| format!("Bolt {PREFIX}{n} available · /update install to upgrade"))
+                .map(|n| format!("NymCode {PREFIX}{n} available · /update install to upgrade"))
         }
 
         fn show(&mut self, result: &str) {
@@ -117,16 +117,16 @@ mod mac {
                 println!("  {message}");
             } else {
                 match result {
-                    "current" => println!("  No newer Mac installer found for Bolt {VERSION}."),
+                    "current" => println!("  No newer Mac installer found for NymCode {VERSION}."),
                     "off" => println!("  Automatic checks off."),
                     "installed" => println!(
-                        "  Bolt updated. Restart Bolt when ready. This chat is still on {VERSION}."
+                        "  NymCode updated. Restart NymCode when ready. This chat is still on {VERSION}."
                     ),
                     "failed" => println!(
                         "  Update cancelled or verification failed. Check the installed version before retrying."
                     ),
                     _ => println!(
-                        "  Cannot read the local update folder. Check ~/Library/Application Support/Bolt/Updates."
+                        "  Cannot read the local update folder. Check ~/Library/Application Support/NymCode/Updates."
                     ),
                 }
             }
@@ -159,7 +159,7 @@ mod mac {
             self.pending = None;
             if action == "install" {
                 println!(
-                    "  Preparing Bolt {PREFIX}{n}. macOS will ask for administrator approval."
+                    "  Preparing NymCode {PREFIX}{n}. macOS will ask for administrator approval."
                 );
             } else if action == "on" {
                 println!("  Enabling local update prompts. Use /update off to stop.");

@@ -28,10 +28,10 @@ use zeroize::Zeroizing;
 const MAX: usize = 192 * 1024;
 
 fn damaged() -> Problem {
-    Problem::blocked("Cannot verify the protected Bolt account. No credentials were sent.")
+    Problem::blocked("Cannot verify the protected NymCode account. No credentials were sent.")
 }
 fn vault_io() -> Problem {
-    Problem::blocked("Cannot read or persist the private Bolt credential vault.")
+    Problem::blocked("Cannot read or persist the private NymCode credential vault.")
 }
 
 pub(super) fn check_name(name: &str) -> Result<()> {
@@ -41,7 +41,7 @@ pub(super) fn check_name(name: &str) -> Result<()> {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
     {
         return Err(Problem::blocked(
-            "Choose a Bolt account name of 1 to 32 lowercase letters, digits or hyphens.",
+            "Choose a NymCode account name of 1 to 32 lowercase letters, digits or hyphens.",
         ));
     }
     Ok(())
@@ -55,7 +55,7 @@ fn location() -> Result<PathBuf> {
     Ok(base
         .filter(|p| p.is_absolute())
         .ok_or_else(vault_io)?
-        .join(".bolt-auth"))
+        .join(".nymcode-auth"))
 }
 
 fn read<T: DeserializeOwned>(dir: &Dir, name: &str) -> Result<Option<T>> {
@@ -141,7 +141,7 @@ impl Host {
         )
         .map_err(|_| {
             Problem::blocked(
-                "Could not unlock the Bolt vault. Check the selected profile or local passphrase.",
+                "Could not unlock the NymCode vault. Check the selected profile or local passphrase.",
             )
         })?;
         Ok(key)
@@ -183,7 +183,7 @@ impl Profile {
     pub fn active(&self) -> Result<&Session> {
         if self.uncertain {
             return Err(provider_error(
-                "A previous credential change was not confirmed. Sign in again with bh login.",
+                "A previous credential change was not confirmed. Sign in again with nymcode login.",
             ));
         }
         self.session.as_ref().ok_or_else(signed_out)
@@ -192,7 +192,7 @@ impl Profile {
         let current = self.active()?;
         if !current.plan {
             return Err(provider_error(
-                "ChatGPT plan access is disabled. Run bh login --enable-plan to request consent.",
+                "ChatGPT plan access is disabled. Run nymcode login --enable-plan to request consent.",
             ));
         }
         if !current.renewable && current.expires <= now() {
@@ -274,7 +274,9 @@ fn cipher(key: &Key) -> Result<aead::LessSafeKey> {
 }
 
 pub(super) fn signed_out() -> Problem {
-    provider_error("Signed out of Bolt. Run bh login in a terminal to continue with ChatGPT.")
+    provider_error(
+        "Signed out of NymCode. Run nymcode login in a terminal to continue with ChatGPT.",
+    )
 }
 
 pub(super) struct Vault {
@@ -376,7 +378,7 @@ impl Vault {
                 }
                 Err(_) => {
                     return Err(Problem::blocked(
-                        "The Bolt account is busy or cannot be locked.",
+                        "The NymCode account is busy or cannot be locked.",
                     ));
                 }
             }
@@ -416,7 +418,7 @@ impl Locked<'_> {
         let mut profile = self.vault.profile()?.ok_or_else(signed_out)?;
         self.retire(&mut profile, false)?;
         Ok(provider_error(
-            "ChatGPT no longer accepts this session. Run bh login to sign in again.",
+            "ChatGPT no longer accepts this session. Run nymcode login to sign in again.",
         ))
     }
     pub fn retire(&self, p: &mut Profile, uncertain: bool) -> Result<()> {

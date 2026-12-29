@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="534" height="264" viewBox="0 0 534 264" role="img" aria-labelledby="title desc">
-<title id="title">Bolt 5.0.0-alpha.14 · New chat</title>
+<title id="title">NymCode 5.0.0-alpha.16 · New chat</title>
 <desc id="desc">A fresh, signed-out terminal. No model request.</desc>
 <rect width="534" height="264" fill="#0d1726"/>
 <g font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="16.6" stroke-width="1.25">
 <text x="32" y="30" fill="#5fafff" font-weight="bold">◈</text>
-<text x="52 62 72 82" y="30" fill="#eaf0fa" font-weight="bold">Bolt</text>
-<text x="112" y="30" fill="#9daec5">/</text><text x="142 152 162 172 182 192 202 212" y="30" fill="#9daec5">New chat</text>
+<text x="52 62 72 82 92 102 112" y="30" fill="#eaf0fa" font-weight="bold">NymCode</text>
+<text x="142" y="30" fill="#9daec5">/</text><text x="172 182 192 202 212 222 232 242" y="30" fill="#9daec5">New chat</text>
 <text x="162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362" y="78" fill="#eaf0fa" font-weight="bold">What should we build?</text>
 <text x="62 72 82 92 102 112" y="102" fill="#9daec5">/login</text><text x="142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312" y="102" fill="#9daec5">ChatGPT or Bedrock</text><text x="362 372 382 392 402" y="102" fill="#9daec5">/help</text><text x="432 442 452 462 472" y="102" fill="#9daec5">Guide</text>
 <path stroke="#9daec5" fill="none" d="M17 156Q17 144 29 144H505Q517 144 517 156"/>
 <path stroke="#9daec5" d="M17 156v24"/>
-<text x="42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382" y="174" fill="#9daec5">Ask Bolt to build, fix, or explain…</text>
+<text x="42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412" y="174" fill="#9daec5">Ask NymCode to build, fix, or explain…</text>
 <path stroke="#9daec5" d="M517 156v24"/>
 <path stroke="#9daec5" d="M17 180v24"/>
 <text x="42 52 62 72 82 92 102 112 122 132" y="198" fill="#9daec5">/ Commands</text>

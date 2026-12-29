@@ -24,8 +24,8 @@ from compare import require, tree
 
 SOL = "gpt-6.2-sol"
 BP = {"mode": "explicit"}
-PROMPT = b"bolt> "
-UNLOCK = b"Unlock the local Bolt vault: "
+PROMPT = b"nymcode> "
+UNLOCK = b"Unlock the local NymCode vault: "
 
 
 class CacheService(Service):
@@ -88,8 +88,8 @@ def exercise(root, peer, unit):
 
     def environment(flags):
         return dict(HOME=str(home), PATH=str(root/"empty"), LANG="C.UTF-8",
-                    BOLT_UNIT_ARGS=json.dumps(["bh", "--state", str(state), *flags]),
-                    BOLT_UNIT_PORT=str(peer.server_port))
+                    NYMCODE_UNIT_ARGS=json.dumps(["nymcode", "--state", str(state), *flags]),
+                    NYMCODE_UNIT_PORT=str(peer.server_port))
 
     peer.mode = "login"
     code, _, _ = interact(cmd, environment(LOGIN), work, peer, "login", False, True, False)
@@ -127,7 +127,7 @@ def exercise(root, peer, unit):
     receipts = []
 
     def request(index, prefix, edit):
-        prior = set(state.glob("*.bolt"))
+        prior = set(state.glob("*.nymcode"))
         before = len(peer.history)
         text = f'cache-sample {index} "base" What is the label?'.encode()
         result = step(text)
@@ -136,7 +136,7 @@ def exercise(root, peer, unit):
         require(len(group) == 2 and all(row[0] == prefix and row[2] == edit for row in group),
                 f"Unexpected cache setting or rights on sample {index}")
         require(group[0][1] == group[1][1], "Observations or quotas moved the breakpoint")
-        journal, = set(state.glob("*.bolt")) - prior
+        journal, = set(state.glob("*.nymcode")) - prior
         receipts.append((journal.stem, prefix))
         return group[0][1]
 
@@ -197,7 +197,7 @@ def main():
     parser.add_argument("--unit", required=True, type=Path)
     args = parser.parse_args()
     os.umask(0o077)
-    with CacheService() as peer, tempfile.TemporaryDirectory(prefix="bolt-login-test-") as root:
+    with CacheService() as peer, tempfile.TemporaryDirectory(prefix="nymcode-login-test-") as root:
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()
         try:

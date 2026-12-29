@@ -22,41 +22,45 @@ def check_manifest(header, row, raw):
             and manifest["checkpoint"] is header["checkpoint"]
             and manifest["binary_sha256"] == row["sha256"]
             and manifest["target"] == row["target"] == TARGETS[label]
-            and manifest["platform"] == label and manifest["controller"] == "bh.ll",
+            and manifest["platform"] == label and manifest["controller"] in ("bh.ll", "nymcode.ll"),
             "LLVM manifest does not match the build")
+    controller = manifest["controller"]
     entries = manifest["modules"]
     paths = {m["path"]:m for m in entries}
-    require(len(paths) == len(entries) == meta["modules"] > 1 and "bh.ll" in paths,
+    require(len(paths) == len(entries) == meta["modules"] > 1 and controller in paths,
             "Incomplete or duplicate LLVM modules")
     for name, module in paths.items():
-        require(re.fullmatch(r"bh[-a-zA-Z0-9_.]*\.ll",module["file"])
-                and (name == "bh.ll" or name == "modules/"+module["file"])
+        require(re.fullmatch(controller[:-3] + r"[-a-zA-Z0-9_.]*\.ll",module["file"])
+                and (name == controller or name == "modules/"+module["file"])
                 and module["bytes"] > 0 and re.fullmatch("[0-9a-f]{64}",module["sha256"])
                 and module["verified"] is True and module["verifier"] == "LLVMVerifyModule"
                 and min(module["definitions"],module["declarations"]) >= 0
                 and module["rustc"] == header["tools"]["compiler"] and module["llvm"] == meta["llvm"]
                 and compatible_triple(row["target"],meta["triple"],module["target"]),
                 "Unverified or inconsistent LLVM module")
-    primary = paths["bh.ll"]
+    primary = paths[controller]
     require(primary["target"] == meta["triple"] and primary["sha256"] == meta["controller_sha256"] and primary["bytes"] == meta["controller_bytes"]
             and primary["definitions"] == meta["definitions"] > 0
             and primary["declarations"] == meta["declarations"], "Incorrect controller counts or digest")
     return paths
 
 
-CORE_MANIFEST = "crates/bolt-core/Cargo.toml"
+CORE_MANIFEST = "crates/nymcode-core/Cargo.toml"
 
 
 def local_indexes(modules, with_core):
     """Map first-party modules to their independent, module-relative function indexes."""
-    tables = {"bh.ll": "functions.tsv"}
-    core = [name for name in modules if name.startswith("modules/bh.bolt_core-")]
-    require(len(core) == int(with_core), "Expected one module per Bolt crate")
+    legacy = "bh.ll" in modules
+    tables = {"bh.ll" if legacy else "nymcode.ll": "functions.tsv"}
+    core = [name for name in modules if name.startswith("modules/bh.bolt_core-" if legacy else "modules/nymcode.nymcode_core-")]
+    require(len(core) == int(with_core), "Expected one module per Bolt crate" if legacy else "Expected one module per NymCode crate")
     if core:
         path, = core
-        require(re.fullmatch(r"modules/bh\.bolt_core-[0-9a-f]+\.bolt_core\.[0-9a-f]+-cgu\.0\.rcgu\.o\.rcgu\.ll",
+        prefix = r"modules/bh\.bolt_core" if legacy else r"modules/nymcode\.nymcode_core"
+        crate = "bolt_core" if legacy else "nymcode_core"
+        require(re.fullmatch(prefix + r"-[0-9a-f]+\." + crate + r"\.[0-9a-f]+-cgu\.0\.rcgu\.o\.rcgu\.ll",
                              path) and modules[path]["definitions"] > 0,
-                "Missing definitions or unexpected module name for bolt-core")
+                "Missing definitions or unexpected module name for nymcode-core")
         tables[path] = "core-functions.tsv"
     return tables
 
@@ -71,7 +75,7 @@ def check_records(source, evidence, header, rows):
         path = directory + row["label"] + ".json"
         require(path in source, "Missing committed LLVM manifest " + path)
         modules = check_manifest(header, row, source[path])
-        local_indexes(modules, CORE_MANIFEST in source)
+        local_indexes(modules, CORE_MANIFEST in source or "crates/bolt-core/Cargo.toml" in source)
 
 
 def gather(captures):
@@ -90,7 +94,7 @@ def gather(captures):
             label, target = row["label"], row["target"]
             require(label not in builds and target == TARGETS[label] and row["exit"] == 0
                     and row["image_override"] is None, "Duplicate, unsuccessful or unexpected target")
-            binary = root/"bin"/target/("bh.exe" if "windows" in target else "bh")
+            binary = root/"bin"/target/("nymcode.exe" if "windows" in target else "nymcode")
             data = binary.read_bytes()
             require(row["sha256"] == sha(data) and len(data) == row["bytes"] and
                     all(row[k] == v for k,v in inspect_native(label,data).items()), "Wrong executable")
@@ -114,12 +118,12 @@ def collect(captures, zig, out):
     (out/"builds.jsonl").write_bytes(trace)
     extra["builds.jsonl"] = trace
     with_core = (out/"src"/CORE_MANIFEST).is_file()
-    core_help = ("core-functions.tsv addresses the separate modules/bh.bolt_core-*.ll module.\n"
+    core_help = ("core-functions.tsv addresses the separate modules/nymcode.nymcode_core-*.ll module.\n"
                  if with_core else "")
     extra["README.txt"] = (
-        "Bolt harness release LLVM IR\n\n"
-        "Open <platform>/bh.ll for the optimized Rust controller.\n"
-        "functions.tsv lists the inclusive line numbers and zero-based byte ranges within bh.ll.\n"
+        "NymCode release LLVM IR\n\n"
+        "Open <platform>/nymcode.ll for the optimized Rust controller.\n"
+        "functions.tsv lists the inclusive line numbers and zero-based byte ranges within nymcode.ll.\n"
         f"{core_help}The modules/ directory contains the remaining ThinLTO outputs.\n"
         "Each IR.json lists file digests, verifier, target, counts and native binary digest.\n"
         "builds.jsonl includes the digest of each original per-target capture ZIP.\n"

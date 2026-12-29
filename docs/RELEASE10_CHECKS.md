@@ -1,5 +1,7 @@
 # Alpha.10 release checks
 
+> **Legacy release guide.** These instructions use the original Bolt downloads and commands. To install NymCode, follow the [source build and migration guide](BASH_INSTALL.md).
+
 Use [check_release10.py](../scripts/check_release10.py) to check the unsigned `5.0.0-alpha.10` checkpoint preview from a trusted matching source tree on Linux with Python 3.11 or later. The verifier works offline. It never starts Bolt, an archived script, a model, a guest or LLVM. It reads archives in place and writes the result to standard output.
 
 **Exit 0 means the selected inputs agree.** Missing or invalid required evidence withholds the report. Supply `--json` for a structured record with the checks performed, omitted inputs, investigation thresholds and open production gates. `production_ready` stays false. Use `--expect SHA256` to repeat the same selection against a separately reviewed `evidence_sha256`. A local digest detects changes. It cannot authenticate a publisher.

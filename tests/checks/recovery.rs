@@ -20,7 +20,7 @@ fn complete_recovery_is_historical_and_paged_by_durable_sequence() {
     let r = Repo::new();
     let done = r.fix();
     let id = done.task();
-    let file = r.state.join(format!("{id}.bolt"));
+    let file = r.state.join(format!("{id}.nymcode"));
     let original = fs::read(&file).unwrap();
     r.write("src/view.ts", "changed");
     for n in 0..=6 {
@@ -53,7 +53,7 @@ fn truncation_and_corruption_cannot_promote_a_delivery() {
     let r = Repo::new();
     let done = r.fix();
     let id = done.task();
-    let file = r.state.join(format!("{id}.bolt"));
+    let file = r.state.join(format!("{id}.nymcode"));
     let original = fs::read(&file).unwrap();
     let frames = split(&original);
     for i in 1..frames.len() {
@@ -104,7 +104,7 @@ fn lost_acknowledgement_keeps_reservation_and_never_retries() {
     let r = Repo::new();
     let done = r.fix();
     let id = done.task();
-    let file = r.state.join(format!("{id}.bolt"));
+    let file = r.state.join(format!("{id}.nymcode"));
     let original = fs::read(&file).unwrap();
     let mut frames = vec![split(&original)[0].to_vec()];
     let intent = |i: usize| {
@@ -146,7 +146,7 @@ fn lost_acknowledgement_keeps_reservation_and_never_retries() {
 fn restart_never_revives_or_skips_a_group_member() {
     let repo = Repo::new();
     let result = repo.fix();
-    let file = repo.state.join(format!("{}.bolt", result.task()));
+    let file = repo.state.join(format!("{}.nymcode", result.task()));
     let original = fs::read(&file).unwrap();
     let mut frames = vec![split(&original)[0].to_vec()];
     let revision = &result.receipt()["base"];
@@ -259,7 +259,7 @@ fn experimental_container_restarts_are_only_for_homogeneous_groups() {
 fn provider_reservation_outlives_a_torn_or_completed_task_launcher_removal() {
     let r = Repo::new();
     let done = r.fix();
-    let file = r.state.join(format!("{}.bolt", done.task()));
+    let file = r.state.join(format!("{}.nymcode", done.task()));
     let original = fs::read(&file).unwrap();
     let mut frames = vec![split(&original)[0].to_vec()];
     let launcher = "c".repeat(32);
@@ -368,7 +368,7 @@ fn a_repaired_fork_still_depends_on_the_restored_attempts_check_record() {
     );
     child.expect("verified", 0);
     assert!(child.receipt().get("restored").is_none());
-    let path = r.state.join(format!("{}.bolt", child.task()));
+    let path = r.state.join(format!("{}.nymcode", child.task()));
     let body = fs::read(&path).unwrap();
     let frames = split(&body);
     for change in [false, true] {
@@ -406,7 +406,7 @@ fn prepared_receipt_needs_a_unique_tag_and_complete_body() {
     let r = Repo::new();
     let done = r.fix();
     let task = done.task();
-    let file = r.state.join(format!("{task}.bolt"));
+    let file = r.state.join(format!("{task}.nymcode"));
     let original = fs::read(&file).unwrap();
     let frames = split(&original);
     let body = |i: usize| std::str::from_utf8(&frames[i][44..frames[i].len() - 4]).unwrap();
@@ -473,7 +473,7 @@ fn prepared_receipt_needs_a_unique_tag_and_complete_body() {
 fn recovery_neither_changes_the_guest_engine_nor_grants_a_provider_a_launcher() {
     let repo = Repo::new();
     let done = repo.fix();
-    let file = repo.state.join(format!("{}.bolt", done.task()));
+    let file = repo.state.join(format!("{}.nymcode", done.task()));
     let original = fs::read(&file).unwrap();
     let start = split(&original)[0].to_vec();
     let engine = "5".repeat(64);

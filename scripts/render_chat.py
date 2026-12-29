@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture four actual Bolt PTY views with a scripted Unix peer and no network."""
+"""Capture four actual NymCode PTY views with a scripted Unix peer and no network."""
 import argparse
 from contextlib import contextmanager
 from hashlib import sha256
@@ -24,7 +24,7 @@ from check_chat_export import type_code
 from check_evidence import digest, require
 from compare import terminal
 
-VERSION = "5.0.0-alpha.14"
+VERSION = "5.0.0-alpha.16"
 HEIGHT = 32
 PRICE = "shop/pricing.py"
 SHIP = "shop/shipping.py"
@@ -61,7 +61,7 @@ SUMMARY = "The draft raises shipping from $5.50 to $6."
 SIBLING_SOURCE = "SHIPPING_CENTS = 550\n"
 # The full sibling path is visible on screen. Reserve this descriptive,
 # deterministic location exclusively or fail without touching it.
-SHOP = Path("/tmp/bolt-shop")
+SHOP = Path("/tmp/nymcode-shop")
 
 
 def private_fee(ctx):
@@ -115,7 +115,8 @@ def worker():
     require(Path(sys.argv[2]) == Path.cwd() / "server" and os.environ.get("HOME") == str(Path.cwd()),
             "Expected a temporary fixture directory")
     sys.argv[1:] = [sys.argv[2], "--memory-mib", "128", "--fixture"]
-    peer.main()
+    import serve
+    serve.main()
 
 
 @contextmanager
@@ -217,15 +218,15 @@ def exercise(binary, home, columns):
     for relative, body in SOURCE.items():
         (project / relative).write_bytes(body.encode())
     env = dict(HOME=str(home), TMPDIR=str(home), TERM="xterm-256color", PATH="", LANG="C.UTF-8")
-    # At phone width Bolt omits its version from the header.
+    # At phone width NymCode omits its version from the header.
     version = subprocess.run([binary, "--version"], env=env, cwd=project, capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=5)
-    require(version.returncode == 0 and not version.stderr and version.stdout == f"bh {VERSION}\n".encode(),
-            "Requires the matching alpha.14 binary")
+    require(version.returncode == 0 and not version.stderr and version.stdout == f"nymcode {VERSION}\n".encode(),
+            "Requires the matching alpha.16 binary")
     with launch(binary, home, columns, env) as (_, fd):
         welcome = step(fd)
     key = secrets.token_hex(32)
-    env.update(BOLT_LOCAL_SECRET=key)
+    env.update(NYMCODE_LOCAL_SECRET=key)
     state = home / "state"
     settings = SimpleNamespace(python=Path(sys.executable), fixture=True, threads=1,
                                batch_tokens=512, sha256=lab.FIXTURE)
@@ -240,10 +241,10 @@ def exercise(binary, home, columns):
             answer = step(fd, ASK)
             checkout(project, SOURCE)
             # The answer references the original file. Replay it before the edit.
-            first, = state.glob("*.bolt")
+            first, = state.glob("*.nymcode")
             answered = receipt(binary, home, first, False)
             patch = step(fd, FIX)
-            second, = set(state.glob("*.bolt")) - {first}
+            second, = set(state.glob("*.nymcode")) - {first}
             saved = receipt(binary, home, second, True)
             checkout(project, AFTER)
             notice = step(fd, "/permissions", permission=True)
@@ -256,7 +257,7 @@ def exercise(binary, home, columns):
             "Private fixture data appeared in a capture")
     checkout(project, AFTER)
     checkout(billing, {"fees.py": SIBLING_SOURCE})
-    third, = set(state.glob("*.bolt")) - {first, second}
+    third, = set(state.glob("*.nymcode")) - {first, second}
     private = private_evidence(binary, home, third)
     require(key.encode() not in draft, "Private key appeared in sandbox capture")
     return (dict(welcome=welcome, answer=answer, draft=draft, patch=patch),
@@ -278,7 +279,7 @@ DESCRIPTIONS = dict(
     welcome="A fresh, signed-out terminal. No model request.",
     answer=f"Scripted local peer. {ASK} {ANSWER} See {PRICE} line 6 and {SHIP} line 4.",
     draft=f"Scripted local peer. {TRY} {SUMMARY} Neither project changed. No tests ran.",
-    patch=f"Scripted local peer. {FIX} Bolt saved the change to a disposable project. No tests ran.",
+    patch=f"Scripted local peer. {FIX} NymCode saved the change to a disposable project. No tests ran.",
 )
 CELL, ROW, MARGIN = 10, 24, 20
 
@@ -323,16 +324,16 @@ def plain(line):
 
 def expected(kind, columns):
     # An allowlist only. Never fill a missing line or a gap in a capture.
-    header = "◈ Bolt / New chat" + (f" v{VERSION}" if columns >= 55 else "")
+    header = "◈ NymCode / New chat" + (f" v{VERSION}" if columns >= 55 else "")
     working = f"● Working Ctrl+C to stop • Read {PRICE}"
     body = {
         "welcome": f"{header} What should we build? /login ChatGPT or Bedrock /help Guide",
-        "answer": f"{ASK} {working} • Read {SHIP} ◈ Bolt {ANSWER} {PRICE}:6 {SHIP}:4",
+        "answer": f"{ASK} {working} • Read {SHIP} ◈ NymCode {ANSWER} {PRICE}:6 {SHIP}:4",
         "draft": f"{TRY} ● Working Ctrl+C to stop • Read {SHOP}/billing/fees.py • Edited 1 file privately "
                  "folder1/fees.py · changed lines only @@ -1 +1 @@ -SHIPPING_CENTS = 550 +SHIPPING_CENTS = 600 "
-                 f"◈ Bolt ! Sandboxed · unverified {SUMMARY} No project files were saved. /review · /export DIR",
+                 f"◈ NymCode ! Sandboxed · unverified {SUMMARY} No project files were saved. /review · /export DIR",
         "patch": f"{FIX} {working} {PRICE} · changed lines only @@ -3,4 +3,4 @@ "
-                 f"- return {OLD} + return {NEW} ◈ Bolt ! Unverified patch {CHANGE} "
+                 f"- return {OLD} + return {NEW} ◈ NymCode ! Unverified patch {CHANGE} "
                  "No test or verification contract was selected. Saved to project · /review for full diff",
     }[kind]
     footer = "gpt-6.2-sol · checkout" if kind == "welcome" else "Local · checkout · Trusted"
@@ -340,7 +341,7 @@ def expected(kind, columns):
         footer = "Sandboxed · Local · checkout"
     rail = "─" * (columns - 3)
     keys = "Ctrl+J New line " if columns >= 55 else ""
-    return " ".join((f"{body} ╭{rail}╮ │ Ask Bolt to build, fix, or explain… │ "
+    return " ".join((f"{body} ╭{rail}╮ │ Ask NymCode to build, fix, or explain… │ "
                      f"│ / Commands {keys}Enter ↵ │ ╰{rail}╯ {footer} ? shortcuts").split())
 
 
@@ -399,7 +400,7 @@ def svg(kind, lines, cursor, columns):
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="title desc">',
-        f'<title id="title">Bolt {VERSION} · {TITLES[kind]}</title>',
+        f'<title id="title">NymCode {VERSION} · {TITLES[kind]}</title>',
         f'<desc id="desc">{escape(DESCRIPTIONS[kind].replace(chr(10), " "))}</desc>',
         f'<rect width="{width}" height="{height}" fill="{BACKGROUND}"/>',
         '<g font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace" '
@@ -421,7 +422,7 @@ def svg(kind, lines, cursor, columns):
 
 
 def capture(binary, columns):
-    require("BOLT_MANAGED_POLICY" not in os.environ, "Run in an unmanaged, disposable test environment")
+    require("NYMCODE_MANAGED_POLICY" not in os.environ, "Run in an unmanaged, disposable test environment")
     require(columns == 52 or 72 <= columns <= 86, "Choose 52 phone columns or 72 through 86 desktop columns")
     identity = lab.sha(binary)
     require(shutil.rmtree.avoids_symlink_attacks and SHOP.parent.resolve() == SHOP.parent,
@@ -452,7 +453,7 @@ def capture(binary, columns):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("binary", type=Path, help="Trusted Linux alpha.14 bh executable")
+    p.add_argument("binary", type=Path, help="Trusted Linux alpha.16 nymcode executable")
     p.add_argument("--out", required=True, type=Path, help="New directory for the four SVGs and receipt")
     p.add_argument("--columns", type=int, default=80, help="72–86 columns or 52 for phones")
     args = p.parse_args()

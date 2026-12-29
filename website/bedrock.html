@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Use Amazon Bedrock with Bolt</title>
-  <meta name="description" content="Choose an AWS profile, sign in with SSO or enter a Bedrock key in Bolt. Pick a model and start coding.">
-  <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+  <title>Use Amazon Bedrock with NymCode</title>
+  <meta name="description" content="Choose an AWS profile, sign in with SSO or enter a Bedrock key in NymCode. Pick a model and start coding.">
+  <link rel="icon" href="assets/nymcode.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main class="bedrock-guide bound">
-    <nav aria-label="Bolt"><a href="index.html" class="brand"><img src="assets/bolt.svg" width="30" height="30" alt="">Bolt</a>
-      <a href="index.html#download" class="inline">Get Bolt</a></nav>
+    <nav aria-label="NymCode"><a href="index.html" class="brand"><img src="assets/nymcode.svg" width="30" height="30" alt="">NymCode</a>
+      <a href="index.html#download" class="inline">Get NymCode</a></nav>
     <h1>Use Amazon Bedrock.</h1>
-    <p>Type <code>/login bedrock</code> in Bolt. Choose an existing AWS profile or use a Bedrock API key.</p>
+    <p>Type <code>/login bedrock</code> in NymCode. Choose an existing AWS profile or use a Bedrock API key.</p>
 
     <figure class="aws-example">
-      <figcaption><span>Bolt</span>Example</figcaption>
+      <figcaption><span>NymCode</span>Example</figcaption>
       <div><code>/login bedrock</code></div>
       <strong>Amazon Bedrock</strong>
       <span>Choose how to sign in.</span>
@@ -28,21 +28,21 @@
     </figure>
 
     <h2>Choose how to sign in</h2>
-    <p><strong>Already use AWS?</strong> Start typing your profile name, then press Enter. Bolt reads your existing AWS config and credentials files. For SSO or an assumed role, install <a class="inline" href="https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html">AWS CLI v2</a>. If your SSO session has expired, choose <strong>Open browser</strong> to refresh it.</p>
-    <p><strong>Have a <a class="inline" href="https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html">Bedrock API key</a>?</strong> Choose the key option and paste it at the hidden prompt. Keep it for one chat or save it encrypted in Bolt’s vault. Never put the key in a chat message.</p>
+    <p><strong>Already use AWS?</strong> Start typing your profile name, then press Enter. NymCode reads your existing AWS config and credentials files. For SSO or an assumed role, install <a class="inline" href="https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html">AWS CLI v2</a>. If your SSO session has expired, choose <strong>Open browser</strong> to refresh it.</p>
+    <p><strong>Have a <a class="inline" href="https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html">Bedrock API key</a>?</strong> Choose the key option and paste it at the hidden prompt. Keep it for one chat or save it encrypted in NymCode’s vault. Never put the key in a chat message.</p>
     <details class="aws-help">
       <summary>Can’t find your AWS profile?</summary>
-      <p>Press Ctrl+U to clear the filter. Bolt looks in <code>~/.aws/config</code> and <code>~/.aws/credentials</code> under your home folder. Open Bolt in your project folder so those files stay outside the project.</p>
+      <p>Press Ctrl+U to clear the filter. NymCode looks in <code>~/.aws/config</code> and <code>~/.aws/credentials</code> under your home folder. Open NymCode in your project folder so those files stay outside the project.</p>
       <p>A profile with only a region can supply the region for a pasted key. For a profile that uses a custom credential command or prompts for MFA, use temporary AWS credentials or a Bedrock API key.</p>
     </details>
 
     <h2>Pick your model</h2>
-    <p>Check the region Bolt picked up from your config, or choose one. Select an available model or enter its ID. It needs to support Converse with named tool choice. Bolt can remember your selection for next time.</p>
+    <p>Check the region NymCode picked up from your config, or choose one. Select an available model or enter its ID. It needs to support Converse with named tool choice. NymCode can remember your selection for next time.</p>
     <aside><strong>AWS charges apply.</strong> After you confirm, AWS bills model calls separately from ChatGPT, without a hard dollar cap. Tasks can send messages, code and tool results to AWS. Inference profiles may route requests across regions.</aside>
 
     <h2>Start a conversation</h2>
     <p>Use <code>/permissions</code> and choose <strong>Read only</strong> to explore. Ask something like “Where do we calculate shipping?”</p>
-    <p>Check your selection with <code>/login status</code>. Use <code>/login bedrock</code> to change accounts or models. Type <code>/logout</code> to disconnect Bolt while leaving your AWS files and sessions alone.</p>
+    <p>Check your selection with <code>/login status</code>. Use <code>/login bedrock</code> to change accounts or models. Type <code>/logout</code> to disconnect NymCode while leaving your AWS files and sessions alone.</p>
   </main>
 </body>
 </html>

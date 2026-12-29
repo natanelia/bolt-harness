@@ -111,7 +111,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "bolt-core"
+name = "nymcode-core"
 version = "0.1.0"
 dependencies = [
  "hex",
@@ -126,12 +126,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "bolt-harness"
+name = "nymcode"
 version = "5.0.0-alpha.16"
 dependencies = [
  "base64 0.22.1",
  "blake3",
- "bolt-core",
+ "nymcode-core",
  "cap-fs-ext",
  "cap-std",
  "clap",

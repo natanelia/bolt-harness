@@ -6,7 +6,7 @@ fn example() -> Profile {
     Profile {
         schema: "bolt.local.launch/1".into(),
         fixture: true,
-        bolt: PathBuf::from("/trusted/bh"),
+        nymcode: PathBuf::from("/trusted/nymcode"),
         python: PathBuf::from("/trusted/python"),
         bridge: PathBuf::from("/trusted/chat.py"),
         gguf: None,
@@ -87,7 +87,7 @@ fn cap_features_and_paths_are_independent() {
         ("guided", json!(true)),
         ("fixture", json!(false)),
         ("reuse_prefix", json!(true)),
-        ("bolt", json!("bh")),
+        ("nymcode", json!("nymcode")),
         ("python", json!("/trusted/../bin/python")),
         ("bridge", json!("./chat.py")),
         ("model", json!("a".repeat(64))),

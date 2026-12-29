@@ -1,4 +1,4 @@
-"""Guest-only Messages fixture for two coding clients using Bolt over stdio.
+"""Guest-only Messages fixture for two coding clients using NymCode over stdio.
 
 The launcher mounts just the selected command, synthetic checkout, Python
 runtime and test drivers. Loopback stays inside its new network namespace.
@@ -13,7 +13,7 @@ import threading
 
 
 PROMPT = "Where is the voucher applied?"
-PREFIX = {"pi": "mcp__bolt_demo__", "claude": "mcp__bolt-demo__"}
+PREFIX = {"pi": "mcp__nymcode_demo__", "claude": "mcp__nymcode-demo__"}
 
 
 def require(ok):
@@ -138,7 +138,7 @@ def invoke(arm, demo, run):
                 # Claude's --bare skips its saved MCP registration. The profile
                 # is disposable. Expose no built-in tools and permit three names.
                 os.environ.update(ANTHROPIC_BASE_URL=url, ANTHROPIC_API_KEY="fixture")
-                allow = ",".join(exchange.prefix + tool for tool in ("bolt_start", "bolt_inspect", "bolt_finish"))
+                allow = ",".join(exchange.prefix + tool for tool in ("nymcode_start", "nymcode_inspect", "nymcode_finish"))
                 result = peer["decode"](run("--model", model, "--tools", "", "--allowedTools", allow,
                                             "--no-session-persistence", "--max-turns", "4",
                                             "--output-format", "json", "-p", PROMPT))

@@ -1,7 +1,7 @@
 //! Start a private local peer without importing a model runtime at the prompt.
 #![forbid(unsafe_code)]
 #[cfg(not(target_os = "linux"))]
-compile_error!("bh-local needs native Linux process descriptors");
+compile_error!("nymcode-local needs native Linux process descriptors");
 
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::fs::{Mode, OFlags, ResolveFlags};
@@ -81,7 +81,7 @@ fn owner(file: &File, directory: bool) -> io::Result<()> {
 struct Profile {
     schema: String,
     fixture: bool,
-    bolt: PathBuf,
+    nymcode: PathBuf,
     python: PathBuf,
     bridge: PathBuf,
     gguf: Option<PathBuf>,
@@ -118,7 +118,7 @@ impl Profile {
     fn valid(&self) -> io::Result<()> {
         require(
             self.schema == "bolt.local.launch/1"
-                && trusted(&self.bolt)
+                && trusted(&self.nymcode)
                 && trusted(&self.bridge)
                 && trusted(&self.python)
                 && (64..=1_047_552).contains(&self.memory_mib)
@@ -316,7 +316,9 @@ fn hold() -> io::Result<()> {
             && dir
                 .file_name()
                 .and_then(|s| s.to_str())
-                .is_some_and(|name| name.starts_with("bolt-chat-") && name.len() == 18)
+                .is_some_and(|name| {
+                    name.starts_with("nymcode-chat-") && name.len() == "nymcode-chat-".len() + 8
+                })
             && fs::read_dir(&dir)?.next().is_none(),
     )?;
     let cwd = File::open(".")?;
@@ -351,7 +353,7 @@ fn start(profile: Profile) -> io::Result<()> {
     let mut secret = Zeroizing::new([0u8; 32]);
     getrandom::fill(secret.as_mut()).map_err(|_| io::ErrorKind::Other)?;
     let directory = tempfile::Builder::new()
-        .prefix("bolt-chat-")
+        .prefix("nymcode-chat-")
         .rand_bytes(8)
         .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
         .tempdir_in("/tmp")?
@@ -392,13 +394,13 @@ fn launch(job: &Job, directory: &Path) -> io::Result<()> {
         link.read_exact(&mut ready)?;
         require(ready == *b"R")?;
         let p = &job.profile;
-        let mut app = Command::new(&p.bolt);
+        let mut app = Command::new(&p.nymcode);
         app.arg("chat")
             .args(["--provider", "local", "--local-profile"])
             .arg(directory.join("profile.json"))
             .arg("--memory-mib")
             .arg((p.memory_mib + 1024).to_string())
-            .env("BOLT_LOCAL_SECRET", &job.key);
+            .env("NYMCODE_LOCAL_SECRET", &job.key);
         if p.guided {
             app.args(["--help-level", "guided"]);
         }
@@ -427,7 +429,7 @@ fn main() {
         [path] if Path::new(path).is_absolute() => Profile::load(Path::new(path)).and_then(start),
         _ => {
             println!(
-                "Usage: bh-local [ABSOLUTE_PROFILE.json]\n\nStart a local chat. The first launch asks for your GGUF and Python paths.\nUse a specific private profile to skip setup. See LOCAL.md for requirements."
+                "Usage: nymcode-local [ABSOLUTE_PROFILE.json]\n\nStart a local chat. The first launch asks for your GGUF and Python paths.\nUse a specific private profile to skip setup. See LOCAL.md for requirements."
             );
             if !matches!(args.as_slice(), [v] if v == "--help" || v == "-h") {
                 std::process::exit(2);

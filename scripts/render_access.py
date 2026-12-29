@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture the alpha.14 permission picker, folder completion and unsent prompt from a Linux PTY."""
+"""Capture the alpha.16 permission picker, folder completion and unsent prompt from a Linux PTY."""
 import argparse
 from hashlib import sha256
 from html import escape
@@ -14,14 +14,13 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
-import check_release14 as release
 import render_chat as chat
 from render_chat import CELL, COLORS, ROW, glyphs, require, tty
 
-HOME = Path("/tmp/bolt-tour")
+HOME = Path("/tmp/nymcode-tour")
 DRAFT = "Why is shipping free? @../billing/"
 NAMES = ("fees.py", "rates.py", "returns.py", "shipping.py", "tax.py")
-TITLES = {"permissions": "Choose what Bolt can access", "picker": "Pick a file in a neighboring project",
+TITLES = {"permissions": "Choose what NymCode can access", "picker": "Pick a file in a neighboring project",
           "filled": "Review the selected reference before sending"}
 
 
@@ -86,7 +85,7 @@ def svg(kind, width, lines, caret=None):
     w, h = 2 * pad + (width - 1) * CELL, 2 * pad + len(lines) * ROW
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
            f'viewBox="0 0 {w} {h}" role="img" aria-labelledby="title desc">',
-           f'<title id="title">Bolt {release.VERSION} · {title}</title>',
+           f'<title id="title">NymCode {chat.VERSION} · {title}</title>',
            f'<desc id="desc">{escape(plain)}</desc>',
            f'<rect width="{w}" height="{h}" fill="{chat.BACKGROUND}"/>',
            '<g font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="16.6" stroke-width="1.25">']
@@ -113,7 +112,7 @@ def screens(binary, width):
     for name in NAMES:
         (HOME / "billing" / name).write_bytes(b"fee = 550\n")
     env = dict(HOME=str(HOME), TMPDIR=str(HOME), TERM="xterm-256color", PATH="", LANG="C.UTF-8",
-               BOLT_LOCAL_SECRET=secrets.token_hex(32))
+               NYMCODE_LOCAL_SECRET=secrets.token_hex(32))
     settings = SimpleNamespace(python=Path(sys.executable), fixture=True, threads=1,
                                batch_tokens=512, sha256=chat.lab.FIXTURE)
     state = HOME / "state"
@@ -146,18 +145,18 @@ def screens(binary, width):
         ready_text = "\n".join(chat.plain(row) for row in filled)
         require(DRAFT + NAMES[0] in ready_text and "Sandboxed" in ready_text and "Esc close" not in ready_text,
                 "Selection did not remain editable")
-        key(fd, b"\x15", b"Ask Bolt")
-    require(not list(state.rglob("*.bolt")), "Unexpected task submission")
+        key(fd, b"\x15", b"Ask NymCode")
+    require(not list(state.rglob("*.nymcode")), "Unexpected task submission")
     result = dict(permissions=svg("permissions", width, choices),
                   picker=svg("picker", width, lines + picker, (len(lines) + caret[0], caret[1])),
                   filled=svg("filled", width, filled, pos))
-    require(all(env["BOLT_LOCAL_SECRET"].encode() not in data for data in result.values()),
+    require(all(env["NYMCODE_LOCAL_SECRET"].encode() not in data for data in result.values()),
             "Private value appeared in capture")
     return result
 
 
-def capture(binary, width):
-    require(chat.lab.sha(binary) == release.EXECUTABLE and width in (52, 80), "Wrong build or columns")
+def capture(binary, width, identity):
+    require(chat.lab.sha(binary) == identity and width in (52, 80), "Wrong build or columns")
     require(shutil.rmtree.avoids_symlink_attacks and HOME.parent.resolve() == HOME.parent,
             "Use a Linux host with a local /tmp")
     HOME.mkdir(mode=0o700)
@@ -167,7 +166,7 @@ def capture(binary, width):
     finally:
         require(os.path.samestat(original, HOME.lstat()), "Changed capture directory")
         shutil.rmtree(HOME)
-    require(chat.lab.sha(binary) == release.EXECUTABLE, "Changed build")
+    require(chat.lab.sha(binary) == identity, "Changed build")
     return files
 
 
@@ -177,9 +176,14 @@ if __name__ == "__main__":
     parser.add_argument("--columns", type=int, default=80, choices=(52, 80))
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    files = capture(args.binary.resolve(strict=True), args.columns)
+    binary = args.binary.resolve(strict=True)
+    # Pin both views to the same executable as the scripted chat session.
+    report = json.loads((HERE.parents[1] / "website/assets/terminal/desktop/capture.json").read_bytes())
+    identity = report["binary_sha256"]
+    require(report["version"] == chat.VERSION, "Regenerate chat captures first")
+    files = capture(binary, args.columns, identity)
     args.out.mkdir()
-    receipt = dict(schema="bolt.access-capture/1", binary=release.EXECUTABLE, version=release.VERSION,
+    receipt = dict(schema="bolt.access-capture/1", binary=identity, version=chat.VERSION,
                    columns=args.columns, rows=chat.HEIGHT, commands=["/permissions"], inference=False,
                    drivers={path.name: chat.lab.sha(path) for path in (HERE, chat.HERE, tty.HERE)},
                    screens={name: sha256(data).hexdigest() for name, data in files.items()})

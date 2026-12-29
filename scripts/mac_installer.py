@@ -18,10 +18,10 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "5.0.0-alpha.14"
-APP = f"Bolt-{VERSION}-preview-app-macos-universal"
-PACKAGE = f"Bolt-{VERSION}-macos-universal.pkg"
+APP = f"NymCode-{VERSION}-preview-app-macos-universal"
+PACKAGE = f"NymCode-{VERSION}-macos-universal.pkg"
 BINARY_SHA = "0aaa5936973e7f827e19268c5101b0a0614a74bc081d888f8a9c85a5438a8bd7"
-NOTICES = f"share/bolt-harness-{VERSION}"
+NOTICES = f"share/nymcode-{VERSION}"
 LIMIT = 16 * 1024 * 1024
 
 # Installer runs this before writing its payload. Never inspect the contents
@@ -35,9 +35,9 @@ for path in /usr /usr/local /usr/local/bin /usr/local/share; do
         exit 1
     fi
 done
-for path in /usr/local/bin/bh /usr/local/""" + NOTICES + """; do
+for path in /usr/local/bin/nymcode /usr/local/""" + NOTICES + """; do
     if [ -e "$path" ] || [ -L "$path" ]; then
-        echo "Bolt stopped to preserve the existing $path." >&2
+        echo "NymCode stopped to preserve the existing $path." >&2
         exit 1
     fi
 done
@@ -72,8 +72,8 @@ def source(app):
             name = member.name.removeprefix(APP + "/")
             require(name != member.name and member.isfile() and
                     not {"", ".", ".."}.intersection(name.split("/")), "Unexpected archive path")
-            if name == "bh":
-                path = "bin/bh"
+            if name == "nymcode":
+                path = "bin/nymcode"
                 epoch = member.mtime
             elif name == "THIRD_PARTY_NOTICES.txt" or name.startswith("licenses/"):
                 path = NOTICES + "/" + name
@@ -81,9 +81,9 @@ def source(app):
                 continue
             require(path not in files, "Duplicate archive member")
             files[path] = archive.extractfile(member).read()
-    bh = files["bin/bh"]
-    require(sha(bh) == BINARY_SHA and struct.unpack_from(">II", bh) == (0xCAFEBABE, 2)
-            and {struct.unpack_from(">I", bh, i)[0] for i in (8, 28)} == {0x01000007, 0x0100000C},
+    nymcode = files["bin/nymcode"]
+    require(sha(nymcode) == BINARY_SHA and struct.unpack_from(">II", nymcode) == (0xCAFEBABE, 2)
+            and {struct.unpack_from(">I", nymcode, i)[0] for i in (8, 28)} == {0x01000007, 0x0100000C},
             "Expected the released Intel and Apple Silicon executable")
     return files, int(epoch)
 
@@ -123,7 +123,7 @@ def payload(files):
         for parent in reversed(Path(name).parents):
             if parent != Path("."):
                 members["./" + parent.as_posix()] = (0o40755, b"")
-        members["./" + name] = (0o100755 if name == "bin/bh" else 0o100644, body)
+        members["./" + name] = (0o100755 if name == "bin/nymcode" else 0o100644, body)
     return members
 
 
@@ -143,7 +143,7 @@ def cpio(entries, epoch):
 def info(entries):
     size = sum((len(body) + 1023) // 1024 for _, body in entries.values())
     return f'''<?xml version="1.0" encoding="utf-8"?>
-<pkg-info format-version="2" identifier="org.bolt.harness.cli" version="5.0.0.14"
+<pkg-info format-version="2" identifier="org.nymcode.harness.cli" version="5.0.0.14"
           install-location="/usr/local" auth="root" relocatable="false"
           overwrite-permissions="false" postinstall-action="none">
   <payload installKBytes="{size}" numberOfFiles="{len(entries)}"/>
@@ -211,7 +211,7 @@ def build(app):
     files, epoch = source(app)
     entries = payload(files)
     scripts = {".": (0o40755, b""), "./preinstall": (0o100755, PREFLIGHT)}
-    with tempfile.TemporaryDirectory(prefix="bolt-installer-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-installer-") as tmp:
         work = Path(tmp)
         bom = bill(work / "root", work, entries, epoch)
     parts = {"Bom": bom, "PackageInfo": info(entries),

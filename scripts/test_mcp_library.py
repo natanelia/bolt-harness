@@ -1,4 +1,4 @@
-"""Test the trusted reference launcher. Pass --bh /absolute/path/to/bh for offline client tests."""
+"""Test the trusted reference launcher. Pass --nymcode /absolute/path/to/nymcode for offline client tests."""
 import argparse
 from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "integrations/addons/library/reference.py"
 ref = module("reference", SCRIPT)
 RULE = "The invoice total must include delivery. Vouchers apply to merchandise only. ✓\n".encode()
-BH = None
+NYMCODE = None
 SUPPORTED = sys.platform in ("linux", "darwin")
 
 
@@ -66,14 +66,14 @@ class Selection(unittest.TestCase):
 
     def test_profile_check_uses_private_one_shot_metadata_and_no_payload(self):
         paths = []
-        os.environ.update(BOLT_MANAGED_POLICY="/tmp/policy", BOLT_LOCAL_SECRET="local",
+        os.environ.update(NYMCODE_MANAGED_POLICY="/tmp/policy", NYMCODE_LOCAL_SECRET="local",
                           AWS_BEARER_TOKEN_BEDROCK="bedrock")
 
         def probe(argv, env, data):
             path = argv[6]
             self.assertEqual(argv, [Path(sys.executable).resolve(), "--bare", "mcp-probe",
                                     "--base", self.project, "--mcp-server", path, "--json"])
-            self.assertEqual(env, {"PATH": "/usr/bin:/bin", "BOLT_MANAGED_POLICY": "/tmp/policy"})
+            self.assertEqual(env, {"PATH": "/usr/bin:/bin", "NYMCODE_MANAGED_POLICY": "/tmp/policy"})
             self.assertEqual(data, b"")
             self.assertFalse(path.is_relative_to(self.project))
             self.assertEqual(path.stat().st_mode & 0o077, 0)
@@ -147,13 +147,13 @@ class Selection(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.read()
 
-    def test_only_selected_bolt_credentials_and_mandatory_policy(self):
-        os.environ.update(BOLT_MANAGED_POLICY="/tmp/policy", BOLT_LOCAL_SECRET="local",
+    def test_only_selected_nymcode_credentials_and_mandatory_policy(self):
+        os.environ.update(NYMCODE_MANAGED_POLICY="/tmp/policy", NYMCODE_LOCAL_SECRET="local",
                           AWS_BEARER_TOKEN_BEDROCK="bedrock", PYTHONPATH="untrusted")
-        for provider, key in [("bedrock", "AWS_BEARER_TOKEN_BEDROCK"), ("local", "BOLT_LOCAL_SECRET"),
+        for provider, key in [("bedrock", "AWS_BEARER_TOKEN_BEDROCK"), ("local", "NYMCODE_LOCAL_SECRET"),
                               ("chatgpt", None), ("session", None), (None, None)]:
             env = ref.environment(provider)
-            self.assertEqual(env.pop("BOLT_MANAGED_POLICY"), "/tmp/policy")
+            self.assertEqual(env.pop("NYMCODE_MANAGED_POLICY"), "/tmp/policy")
             self.assertEqual(set(env), {"PATH", key} if key else {"PATH"})
 
 
@@ -164,7 +164,7 @@ class Peer(unittest.TestCase):
             return ref.compact(dict(jsonrpc="2.0", method=method, **fields)) + b"\n"
 
         return [
-            frame("initialize", id=1, params={"clientInfo": {"name": "bolt", "version": "5"},
+            frame("initialize", id=1, params={"clientInfo": {"name": "nymcode", "version": "5"},
                                               "capabilities": {}, "protocolVersion": ref.PROTOCOL}),
             frame("notifications/initialized"),
             frame("tools/list", id=2, params={}),
@@ -201,8 +201,8 @@ class Peer(unittest.TestCase):
 class Candidate(unittest.TestCase):
     """Only the real session adapter and terminal commands. Never submit to a model."""
     def setUp(self):
-        if not SUPPORTED or not BH:
-            self.skipTest("Pass --bh PATH for local client exercises")
+        if not SUPPORTED or not NYMCODE:
+            self.skipTest("Pass --nymcode PATH for local client exercises")
         scratch = TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.home = Path(scratch.name).resolve()
@@ -216,8 +216,8 @@ class Candidate(unittest.TestCase):
         self.policy = self.home / "managed.json"
         self.allow(["read", "session", "mcp"])
         self.env = dict(HOME=str(self.home), LANG="C.UTF-8", TERM="dumb", PATH="",
-                        BOLT_MANAGED_POLICY=str(self.policy))
-        self.argv = [sys.executable, "-IS", str(SCRIPT), str(BH), "--base", str(self.project)]
+                        NYMCODE_MANAGED_POLICY=str(self.policy))
+        self.argv = [sys.executable, "-IS", str(SCRIPT), str(NYMCODE), "--base", str(self.project)]
         self.args = ["--reference", str(self.rule), "--provider", "session"]
         self.ask = ["--", "ask", "How is the total computed?", "--read", "invoice.py", "--json",
                     "--state", str(self.home / "state")]
@@ -273,7 +273,7 @@ class Candidate(unittest.TestCase):
         self.assertEqual(receipt["provider"], "session")
         self.assertFalse(receipt["unresolved_effects"])
         self.assertNotIn(b"Vouchers apply", ref.compact(receipt))
-        journal, = (self.home / "state").glob("*.bolt")
+        journal, = (self.home / "state").glob("*.nymcode")
         self.assertNotIn(b"Vouchers apply", journal.read_bytes())
         self.assertEqual(list(self.project.iterdir()), [self.file])
         self.assertEqual(self.file.read_bytes(), b"total = goods + delivery\n")
@@ -322,7 +322,7 @@ class Candidate(unittest.TestCase):
         chat = module("check_chat", ROOT / "scripts/check_chat.py")
         args = self.approved([*self.args[:-1], "chatgpt"], ["--", "chat", "--account", "default"])
         with chat.terminal(sys.executable, self.home, [*self.argv[1:], *args],
-                           BOLT_MANAGED_POLICY=str(self.policy)) as (_, fd, _):
+                           NYMCODE_MANAGED_POLICY=str(self.policy)) as (_, fd, _):
             for command, expected in [(None, b"reference.read"), (b"/mcp", b"reference.read"),
                                       (b"/mcp clear", b"No add-ons selected.")]:
                 if command:
@@ -335,7 +335,7 @@ class Candidate(unittest.TestCase):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, add_help=False)
-    parser.add_argument("--bh", type=Path)
+    parser.add_argument("--nymcode", type=Path)
     opts, args = parser.parse_known_args()
-    BH = opts.bh.resolve(strict=True) if opts.bh else None
+    NYMCODE = opts.nymcode.resolve(strict=True) if opts.nymcode else None
     unittest.main(argv=[sys.argv[0], *args])

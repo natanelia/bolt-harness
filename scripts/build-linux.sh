@@ -44,7 +44,7 @@ printf '%s\n' "$image" | grep -Eq '^sha256:[a-f0-9]{64}$' || exit 2
 [ "$(local_engine image inspect --format '{{.Id}}' "$image")" = "$image" ] || exit 2
 if [ "$guest_only" = 1 ]; then echo "$image"; exit 0; fi
 echo "Pinning trusted guest $image in the Rust controller"
-set -- build --locked --release --bin bh
+set -- build --locked --release --bin nymcode
 if [ "$target" = checkpoint ]; then set -- "$@" --features checkpoint; fi
-BOLT_TRUSTED_GUEST="$image" cargo "$@"
-echo "Use the newly built bh binary for this local image. Run bh doctor --live to test it."
+NYMCODE_TRUSTED_GUEST="$image" cargo "$@"
+echo "Use the newly built nymcode binary for this local image. Run nymcode doctor --live to test it."

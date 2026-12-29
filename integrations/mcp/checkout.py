@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Read a single line through Bolt's MCP server, without a model or account.
+"""Read a single line through NymCode's MCP server, without a model or account.
 
-    python3 -IS integrations/mcp/checkout.py ./bh
-    python3 -IS integrations/mcp/checkout.py ./bh --config
+    python3 -IS integrations/mcp/checkout.py ./nymcode
+    python3 -IS integrations/mcp/checkout.py ./nymcode --config
 
-Supply a trusted Bolt binary. The example runs a fixed exchange against the
+Supply a trusted NymCode binary. The example runs a fixed exchange against the
 bundled checkout fixture. It never executes checkout code or installs a server.
 """
 import argparse
@@ -23,7 +23,7 @@ LINE = "    return max(0, merchandise + delivery_fee(merchandise) - voucher_cent
 OFFSET = 239  # Byte offset of line seven in the LF-terminated fixture.
 ANSWER = "The voucher is deducted from merchandise plus delivery."
 PROTOCOL = "2025-11-25"
-TOOLS = {"bolt_start", "bolt_inspect", "bolt_discover", "bolt_finish"}
+TOOLS = {"nymcode_start", "nymcode_inspect", "nymcode_discover", "nymcode_finish"}
 
 
 def definition(binary, base=CHECKOUT):
@@ -36,7 +36,7 @@ def require(ok, reason):
 
 
 def span_digest():
-    """Recompute Bolt's length-prefixed content ID for the inspected line."""
+    """Recompute NymCode's length-prefixed content ID for the inspected line."""
     digest = hashlib.sha256()
     for data in (b"bolt.span/1", LINE.encode()):
         digest.update(len(data).to_bytes(8, "little"))
@@ -45,19 +45,19 @@ def span_digest():
 
 
 def exercise(call):
-    """Use the live span returned by Bolt, never a guessed or cached handle."""
-    plan, first = call("bolt_start", goal="Where is the voucher applied?", mode="ask")
+    """Use the live span returned by NymCode, never a guessed or cached handle."""
+    plan, first = call("nymcode_start", goal="Where is the voucher applied?", mode="ask")
     selection, = plan["selection"]
     require(plan["event"] == "plan" and plan["intent"] == "ask" and plan["limits"]["bare"]
             and selection["path"] == FILE and not selection["editable"]
             and first["event"] == "decision_required", "Unexpected scope")
-    seen, second = call("bolt_inspect", path=FILE, start=7, end=7, query="")
+    seen, second = call("nymcode_inspect", path=FILE, start=7, end=7, query="")
     span = seen["result"]
     require(seen["event"] == "observation" and seen["op"] == "inspect"
             and span["path"] == FILE and span["start"] == span["end"] == 7
             and not span["editable"] and span["text"] == LINE
             and second["event"] == "decision_required", "Expected the bundled pricing line")
-    done, = call("bolt_finish", answer=ANSWER, refs=[span["span"]])
+    done, = call("nymcode_finish", answer=ANSWER, refs=[span["span"]])
     receipt = done["receipt"]
     ref, = receipt["references"]
     events = (plan, first, seen, second, done)
@@ -94,8 +94,8 @@ def connect(process):
 
     info = rpc(1, "initialize", protocolVersion=PROTOCOL, capabilities={},
                clientInfo={"name": "checkout", "version": "1.0.0"})
-    require(info["protocolVersion"] == PROTOCOL and info["serverInfo"]["name"] == "bolt",
-            "Expected the Bolt MCP server")
+    require(info["protocolVersion"] == PROTOCOL and info["serverInfo"]["name"] == "nymcode",
+            "Expected the NymCode MCP server")
     rpc(None, "notifications/initialized")
     tools = rpc(2, "tools/list")["tools"]
     require(len(tools) == len(TOOLS) and {t["name"] for t in tools} == TOOLS,
@@ -104,7 +104,7 @@ def connect(process):
 
     def call(tool, **arguments):
         result = rpc(next(ids), "tools/call", name=tool, arguments=arguments)
-        require(not result["isError"], "Bolt declined a tool call")
+        require(not result["isError"], "NymCode declined a tool call")
         content, = result["content"]
         require(content["type"] == "text", "Expected a text result")
         return json.loads(content["text"])["events"]
@@ -113,7 +113,7 @@ def connect(process):
 
 
 def review(binary, receipt, **options):
-    """Read the same receipt from Bolt after the MCP process has closed."""
+    """Read the same receipt from NymCode after the MCP process has closed."""
     require(re.fullmatch("[0-9a-f]{32}", receipt["task"]), "Invalid task ID")
     saved = subprocess.run([binary, "--bare", "--json", "review", receipt["task"]],
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=5, **options)
@@ -124,9 +124,9 @@ def review(binary, receipt, **options):
 
 
 def run(server):
-    with tempfile.TemporaryDirectory(prefix="bolt-mcp-") as folder:
+    with tempfile.TemporaryDirectory(prefix="nymcode-mcp-") as folder:
         home = Path(folder).resolve()
-        env = {k: os.environ[k] for k in ("BOLT_MANAGED_POLICY", "SystemRoot") if k in os.environ}
+        env = {k: os.environ[k] for k in ("NYMCODE_MANAGED_POLICY", "SystemRoot") if k in os.environ}
         env.update(HOME=str(home), LOCALAPPDATA=str(home), PATH="", TERM="dumb")
         with subprocess.Popen([server["command"], *server["args"]], cwd=home, env=env,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
@@ -135,7 +135,7 @@ def run(server):
             try:
                 receipt = connect(process)
                 process.stdin.close()
-                require(process.wait(timeout=3) == 0, "Bolt did not exit cleanly")
+                require(process.wait(timeout=3) == 0, "NymCode did not exit cleanly")
             finally:
                 timer.cancel()
                 if process.poll() is None:
@@ -146,10 +146,10 @@ def run(server):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bh", type=Path, help="Path to a trusted bh or bh.exe")
+    parser.add_argument("nymcode", type=Path, help="Path to a trusted nymcode or nymcode.exe")
     parser.add_argument("--config", action="store_true", help="Only print the stdio server definition")
     args = parser.parse_args()
-    server = definition(args.bh.resolve(strict=True))
+    server = definition(args.nymcode.resolve(strict=True))
     if args.config:
         print(json.dumps(server, indent=2))
         return

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Run a two-decision investigation and review in Bolt's native terminal.
+"""Run a two-decision investigation and review in NymCode's native terminal.
 
-    python3 -EsB scripts/check_chat_agent_addons.py /path/to/bh
+    python3 -EsB scripts/check_chat_agent_addons.py /path/to/nymcode
 
 Requires Python 3.11+ and Unix sockets. Only synthetic data and local peers
 are used. No provider account, guest or installed model is required.
@@ -45,7 +45,7 @@ def conversation(command, project, env, hidden):
             data = (line + "\r").encode()
             require(os.write(master, data) == len(data), "Short terminal submission")
 
-        with subprocess.Popen(command, cwd=project, env=env, pass_fds=(int(env["BOLT_MCP_FD"]),),
+        with subprocess.Popen(command, cwd=project, env=env, pass_fds=(int(env["NYMCODE_MCP_FD"]),),
                               stdin=slave, stdout=slave, stderr=slave) as proc:
             try:
                 greeting = read()
@@ -74,7 +74,7 @@ def conversation(command, project, env, hidden):
 
 
 def check_delivery(binary, state, root, env, policy, sent, hidden, transcript):
-    journal, = state.glob("*.bolt")
+    journal, = state.glob("*.nymcode")
     require(journal.stat().st_size <= 4 * 1024 * 1024, "Unexpected journal size")
     raw = journal.read_bytes()
     require(not any(word in raw for word in hidden), "Private data reached the journal")
@@ -132,7 +132,7 @@ def run(binary, root):
                                          allow=["read", "local", "skills", "code_mode", "extensions", "mcp"],
                                          require_contract=True, seconds=30, memory_mib=1024, max_decisions=2,
                                          max_edits=0, expires_ms=int(time.time()*1000)+120000)))
-    env = dict(clean, BOLT_MANAGED_POLICY=str(policy))
+    env = dict(clean, NYMCODE_MANAGED_POLICY=str(policy))
     profile, sock = root / "profile.json", root / "peer.sock"
     config = dict(schema="bolt.local/1", model_sha256=demo.peer.FIXTURE, socket=str(sock), memory_mib=128)
     profile.write_bytes(demo.compact(config))
@@ -158,7 +158,7 @@ def run(binary, root):
         listener.settimeout(6)
         with ThreadPoolExecutor(max_workers=1) as worker:
             future = worker.submit(serve)
-            transcript = conversation(args, project, dict(env, **fd, BOLT_LOCAL_SECRET=key.hex()), hidden)
+            transcript = conversation(args, project, dict(env, **fd, NYMCODE_LOCAL_SECRET=key.hex()), hidden)
             future.result()
     check_delivery(binary, state, root, env, policy, sent, hidden, transcript)
     require(snapshot(project) == original and path.read_bytes() == source, "Checkout changed")
@@ -171,7 +171,7 @@ def main():
     parser.add_argument("binary", type=Path)
     args = parser.parse_args()
     os.umask(0o077)
-    with tempfile.TemporaryDirectory(prefix="bolt chat ") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode chat ") as tmp:
         run(args.binary.resolve(strict=True), Path(tmp).resolve())
 
 

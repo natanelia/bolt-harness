@@ -23,7 +23,7 @@ def require(value, message):
 
 
 def check(binary):
-    with tempfile.TemporaryDirectory(prefix="bolt-chat-login-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-chat-login-") as tmp:
         home = Path(tmp).resolve()
         project = home / "project"
         project.mkdir()
@@ -40,7 +40,7 @@ def check(binary):
         def clean(output):
             require(not any(s in output for s in (
                 b"auth.openai.com", b"client_id=", b"redirect_uri=", b"code_challenge=",
-                b"access_token", b"refresh_token", b"Create a local Bolt passphrase",
+                b"access_token", b"refresh_token", b"Create a local NymCode passphrase",
                 b"Waiting for your browser", b"Continue with ChatGPT",
             )), "Unexpected sign-in output")
             require(set(home.iterdir()) == {project, other, policy}
@@ -77,9 +77,9 @@ def check(binary):
             ("ci", [], b"disabled in CI", {"CI": "1"}),
             ("other_provider", ["--provider", "codex"], b"another provider", {}),
             ("vault_under_base", ["--base", str(home)], b"outside the project", {}),
-            ("missing_right", [], b"Managed policy denied", {"BOLT_MANAGED_POLICY": str(policy)}),
+            ("missing_right", [], b"Managed policy denied", {"NYMCODE_MANAGED_POLICY": str(policy)}),
             ("other_project", ["--base", str(other)], b"Managed policy denied",
-             {"BOLT_MANAGED_POLICY": str(policy)}),
+             {"NYMCODE_MANAGED_POLICY": str(policy)}),
         ):
             scenario(name, args, [(b"/login status", reason), (b"/login chatgpt", reason)], **env)
 
@@ -105,7 +105,7 @@ def check(binary):
                                  (b"/login /openai", b"x\r")):
                 os.write(fd, command + b"\r")
                 data = clean(receive(fd, b"Pasting is disabled."))
-                require(b"Sign in to ChatGPT" in data and b"Bolt profile work" in data
+                require(b"Sign in to ChatGPT" in data and b"NymCode profile work" in data
                         and re.search(rb"Type [0-9a-f]{8} and press Enter", data),
                         "Sign-in lacks a fresh confirmation bound to the profile")
                 os.write(fd, key)

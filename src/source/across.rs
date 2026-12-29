@@ -654,7 +654,7 @@ mod tests {
 
     fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf) {
         let temp = tempfile::Builder::new()
-            .prefix("bolt-across-")
+            .prefix("nymcode-across-")
             .tempdir_in("/tmp")
             .unwrap();
         let project = temp.path().join("app");

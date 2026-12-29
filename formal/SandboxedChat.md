@@ -1,7 +1,7 @@
 # Sandboxed access across folders
 
 A developer opens `total.py` in the project and `rate.py` in a sibling
-folder. Bolt edits one or both files privately. A supported command sees exactly the
+folder. NymCode edits one or both files privately. A supported command sees exactly the
 current copies in an offline guest. Even if the command succeeds and the
 model reports “verified”, the result is **unverified**. Both originals
 stay in place. The developer can request an inert diff.

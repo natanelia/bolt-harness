@@ -18,7 +18,13 @@ fn clear_ci(cmd: &mut Command) {
 
 fn client(repo: &Repo, name: &str, ask: bool) -> (Command, PathBuf) {
     let path = repo.outside(name);
-    fs::write(&path, include_bytes!("../fixtures/codex_cli.py")).unwrap();
+    fs::write(
+        &path,
+        include_str!("../fixtures/codex_cli.py")
+            .replace("bolt-codex-", "nymcode-codex-")
+            .replace("BOLT_TEST_SENTINEL", "NYMCODE_TEST_SENTINEL"),
+    )
+    .unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
     let mut cmd = repo.command();
     // Only the test peer is exercised here. No real Codex CLI is involved.
@@ -36,7 +42,7 @@ fn client(repo: &Repo, name: &str, ask: bool) -> (Command, PathBuf) {
     ])
     .arg(&path)
     .env("OPENAI_API_KEY", "unused-test-data")
-    .env("BOLT_TEST_SENTINEL", "unused-test-data")
+    .env("NYMCODE_TEST_SENTINEL", "unused-test-data")
     .env("CODEX_API_KEY", "unused-test-data")
     .env("HTTPS_PROXY", "unused-test-data");
     if !ask {
@@ -340,7 +346,7 @@ fn chatgpt_is_direct_by_default_without_codex_cli_mcp_or_api_keys() {
         }
         let r = execute(cmd, &[]);
         r.expect("provider", 4);
-        assert!(r.text.contains("bh login"));
+        assert!(r.text.contains("nymcode login"));
         assert!(!r.text.contains("withheld-demo"));
         assert_eq!(r.receipt()["provider"], "chatgpt");
         for key in [
@@ -365,7 +371,7 @@ fn sign_in_status_is_local_and_never_contacts_a_cli() {
     r.expect("provider", 4);
     let result = &r.last()["result"];
     assert_eq!(result["login"], "signed_out");
-    assert_eq!(result["credential_owner"], "bolt");
+    assert_eq!(result["credential_owner"], "nymcode");
     for k in ["inference", "codex_cli", "api_key_route", "mcp"] {
         assert_eq!(result[k], false);
     }
@@ -447,7 +453,7 @@ fn direct_login_rejects_project_storage_and_untrusted_account_names() {
     cmd.args(["ask", "Locate the label", "--read", "src/view.ts"])
         .env("HOME", &repo.work);
     execute(cmd, &[]).expect("blocked", 2);
-    assert!(!repo.work.join(".bolt-auth").exists());
+    assert!(!repo.work.join(".nymcode-auth").exists());
     for name in [
         "../escape",
         "/tmp",

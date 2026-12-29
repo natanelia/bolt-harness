@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c2035">
-  <title>CLI benchmarks · Bolt</title>
-  <meta name="description" content="Compare offline timings and memory for Bolt, Codex, Claude Code, Antigravity and Pi. Explore 100 observations per command and download the raw records.">
-  <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+  <title>CLI benchmarks · NymCode</title>
+  <meta name="description" content="Compare offline timings and memory for NymCode, Codex, Claude Code, Antigravity and Pi. Explore 100 observations per command and download the raw records.">
+  <link rel="icon" href="assets/nymcode.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="measurements.css">
@@ -25,14 +25,14 @@
   <a href="#main" class="skip-link">Skip to benchmarks</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a href="index.html" class="brand" aria-label="Bolt home"><img src="assets/bolt.svg" alt="" width="29" height="32">Bolt</a>
+      <a href="index.html" class="brand" aria-label="NymCode home"><img src="assets/nymcode.svg" alt="" width="29" height="32">NymCode</a>
       <nav class="site-nav" id="nav" aria-label="Main">
         <a href="#compare">Compare CLIs</a>
-        <a href="#lab">Inside Bolt</a>
+        <a href="#lab">Inside NymCode</a>
         <a href="#method">Method</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-small btn-outline" href="index.html#download">Get Bolt
+        <a class="btn btn-small btn-outline" href="index.html#download">Get NymCode
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v9m-4-4 4 4 4-4M2 11v3h12v-3"/></svg>
         </a>
         <button hidden type="button" class="menu-toggle" aria-controls="nav" aria-expanded="false" aria-label="Open navigation">
@@ -46,6 +46,7 @@
       <div>
         <div class="kicker"><span></span>Recorded studies &nbsp;·&nbsp; Linux x86-64</div>
         <h1>CLI benchmarks<span>.</span></h1>
+        <p>These benchmarks cover earlier releases published as Bolt. The NymCode build has not been measured here.</p>
         <p>Compare time and memory across five coding CLIs. We ran each workload 100 times on one machine, offline with no live model calls.</p>
         <p class="release-note">CLI comparison on alpha.12. Open chats on alpha.14. <a class="evidence-link" href="index.html#download">Download alpha.14</a>.</p>
         <label class="study" hidden>Study <select id="study" aria-controls="compare"></select></label>
@@ -86,10 +87,10 @@
     <section class="method" id="open-chats" aria-labelledby="open-title" tabindex="-1">
       <div>
         <h2 id="open-title">Ten open chats</h2>
-        <small class="study">Bolt 5.0.0-alpha.14 · Linux x86-64</small>
+        <small class="study">NymCode 5.0.0-alpha.14 · Linux x86-64</small>
       </div>
       <div>
-        <p>We ran 100 warm trials. Each time, we started one signed-out Bolt process in a fresh terminal, timed its first editable prompt, then opened nine more. All ten stayed open while we measured their combined memory.</p>
+        <p>We ran 100 warm trials. Each time, we started one signed-out NymCode process in a fresh terminal, timed its first editable prompt, then opened nine more. All ten stayed open while we measured their combined memory.</p>
         <table>
           <caption>Controller memory and startup · 100 runs</caption>
           <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
@@ -99,19 +100,19 @@
             <tr><th scope="row">Ten idle chats</th><td>2.65 MiB</td><td>2.69 MiB</td></tr>
           </tbody>
         </table>
-        <p>Linux proportional set size (PSS) splits shared pages across processes. That’s why ten chats can use much less than ten times the memory of one. These totals cover Bolt waiting for input. Active agents also need memory for context, tools, tests and any local models. The timing ends when Bolt finishes drawing the prompt. Model responses take additional time.</p>
+        <p>Linux proportional set size (PSS) splits shared pages across processes. That’s why ten chats can use much less than ten times the memory of one. These totals cover NymCode waiting for input. Active agents also need memory for context, tools, tests and any local models. The timing ends when NymCode finishes drawing the prompt. Model responses take additional time.</p>
         <p><a class="evidence-link" href="assets/open-chats.txt" download>Download all 100 samples</a></p>
       </div>
     </section>
     <section class="method" id="prompt" aria-labelledby="prompt-title" tabindex="-1">
       <div>
         <h2 id="prompt-title">First prompt</h2>
-        <small class="study"><span data-study>Bolt 5.0.0-alpha.12 · <code data-measure="revision">b0ab6b8</code></span></small>
+        <small class="study"><span data-study>NymCode 5.0.0-alpha.12 · <code data-measure="revision">b0ab6b8</code></span></small>
       </div>
       <div>
-        <p>We launched Bolt 100 times on Linux x86-64 with a warm file cache. Each fresh process printed its first complete prompt before we sampled its proportional share of resident memory (PSS). No model ran. The five-CLI screen test uses a separate sandbox and startup profile, so its timing and memory figures differ.</p>
+        <p>We launched NymCode 100 times on Linux x86-64 with a warm file cache. Each fresh process printed its first complete prompt before we sampled its proportional share of resident memory (PSS). No model ran. The five-CLI screen test uses a separate sandbox and startup profile, so its timing and memory figures differ.</p>
         <table>
-          <caption>First prompt across 100 launches of Bolt on Linux x86-64</caption>
+          <caption>First prompt across 100 launches of NymCode on Linux x86-64</caption>
           <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
           <tbody>
             <tr><th scope="row">Time</th><td data-prompt="time">0.76 ms</td><td data-prompt="time95">1.44 ms</td></tr>
@@ -120,9 +121,9 @@
         </table>
         <p>In the <a class="evidence-link" href="downloads/Bolt-5.0.0-alpha.14-preview-source.zip" download>source ZIP</a>, see <code>evidence/alpha12/interactive/welcome.jsonl</code>. These figures use the default terminal after warm-up.</p>
         <details id="previous11-prompt">
-          <summary>Earlier study · Bolt 5.0.0-alpha.11 · <code>364f5ec</code></summary>
+          <summary>Earlier study · NymCode 5.0.0-alpha.11 · <code>364f5ec</code></summary>
           <table>
-            <caption>Earlier first-prompt study across 100 launches of Bolt alpha.11 on Linux x86-64</caption>
+            <caption>Earlier first-prompt study across 100 launches of NymCode alpha.11 on Linux x86-64</caption>
             <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
             <tbody>
               <tr><th scope="row">Time</th><td data-previous11="time">0.73 ms</td><td data-previous11="time95">2.61 ms</td></tr>
@@ -132,9 +133,9 @@
           <p>The earlier comparison paired alpha.11 with alpha.10. See <code>evidence/alpha11/interactive/welcome.jsonl</code>. The new study pairs alpha.12 with a fresh run of alpha.11.</p>
         </details>
         <details id="previous10-prompt">
-          <summary>Earlier study · Bolt 5.0.0-alpha.10 · <code>d893691</code></summary>
+          <summary>Earlier study · NymCode 5.0.0-alpha.10 · <code>d893691</code></summary>
           <table>
-            <caption>Earlier first-prompt study across 100 launches of Bolt alpha.10 on Linux x86-64</caption>
+            <caption>Earlier first-prompt study across 100 launches of NymCode alpha.10 on Linux x86-64</caption>
             <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
             <tbody>
               <tr><th scope="row">Time</th><td data-previous10="time">0.79 ms</td><td data-previous10="time95">1.56 ms</td></tr>
@@ -144,9 +145,9 @@
           <p>These launches paired alpha.10 with alpha.9. See <code>evidence/alpha10/interactive/welcome.jsonl</code>. The alpha.11 comparison uses a fresh set of alpha.10 launches.</p>
         </details>
         <details id="previous9-prompt">
-          <summary>Earlier study · Bolt 5.0.0-alpha.9 · <code>f0a380a</code></summary>
+          <summary>Earlier study · NymCode 5.0.0-alpha.9 · <code>f0a380a</code></summary>
           <table>
-            <caption>Earlier first-prompt study across 100 launches of Bolt alpha.9 on Linux x86-64</caption>
+            <caption>Earlier first-prompt study across 100 launches of NymCode alpha.9 on Linux x86-64</caption>
             <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
             <tbody>
               <tr><th scope="row">Time</th><td data-previous9="time">0.59 ms</td><td data-previous9="time95">2.49 ms</td></tr>
@@ -156,9 +157,9 @@
           <p>These launches paired alpha.9 with alpha.8. See <code>evidence/alpha9/terminal/start.jsonl</code>. The alpha.10 comparison uses a fresh set of alpha.9 launches.</p>
         </details>
         <details id="previous-prompt">
-          <summary>Earlier study · Bolt 5.0.0-alpha.8 · <code>0fe0e4b</code></summary>
+          <summary>Earlier study · NymCode 5.0.0-alpha.8 · <code>0fe0e4b</code></summary>
           <table>
-            <caption>Earlier first-prompt study across 100 launches of Bolt alpha.8 on Linux x86-64</caption>
+            <caption>Earlier first-prompt study across 100 launches of NymCode alpha.8 on Linux x86-64</caption>
             <thead><tr><th scope="col">Measure</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>
             <tbody>
               <tr><th scope="row">Time</th><td data-previous="time">0.55 ms</td><td data-previous="time95">2.38 ms</td></tr>
@@ -171,7 +172,7 @@
     </section>
     <section id="lab" aria-labelledby="tools-title" hidden>
       <div class="tools-heading">
-        <h2 id="tools-title">Inside Bolt<span>.</span></h2>
+        <h2 id="tools-title">Inside NymCode<span>.</span></h2>
         <p>Compare startup, search and reads. Pick a build here without changing the CLI comparison.</p>
         <label class="study" hidden>Tool study <select id="tool-study" aria-controls="lab"></select></label>
       </div>
@@ -222,8 +223,8 @@
       <div>
         <p>Each condition had one warm-up and 100 measured runs. We varied the order across rounds. After sorting the values from lowest to highest, the median (p50) is the 50th value. The p95 is the 95th.</p>
         <p>In the five-CLI comparison, each process starts in a fresh sandbox with an isolated home and no external network. The machine can reuse cached file pages. Timing starts just before launching each process, after sandbox setup. No account or live model participates. The alpha.12 CLI trial ran on logical CPUs 2–4 alongside other work. Earlier trials used CPUs 0–3. Compare clients within a trial. Differences between releases can reflect scheduling and machine load.</p>
-        <p data-method="read-task" hidden><strong>Read a file.</strong> A local test provider asks for a 65-line Python file. The driver checks its contents, the final answer and the unchanged source. Bolt, Pi and Claude Code use native reads. Codex reads the file through the shell. Each CLI uses its own tools, prompts and session settings. Antigravity has no comparable result here.</p>
-        <p data-method="edit-task" hidden><strong>Edit a file.</strong> A scripted provider requests one read and one edit to <code>label.py</code>. Bolt checks a private patch against three protected text assertions and returns a receipt after two provider requests. Codex, Pi and Claude Code edit disposable working copies and return a final answer after three requests. We check the exact patch and inverse for Bolt and every output byte for the other CLIs. No inference runs.</p>
+        <p data-method="read-task" hidden><strong>Read a file.</strong> A local test provider asks for a 65-line Python file. The driver checks its contents, the final answer and the unchanged source. NymCode, Pi and Claude Code use native reads. Codex reads the file through the shell. Each CLI uses its own tools, prompts and session settings. Antigravity has no comparable result here.</p>
+        <p data-method="edit-task" hidden><strong>Edit a file.</strong> A scripted provider requests one read and one edit to <code>label.py</code>. NymCode checks a private patch against three protected text assertions and returns a receipt after two provider requests. Codex, Pi and Claude Code edit disposable working copies and return a final answer after three requests. We check the exact patch and inverse for NymCode and every output byte for the other CLIs. No inference runs.</p>
         <p data-method="terminal" hidden><strong>First screen.</strong> A 120 × 40 terminal answers a fixed set of startup queries. Palette queries receive no reply, so each tool’s fallback wait counts. We stop at an editor, a sign-in choice or an offline warning. Only editors and sign-in choices count as interactive. We submit no prompt and exclude display rendering. The PSS tab uses a separate set of 100 launches per client. It includes helpers observed in the isolated session. A changing process list or unreadable counter leaves a gap.</p>
         <p><strong>Version and help.</strong> We check each tool’s exit status, output stream and exact output against its own warm-up. The tools print different amounts of text. These command timings cannot predict interactive readiness or coding quality.</p>
         <p>All trials ran on a shared Linux x86-64 machine with an Intel Xeon Platinum 8573C, a four-CPU quota and a 16 GiB memory limit. Host activity can affect results. Other operating systems, processors and real projects can behave differently.</p>
@@ -233,6 +234,6 @@
       </div>
     </section>
   </main>
-  <footer class="wrap"><a class="brand" href="index.html"><img src="assets/bolt.svg" alt="" width="24" height="26">Bolt</a><a href="index.html#demo">See examples <span aria-hidden="true">→</span></a></footer>
+  <footer class="wrap"><a class="brand" href="index.html"><img src="assets/nymcode.svg" alt="" width="24" height="26">NymCode</a><a href="index.html#demo">See examples <span aria-hidden="true">→</span></a></footer>
 </body>
 </html>

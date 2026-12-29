@@ -23,7 +23,7 @@ RECORDS = {
     # Only offline replay reads this map. New captures require matching sources.
     "scripts/check_pricing11.py": (
         "b965abbac17dfb6eac1a818713053b26bd3b96e19659b043863ee032a8949d12",
-        "3c05351ebd8b406f18dabc05602388930fce73c116256b8429e11369b2be2053",
+        "59c5d9ed2a1ed75252e7d22f305500d3d0d6a46babbf18ac99989e2960ce9185",
     ),
 }
 

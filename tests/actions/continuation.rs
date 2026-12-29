@@ -15,7 +15,7 @@ fn failed(repo: &Repo) -> Run {
 fn continue_fresh_task_after_a_failed_change_without_replaying_the_parent() {
     let repo = Repo::new();
     let parent = failed(&repo);
-    let log = repo.state.join(format!("{}.bolt", parent.task()));
+    let log = repo.state.join(format!("{}.nymcode", parent.task()));
     let original = fs::read(&log).unwrap();
     let args = [FIX, &["--from", parent.task()]].concat();
     let next = repo.run(
@@ -224,7 +224,7 @@ fn a_fork_can_rewind_without_mutating_a_verified_parent() {
 fn a_torn_parent_cannot_supply_historical_patches() {
     let repo = Repo::new();
     let r = failed(&repo);
-    let path = repo.state.join(format!("{}.bolt", r.task()));
+    let path = repo.state.join(format!("{}.nymcode", r.task()));
     let mut body = fs::read(&path).unwrap();
     body.pop();
     fs::write(&path, body).unwrap();

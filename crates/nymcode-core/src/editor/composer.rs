@@ -459,7 +459,7 @@ mod tests {
         );
         assert_eq!(e.render("ask", size, &mut frame), "");
         e.key(21);
-        assert!(e.render("ask", size, &mut frame).contains("Ask Bolt"));
+        assert!(e.render("ask", size, &mut frame).contains("Ask NymCode"));
         assert_eq!(frame.erase(), "\r\x1b[1A\x1b[J");
     }
 

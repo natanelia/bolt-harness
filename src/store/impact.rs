@@ -240,7 +240,7 @@ impl Apply {
         if !self.preview && self.export_only.is_none() {
             r.limits.permit(Some(&r.scope.root), &[Right::Publish])?;
             return Err(Problem::blocked(format!(
-                "Exclusive checkout access is unavailable. No host changes. Use bh apply {} --preview or bh export {} --out NEW_DIR.",
+                "Exclusive checkout access is unavailable. No host changes. Use nymcode apply {} --preview or nymcode export {} --out NEW_DIR.",
                 r.task, r.task
             )));
         }

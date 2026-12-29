@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the historical sessions page offline with actual Bolt journals and generated projects."""
+"""Check the historical sessions page offline with actual NymCode journals and generated projects."""
 import argparse
 import json
 import os
@@ -40,19 +40,19 @@ def without_final_record(body):
     raise ValueError("Incomplete baseline journal")
 
 
-def exercise(bh, root):
+def exercise(nymcode, root):
     state, left, right = root / "private", root / "left", root / "right"
     for base in (left, right):
         base.mkdir()
         (base / "entry.py").write_bytes(b"fixture_source = 1\n")
-    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "BOLT_MANAGED_POLICY") if k in os.environ}
+    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "NYMCODE_MANAGED_POLICY") if k in os.environ}
     env.update(HOME=str(root), USERPROFILE=str(root), PATH="", LANG="C.UTF-8", TERM="dumb",
                TMPDIR=str(root), TEMP=str(root), TMP=str(root))
     issued = set()
     pages = 0
 
     def invoke(*args, data=b"", code=0, excluded=(), invalid=False):
-        proc = subprocess.run([bh, "--state", state, "--bare", "--json", *args],
+        proc = subprocess.run([nymcode, "--state", state, "--bare", "--json", *args],
                               input=data, env=env, cwd=root, capture_output=True, timeout=10)
         require(proc.returncode == code, f"{args[0]} exited {proc.returncode}, expected {code}")
         require(all(value.encode() not in proc.stdout + proc.stderr for value in excluded),
@@ -129,7 +129,7 @@ def exercise(bh, root):
     (left / "entry.py").rename(left / "moved.py")
     invoke("review", a[1][-1], code=5)
     page(local)
-    first, last = (state / f"{key}.bolt" for key in a[1])
+    first, last = (state / f"{key}.nymcode" for key in a[1])
     for path in (first, last, checkpoint(a[0])):
         data, old = path.read_bytes(), path.stat().st_mtime_ns
         path.write_bytes(data[:-1])
@@ -185,7 +185,7 @@ def exercise(bh, root):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bh", type=Path, help="Trusted executable with the sessions command")
-    binary = parser.parse_args().bh.resolve(strict=True)
-    with tempfile.TemporaryDirectory(prefix="bolt session check ") as tmp:
+    parser.add_argument("nymcode", type=Path, help="Trusted executable with the sessions command")
+    binary = parser.parse_args().nymcode.resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="nymcode session check ") as tmp:
         exercise(binary, Path(tmp).resolve())

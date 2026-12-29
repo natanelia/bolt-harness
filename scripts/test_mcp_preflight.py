@@ -44,14 +44,14 @@ class Preflight(unittest.TestCase):
         calls = replay(replies())
         self.assertEqual([r.get("id") for r in calls], [1, None, 2, 3, 4, 5])
         self.assertEqual([c["params"]["name"] for c in calls[3:]],
-                         ["bolt_start", "bolt_inspect", "bolt_finish"])
+                         ["nymcode_start", "nymcode_inspect", "nymcode_finish"])
         self.assertEqual(calls[4]["params"]["arguments"], dict(path=FILE, start=7, end=7, query=""))
         self.assertEqual(calls[5]["params"]["arguments"]["refs"], ["fresh"])
         self.assertNotIn(FIXTURE["DEMO"]["LINE"].strip(), json.dumps(calls))
 
     def test_refuses_changed_scope_or_evidence(self):
         for change in (
-            lambda r: r[1]["tools"].append(dict(name="bolt_change")),
+            lambda r: r[1]["tools"].append(dict(name="nymcode_change")),
             lambda r: r[2][0]["selection"][0].update(editable=True),
             lambda r: r[2][0]["selection"][0].update(bytes=313),
             lambda r: r[2][0]["selection"][0].update(bytes=314.0),
@@ -70,7 +70,7 @@ class Preflight(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     replay(rows)
 
-    def test_invalid_file_selection_never_launches_bolt(self):
+    def test_invalid_file_selection_never_launches_nymcode(self):
         binary = Path(sys.executable).resolve()
         with tempfile.TemporaryDirectory() as root, patch("subprocess.Popen") as launch:
             for path in ("../example", "/absolute", "a//b", "a\\b", "C:example", "--scope"):

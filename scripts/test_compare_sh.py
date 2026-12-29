@@ -18,7 +18,7 @@ class CompareLauncher(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
-        self.root = self.home / "Bolt preview"
+        self.root = self.home / "NymCode preview"
         self.root.mkdir()
         self.platform = ARCH[platform.machine()]
         shutil.copyfile(ROOT / "compare.sh", self.root / "compare.sh")
@@ -54,10 +54,10 @@ class CompareLauncher(unittest.TestCase):
         self.assertEqual(self.invoke("--recorded-alpha10", "--recorded").returncode, 2)
         self.assertEqual(self.invoke("--recorded-alpha11", "--recorded").returncode, 2)
         self.assertEqual(self.invoke("--recorded-alpha12").returncode, 2)
-        self.assertFalse(list(self.home.glob("bolt-files.*")))
+        self.assertFalse(list(self.home.glob("nymcode-files.*")))
 
     def test_bad_counts_and_missing_codex_stop_before_creating_a_lab(self):
-        self.executable(self.root / "bh")
+        self.executable(self.root / "nymcode")
         for count in ("", "-1", "0", "1001", "7" * 40):
             with self.subTest(count=count):
                 self.assertEqual(self.invoke("--cycles", count).returncode, 2)
@@ -66,24 +66,24 @@ class CompareLauncher(unittest.TestCase):
         result = self.invoke("--codex", path=str(self.home))
         self.assertEqual(result.returncode, 2)
         self.assertIn("needs Codex", result.stderr)
-        self.assertFalse(list(self.home.glob("bolt-files.*")))
+        self.assertFalse(list(self.home.glob("nymcode-files.*")))
 
     def test_legacy_release_does_not_replace_a_missing_build(self):
-        self.executable(self.root / "dist/alpha6" / self.platform / "bh")
-        (self.root / "bh").mkdir()  # Searchable directories are not executables.
+        self.executable(self.root / "dist/alpha6" / self.platform / "nymcode")
+        (self.root / "nymcode").mkdir()  # Searchable directories are not executables.
         result = self.invoke("--local")
         self.assertEqual(result.returncode, 2)
         self.assertIn("cargo build --locked --release", result.stderr)
-        self.assertFalse(list(self.home.glob("bolt-files.*")))
+        self.assertFalse(list(self.home.glob("nymcode-files.*")))
 
     def test_packaged_binary_precedes_local_build(self):
         if not Path("/sys/fs/cgroup/cpu.max").is_file() or "model name" not in Path("/proc/cpuinfo").read_text():
             self.skipTest("Comparison requires cgroup v2 and CPU model metadata")
         for tool in ("codex", "rg"):
             self.executable(self.home / tool)
-        for name, mode, driver in (("target/release/bh", "--local", "bench_local.py"),
-                                   (f"bin/{self.platform}/bh", "--codex", "compare_codex.py"),
-                                   ("bh", "--local", "bench_local.py")):
+        for name, mode, driver in (("target/release/nymcode", "--local", "bench_local.py"),
+                                   (f"bin/{self.platform}/nymcode", "--codex", "compare_codex.py"),
+                                   ("nymcode", "--local", "bench_local.py")):
             with self.subTest(name=name):
                 self.executable(self.root / name)
                 result = self.invoke(mode, "--cycles", "1")
@@ -98,12 +98,12 @@ class CompareLauncher(unittest.TestCase):
                 self.assertEqual(argv[:2], [str(self.root / "scripts" / driver), str(self.root / name)])
                 self.assertEqual(argv[-4:-2], ["--cycles", "1"])
 
-    def test_default_is_bolt_only_and_long_runs_keep_per_trial_deadlines(self):
+    def test_default_is_nymcode_only_and_long_runs_keep_per_trial_deadlines(self):
         if not Path("/sys/fs/cgroup/cpu.max").is_file() or "model name" not in Path("/proc/cpuinfo").read_text():
             self.skipTest("Comparison requires cgroup v2 and CPU model metadata")
         for tool in ("codex", "rg"):
             self.executable(self.home / tool)
-        self.executable(self.root / "bh")
+        self.executable(self.root / "nymcode")
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stderr)
         argv = json.loads(result.stdout.splitlines()[-1])

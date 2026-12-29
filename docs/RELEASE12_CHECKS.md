@@ -1,5 +1,7 @@
 # Check Bolt 5.0.0-alpha.12
 
+> **Legacy release guide.** These instructions use the original Bolt downloads and commands. To install NymCode, follow the [source build and migration guide](BASH_INSTALL.md).
+
 Use a trusted checkout or the source archive on Linux x86-64 with Python 3.11 or later. The [release reader](../scripts/check_release12.py) verifies saved records offline. A passing result covers only the groups listed under `checked`. Review `not_checked` before relying on it. The download is unsigned.
 
 ## 1. Check the controller

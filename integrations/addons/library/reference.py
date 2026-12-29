@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Attach one reviewed local reference to Bolt through a single-use MCP channel.
+"""Attach one reviewed local reference to NymCode through a single-use MCP channel.
 
 Use --probe to inspect the service or --check-profile to compare one local
 selection. Run --review before --approve, with the same task after --.
-Only use a trusted launcher, Python and bh installation.
+Only use a trusted launcher, Python and nymcode installation.
 """
 import argparse
 from contextlib import contextmanager
@@ -22,7 +22,7 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve()
 LIMIT = 4096
 PROTOCOL = "2025-11-25"
-SERVER = {"name": "bolt-reference", "version": "1.0"}
+SERVER = {"name": "nymcode-reference", "version": "1.0"}
 TOOL = {
     "name": "reference.read",
     "description": "Read the exact local reference selected by the developer.",
@@ -59,7 +59,7 @@ def message(pairs):
 
 
 def serve(payload, channel, output):
-    """Answer the four exact Bolt messages once. A probe never has a payload."""
+    """Answer the four exact NymCode messages once. A probe never has a payload."""
     for method, index in (("initialize", 1), ("notifications/initialized", None),
                           ("tools/list", 2), ("tools/call", 3)):
         raw = channel.readline(65537)
@@ -74,7 +74,7 @@ def serve(payload, channel, output):
             if not isinstance(version, str) or not 1 <= len(version) <= 128:
                 raise ValueError("invalid client")
             params = {"protocolVersion": PROTOCOL, "capabilities": {},
-                      "clientInfo": {"name": "bolt", "version": version}}
+                      "clientInfo": {"name": "nymcode", "version": version}}
             result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {}}, "serverInfo": SERVER}
         elif index == 2:
             params, result = {}, {"tools": [TOOL]}
@@ -131,7 +131,7 @@ def read_reference(path, project):
     text = data.decode()
     if not text.strip() or any(not c.isprintable() and c not in "\t\n\r" for c in text):
         raise SelectionError("Select a nonempty, plain UTF-8 reference.")
-    # This is only an early check. Bolt independently screens decoded MCP data.
+    # This is only an early check. NymCode independently screens decoded MCP data.
     if text.strip().startswith(("{", "[")) and text.strip().endswith(("}", "]")):
         raise SelectionError("Use plain prose for a reference. Structured documents are unsupported.")
     if re.search(r"(?i)client_secret|access_token|refresh_token|session_token|-----BEGIN |authorization:|bearer |ghp_|github_pat_|xoxb-|sk-[\w-]{10,}|"
@@ -142,26 +142,26 @@ def read_reference(path, project):
 
 
 def environment(provider):
-    keys = ["HOME", "XDG_STATE_HOME", "BOLT_MANAGED_POLICY", "LANG", "LC_ALL", "TERM", "NO_COLOR"]
+    keys = ["HOME", "XDG_STATE_HOME", "NYMCODE_MANAGED_POLICY", "LANG", "LC_ALL", "TERM", "NO_COLOR"]
     if provider == "chatgpt":
         keys += ["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"]
     if provider == "local":
-        keys.append("BOLT_LOCAL_SECRET")
+        keys.append("NYMCODE_LOCAL_SECRET")
     if provider == "bedrock":
         keys.append("AWS_BEARER_TOKEN_BEDROCK")
     return {"PATH": "/usr/bin:/bin", **{key: os.environ[key] for key in keys if key in os.environ}}
 
 
-def supervise(bolt):
-    # A terminal sends Ctrl-C to Bolt directly. Keep the launcher alive while
+def supervise(nymcode):
+    # A terminal sends Ctrl-C to NymCode directly. Keep the launcher alive while
     # chat handles it. Forward termination also when addressed only to us.
     def forward(signum, _frame):
         if signum != signal.SIGINT or not os.isatty(0):
-            bolt.send_signal(signum)
+            nymcode.send_signal(signum)
 
     saved = {sig: signal.signal(sig, forward) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     try:
-        status = bolt.wait()
+        status = nymcode.wait()
     finally:
         for sig, action in saved.items():
             signal.signal(sig, action)
@@ -192,9 +192,9 @@ def launch(argv, env, data):
                     raise SelectionError("Reference did not fit the private transfer pipe.")
                 writer.close()
                 fd = client.fileno()
-                with subprocess.Popen(argv, env=dict(env, BOLT_MCP_FD=str(fd)), pass_fds=(fd,)) as bolt:
+                with subprocess.Popen(argv, env=dict(env, NYMCODE_MCP_FD=str(fd)), pass_fds=(fd,)) as nymcode:
                     client.close()
-                    return supervise(bolt)
+                    return supervise(nymcode)
             finally:
                 client.close()
                 try:
@@ -210,7 +210,7 @@ def profile_file(selected, project):
     temp = Path("/tmp").resolve(strict=True)
     if temp.is_relative_to(project):
         raise SelectionError("Temporary profile must be outside the project.")
-    with TemporaryDirectory(dir=temp, prefix="bolt-reference-") as tmp:
+    with TemporaryDirectory(dir=temp, prefix="nymcode-reference-") as tmp:
         selection = Path(tmp) / "selection.json"
         with os.fdopen(os.open(selection, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as out:
             out.write(compact(selected))
@@ -219,12 +219,12 @@ def profile_file(selected, project):
 
 def main(arguments):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("bh", type=Path, help="Trusted absolute Bolt binary")
+    parser.add_argument("nymcode", type=Path, help="Trusted absolute NymCode binary")
     parser.add_argument("--base", type=Path, required=True, help="Project root")
     parser.add_argument("--reference", type=Path, help="Owned, external .txt or .md file (4096 bytes maximum)")
     parser.add_argument("--provider", choices=["session", "local", "chatgpt", "bedrock"])
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--probe", action="store_true", help="Ask Bolt for the inventory, without any reference")
+    mode.add_argument("--probe", action="store_true", help="Ask NymCode for the inventory, without any reference")
     mode.add_argument("--check-profile", action="store_true",
                       help="Check the selected --reference profile without sending its text or calling a tool")
     mode.add_argument("--review", action="store_true", help="Print the profile and approval ID without dispatch")
@@ -232,24 +232,24 @@ def main(arguments):
     split = arguments.index("--") if "--" in arguments else len(arguments)
     options = parser.parse_args(arguments[:split])
     task = arguments[split + 1:]
-    if sys.platform not in ("linux", "darwin") or "BOLT_MCP_FD" in os.environ:
+    if sys.platform not in ("linux", "darwin") or "NYMCODE_MCP_FD" in os.environ:
         parser.error("Use Linux or macOS without a preselected MCP connection.")
     base = options.base.resolve(strict=True)
-    bh = options.bh.resolve(strict=True)
-    if (not options.bh.is_absolute() or not bh.is_file() or not base.is_dir()
-            or HERE.is_relative_to(base) or bh.is_relative_to(base)):
-        parser.error("Use a project directory and a trusted launcher and absolute bh outside it.")
+    nymcode = options.nymcode.resolve(strict=True)
+    if (not options.nymcode.is_absolute() or not nymcode.is_file() or not base.is_dir()
+            or HERE.is_relative_to(base) or nymcode.is_relative_to(base)):
+        parser.error("Use a project directory and a trusted launcher and absolute nymcode outside it.")
     env = environment(options.provider)
     if options.probe:
         if options.reference or options.provider or task:
             parser.error("A probe takes no reference, provider or task.")
-        return launch([bh, "mcp-probe", "--base", base, "--json"], env, b"")
+        return launch([nymcode, "mcp-probe", "--base", base, "--json"], env, b"")
     if options.check_profile:
         if not options.reference or options.provider or split < len(arguments):
             parser.error("A profile check requires --reference and takes no provider or task.")
         selected = profile(read_reference(options.reference, base))
         with profile_file(selected, base) as selection:
-            argv = [bh, "--bare", "mcp-probe", "--base", base, "--mcp-server", selection, "--json"]
+            argv = [nymcode, "--bare", "mcp-probe", "--base", base, "--mcp-server", selection, "--json"]
             # The service gets an empty pipe even if a client unexpectedly tries to call it.
             return launch(argv, env, b"")
     if (not options.reference or not options.provider or task[:1] not in (["ask"], ["chat"])
@@ -259,10 +259,10 @@ def main(arguments):
         parser.error("Use ask for attached session input. Chat owns the terminal.")
     data = read_reference(options.reference, base)
     selected = profile(data)
-    scope = {"schema": "bolt.reference/1", "bh": str(bh), "project": str(base),
+    scope = {"schema": "bolt.reference/1", "nymcode": str(nymcode), "project": str(base),
              "reference": str(options.reference), "bytes": len(data), "command": task[0],
              "provider": options.provider, "profile": selected}
-    approval = digest(compact([scope, task, os.getcwd(), env.get("BOLT_MANAGED_POLICY")]))
+    approval = digest(compact([scope, task, os.getcwd(), env.get("NYMCODE_MANAGED_POLICY")]))
     if options.review:
         # The user reviews the text locally. Do not copy contents or task text to logs.
         print(json.dumps(dict(scope, approval=approval), indent=2))
@@ -270,7 +270,7 @@ def main(arguments):
     if options.approve != approval:
         parser.error("Approval does not match this reference and task. Review the selection again.")
     with profile_file(selected, base) as selection:
-        argv = [bh, "--bare", task[0], "--base", base, "--mcp-server", selection,
+        argv = [nymcode, "--bare", task[0], "--base", base, "--mcp-server", selection,
                 "--provider", options.provider, *task[1:]]
         return launch(argv, env, data)
 

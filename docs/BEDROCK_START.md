@@ -1,8 +1,8 @@
-# Use Amazon Bedrock in Bolt
+# Use Amazon Bedrock in NymCode
 
-Open Bolt in your project. Type **`/login bedrock`** or choose **Amazon Bedrock** from `/login`.
+Open NymCode in your project. Type **`/login bedrock`** or choose **Amazon Bedrock** from `/login`.
 
-1. Choose your AWS profile. Type part of its name to filter the list or move with the arrow keys. For a name that begins with an account number, keep typing the digits. Press Ctrl+U to clear the filter. If you use AWS IAM Identity Center, Bolt offers to open your browser when the session needs a refresh.
+1. Choose your AWS profile. Type part of its name to filter the list or move with the arrow keys. For a name that begins with an account number, keep typing the digits. Press Ctrl+U to clear the filter. If you use AWS IAM Identity Center, NymCode offers to open your browser when the session needs a refresh.
 2. Check the region and choose a model enabled for your account. To use another one, choose **Enter a model or inference profile ID**. You can also change the region.
 3. Confirm the profile, region, model and AWS charges. Choose **Use and remember selection** to keep these choices for later. In a new chat, `/login bedrock` offers your saved selection. Press Esc to leave an existing connection unchanged.
 
@@ -12,18 +12,18 @@ Choose `/permissions` and **Read only** to explore a project first. Try asking �
 
 ## Already use AWS?
 
-Bolt reads the standard [AWS configuration and credentials files](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html) when you open the Bedrock picker. It leaves those files alone. A named profile can keep its region in `~/.aws/config` and keys in `~/.aws/credentials`. Windows uses the corresponding files under the user profile.
+NymCode reads the standard [AWS configuration and credentials files](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html) when you open the Bedrock picker. It leaves those files alone. A named profile can keep its region in `~/.aws/config` and keys in `~/.aws/credentials`. Windows uses the corresponding files under the user profile.
 
 | Your setup | What to choose |
 | --- | --- |
-| Long-lived IAM keys, temporary keys with a session token, or a Bedrock bearer key | Select the named or default profile. Bolt handles these directly. |
-| [IAM Identity Center](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html), a cached AWS login, or an assumed role with a supported source profile | Select the profile. Install a current [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) with `configure export-credentials`. Bolt can open browser sign-in for the SSO source. For an expired AWS login, refresh it in AWS CLI. |
+| Long-lived IAM keys, temporary keys with a session token, or a Bedrock bearer key | Select the named or default profile. NymCode handles these directly. |
+| [IAM Identity Center](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html), a cached AWS login, or an assumed role with a supported source profile | Select the profile. Install a current [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) with `configure export-credentials`. NymCode can open browser sign-in for the SSO source. For an expired AWS login, refresh it in AWS CLI. |
 | Credentials already in the terminal | Choose **AWS credentials from this terminal** or **Bedrock key from this terminal**. This is optional. |
-| A [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) | Choose **Paste a Bedrock API key**. Paste only at the hidden prompt. Use it for this chat or choose to save it encrypted in Bolt’s local vault. |
+| A [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) | Choose **Paste a Bedrock API key**. Paste only at the hidden prompt. Use it for this chat or choose to save it encrypted in NymCode’s local vault. |
 
-For a profile, Bolt saves the selection without copying AWS credentials into its vault. The active connection keeps credentials in process memory. For a saved pasted key, Bolt uses its existing secure storage and may ask for a local passphrase. Never put a secret into the chat composer, command arguments or a project file.
+For a profile, NymCode saves the selection without copying AWS credentials into its vault. The active connection keeps credentials in process memory. For a saved pasted key, NymCode uses its existing secure storage and may ask for a local passphrase. Never put a secret into the chat composer, command arguments or a project file.
 
-Bolt respects `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` with absolute paths. `AWS_PROFILE` or `AWS_DEFAULT_PROFILE` highlights a preferred profile. `AWS_REGION` or `AWS_DEFAULT_REGION` can supply a region for a new selection. Explicit launch settings and saved choices take precedence over these region defaults. Bolt displays the destination before you confirm.
+NymCode respects `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` with absolute paths. `AWS_PROFILE` or `AWS_DEFAULT_PROFILE` highlights a preferred profile. `AWS_REGION` or `AWS_DEFAULT_REGION` can supply a region for a new selection. Explicit launch settings and saved choices take precedence over these region defaults. NymCode displays the destination before you confirm.
 
 ## Change or disconnect
 
@@ -34,9 +34,9 @@ Bolt respects `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` with absolute 
 
 ## Troubleshooting
 
-**Missing profile.** Open Bolt in a project separate from your AWS files. Bolt reads regular files outside the project, up to 512 KiB each. It rejects links and ambiguous configuration. On Unix, use files you own with no group or other write permission. Shared-file discovery is off in `--bare`. A config with only a region can supply a default for a pasted key.
+**Missing profile.** Open NymCode in a project separate from your AWS files. NymCode reads regular files outside the project, up to 512 KiB each. It rejects links and ambiguous configuration. On Unix, use files you own with no group or other write permission. Shared-file discovery is off in `--bare`. A config with only a region can supply a default for a pasted key.
 
-**Profile requires a helper.** Bolt looks for AWS CLI v2 in standard installation locations, including Homebrew and Windows Program Files. Bolt skips project executables. Custom credential processes, web identity, metadata services, interactive MFA prompts and CLI plugins are outside this sign-in flow. Settings such as custom endpoints, trust roots or executable helpers can prevent CLI-assisted login. Use a standard profile, temporary AWS credentials or a Bedrock key instead. With a remote terminal, complete AWS SSO outside Bolt first.
+**Profile requires a helper.** NymCode looks for AWS CLI v2 in standard installation locations, including Homebrew and Windows Program Files. NymCode skips project executables. Custom credential processes, web identity, metadata services, interactive MFA prompts and CLI plugins are outside this sign-in flow. Settings such as custom endpoints, trust roots or executable helpers can prevent CLI-assisted login. Use a standard profile, temporary AWS credentials or a Bedrock key instead. With a remote terminal, complete AWS SSO outside NymCode first.
 
 **Model denied.** Check IAM permission to invoke the model, your AWS session, the [supported commercial region](../src/provider/bedrock.rs), and the model’s support for [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) with named tool choice. The shortcuts are suggestions. Enter a model or inference profile ID directly if needed. URLs, ARNs and display names are unsupported.
 

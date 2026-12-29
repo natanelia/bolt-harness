@@ -16,7 +16,7 @@ fn call(c: &mut Client, id: u32, name: &str, args: Value) -> Value {
         c,
         id,
         "tools/call",
-        json!({"name":format!("bolt_{name}"),"arguments":args}),
+        json!({"name":format!("nymcode_{name}"),"arguments":args}),
     );
     let text = r["result"]["content"][0]["text"]
         .as_str()
@@ -129,7 +129,7 @@ fn read_only_clients_cannot_widen_scope_or_call_unoffered_tools() {
         &mut c,
         3,
         "tools/call",
-        json!({"name":"bolt_start","arguments":{"mode":"ask","goal":"Q","base":"../"}}),
+        json!({"name":"nymcode_start","arguments":{"mode":"ask","goal":"Q","base":"../"}}),
     );
     assert_eq!(spoof["error"]["code"], -32602);
     let denied = call(&mut c, 4, "start", json!({"goal":"fix","mode":"fix"}));
@@ -142,7 +142,7 @@ fn read_only_clients_cannot_widen_scope_or_call_unoffered_tools() {
         &mut c,
         7,
         "tools/call",
-        json!({"name":"bolt_inspect","arguments":{"op":"run","name":"required"}}),
+        json!({"name":"nymcode_inspect","arguments":{"op":"run","name":"required"}}),
     );
     assert_eq!(invalid["error"]["code"], -32602);
     let r = call(
@@ -156,7 +156,7 @@ fn read_only_clients_cannot_widen_scope_or_call_unoffered_tools() {
         &mut c,
         8,
         "tools/call",
-        json!({"name":"bolt_inspect","arguments":{"path":"src/view.ts"}}),
+        json!({"name":"nymcode_inspect","arguments":{"path":"src/view.ts"}}),
     );
     assert!(replay["error"].is_object());
     let r = call(
@@ -256,7 +256,7 @@ fn explicit_connection_can_fork_a_private_proposal_but_model_arguments_cannot() 
         &mut c,
         2,
         "tools/call",
-        json!({"name":"bolt_start","arguments":{
+        json!({"name":"nymcode_start","arguments":{
         "goal":"Fix it","mode":"fix","from":"00000000000000000000000000000000"}}),
     );
     assert_eq!(forged["error"]["code"], -32602);
@@ -331,7 +331,7 @@ fn ask_offers_a_single_line_citation_without_changing_required_fields() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|t| t["name"] == "bolt_inspect")
+        .find(|t| t["name"] == "nymcode_inspect")
         .unwrap()["inputSchema"];
     assert_eq!(schema["properties"]["include_line"]["type"], "boolean");
     assert!(
@@ -383,7 +383,7 @@ fn mcp_groups_bound_double_escaping_and_reject_the_entire_oversize_request() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|t| t["name"] == "bolt_inspect")
+        .find(|t| t["name"] == "nymcode_inspect")
         .unwrap()["inputSchema"];
     assert_eq!(schema["properties"]["files"]["maxItems"], 16);
     let opened = call(
@@ -447,7 +447,7 @@ fn largest_mcp_read_fits_even_with_nested_paths_splits_and_escaped_id() {
     );
     let id = "\\".repeat(128);
     c.send(json!({"jsonrpc":"2.0","id":id,"method":"tools/call",
-        "params":{"name":"bolt_inspect","arguments":{"files":paths}}}));
+        "params":{"name":"nymcode_inspect","arguments":{"files":paths}}}));
     let rpc = c.read();
     assert_eq!(rpc["id"], id);
     assert_eq!(rpc["result"]["isError"], false);
@@ -494,7 +494,7 @@ fn focus_is_an_optional_inspection_inside_the_existing_mcp_scope() {
         &mut c,
         3,
         "tools/call",
-        json!({"name":"bolt_start","arguments":{
+        json!({"name":"nymcode_start","arguments":{
             "goal":"Fix label", "mode":"fix", "focus":null
         }}),
     );
@@ -584,7 +584,7 @@ fn one_inspect_tool_can_recall_and_replace_without_retransmitting_the_preimage()
     let tools = offered["result"]["tools"].as_array().unwrap();
     let inspect: Vec<_> = tools
         .iter()
-        .filter(|t| t["name"] == "bolt_inspect")
+        .filter(|t| t["name"] == "nymcode_inspect")
         .collect();
     assert_eq!(inspect.len(), 1);
     assert_eq!(
@@ -734,7 +734,7 @@ fn opening_queries_validate_before_claiming_the_single_start() {
             &mut c,
             3 + i as u32,
             "tools/call",
-            json!({"name":"bolt_start","arguments":{
+            json!({"name":"nymcode_start","arguments":{
                 "goal":"Fix", "mode":"fix","focus_queries":terms
             }}),
         );

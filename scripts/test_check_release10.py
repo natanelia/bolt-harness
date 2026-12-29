@@ -229,7 +229,7 @@ class Preview(unittest.TestCase):
                 self.files[path.relative_to(self.root).as_posix()] = path.read_bytes()
         with redirect_stdout(io.StringIO()):
             for target in examples.PACKAGES:
-                members = self.files | {name: self.items[key] for name, key in examples.binaries(target).items()}
+                members = self.files | {name: self.items[key] for name, key in examples.binaries(target, "bh").items()}
                 package.make_archive(self.dist, gate.TITLE + "-" + target, members, 1700000000,
                                      examples.suffix(target) == ".zip")
         put(self.dist / (gate.TITLE + "-linux-guest.tar.gz"), self.guest)

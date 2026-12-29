@@ -18,14 +18,14 @@ const PREFIX: &str = "session-";
 
 fn fail() -> Problem {
     Problem::recovery(
-        "Session checkpoint is incomplete or inconsistent. Inspect individual tasks with bh tasks and bh recover. No retry.",
+        "Session checkpoint is incomplete or inconsistent. Inspect individual tasks with nymcode tasks and nymcode recover. No retry.",
     )
 }
 
 fn file_name(id: &str) -> Result<String> {
     if !valid_hex(id, 32) {
         return Err(Problem::blocked(
-            "Use a complete session ID. Create one with bh session new.",
+            "Use a complete session ID. Create one with nymcode session new.",
         ));
     }
     Ok(format!("{PREFIX}{id}.bin"))
@@ -207,7 +207,7 @@ impl Checkpoint {
         let task = hex::encode(&last[..16]);
         let unavailable = || {
             Problem::recovery(format!(
-                "Cannot confirm session task {task}. Inspect bh recover {task}. No action started."
+                "Cannot confirm session task {task}. Inspect nymcode recover {task}. No action started."
             ))
         };
         let (receipt, _) = store.load(&task).map_err(|_| unavailable())?;
@@ -443,7 +443,7 @@ pub fn list(
     let mut incomplete = false;
     // A row is a full reference. At phone widths, leave the exact ID to
     // /session N rather than showing a clipped name that cannot be used.
-    let narrow = page.is_some() && bolt_core::terminal::size().0 < 75;
+    let narrow = page.is_some() && nymcode_core::terminal::size().0 < 75;
     let mut text = if narrow {
         format!(
             "Project sessions · historical results\n  From the {HISTORY_WINDOW} latest checkpoints."
@@ -509,7 +509,7 @@ pub fn list(
     } else if page.is_some() {
         text.push_str("\n\n  /session 1  Inspect row 1    /session open 1  Continue there.\n  /session new  Start a saved session. A full ID works in place of a row.");
     } else {
-        text.push_str("\n\n  Inspect with bh session ID or continue with bh chat --session ID.\n  Use the same --base and --state.");
+        text.push_str("\n\n  Inspect with nymcode session ID or continue with nymcode chat --session ID.\n  Use the same --base and --state.");
     }
     if incomplete {
         text.push_str(if narrow {
@@ -661,7 +661,7 @@ impl Command {
                 ));
             } else {
                 text.push_str(&format!(
-                    "\n  More references · bh session {id} --after {through}"
+                    "\n  More references · nymcode session {id} --after {through}"
                 ));
             }
         }

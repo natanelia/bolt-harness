@@ -16,7 +16,8 @@ class HistoricalReaders(unittest.TestCase):
     def test_every_pin_is_distinct_and_current(self):
         for name, (old, new) in drivers.PROFILES.items():
             with self.subTest(name=name):
-                folder = {"bench_grouped.py": "experiments/addons/grouped-search",
+                folder = {"checkout.py": "integrations/mcp", "handbook.py": "integrations/addons",
+                          "bench_grouped.py": "experiments/addons/grouped-search",
                           "peer.py": "integrations/local", "chatgpt_server.py": "tests/fixtures"}.get(
                     name, "scripts")
                 self.assertNotEqual(old, new)

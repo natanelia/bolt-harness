@@ -110,7 +110,7 @@ impl Session {
                 .permit(Some(&project), &[Right::Read, Right::Export])
         })?;
         ui.answer(
-            &format!("Exported verified patch and inverse · checkout untouched\n  Seal      {}\n  Read back with bh verify-export {task} --dir DIR", result.seal),
+            &format!("Exported verified patch and inverse · checkout untouched\n  Seal      {}\n  Read back with nymcode verify-export {task} --dir DIR", result.seal),
             json!({"seal":result.seal,"host_changes":false}),
         )
     }

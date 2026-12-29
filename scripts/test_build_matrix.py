@@ -45,7 +45,7 @@ class CompilerDirectories(unittest.TestCase):
                         (root/"release").mkdir()
                         (root/"release/tool").write_bytes(b"compiler")
                     (root/target/"release").mkdir(parents=True)
-                    (root/target/"release/bh.ll").write_bytes(b"generated")
+                    (root/target/"release/nymcode.ll").write_bytes(b"generated")
                 self.assertFalse((root/target).exists())
             with ir_workspace(out, None, target) as private:
                 self.assertFalse((private/"release/tool").exists())
@@ -56,7 +56,7 @@ class CompilerDirectories(unittest.TestCase):
             out = Path(tmp).resolve()
             host = out/"shared"
             target = "x86_64-unknown-linux-musl"
-            stale = host/target/"release/bh.ll"
+            stale = host/target/"release/nymcode.ll"
             stale.parent.mkdir(parents=True)
             stale.write_bytes(b"earlier")
             for cache, name in ((host, target), (out, target), (host, ".."), (host, "/")):

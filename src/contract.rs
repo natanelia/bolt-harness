@@ -211,7 +211,7 @@ pub fn checker_id() -> String {
                 POLICY.as_bytes(),
                 guest::PROFILE.as_bytes(),
                 guest::IMAGE.as_bytes(),
-                env!("BOLT_CHECKER_SOURCES").as_bytes(),
+                env!("NYMCODE_CHECKER_SOURCES").as_bytes(),
             ],
         )
     })

@@ -98,7 +98,7 @@ fn no_query_or_unrequested_source_body_is_persisted() {
     );
     run.expect("answered", 0);
     let details = repo.run(&["explain", run.task()], &[]);
-    let data = fs::read(repo.state.join(format!("{}.bolt", run.task()))).unwrap();
+    let data = fs::read(repo.state.join(format!("{}.nymcode", run.task()))).unwrap();
     for text in [
         String::from_utf8_lossy(&data).as_ref(),
         details.text.as_str(),

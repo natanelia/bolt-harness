@@ -108,10 +108,10 @@ impl Frame {
             if ghost {
                 composer.prefix(
                     &mut out,
-                    if width >= 45 {
-                        "Ask Bolt to build, fix, or explain…"
+                    if width >= 48 {
+                        "Ask NymCode to build, fix, or explain…"
                     } else {
-                        "Ask Bolt…"
+                        "Ask NymCode…"
                     },
                     false,
                 );

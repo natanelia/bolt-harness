@@ -23,8 +23,8 @@ def license_check(root):
                "--prefix", "none", "--format", "{p}", "-e", "normal,build"]
     text = subprocess.check_output(command, cwd=root / bundle.LOCAL / "native", text=True)
     names = {tuple(row.split()[:2]) for row in text.splitlines()}
-    require(("bh-local", "v"+bundle.VERSION) in names, "Wrong launcher version")
-    names.remove(("bh-local", "v"+bundle.VERSION))
+    require(("nymcode-local", "v"+bundle.VERSION) in names, "Wrong launcher version")
+    names.remove(("nymcode-local", "v"+bundle.VERSION))
     transaction = (root / "THIRD_PARTY_NOTICES.txt").read_text().splitlines()
     require(names and all(any(line.startswith(f"{crate} {version}   ") for line in transaction)
                           and (root / "licenses/crates" / (crate + "-" + version[1:])).is_dir()
@@ -37,7 +37,7 @@ def run(options):
             "Use python3 -IB on Linux with child subreapers")
     expected = bundle.files(options.app, options.launcher, options.distribution, options.sha256)
     report = bundle.verify(options.archive, expected)
-    with tempfile.TemporaryDirectory(prefix="bolt-local-bundle-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-local-bundle-") as tmp:
         root = Path(tmp) / bundle.NAME
         # Materialize only known bytes. No archive extraction with attacker-controlled paths.
         for key, data in expected.items():

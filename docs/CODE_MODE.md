@@ -1,15 +1,15 @@
 # Code Mode
 
-Code Mode lets one request use the answer from one tool to decide what to ask the next tool. A small Rust interpreter evaluates a limited JavaScript syntax over JSON values. Bolt controls the available tools, the project selection and permission for every call.
+Code Mode lets one request use the answer from one tool to decide what to ask the next tool. A small Rust interpreter evaluates a limited JavaScript syntax over JSON values. NymCode controls the available tools, the project selection and permission for every call.
 
 In an ordinary Read only or Trusted project chat, `tools.workspace({})` lists the first page. Supply `path_contains` and `offset` to narrow the list and follow `next` until it is null. Each page contains up to 24 paths and 2 KiB of names. A partial page cannot establish that a file is missing. Literal searches cover the entire approved selection. The explicitly selected files in standalone tools retain their existing listing format.
 
 ## Read the definition of a function
 
-Start in the extracted Linux or macOS package. If you built Bolt from source, run from the repository root and replace `./bh` with the path to your binary. This local command uses no model. It grants read access to one file.
+Start in the extracted Linux or macOS package. If you built NymCode from source, run from the repository root and replace `./nymcode` with the path to your binary. This local command uses no model. It grants read access to one file.
 
 ```sh
-./bh code --base examples/checkout --read shop/pricing.py \
+./nymcode code --base examples/checkout --read shop/pricing.py \
   --input '{"query":"def invoice_total"}' --program '
   const found = await tools.search({query: input.query});
   if (found.truncated || found.hits.length !== 1) {
@@ -29,7 +29,7 @@ The fixture has one definition on line 4. The final read should include `def inv
 If the program knows both names before the first call, search for them together. This also works inside a selected extension pack.
 
 ```sh
-./bh code --base examples/checkout --read shop/pricing.py --read shop/shipping.py --program "
+./nymcode code --base examples/checkout --read shop/pricing.py --read shop/shipping.py --program "
   const pair = await tools.search({queries:['def invoice_total', 'def delivery_fee']});
   const a = pair.results[0];
   const b = pair.results[1];
@@ -44,7 +44,7 @@ Supply only `queries` with 2–4 distinct single-line literals of up to 160 UTF-
 
 ## Let the agent use Code Mode
 
-Add `--code-mode` to `bh chat`, `bh ask`, `bh fix` or `bh run`. In chat, `/code-mode on` and `/code-mode off` change the selection. Normal model usage and permissions still apply. A model can request the workspace summary with this action.
+Add `--code-mode` to `nymcode chat`, `nymcode ask`, `nymcode fix` or `nymcode run`. In chat, `/code-mode on` and `/code-mode off` change the selection. Normal model usage and permissions still apply. A model can request the workspace summary with this action.
 
 ```json
 {"op":"run","name":"code","input":"return await tools.workspace({});"}
@@ -80,7 +80,7 @@ The interpreter parses the complete program before any call, including unused br
 | Resource | Bound |
 | --- | ---: |
 | UTF-8 program | 8 KiB |
-| UTF-8 JSON passed to `bh code --input`, including whitespace | 8 KiB |
+| UTF-8 JSON passed to `nymcode code --input`, including whitespace | 8 KiB |
 | Written tool calls, including skipped paths | 8 |
 | Compiled instructions | 512 |
 | Syntax nesting and JSON depth | 24 |

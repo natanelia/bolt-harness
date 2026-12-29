@@ -18,7 +18,7 @@ const COUNT: usize = 8192;
 
 fn lost() -> Problem {
     Problem::recovery(
-        "ChatGPT request sent without a trustworthy final response. Usage may have accrued. Bolt will not retry.",
+        "ChatGPT request sent without a trustworthy final response. Usage may have accrued. NymCode will not retry.",
     )
 }
 
@@ -37,19 +37,19 @@ fn failure(code: Option<&str>, status: u16) -> Problem {
         }
         "subscription_sharing_unsupported_capability"
         | "subscription_sharing_route_not_supported" => provider_error(
-            "ChatGPT plan access does not support this model or request. Run bh models.",
+            "ChatGPT plan access does not support this model or request. Run nymcode models.",
         ),
         "chatpass_v2_scope_not_authorized" | "chatpass_v2_invalid_authorization_context" => {
             provider_error(
                 "This ChatGPT plan grant does not authorize the request. Check the selected workspace.",
             )
         }
-        "model_not_found" => {
-            provider_error("This model is unavailable. Choose an available model from bh models.")
-        }
+        "model_not_found" => provider_error(
+            "This model is unavailable. Choose an available model from nymcode models.",
+        ),
         _ => match status {
             401 => provider_error(
-                "ChatGPT did not accept the current authorization. Sign in again with bh login --reauthorize.",
+                "ChatGPT did not accept the current authorization. Sign in again with nymcode login --reauthorize.",
             ),
             403 => provider_error(
                 "ChatGPT declined this request. Check model access and workspace permissions.",
@@ -69,7 +69,7 @@ fn template(model: &str, tools: crate::provider::ToolSet) -> Value {
         "model":model,"store":false,"stream":true,
         "input":[{"role":"developer","content":provider::policy(tools)},
                  {"role":"user","content":null}],
-        "text":{"format":{"type":"json_schema","name":"bolt_decision","strict":true,
+        "text":{"format":{"type":"json_schema","name":"nymcode_decision","strict":true,
                          "schema":provider::schema(tools)}}
     })
 }

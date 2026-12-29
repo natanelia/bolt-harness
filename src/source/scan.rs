@@ -898,7 +898,7 @@ impl Scan<'_> {
             )
         };
         if expected.is_some_and(|id| id != first) {
-            // An older Bolt may have returned a v1 revision for a large
+            // An older NymCode may have returned a v1 revision for a large
             // file. Compute v1 during the mandatory second pass, never on
             // a cursor or in place of checking the current v2 identity.
             if !large || !matches!(comparison, Comparison::Fresh(Some(_))) {

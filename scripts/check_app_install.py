@@ -33,7 +33,7 @@ def terminal(relative=".", args=(), env=None):
     try:
         termios.tcsetwinsize(slave, (26, 96))
         saved = termios.tcgetattr(slave)
-        with subprocess.Popen([Path.cwd() / "bh", *args], cwd=relative, env=env,
+        with subprocess.Popen([Path.cwd() / "nymcode", *args], cwd=relative, env=env,
                               stdin=slave, stdout=slave, stderr=slave) as process:
             try:
                 chat = tty.Chat(master, process, False)
@@ -100,7 +100,7 @@ def across_folders():
         profile.write_text(json.dumps(dict(schema="bolt.local/1", socket=str(path),
                                            model_sha256="a" * 64, memory_mib=128)))
         profile.chmod(0o600)
-        env = dict(os.environ, BOLT_LOCAL_SECRET=secrets.token_hex(32))
+        env = dict(os.environ, NYMCODE_LOCAL_SECRET=secrets.token_hex(32))
         result = cross_session(("chat", "--provider", "local", "--local-profile", str(profile)), env)
         require(not select.select([listener], [], [], 0)[0], "Unexpected model connection")
         return dict(result, model_connected=False)
@@ -130,7 +130,7 @@ def cross_session(args, env):
         require(b"test_checkout.py" in menu and witness not in menu, "Unexpected neighboring folder menu")
         filled = chat.step(b"\t", b"test_checkout.py")
         require(witness not in filled and tty.START not in filled, "Tab submitted the draft")
-        chat.step(b"\x15", b"Ask Bolt")
+        chat.step(b"\x15", b"Ask NymCode")
         found = chat.step(b"/find @../tests test_voucher\r", tty.START)
         require(witness in found and b"test_checkout.py:7" in found,
                 "Sibling folder search did not find the test " + str(tty.lines(found.partition(tty.START)[0])[-6:]))
@@ -141,7 +141,7 @@ def cross_session(args, env):
         # Read only disables this picker. Observe both the repaint and a
         # subsequent clear instead of waiting for a Sandboxed-only message.
         denied = chat.step(draft + b"\t", draft)
-        denied += chat.step(b"\x15", b"Ask Bolt")
+        denied += chat.step(b"\x15", b"Ask NymCode")
         require(b"test_checkout.py" not in denied and b"Tab fill" not in denied,
                 "File names disclosed after downgrade")
         down = blocked(chat, "Choose an eligible source path inside this project.")
@@ -202,14 +202,14 @@ def probe(archive, digest, distribution):
     contents = app.inspect(raw, TARGET, bundle, include=True)
     start = contents["START.md"].decode("utf-8")
     guide = start.split("## Work in your project")[0]
-    require(f"guest={app.release.TITLE}-linux-guest.tar.gz" in start
-            and "./bh --bare doctor --live --probe-guest tests/fixtures/lanes" in start
+    require(f"guest=NymCode-{app.release.VERSION}-preview-linux-guest.tar.gz" in start
+            and "./nymcode --bare doctor --live --probe-guest tests/fixtures/lanes" in start
             and app.GUEST_FIXTURE <= contents.keys(), "Guest instructions or bundled example changed")
     require("/find @../tests test_voucher" in start and "/view ../tests/test_checkout.py:7-9" in start,
             "Sandboxed example changed")
     require(guide.index(f"/read {EXAMPLE}") < guide.index(f"/view {EXAMPLE}") < guide.index("/exit")
             and "/permissions" not in guide and "/login" not in guide, "First-run guide changed")
-    with tempfile.TemporaryDirectory(prefix="bolt-clean-install-", dir="/tmp") as work:
+    with tempfile.TemporaryDirectory(prefix="nymcode-clean-install-", dir="/tmp") as work:
         folder = Path(work).resolve()
         for key, data in contents.items():
             # Path allowlist comes from the full checked package. This root

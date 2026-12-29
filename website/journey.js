@@ -422,6 +422,7 @@
     function reset() {
       cancelAnimationFrame(frame);
       clearTimeout(release);
+      art.style.removeProperty("--cab-pose");
       canvas?.remove();
       scene?.dispose();
       frame=last=tx=ty=focus=x=y=0;
@@ -472,6 +473,7 @@
       if (!active && focus<.003 && t===1) {
         last=0;
         x=y=focus=0;
+        art.style.removeProperty("--cab-pose");
         canvas.remove();
         // Reuse the context on a quick re-entry, then release the backing
         // buffers even if the top of the page stays visible.
@@ -480,6 +482,10 @@
       }
       const f=Math.max(wave,focus);
       scene.draw(x*f,y*f,f,t);
+      // Project the vector badge at the depth of the cab's curved front.
+      const parallax = f * (1 / (tall.matches ? 1.10 : 1.12) - 1 / 3.3);
+      art.style.setProperty("--cab-pose",
+        `scale(${1 + .046*f}) translate(${2.1*x*parallax}%, ${1.9*y*parallax}%)`);
       if (!canvas.isConnected) art.append(canvas);
       if (t<1 || Math.abs(tx-x)+Math.abs(ty-y)+Math.abs(Number(active)-focus)>.002)
         frame=requestAnimationFrame(draw);

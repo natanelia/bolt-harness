@@ -11,6 +11,30 @@ from pathlib import Path
 
 
 PROFILES = {
+    "check_vouchers.py": (
+        "91daeda372b975a0f4522a43938c8766ed3a26b39b336589380532db1d7ffa92",
+        "6d97c3380bf897cdb80afca6f9ca91dd8502c01416aa7b735d9306c823302ea1",
+    ),
+    "check_host_cancel.py": (
+        "27b929d431fa40ed7951a293febb9470cab5f39e0aed67ec9b12701dbaafce41",
+        "1a576a15f766c92df07164e3a2f79b104717f2ad0d168fc15c60bcc78f4344f1",
+    ),
+    "handbook.py": (
+        "afc07131ecf35097fe907113e7ea448be6e981adf9771710f761f67bd756087b",
+        "22ec6488b9fbba9d1f50a6dd226af3a42d3f2452607873445a29ca78309612e5",
+    ),
+    "mcp_messages.py": (
+        "c9b94d4b23f6a61518ae6bcc5add797e992696f703411654a3d90b94c3377cea",
+        "8c0b44567c965a82f8779b3c9e22c4c9c61697e37328420a0c7c40fbef34b79f",
+    ),
+    "checkout.py": (
+        "746dfe4af841f1369aa7f572b52922dd8806b1d2c50b52d0807c3aec47518289",
+        "e485a125e1ee30c6f707120435004bbcc0fed98796e69ffb6466c7487cfb1e7a",
+    ),
+    "check_mcp_quickstart.py": (
+        "498a917dc4c8d0e54cc01ebddbf5e32cb9ff809df141a4df8ace99e7aee5c50f",
+        "8de0b5317d7a7ee43bafeae222e299f1b8794a8392d9d4e46fdf20ae814229d1",
+    ),
     "bench_grouped.py": (
         "916f9dbc00f050e0709e11ccbbdbc89fafff9fc635636b56c308986b487ee29b",
         "ebb336270436f97d9c5f19ebd7498b38c0213f0a76e790c12f7c6da28a263a16",
@@ -45,7 +69,7 @@ PROFILES = {
     ),
     "chatgpt_server.py": (
         "26633ee6edf0df6d704404a8c98ce1c56ce2ad393f193b0b9600202a2f3462f7",
-        "ff781b1fc987ffdabd201ae8b2ad12b2e1e54217642a077e8d3af29663acdfaa",
+        "6011c888931c291c51da24e4f32428f0f28b8d8397f06d4d94437a2065120def",
     ),
     "peer.py": (
         "572a37382c0b1cfb70ff8f089f42a9d1270a2324ebb512a9d2689bcad526a7ac",

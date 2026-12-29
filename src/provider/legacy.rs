@@ -60,10 +60,10 @@ impl Method {
                 "Signed in with ChatGPT through Codex. Model access and quota are untested."
             }
             Self::SignedOut => {
-                "Signed out. Use codex login for the explicit CLI adapter, or bh login for direct ChatGPT access."
+                "Signed out. Use codex login for the explicit CLI adapter, or nymcode login for direct ChatGPT access."
             }
             Self::Other => {
-                "The Codex profile uses a different sign-in method. Bolt left it unchanged. Select a ChatGPT profile in the official CLI."
+                "The Codex profile uses a different sign-in method. NymCode left it unchanged. Select a ChatGPT profile in the official CLI."
             }
             Self::Unknown => {
                 "Could not confirm the Codex login method. Check the official CLI before signing in. No fallback was used."

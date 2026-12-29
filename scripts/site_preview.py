@@ -124,14 +124,14 @@ def prompt_pages(site, studies):
     data = studies[12][0]
     home = status_bar(charts.landing(data, site["index.html"].decode()))
     page = site["measurements.html"].decode()
-    label = (f'<span data-study>Bolt {charts.CURRENT_VERSION} · '
+    label = (f'<span data-study>NymCode {charts.CURRENT_VERSION} · '
              f'<code data-measure="revision">{data["bh"]["revision"]}</code></span>')
     require(home.count('href="measurements.html#prompt"') == 1 and page.count('id="prompt"') == 1
             and home.count(label) == page.count(label) == 1
             and "CPUs 2–4" in page, "Missing first-prompt link, build or CPU constraints")
     for generation, (study, _) in studies.items():
         if generation != 12:
-            caption = f'Bolt 5.0.0-alpha.{generation} · <code>{study["bh"]["revision"]}</code>'
+            caption = f'NymCode 5.0.0-alpha.{generation} · <code>{study["bh"]["revision"]}</code>'
             require(page.count(f'id="previous{generation}-prompt"') == page.count(caption) == 1,
                     "Missing prompt comparison or revision")
         field = "data-prompt" if generation == 12 else f"data-previous{generation}"
@@ -139,14 +139,19 @@ def prompt_pages(site, studies):
     return {"index.html": home.encode(), "measurements.html": page.encode()}
 
 
+# Screens were captured with the local NymCode build. The original Bolt
+# release evidence stays under evidence/alpha14.
+CAPTURE_VERSION = "5.0.0-alpha.16"
+CAPTURE_BINARY = "91952e90205570531b13ac181d2b355fa83d0b3e7645ba09f144df76d4a36d6c"
+
+
 def screens(site):
-    import check_release14
     # Check the packaged bytes as well as the original capture in check_website.py.
     script = charts.ROOT / "scripts/render_chat.py"
     for form, columns in (("desktop", 80), ("phone", 52)):
         folder = f"assets/terminal/{form}/"
         meta = json.loads(site[folder + "capture.json"])
-        require(meta["version"] == charts.DOWNLOAD_VERSION and meta["binary_sha256"] == check_release14.EXECUTABLE
+        require(meta["version"] == CAPTURE_VERSION and meta["binary_sha256"] == CAPTURE_BINARY
                 and meta["columns"] == columns and meta["driver_sha256"] == sha256(script.read_bytes()).hexdigest()
                 and meta["inference"] is False and set(meta["images"]) == {"answer", "welcome", "patch", "draft"},
                 "Mismatched terminal capture")
@@ -154,18 +159,19 @@ def screens(site):
             require(sha256(site[folder + view + ".svg"]).hexdigest() == image["sha256"], "Changed terminal image")
     inputs = [script, script.with_name("render_access.py")]
     for size, width in (("desktop", 80), ("narrow", 52)):
-        root = check_release14.LAB / "access" / size
-        record = root / "capture.json"
+        root = TARGET.parent / "assets/access"
+        record = root / f"{size}-capture.json"
+        require(site.get(f"assets/access/{record.name}") == read(record), "Changed access metadata")
         data = json.loads(read(record))
         inputs.append(record)
-        require(data["binary"] == check_release14.EXECUTABLE and data["columns"] == width
-                and data["version"] == check_release14.VERSION and not data["inference"]
+        require(data["binary"] == CAPTURE_BINARY and data["columns"] == width
+                and data["version"] == CAPTURE_VERSION and not data["inference"]
                 and data["commands"] == ["/permissions"] and set(data["screens"]) == {"permissions", "picker", "filled"}
                 and data["drivers"] == {p.name: sha256(read(p)).hexdigest()
                                         for p in (*inputs[:2], script.with_name("bench_typing10.py"))},
                 "Wrong access walkthrough")
         for key, digest in data["screens"].items():
-            local = root / f"{key}.svg"
+            local = root / f"{size}-{key}.svg"
             name = f"assets/access/{size}-{key}.svg"
             require(sha256(read(local)).hexdigest() == digest and site.get(name) == read(local)
                     and name.encode() in site["index.html"], "Missing or changed permission screenshot")
@@ -202,7 +208,7 @@ def assets():
              if TARGET.with_name(name).is_file()}
     for f in (TARGET.parent / "assets/terminal").glob("*/*"):
         pages[f.relative_to(TARGET.parent).as_posix()] = f.read_bytes()
-    for f in (TARGET.parent / "assets/access").glob("*.svg"):
+    for f in (TARGET.parent / "assets/access").glob("*"):
         pages[f.relative_to(TARGET.parent).as_posix()] = f.read_bytes()
     return pages
 
@@ -221,7 +227,7 @@ def main():
     if args.write:
         for name, body in updated.items():
             TARGET.with_name(name).write_bytes(body)
-    print(f"Bolt {charts.CURRENT_VERSION} · {len(files)} inputs · SHA-256 {sha256(site[TARGET.name]).hexdigest()}")
+    print(f"NymCode {charts.CURRENT_VERSION} · {len(files)} inputs · SHA-256 {sha256(site[TARGET.name]).hexdigest()}")
 
 
 if __name__ == "__main__":

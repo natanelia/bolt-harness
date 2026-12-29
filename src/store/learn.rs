@@ -216,7 +216,7 @@ fn compare(
         "observed_difference_us":delta,"discovery_ms":proposal.discovery_ms,
         "idealized_break_even_uses":payback,"paired_examples":1,
         "decision":"experimental","promoted":false,"provider_calls":0,
-        "limits":"One previously accepted pair. Control starts at submission. Control preparation outside Bolt is unknown. Human review is reported separately. No measured coverage, misses, maintenance, randomization, follow-up or cross-project estimate."});
+        "limits":"One previously accepted pair. Control starts at submission. Control preparation outside NymCode is unknown. Human review is reported separately. No measured coverage, misses, maintenance, randomization, follow-up or cross-project estimate."});
     clock.guard()?;
     r.current()?;
     clock.limits.permit(Some(&r.scope.root), &[Right::Learn])?;

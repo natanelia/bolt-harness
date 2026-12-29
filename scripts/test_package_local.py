@@ -16,13 +16,13 @@ class LocalDistribution(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.files = {"bh": b"a", "bh-local": b"b", "instructions": b"sample\n"}
+        self.files = {"nymcode": b"a", "nymcode-local": b"b", "instructions": b"sample\n"}
 
     def test_supervisor_and_runtime_are_pinned_together(self):
         import bench_local_chat12 as bench_local_chat
         self.assertEqual(bundle.APP + ".tar.gz", bundle.apps.archive_name("linux-x86_64", bundle.local_release.VERSION))
-        self.assertEqual(bundle.BOLT, bundle.local_release.EXECUTABLE)
-        self.assertEqual((bundle.BOLT, bundle.STARTER), (bench_local_chat.CONTROL, bench_local_chat.STARTER))
+        self.assertEqual(bundle.NYMCODE, bundle.local_release.EXECUTABLE)
+        self.assertEqual((bundle.NYMCODE, bundle.STARTER), (bench_local_chat.CONTROL, bench_local_chat.STARTER))
         self.assertIn("native/src/supervision.rs", bundle.INPUTS)
         for name, pin in bundle.INPUTS.items():
             bundle.read(bundle.ROOT / bundle.LOCAL / name, pin)
@@ -39,11 +39,11 @@ class LocalDistribution(unittest.TestCase):
         with patch.object(bundle, "audited_pair") as checked:
             for pin in (None, "", "0"*64, "x"*64):
                 with self.subTest(pin=pin), self.assertRaises(ValueError):
-                    bundle.files(app, self.root / "bh-local", self.root, pin)
+                    bundle.files(app, self.root / "nymcode-local", self.root, pin)
             checked.assert_not_called()
             with patch.object(bundle.apps, "inspect", side_effect=ValueError("mismatch")) as inspect, \
                     self.assertRaisesRegex(ValueError, "mismatch"):
-                bundle.files(app, self.root / "bh-local", self.root, digest)
+                bundle.files(app, self.root / "nymcode-local", self.root, digest)
             checked.assert_called_once_with(self.root)
             inspect.assert_called_once_with(b"zip", "linux-x86_64", checked.return_value, include=True)
 
@@ -52,17 +52,17 @@ class LocalDistribution(unittest.TestCase):
         app.write_bytes(b"app")
         digest = sha256(b"app").hexdigest()
         path = bundle.LOCAL + "peer.py"
-        origin = {path: (bundle.ROOT / path).read_bytes(), "bh": b"trusted"}
-        with patch.object(bundle, "BOLT", sha256(b"trusted").hexdigest()), \
+        origin = {path: (bundle.ROOT / path).read_bytes(), "nymcode": b"trusted"}
+        with patch.object(bundle, "NYMCODE", sha256(b"trusted").hexdigest()), \
                 patch.object(bundle, "audited_pair"):
-            for key in ("LOCAL.md", "LOCAL.json", "bh-local", path, bundle.LOCAL + "chat.py",
+            for key in ("LOCAL.md", "LOCAL.json", "nymcode-local", path, bundle.LOCAL + "chat.py",
                         bundle.LOCAL + "native/src/supervision.rs"):
                 with self.subTest(key=key), patch.object(bundle.apps, "inspect", return_value={**origin, key:b"old"}), \
                         self.assertRaisesRegex(ValueError, "occupies|Unknown terminal|Packaged sources"):
-                    bundle.files(app, self.root / "bh-local", self.root, digest)
+                    bundle.files(app, self.root / "nymcode-local", self.root, digest)
 
     def test_reject_stale_compiled_sources(self):
-        files = {"bh-local":b"binary\0original bridge\0original decoder\0",
+        files = {"nymcode-local":b"binary\0original bridge\0original decoder\0",
                  bundle.LOCAL+"chat.py":b"original bridge",
                  bundle.LOCAL+"peer.py":b"original decoder"}
         bundle.compiled_inputs(files)
@@ -77,7 +77,7 @@ class LocalDistribution(unittest.TestCase):
         other.mkdir()
         b = bundle.package(other, dict(reversed(tuple(self.files.items()))))
         self.assertEqual(a, b)
-        self.assertEqual(bundle.header("bh-local", b"x").mode, 0o755)
+        self.assertEqual(bundle.header("nymcode-local", b"x").mode, 0o755)
         self.assertEqual(bundle.header("instructions", b"x").mode, 0o644)
         with self.assertRaises(FileExistsError):
             bundle.package(other, self.files)

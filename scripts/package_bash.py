@@ -22,23 +22,23 @@ def apps(kit, target):
     source = package.frozen_source()
     require(package.package_version(source) == VERSION, "Review the new release first")
     identity = package.source_fingerprint(source)
-    prefix = f"Bolt-{VERSION}-mac-signing/"
+    prefix = f"NymCode-{VERSION}-mac-signing/"
     with zipfile.ZipFile(kit) as z:
         common = {name[len(prefix):]: z.read(name) for name in z.namelist()
                   if name.startswith(prefix+"licenses/") or name == prefix+"THIRD_PARTY_NOTICES.txt"}
-        mac = z.read(prefix+"bh")
+        mac = z.read(prefix+"nymcode")
     require(struct.unpack_from(">II", mac) == (0xcafebabe, 2), "Expected a universal binary")
     for i, arch in enumerate(("macos-x86_64", "macos-arm64")):
         offset, size = struct.unpack_from(">II", mac, 16+20*i)
         binary = mac[offset:offset+size]
         package.inspect_native(arch, binary)
         package.check_binary_source(binary, identity)
-    yield "macos-universal", {"bh": mac, **common}
+    yield "macos-universal", {"nymcode": mac, **common}
     for label in ("linux-x86_64", "linux-arm64"):
-        binary = (target / package.TARGETS[label] / "release/bh").read_bytes()
+        binary = (target / package.TARGETS[label] / "release/nymcode").read_bytes()
         package.inspect_native(label, binary)
         package.check_binary_source(binary, identity)
-        yield label, {"bh": binary, **common}
+        yield label, {"nymcode": binary, **common}
 
 
 def payload(files):
@@ -47,7 +47,7 @@ def payload(files):
         for name, data in sorted(files.items()):
             require(not {"", ".", ".."}.intersection(name.split("/")), "Invalid path")
             entry = tarfile.TarInfo(name)
-            entry.mode = 0o755 if name == "bh" else 0o644
+            entry.mode = 0o755 if name == "nymcode" else 0o644
             entry.size = len(data)
             archive.addfile(entry, io.BytesIO(data))
     return buf.getvalue()
@@ -61,19 +61,19 @@ def build(records, out, origin=None):
     cases = []
     for label, files in records:
         data = payload(files)
-        name = f"Bolt-{VERSION}-{label}.tar.gz"
+        name = f"NymCode-{VERSION}-{label}.tar.gz"
         if origin:
             (out/name).write_bytes(data)
             transfer = (f'curl -q --fail --silent --show-error --location --max-redirs 5 --proto =https --proto-redir =https --connect-timeout 10 '
                         f'--max-time 120 --max-filesize 33554432 --output "$scratch/app.tar.gz" "{origin}/{name}"')
         else:
-            transfer = ("decode >\"$scratch/app.tar.gz\" <<'BOLT_PAYLOAD'\n"
-                        + base64.encodebytes(data).decode("ascii") + "BOLT_PAYLOAD")
+            transfer = ("decode >\"$scratch/app.tar.gz\" <<'NYMCODE_PAYLOAD'\n"
+                        + base64.encodebytes(data).decode("ascii") + "NYMCODE_PAYLOAD")
         cases.append(f'        {label})\n            archive_sha={sha(data)}\n'
-                     f'            binary_sha={sha(files["bh"])}\n            {transfer}\n            ;;')
+                     f'            binary_sha={sha(files["nymcode"])}\n            {transfer}\n            ;;')
     text = (ROOT/"scripts/install-bash.sh.in").read_text()
     text = text.replace("@VERSION@", VERSION).replace("@PAYLOADS@", "\n".join(cases))
-    script = out/("install.sh" if origin else "bolt.sh")
+    script = out/("install.sh" if origin else "nymcode.sh")
     script.write_bytes(text.encode())
     subprocess.run(["bash", "-n", str(script)], check=True)
     sums = "".join(f"{sha(f.read_bytes())}  {f.name}\n" for f in sorted(out.iterdir()))

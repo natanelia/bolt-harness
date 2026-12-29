@@ -1,10 +1,10 @@
 # Timing and memory evidence
 
-`bh explain TASK_ID --json` emits one progress record per obligation and operation. The terminal receipt contains the longest single operation and a separate critical path. The two identify different opportunities for reducing latency.
+`nymcode explain TASK_ID --json` emits one progress record per obligation and operation. The terminal receipt contains the longest single operation and a separate critical path. The two identify different opportunities for reducing latency.
 
 ## Timing
 
-- Operation identity is the pair of task ID and sequence number. Parent IDs are one-based sequence numbers in the same task. Bolt captures dependencies at the start of an operation. The next synchronization point depends on all completed branches.
+- Operation identity is the pair of task ID and sequence number. Parent IDs are one-based sequence numbers in the same task. NymCode captures dependencies at the start of an operation. The next synchronization point depends on all completed branches.
 - All host timings are monotonic microseconds. A decision gap starts when the last parent finished. Uninstrumented time is unknown. A session interval includes the client's own compute, transport and idle time. It cannot identify human review time. Review durations are reported separately by the reviewer.
 - Each operation contributes its own elapsed time plus the largest dependent cost among its parents. Two parallel ten-second operations can contribute ten seconds to that path. The measured elapsed time remains the wall-clock result. The difference includes uninstrumented gaps, setup and durability barriers. Tool durations alone cannot establish an end-to-end improvement.
 - First-byte measurements are subsets of request durations. A model request includes inference, client processing and transport. Billing can remain unknown. QEMU and its driver execute inside the guest interval. Do not add their times to it or subtract timestamps from different clocks.
@@ -12,9 +12,9 @@
 
 ### Cost of a rejected edit
 
-`bh explain TASK` and `/why` show the time spent checking each private revision on the longest dependency path. A `check_work` event links the per-revision durations to `timing` span IDs. `dependent_us` counts structural checks, baseline or candidate observations, grading and recording. This includes guest setup inside a check interval. Shared launcher setup, model decisions, editing, human waits and gaps stay outside these totals. Never add the subtotal to the full path.
+`nymcode explain TASK` and `/why` show the time spent checking each private revision on the longest dependency path. A `check_work` event links the per-revision durations to `timing` span IDs. `dependent_us` counts structural checks, baseline or candidate observations, grading and recording. This includes guest setup inside a check interval. Shared launcher setup, model decisions, editing, human waits and gaps stay outside these totals. Never add the subtotal to the full path.
 
-`rejected_us` counts the subset for edits with a recorded assertion mismatch. An interrupted check, an unavailable grade or a mismatch on the base cannot contribute. A baseline match means Bolt reproduced the expected starting behavior. Only the terminal event gives the verdict. The breakdown describes historical observations and confers no authority to run an earlier revision.
+`rejected_us` counts the subset for edits with a recorded assertion mismatch. An interrupted check, an unavailable grade or a mismatch on the base cannot contribute. A baseline match means NymCode reproduced the expected starting behavior. Only the terminal event gives the verdict. The breakdown describes historical observations and confers no authority to run an earlier revision.
 
 ### Deadline accounting
 
@@ -30,11 +30,11 @@ A [local PTY test](../evidence/development/first-text.json) sent the first fragm
 
 The test used the optimized checkpoint unit target from `d6b5d7d` on shared Linux x86-64, kernel 6.18.64, Xeon Platinum 8573C, four CPUs of quota and Python 3.12.14. Only the unit executable supports the synthetic issuer. Both changed and lost completions produced a notice and no edit. Overload and an unsupported tool produced no notice or edit. To repeat with the [local login setup](BUILD.md#test-direct-chatgpt-sign-in), add `--release` to the unit build and run `python3 -EsB scripts/bench_first_text.py --unit "$unit" --samples 100 --out first-text.json`. The driver defaults to three pairs for a quick check.
 
-In `bh explain`, `response_clock` identifies where a response was observed. Each duration starts at the corresponding request, CLI launch or guest attachment. A missing clock means the timing is unavailable or from an older controller with a different epoch. Bolt excludes it from aggregates.
+In `nymcode explain`, `response_clock` identifies where a response was observed. Each duration starts at the corresponding request, CLI launch or guest attachment. A missing clock means the timing is unavailable or from an older controller with a different epoch. NymCode excludes it from aggregates.
 
-- `http_body` records when the HTTP reader first returns nonempty bytes. `headers_us` separately records receipt of the response headers. For direct ChatGPT, `first_text_us` records the first nonempty decoded text event. A heartbeat can arrive earlier. Bolt waits for complete, checked output before accepting any action.
+- `http_body` records when the HTTP reader first returns nonempty bytes. `headers_us` separately records receipt of the response headers. For direct ChatGPT, `first_text_us` records the first nonempty decoded text event. A heartbeat can arrive earlier. NymCode waits for complete, checked output before accepting any action.
 - `local_frame` records the first byte of a local peer's reply length, before content authentication. `cli_stdout` and `guest_stdout` refer to the first observed stdout bytes. An attached session only reports a whole-message wait.
-- `critical_path.included_in_model` contains separate sums and sample counts. All these phases overlap. Missing values are unknown. These counters measure when Bolt observes data. Provider computation and visible terminal rendering need separate observations.
+- `critical_path.included_in_model` contains separate sums and sample counts. All these phases overlap. Missing values are unknown. These counters measure when NymCode observes data. Provider computation and visible terminal rendering need separate observations.
 
 ## Memory
 
@@ -64,9 +64,9 @@ The option covers `ask`, `fix`, `run`, `check`, applied private recipes, and cod
 | Isolated checks, with or without a sequential CLI call | 640 MiB |
 | Persistent local model | Add the declared model MiB to the foreground peak |
 
-The controller acquires one slot after source and contract selection and before any model or guest dispatch. It retains it through the task, including waits for an attached client. The smallest ceiling requested by any live participant applies. Every new reservation must fit its own limit, the sum of live reservations plus one safety margin, and independently the sampled host headroom. The sample already reflects some current participant usage. Bolt avoids summing it with the reservations. Unknown headroom blocks admission. The local peer declaration remains an operator estimate and shared weights are conservatively reserved by each participant.
+The controller acquires one slot after source and contract selection and before any model or guest dispatch. It retains it through the task, including waits for an attached client. The smallest ceiling requested by any live participant applies. Every new reservation must fit its own limit, the sum of live reservations plus one safety margin, and independently the sampled host headroom. The sample already reflects some current participant usage. NymCode avoids summing it with the reservations. Unknown headroom blocks admission. The local peer declaration remains an operator estimate and shared weights are conservatively reserved by each participant.
 
-The plan and receipt's `memory.pool` preserve peer count, effective ceiling, existing reservations, incremental peak, margin and the separate host sample in MiB. Replay validates the arithmetic without reviving the reservation. If another participant is updating reservations, Bolt briefly waits for the accounting lock. It makes at most 16 further attempts within a 32 ms window, with requested pauses of 0.1 to 2 ms and cancellation checks in between. Actual wake-up time depends on the host. It rechecks the lock identity and reads current reservations after acquiring the lock. A lock that remains busy, insufficient capacity or all 64 slots in use returns exhaustion before any decision. No task waits for a participant to finish or reruns a refused operation. Unsupported locking or unrecognized pool data blocks operation. Without the option, no scheduling files are opened.
+The plan and receipt's `memory.pool` preserve peer count, effective ceiling, existing reservations, incremental peak, margin and the separate host sample in MiB. Replay validates the arithmetic without reviving the reservation. If another participant is updating reservations, NymCode briefly waits for the accounting lock. It makes at most 16 further attempts within a 32 ms window, with requested pauses of 0.1 to 2 ms and cancellation checks in between. Actual wake-up time depends on the host. It rechecks the lock identity and reads current reservations after acquiring the lock. A lock that remains busy, insufficient capacity or all 64 slots in use returns exhaustion before any decision. No task waits for a participant to finish or reruns a refused operation. Unsupported locking or unrecognized pool data blocks operation. Without the option, no scheduling files are opened.
 
 In a [paired Linux trial with 3,100 requests per build](../evidence/development/admission/README.md), the bounded wait let 551 additional requests finish within the same configured limits. With four simultaneous requests and room for four, every batch filled all four slots. Median time to admit or refuse the entire group rose from 8.65 ms to 9.81 ms. This measures simultaneous starts and local answers. It excludes model and guest execution.
 
@@ -84,7 +84,7 @@ Use `python3 scripts/check_groups.py PATH_TO_BH --language python --variant corr
 
 The VM protocol requires complete stdout and stderr. An incomplete stream cannot establish a pass. The optional Codex adapter uses stdout for protocol data and stderr for diagnostics. It drains them independently and stops on missing protocol bytes. Optional diagnostic loss alone does not discard a complete protocol reply.
 
-In `bh explain`, `bytes_out` and `bytes_err` count observed bytes. The `truncated` flag covers both pipes. `stdout_lost` and `stderr_lost` describe a discarded suffix as a half-open byte range. For optional diagnostics, `diagnostics.lost` describes the gaps between a 4 KiB prefix, a rolling 32 KiB suffix and an optional 16 KiB failure region. Raw windows are temporary. Their bytes are never journaled, sent to a model or printed. Bolt withholds diagnostic classification on invalid UTF-8, display overrides or a potential secret anywhere in the stream. Memory limits apply independently of newline positions. The full protocol response has its own bounded staging allowance.
+In `nymcode explain`, `bytes_out` and `bytes_err` count observed bytes. The `truncated` flag covers both pipes. `stdout_lost` and `stderr_lost` describe a discarded suffix as a half-open byte range. For optional diagnostics, `diagnostics.lost` describes the gaps between a 4 KiB prefix, a rolling 32 KiB suffix and an optional 16 KiB failure region. Raw windows are temporary. Their bytes are never journaled, sent to a model or printed. NymCode withholds diagnostic classification on invalid UTF-8, display overrides or a potential secret anywhere in the stream. Memory limits apply independently of newline positions. The full protocol response has its own bounded staging allowance.
 
 Run `python3 scripts/check_duplex11.py PATH_TO_BH --out FILE` with the Linux x86-64 alpha.11 binary and a PTY for one 500 MiB diagnostic line and simultaneous 500 MiB lines on both pipes. The terminal timing covers the native cooked echo while a command runs. It is distinct from the idle editor redraw tested by `scripts/check_chat.py`. These tests use a temporary synthetic adapter with no provider connection.
 
@@ -98,9 +98,9 @@ The [first paired Linux trial](../evidence/development/history-entries.json) cha
 
 ## Optional CLI cancellation
 
-On Linux and macOS the explicitly selected legacy Codex CLI adapter uses a separate process group. On cancellation it checks that the child is still waitable, signals the group before reaping the leader, and leaves unconfirmed usage outstanding. If the CLI exits while another process holds open a pipe, Bolt gives the readers 750 ms to finish draining the kernel buffers before stopping the group and reporting an unknown outcome. Detached processes that leave the group are outside this protection. It supplies no proof of VM teardown. The direct ChatGPT route uses no CLI subprocess.
+On Linux and macOS the explicitly selected legacy Codex CLI adapter uses a separate process group. On cancellation it checks that the child is still waitable, signals the group before reaping the leader, and leaves unconfirmed usage outstanding. If the CLI exits while another process holds open a pipe, NymCode gives the readers 750 ms to finish draining the kernel buffers before stopping the group and reporting an unknown outcome. Detached processes that leave the group are outside this protection. It supplies no proof of VM teardown. The direct ChatGPT route uses no CLI subprocess.
 
-The [Linux debug-build test](../evidence/development/adapter-shutdown.json) uses a temporary synthetic CLI with a second process holding a lock and both output pipes. Both cancellation and early parent exit released the lock, retained one unresolved effect and prevented another request. Run `python3 scripts/check_adapter_shutdown.py PATH_TO_BH --out FILE` to repeat it. This test does not cover termination initiated by a separate Codex app server supervising Bolt as an MCP child.
+The [Linux debug-build test](../evidence/development/adapter-shutdown.json) uses a temporary synthetic CLI with a second process holding a lock and both output pipes. Both cancellation and early parent exit released the lock, retained one unresolved effect and prevented another request. Run `python3 scripts/check_adapter_shutdown.py PATH_TO_BH --out FILE` to repeat it. This test does not cover termination initiated by a separate Codex app server supervising NymCode as an MCP child.
 
 ## Parallel ranking for large directories
 
@@ -112,7 +112,7 @@ A [second paired Linux run](../evidence/development/history-workers.json) measur
 
 A rejected action, stale or ambiguous edit, repeated lookup, repeated request for an unchanged check, or a second edit with the same failure can trigger a record. The first trigger for each class consumes its one opportunity in this task. A record contains the decision number, private revision, reason code and disposition. Raw requests and failed preimages are excluded. The agent stops on two consecutive decisions with no new evidence. An unchanged failure compares the frozen contract, failure list, distinguishing example and skips while excluding candidate identity.
 
-A guided hint is a constant inserted only if the next request already needs to be prepared, follows immediately on the same revision and has room. Bolt drops the hint before dropping any additional task observations. Its exact byte count covers one field in the inner JSON context including its comma. Subsequent transport escaping, remote tokenizer behavior, admission failures and any price effect are separate. An included hint establishes preparation only. Actual provider dispatch and usage still come from the request ledger. No intervention ever causes another dispatch. The default reports uncalibrated triggers without adding model text. The setting affects future requests only and never modifies prior records.
+A guided hint is a constant inserted only if the next request already needs to be prepared, follows immediately on the same revision and has room. NymCode drops the hint before dropping any additional task observations. Its exact byte count covers one field in the inner JSON context including its comma. Subsequent transport escaping, remote tokenizer behavior, admission failures and any price effect are separate. An included hint establishes preparation only. Actual provider dispatch and usage still come from the request ledger. No intervention ever causes another dispatch. The default reports uncalibrated triggers without adding model text. The setting affects future requests only and never modifies prior records.
 
 ## Optional CLI response boundary
 
@@ -124,7 +124,7 @@ The [paired offline check](../evidence/development/cli-ack.json) runs a syntheti
 
 ## Repeated large reads on Linux
 
-The [raw terminal samples](../evidence/development/churn.jsonl) cover a release build of `7147246` on Linux x86-64. Each plain terminal requested a 12 KiB page of a 4 MiB UTF-8 source. Bolt reread and revalidated the full file each time. The driver verified the exposed bytes, source identity and absence of local writes. After five warmups, it measured 100 more rounds and sampled each waiting controller at every prompt.
+The [raw terminal samples](../evidence/development/churn.jsonl) cover a release build of `7147246` on Linux x86-64. Each plain terminal requested a 12 KiB page of a 4 MiB UTF-8 source. NymCode reread and revalidated the full file each time. The driver verified the exposed bytes, source identity and absence of local writes. After five warmups, it measured 100 more rounds and sampled each waiting controller at every prompt.
 
 | Independent terminals | Total warm PSS | Total final PSS | Maximum growth per process | Extra descriptors at prompts | Median to last prompt | p95 to last prompt |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -160,20 +160,20 @@ In [100 fresh interactive starts](../evidence/development/editor-framed.json), p
 Repeat on a quiet Linux host with a static release build. Reserve a fresh output name for each run.
 
 ```sh
-python3 scripts/bench_churn.py ./bh --out reads.jsonl
+python3 scripts/bench_churn.py ./nymcode --out reads.jsonl
 # 48 hours, ten live controllers reading every five minutes
-python3 scripts/bench_churn.py ./bh --interval-ms 300000 --cycles 576 --out soak.jsonl
-python3 scripts/check_chat.py ./bh --samples 100 --out editor.json
-python3 scripts/check_duplex11.py ./bh --mib 500 --samples 100 --out stream.json
+python3 scripts/bench_churn.py ./nymcode --interval-ms 300000 --cycles 576 --out soak.jsonl
+python3 scripts/check_chat.py ./nymcode --samples 100 --out editor.json
+python3 scripts/check_duplex11.py ./nymcode --mib 500 --samples 100 --out stream.json
 ```
 
-Use `python3 scripts/check_churn.py soak.jsonl --binary ./bh` to verify the executable digest, source generator, interval, sample count, peak, final changes and timing summary without launching any processes. Add `--progress` to read a still-growing paced run. A complete prefix without the final summary reports `complete: false` and exit 5. This checks internal consistency of the capture. The final post-loop sample is represented by aggregate deltas. The reader cannot establish independent provenance or reconstruct counters between prompts.
+Use `python3 scripts/check_churn.py soak.jsonl --binary ./nymcode` to verify the executable digest, source generator, interval, sample count, peak, final changes and timing summary without launching any processes. Add `--progress` to read a still-growing paced run. A complete prefix without the final summary reports `complete: false` and exit 5. This checks internal consistency of the capture. The final post-loop sample is represented by aggregate deltas. The reader cannot establish independent provenance or reconstruct counters between prompts.
 
 ### Linux history ranking
 
 The [session discovery study](../evidence/development/terminal/session-window/README.md) compares one project-scoped page with task review and reopening. Two alternative Linux directory readers stayed experimental after [3,000 matched command pairs](../evidence/development/terminal/session-window/reader.md).
 
-The Linux reader examines fixed-size lowercase task IDs with a bounded directory buffer. It requests file type and mtime relative to the open state directory with no symlink following. Worker queues hold at most 64 names and a top page each. Incomplete or unsupported statx data returns to the portable path with a fresh directory cursor. Ranking never decides whether a receipt is valid. Bolt still replays each displayed journal, including a damaged or pending one. In-place changes to any journal can affect rank even when the directory timestamp stays the same.
+The Linux reader examines fixed-size lowercase task IDs with a bounded directory buffer. It requests file type and mtime relative to the open state directory with no symlink following. Worker queues hold at most 64 names and a top page each. Incomplete or unsupported statx data returns to the portable path with a fresh directory cursor. Ranking never decides whether a receipt is valid. NymCode still replays each displayed journal, including a damaged or pending one. In-place changes to any journal can affect rank even when the directory timestamp stays the same.
 
 Two paired Linux x86-64 runs with a fresh set of 10,000 short journals each compared the release build at `6689c64` with the bounded Linux reader. Each arm used one warmup and 100 new processes per set. The timer covers the first ten historical results through process exit. Every page agreed with independent timestamps. Insertion, truncation, restoration, in-place reranking, equal timestamps and deletion were checked separately.
 
@@ -190,7 +190,7 @@ The [paired recovery trials](../evidence/development/replay/README.md) cover two
 
 Review, recovery, revision selection, journal delivery, retention and Bedrock budget recovery share a bounded frame reader. A read pins and locks its file. A writer validates through its existing locked handle. Both paths check the directory entry, file identity, size, metadata and final EOF again. Retention computes the same full removal digest while replaying and checks every byte again under the maintenance lease before removing the task.
 
-The writer limits each journal to 4 MiB. The number of records depends on their encoded size. Before a model decision, Bolt checks for space for the final receipt and settlement records. On long tasks, it also measures the encoded receipt every 16 decisions starting at decision 32. Above 640 KiB it stops before another call to leave space in the 768 KiB frame. Sampling does not guarantee that every oversized result will fit. The writer checks the exact limit on every record. It reserves the 44-byte header and four-byte checksum, then restricts the serializer to the smaller of 768 KiB and the remaining body allowance. Escaped bytes count at their final JSON size. If a record cannot fit, serialization stops before the file, sequence number or previous digest changes. A later filesystem write failure can still leave a torn frame. Recovery withholds any unconfirmed delivery.
+The writer limits each journal to 4 MiB. The number of records depends on their encoded size. Before a model decision, NymCode checks for space for the final receipt and settlement records. On long tasks, it also measures the encoded receipt every 16 decisions starting at decision 32. Above 640 KiB it stops before another call to leave space in the 768 KiB frame. Sampling does not guarantee that every oversized result will fit. The writer checks the exact limit on every record. It reserves the 44-byte header and four-byte checksum, then restricts the serializer to the smaller of 768 KiB and the remaining body allowance. Escaped bytes count at their final JSON size. If a record cannot fit, serialization stops before the file, sequence number or previous digest changes. A later filesystem write failure can still leave a torn frame. Recovery withholds any unconfirmed delivery.
 
 After reading the final complete record, the reader may reuse its input window to compute the delivery digest. If any bytes remain, including a truncated tail, it keeps the window and checks those bytes separately.
 
@@ -198,7 +198,7 @@ The reader starts with at most 16 KiB and grows to fit the largest encoded frame
 
 ### Linux measurements
 
-The following measurements compare release builds of `40e256e` and the sliding window reader with the checkpoint feature. Each pair runs both complete `bh recover` commands in balanced randomized order on the same warm synthetic journal. One fixture is a single cited read. The other is a private, unverified proposal with eight revisions and long quoted context lines. Both journals come from the ordinary attached session path. The test requires equal historical events and rejects a bad CRC, a wrong sequence, a changed previous-frame link and two interrupted deliveries for each program and case.
+The following measurements compare release builds of `40e256e` and the sliding window reader with the checkpoint feature. Each pair runs both complete `nymcode recover` commands in balanced randomized order on the same warm synthetic journal. One fixture is a single cited read. The other is a private, unverified proposal with eight revisions and long quoted context lines. Both journals come from the ordinary attached session path. The test requires equal historical events and rejects a bad CRC, a wrong sequence, a changed previous-frame link and two interrupted deliveries for each program and case.
 
 | Task and sample | Time p50 / p95, whole file | Time p50 / p95, sliding window | Median peak RSS, whole file → window |
 | --- | ---: | ---: | ---: |
@@ -210,10 +210,10 @@ The following measurements compare release builds of `40e256e` and the sliding w
 The 2.27 MiB journal used 30% less median peak RSS on both runs. The 7.7 KiB journal used 116 KiB more, with inconsistent median latency movement. Peak RSS includes resident executable and runtime pages. The small result cannot be attributed to a particular allocation from this counter. These commands cover historical task recovery on one Linux x86-64 machine. They exclude model time and human review.
 
 ```sh
-python3 scripts/bench_journal.py ./bh --control ./bh-40e256e --cpu 2 --cycles 100 --out /tmp/recovery.json
+python3 scripts/bench_journal.py ./nymcode --control ./nymcode-40e256e --cpu 2 --cycles 100 --out /tmp/recovery.json
 ```
 
-The fixture compiles a small C++23 launcher with `g++`. The launcher times from fork to wait and reads the child's Linux `wait4` counters. Forking from the same small image avoids carrying a large Python driver's pre-exec high-water mark into these samples. The launcher is only used for benchmarking. Bolt has no runtime dependency on it.
+The fixture compiles a small C++23 launcher with `g++`. The launcher times from fork to wait and reads the child's Linux `wait4` counters. Forking from the same small image avoids carrying a large Python driver's pre-exec high-water mark into these samples. The launcher is only used for benchmarking. NymCode has no runtime dependency on it.
 
 ## Interactive prompt on a long draft
 
@@ -233,6 +233,6 @@ A [second run](../evidence/development/editor-move.jsonl) compared the intermedi
 [100 fresh processes](../evidence/development/editor-start.json) of `a4f0f92` with warm files reached the first prompt marker in 1.736 / 3.697 ms and echoed the first character in 0.358 / 2.652 ms (p50 / p95). These checks used [check_chat.py](../scripts/check_chat.py) on an idle terminal. Both experiments ran on a shared Xeon Platinum 8573C with a four-core cgroup quota. They exclude remote transport, physical display latency, model work and output floods.
 
 ```sh
-python3 scripts/bench_editor.py ./updated/bh --control ./previous/bh --cycles 300 --out editor.jsonl
-python3 scripts/check_chat.py ./updated/bh --samples 100 --out startup.json
+python3 scripts/bench_editor.py ./updated/nymcode --control ./previous/nymcode --cycles 300 --out editor.jsonl
+python3 scripts/check_chat.py ./updated/nymcode --samples 100 --out startup.json
 ```

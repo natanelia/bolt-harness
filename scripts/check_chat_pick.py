@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select exact sources from an oversized tree in a real Bolt terminal and check actual model inputs."""
+"""Select exact sources from an oversized tree in a real NymCode terminal and check actual model inputs."""
 import argparse
 import importlib.util
 import json
@@ -111,7 +111,7 @@ def test(binary, root, witness=False, group=False, matches=False):
         batch.write_text(json.dumps(dict(kind="text",cases=cases)))
     before = {p:sha(p) for p in folder.iterdir()}
     key = secrets.token_hex(32)
-    env = dict(PATH=os.defpath, HOME=str(root), BOLT_LOCAL_SECRET=key)
+    env = dict(PATH=os.defpath, HOME=str(root), NYMCODE_LOCAL_SECRET=key)
     command = [sys.executable, "-EsB", Path(__file__).resolve(), "--serve", transport]
     peer = subprocess.Popen(command, cwd=root, env=env, stdout=subprocess.PIPE, text=True)
     names = []
@@ -119,7 +119,7 @@ def test(binary, root, witness=False, group=False, matches=False):
         require(select.select([peer.stdout], [], [], 5)[0] and peer.stdout.readline().strip() == str(profile),
                 "Offline fixture unavailable")
         args = ["chat","--print","--state",state,"--provider","local","--local-profile",profile]
-        with terminal(binary, root, args, BOLT_LOCAL_SECRET=key) as (_, fd, _):
+        with terminal(binary, root, args, NYMCODE_LOCAL_SECRET=key) as (_, fd, _):
             receive(fd, PLAIN)
 
             def submit(name, command, *wanted, forbidden=PRIVATE):
@@ -281,7 +281,7 @@ def test(binary, root, witness=False, group=False, matches=False):
     calls = list(map(json.loads,requests.read_text().splitlines()))
     require([a["mode"] for a in calls] == ["ask"]+["fix"]*(1+int(group)), "Incorrect dispatch count")
     summaries = []
-    for path in sorted(state.glob("*.bolt")):
+    for path in sorted(state.glob("*.nymcode")):
         result = subprocess.run([binary,"--state",state,"--json","explain",path.stem],
                                 cwd=project,env=env,capture_output=True,check=True,timeout=6)
         r = json.loads(result.stdout.splitlines()[-1])["receipt"]
@@ -315,7 +315,7 @@ if __name__ == "__main__":
         parser.add_argument("--group",action="store_true",help="Pin and repair a mixed three-file selection")
         parser.add_argument("--matches",action="store_true",help="Choose exact lines from a live search")
         args = parser.parse_args()
-        with tempfile.TemporaryDirectory(prefix="bh-pick-") as temp:
+        with tempfile.TemporaryDirectory(prefix="nymcode-pick-") as temp:
             report = test(args.binary.resolve(strict=True), Path(temp), args.witness, args.group, args.matches)
         if args.out:
             with args.out.open("x") as file:

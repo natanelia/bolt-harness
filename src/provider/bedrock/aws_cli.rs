@@ -226,7 +226,7 @@ fn run(
     }
     let binary = program(base)?;
     let temp = tempfile::Builder::new()
-        .prefix("bolt-aws-")
+        .prefix("nymcode-aws-")
         .tempdir()
         .map_err(|_| missing())?;
     let mut cmd = crate::provider::command(&binary, temp.path());
@@ -282,7 +282,7 @@ fn execute(cmd: &mut Command, clock: &Clock, login: bool) -> Result<Option<Zeroi
             .take()
             .map(|s| {
                 thread::Builder::new()
-                    .name("bh-aws".into())
+                    .name("nymcode-aws".into())
                     .stack_size(128 * 1024)
                     .spawn(move || {
                         let mut bytes = Zeroizing::new(Vec::with_capacity(MAX as usize + 1));

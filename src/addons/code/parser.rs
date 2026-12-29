@@ -4,7 +4,7 @@ use super::{
     Jump, MAX_CALLS, MAX_DEPTH, MAX_OPS, MAX_PROGRAM, Op, SAFE_INTEGER, invalid, key, limit,
 };
 use crate::problem::{Problem, Result};
-use bolt_core::safe_text;
+use nymcode_core::safe_text;
 use serde_json::Value;
 use std::collections::BTreeSet;
 

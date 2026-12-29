@@ -66,8 +66,8 @@ class SmallDownloads(unittest.TestCase):
         data = self.binaries[clean.TARGET]
 
         def pretend(folder):
-            self.assertEqual((folder / "bh").read_bytes(), data)
-            self.assertEqual((folder / "bh").stat().st_mode & 0o777, 0o755)
+            self.assertEqual((folder / "nymcode").read_bytes(), data)
+            self.assertEqual((folder / "nymcode").stat().st_mode & 0o777, 0o755)
             self.assertFalse((folder / "src").exists())
             return dict(installation=dict(host=dict(binary_sha256=sha(data)), checker="c" * 64,
                                           build_sha256=self.bundle.common["BUILD.json"]))

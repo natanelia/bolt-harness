@@ -30,7 +30,7 @@ fn refused() -> Problem {
     provider_error("Local model peer unavailable, changed or unauthenticated. No fallback.")
 }
 pub(super) fn withhold_key(data: &[u8]) -> Result<()> {
-    let raw = Zeroizing::new(std::env::var("BOLT_LOCAL_SECRET").unwrap_or_default());
+    let raw = Zeroizing::new(std::env::var("NYMCODE_LOCAL_SECRET").unwrap_or_default());
     if !valid_hex(&raw, 64) || memchr::memmem::find(data, raw.as_bytes()).is_some() {
         return Err(Problem::blocked("Withheld local credential material."));
     }
@@ -38,10 +38,10 @@ pub(super) fn withhold_key(data: &[u8]) -> Result<()> {
 }
 
 fn auth_key() -> Result<Key> {
-    let raw = Zeroizing::new(std::env::var("BOLT_LOCAL_SECRET").unwrap_or_default());
+    let raw = Zeroizing::new(std::env::var("NYMCODE_LOCAL_SECRET").unwrap_or_default());
     if !valid_hex(&raw, 64) {
         return Err(Problem::blocked(
-            "Use the same private, random BOLT_LOCAL_SECRET on the local model peer and Bolt.",
+            "Use the same private, random NYMCODE_LOCAL_SECRET on the local model peer and NymCode.",
         ));
     }
     let bytes = Zeroizing::new(hex::decode(raw.as_bytes()).map_err(|_| refused())?);
@@ -101,7 +101,7 @@ impl Peer {
         let (tx, rx) = mpsc::sync_channel(1);
         std::thread::Builder::new()
             .stack_size(96 * 1024)
-            .name("bh-local-connect".into())
+            .name("nymcode-local-connect".into())
             .spawn(move || {
                 let _ = tx.send(UnixStream::connect(path));
             })

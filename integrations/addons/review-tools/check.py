@@ -79,21 +79,21 @@ def references(value, revision):
     return refs
 
 
-def check(bh, kit, root):
+def check(nymcode, kit, root):
     base = root / "project"
     base.mkdir()
     inputs = {**FILES, OMITTED: f"# def shipping\noutside_only = '{PRIVATE}'\n"}
     for name, body in inputs.items():
         (base / name).write_bytes(body.encode())
     pack, skill = kit / "review.json", kit / "review-boundaries/SKILL.md"
-    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "BOLT_MANAGED_POLICY") if k in os.environ}
+    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "NYMCODE_MANAGED_POLICY") if k in os.environ}
     env.update(HOME=str(root), USERPROFILE=str(root), TMPDIR=str(root), TEMP=str(root), TMP=str(root),
                LANG="C", TERM="dumb")
     selection = [item for path in FILES for item in ("--read", path)]
 
     def run(*command, actions=(), code=0):
         data = "".join(json.dumps(a) + "\n" for a in actions).encode()
-        child = subprocess.run([bh, *command, "--bare", "--json", "--state", root / "state"],
+        child = subprocess.run([nymcode, *command, "--bare", "--json", "--state", root / "state"],
                                cwd=root, env=env, input=data, capture_output=True, timeout=10)
         require(child.returncode == code and not child.stderr, f"{command[0]} exit {child.returncode}, expected {code}")
         require(PRIVATE.encode() not in child.stdout and OMITTED.encode() not in child.stdout, "Unapproved source exposed")
@@ -162,9 +162,9 @@ def check(bh, kit, root):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bh", type=Path)
+    parser.add_argument("nymcode", type=Path)
     parser.add_argument("kit", type=Path, help="Directory containing review.json and review-boundaries/SKILL.md")
     options = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="bolt-review-") as tmp:
-        check(options.bh.resolve(strict=True), options.kit.resolve(strict=True), Path(tmp).resolve())
+    with tempfile.TemporaryDirectory(prefix="nymcode-review-") as tmp:
+        check(options.nymcode.resolve(strict=True), options.kit.resolve(strict=True), Path(tmp).resolve())
     print(f"{len(PAIRS)} pair cases passed. Cited session answered. Skill alone blocked. Both reviews matched.")

@@ -1,10 +1,10 @@
-# Bolt 5.0 · Product requirements · Revision 3
+# NymCode 5.0 · Product requirements · Revision 3
 
 28 December 2026 · Engineering baseline · [Implementation and evidence](STATUS.md) · [Previous revision](PRD_REVISION_2.md)
 
-**Promise.** A developer can give a coding task to their chosen model, keep working in their terminal, and get a correct, reviewable result with less waiting, memory and paid context. Bolt protects existing work, shows what changed and says exactly what remains uncertain.
+**Promise.** A developer can give a coding task to their chosen model, keep working in their terminal, and get a correct, reviewable result with less waiting, memory and paid context. NymCode protects existing work, shows what changed and says exactly what remains uncertain.
 
-**Product.** Bolt is a terminal coding harness. Open it in a folder, describe a bug, ask a follow-up or steer a change in one conversation. Bolt handles navigation, edits, checks and review. The developer decides where it may work and what can leave the machine. The first audience is a single developer maintaining real Python, JavaScript and TypeScript projects. Reading, searching and general-purpose host commands also serve other languages. The reference implementation is Rust.
+**Product.** NymCode is a terminal coding harness. Open it in a folder, describe a bug, ask a follow-up or steer a change in one conversation. NymCode handles navigation, edits, checks and review. The developer decides where it may work and what can leave the machine. The first audience is a single developer maintaining real Python, JavaScript and TypeScript projects. Reading, searching and general-purpose host commands also serve other languages. The reference implementation is Rust.
 
 **Decision.** Optimize the work an accepted result requires. Keep the fast local path usable without login, a running model, an idle service or a repository index. Route a request through the smallest set of tools and instructions that can satisfy it. Adapt to evidence of difficulty. Count the cost of adaptations. Drop the ones that do not pay back.
 
@@ -18,8 +18,8 @@ Optimize wall time to a qualified result, total dollars, total input and output 
 
 ### The test that should feel effortless
 
-1. Open Bolt in a dirty checkout. Ask why a voucher can erase shipping. The agent cites the calculation and distinguishes discountable items from the shipping fee.
-2. Say “Fix it, and keep free shipping above $50.” Bolt uses the prior conversation, resolves fresh evidence and changes only the intended calculation. If the boundary is ambiguous, it asks about one concrete order.
+1. Open NymCode in a dirty checkout. Ask why a voucher can erase shipping. The agent cites the calculation and distinguishes discountable items from the shipping fee.
+2. Say “Fix it, and keep free shipping above $50.” NymCode uses the prior conversation, resolves fresh evidence and changes only the intended calculation. If the boundary is ambiguous, it asks about one concrete order.
 3. Preserve a valid free-shipping order, the exact threshold and an unrelated local change. Reproduce the reported failure, run the independent checks and show the result. A solution that always charges shipping must fail.
 4. Review the diff and evidence. Lower access to Read only, ask for an explanation, then continue the same conversation. No sign-in, prompt approval code, new chat, spend or reset of usage totals should result from changing permissions.
 5. Use Sandboxed to inspect a sibling checkout, prepare a change in both folders and run a supported program against private copies. Verify both originals remain unchanged. Failing or missing isolation must never cause a host command. Revoke access before the next decision and confirm that the external file is no longer available.
@@ -84,7 +84,7 @@ Maintain a reference search against an approved tree. Compare batched literals, 
 2. Capable models get concise instructions. Models needing support get examples and precise recovery guidance. A name alone is insufficient evidence. Pin the route, revision, task family, schema and effort. Start unknown combinations with minimal essentials and observe useful progress. Allow explicit minimal and guided settings.
 3. Freeze the chosen instructions and schema for a task. Put volatile goals, current permissions, budgets, observations and narrowly selected help in the changing tail. Do not repeat the full policy as user content when a provider already receives it as instructions. Avoid timestamps and random identifiers in a reusable prefix. Respect protocol pairs and opaque continuation fields.
 4. Report the bytes actually sent, observed input, cached reads, writes where reported, generated and reasoning tokens, billed or estimated cost and missing coverage separately. Preserve the sign-in, usage totals and stable prompt components through permission changes. Reauthorize every operation. Rebuild context when retention or authority requires it.
-5. **100% of eligible, unchanged prefixes should be identical** on Bolt's side. Test this byte for byte. Aim for a cache hit on every eligible repeated provider request. A cold request, changing suffix, provider eviction, minimum length, unpublished eligibility or expiry prevents a general 100% hit guarantee. Never pad a prompt or make background calls to inflate hits. A local match is not evidence of provider reuse.
+5. **100% of eligible, unchanged prefixes should be identical** on NymCode's side. Test this byte for byte. Aim for a cache hit on every eligible repeated provider request. A cold request, changing suffix, provider eviction, minimum length, unpublished eligibility or expiry prevents a general 100% hit guarantee. Never pad a prompt or make background calls to inflate hits. A local match is not evidence of provider reuse.
 6. Track reported cached tokens divided by reported input for the same covered turns, turns with positive reads divided by reporting turns, and reporting turns divided by attempts. Track eligible hits only with an independently known denominator. Show unavailable when information is absent. Optimize dollars per accepted answer even when a lower cache percentage wins.
 
 ## 8. Authority, providers and recovery
@@ -93,7 +93,7 @@ Use direct ChatGPT sign-in without requiring the Codex CLI. Keep local inference
 
 Write durable intent before an external effect and reconcile ambiguous outcomes before retry. Save a terminal receipt before calling work complete. Treat direct host commands as unverified, warn about network access and irreversible effects, and surface uncertainty after interruption. Never promise rollback of arbitrary user processes. Freeze contracts, fixtures, dependencies and guest configuration before checked work. A repository, model, extension, generated skill or tool response cannot grant rights, weaken checks or publish a result.
 
-## 9. Let Bolt improve its own routines
+## 9. Let NymCode improve its own routines
 
 Start with a bounded, reversible learning loop. Optimize wasted steps, never the grade. A skill is scoped advice, a hook observes a typed event and an extension exposes a named checked operation. Keep source text and free-form instructions out of the control path. No unattended installation of generated executable code.
 
@@ -108,11 +108,11 @@ Do not equate a recovered turn with causation. Distinguish session adaptation fr
 
 ## 10. Prove the difference
 
-Compare against **Pi, Codex, Claude Code, Antigravity and FX**. Record the exact executable, version, model revision and route for every arm. Identify FX unambiguously before claiming a result. For each supported model run that same model in Bolt and its native harness with equal access, budget, effort, context and independent grading. If those controls are unavailable, publish the mismatch. Whole-product trials and scripted provider tests are separate studies.
+Compare against **Pi, Codex, Claude Code, Antigravity and FX**. Record the exact executable, version, model revision and route for every arm. Identify FX unambiguously before claiming a result. For each supported model run that same model in NymCode and its native harness with equal access, budget, effort, context and independent grading. If those controls are unavailable, publish the mismatch. Whole-product trials and scripted provider tests are separate studies.
 
 Use three layers of evidence. Deterministic offline fixtures check operation counts, bytes, latency, conservation of usage, permissions, recovery and adversarial wrong answers. A randomized, blinded live pilot covers at least 24 consented tasks across six unrelated projects. Fresh repository families and follow-up measure transfer and regressions. Keep raw samples, missing data and disqualifications. Include failed attempts. [The earlier offline CLI study](../evidence/alpha9/cli/README.md) is historical evidence for its pinned builds only.
 
-Public copy must show a recognizable task, what Bolt did, the developer's choices and the evidence. Give one clear way to start. Avoid commands the user has to orchestrate, unexplained tool catalogs and comparative claims that outrun the data. Match screenshots, download versions and tested capabilities.
+Public copy must show a recognizable task, what NymCode did, the developer's choices and the evidence. Give one clear way to start. Avoid commands the user has to orchestrate, unexplained tool catalogs and comparative claims that outrun the data. Match screenshots, download versions and tested capabilities.
 
 ## 11. Release criteria and build order
 

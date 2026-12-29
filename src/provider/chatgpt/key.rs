@@ -24,7 +24,7 @@ pub(super) enum Source {
 
 fn unavailable() -> Problem {
     Problem::blocked(
-        "The operating system could not unlock Bolt's credential vault. Check your desktop credential service.",
+        "The operating system could not unlock NymCode's credential vault. Check your desktop credential service.",
     )
 }
 
@@ -64,7 +64,7 @@ impl Source {
             }
             #[cfg(not(any(target_os = "macos", windows)))]
             eprintln!(
-                "No desktop credential service detected. Bolt will protect this vault with a local passphrase."
+                "No desktop credential service detected. NymCode will protect this vault with a local passphrase."
             );
         }
         Ok((Self::Passphrase, prompt(clock, host, true)?))
@@ -185,14 +185,14 @@ fn prompt(clock: &Clock, host: &str, create: bool) -> Result<Key> {
         .map_err(|_| bad_input())?;
     if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
         return Err(Problem::blocked(
-            "Unlock this Bolt profile from an interactive terminal. No passphrase is read from files, flags or the environment.",
+            "Unlock this NymCode profile from an interactive terminal. No passphrase is read from files, flags or the environment.",
         ));
     }
     let read = |message: &str| hidden(clock, message);
     let phrase = read(if create {
-        "Create a local Bolt passphrase (12+ characters, not your ChatGPT password): "
+        "Create a local NymCode passphrase (12+ characters, not your ChatGPT password): "
     } else {
-        "Unlock the local Bolt vault: "
+        "Unlock the local NymCode vault: "
     })?;
     if phrase.chars().count() < 12
         || phrase.len() > 1024
@@ -239,11 +239,11 @@ fn secret_service(clock: &Clock, host: &str, create: Option<&Key>) -> Result<Key
         }
     }
     if create.is_some() {
-        cmd.args(["store", "--label=Bolt ChatGPT credentials"]);
+        cmd.args(["store", "--label=NymCode ChatGPT credentials"]);
     } else {
         cmd.arg("lookup");
     }
-    cmd.args(["application", "bolt-harness", "host", host])
+    cmd.args(["application", "nymcode", "host", host])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -368,7 +368,7 @@ fn keychain(host: &str, create: Option<&Key>) -> Result<Key> {
         ) -> i32;
         fn SecKeychainItemFreeContent(list: *const c_void, data: *mut c_void) -> i32;
     }
-    let service = b"bolt-harness.chatgpt";
+    let service = b"nymcode.chatgpt";
     let (sl, al) = (service.len() as u32, host.len() as u32);
     // SAFETY: Security receives byte pointers with the exact lengths above.
     // Its allocation is copied only after checking its length and freed once.

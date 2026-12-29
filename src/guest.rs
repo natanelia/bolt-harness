@@ -11,7 +11,7 @@ use std::{fmt::Write as _, path::Path};
 const COLD_IMAGE: &str = "sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3";
 const CHECKPOINT_IMAGE: &str =
     "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f";
-pub const IMAGE: &str = match option_env!("BOLT_TRUSTED_GUEST") {
+pub const IMAGE: &str = match option_env!("NYMCODE_TRUSTED_GUEST") {
     Some(id) => id,
     None if cfg!(feature = "checkpoint") => CHECKPOINT_IMAGE,
     None => COLD_IMAGE,
@@ -289,7 +289,7 @@ fn client(
         .env("LANG", "C")
         .current_dir("/")
         .arg(format!("--host=unix://{}", endpoint.path))
-        .arg("--config=/var/empty/bolt-no-credentials")
+        .arg("--config=/var/empty/nymcode-no-credentials")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -491,7 +491,7 @@ pub(crate) fn list(label: &str, clock: &Clock) -> Result<String> {
             "--no-trunc",
             "--all",
             "--filter",
-            &format!("label=org.bolt.effect={label}"),
+            &format!("label=org.nymcode.effect={label}"),
             "--format",
             "{{.ID}}",
         ],
@@ -521,7 +521,7 @@ pub(crate) fn inspect_cleanup(
             "container",
             "inspect",
             "--format",
-            r#"{{.Id}} {{.Name}} {{.Image}} {{.State.Status}} {{.State.Running}} {{.State.StartedAt}} {{.RestartCount}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.Config.User}} {{index .Config.Labels "org.bolt.effect"}} {{len .Mounts}}"#,
+            r#"{{.Id}} {{.Name}} {{.Image}} {{.State.Status}} {{.State.Running}} {{.State.StartedAt}} {{.RestartCount}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.Config.User}} {{index .Config.Labels "org.nymcode.effect"}} {{len .Mounts}}"#,
             id,
         ],
         clock,
@@ -547,7 +547,7 @@ pub(crate) fn inspect_cleanup(
 fn matches_created(actual: &str, effect: &str, id: &str) -> bool {
     actual
         == format!(
-            "{id} /bh-{effect} {IMAGE} created false 0001-01-01T00:00:00Z 0 none true 65534:65534 {effect} 0"
+            "{id} /nymcode-{effect} {IMAGE} created false 0001-01-01T00:00:00Z 0 none true 65534:65534 {effect} 0"
         )
 }
 
@@ -818,8 +818,8 @@ fn create(
     m: &mut Metrics,
     grouped: bool,
 ) -> Result<String> {
-    let name = format!("bh-{effect}");
-    let label = format!("org.bolt.effect={effect}");
+    let name = format!("nymcode-{effect}");
+    let label = format!("org.nymcode.effect={effect}");
     let create = clock.elapsed();
     let created = client(
         &[
@@ -890,7 +890,7 @@ mod tests {
         let id = "3".repeat(64);
         let effect = "9".repeat(32);
         let actual = format!(
-            "{id} /bh-{effect} {IMAGE} created false 0001-01-01T00:00:00Z 0 none true 65534:65534 {effect} 0"
+            "{id} /nymcode-{effect} {IMAGE} created false 0001-01-01T00:00:00Z 0 none true 65534:65534 {effect} 0"
         );
         assert!(matches_created(&actual, &effect, &id));
         for (old, replacement) in [
@@ -903,7 +903,7 @@ mod tests {
             ("none true", "none false"),
             (IMAGE, "sha256:wrong"),
             ("65534:65534", "0:0"),
-            ("/bh-", "/other-"),
+            ("/nymcode-", "/other-"),
         ] {
             assert!(!matches_created(
                 &actual.replace(old, replacement),

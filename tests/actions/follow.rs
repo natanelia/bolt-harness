@@ -80,7 +80,7 @@ fn investigation_to_repair_reissues_only_the_cited_line_with_new_rights() {
             .any(|e| e["event"] == "plan" && e["follow"] == *selection)
     );
     // A new repair receipt is self-contained even if the prior answer expires.
-    fs::remove_file(repo.state.join(format!("{}.bolt", ask.task()))).unwrap();
+    fs::remove_file(repo.state.join(format!("{}.nymcode", ask.task()))).unwrap();
     repo.run(&["review", run.task()], &[]).expect("verified", 0);
     reject(
         repo.run(&[ASK, &["--follow", run.task()]].concat(), &[]),

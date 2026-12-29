@@ -13,7 +13,7 @@ class Install(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "test package"
         self.root.mkdir()
-        self.binary = self.root / ("bh.exe" if os.name == "nt" else "bh")
+        self.binary = self.root / ("nymcode.exe" if os.name == "nt" else "nymcode")
         self.binary.write_bytes(b"sample")
         self.binary.chmod(0o700)
         self.digest = install.binary_id(self.binary)
@@ -45,7 +45,7 @@ class Install(unittest.TestCase):
                 install.exercise(self.root)
 
     def test_refuse_unknown_file_or_inherited_context_before_launch(self):
-        for name in ("BOLT_MANAGED_POLICY", "BOLT_MCP_FD"):
+        for name in ("NYMCODE_MANAGED_POLICY", "NYMCODE_MCP_FD"):
             with mock.patch.dict(os.environ, {name: ""}), self.assertRaises(RuntimeError):
                 install.exercise(self.root)
         self.binary.write_bytes(b"change")

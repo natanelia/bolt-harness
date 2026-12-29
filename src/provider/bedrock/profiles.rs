@@ -19,7 +19,7 @@ pub(crate) struct Files {
 }
 fn invalid() -> Problem {
     Problem::blocked(
-        "Check the format of the shared AWS files. Bolt needs unambiguous profile names and settings.",
+        "Check the format of the shared AWS files. NymCode needs unambiguous profile names and settings.",
     )
 }
 fn unsafe_file() -> Problem {

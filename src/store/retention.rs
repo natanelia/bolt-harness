@@ -238,7 +238,7 @@ impl Plan {
             remove(dir, &retained, &old, 2048)?;
         }
         if let Some(digest) = self.journal {
-            remove_journal(dir, &format!("{id}.bolt"), &digest)?;
+            remove_journal(dir, &format!("{id}.nymcode"), &digest)?;
         }
         Ok(
             json!({"applied":self.action,"task":id,"external_retention":"unknown","accounting_ledger":"preserved"}),
@@ -256,7 +256,7 @@ impl Store {
             };
             if let Some((id, kind)) = file.split_once('.')
                 && valid_hex(id, 32)
-                && matches!(kind, "bolt" | "retained")
+                && matches!(kind, "nymcode" | "retained")
             {
                 visit(id, kind)?;
             }
@@ -271,7 +271,7 @@ impl Store {
         forget: bool,
         hold: Option<&str>,
     ) -> Result<Plan> {
-        let file = format!("{task}.bolt");
+        let file = format!("{task}.nymcode");
         let retained = bytes(&self.dir, &format!("{task}.retained"), 2048)?;
         let mut hold = hold;
         let full = exists(&self.dir, &file)?;
@@ -397,7 +397,7 @@ impl Gc {
         let mut parents = BTreeSet::new();
         let mut uncertain = false;
         store.each(clock, |id, kind| {
-            if kind == "bolt" {
+            if kind == "nymcode" {
                 match store.load(id) {
                     Ok((r, _)) => {
                         if let Some(p) = r.parent
@@ -448,7 +448,7 @@ impl Gc {
             ));
             if let Some(key) = report["confirm"].as_str() {
                 text.push_str(&format!(
-                    "\n  bh gc --task {id} {}--confirm {key}",
+                    "\n  nymcode gc --task {id} {}--confirm {key}",
                     if self.forget { "--forget " } else { "" }
                 ));
             }
@@ -456,7 +456,7 @@ impl Gc {
         }
         if more && let Some(last) = reports.last() {
             text.push_str(&format!(
-                "\n  More · bh gc --after {}",
+                "\n  More · nymcode gc --after {}",
                 last["task"].as_str().unwrap_or_default()
             ));
         }
@@ -479,7 +479,7 @@ mod tests {
     fn removal_requires_the_digest_of_every_original_byte() {
         let work = tempfile::tempdir().unwrap();
         let store = Store::open_with(Some(&work.path().join("state")), None, true, true).unwrap();
-        let file = "held.bolt";
+        let file = "held.nymcode";
         let body = vec![b'x'; 64 * 1024 + 1];
         put(&store.dir, file, &body).unwrap();
         let mut changed = body.clone();
@@ -515,7 +515,7 @@ mod tests {
             }
             .encode();
             assert_eq!(Summary::read(&task, &summary).unwrap().decisions, decisions);
-            put(&db.dir, &format!("{task}.bolt"), &journal).unwrap();
+            put(&db.dir, &format!("{task}.nymcode"), &journal).unwrap();
             put(&db.dir, &format!("{task}.review"), &note).unwrap();
             if resumed {
                 put(&db.dir, &name, &summary).unwrap();
@@ -531,7 +531,7 @@ mod tests {
                 summary,
             };
             plan.apply(&db, "test", &clock).unwrap();
-            assert!(!exists(&db.dir, &format!("{task}.bolt")).unwrap());
+            assert!(!exists(&db.dir, &format!("{task}.nymcode")).unwrap());
             assert!(!exists(&db.dir, &format!("{task}.review")).unwrap());
             assert!(
                 !String::from_utf8(read_checked(&db.dir, &name, 2048).unwrap())

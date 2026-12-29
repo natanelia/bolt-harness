@@ -575,7 +575,7 @@ mod tests {
         }
 
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("small.bolt");
+        let path = dir.path().join("small.nymcode");
         let mut journal = Journal {
             file: cap_std::fs::File::from_std(fs::File::create_new(&path).unwrap()),
             pending_directory: None,

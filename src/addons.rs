@@ -226,7 +226,7 @@ impl Options {
                 text.push_str(&format!("\n  Tool       {name}"));
             }
             text.push_str(
-                "\n  Use --json for input descriptions. Run a tool with bh code --call PACK.TOOL.",
+                "\n  Use --json for input descriptions. Run a tool with nymcode code --call PACK.TOOL.",
             );
             result["tools"] = Value::Array(tools);
         }

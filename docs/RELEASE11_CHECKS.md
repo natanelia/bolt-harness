@@ -1,5 +1,7 @@
 # Check Bolt 5.0.0-alpha.11
 
+> **Legacy release guide.** These instructions use the original Bolt downloads and commands. To install NymCode, follow the [source build and migration guide](BASH_INSTALL.md).
+
 Use a trusted copy of this source on Linux x86-64 with Python 3.11 or later. The [release reader](../scripts/check_release11.py) checks recorded evidence without executing Bolt, the packaged code, a model or a guest. Read the JSON fields `checked` and `not_checked` before relying on any result. A content hash can detect changed bytes. It cannot authenticate a publisher.
 
 ## 1. Check the controller

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Follow the sessions page through Bolt's Unix terminal, offline with synthetic history."""
+"""Follow the sessions page through NymCode's Unix terminal, offline with synthetic history."""
 import argparse
 import fcntl
 import json
@@ -33,7 +33,7 @@ def inventory(root, policy):
     return {p.relative_to(root): entry(p) for p in root.rglob("*") if p != policy}
 
 
-def exercise(bh, root):
+def exercise(nymcode, root):
     # check_chat.terminal enters "project". Keep the selected base elsewhere.
     other, base, state = root / "project", root / "selected project", root / "my state"
     for directory in (other, base):
@@ -44,11 +44,11 @@ def exercise(bh, root):
                  projects=[str(other), str(base)], allow=["read", "session", "retain"],
                  seconds=30, memory_mib=256, max_edits=0, max_decisions=2, require_contract=True)
     policy.write_text(json.dumps(rules))
-    managed = dict(BOLT_MANAGED_POLICY=str(policy))
+    managed = dict(NYMCODE_MANAGED_POLICY=str(policy))
     env = dict(HOME=str(root), PATH="", LANG="C.UTF-8", TERM="dumb", **managed)
 
     def setup(project, *args, actions=b""):
-        proc = subprocess.run([bh, *args, "--base", project, "--state", state, "--json"],
+        proc = subprocess.run([nymcode, *args, "--base", project, "--state", state, "--json"],
                               input=actions, env=env, cwd=other, capture_output=True, timeout=10)
         require(proc.returncode == 0 and not proc.stderr, "Cannot prepare offline checkpoint")
         event = json.loads(proc.stdout.splitlines()[-1])
@@ -92,10 +92,10 @@ def exercise(bh, root):
             expect = [(str(n).encode(), *row) for n, row in enumerate(expected, 1)]
             require(rows == expect, "Unexpected session number, order, turns or result")
             require(b"/session open 1" in output and b"/session new" in output
-                    and b"bh chat" not in output, "Expected TUI navigation in chat")
+                    and b"nymcode chat" not in output, "Expected TUI navigation in chat")
         else:
             require(re.findall(pattern, output) == expected, "Unexpected order, turn count or recorded result")
-            require(all(s in output for s in (b"bh session ID", b"bh chat --session ID", b"--base", b"--state")),
+            require(all(s in output for s in (b"nymcode session ID", b"nymcode chat --session ID", b"--base", b"--state")),
                     "Navigation should explain how to preserve project and state scope")
         require(re.findall(ID, output) == [row[0] for row in expected], "Unselected ID in session list")
         require(b"entry.py" not in output, "A session listing included a file name")
@@ -116,7 +116,7 @@ def exercise(bh, root):
 
         def command(*args):
             # All three one-shot responses fit easily in a PTY buffer.
-            with terminal(bh, root, [*args, *common, *flags], **managed) as (child, fd, _):
+            with terminal(nymcode, root, [*args, *common, *flags], **managed) as (child, fd, _):
                 require(child.wait(timeout=5) == 0, "Terminal command failed")
                 output = bytearray()
                 while select.select([fd], [], [], 0)[0]:
@@ -133,7 +133,7 @@ def exercise(bh, root):
             os.write(fd, line + b"\r")
             return clean(receive(fd, marker), plain)
 
-        with terminal(bh, root, ["chat", *common, *flags], **managed) as (_, fd, _):
+        with terminal(nymcode, root, ["chat", *common, *flags], **managed) as (_, fd, _):
             greeting = clean(receive(fd, marker), plain)
             guide = submit(b"/help")
             if not plain:
@@ -199,7 +199,7 @@ def exercise(bh, root):
 
         # This policy denies the default provider before starting a task. The
         # Both editors keep the unsent request available on /edit.
-        with terminal(bh, root, ["chat", "--read", "entry.py", *common, *flags], **managed) as (_, fd, _):
+        with terminal(nymcode, root, ["chat", "--read", "entry.py", *common, *flags], **managed) as (_, fd, _):
             clean(receive(fd, marker), plain)
             require(b"Clear file and check selections" in submit(b"/session open " + selected),
                     "Changing sessions silently widened an explicit file selection")
@@ -217,7 +217,7 @@ def exercise(bh, root):
 
         # Select the older checkpoint. Browsing a newer one never switches
         # the chat implicitly or grants access to the previous source file.
-        with terminal(bh, root, ["chat", "--session", selected.decode(), *common, *flags],
+        with terminal(nymcode, root, ["chat", "--session", selected.decode(), *common, *flags],
                       **managed) as (_, fd, _):
             welcome = clean(receive(fd, marker), plain)
             require(task in welcome and b"No grants or conversation restored" in welcome
@@ -225,7 +225,7 @@ def exercise(bh, root):
             listing(submit(b"/sessions"))
             # Either a writer on the checkpoint or a busy latest journal
             # suppresses that row. Browsing again rechecks both.
-            for name in (f"session-{selected.decode()}.bin", f"{task.decode()}.bolt"):
+            for name in (f"session-{selected.decode()}.bin", f"{task.decode()}.nymcode"):
                 with (state / name).open("r+b") as locked:
                     fcntl.flock(locked, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     listing(submit(b"/sessions"), with_selected=False)
@@ -259,9 +259,9 @@ def exercise(bh, root):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path, help="Trusted native Bolt binary")
+    parser.add_argument("binary", type=Path, help="Trusted native NymCode binary")
     if not __debug__:
         parser.error("Enable assertions for terminal cleanup checks")
     binary = parser.parse_args().binary.resolve(strict=True)
-    with tempfile.TemporaryDirectory(prefix="bolt sessions tty ") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode sessions tty ") as tmp:
         exercise(binary, Path(tmp).resolve())

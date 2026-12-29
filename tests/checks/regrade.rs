@@ -39,7 +39,7 @@ fn fresh_grades_are_independent_and_cannot_mutate_the_original_claim() {
     let r = Repo::new();
     let prior = r.fix();
     let id = prior.task();
-    let file = r.state.join(format!("{id}.bolt"));
+    let file = r.state.join(format!("{id}.nymcode"));
     let journal = fs::read(&file).unwrap();
     for expected in [1, 0] {
         expanded(&r, expected);
@@ -166,7 +166,7 @@ fn a_weakened_selection_or_replaced_check_never_reaches_dispatch() {
 fn torn_or_missing_candidate_cannot_start_a_check() {
     let r = Repo::new();
     let parent = r.fix();
-    let file = r.state.join(format!("{}.bolt", parent.task()));
+    let file = r.state.join(format!("{}.nymcode", parent.task()));
     let mut bytes = fs::read(&file).unwrap();
     bytes.pop();
     fs::write(&file, &bytes).unwrap();
@@ -198,7 +198,7 @@ fn a_new_goal_can_repair_a_retained_patch_under_an_expanded_contract() {
     let repo = Repo::new();
     let parent = repo.fix();
     parent.expect("verified", 0);
-    let path = repo.state.join(format!("{}.bolt", parent.task()));
+    let path = repo.state.join(format!("{}.nymcode", parent.task()));
     let original = fs::read(&path).unwrap();
 
     expanded(&repo, 0);

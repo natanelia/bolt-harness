@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise progressive skill loading, program limits and grants in a real Bolt terminal on Linux."""
+"""Exercise progressive skill loading, program limits and grants in a real NymCode terminal on Linux."""
 import argparse
 import json
 import os
@@ -87,7 +87,7 @@ def fixture(home):
             print(answer["action"]["op"], len(prompt.encode()), file=f)
         return answer
 
-    peer.serve(folder, 128, peer.FIXTURE, decide, bytes.fromhex(os.environ["BOLT_LOCAL_SECRET"]))
+    peer.serve(folder, 128, peer.FIXTURE, decide, bytes.fromhex(os.environ["NYMCODE_LOCAL_SECRET"]))
 
 
 def skill(home, name, marker):
@@ -146,14 +146,14 @@ def exercise(binary, home, env, docs):
     for path in (home/"state").rglob("*"):
         if path.is_file():
             data = path.read_bytes()
-            require(all(s.encode() not in data for s in (ACTIVE, INACTIVE, PROGRAM, env["BOLT_LOCAL_SECRET"])),
+            require(all(s.encode() not in data for s in (ACTIVE, INACTIVE, PROGRAM, env["NYMCODE_LOCAL_SECRET"])),
                     "Private input retained")
     return dict(requests=len(calls()), skills="on demand", project_files=111, regrant=True, stale="blocked",
                 calls=calls(), prompt_bytes=[int(r.split()[1]) for r in log.read_text().splitlines()])
 
 
 def run(binary, home):
-    env = dict(BOLT_LOCAL_SECRET=secrets.token_hex(32), PATH=os.defpath, HOME=str(home),
+    env = dict(NYMCODE_LOCAL_SECRET=secrets.token_hex(32), PATH=os.defpath, HOME=str(home),
                TERM="xterm-256color", LANG="C.UTF-8")
     project = home/"project"
     project.mkdir()

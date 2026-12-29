@@ -145,11 +145,11 @@ def exercise(binary, root, manifest):
     receipt = interrupt(cmd, options, pins)
     require(not build or receipt["checker"] == build["checker"], "Checker differs from BUILD.json")
     task = receipt["task"]
-    journal, = state.glob("*.bolt")
+    journal, = state.glob("*.nymcode")
     saved = binary_id(journal)
     review = read(130, "review", task)
     recovery = read(0, "recover", task)["result"]
-    require(journal.stem == task and saved == binary_id(journal) and list(state.glob("*.bolt")) == [journal]
+    require(journal.stem == task and saved == binary_id(journal) and list(state.glob("*.nymcode")) == [journal]
             and review["status"] == "cancelled" and review["receipt"] == receipt
             and recovery["schema"] == "bolt.recovery/1" and recovery["task"] == task
             and recovery["recorded"] == "cancelled" and recovery["state"] == "complete"
@@ -175,7 +175,7 @@ def main():
     parser.add_argument("--out", type=Path, help="Optional fresh JSON report path")
     args = parser.parse_args()
     try:
-        require("BOLT_MANAGED_POLICY" not in os.environ, "This isolated fixture excludes managed sessions")
+        require("NYMCODE_MANAGED_POLICY" not in os.environ, "This isolated fixture excludes managed sessions")
         with tempfile.TemporaryDirectory(prefix="bolt-cancel-") as name:
             data = exercise(args.binary.resolve(strict=True), Path(name).resolve(), args.build)
         text = json.dumps(data, sort_keys=True, indent=2)

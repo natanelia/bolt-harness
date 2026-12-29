@@ -5,15 +5,15 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 umask 077
 cd /
 [[ $EUID == 0 && $# == 2 ]]
-[[ $1 =~ ^/private/tmp/bolt-update\.[a-zA-Z0-9]{8}/update\.pkg$ && -f $1 && ! -L $1 ]]
+[[ $1 =~ ^/private/tmp/nymcode-update\.[a-zA-Z0-9]{8}/update\.pkg$ && -f $1 && ! -L $1 ]]
 [[ $2 =~ ^[1-9][0-9]{0,5}$ ]] && (( $2 > @BUILD@ )) || exit 2
-work=$(mktemp -d /private/tmp/bolt-install.XXXXXXXX)
+work=$(mktemp -d /private/tmp/nymcode-install.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 (ulimit -f 32768; cat "$1" > update.pkg)
 pkgutil --check-signature update.pkg | grep -Eq '^ *1\. Developer ID Installer: .* \(@TEAM@\) *$'
 spctl --assess --type install "$work/update.pkg"
 xar -xf update.pkg PackageInfo
-[[ $(xmllint --nonet --xpath 'string(/pkg-info/@identifier)' PackageInfo) == org.bolt.harness.cli ]]
+[[ $(xmllint --nonet --xpath 'string(/pkg-info/@identifier)' PackageInfo) == org.nymcode.harness.cli ]]
 [[ $(xmllint --nonet --xpath 'string(/pkg-info/@version)' PackageInfo) == "5.0.0.$2" ]]
 installer -pkg "$work/update.pkg" -target /

@@ -39,7 +39,7 @@ pub(super) fn agent(secure: bool) -> ureq::Agent {
         .max_response_header_size(32 * 1024)
         .max_idle_connections(2)
         .max_idle_connections_per_host(1)
-        .user_agent(concat!("Bolt/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("NymCode/", env!("CARGO_PKG_VERSION")))
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_global(Some(Duration::from_secs(150)))
         .timeout_per_read(Some(Duration::from_secs(60)))
@@ -80,7 +80,7 @@ pub(super) fn wait_with_notice<T: Send + 'static>(
     let (tx, rx) = mpsc::sync_channel(2);
     let copy = clock.clone();
     thread::Builder::new()
-        .name("bolt-https".into())
+        .name("nymcode-https".into())
         .spawn(move || {
             let mut sent = false;
             let mut signal = |us| {

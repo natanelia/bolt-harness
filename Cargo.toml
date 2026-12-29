@@ -1,10 +1,10 @@
 [workspace]
-members = ["crates/bolt-core"]
-default-members = [".", "crates/bolt-core"]
+members = ["crates/nymcode-core"]
+default-members = [".", "crates/nymcode-core"]
 resolver = "3"
 
 [package]
-name = "bolt-harness"
+name = "nymcode"
 version = "5.0.0-alpha.16"
 edition = "2024"
 rust-version = "1.91"
@@ -12,7 +12,7 @@ publish = false
 description = "An agentic coding harness with direct ChatGPT sign-in"
 
 [[bin]]
-name = "bh"
+name = "nymcode"
 path = "src/main.rs"
 
 [features]
@@ -23,7 +23,7 @@ checkpoint = []
 sha2 = "0.10"
 
 [dependencies]
-bolt-core = { path = "crates/bolt-core" }
+nymcode-core = { path = "crates/nymcode-core" }
 base64 = "0.22"
 blake3 = "1.8.2"
 form_urlencoded = "1.2"

@@ -45,7 +45,7 @@ def exercise(exe, root):
         status = "verified" if color=="Gray" else "failed"
         r = run(["fix","Change the label","--provider","session","--contract",contract,
                  "--max-edits","1","--file","view.ts","--focus","view.ts"], status, edit)
-        journal = state/(r["task"]+".bolt")
+        journal = state/(r["task"]+".nymcode")
         saved[journal] = sha(journal)
         return r
 
@@ -189,7 +189,7 @@ if __name__=="__main__":
     parser.add_argument("binary",type=Path)
     parser.add_argument("--out",type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="bolt-review-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-review-") as tmp:
         report = exercise(args.binary.resolve(strict=True), Path(tmp))
     if args.out:
         with args.out.open("x") as target:

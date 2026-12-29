@@ -18,14 +18,14 @@ The [100 paired trials](../evidence/alpha12/files/README.md) used a generated tr
 
 | Four queries | Median ms | p95 ms | Earlier than Codex |
 | --- | ---: | ---: | ---: |
-| Bolt, one reader | 124.046 | 172.612 | 3 / 100 |
-| Bolt, three readers | 70.458 | 134.246 | 50 / 100 |
+| NymCode, one reader | 124.046 | 172.612 | 3 / 100 |
+| NymCode, three readers | 70.458 | 134.246 | 50 / 100 |
 | Codex and four ripgrep workers | 71.056 | 113.101 | — |
 | Direct ripgrep, four workers | 31.750 | 57.576 | — |
 
-The optional reader matched Codex on the median paired ratio to three decimal places. Codex had a shorter tail. Bolt screened and rechecked all files on both paths. Three readers finished before the default in 94 pairs. The [separate Sandboxed trial](../evidence/alpha12/folders/README.md) measures the local command on a neighboring folder and includes worker CPU time.
+The optional reader matched Codex on the median paired ratio to three decimal places. Codex had a shorter tail. NymCode screened and rechecked all files on both paths. Three readers finished before the default in 94 pairs. The [separate Sandboxed trial](../evidence/alpha12/folders/README.md) measures the local command on a neighboring folder and includes worker CPU time.
 
-In the [excerpt trial](../evidence/alpha12/files/excerpts.jsonl), eight disjoint four-line ranges from a 32 MiB file took 41.675 / 57.277 ms on Bolt, 77.751 / 127.137 on Codex and 37.997 / 55.061 with direct `sed`. The separate [child memory trial](../evidence/alpha12/files/read-peak.jsonl) measured median peak RSS of 3,372 KiB on alpha.12 and 3,552 on its paired alpha.11 control. Each build won 50 of the 100 time comparisons.
+In the [excerpt trial](../evidence/alpha12/files/excerpts.jsonl), eight disjoint four-line ranges from a 32 MiB file took 41.675 / 57.277 ms on NymCode, 77.751 / 127.137 on Codex and 37.997 / 55.061 with direct `sed`. The separate [child memory trial](../evidence/alpha12/files/read-peak.jsonl) measured median peak RSS of 3,372 KiB on alpha.12 and 3,552 on its paired alpha.11 control. Each build won 50 of the 100 time comparisons.
 
 ## Alpha.11 terminal comparison
 
@@ -33,14 +33,14 @@ The default [grouped search](../evidence/alpha11/files/README.md) was faster at 
 
 | Four exact queries, 8,192 files | Median ms | p95 ms | Faster than Codex in paired rounds |
 | --- | ---: | ---: | ---: |
-| Bolt grouped, default | 124.848 | 188.835 | 8 / 100 |
-| Bolt with three concurrent readers | 80.294 | 134.097 | 60 / 100 |
+| NymCode grouped, default | 124.848 | 188.835 | 8 / 100 |
+| NymCode with three concurrent readers | 80.294 | 134.097 | 60 / 100 |
 | Codex with four ripgrep workers | 83.594 | 149.359 | — |
 | Direct ripgrep, four workers | 35.721 | 54.052 | — |
 
-The paired median ratio of parallel Bolt to Codex was 0.963. Bolt’s three readers finished first against direct ripgrep in two rounds. All three routes returned the same requested locations. Bolt also screened and rechecked the selected source. Its median proportional memory at the next prompt was 3.953 MiB with either reader. This series did not measure worker CPU or peak memory. The trial supports keeping the option available. It does not establish a consistently faster default.
+The paired median ratio of parallel NymCode to Codex was 0.963. NymCode’s three readers finished first against direct ripgrep in two rounds. All three routes returned the same requested locations. NymCode also screened and rechecked the selected source. Its median proportional memory at the next prompt was 3.953 MiB with either reader. This series did not measure worker CPU or peak memory. The trial supports keeping the option available. It does not establish a consistently faster default.
 
-For eight excerpts from a single 32 MiB file, elapsed time was 44.646 / 63.239 ms with Bolt, 81.727 / 131.825 ms with warm Codex and 39.058 / 59.124 ms with direct `sed`. Bolt finished earlier than Codex in 98 of 100 pairs. A separate process-level run measured median peak RSS of 3,576 KiB, up 76 KiB from alpha.10.
+For eight excerpts from a single 32 MiB file, elapsed time was 44.646 / 63.239 ms with NymCode, 81.727 / 131.825 ms with warm Codex and 39.058 / 59.124 ms with direct `sed`. NymCode finished earlier than Codex in 98 of 100 pairs. A separate process-level run measured median peak RSS of 3,576 KiB, up 76 KiB from alpha.10.
 
 In a [separate sibling-folder experiment](../experiments/search/folder/README.md#follow-up-with-activity-checks) a second search with a previous comparison and an activity check took 76.678 ms at the median. Two complete walks took 129.597 ms. This benefit requires an earlier complete scan in the same terminal.
 
@@ -48,7 +48,7 @@ In a [new 100-round series](../experiments/search/compact/README.md#results-on-2
 
 ## Earlier alpha.11 source builds · Search, open, search again
 
-On a warm tree, the [second search](../experiments/search/navigation/README.md#independent-repeat) fell from 119.23 to 62.32 ms at the median. After `/view`, Bolt can compare one new complete scan with a previously checked directory. It still reads every eligible file. A difference requires another pass.
+On a warm tree, the [second search](../experiments/search/navigation/README.md#independent-repeat) fell from 119.23 to 62.32 ms at the median. After `/view`, NymCode can compare one new complete scan with a previously checked directory. It still reads every eligible file. A difference requires another pass.
 
 Across 100 paired rounds, the whole sequence took 183.07 / 273.08 ms (p50 / p95) by default, 102.03 / 164.25 with the optional readers and 182.67 / 322.28 through the warm Codex executor. Direct shell utilities took 68.89 / 114.55. The first serial search still took 119.63 ms against Codex at 73.51 ms. The parallel version used more CPU. These are local tool timings on a 4 MiB synthetic tree with no model inference. The reported improvement requires source newer than the alpha.10 download.
 
@@ -58,21 +58,21 @@ On [this warm terminal trial](../evidence/alpha10/files/README.md), the default 
 
 | 8,192 files, 4 MiB total | Median ms | p95 ms | Rounds faster than Codex with four workers |
 | --- | ---: | ---: | ---: |
-| Bolt grouped | 117.350 | 155.972 | 1 / 100 |
-| Bolt with three concurrent readers | 65.523 | 96.196 | 56 / 100 |
+| NymCode grouped | 117.350 | 155.972 | 1 / 100 |
+| NymCode with three concurrent readers | 65.523 | 96.196 | 56 / 100 |
 | Codex with four ripgrep workers | 66.792 | 88.251 | — |
 | Four-worker ripgrep directly | 32.399 | 44.024 | — |
 
-The optional readers cut the median substantially relative to Bolt's default. Against Codex the median paired time ratio was 0.994 and Bolt took longer at p95. This leaves a clear opportunity to improve many-small-file reads. Eight excerpts totaling 2,048 bytes from a 32 MiB file took 40.984 / 54.265 ms in Bolt, 71.966 / 121.043 ms through warm Codex and 37.509 / 46.811 ms in sed directly. That workload started a new Bolt process for every request.
+The optional readers cut the median substantially relative to NymCode's default. Against Codex the median paired time ratio was 0.994 and NymCode took longer at p95. This leaves a clear opportunity to improve many-small-file reads. Eight excerpts totaling 2,048 bytes from a 32 MiB file took 40.984 / 54.265 ms in NymCode, 71.966 / 121.043 ms through warm Codex and 37.509 / 46.811 ms in sed directly. That workload started a new NymCode process for every request.
 
 ## Earlier fresh-process comparison
 
-**The opt-in reader lowered search p50 from 87.301 to 51.680 ms on 8,192 files.** CPU use rose 44.5% and peak RSS rose 256 KiB at p50. Four-worker ripgrep from the installed Codex distribution took 27.415 ms. Bolt checked the content twice and screened it for disclosure. The ripgrep comparison covers matching paths, line numbers and byte offsets. These local measurements exclude the rest of the Codex harness.
+**The opt-in reader lowered search p50 from 87.301 to 51.680 ms on 8,192 files.** CPU use rose 44.5% and peak RSS rose 256 KiB at p50. Four-worker ripgrep from the installed Codex distribution took 27.415 ms. NymCode checked the content twice and screened it for disclosure. The ripgrep comparison covers matching paths, line numbers and byte offsets. These local measurements exclude the rest of the Codex harness.
 
 ## Try the optional directory reader
 
 ```sh
-bh search --base ./project --context . --parallel "first literal" "second literal"
+nymcode search --base ./project --context . --parallel "first literal" "second literal"
 ```
 
 In the terminal, choose one live root with `/context .`, then enter `/find-all --parallel ["first literal", "second literal"]`. You can use one to four terms. `/find` always treats its entire argument as a literal. The option applies to this one grouped request. It does not alter subsequent searches, agent tools or file views.
@@ -91,17 +91,17 @@ The result shows the number of files the workers searched and rechecked. Counts 
 
 ### Same executable, different reader
 
-[100 randomized rounds](../evidence/development/search8192/optional.jsonl) on the 8,192-file fixture used the same executable for both Bolt commands. Every round also ran the direct ripgrep control and two isolated prototypes. One recorded warm-up per arm was excluded from the summary. Each timing includes a fresh process. The [driver](../scripts/bench_parallel_search.py) checks the full answer and compares the identity on every trial. It uses the [nearest-rank percentiles](../scripts/compare.py) throughout.
+[100 randomized rounds](../evidence/development/search8192/optional.jsonl) on the 8,192-file fixture used the same executable for both NymCode commands. Every round also ran the direct ripgrep control and two isolated prototypes. One recorded warm-up per arm was excluded from the summary. Each timing includes a fresh process. The [driver](../scripts/bench_parallel_search.py) checks the full answer and compares the identity on every trial. It uses the [nearest-rank percentiles](../scripts/compare.py) throughout.
 
 | Arm | p50 / p95 elapsed ms | p50 CPU ms | p50 peak RSS KiB |
 | --- | ---: | ---: | ---: |
-| Ordinary Bolt | 87.301 / 133.781 | 87.284 | 4,956 |
-| Bolt with `--parallel` | 51.680 / 83.038 | 126.129 | 5,212 |
+| Ordinary NymCode | 87.301 / 133.781 | 87.284 | 4,956 |
+| NymCode with `--parallel` | 51.680 / 83.038 | 126.129 | 5,212 |
 | Direct four-worker rg | 27.415 / 33.360 | 61.036 | 6,400 |
 | Two-worker prototype | 60.094 / 91.828 | 104.771 | 4,908 |
 | Three-worker prototype | 51.740 / 75.570 | 123.547 | 5,160 |
 
-The option finished before ordinary Bolt in 96 of 100 rounds and before ripgrep in one. Its paired p50 time ratio was 0.6164 against ordinary Bolt. Elapsed time through the first walk fell from 43.716 to 24.992 ms at p50. The independent recheck fell from 38.329 to 22.317 ms. Reducing the prototype from three workers to two saved 15.2% CPU but raised elapsed p50 by 16.1%. Three workers therefore remain the explicit latency option.
+The option finished before ordinary NymCode in 96 of 100 rounds and before ripgrep in one. Its paired p50 time ratio was 0.6164 against ordinary NymCode. Elapsed time through the first walk fell from 43.716 to 24.992 ms at p50. The independent recheck fell from 38.329 to 22.317 ms. Reducing the prototype from three workers to two saved 15.2% CPU but raised elapsed p50 by 16.1%. Three workers therefore remain the explicit latency option.
 
 All 23 post-run controls passed. They include a single available CPU, tight memory allowances, a nested directory, early and late oversized files, dense and non-ASCII hits, links, a FIFO, changed file contents, modes, object identity and disallowed selections. The same build also passed the [42 general file safety checks](../evidence/development/search8192/optional-safety.json).
 
@@ -109,9 +109,9 @@ All 23 post-run controls passed. They include a single available CPU, tight memo
 
 ## Earlier concurrent reader prototypes
 
-Each row covers 100 randomized rounds on the same machine and CPUs 1–4. Each arm ran once per round as a fresh process after one warm-up. Times are p50 / p95 in milliseconds. Wins and ratios compare the experimental reader to the original Bolt build at `7b28124` in the same round. The ratio column gives the p50 of those individual ratios. All percentiles use [nearest rank](../scripts/compare.py).
+Each row covers 100 randomized rounds on the same machine and CPUs 1–4. Each arm ran once per round as a fresh process after one warm-up. Times are p50 / p95 in milliseconds. Wins and ratios compare the experimental reader to the original NymCode build at `7b28124` in the same round. The ratio column gives the p50 of those individual ratios. All percentiles use [nearest rank](../scripts/compare.py).
 
-| Workload | Original Bolt | Experimental reader | Direct command | Wins · ratio |
+| Workload | Original NymCode | Experimental reader | Direct command | Wins · ratio |
 | --- | ---: | ---: | ---: | ---: |
 | [8,192 files × 512 B](../evidence/development/search8192/ordered-reader.jsonl) | 92.049 / 127.088 | 55.335 / 80.269 | rg 29.312 / 43.230 | 96 · 0.611 |
 | [32 MiB search](../evidence/development/search8192/stream-reader.jsonl) | 55.110 / 91.540 | 45.097 / 75.557 | rg 22.325 / 34.213 | 87 · 0.825 |
@@ -119,7 +119,7 @@ Each row covers 100 randomized rounds on the same machine and CPUs 1–4. Each a
 
 The next table gives p50 CPU milliseconds / p50 peak RSS in KiB. The directory reader traded 41.431 ms of additional CPU for 36.714 ms less elapsed time at p50. A build or local model competing for those cores may see a different outcome.
 
-| Workload | Original Bolt | Experimental reader | Direct command |
+| Workload | Original NymCode | Experimental reader | Direct command |
 | --- | ---: | ---: | ---: |
 | 8,192 files | 91.568 / 4,996 | 132.999 / 5,160 | 65.527 / 6,272 |
 | 32 MiB search | 54.779 / 5,060 | 58.372 / 5,204 | 22.205 / 34,944 |
@@ -129,7 +129,7 @@ Nine-round pilots of the [first directory reader](../evidence/development/search
 
 ### How the readers differ
 
-The controller still hashes the canonical directory stream in sorted order. Both directory experiments use three scoped readers on 64-bit Linux. They require at least four available CPUs, at least 2 MiB above the controller admission floor and a flat project root with at least 4,096 selected files. Each reader checks metadata on up to 96 names and fits the original file headers and bytes into 64 KiB. If a group does not fit, Bolt switches back to the ordinary reader for that group and the rest of the walk. This makes the tested case favorable to batching. A single large file early in the sort order can remove almost all of the benefit.
+The controller still hashes the canonical directory stream in sorted order. Both directory experiments use three scoped readers on 64-bit Linux. They require at least four available CPUs, at least 2 MiB above the controller admission floor and a flat project root with at least 4,096 selected files. Each reader checks metadata on up to 96 names and fits the original file headers and bytes into 64 KiB. If a group does not fit, NymCode switches back to the ordinary reader for that group and the rest of the walk. This makes the tested case favorable to batching. A single large file early in the sort order can remove almost all of the benefit.
 
 The first design waits for the controller to admit each group. The second passes an ordering token from one reader to the next as soon as the preceding preflight succeeds. Each reader can have two pages in circulation. An incomplete preflight prevents later groups from reading bodies. Only the controller merges counts and hit excerpts, in sorted order. It preserves the first eight matches per literal.
 
@@ -145,9 +145,9 @@ The serial ratios exceed 0.85, the high-percentile results vary and both studies
 
 ### Complete results
 
-Each time is p50 / p95 in milliseconds for a fresh process. A win means the serial prototype finished before the original Bolt build in the same randomized round. The ratio is the p50 of the 100 paired prototype times divided by the corresponding original times.
+Each time is p50 / p95 in milliseconds for a fresh process. A win means the serial prototype finished before the original NymCode build in the same randomized round. The ratio is the p50 of the 100 paired prototype times divided by the corresponding original times.
 
-| Search or read | Bolt at `7b28124` | Serial prototype | Direct command | Wins · ratio |
+| Search or read | NymCode at `7b28124` | Serial prototype | Direct command | Wins · ratio |
 | --- | ---: | ---: | ---: | ---: |
 | [First trial, CPUs 0–4](../evidence/development/search8192/serial.jsonl) | | | | |
 | 8,192 files × 512 B | 93.511 / 127.444 | 87.379 / 145.200 | 28.543 / 36.294 | 76 · 0.929 |
@@ -166,7 +166,7 @@ The search control is ripgrep 15.2.0 from the installed Codex distribution, with
 
 Each cell gives median child CPU milliseconds / median peak RSS in KiB for the first trial. The [launcher](../scripts/measure_child.cpp) uses Linux `wait4` to measure the child from fork through exit. RSS counts shared resident pages in full. These counters exclude the launcher, file cache outside the process, other processes and any model.
 
-| Input | Original Bolt | Serial prototype | Direct command |
+| Input | Original NymCode | Serial prototype | Direct command |
 | --- | ---: | ---: | ---: |
 | 8,192 files | 93.422 / 4,932 | 87.150 / 4,788 | 65.303 / 6,272 |
 | 1,024 files | 21.833 / 4,932 | 20.936 / 4,788 | 13.201 / 3,584 |
@@ -183,7 +183,7 @@ The [nine-round pilot](../evidence/development/search8192/one-reader-pilot.jsonl
 
 ## What the checks cover
 
-The [four literals](../scripts/bench_find_all.py) match the first, last and middle lines plus an absent term. Each source line is 64 bytes. Both Bolt builds must agree on the entire answer, including the order of hits, excerpts, truncation, omissions, full revision and byte offsets. Ripgrep must return the same matches, paths, line numbers and byte offsets after sorting. The [excerpt task](../scripts/bench_ranges.py) requests eight groups of four lines across a 32 MiB file. The driver compares all 2,048 output bytes. Bolt additionally screens the source and reopens the selection to recheck identity and content.
+The [four literals](../scripts/bench_find_all.py) match the first, last and middle lines plus an absent term. Each source line is 64 bytes. Both NymCode builds must agree on the entire answer, including the order of hits, excerpts, truncation, omissions, full revision and byte offsets. Ripgrep must return the same matches, paths, line numbers and byte offsets after sorting. The [excerpt task](../scripts/bench_ranges.py) requests eight groups of four lines across a 32 MiB file. The driver compares all 2,048 output bytes. NymCode additionally screens the source and reopens the selection to recheck identity and content.
 
 After timing the 8,192-file tree, the driver compares both builds on 16 controls including dense and absent hits, overlapping literals, UTF-8 offsets, changed data and mode, replaced objects, aliases, links, a FIFO, invalid text, a disclosure marker, and the 64 KiB boundary. Restoring the original file must restore its prior pin. Both the [serial](../evidence/development/search8192/serial-safety.json) and [scoped reader](../evidence/development/search8192/one-reader-safety.json) builds also passed 42 [portability and safety checks](../scripts/check_port_safety.py).
 
@@ -206,14 +206,14 @@ For a fresh trial, build from separate clean copies of `7b28124f69b64c1e392ce519
 
 ```sh
 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
-CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 cargo build --release --offline --locked --bin bh
+CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 cargo build --release --offline --locked --bin nymcode
 ```
 
 From the current repository root, set `OLD` and `NEW` to the absolute paths of the resulting binaries and `TMPDIR` to a private executable tmpfs directory. Use Python 3.11 or newer, g++, GNU sed and ripgrep. The driver selects the first `rg` and `sed` on `/usr/local/bin:/usr/bin:/bin`. Check the binary digests in the saved header.
 
 ```sh
-python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$NEW" --cycles 100 --out fresh.jsonl
-taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$NEW" --cycles 100 --out pinned.jsonl
+python3 -ISB scripts/bench_8192.py --control "$OLD" --nymcode "$NEW" --cycles 100 --out fresh.jsonl
+taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --nymcode "$NEW" --cycles 100 --out pinned.jsonl
 python3 -EsB scripts/check_port_safety.py "$NEW" fresh-safety.json
 ```
 
@@ -227,15 +227,15 @@ for sample in three-reader-pilot ordered-reader-pilot stream-reader-pilot ordere
 do
   python3 -ISB scripts/bench_8192.py --audit "$E/$sample.jsonl"
 done
-taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$TREE" --cycles 100 --cases tree --out tree.jsonl
-taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --bolt "$STREAM" --cycles 100 --cases large ranges --out stream.jsonl
+taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --nymcode "$TREE" --cycles 100 --cases tree --out tree.jsonl
+taskset -c 1-4 python3 -ISB scripts/bench_8192.py --control "$OLD" --nymcode "$STREAM" --cycles 100 --cases large ranges --out stream.jsonl
 python3 -ISB "$E/tree-edge.py" "$OLD" "$TREE" tree-edge.json
 python3 -ISB "$E/stream-edge.py" "$OLD" "$STREAM" stream-edge.json
 ```
 
 ### Reproduce the opt-in experiment
 
-The release binary for both ordinary and opted-in commands used the pinned `7b28124` sources with only the two scanner files from `e4e0bf1` and their build registration. The resulting binary SHA-256 was `b70a5f439646c1befb78fba1a95b007edfd19fa331c1c593d1ecbe1d55c7a177`. This isolates the search change while the rest of Bolt evolves. Build the two- and three-worker prototypes from separate copies using the ordered reader patch above. In the two-worker copy, change only `const WORKERS: usize = 3;` to `const WORKERS: usize = 2;`. Both prototypes dispatch automatically on this fixture.
+The release binary for both ordinary and opted-in commands used the pinned `7b28124` sources with only the two scanner files from `e4e0bf1` and their build registration. The resulting binary SHA-256 was `b70a5f439646c1befb78fba1a95b007edfd19fa331c1c593d1ecbe1d55c7a177`. This isolates the search change while the rest of NymCode evolves. Build the two- and three-worker prototypes from separate copies using the ordered reader patch above. In the two-worker copy, change only `const WORKERS: usize = 3;` to `const WORKERS: usize = 2;`. Both prototypes dispatch automatically on this fixture.
 
 To prepare the opt-in source in a new disposable directory, run these commands from the repository root.
 
@@ -245,13 +245,13 @@ git archive 7b28124 Cargo.toml Cargo.lock build.rs crates src guest tests/fixtur
 git archive e4e0bf1 src/source/scan.rs src/source/scan/readers.rs | tar -x -C "$TREE"
 git diff e4e0bf1^ e4e0bf1 -- build.rs | (cd "$TREE" && git apply -)
 (cd "$TREE" && CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
-  CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 cargo build --release --offline --locked --bin bh)
+  CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 cargo build --release --offline --locked --bin nymcode)
 ```
 
-Set `BH`, `TWO` and `THREE` to the three executable paths and `TMPDIR` to an executable private tmpfs directory. The two prototype arguments are optional for a fresh ordinary-versus-parallel comparison. The audit only inspects the saved evidence.
+Set `NYMCODE`, `TWO` and `THREE` to the three executable paths and `TMPDIR` to an executable private tmpfs directory. The two prototype arguments are optional for a fresh ordinary-versus-parallel comparison. The audit only inspects the saved evidence.
 
 ```sh
-taskset -c 1-4 python3 -ISB scripts/bench_parallel_search.py --bolt "$BH" \
+taskset -c 1-4 python3 -ISB scripts/bench_parallel_search.py --nymcode "$NYMCODE" \
   --prototypes "$TWO" "$THREE" --cycles 100 --out optional.jsonl
 python3 -ISB scripts/bench_parallel_search.py --audit evidence/development/search8192/optional.jsonl
 ```

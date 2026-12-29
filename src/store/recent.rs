@@ -22,7 +22,7 @@ struct Layout {
 
 const TASKS: Layout = Layout {
     prefix: b"",
-    suffix: b".bolt",
+    suffix: b".nymcode",
 };
 const SESSIONS: Layout = Layout {
     prefix: b"session-",
@@ -201,20 +201,20 @@ mod tests {
         let clock = Clock::new(Limits::new(60, 1024), stop.clone());
         let target = d.join("unrelated");
         fs::write(&target, "outside the inventory").unwrap();
-        symlink(&target, d.join(format!("{:032x}.bolt", 99999))).unwrap();
-        fs::create_dir(d.join(format!("{:032x}.bolt", 99998))).unwrap();
+        symlink(&target, d.join(format!("{:032x}.nymcode", 99999))).unwrap();
+        fs::create_dir(d.join(format!("{:032x}.nymcode", 99998))).unwrap();
         for name in [
-            "A".repeat(32) + ".bolt",
-            "z".repeat(32) + ".bolt",
-            "0".repeat(31) + ".bolt",
+            "A".repeat(32) + ".nymcode",
+            "z".repeat(32) + ".nymcode",
+            "0".repeat(31) + ".nymcode",
             "a".repeat(32) + ".pin",
-            "a".repeat(32) + ".bolt.old",
+            "a".repeat(32) + ".nymcode.old",
         ] {
             fs::write(d.join(name), "skip").unwrap();
         }
         fs::write(
             d.join(std::ffi::OsStr::from_bytes(
-                &[&[255u8; 32][..], b".bolt"].concat(),
+                &[&[255u8; 32][..], b".nymcode"].concat(),
             )),
             "skip",
         )
@@ -240,7 +240,7 @@ mod tests {
         check(&expected);
         for i in 0..1200 {
             let id = format!("{:032x}", i * 7919);
-            let f = fs::File::create(d.join(format!("{id}.bolt"))).unwrap();
+            let f = fs::File::create(d.join(format!("{id}.nymcode"))).unwrap();
             let stamp = UNIX_EPOCH
                 + Duration::from_secs(1_700_000_000)
                 + Duration::from_nanos((i * 19) % 7);
@@ -252,7 +252,7 @@ mod tests {
         }
         // Change an old name's mtime in place and delete the current leader.
         // The directory mtime alone cannot justify a cached ranking.
-        let p = d.join(format!("{}.bolt", expected[0].1));
+        let p = d.join(format!("{}.nymcode", expected[0].1));
         let file = fs::OpenOptions::new().write(true).open(&p).unwrap();
         file.set_modified(UNIX_EPOCH + Duration::from_secs(1_800_000_000))
             .unwrap();
@@ -277,11 +277,11 @@ mod tests {
         let clock = Clock::new(Limits::new(60, 1024), stop.clone());
         let task = "f".repeat(ID);
         let checkpoint = |id: &str| d.join(format!("session-{id}.bin"));
-        let journal = d.join(format!("{task}.bolt"));
+        let journal = d.join(format!("{task}.nymcode"));
         fs::write(&journal, "task").unwrap();
         fs::create_dir(checkpoint(&"e".repeat(ID))).unwrap();
         for file in [
-            format!("session-{task}.bolt"),
+            format!("session-{task}.nymcode"),
             format!("{task}.bin"),
             format!("session-{task}.bin.tmp"),
             format!("session-0{task}.bin"),

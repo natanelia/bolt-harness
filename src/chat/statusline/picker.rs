@@ -1,7 +1,7 @@
 //! A draft layout lives only for the duration of this picker. Rendering a
 //! preview never opens a Git repository or changes a setting.
 use super::{Field, Session, preset, terminal};
-use bolt_core::editor::status_line;
+use nymcode_core::editor::status_line;
 use std::{
     fmt::Write as _,
     io::{self, Write},

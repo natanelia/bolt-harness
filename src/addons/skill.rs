@@ -1,7 +1,7 @@
 //! Parse one explicitly selected Agent Skills document as advisory text.
 //! The parser cannot open files, expand references or register tools.
 use crate::problem::{Problem, Result};
-use bolt_core::safe_text;
+use nymcode_core::safe_text;
 use std::collections::BTreeSet;
 
 pub(super) const MAX_BYTES: usize = 16 * 1024;
@@ -239,7 +239,7 @@ mod tests {
     #[test]
     fn metadata_is_inert_and_markdown_keeps_its_original_bytes() {
         let body = "\r\n# Review\r\n    Preserve indentation.\r\n---\r\n[Reference](notes.md)\r\n";
-        let header = "---\r\nname: 'review-2'\r\nlicense: MIT\r\ncompatibility: Bolt\r\nmetadata:\r\n  author: sample\r\n  version: \"1.0\"\r\ndescription: >-\r\n  Review the\r\n  selected diff.\r\n---\r\n";
+        let header = "---\r\nname: 'review-2'\r\nlicense: MIT\r\ncompatibility: NymCode\r\nmetadata:\r\n  author: sample\r\n  version: \"1.0\"\r\ndescription: >-\r\n  Review the\r\n  selected diff.\r\n---\r\n";
         let skill = parse(&format!("{header}{body}")).unwrap();
         assert_eq!(skill.name, "review-2");
         assert_eq!(skill.description, "Review the selected diff.");

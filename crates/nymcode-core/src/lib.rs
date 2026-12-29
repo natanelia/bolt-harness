@@ -1,4 +1,4 @@
-//! Low-level text and terminal processing shared by the Bolt controller.
+//! Low-level text and terminal processing shared by the NymCode controller.
 //! No provider, project execution or persistence dependencies.
 mod disclosure;
 pub mod editor;

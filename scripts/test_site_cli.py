@@ -68,7 +68,7 @@ class CliStudy(unittest.TestCase):
             release = SimpleNamespace(LAB=self.archive.LAB, VERSION=version,
                                       audit=lambda: (header, {"linux-x86_64": row}))
             with (self.subTest(field=field), patch.object(web, "current", release),
-                  self.assertRaisesRegex(ValueError, "different Bolt")):
+                  self.assertRaisesRegex(ValueError, "different NymCode")):
                 web.inputs()
 
     def test_files_from_another_controller_or_cli_cannot_enter_the_series(self):

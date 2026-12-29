@@ -113,7 +113,7 @@ def exercise(binary, home, secret, checked, wide=False, paired=False):
                "--local-profile", model/"profile.json"]
     if paired:
         options.extend(["--max-decisions", "1", "--help-level", "guided"])
-    with terminal(binary, home, options, BOLT_LOCAL_SECRET=secret) as (child, fd, _):
+    with terminal(binary, home, options, NYMCODE_LOCAL_SECRET=secret) as (child, fd, _):
         receive(fd, PLAIN)
         goal = b"Pair ok "+CHANGE+b" @src/label.ts:1" if paired else CHANGE
         os.write(fd, goal+b"\r")
@@ -124,7 +124,7 @@ def exercise(binary, home, secret, checked, wide=False, paired=False):
                 f"Missing project edit {response[-700:]!r}")
         os.write(fd, b"/exit\r")
     prior_calls = (model/"actions").read_text()
-    (journal,) = state.glob("*.bolt")
+    (journal,) = state.glob("*.nymcode")
     task = journal.stem
     before_dir = state/(task+"-original")
     intent, done = [state/(task+suffix) for suffix in (".install", ".installed")]
@@ -205,7 +205,7 @@ def exercise(binary, home, secret, checked, wide=False, paired=False):
     folder = home/"export"
     # A restarted terminal must show the live saved patch before recording
     # feedback. A contrary save while the confirmation is visible cancels it.
-    with terminal(binary, home, options, BOLT_LOCAL_SECRET=secret) as (child, fd, _):
+    with terminal(binary, home, options, NYMCODE_LOCAL_SECRET=secret) as (child, fd, _):
         receive(fd, PLAIN)
         os.write(fd, b"/review "+task.encode()+b"\r")
         preview = receive(fd, PLAIN, 12)
@@ -364,7 +364,7 @@ def reject_pair(binary, home, key, kind):
     opts = ["chat", "--print", "--state", state, "--provider", "local",
             "--local-profile", home.parent/"model/profile.json", "--max-decisions", "1",
             "--help-level", "minimal" if kind == "minimal" else "guided"]
-    with terminal(binary, home, opts, BOLT_LOCAL_SECRET=key) as (child, fd, _):
+    with terminal(binary, home, opts, NYMCODE_LOCAL_SECRET=key) as (child, fd, _):
         receive(fd, PLAIN)
         selector = ":1-2" if kind == "wide" else ":1"
         os.write(fd, f"Pair {kind} edit Grey to Gray @{SOURCE}{selector}\r".encode())
@@ -375,7 +375,7 @@ def reject_pair(binary, home, key, kind):
                 and not list(state.glob("*-original")), f"Invalid pair wrote user files: {kind}")
         os.write(fd, b"\x15/exit\r")
     require(len(actions.read_text().splitlines()) == count+1, f"Unexpected provider dispatch: {kind}")
-    journal, = state.glob("*.bolt")
+    journal, = state.glob("*.nymcode")
     process = subprocess.run([binary,"--json","--state",state,"explain",journal.stem],cwd=project,
                              env=dict(HOME=str(home),PATH=""),capture_output=True,timeout=12)
     terminal_event = json.loads(process.stdout.splitlines()[-1])
@@ -392,7 +392,7 @@ def run(binary, checked):
         secret = secrets.token_hex(32)
         with subprocess.Popen([sys.executable, "-ISB", HERE, "--fixture", root/"model"],
                               cwd=root, stdout=subprocess.PIPE,
-                              env=dict(BOLT_LOCAL_SECRET=secret)) as peer:
+                              env=dict(NYMCODE_LOCAL_SECRET=secret)) as peer:
             try:
                 require(select.select([peer.stdout], [], [], 8)[0] and
                         peer.stdout.readline().strip() == os.fsencode(root/"model/profile.json"),

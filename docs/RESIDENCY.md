@@ -1,6 +1,6 @@
-# Bolt terminal memory and responsiveness
+# NymCode terminal memory and responsiveness
 
-[Replay the recording](../evidence/development/residency/debug.jsonl) from 27 December 2026. The run used a **debug build** of Bolt 5.0.0-alpha.10 on a shared Linux x86-64 cloud machine. A fresh 90 × 24 color terminal showed Bolt’s usual composer, accepted a keystroke, redrew the prompt and restored the terminal on exit. The persistent session then checked repeated reads near the end of a synthetic 4 MiB Python file.
+[Replay the recording](../evidence/development/residency/debug.jsonl) from 27 December 2026. The run used a **debug build** of NymCode 5.0.0-alpha.10 on a shared Linux x86-64 cloud machine. A fresh 90 × 24 color terminal showed NymCode’s usual composer, accepted a keystroke, redrew the prompt and restored the terminal on exit. The persistent session then checked repeated reads near the end of a synthetic 4 MiB Python file.
 
 The finding to investigate is the **9,005 KiB median idle PSS** of this debug build. It crosses the [8 MiB threshold](PRD.md). Most of the process footprint came from the mapped executable. Repeat the measurement with a release binary before drawing a conclusion about shipping memory use.
 
@@ -36,16 +36,16 @@ Mapping categories and page types are two views of the same memory. Never add th
 
 ## Reproduce
 
-Use a trusted local executable below 90 MiB, ordinary Python 3.11 or newer on Linux, a writable executable temporary filesystem, accessible child process counters in `/proc` and kernel support for `pidfd_open`. From the repository root, set `BH` to the binary and `TMPDIR` to your chosen private scratch directory. Choose a new output path. Set the profile to match the binary. It is a label supplied by the operator.
+Use a trusted local executable below 90 MiB, ordinary Python 3.11 or newer on Linux, a writable executable temporary filesystem, accessible child process counters in `/proc` and kernel support for `pidfd_open`. From the repository root, set `NYMCODE` to the binary and `TMPDIR` to your chosen private scratch directory. Choose a new output path. Set the profile to match the binary. It is a label supplied by the operator.
 
 ```sh
-python3 -EsB scripts/bench_terminal_residency.py run "$BH" \
+python3 -EsB scripts/bench_terminal_residency.py run "$NYMCODE" \
   --profile release --cycles 100 --out "$TMPDIR/terminal-release.jsonl"
 python3 -EsB scripts/bench_terminal_residency.py audit \
-  "$TMPDIR/terminal-release.jsonl" --binary "$BH"
+  "$TMPDIR/terminal-release.jsonl" --binary "$NYMCODE"
 ```
 
-The audit reads the capture and optionally checks the executable digest. It does not launch Bolt. Replay the committed debug evidence and run the regression cases independently.
+The audit reads the capture and optionally checks the executable digest. It does not launch NymCode. Replay the committed debug evidence and run the regression cases independently.
 
 ```sh
 python3 -EsB scripts/bench_terminal_residency.py audit evidence/development/residency/debug.jsonl
@@ -60,9 +60,9 @@ The run emits a JSON summary and writes raw JSON Lines without overwriting an ea
 
 ## What the probe checks
 
-1. Start one normal, option-free Bolt process at a time with a private home and synthetic project, an empty executable search path and no inherited credentials. Wait through the composer’s final cursor movement. Time from immediately before process creation. Sample the controller, type one character, verify the echo and clear the draft with Ctrl+U.
+1. Start one normal, option-free NymCode process at a time with a private home and synthetic project, an empty executable search path and no inherited credentials. Wait through the composer’s final cursor movement. Time from immediately before process creation. Sample the controller, type one character, verify the echo and clear the draft with Ctrl+U.
 2. After the launch trials, grant the persistent session local read access to the synthetic file. Request lines 65,345–65,536. Check all 12,288 source bytes at the end of the file, line and byte bounds, file size, omission count, displayed revision and live freshness marker. The median process `rchar` delta was 4,197,289 bytes. This counts logical reads including terminal traffic. Only the excerpt went to the terminal.
 3. Measure the next keystroke separately. Inspect the child’s PSS, mappings, descriptors, thread count and approximate high-water mark outside the timed intervals. Reject a child process still present at a sampled prompt. There are no pacing sleeps.
-4. After the measured reads, replace the last line with different bytes of the same length on the same inode. Require the new contents and changed revision. Confirm that Bolt left the private project as expected, created no history and exited cleanly. All 102 pseudo-terminals restored their settings. The driver checked its own descriptor count and removed its private copy and scratch directory.
+4. After the measured reads, replace the last line with different bytes of the same length on the same inode. Require the new contents and changed revision. Confirm that NymCode left the private project as expected, created no history and exited cleanly. All 102 pseudo-terminals restored their settings. The driver checked its own descriptor count and removed its private copy and scratch directory.
 
 These results describe one debug process at a time. The machine was shared and background load was uncontrolled. No model, guest, project code, real display or cold-cache workload ran. The timings end when the pseudo-terminal delivers the draw bytes. They do not measure physical screen refresh, input during a 500 MiB flood, a 48-hour soak or whole-machine memory. The [earlier paced studies](RUNTIME.md#sustained-reads-on-ten-terminals) exercised ten plain terminals with different builds and workloads.

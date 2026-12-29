@@ -19,6 +19,6 @@ After reviewing the expectations, check a patch separately from the repository
 root with the [function contract](../../docs/CONTRACTS.md#typed-function-examples).
 
 ```sh
-bh check --base examples/checkout --scope shop \
+nymcode check --base examples/checkout --scope shop \
   --contract tests/checkout-review/contract.json --patch PATH_TO_PATCH
 ```

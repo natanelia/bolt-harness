@@ -2,7 +2,7 @@
 
 The [private sibling model](sibling/README.md) checks how a new turn selects files from an earlier draft for relative imports or stable private names. Both engines explored 646 distinct states and detected 14 deliberately changed behaviors.
 
-Bolt's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
+NymCode's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
 
 ## Switching an Amazon Bedrock connection
 
@@ -63,7 +63,7 @@ The model starts with a representative usage history and takes one permission de
 Run the [Unix terminal test](check_permissions_runtime.py) separately with a built binary and Python 3.11 or newer. It opens local pseudoterminals and a Unix socket, then uses a scripted local provider. Its host commands run a Python interpreter in a disposable sibling folder. No external model or account is used.
 
 ```sh
-python3 -ISB formal/check_permissions_runtime.py /absolute/path/to/bh
+python3 -ISB formal/check_permissions_runtime.py /absolute/path/to/nymcode
 ```
 
 The runtime test joins the three original permissions with [Sandboxed](SandboxedChat.tla) and visits all 16 ordered pairs, including reselecting each permission. It checks the displayed usage, serialized local requests with only the current observation removed, permitted project reads and sibling writes, and stale citations. With two terminals it replaces a grant during a pending reply and during a running child. For each replacement permission, the test checks lock release, the terminal warning about possible host changes, the task ID and a refusal to retry. Replay must report one unresolved command, its interruption diagnostic and exit 6. The terminal with a revoked grant must withhold the previous answer. The fixture fixes the help level, supplies synthetic usage and leaves cached tokens unknown. These observations cover the fixture process and local transport only.
@@ -98,7 +98,7 @@ For fresh runs use the [locked engines](#run-locally) and set `TLC` to the pinne
 ```sh
 python3 -ISB formal/check_project_addons.py --tlc-jar "$TLC" --jobs 2 --out /tmp/new-project-addons.json
 python3 -ISB formal/check_project_addons.py --audit /tmp/new-project-addons.json
-python3 -EsB scripts/check_project_skills.py /absolute/path/to/bh
+python3 -EsB scripts/check_project_skills.py /absolute/path/to/nymcode
 ```
 
 ## Finishing an exact edit in one decision
@@ -149,7 +149,7 @@ The separate [Linux terminal fixture](../scripts/check_saved.py) exercises actua
 
 ## Bedrock reservations and cache reporting
 
-[BedrockBudget](BedrockBudget.tla) checks one request against an [operator-supplied planning budget](../docs/BEDROCK_BUDGET.md). It covers the accounting change in `58f57e2` and the historical receipt path in `1a193f3`. The request can use implicit caching even when the developer has not asked Bolt to place a checkpoint.
+[BedrockBudget](BedrockBudget.tla) checks one request against an [operator-supplied planning budget](../docs/BEDROCK_BUDGET.md). It covers the accounting change in `58f57e2` and the historical receipt path in `1a193f3`. The request can use implicit caching even when the developer has not asked NymCode to place a checkpoint.
 
 | Boundary | Checked rules | Runtime counterparts |
 | --- | --- | --- |
@@ -252,7 +252,7 @@ The [additional two-engine report](../evidence/development/controls.json) covers
 
 The [cleanup and inverse report](../evidence/development/publication-guard.json) checks post-crash guest reconciliation and inert export. Each engine must reach ten outcomes and reject 27 individual changes to the guards. `Cleanup` begins with a validated unresolved guest receipt. A possible previous removal has a durable intent. An absent guest by itself cannot settle a lost creation reply. `Inverse` distinguishes making a pair before a change from observing the installed revision later. Its barrier models the final readback, authorization, destination and source checks together. Mutation probes test the distinction between a receipt for the forward change and evidence about the inverse. Actual directory races, faithful daemon replies, disk persistence and the patch parser need implementation checks.
 
-The [session report](../evidence/development/session-model.json) covers 83 abstract states. Both engines reject eleven separate broken guards and reach six completion and failure outcomes. The model treats file identity, the durability barrier, policy enforcement and receipt integrity as external predicates. Platform tests must establish how Bolt obtains those inputs.
+The [session report](../evidence/development/session-model.json) covers 83 abstract states. Both engines reject eleven separate broken guards and reach six completion and failure outcomes. The model treats file identity, the durability barrier, policy enforcement and receipt integrity as external predicates. Platform tests must establish how NymCode obtains those inputs.
 
 The [task launcher report](../evidence/development/task-launcher.json) covers two starts with a decision in between. Both checkers reject all 11 weakened guards and reach eight witnesses. A task can carry an unresolved provider charge and an unresolved launcher at the same time. Reporting a clean stop or a changed identity is an external observation in this model. Verify those observations separately against the real runner.
 
@@ -320,7 +320,7 @@ The 44 state models cover 14,129 distinct states across their separate bounded g
 
 LargeFile treats the content and metadata comparison for each format as an observation. It checks selection, revalidation and disclosure decisions for one large file. It does not model a filesystem or hash internals. The [Rust integration tests](../tests/source/scan.rs) compare streaming and whole-file identities, exercise retained and stale revisions, and check that a bad byte outside a preview still blocks disclosure.
 
-OrderedPages models the [experimental two-page handoff](../experiments/search/page-worker.patch) as an ordered sequence of seven distinct bytes. The checker sees the same sequence when the next window is screened before or after the previous one is consumed. The model treats file identity and screening as external observations. The experiment took longer in complete large reads, so Bolt keeps the single-threaded reader.
+OrderedPages models the [experimental two-page handoff](../experiments/search/page-worker.patch) as an ordered sequence of seven distinct bytes. The checker sees the same sequence when the next window is screened before or after the previous one is consumed. The model treats file identity and screening as external observations. The experiment took longer in complete large reads, so NymCode keeps the single-threaded reader.
 
 EnginePin assumes an honest local daemon, an immutable image and one accurate observation per probe. It distinguishes a launch with a full ID, a missing creation reply, a stopped container under an exact recovery approval, a historical unbound dispatch and a logical start. An eligible result here can proceed to grading. Only the independent checker can accept it. The [launcher](../src/guest/launcher.rs) separately inspects the stopped invocation. [Cleanup](Cleanup.tla) models a prior removal intent that can explain a missing container. EnginePin starts without that proof.
 

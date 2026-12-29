@@ -11,7 +11,7 @@ import time
 
 
 def case(binary, language, wrong, extra=(), scratch_witness=False):
-    with tempfile.TemporaryDirectory(prefix="bh-group-") as temp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-group-") as temp:
         path = Path(temp)
         repo = path / "project"
         repo.mkdir()

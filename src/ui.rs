@@ -71,7 +71,7 @@ enum Destination {
 
 pub struct Ui {
     destination: Destination,
-    pub(crate) drafts: Option<bolt_core::terminal::Drafts>,
+    pub(crate) drafts: Option<nymcode_core::terminal::Drafts>,
     pub json: bool,
     chat: Chat,
     pub(crate) summary: Option<Box<crate::chat::statusline::Summary>>,
@@ -229,7 +229,7 @@ impl Ui {
             sink.watch_cancel(cancel);
         }
     }
-    pub(crate) fn draft_guard(&self) -> Option<bolt_core::terminal::DraftGuard> {
+    pub(crate) fn draft_guard(&self) -> Option<nymcode_core::terminal::DraftGuard> {
         if self.inline()
             && let Destination::Output(sink) = &self.destination
         {
@@ -558,7 +558,7 @@ impl Ui {
         }
         let mut text = format!(
             "{}   {}   {}\n  Task      {}\n  Goal      {}\n  Model     {}\n  Exposure  {}\n  Billing   {}\n  Boundary  {}\n  Limits    {}",
-            self.style("Bolt", "1;35"),
+            self.style("NymCode", "1;35"),
             self.style(&r.intent, "1"),
             short(&r.scope.revision),
             r.task,
@@ -1217,7 +1217,7 @@ impl Ui {
                     r.usage.local_requests
                 )),
                 None if r.provider == "session" => {
-                    msg.push_str("\n  Account   current client · usage unavailable to Bolt")
+                    msg.push_str("\n  Account   current client · usage unavailable to NymCode")
                 }
                 None => msg.push_str("\n  Account   Codex via ChatGPT · actual billing unknown"),
             }
@@ -1239,7 +1239,7 @@ impl Ui {
             let review = if self.chat != Chat::Off {
                 "/review"
             } else {
-                "bh review"
+                "nymcode review"
             };
             let location = match r.host {
                 Some(true) => "saved to project",
@@ -1261,7 +1261,7 @@ impl Ui {
                 .map(|v| v.reservation.reserved_microusd)
                 .sum::<u64>();
             msg.push_str(&format!(
-                "\n  Estimate  {priced} micro-USD · {held} held · invoice unknown · bh budget {}",
+                "\n  Estimate  {priced} micro-USD · {held} held · invoice unknown · nymcode budget {}",
                 rates.budget_id
             ));
         }
@@ -1269,7 +1269,7 @@ impl Ui {
             && r.frozen.as_ref().is_some_and(|f| f.plan.vm())
         {
             msg.push_str(&format!(
-                "\n  Recovery  bh reconcile {} · guest inspection only",
+                "\n  Recovery  nymcode reconcile {} · guest inspection only",
                 r.task
             ));
         }

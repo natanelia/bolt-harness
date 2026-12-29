@@ -10,7 +10,7 @@ from audit_offline import sha
 HERE = Path(__file__).resolve()
 # Only the release identity and recorder list change. The grader, inventory
 # and controls are exactly the ones used by the preceding release.
-_engine = preview_study.isolated(reference, "3c05351ebd8b406f18dabc05602388930fce73c116256b8429e11369b2be2053")
+_engine = preview_study.isolated(reference, "59c5d9ed2a1ed75252e7d22f305500d3d0d6a46babbf18ac99989e2960ce9185")
 _engine.release = release
 _engine.__doc__ = __doc__
 _reference = _engine.driver
@@ -26,6 +26,8 @@ def driver(*, archived=False):
     def identify(path, binary):
         summary, trials, patch = original(path, binary)
         if archived:
+            summary["wrapper"] = archived12.recorder(Path(reference.__file__))
+            summary["handbook"] = reference.historical_recorder(reference.repair.addons.HANDBOOK)
             summary["producer"] = archived12.recorder(Path(reference.repair.__file__))
         recorder = archived12.recorder(HERE) if archived else sha(HERE)
         summary.update(schema="bolt.checkout-boundaries/6", recorder=recorder,

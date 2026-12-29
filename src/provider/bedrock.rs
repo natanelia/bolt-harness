@@ -160,11 +160,11 @@ fn template(tools: crate::provider::ToolSet, checkpoint: bool) -> Value {
         "inferenceConfig":{"maxTokens":MAX_OUTPUT},
         "toolConfig":{
             "tools":[{"toolSpec":{
-                "name":"bolt_action",
-                "description":"Propose exactly one coding action for Bolt to validate.",
+                "name":"nymcode_action",
+                "description":"Propose exactly one coding action for NymCode to validate.",
                 "inputSchema":{"json":super::schema(tools)}
             }}],
-            "toolChoice":{"tool":{"name":"bolt_action"}}
+            "toolChoice":{"tool":{"name":"nymcode_action"}}
         }
     });
     if checkpoint {
@@ -360,7 +360,8 @@ fn decode(bytes: &[u8], usage: &mut Usage, metrics: &mut Metrics) -> Result<Stri
             reasoning: None,
         },
     )?;
-    let invalid = || provider_error("Bedrock did not return a single complete Bolt tool decision.");
+    let invalid =
+        || provider_error("Bedrock did not return a single complete NymCode tool decision.");
     let msg = &reply["output"]["message"];
     let blocks = msg["content"].as_array().ok_or_else(invalid)?;
     if reply["stopReason"] != "tool_use"
@@ -371,7 +372,7 @@ fn decode(bytes: &[u8], usage: &mut Usage, metrics: &mut Metrics) -> Result<Stri
         return Err(invalid());
     }
     let tool = &blocks[0]["toolUse"];
-    if tool["name"] != "bolt_action"
+    if tool["name"] != "nymcode_action"
         || tool["toolUseId"].as_str().is_none_or(str::is_empty)
         || tool["input"].as_object().is_none_or(|v| v.len() != 1)
         || !tool["input"]["action"].is_object()
@@ -431,7 +432,7 @@ mod tests {
 
     fn response() -> Value {
         json!({"stopReason":"tool_use","usage":{"inputTokens":42,"outputTokens":17,"totalTokens":59},
-        "output":{"message":{"role":"assistant","content":[{"toolUse":{"toolUseId":"t1","name":"bolt_action","input":{"action":{"op":"change","base":"r0","edits":[{"span":"s1","old":"Grey","new":"Gray"}]}}}}]}}})
+        "output":{"message":{"role":"assistant","content":[{"toolUse":{"toolUseId":"t1","name":"nymcode_action","input":{"action":{"op":"change","base":"r0","edits":[{"span":"s1","old":"Grey","new":"Gray"}]}}}}]}}})
     }
     #[test]
     fn incomplete_and_ambiguous_replies_never_become_actions() {
@@ -535,7 +536,7 @@ mod tests {
     #[test]
     #[ignore = "requires the Bedrock PTY and loopback test fixture"]
     fn interactive_profile() {
-        let Ok(port) = std::env::var("BOLT_TEST_CHAT_PORT") else {
+        let Ok(port) = std::env::var("NYMCODE_TEST_CHAT_PORT") else {
             return;
         };
         assert_eq!(std::env::var("AWS_PROFILE").as_deref(), Ok("work"));
@@ -546,7 +547,7 @@ mod tests {
             .unwrap()
             .join("state");
         let cli = crate::Cli::try_parse_from([
-            "bh",
+            "nymcode",
             "--state",
             state.to_str().unwrap(),
             "chat",
@@ -560,14 +561,14 @@ mod tests {
     #[test]
     #[ignore = "requires a loopback socket for the local Bedrock fixture"]
     fn converse_and_replay() {
-        if let Ok(port) = std::env::var("BOLT_TEST_CONVERSE_PORT") {
+        if let Ok(port) = std::env::var("NYMCODE_TEST_CONVERSE_PORT") {
             assert!(matches!(
                 std::env::var(TOKEN).as_deref(),
                 Ok(FAKE | "rotated-fixture-key") | Err(_)
             ));
             PORT.set(port.parse().unwrap()).unwrap();
             let mut cli = crate::Cli::try_parse_from([
-                "bh",
+                "nymcode",
                 "--state",
                 std::env::current_dir()
                     .unwrap()
@@ -596,19 +597,19 @@ mod tests {
                 "1",
             ])
             .unwrap();
-            if std::env::var_os("BOLT_TEST_PROFILE").is_some()
+            if std::env::var_os("NYMCODE_TEST_PROFILE").is_some()
                 && let crate::Command::Fix(t) = &mut cli.command
             {
                 t.setup.aws_profile = Some("dev".into());
                 t.setup.region = None;
             }
-            if std::env::var_os("BOLT_TEST_BUDGET").is_some()
+            if std::env::var_os("NYMCODE_TEST_BUDGET").is_some()
                 && let crate::Command::Fix(t) = &mut cli.command
             {
                 t.setup.bedrock_budget = Some(std::path::PathBuf::from("../rates.json"));
-                t.setup.bedrock_cache = std::env::var_os("BOLT_TEST_CHECKPOINT").is_some();
+                t.setup.bedrock_cache = std::env::var_os("NYMCODE_TEST_CHECKPOINT").is_some();
             }
-            if let Ok(id) = std::env::var("BOLT_TEST_FORK")
+            if let Ok(id) = std::env::var("NYMCODE_TEST_FORK")
                 && let crate::Command::Fix(t) = &mut cli.command
             {
                 t.setup.scope.fork = Some(id);
@@ -620,7 +621,7 @@ mod tests {
             assert_eq!(
                 status,
                 std::process::ExitCode::from(
-                    std::env::var("BOLT_TEST_EXIT")
+                    std::env::var("NYMCODE_TEST_EXIT")
                         .unwrap()
                         .parse::<u8>()
                         .unwrap()
@@ -707,7 +708,7 @@ mod tests {
                 let body: Value = serde_json::from_slice(&data).unwrap();
                 assert_eq!(
                     body["toolConfig"]["toolChoice"]["tool"]["name"],
-                    "bolt_action"
+                    "nymcode_action"
                 );
                 assert!(
                     body["messages"][0]["content"][0]["text"]
@@ -731,28 +732,28 @@ mod tests {
             });
             let mut child = Command::new(std::env::current_exe().unwrap());
             child
-                .env_remove("BOLT_TEST_BUDGET")
-                .env_remove("BOLT_TEST_FORK")
-                .env_remove("BOLT_TEST_CHECKPOINT");
+                .env_remove("NYMCODE_TEST_BUDGET")
+                .env_remove("NYMCODE_TEST_FORK")
+                .env_remove("NYMCODE_TEST_CHECKPOINT");
             let config = temp.path().join("config");
             let credentials = temp.path().join("credentials");
             let write_session = |value: &str| {
                 std::fs::write(&credentials,format!("[dev]\naws_access_key_id={STATIC_ID}\naws_secret_access_key={STATIC_SECRET}\naws_session_token={value}\n")).unwrap()
             };
             child
-                .env_remove("BOLT_TEST_PROFILE")
+                .env_remove("NYMCODE_TEST_PROFILE")
                 .env("AWS_CONFIG_FILE", &config)
                 .env("AWS_SHARED_CREDENTIALS_FILE", &credentials);
             if signed {
                 std::fs::write(&config, "[profile dev]\nregion=us-east-1\n").unwrap();
                 write_session(TEMPORARY);
-                child.env("BOLT_TEST_PROFILE", "dev");
+                child.env("NYMCODE_TEST_PROFILE", "dev");
             }
             if checkpoint {
-                child.env("BOLT_TEST_CHECKPOINT", "1");
+                child.env("NYMCODE_TEST_CHECKPOINT", "1");
             }
             if budget {
-                child.env("BOLT_TEST_BUDGET", "1");
+                child.env("NYMCODE_TEST_BUDGET", "1");
             }
             let out = child
                 .current_dir(&root)
@@ -762,8 +763,8 @@ mod tests {
                     "provider::bedrock::tests::converse_and_replay",
                     "--nocapture",
                 ])
-                .env("BOLT_TEST_CONVERSE_PORT", port.to_string())
-                .env("BOLT_TEST_EXIT", code.to_string())
+                .env("NYMCODE_TEST_CONVERSE_PORT", port.to_string())
+                .env("NYMCODE_TEST_EXIT", code.to_string())
                 .env(TOKEN, FAKE)
                 .env("AWS_ENDPOINT_URL", "http://127.0.0.1:1")
                 .output()
@@ -874,8 +875,8 @@ mod tests {
                 for (session, expected) in [(TEMPORARY, 3), ("rotated-session", 2)] {
                     write_session(session);
                     let result = child
-                        .env("BOLT_TEST_FORK", &task)
-                        .env("BOLT_TEST_EXIT", expected.to_string())
+                        .env("NYMCODE_TEST_FORK", &task)
+                        .env("NYMCODE_TEST_EXIT", expected.to_string())
                         .output()
                         .unwrap();
                     assert!(
@@ -894,8 +895,8 @@ mod tests {
                     [(Some(FAKE), 3), (Some("rotated-fixture-key"), 2), (None, 2)]
                 {
                     child
-                        .env("BOLT_TEST_FORK", &task)
-                        .env("BOLT_TEST_EXIT", expected.to_string());
+                        .env("NYMCODE_TEST_FORK", &task)
+                        .env("NYMCODE_TEST_EXIT", expected.to_string());
                     if let Some(key) = credential {
                         child.env(TOKEN, key);
                     } else {

@@ -136,7 +136,7 @@ pub(super) fn parse(
             if let Ok(raw) = crate::wire::parse(text.as_bytes())
                 && let Ok(question) = Question::find(&raw, identity.into()) {
                 return Problem::blocked(format!(
-                    "What should example {} ({}) return after the fix? Supply its exact after value in the contract, or use bh witness --contract FILE or /witness in chat.",
+                    "What should example {} ({}) return after the fix? Supply its exact after value in the contract, or use nymcode witness --contract FILE or /witness in chat.",
                     question.index + 1, question.name
                 ));
             }
@@ -145,7 +145,7 @@ pub(super) fn parse(
         return Ok((parsed, None));
     };
     let (reviewed, input) = expected.split_once('=').ok_or_else(|| {
-        Problem::blocked("Use --expect 'ID=JSON' with the full ID from bh witness.")
+        Problem::blocked("Use --expect 'ID=JSON' with the full ID from nymcode witness.")
     })?;
     if reviewed != identity {
         return Err(Problem::stale(

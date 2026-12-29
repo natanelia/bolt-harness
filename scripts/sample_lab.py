@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import time
 
-NAMES = ("bh", "containerd-shim", "docker", "qemu-system-x86")
+NAMES = ("nymcode", "containerd-shim", "docker", "qemu-system-x86")
 CG = Path("/sys/fs/cgroup")
 
 

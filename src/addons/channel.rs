@@ -1,5 +1,5 @@
-//! A launcher must exec Bolt directly with one end of a fresh, same-user
-//! AF_UNIX/SOCK_STREAM socketpair at BOLT_MCP_FD (inheritable, >= 3). It
+//! A launcher must exec NymCode directly with one end of a fresh, same-user
+//! AF_UNIX/SOCK_STREAM socketpair at NYMCODE_MCP_FD (inheritable, >= 3). It
 //! authenticates the selected service, gives only that service the other end
 //! and retains no aliases. Peer credentials identify the creator of a pair,
 //! not the current holder. Claim before starting workers or children. Do not
@@ -112,7 +112,7 @@ mod platform {
     }
 
     fn unavailable() -> Problem {
-        Problem::blocked("Select one fresh same-user MCP socketpair via BOLT_MCP_FD.")
+        Problem::blocked("Select one fresh same-user MCP socketpair via NYMCODE_MCP_FD.")
     }
 
     fn invalid() -> Problem {
@@ -193,7 +193,7 @@ mod platform {
         if CLAIMED.swap(true, Ordering::AcqRel) {
             return Err(unavailable());
         }
-        let id = std::env::var("BOLT_MCP_FD").map_err(|_| unavailable())?;
+        let id = std::env::var("NYMCODE_MCP_FD").map_err(|_| unavailable())?;
         pin(selected(&id)?)
     }
 

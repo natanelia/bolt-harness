@@ -18,10 +18,10 @@ import sys
 import tempfile
 
 SCRIPT = "/mcp-quickstart.py"
-DEMO = "/app/Bolt demo/integrations/mcp/checkout.py"
-BINARY = "/app/Bolt demo/bh"
-EXAMPLE = "/app/Bolt demo/examples/checkout"
-NAME = "bolt-demo"
+DEMO = "/app/NymCode demo/integrations/mcp/checkout.py"
+BINARY = "/app/NymCode demo/nymcode"
+EXAMPLE = "/app/NymCode demo/examples/checkout"
+NAME = "nymcode-demo"
 PYTHON = "/usr/bin/python3.13"
 
 
@@ -70,13 +70,13 @@ def codex_session(cli, demo):
         thread = opened["thread"]["id"]
         details = dict(threadId=thread, serverName=NAME, detail="full")
         item, = send("mcpServerStatus/list", details, 3)["result"]["data"]
-        require(item["name"] == NAME and set(item["tools"]) == demo["TOOLS"], "Wrong Bolt tools")
+        require(item["name"] == NAME and set(item["tools"]) == demo["TOOLS"], "Wrong NymCode tools")
         ids = iter((4, 5, 6))
 
         def call(tool, **arguments):
             params = dict(threadId=thread, server=NAME, tool=tool, arguments=arguments)
             result = send("mcpServer/tool/call", params, next(ids))["result"]
-            require(not result.get("isError"), "Bolt call failed")
+            require(not result.get("isError"), "NymCode call failed")
             text, = result["content"]
             return json.loads(text["text"])["events"]
 
@@ -104,7 +104,7 @@ def quickstart(arm, cli):
     server = demo["definition"](BINARY)
     require(str(demo["CHECKOUT"]) == EXAMPLE, "Unexpected checkout path")
     answered = dict(outcome="answered", citation="shop/pricing.py:7", receipt_match=True)
-    if arm == "bolt":
+    if arm == "nymcode":
         demo["run"](server)
         return [dict(operation="stdio", **answered)]
 
@@ -116,7 +116,7 @@ def quickstart(arm, cli):
     if arm == "codex":
         item = json.loads(text)
         require(item["name"] == NAME and item["enabled"] and item["transport"]["type"] == "stdio"
-                and all(item["transport"][k] == v for k, v in server.items()), "Missing Bolt config")
+                and all(item["transport"][k] == v for k, v in server.items()), "Missing NymCode config")
         rows.append(dict(operation="mcp get --json", outcome="enabled"))
         receipt = codex_session(cli, demo)
         demo["review"](BINARY, receipt)
@@ -130,11 +130,11 @@ def quickstart(arm, cli):
         rows.append(dict(operation="mcp list --json", outcome="connected", tools=sorted(item["tools"])))
     elif arm == "claude":
         require(NAME + ":" in text and "✔ Connected" in text and "Command: " + BINARY in text
-                and "Args: " + " ".join(args[1:]) in text, "Missing Bolt health result")
+                and "Args: " + " ".join(args[1:]) in text, "Missing NymCode health result")
         rows.append(dict(operation="mcp get", outcome="connected"))
     elif arm == "agy":
-        require(re.search(r"(?m)^bolt-demo\s+stdio\s+enabled\s+", text)
-                and " ".join(args) in text, "Missing Bolt config")
+        require(re.search(r"(?m)^nymcode-demo\s+stdio\s+enabled\s+", text)
+                and " ".join(args) in text, "Missing NymCode config")
         rows.append(dict(operation="mcp list", outcome="enabled"))
     else:
         raise ValueError("Unsupported client")
@@ -151,19 +151,24 @@ def main():
     import bench_cli as bench
     parser = argparse.ArgumentParser(description=__doc__)
     for name in (*bench.ARMS, "node"):
-        parser.add_argument("--" + name, type=Path, required=name == "bolt")
+        parser.add_argument("--nymcode" if name == "bolt" else "--" + name, type=Path, required=name == "bolt")
     args = parser.parse_args()
     if bool(args.pi) != bool(args.node):
         parser.error("Pair --pi with --node")
     bench.subreaper()
     for arm in bench.ARMS:
-        path = getattr(args, arm)
+        path = args.nymcode if arm == "bolt" else getattr(args, arm)
         if not path:
             continue
         argv = bench.sandbox(arm, path, node=args.node if arm == "pi" else None)
         status, out, err = bench.isolated([*argv, "--version"])
         require(status == 0, f"{arm} version failed")
-        _, version = bench.response(arm, "--version", out, err)
+        if arm == "bolt":
+            arm = "nymcode"
+            version = out.decode().strip()
+            require(not err and re.fullmatch("nymcode " + bench.SEMVER, version), "Unexpected NymCode version")
+        else:
+            _, version = bench.response(arm, "--version", out, err)
         row = dict(schema="bolt.mcp-quickstart/1", arm=arm, version=version, sha256=bench.digest(path),
                    driver_sha256=bench.digest(Path(__file__)))
         sep = argv.index("--")
@@ -180,9 +185,9 @@ def main():
         root = Path(__file__).resolve().parents[1]
         demo = root / "integrations/mcp/checkout.py"
         selected = root / "examples/checkout/shop/pricing.py"
-        guest.extend(["--ro-bind", str(args.bolt.resolve(strict=True)), BINARY,
+        guest.extend(["--ro-bind", str(args.nymcode.resolve(strict=True)), BINARY,
                       "--ro-bind", str(demo), DEMO, "--ro-bind", str(selected), EXAMPLE + "/shop/pricing.py"])
-        row.update(server_sha256=bench.digest(args.bolt), demo_sha256=bench.digest(demo),
+        row.update(server_sha256=bench.digest(args.nymcode), demo_sha256=bench.digest(demo),
                    pricing_sha256=bench.digest(selected))
         if arm in {"claude", "pi"}:
             import bench_read_task

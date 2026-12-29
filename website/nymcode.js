@@ -13,32 +13,17 @@
   const os = /mac/i.test(platform) ? "macOS" : /win/i.test(platform) ? "Windows" :
     /linux/i.test(platform) ? "Linux" : null;
 
-  function selectPlatform(link) {
-    const system = link.dataset.os;
-    const chip = link.textContent.trim();
-    primary.href = link.getAttribute("href");
-    primary.setAttribute("download", "");
-    primary.setAttribute("aria-label", "Download Bolt for " + system + " · " + chip);
-    primary.title = system + " · " + chip;
-    document.querySelector("#preview-build span").textContent = " · " + chip;
-    primary.querySelector("span").textContent = "Download for " + system;
-    primary.querySelector("svg").classList.add("plat");
-    primary.querySelector("use").setAttribute("href", "#" + system.toLowerCase());
-  }
+  // Keep the primary action on the source build until native NymCode packages ship.
   const matches = links.filter(link => link.dataset.os === os);
-  // User-Agent Client Hints often strip the architecture from the OS name.
   const arm = /arm64|aarch64/i.test([platform, navigator.platform, navigator.userAgent].join(" "));
-  if (!device && matches.length) {
-    selectPlatform(matches.find(link => arm === /arm64/i.test(link.textContent)) || matches[0]);
-  } else {
-    primary.querySelector("span").textContent = "Downloads";
-  }
+  const preferred = device ? null : matches.find(link => arm === /arm64/i.test(link.textContent)) || matches[0];
   const choices = links.map(link => {
     const item = link.cloneNode(false);
     const icon = link.parentElement.querySelector("h3 svg").cloneNode(true);
     const chip = document.createElement("span");
     chip.textContent = link.textContent.trim();
-    item.append(icon, link.dataset.os, chip);
+    item.append(icon, "Legacy " + link.dataset.os, chip);
+    if (link === preferred) item.dataset.preferred = "true";
     menu.append(item);
     return item;
   });

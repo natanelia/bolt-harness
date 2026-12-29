@@ -12,7 +12,7 @@ fn verify(repo: &Repo, id: &str, dir: &Path, seal: Option<&str>) -> Run {
 
 fn substitute(dir: &Path, label: &str, data: &[u8]) {
     fs::write(dir.join(label), data).unwrap();
-    // Build an internally consistent replacement, independent of Bolt.
+    // Build an internally consistent replacement, independent of NymCode.
     let mut hash = Sha256::new();
     let tag = b"bolt.export-with-undo/1";
     hash.update((tag.len() as u64).to_le_bytes());

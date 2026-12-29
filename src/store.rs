@@ -72,7 +72,7 @@ pub fn default_root() -> Result<PathBuf> {
     };
     Ok(location
         .ok_or_else(|| Problem::blocked("Specify --state outside the project."))?
-        .join("bolt-harness"))
+        .join("nymcode"))
 }
 
 pub(crate) fn sync_dir(dir: &Dir) -> Result<()> {
@@ -379,7 +379,7 @@ impl Store {
                     "files":r.scope.entries.len(),"first_path":r.scope.entries.keys().next(),
                     "pending":r.outstanding(),"same_build":r.checker==contract::checker_id()}),
                 Err(_) => {
-                    json!({"task":id,"recorded":"unknown","note":"Running, incomplete or unreadable journal. Inspect with bh review."})
+                    json!({"task":id,"recorded":"unknown","note":"Running, incomplete or unreadable journal. Inspect with nymcode review."})
                 }
             };
             result.push(item);
@@ -403,7 +403,7 @@ impl Store {
             // a request if the complete frozen selection cannot be recorded.
             frames::check_project_space(&start, r)?;
         }
-        let file = create_file(&self.dir, &format!("{}.bolt", r.task), true)?.into_std();
+        let file = create_file(&self.dir, &format!("{}.nymcode", r.task), true)?.into_std();
         file.try_lock()
             .map_err(|_| Problem::recovery("Cannot lock the new task journal."))?;
         let local = !attached && r.local_read();
@@ -515,13 +515,18 @@ impl Store {
         if !valid_hex(task, 32) {
             return Err(Problem::blocked("Use the full task ID."));
         }
-        crate::source::with_journal(&self.dir, &format!("{task}.bolt"), LIMIT, |file, length| {
-            let mut replay = validate_frames(task, Frames::new(file, length), &mut visit)?;
-            if let Replay::Complete(receipt, _) = &mut replay {
-                self.observe_install(receipt);
-            }
-            Ok(replay)
-        })
+        crate::source::with_journal(
+            &self.dir,
+            &format!("{task}.nymcode"),
+            LIMIT,
+            |file, length| {
+                let mut replay = validate_frames(task, Frames::new(file, length), &mut visit)?;
+                if let Replay::Complete(receipt, _) = &mut replay {
+                    self.observe_install(receipt);
+                }
+                Ok(replay)
+            },
+        )
     }
 }
 
@@ -1189,7 +1194,7 @@ impl Receipt {
                 "ChatGPT login required. CLI reports usage separately. Account charges and remaining quota unknown."
             }
             _ => {
-                "Client controls the account. Client inference, tokens and billing are unobserved by Bolt."
+                "Client controls the account. Client inference, tokens and billing are unobserved by NymCode."
             }
         };
         let mut result = json!({"schema":"bolt.receipt/1","history":if self.limits.no_history {"none"} else {"journal"},"task":self.task,"parent":self.parent,"intent":self.intent,"provider":self.provider,
@@ -1407,7 +1412,7 @@ impl Journal {
     }
 
     fn validate(&mut self, store: &Store, receipt: &Receipt) -> Result<()> {
-        let name = format!("{}.bolt", receipt.task);
+        let name = format!("{}.nymcode", receipt.task);
         let replay = crate::source::with_written(
             &store.dir,
             &name,
@@ -2303,7 +2308,7 @@ mod project_journals {
             .complete()
             .unwrap();
         assert_eq!(logical, 3);
-        let path = state.join(format!("{}.bolt", r.task));
+        let path = state.join(format!("{}.nymcode", r.task));
         let bytes = fs::read(path).unwrap();
         assert!(!String::from_utf8_lossy(&bytes).contains("fixture-source-stays-private"));
         let mut frames = Frames::new(&bytes[..], bytes.len());
@@ -2430,7 +2435,7 @@ mod project_journals {
         }
         let error = store.begin(&r, false).err().unwrap();
         assert_eq!(error.status, Status::Exhausted);
-        assert!(!state.join(format!("{}.bolt", r.task)).exists());
+        assert!(!state.join(format!("{}.nymcode", r.task)).exists());
     }
 
     fn pss_kib() -> Option<usize> {
@@ -2477,7 +2482,7 @@ mod project_journals {
         eprintln!(
             "PSS KiB before={before:?} sealed={sealed:?} opened={after_open:?} committed={after_commit:?} loaded={after_load:?}"
         );
-        let bytes = fs::metadata(state.join(format!("{}.bolt", r.task)))
+        let bytes = fs::metadata(state.join(format!("{}.nymcode", r.task)))
             .unwrap()
             .len();
         assert!(bytes <= LIMIT as u64);

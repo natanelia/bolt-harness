@@ -14,8 +14,8 @@ use std::collections::BTreeMap;
 const ARCHIVE_BYTES: usize = 512 * 1024;
 pub(super) const SOURCE_COUNT: usize = 66 - 2;
 const STREAM_BYTES: usize = 4096;
-const PY: &str = "bolt_sandbox_driver.py";
-const JS: &str = "bolt_sandbox_driver.mjs";
+const PY: &str = "nymcode_sandbox_driver.py";
+const JS: &str = "nymcode_sandbox_driver.mjs";
 const FUNCTION: &str = "run";
 
 // driver.py adds /src for the adapter import. Remove it before loading
@@ -166,7 +166,7 @@ pub(super) fn prepare(mut files: Files, cwd: &str, argv: &[String]) -> Result<(R
     for name in files.keys() {
         source::valid_path(name)?;
         let root = name.split('/').next().unwrap();
-        if ["bolt_sandbox_driver", PY, JS]
+        if ["nymcode_sandbox_driver", PY, JS]
             .iter()
             .any(|d| root.eq_ignore_ascii_case(d))
         {
@@ -326,7 +326,7 @@ mod tests {
         for name in [
             PY,
             JS,
-            "BOLT_Sandbox_Driver/__init__.py",
+            "NYMCODE_Sandbox_Driver/__init__.py",
             "project/task.py/test.py",
             "PROJECT/lib.py",
             "other/Case.ts",

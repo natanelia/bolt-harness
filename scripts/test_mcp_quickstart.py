@@ -23,7 +23,7 @@ MESSAGES = runpy.run_path(str(ROOT / "scripts/mcp_messages.py"))
 
 def replies():
     tools = [dict(name=n) for n in DEMO["TOOLS"]]
-    info = dict(protocolVersion=DEMO["PROTOCOL"], serverInfo=dict(name="bolt"))
+    info = dict(protocolVersion=DEMO["PROTOCOL"], serverInfo=dict(name="nymcode"))
     plan = dict(event="plan", selection=[dict(path=DEMO["FILE"], editable=False)],
                 base="base", intent="ask", limits=dict(bare=True))
     result = dict(path=DEMO["FILE"], text=DEMO["LINE"], span="fresh", start=7, end=7, editable=False)
@@ -80,7 +80,7 @@ def scripted(arm, turns=3):
 class Quickstart(unittest.TestCase):
     def test_client_commands_match_quickstart(self):
         docs = (ROOT / "docs/MCP_QUICKSTART.md").read_text(encoding="utf-8")
-        server = DEMO["definition"]("$BH", "$CHECKOUT")
+        server = DEMO["definition"]("$NYMCODE", "$CHECKOUT")
         self.assertEqual(server["args"], ["mcp", "--bare", "--base", "$CHECKOUT", "--read", "shop/pricing.py"])
         for client in ("codex", "pi", "claude", "agy"):
             commands = re.findall(rf"^{client} mcp .+$", docs, re.M)
@@ -88,7 +88,7 @@ class Quickstart(unittest.TestCase):
             observed = [shlex.split(command) for command in [*commands, remove]]
             expected = [[client, *args] for args in DRIVER["commands"](client, server)]
             self.assertEqual(observed, expected)
-            self.assertIn('"$BH"', commands[0])
+            self.assertIn('"$NYMCODE"', commands[0])
             self.assertIn('"$CHECKOUT"', commands[0])
 
     def test_codex_session_uses_same_single_file_grant(self):
@@ -96,13 +96,13 @@ class Quickstart(unittest.TestCase):
         command, = re.findall(r"^codex -c .+$", docs, re.M)
         program, flag, option = shlex.split(command)
         self.assertEqual([program, flag], ["codex", "-c"])
-        expected = DEMO["definition"]("/opt/Bolt demo/bh", "/opt/Bolt demo/examples/checkout")
-        self.assertEqual(tomllib.loads(option), {"mcp_servers": {"bolt-demo": expected}})
+        expected = DEMO["definition"]("/opt/NymCode demo/nymcode", "/opt/NymCode demo/examples/checkout")
+        self.assertEqual(tomllib.loads(option), {"mcp_servers": {"nymcode-demo": expected}})
 
     def test_config_is_print_only_with_absolute_paths(self):
         with tempfile.TemporaryDirectory() as folder:
             # A non-executable placeholder is intentional. This path must never launch it.
-            path = Path(folder) / "Bolt demo"
+            path = Path(folder) / "NymCode demo"
             path.touch()
             out = subprocess.check_output([sys.executable, "-IS", EXAMPLE, path.name, "--config"],
                                           cwd=folder, timeout=5)
@@ -121,7 +121,7 @@ class Quickstart(unittest.TestCase):
         sent = replay(replies())
         self.assertEqual([r.get("id") for r in sent], [1, None, 2, 3, 4, 5])
         self.assertEqual([r["params"]["name"] for r in sent[3:]],
-                         ["bolt_start", "bolt_inspect", "bolt_finish"])
+                         ["nymcode_start", "nymcode_inspect", "nymcode_finish"])
         self.assertEqual(sent[-1]["params"]["arguments"]["refs"], ["fresh"])
 
     def test_fresh_review_must_match_and_use_the_task_id(self):
@@ -130,18 +130,18 @@ class Quickstart(unittest.TestCase):
         receipt["task"] = "c" * 32
         response = SimpleNamespace(returncode=0, stdout=json.dumps(saved).encode() + b"\n")
         with patch("subprocess.run", return_value=response) as run:
-            DEMO["review"]("bh", receipt)
-            self.assertEqual(run.call_args.args[0], ["bh", "--bare", "--json", "review", "c" * 32])
+            DEMO["review"]("nymcode", receipt)
+            self.assertEqual(run.call_args.args[0], ["nymcode", "--bare", "--json", "review", "c" * 32])
             with self.assertRaises(ValueError):
-                DEMO["review"]("bh", dict(receipt, answer="Different answer"))
+                DEMO["review"]("nymcode", dict(receipt, answer="Different answer"))
             run.reset_mock()
             with self.assertRaises(ValueError):
-                DEMO["review"]("bh", dict(receipt, task="--help"))
+                DEMO["review"]("nymcode", dict(receipt, task="--help"))
             run.assert_not_called()
 
     def test_rejects_different_inventory_source_receipt_and_authority(self):
         for change in (
-            lambda rows: rows[1]["tools"].append(dict(name="bolt_change")),
+            lambda rows: rows[1]["tools"].append(dict(name="nymcode_change")),
             lambda rows: rows[2][0]["selection"][0].update(editable=True),
             lambda rows: rows[3][0]["result"].update(text="another line"),
             lambda rows: rows[3][0].update(seq=8),

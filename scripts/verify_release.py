@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read back trusted, locally built Bolt CLI and LLVM archives with rustc's matching LLVM."""
+"""Read back trusted, locally built NymCode CLI and LLVM archives with rustc's matching LLVM."""
 import argparse
 import json
 from pathlib import Path
@@ -38,17 +38,18 @@ def check_provider(platform,binary):
     local = PLATFORM_MARKERS[platform.split("-")[0]]
     require(all(name.encode() in binary for name in (*DIRECT_MARKERS,*local)),
             "Missing production endpoint, browser or credential-store marker on "+platform)
-    require(all(x not in binary for x in (b"BOLT_UNIT_PORT",b"BOLT_UNIT_ARGS",
-                                         b"BOLT_TEST_CHAT_PORT",b"BOLT_TEST_CONVERSE_PORT",
+    require(all(x not in binary for x in (b"BOLT_UNIT_PORT",b"BOLT_UNIT_ARGS",b"BOLT_TEST_CHAT_PORT",b"BOLT_TEST_CONVERSE_PORT",
+                                         b"NYMCODE_UNIT_PORT",b"NYMCODE_UNIT_ARGS",
+                                         b"NYMCODE_TEST_CHAT_PORT",b"NYMCODE_TEST_CONVERSE_PORT",
                                          b"isolated_broker_process",b"temporary-fixture")),
             "Test-only provider marker in release build")
     return dict(endpoints=6,local=list(local),test_markers=False)
 
 
-def executables(cli, prefix, build):
+def executables(cli, prefix, build, command="nymcode"):
     bodies = {}
     for name,record in build["executables"].items():
-        path = prefix+"bin/"+name+("/bh.exe" if name.startswith("windows") else "/bh")
+        path = prefix+"bin/"+name+"/"+command+(".exe" if name.startswith("windows") else "")
         data = cli.read(path)
         require(sha(data)==record["sha256"] and len(data)==record["bytes"],"Wrong executable digest")
         if name!="macos-universal":
@@ -121,7 +122,7 @@ def target(platform,work,ir,header,row,raw,binary,with_core):
         # One fixed temporary path. Never extract an archive-supplied pathname.
         with ir.open(name) as src, work.open("wb") as dst:
             shutil.copyfileobj(src,dst,1024*1024)
-        result = verify(work,dependency=key!="bh.ll")
+        result = verify(work,dependency=key!="nymcode.ll")
         require(all(expected[k]==v for k,v in result.items() if k!="file"),
                 "LLVM verifier or digest differs from the capture")
         if key in tables:
@@ -129,7 +130,7 @@ def target(platform,work,ir,header,row,raw,binary,with_core):
     counts = {key: modules[key]["definitions"] for key in tables}
     return dict(modules=len(modules), indexed=sum(counts.values()), indexes=counts,
                 provider_markers=check_provider(platform,binary),
-                binary_sha256=row["sha256"],primary_sha256=modules["bh.ll"]["sha256"],
+                binary_sha256=row["sha256"],primary_sha256=modules["nymcode.ll"]["sha256"],
                 verified=True,ir_bytes=sum(r["bytes"] for r in modules.values()))
 
 
@@ -141,7 +142,7 @@ def readback(archive,modules):
         require(sums[path]+"  "+path.name in (path.parent/"SHA256SUMS").read_text().splitlines(),
                 "Missing or different ZIP checksum")
     outputs = {}
-    with tempfile.TemporaryDirectory(prefix="bolt-readback-") as tmp, \
+    with tempfile.TemporaryDirectory(prefix="nymcode-readback-") as tmp, \
             zipfile.ZipFile(archive) as cli,zipfile.ZipFile(modules) as ir:
         for bundle in (cli,ir):
             require(len(bundle.namelist())==len(set(bundle.namelist())),"Duplicate ZIP entries")

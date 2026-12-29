@@ -70,7 +70,7 @@ def check_one(binary, arm, name, output, support, data):
     patch_file = ROOT/"evidence"/patch/"change.patch"
     require(sha(binary)==support["binaries"][arm] and sha(patch_file)==data[0]["patch_sha256"],
             "Wrong build or patch")
-    with tempfile.TemporaryDirectory(prefix="bh-examples-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-examples-") as tmp:
         state = Path(tmp)/"state"
         command = [binary,"--state",state,"--json","check","--base",base,*selection,"--read",test,
                    "--contract",base/"acceptance.json","--patch",patch_file,
@@ -85,7 +85,7 @@ def check_one(binary, arm, name, output, support, data):
             print(name,arm,end["status"],SIZES[name],"cases",flush=True)
         except BaseException:
             if state.exists():
-                hold = Path(tempfile.mkdtemp(prefix="bh-investigate-",dir=state.parent.parent))/"state"
+                hold = Path(tempfile.mkdtemp(prefix="nymcode-investigate-",dir=state.parent.parent))/"state"
                 state.rename(hold)
                 print(f"Private state preserved at {hold}",flush=True)
             raise

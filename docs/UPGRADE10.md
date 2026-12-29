@@ -1,5 +1,7 @@
 # Upgrading from Bolt 5.0.0-alpha.8 to alpha.10
 
+> **Legacy release guide.** These instructions use the original Bolt downloads and commands. To install NymCode, follow the [source build and migration guide](BASH_INSTALL.md).
+
 **Keep a private pre-upgrade backup.** Ordinary private patches and their history can cross this checker change. Older releases cannot read every record that alpha.10 can write.
 
 ## Before changing versions

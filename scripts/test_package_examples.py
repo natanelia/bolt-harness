@@ -14,13 +14,13 @@ import check_package_examples as examples
 import package
 import test_package
 
-TITLE = "Bolt-5.0.0-alpha.7-preview"
+TITLE = "NymCode-5.0.0-alpha.7-preview"
 
 
 def source():
     files = {name: b"example" for name in examples.REQUIRED}
-    files["Cargo.toml"] = b'[package]\nname="bolt-harness"\nversion="5.0.0-alpha.7"\n'
-    files["Cargo.lock"] = b'[[package]]\nname="bolt-harness"\nversion="5.0.0-alpha.7"\n'
+    files["Cargo.toml"] = b'[package]\nname="nymcode"\nversion="5.0.0-alpha.7"\n'
+    files["Cargo.lock"] = b'[[package]]\nname="nymcode"\nversion="5.0.0-alpha.7"\n'
     files["build.rs"] = b'"Cargo.lock",\n"Cargo.toml",\n"build.rs",\n'
     fake = dict(bytes=1, sha256=package.sha(b"x"))
     files["BUILD.json"] = json.dumps(dict(
@@ -45,7 +45,7 @@ class PackageExamples(unittest.TestCase):
         page = Path(__file__).resolve().parents[1] / "docs/QUICKSTART.md"
         blocks = page.read_text(encoding="utf-8").split("```sh\n")[1:]
         commands = [shlex.split(block.partition("```")[0]) for block in blocks]
-        self.assertIn(["./bh", *examples.RULE_AND_TOTAL], commands)
+        self.assertIn(["./nymcode", *examples.RULE_AND_TOTAL], commands)
 
     def test_source_archive_never_runs_code(self):
         path = self.archive(source())
@@ -73,7 +73,7 @@ class PackageExamples(unittest.TestCase):
         build = json.loads(files["BUILD.json"])
         build["executables"][examples.LINUX] = dict(bytes=len(fake), sha256=package.sha(fake))
         files["BUILD.json"] = json.dumps(build).encode()
-        path = self.archive(dict(files, bh=fake), examples.LINUX)
+        path = self.archive(dict(files, nymcode=fake), examples.LINUX)
         digest = package.sha(path.read_bytes())
         files[examples.SKILL] = b"a different example"
         self.archive(files)
@@ -100,7 +100,7 @@ class PackageExamples(unittest.TestCase):
         del files[examples.SKILL]
         with self.assertRaisesRegex(ValueError, "SKILL.md"):
             examples.check(self.archive(files))
-        with self.assertRaisesRegex(ValueError, "bh.exe"):
+        with self.assertRaisesRegex(ValueError, "nymcode.exe"):
             examples.check(self.archive(source(), "windows-arm64"))
 
     def test_reject_changed_checker_and_broken_guide(self):
@@ -121,14 +121,14 @@ class PackageExamples(unittest.TestCase):
         for bad in ("source.tar.gz", "windows-arm64.tar.gz", "linux-guest.tar.gz", "linux-x86_64.zip"):
             with self.assertRaises(ValueError):
                 examples.identify(self.folder / (TITLE + "-" + bad))
-        for path in ("README.MD", "foo/../doc", "/absolute", "C:/root", "alias\\file", "bin/extra/bh"):
+        for path in ("README.MD", "foo/../doc", "/absolute", "C:/root", "alias\\file", "bin/extra/nymcode"):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "path"):
                 examples.inventory(self.archive_in_memory({**source(), path: b"x"}), TITLE, "source")
 
     def test_archive_links_are_not_materialized(self):
         data = io.BytesIO()
         with tarfile.open(fileobj=data, mode="w:gz") as archive:
-            row = tarfile.TarInfo(TITLE + "-linux-x86_64/bh")
+            row = tarfile.TarInfo(TITLE + "-linux-x86_64/nymcode")
             row.type = tarfile.SYMTYPE
             row.linkname = "elsewhere"
             archive.addfile(row)

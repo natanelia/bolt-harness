@@ -1,5 +1,5 @@
 //! Session-only, explicitly unsandboxed tools. Paths are resolved per call,
-//! never by changing Bolt's working directory or walking a filesystem root.
+//! never by changing NymCode's working directory or walking a filesystem root.
 use crate::{
     problem::{Problem, Result, hash_json},
     runtime::{Clock, Metrics},

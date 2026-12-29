@@ -12,6 +12,7 @@ import check_pricing12
 import check_release11
 import check_release12
 import recorded_reader
+from recorded_drivers import PROFILES
 
 
 class Reader(unittest.TestCase):
@@ -53,6 +54,7 @@ class Reader(unittest.TestCase):
             recorded, reviewed = archived11.RECORDS[f"scripts/{name}.py"]
             self.assertEqual(before.pop(key), recorded)
             self.assertEqual(current.pop(key), reviewed)
+        self.assertEqual((before.pop("handbook"), current.pop("handbook")), PROFILES["handbook.py"])
         self.assertEqual(before, current)
 
     def test_new_checkout_capture_keeps_live_identities(self):
@@ -60,10 +62,12 @@ class Reader(unittest.TestCase):
             driver = check_pricing12.driver(archived=archived)
             return driver.reference(check_release12.LAB / check_pricing12.REPAIR, check_release12.EXECUTABLE)[0]
         before, current = summary(True), summary(False)
-        for name, key in (("check_addon_repair", "producer"), ("check_pricing12", "recorder")):
+        for name, key in (("check_addon_repair", "producer"), ("check_pricing11", "wrapper"),
+                          ("check_pricing12", "recorder")):
             recorded, reviewed = archived12.RECORDS[f"scripts/{name}.py"]
             self.assertEqual(before.pop(key), recorded)
             self.assertEqual(current.pop(key), reviewed)
+        self.assertEqual((before.pop("handbook"), current.pop("handbook")), PROFILES["handbook.py"])
         self.assertEqual(before, current)
 
 

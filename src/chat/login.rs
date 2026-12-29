@@ -104,7 +104,7 @@ impl Session {
             clock,
             |name, ui| {
                 ui.event("login_preview", json!({}), &format!(
-                    "  Sign in to ChatGPT · Bolt profile {name}\n  Open your browser and save this sign-in in Bolt’s private vault.\n  No project code is sent. Signing in makes no model request."
+                    "  Sign in to ChatGPT · NymCode profile {name}\n  Open your browser and save this sign-in in NymCode’s private vault.\n  No project code is sent. Signing in makes no model request."
                 ))?;
                 ui.confirm_notice(clock)?;
                 confirm::prompt(ui, clock, plain, pending, "Sign-in")?;

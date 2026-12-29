@@ -18,7 +18,7 @@ def main():
     binary = args.binary.resolve(strict=True)
     before = tree(FIXTURE)
     expectations()
-    with tempfile.TemporaryDirectory(prefix="bh-probe-") as temp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-probe-") as temp:
         root = Path(temp)
         base = [binary, "--state", root / "history", "--json"]
         task = subprocess.run([*base, "doctor", "--live", "--probe-guest", FIXTURE],

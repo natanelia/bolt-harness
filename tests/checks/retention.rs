@@ -23,7 +23,7 @@ fn remove(r: &Repo, id: &str, preview: &Value) -> Run {
     )
 }
 fn path(r: &Repo, id: &str) -> PathBuf {
-    r.state.join(format!("{id}.bolt"))
+    r.state.join(format!("{id}.nymcode"))
 }
 
 #[test]

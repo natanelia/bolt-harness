@@ -5,6 +5,7 @@ These local receipts establish consistency only. They cannot authenticate a
 publisher, show real provider usage or authorize a future connection.
 """
 import argparse
+from recorded_drivers import historical_recorder
 import json
 from pathlib import Path
 import stat
@@ -77,7 +78,7 @@ def pair(binary, driver, *, inventory=INVENTORY, version=platforms.VERSION):
 def expected(binary, *, inventory=INVENTORY, version=platforms.VERSION):
     # The agent fixture is unchanged. Reuse its independent source and receipt oracle.
     agent = offline.expected(binary, None)["agent-addons.json"]
-    inputs = {**agent["inputs"], **{k: offline.sha(ROOT / k) for k in (*PROBE, PAIR)}}
+    inputs = {**agent["inputs"], **{k: historical_recorder(ROOT / k) if k.endswith("handbook.py") else offline.sha(ROOT / k) for k in (*PROBE, PAIR)}}
     require(digest("bolt.addon-fixture/1", compact(inputs)) == FIXTURES, "Changed alpha.8 fixtures")
     return {"agent-addons.json": agent, "profile.json": profile(binary, inputs),
             "pair.json": pair(binary, inputs[PAIR], inventory=inventory, version=version)}

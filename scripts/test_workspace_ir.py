@@ -12,8 +12,8 @@ from package_ir import check_manifest, local_indexes
 from verify_release import check_index, check_tables
 
 
-CORE = "modules/bh.bolt_core-52ba6d.bolt_core.d02a5c-cgu.0.rcgu.o.rcgu.ll"
-CONTROLLER = {"bh.ll": dict(definitions=1)}
+CORE = "modules/nymcode.nymcode_core-52ba6d.nymcode_core.d02a5c-cgu.0.rcgu.o.rcgu.ll"
+CONTROLLER = {"nymcode.ll": dict(definitions=1)}
 SPLIT = {**CONTROLLER, CORE: dict(definitions=1)}
 
 
@@ -31,13 +31,13 @@ class WorkspaceIr(unittest.TestCase):
 
     def test_exactly_one_nonempty_core(self):
         self.assertEqual(local_indexes(SPLIT, True),
-                         {"bh.ll": "functions.tsv", CORE: "core-functions.tsv"})
+                         {"nymcode.ll": "functions.tsv", CORE: "core-functions.tsv"})
         with self.assertRaises(ValueError):
             local_indexes(SPLIT, False)
         for bad in (CONTROLLER, {**CONTROLLER, CORE: dict(definitions=0)},
                     {**SPLIT, CORE.replace("d02a5c", "abc"): dict(definitions=1)},
                     {**CONTROLLER, CORE.replace("cgu.0", "cgu.1"): dict(definitions=1)},
-                    {**CONTROLLER, CORE.replace(".bolt_core.d", ".other.d"): dict(definitions=1)}):
+                    {**CONTROLLER, CORE.replace(".nymcode_core.d", ".other.d"): dict(definitions=1)}):
             with self.subTest(modules=bad), self.assertRaises(ValueError):
                 local_indexes(bad, True)
 
@@ -55,7 +55,7 @@ class WorkspaceIr(unittest.TestCase):
 
     def test_indexes_use_offsets_in_their_own_module(self):
         with tempfile.TemporaryDirectory() as tmp:
-            controller = Path(tmp)/"bh.ll"
+            controller = Path(tmp)/"nymcode.ll"
             core = Path(tmp)/"core.ll"
             controller.write_bytes(b"define i32 @one() {\n  ret i32 1\n}\n")
             core.write_bytes(b"; header\n\ndefine i32 @two() {\n  ret i32 2\n}\n")

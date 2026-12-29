@@ -363,7 +363,7 @@ impl Meter {
             }
             if state.pending.is_some() {
                 return Err(Problem::recovery(
-                    "This budget has an unconfirmed request. Inspect bh budget before any further spend.",
+                    "This budget has an unconfirmed request. Inspect nymcode budget before any further spend.",
                 ));
             }
             state

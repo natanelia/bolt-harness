@@ -6,23 +6,23 @@ For alpha.5 use [the current file tools and benchmark](FILE_TOOLS.md). The pilot
 
 ## Quick local check
 
-From the source or extracted all-platform archive on Linux x86-64, set `BH` to the absolute path of the preview executable. The all-platform path is `bin/linux-x86_64/bh`. Use a trusted native Codex CLI, Python 3.12 and ripgrep. This command measures Bolt against the **official Codex app-server**. It needs no login, subscription turn, project test VM or JavaScript dependency installation.
+From the source or extracted all-platform archive on Linux x86-64, set `NYMCODE` to the absolute path of the preview executable. The all-platform path is `bin/linux-x86_64/nymcode`. Use a trusted native Codex CLI, Python 3.12 and ripgrep. This command measures NymCode against the **official Codex app-server**. It needs no login, subscription turn, project test VM or JavaScript dependency installation.
 
 ```sh
-lab=$(mktemp -d "$HOME/bolt-files.XXXXXXXX")
-TMPDIR="$lab" python3 scripts/compare_files.py "$BH" \
+lab=$(mktemp -d "$HOME/nymcode-files.XXXXXXXX")
+TMPDIR="$lab" python3 scripts/compare_files.py "$NYMCODE" \
     --codex "$(command -v codex)" --out "$lab/files.jsonl"
 ```
 
-The driver opens a single app-server in an empty home. Three measured cycles follow one warm-up per workload. A fresh Bolt task and private state keep each grant separate. Each condition prints as it finishes. Use a new output filename for another run. An interrupted JSON Lines file has no final `end` object. Never report it as a complete series.
+The driver opens a single app-server in an empty home. Three measured cycles follow one warm-up per workload. A fresh NymCode task and private state keep each grant separate. Each condition prints as it finishes. Use a new output filename for another run. An interrupted JSON Lines file has no final `end` object. Never report it as a complete series.
 
-For the extended trial, set `PILOT` to the combined Linux pilot. The following command also checks how the real Codex client discovers and calls Bolt's read-only MCP tools. It keeps the client launch test short.
+For the extended trial, set `PILOT` to the combined Linux pilot. The following command also checks how the real Codex client discovers and calls NymCode's read-only MCP tools. It keeps the client launch test short.
 
 ```sh
-TMPDIR="$lab" python3 scripts/compare_files.py "$BH" --pilot "$PILOT" \
+TMPDIR="$lab" python3 scripts/compare_files.py "$NYMCODE" --pilot "$PILOT" \
     --codex "$(command -v codex)" --cycles 100 --client-checks 3 \
     --out "$lab/extended.jsonl"
-python3 scripts/page_memory.py "$BH" "$PILOT" --out "$lab/memory.jsonl"
+python3 scripts/page_memory.py "$NYMCODE" "$PILOT" --out "$lab/memory.jsonl"
 ```
 
 The Linux drivers use procfs and cgroup v2. System commands must be available on the restricted search path. The sandboxed command API needs an environment with permission to establish that sandbox. If it cannot do so, the trial stops.
@@ -38,7 +38,7 @@ The [generated selections](../scripts/search_fixtures.py) contain identical ASCI
 | 128 KiB file | Read 2,048 lines of 64 bytes each. The client checks every byte. |
 | Ambiguous search | Find the 60 matches for `x + 111 +`, keep the first 24 locations and read the first hit in selected path order. This measures the pilot's fallback. |
 
-The session clock starts after source selection in Bolt and after initialization in Codex. Bolt rechecks the selected sources before operations. Each trial requires a cited answer and a matching receipt on review. The direct Codex file transport returns whole files, including the whole matching file after a search. The controller table also measures complete tasks including opening, decisions and delivery through process exit. The last check reopens the receipt after the timer stops.
+The session clock starts after source selection in NymCode and after initialization in Codex. NymCode rechecks the selected sources before operations. Each trial requires a cited answer and a matching receipt on review. The direct Codex file transport returns whole files, including the whole matching file after a search. The controller table also measures complete tasks including opening, decisions and delivery through process exit. The last check reopens the receipt after the timer stops.
 
 For the search, Codex uses `command/exec` with an explicit read-only network-disabled sandbox to run one fixed literal ripgrep command. It then uses `fs/readFile`, including base64 decoding. We show the command alone separately since its output already includes the requested line. API transport, per-request source validation, setup costs and response sizes differ. Nothing here measures what tools the model itself would choose.
 

@@ -1,7 +1,7 @@
 //! One tools-only MCP exchange. The caller owns the connection, authorization,
 //! inventory pin and deadline. Never act on instructions from a peer.
 use crate::problem::{Problem, Result};
-use bolt_core::safe_text;
+use nymcode_core::safe_text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{cell::Cell, collections::BTreeSet};
@@ -223,7 +223,7 @@ pub(super) fn inventory(peer: &mut impl Transport) -> Result<Inventory> {
         json!({
             "protocolVersion": VERSIONS[0],
             "capabilities": {},
-            "clientInfo": {"name":"bolt","version":env!("CARGO_PKG_VERSION")}
+            "clientInfo": {"name":"nymcode","version":env!("CARGO_PKG_VERSION")}
         }),
     )?;
     let protocol = label(&init["protocolVersion"])?;
@@ -466,7 +466,7 @@ mod tests {
                 vec![
                     json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
                         "protocolVersion":"2025-11-25","capabilities":{},
-                        "clientInfo":{"name":"bolt","version":env!("CARGO_PKG_VERSION")}
+                        "clientInfo":{"name":"nymcode","version":env!("CARGO_PKG_VERSION")}
                     }}),
                     json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
                     json!({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}),

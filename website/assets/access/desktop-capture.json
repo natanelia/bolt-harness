@@ -1,0 +1,21 @@
+{
+  "binary": "91952e90205570531b13ac181d2b355fa83d0b3e7645ba09f144df76d4a36d6c",
+  "columns": 80,
+  "commands": [
+    "/permissions"
+  ],
+  "drivers": {
+    "bench_typing10.py": "7e7c3354415215f4c57bbd65e689d2d71e0fe77cd4bb12b1b1eb928d7da9b9a1",
+    "render_access.py": "64e31b69f2a767b59b0f9ab61158d1c77a3759e3989182c038369e0318162c01",
+    "render_chat.py": "7cfe384a4ec9d91e72a1d4dbc52abf1cae9be551d9a0af4a40d82d8cab4cd80f"
+  },
+  "inference": false,
+  "rows": 32,
+  "schema": "bolt.access-capture/1",
+  "screens": {
+    "filled": "725f47b9f83ca9ca46de5dca6fc46fc2c86f5b07a9781e7a15c2e578d3ff990b",
+    "permissions": "3d9626d4807cb3d85de3f3334059b3d7235ee43fa9733d68eaff45b8894e2d98",
+    "picker": "d24cba6fa8150f250d9987ab342c22b0a166f4f3da9cabbf3cac46c9f18a51eb"
+  },
+  "version": "5.0.0-alpha.16"
+}

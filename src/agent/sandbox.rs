@@ -282,7 +282,7 @@ fn recheck_after_intent() {
     use clap::Parser;
     use std::{env, os::unix::net::UnixStream, process::Command, time::Duration};
 
-    let Ok(scenario) = env::var("BOLT_SELECTION_TEST") else {
+    let Ok(scenario) = env::var("NYMCODE_SELECTION_TEST") else {
         let status = Command::new("python3")
             .args(["-ISB", "scripts/check_sandbox_sync.py"])
             .arg(env::current_exe().unwrap())
@@ -301,7 +301,7 @@ fn recheck_after_intent() {
     let state = root.join("state");
     let profile = root.join("model/profile.json");
     let cli = crate::Cli::try_parse_from([
-        "bh",
+        "nymcode",
         "chat",
         "--state",
         state.to_str().unwrap(),
@@ -316,7 +316,7 @@ fn recheck_after_intent() {
     let logs: Vec<_> = std::fs::read_dir(&state)
         .unwrap()
         .map(|e| e.unwrap().path())
-        .filter(|p| p.extension().is_some_and(|s| s == "bolt"))
+        .filter(|p| p.extension().is_some_and(|s| s == "nymcode"))
         .collect();
     assert_eq!(logs.len(), 1);
     let store = crate::store::Store::open(Some(&state), None, false).unwrap();

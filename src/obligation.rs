@@ -169,7 +169,7 @@ impl Receipt {
             "current":self.lookups.len()-stale,"scope":"selected files only",
             "required":self.frozen.as_ref().map(|f| f.plan.label()),
             "authority":"new authorization required on continuation",
-            "details":"bh explain"})
+            "details":"nymcode explain"})
     }
     /// Explanations are projections of the same validated receipt. Emit a
     /// row at a time, without copying source, prompts or search literals.

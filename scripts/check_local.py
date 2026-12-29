@@ -36,13 +36,13 @@ def suite(exe, path):
         {"name": "keep", "path": "label.ts", "literal": "const color", "before": 1, "after": 1},
     ]}))
     secret = secrets.token_hex(32)
-    env = dict(PATH=os.defpath, HOME=str(path), BOLT_LOCAL_SECRET=secret)
+    env = dict(PATH=os.defpath, HOME=str(path), NYMCODE_LOCAL_SECRET=secret)
     profile = path / "server" / "profile.json"
     start = [exe, "--json", "--state", state]
     checks = []
 
     def run(name, args, expected, key=secret):
-        result = subprocess.run(start + args, cwd=work, env=dict(env, BOLT_LOCAL_SECRET=key),
+        result = subprocess.run(start + args, cwd=work, env=dict(env, NYMCODE_LOCAL_SECRET=key),
                                 capture_output=True, timeout=8, text=True)
         assert result.returncode == expected, (name, result.returncode, result.stdout[-1000:], result.stderr[:200])
         assert secret not in result.stdout + result.stderr
@@ -56,7 +56,7 @@ def suite(exe, path):
     def ask(where):
         return ["ask", "Identify this label", "--read", "label.ts", "--provider", "local", "--local-profile", where]
 
-    proc = subprocess.Popen([sys.executable, "-I", LOCAL / "peer.py", path / "server", "--memory-mib", "128", "--fixture"],
+    proc = subprocess.Popen([sys.executable, "-I", LOCAL / "serve.py", path / "server", "--memory-mib", "128", "--fixture"],
                             cwd=path, env=env, stdout=subprocess.PIPE, text=True)
     try:
         assert select.select([proc.stdout], [], [], 5)[0]
@@ -150,7 +150,7 @@ def suite(exe, path):
                 proc.wait()
         thread.join(3)
         assert len(seen) == 5
-    for file in state.glob("*.bolt"):
+    for file in state.glob("*.nymcode"):
         assert secret.encode() not in file.read_bytes()
     return checks
 
@@ -161,7 +161,7 @@ def main():
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     exe = args.binary.resolve(strict=True)
-    with tempfile.TemporaryDirectory(prefix="bh-peer-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-peer-") as tmp:
         checks = suite(exe, Path(tmp))
     print(f"{len(checks)} offline peer checks passed")
     if args.out:

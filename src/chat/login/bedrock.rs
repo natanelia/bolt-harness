@@ -351,7 +351,7 @@ impl<'a> Menu<'a> {
                     Some(1)
                 } else if method == Method::Pasted {
                     labels.push("Use for this chat".to_owned());
-                    labels.push("Use and save key in Bolt vault".to_owned());
+                    labels.push("Use and save key in NymCode vault".to_owned());
                     Some(1)
                 } else {
                     labels.push("Use and remember selection".to_owned());
@@ -483,7 +483,7 @@ impl Session {
             && (all || active.as_ref() == Some(&saved.id))
         {
             saved.forget(&self.setup.scope.base, clock)?;
-            "Removed the Bedrock sign-in from Bolt."
+            "Removed the Bedrock sign-in from NymCode."
         } else {
             "Disconnected from Bedrock for this chat."
         };

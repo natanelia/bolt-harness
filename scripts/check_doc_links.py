@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Check Bolt's local inline Markdown links, heading IDs and line references offline.
+"""Check NymCode's local inline Markdown links, heading IDs and line references offline.
 
 Reads tracked working files, or the extracted package when Git is absent.
---archive checks a trusted Bolt release ZIP or tarball without extraction.
+--archive checks a trusted NymCode release ZIP or tarball without extraction.
 """
 import argparse
 from html.parser import HTMLParser

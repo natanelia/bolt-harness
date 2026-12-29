@@ -1,7 +1,7 @@
 //! Development microbenchmark. Compile with bench_projection.py.
 //! Only the instrumentation build replaces the allocator.
 #[allow(dead_code)]
-#[path = "../crates/bolt-core/src/projection.rs"]
+#[path = "../crates/nymcode-core/src/projection.rs"]
 mod projection;
 
 #[cfg(control_codec)]
@@ -77,7 +77,7 @@ fn body(content: Option<&str>, schema: &Value) -> Value {
     json!({
         "model":"fixture","store":false,"stream":true,"instructions":POLICY,
         "input":[{"role":"user","content":content}],
-        "text":{"format":{"type":"json_schema","name":"bolt_decision","strict":true,"schema":schema}}
+        "text":{"format":{"type":"json_schema","name":"nymcode_decision","strict":true,"schema":schema}}
     })
 }
 

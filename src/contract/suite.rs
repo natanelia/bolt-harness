@@ -7,9 +7,9 @@ pub const JS: &str = include_str!("../../guest/suite.mjs");
 
 pub fn adapter(entry: &str) -> (&'static str, &'static str) {
     if entry.ends_with(".py") {
-        ("_bolt_frozen_suite.py", PY)
+        ("_nymcode_frozen_suite.py", PY)
     } else {
-        ("_bolt_frozen_suite.mjs", JS)
+        ("_nymcode_frozen_suite.mjs", JS)
     }
 }
 impl Frozen {

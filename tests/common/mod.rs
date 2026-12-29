@@ -59,7 +59,7 @@ impl Repo {
         fs::read_to_string(self.work.join("src/view.ts")).unwrap()
     }
     pub fn command(&self) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_bh"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_nymcode"));
         c.current_dir(&self.work)
             .arg("--json")
             .arg("--state")

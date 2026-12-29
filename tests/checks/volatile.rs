@@ -80,5 +80,5 @@ fn no_history_refuses_mutation_and_provider_access_before_setup() {
     let normal = r.run(ASK, &[inspect("src/view.ts"), finish()]);
     normal.expect("answered", 0);
     assert_eq!(normal.receipt()["history"], "journal");
-    assert!(r.state.join(format!("{}.bolt", normal.task())).exists());
+    assert!(r.state.join(format!("{}.nymcode", normal.task())).exists());
 }

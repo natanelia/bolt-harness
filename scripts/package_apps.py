@@ -16,7 +16,7 @@ import check_release14 as release
 import package
 from package import SUMS, checksums, require, sha
 
-TITLE = release.TITLE + "-app"
+TITLE = f"NymCode-{release.VERSION}-preview-app"
 START = "docs/APP.md"
 KEEP = {"BUILD.json", "THIRD_PARTY_NOTICES.txt", START, "scripts/check_install.py", "scripts/check_host.py",
         "scripts/check_host_cancel.py", "scripts/check_vouchers.py"}
@@ -27,7 +27,9 @@ LIMIT = 24 * 1024 * 1024
 
 def app_title(version):
     package.platform_dir(version, True)  # Validate before using a version in any pathname.
-    return f"Bolt-{version}-preview-app"
+    # Earlier app archives are immutable and still carry their original filename.
+    brand = "Bolt" if version in {"5.0.0-alpha.10", "5.0.0-alpha.11", "5.0.0-alpha.12"} else "NymCode"
+    return f"{brand}-{version}-preview-app"
 
 
 def archive_name(target, version=release.VERSION):
@@ -36,7 +38,7 @@ def archive_name(target, version=release.VERSION):
 
 
 def program(target):
-    return "bh.exe" if target.startswith("windows") else "bh"
+    return "nymcode.exe" if target.startswith("windows") else "nymcode"
 
 
 def select(common):

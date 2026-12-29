@@ -25,11 +25,11 @@ set -eu
 export HOME=/tmp/home WINEPREFIX=/tmp/home/prefix
 export XDG_RUNTIME_DIR=/tmp/home WINEDEBUG=-all,err+module WINEDLLOVERRIDES=mscoree,mshtml=
 cd /tmp/home
-chmod 0700 bh.exe
+chmod 0700 nymcode.exe
 runner=$(command -v wine64 || command -v wine)
 "$runner" --version
 if [ -n "${WINESERVER-}" ]; then "$WINESERVER" -p600; fi
-bh() { "$runner" /tmp/home/bh.exe "$@"; }
+nymcode() { "$runner" /tmp/home/nymcode.exe "$@"; }
 """
 LINUX = r"""#!/bin/sh
 trap '/bin/busybox poweroff -f' EXIT
@@ -49,7 +49,7 @@ mkdir -p tmp bin dev proc
 cp /vm/busybox bin/busybox
 ln -s busybox bin/sh
 tar -xf -
-chmod 0555 init bin/bh
+chmod 0555 init bin/nymcode
 find . | cpio --quiet -o -H newc > /tmp/full.cpio
 exec timeout 180 qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a72 -smp 1 -m 256 -nodefaults -serial stdio -nic none -monitor none -display none -no-reboot -kernel /vm/linux -initrd /tmp/full.cpio -append "console=ttyAMA0 quiet loglevel=0 rdinit=/init panic=-1 random.trust_cpu=on"
 """
@@ -58,28 +58,28 @@ def engine_args():
     cli = next(Path(p) for p in ("/usr/local/bin/docker", "/usr/bin/docker") if Path(p).is_file())
     sock = next(Path(p) for p in ("/var/run/docker.sock", f"/run/user/{os.geteuid()}/docker.sock") if Path(p).is_socket())
     require(not sock.stat().st_mode & stat.S_IWOTH, "Unsafe local socket")
-    return [cli, "--host=unix://" + str(sock), "--config=/var/empty/bolt-no-credentials"]
+    return [cli, "--host=unix://" + str(sock), "--config=/var/empty/nymcode-no-credentials"]
 
 def native_linux(capture, out):
     require(platform.system() == "Linux" and platform.machine() == "x86_64",
             "This profile requires native x86-64 Linux")
     label = "linux-x86_64"
-    data = (capture/"bin"/TARGETS[label]/"bh").read_bytes()
+    data = (capture/"bin"/TARGETS[label]/"nymcode").read_bytes()
     inspect_native(label, data)
     script = (ROOT/"scripts/smoke.sh").read_bytes()
     # Execute a private copy of the exact inspected bytes in a clean directory.
     # No user or provider settings are inherited.
-    with tempfile.TemporaryDirectory(prefix="bolt-protocol-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-protocol-") as tmp:
         path = Path(tmp)
-        binary = path/"bh"
+        binary = path/"nymcode"
         binary.write_bytes(data)
         binary.chmod(0o500)
         env = dict(PATH="/usr/bin:/bin", HOME=tmp, LANG="C", LC_ALL="C")
         result = subprocess.run(["/bin/sh", "-s"], cwd=tmp, env=env, timeout=60,
-                                input=b'bh() { "$HOME/bh" "$@"; }\n' + script,
+                                input=b'nymcode() { "$HOME/nymcode" "$@"; }\n' + script,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         text = result.stdout.decode("utf-8").strip()
-        require(result.returncode == 0 and text.endswith("BOLT-PORTABLE-PASS") and
+        require(result.returncode == 0 and text.endswith("NYMCODE-PORTABLE-PASS") and
                 sha(binary.read_bytes()) == sha(data),
                 f"Native test failed with exit {result.returncode}.\n{ascii(text[-1600:])}")
     with out.open("x", encoding="utf-8") as f:
@@ -99,7 +99,7 @@ def main():
     profile, image = args.profile, IMAGES[args.profile]
     linux = profile == "linux-arm64"
     emulated_wine = profile == "windows-arm64"
-    filename = "bh" if linux else "bh.exe"
+    filename = "nymcode" if linux else "nymcode.exe"
     data = (args.capture / "bin" / TARGETS[profile] / filename).read_bytes()
     inspect_native(profile, data)
     env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C"}
@@ -111,7 +111,7 @@ def main():
     script = (LINUX if linux else WINE) + smoke.decode("utf-8")
     stdin = io.BytesIO()
     with tarfile.open(fileobj=stdin, mode="w") as t:
-        for name, content in [("bin/bh" if linux else filename, data), ("init" if linux else "run.sh", script.encode())]:
+        for name, content in [("bin/nymcode" if linux else filename, data), ("init" if linux else "run.sh", script.encode())]:
             item = tarfile.TarInfo(name)
             item.size, item.mode = len(content), 0o755
             t.addfile(item, io.BytesIO(content))
@@ -128,7 +128,7 @@ def main():
                           timeout=1600 if emulated_wine else 245)
     raw = proc.stdout.decode("utf-8", "replace").replace("\r", "")
     result = re.sub(r"\033\[[0-9;]*m", "", raw)
-    require(proc.returncode == 0 and "BOLT-PORTABLE-PASS" in result and "unsupported host profile" in result,
+    require(proc.returncode == 0 and "NYMCODE-PORTABLE-PASS" in result and "unsupported host profile" in result,
             f"Compatibility test failed with exit {proc.returncode}.\n{ascii(result[-1600:])}")
     require(all(ch in "\n\t" or ch.isprintable() for ch in result), "Unexpected terminal characters")
     require(("aarch64" in result) == (linux or emulated_wine), "Wrong guest architecture")

@@ -11,10 +11,10 @@ This is a retrospective exercise. The upstream implementation and tests were vis
 
 ## Reproduce
 
-From the Bolt checkout with the [pinned offline guest installed](../../../docs/RUNNER.md), select a new private destination outside this repository.
+From the NymCode checkout with the [pinned offline guest installed](../../../docs/RUNNER.md), select a new private destination outside this repository.
 
 ```sh
-python3 scripts/check_dedent.py /absolute/path/bh --out /absolute/path/new-private-run
+python3 scripts/check_dedent.py /absolute/path/nymcode --out /absolute/path/new-private-run
 ```
 
 The script hashes the inputs without importing them. The project code runs only in the guest. It drives an attached client with four scripted decisions, including a failed edit, correction and cited explanation. It runs the same checker on the exported alternative, the wrong change and the upstream version. It checks stale-revision rejection before guest launch, reopens receipts and compares an inert export byte for byte. Allow space for the guest and private state. The output folder contains private journals even on a failed run. No provider or repository publication is involved.

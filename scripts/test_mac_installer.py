@@ -1,4 +1,4 @@
-"""Exercise the macOS component package without installing or launching Bolt."""
+"""Exercise the macOS component package without installing or launching NymCode."""
 import gzip
 from pathlib import Path
 import shutil
@@ -14,7 +14,7 @@ import mac_installer as mac
 
 class Installer(unittest.TestCase):
     def setUp(self):
-        work = tempfile.TemporaryDirectory(prefix="bolt-installer-test-")
+        work = tempfile.TemporaryDirectory(prefix="nymcode-installer-test-")
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
         self.local = self.root / "usr/local"
@@ -38,7 +38,7 @@ class Installer(unittest.TestCase):
 
     def test_refuses_unrelated_executable_and_never_executes_it(self):
         self.bin.mkdir(parents=True)
-        command = self.bin / "bh"
+        command = self.bin / "nymcode"
         original = b"#!/bin/sh\necho ran > marker\n"
         command.write_bytes(original)
         command.chmod(0o755)
@@ -48,9 +48,9 @@ class Installer(unittest.TestCase):
 
     def test_refuses_dangling_or_redirected_destination(self):
         self.bin.mkdir(parents=True)
-        (self.bin / "bh").symlink_to("missing")
+        (self.bin / "nymcode").symlink_to("missing")
         self.assertNotEqual(self.preflight().returncode, 0)
-        (self.bin / "bh").unlink()
+        (self.bin / "nymcode").unlink()
         self.bin.rmdir()
         self.bin.symlink_to(self.root)
         self.assertNotEqual(self.preflight().returncode, 0)
@@ -81,7 +81,7 @@ class Installer(unittest.TestCase):
             mac.verify(self.root, sums.read_bytes())
 
     def test_payload_permissions_and_install_contract(self):
-        entries = mac.payload({"bin/bh": b"command", mac.NOTICES + "/notice": b"license"})
+        entries = mac.payload({"bin/nymcode": b"command", mac.NOTICES + "/notice": b"license"})
         info = ET.fromstring(mac.info(entries))
         self.assertEqual(info.get("install-location"), "/usr/local")
         self.assertEqual(info.get("overwrite-permissions"), "false")
@@ -99,7 +99,7 @@ class Installer(unittest.TestCase):
             self.assertEqual(stream[76:end], name.encode() + b"\0")
             self.assertEqual(stream[end:end + len(data)], data)
             if stat.S_ISREG(mode):
-                self.assertEqual(stat.S_IMODE(mode), 0o755 if name == "./bin/bh" else 0o644)
+                self.assertEqual(stat.S_IMODE(mode), 0o755 if name == "./bin/nymcode" else 0o644)
             stream = stream[end + len(data):]
         self.assertEqual(stream[76:87], b"TRAILER!!!\0")
 
@@ -121,8 +121,8 @@ class Installer(unittest.TestCase):
                   for d in toc.findall("toc/file/data"))
         self.assertEqual(len(raw), 28 + compressed + end)
         files = mac.run("bsdtar", "-xOf", "-", "Payload", data=raw)
-        bh = mac.run("bsdtar", "-xOf", "-", "./bin/bh", data=files)
-        self.assertEqual(mac.sha(bh), mac.BINARY_SHA)
+        nymcode = mac.run("bsdtar", "-xOf", "-", "./bin/nymcode", data=files)
+        self.assertEqual(mac.sha(nymcode), mac.BINARY_SHA)
         self.assertLess(len(raw), 10 * 1024 * 1024)
 
 

@@ -11,6 +11,7 @@ import re
 
 from audit_offline import binary_id, load, sha
 from check_evidence import ROOT, require
+from recorded_drivers import historical_recorder
 
 LAB = ROOT / "evidence/alpha7"
 VERSION = "5.0.0-alpha.7"
@@ -44,10 +45,10 @@ def stops():
 def quickstart(binary, *, version=VERSION):
     # Pin the reviewed client builds, including the Pi runtime and installed tree.
     common = dict(schema="bolt.mcp-quickstart/1", server_sha256=binary,
-                  driver_sha256=sha(ROOT / "scripts/check_mcp_quickstart.py"),
-                  demo_sha256=sha(ROOT / "integrations/mcp/checkout.py"),
+                  driver_sha256=historical_recorder(ROOT / "scripts/check_mcp_quickstart.py"),
+                  demo_sha256=historical_recorder(ROOT / "integrations/mcp/checkout.py"),
                   pricing_sha256=sha(ROOT / "examples/checkout/shop/pricing.py"))
-    fixture = dict(messages_sha256=sha(ROOT / "scripts/mcp_messages.py"),
+    fixture = dict(messages_sha256=historical_recorder(ROOT / "scripts/mcp_messages.py"),
                    peer_sha256=sha(ROOT / "scripts/read_task_peer.py"))
     inventory = ["bolt_discover", "bolt_finish", "bolt_inspect", "bolt_start"]
     answer = dict(outcome="answered", citation="shop/pricing.py:7", receipt_match=True)

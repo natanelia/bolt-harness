@@ -149,7 +149,7 @@ impl Ui {
             return format!(
                 "\n  {}  {}",
                 self.style("◈", "38;5;75"),
-                self.style("Bolt", "1")
+                self.style("NymCode", "1")
             );
         }
         let (mark, ink) = match r.status {
@@ -169,7 +169,7 @@ impl Ui {
         format!(
             "\n  {}  {}   {} {}",
             self.style("◈", "38;5;75"),
-            self.style("Bolt", "1"),
+            self.style("NymCode", "1"),
             self.style(mark, ink),
             self.style(title, ink)
         )

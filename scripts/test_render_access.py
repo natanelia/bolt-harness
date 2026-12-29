@@ -22,10 +22,10 @@ class AccessScreens(unittest.TestCase):
 
     def test_screens_belong_to_the_release_and_show_only_the_demo(self):
         for size, width in (("desktop", 80), ("narrow", 52)):
-            root = capture.release.LAB / "access" / size
-            record = json.loads((root / "capture.json").read_bytes())
-            self.assertEqual(record["binary"], capture.release.EXECUTABLE)
-            self.assertEqual(record["version"], capture.release.VERSION)
+            root = capture.HERE.parents[1] / "website/assets/access"
+            record = json.loads((root / (size + "-capture.json")).read_bytes())
+            self.assertEqual(record["binary"], json.loads((root.parent / "terminal/desktop/capture.json").read_bytes())["binary_sha256"])
+            self.assertEqual(record["version"], capture.chat.VERSION)
             self.assertEqual(record["columns"], width)
             self.assertEqual(record["commands"], ["/permissions"])
             self.assertIs(record["inference"], False)
@@ -33,7 +33,7 @@ class AccessScreens(unittest.TestCase):
                              for path in (capture.HERE, capture.chat.HERE, capture.tty.HERE)})
             self.assertEqual(record["screens"].keys(), capture.TITLES.keys())
             for name, checksum in record["screens"].items():
-                raw = (root / (name + ".svg")).read_bytes()
+                raw = (root / (size + "-" + name + ".svg")).read_bytes()
                 self.assertEqual(checksum, sha256(raw).hexdigest())
                 root_svg = ElementTree.fromstring(raw)
                 for element in root_svg.iter():

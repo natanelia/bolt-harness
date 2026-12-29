@@ -62,7 +62,7 @@ impl Attempt {
             ("code_challenge", &challenge),
         ];
         if self.prior.is_none() {
-            pairs.push(("agent_name_hint", "Bolt"))
+            pairs.push(("agent_name_hint", "NymCode"))
         }
         if enable {
             pairs.push(("prompt", "consent"))
@@ -237,11 +237,11 @@ fn handle(mut stream: TcpStream, attempt: &Attempt) -> Option<Result<Authorizati
     let (status, message) = match &result {
         Some(Ok(_)) => (
             "200 OK",
-            "Bolt received the callback. Return to the terminal to check sign-in.",
+            "NymCode received the callback. Return to the terminal to check sign-in.",
         ),
         Some(Err(_)) => (
             "400 Bad Request",
-            "Sign-in was not completed. Return to Bolt.",
+            "Sign-in was not completed. Return to NymCode.",
         ),
         None => ("400 Bad Request", "Invalid callback."),
     };
@@ -278,7 +278,7 @@ pub(super) fn authorize(
     )?;
     let url = attempt.url(host, enable);
     clock.guard()?;
-    eprintln!("Continue with ChatGPT · Bolt will request permission to use your ChatGPT plan.");
+    eprintln!("Continue with ChatGPT · NymCode will request permission to use your ChatGPT plan.");
     if matches!(launch_mode, Launch::Chat) {
         // A private URL must never end up in chat scrollback.
         if !launch(&url) {
@@ -286,12 +286,12 @@ pub(super) fn authorize(
                 "Cannot open a browser. Sign in from a desktop terminal.",
             ));
         }
-        eprintln!("Return to Bolt after signing in. Ctrl+C cancels.");
+        eprintln!("Return to NymCode after signing in. Ctrl+C cancels.");
     } else if matches!(launch_mode, Launch::Link) || !launch(&url) {
         eprintln!("Open this private sign-in link in your browser. Do not share it.\n{url}");
     } else {
         eprintln!(
-            "Waiting for your browser. If it didn't open, press Ctrl-C and use bh login --no-browser."
+            "Waiting for your browser. If it didn't open, press Ctrl-C and use nymcode login --no-browser."
         );
     }
     let expires = crate::runtime::Deadline::after(Duration::from_secs(600));

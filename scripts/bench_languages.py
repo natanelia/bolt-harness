@@ -20,7 +20,7 @@ from compare import environment, require, sha
 
 ROOT = Path(__file__).resolve().parents[1]
 EXP = ROOT / "experiments/language"
-PRODUCTION = ROOT / "crates/bolt-core/src/disclosure.rs"
+PRODUCTION = ROOT / "crates/nymcode-core/src/disclosure.rs"
 WIDE = PRODUCTION.with_suffix("") / "words_x86.rs"
 SEED = 95071
 MIB = 1 << 20
@@ -197,7 +197,7 @@ def main():
     require(platform.system()=="Linux" and platform.machine()=="x86_64", "This test targets Linux x86-64")
     require(6 <= args.samples <= 1200 and args.samples % 6 == 0 and 1 <= args.mib <= 32, "Invalid sample size")
     os.umask(0o077)
-    with tempfile.TemporaryDirectory(prefix="bh-words-") as temp:
+    with tempfile.TemporaryDirectory(prefix="nymcode-words-") as temp:
         directory = Path(temp)
         versions = {prog:command([prog, "--version"], directory).splitlines()[0]
                     for prog in ("g++", "rustc")}

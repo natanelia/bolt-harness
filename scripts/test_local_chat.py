@@ -229,7 +229,7 @@ class LocalChat(unittest.TestCase):
             target.assert_not_called()
 
     def test_only_the_owned_endpoint_is_removed(self):
-        with tempfile.TemporaryDirectory(prefix="bolt-chat-", dir="/tmp") as tmp:
+        with tempfile.TemporaryDirectory(prefix="nymcode-chat-", dir="/tmp") as tmp:
             root = Path(tmp)
             p = root / "profile.json"
             original = app.private(root)
@@ -255,28 +255,28 @@ class LocalChat(unittest.TestCase):
             root = Path(tmp)
             cfg = SimpleNamespace(save_profile=root / "local.json", threads=1, memory_mib=128, guided=False,
                                   reuse_prefix=False, fixture=True)
-            with patch.dict(os.environ, {"BOLT_LOCAL_SECRET": "not-for-the-profile"}):
-                app.save_profile(cfg, Path("/chosen/bh"), -1, None)
+            with patch.dict(os.environ, {"NYMCODE_LOCAL_SECRET": "not-for-the-profile"}):
+                app.save_profile(cfg, Path("/chosen/nymcode"), -1, None)
             body = cfg.save_profile.read_bytes()
             self.assertEqual(cfg.save_profile.stat().st_mode & 0o777, 0o600)
             self.assertNotIn(b"not-for-the-profile", body)
             self.assertTrue(json.loads(body)["fixture"])
             with self.assertRaises(SystemExit):
-                app.save_profile(cfg, Path("/other/bh"), -1, None)
+                app.save_profile(cfg, Path("/other/nymcode"), -1, None)
             self.assertEqual(cfg.save_profile.read_bytes(), body)
             cfg.save_profile = root / "other.json"
             with patch.object(app.Path, "cwd", return_value=root), self.assertRaises(SystemExit):
-                app.save_profile(cfg, Path("/chosen/bh"), -1, None)
+                app.save_profile(cfg, Path("/chosen/nymcode"), -1, None)
             root.chmod(0o755)
             with self.assertRaises(SystemExit):
-                app.save_profile(cfg, Path("/chosen/bh"), -1, None)
+                app.save_profile(cfg, Path("/chosen/nymcode"), -1, None)
             self.assertFalse(cfg.save_profile.exists())
 
     def test_parser_rejects_incompatible_controls(self):
         import io
         for args in (["--threads", "0"], ["--memory-mib", "63"], ["--guided"], ["--reuse-prefix"],
                      ["--sha256", "a" * 64], ["--gguf", "fake"]):
-            with (self.subTest(args=args), patch.object(sys, "argv", ["chat", "/bh", "--fixture", *args]),
+            with (self.subTest(args=args), patch.object(sys, "argv", ["chat", "/nymcode", "--fixture", *args]),
                   patch.object(sys, "stderr", io.StringIO()), patch.object(app, "launch") as start,
                   self.assertRaises(SystemExit)):
                 app.main()

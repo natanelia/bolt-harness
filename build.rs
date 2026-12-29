@@ -1,4 +1,4 @@
-//! Hash trusted build inputs once. No project being worked on by Bolt is read here.
+//! Hash trusted build inputs once. No project being worked on by NymCode is read here.
 //! Each controller still binds the selected policy, VM profile and exact image.
 use sha2::{Digest, Sha256};
 
@@ -6,21 +6,21 @@ const INPUTS: &[&str] = &[
     "Cargo.lock",
     "Cargo.toml",
     "build.rs",
-    "crates/bolt-core/Cargo.toml",
-    "crates/bolt-core/src/disclosure.rs",
-    "crates/bolt-core/src/disclosure/markers_x86.rs",
-    "crates/bolt-core/src/disclosure/words_x86.rs",
-    "crates/bolt-core/src/editor.rs",
-    "crates/bolt-core/src/editor/ahead.rs",
-    "crates/bolt-core/src/editor/completion.rs",
-    "crates/bolt-core/src/editor/composer.rs",
-    "crates/bolt-core/src/editor/frame.rs",
-    "crates/bolt-core/src/editor/status.rs",
-    "crates/bolt-core/src/editor/transcript.rs",
-    "crates/bolt-core/src/lib.rs",
-    "crates/bolt-core/src/problem.rs",
-    "crates/bolt-core/src/projection.rs",
-    "crates/bolt-core/src/terminal.rs",
+    "crates/nymcode-core/Cargo.toml",
+    "crates/nymcode-core/src/disclosure.rs",
+    "crates/nymcode-core/src/disclosure/markers_x86.rs",
+    "crates/nymcode-core/src/disclosure/words_x86.rs",
+    "crates/nymcode-core/src/editor.rs",
+    "crates/nymcode-core/src/editor/ahead.rs",
+    "crates/nymcode-core/src/editor/completion.rs",
+    "crates/nymcode-core/src/editor/composer.rs",
+    "crates/nymcode-core/src/editor/frame.rs",
+    "crates/nymcode-core/src/editor/status.rs",
+    "crates/nymcode-core/src/editor/transcript.rs",
+    "crates/nymcode-core/src/lib.rs",
+    "crates/nymcode-core/src/problem.rs",
+    "crates/nymcode-core/src/projection.rs",
+    "crates/nymcode-core/src/terminal.rs",
     "guest/suite.mjs",
     "guest/suite.py",
     "src/addons.rs",
@@ -196,7 +196,10 @@ fn main() {
     {
         let script = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
             .join("src/provider/pages.ld");
-        println!("cargo:rustc-link-arg-bin=bh=-Wl,-T,{}", script.display());
+        println!(
+            "cargo:rustc-link-arg-bin=nymcode=-Wl,-T,{}",
+            script.display()
+        );
     }
     let mut root = Sha256::new();
     let mut part = |bytes: &[u8]| {
@@ -210,7 +213,7 @@ fn main() {
         part(&std::fs::read(path).unwrap_or_else(|e| panic!("Cannot bind {path}: {e}")));
     }
     println!(
-        "cargo::rustc-env=BOLT_CHECKER_SOURCES={:x}",
+        "cargo::rustc-env=NYMCODE_CHECKER_SOURCES={:x}",
         root.finalize()
     );
 }

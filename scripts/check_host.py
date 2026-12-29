@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise a trusted local bh executable without a model, network, guest or user project."""
+"""Exercise a trusted local nymcode executable without a model, network, guest or user project."""
 import argparse
 import hashlib
 import json
@@ -120,7 +120,7 @@ def package(binary, path):
             and build["version"] and isinstance(build.get("executables"), dict)
             and build["executables"].keys() == TARGETS.keys()
             and isinstance(build.get("checker"), str) and re.fullmatch("[a-f0-9]{64}", build["checker"]),
-            "Expected a Bolt distribution BUILD.json")
+            "Expected a NymCode distribution BUILD.json")
     sha = binary_id(binary)
     size = binary.stat().st_size
     labels = [label for label, item in build["executables"].items()
@@ -244,7 +244,7 @@ def verify(binary, root, build_path=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path, help="Path to the trusted bh or bh.exe")
+    parser.add_argument("binary", type=Path, help="Path to the trusted nymcode or nymcode.exe")
     parser.add_argument("--build", type=Path,
                         help="Check the executable and receipts against a trusted package BUILD.json")
     parser.add_argument("--out", type=Path, help="Optional fresh report path")
@@ -252,7 +252,7 @@ def main():
     try:
         binary = args.binary.resolve(strict=True)
         require(binary.is_file() and os.access(binary, os.X_OK), "Expected a runnable file")
-        with tempfile.TemporaryDirectory(prefix="bolt-host-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="nymcode-host-") as tmp:
             report = verify(binary, Path(tmp), args.build)
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
         parser.error(f"Host check failed. {exc}")

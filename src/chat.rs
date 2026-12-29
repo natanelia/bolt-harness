@@ -35,8 +35,8 @@ use crate::{
     },
     ui::{Ui, printable},
 };
-use bolt_core::editor::{Editor, Input};
-pub(crate) use bolt_core::terminal;
+use nymcode_core::editor::{Editor, Input};
+pub(crate) use nymcode_core::terminal;
 pub(crate) use start::Preview;
 use std::{
     io::{self, IsTerminal, Write},
@@ -97,7 +97,7 @@ const GUIDE: &str =
   /stop         cancel active work
   /learning [auto|off|reset]   manage local routines for repeated questions
   /help-level auto|minimal|guided                /forget       clear chat memory
-  /edit         recall previous input            /exit         leave Bolt";
+  /edit         recall previous input            /exit         leave NymCode";
 
 struct Session {
     permissions: u8,
@@ -495,7 +495,7 @@ impl Session {
         }
         if op == "logout" {
             return Err(Problem::blocked(
-                "Use /logout bedrock to remove a saved AWS sign-in. For ChatGPT, run bh logout outside chat.",
+                "Use /logout bedrock to remove a saved AWS sign-in. For ChatGPT, run nymcode logout outside chat.",
             ));
         }
         if arg.is_empty() && matches!(op, "tools" | "addons" | "skills" | "extensions" | "mcp") {
@@ -1404,12 +1404,12 @@ pub fn run(
         || !io::stderr().is_terminal()
     {
         return Err(Problem::blocked(
-            "Chat requires an interactive terminal. Use bh run --json for automation.",
+            "Chat requires an interactive terminal. Use nymcode run --json for automation.",
         ));
     }
     if matches!(setup.provider, Route::Session) {
         return Err(Problem::blocked(
-            "The attached session owns stdin. Use bh ask, fix or run --provider session.",
+            "The attached session owns stdin. Use nymcode ask, fix or run --provider session.",
         ));
     }
     setup.addons.pin(&setup.scope.base, &limits)?;
@@ -1449,7 +1449,7 @@ pub fn run(
     let color = !plain && std::env::var_os("NO_COLOR").is_none();
     let mut editor = if plain {
         println!(
-            "\n  Bolt   {}   ·   /permissions to change access",
+            "\n  NymCode   {}   ·   /permissions to change access",
             env!("CARGO_PKG_VERSION")
         );
         if let Some(profile) = profile {
@@ -1547,7 +1547,7 @@ pub fn run(
             println!("  Unfinished confirmation. Press Enter to discard the rest of the line.");
             "discard"
         } else {
-            "bolt"
+            "nymcode"
         };
         if !plain && !discard {
             editor.set_status(session.status_cells(&cancel));
@@ -1665,7 +1665,7 @@ pub fn run(
         if goal {
             if session.limits.help_level == Level::Guided {
                 println!(
-                    "  Ctrl+C stops work. Bolt shows the result here. Use /review for the full diff."
+                    "  Ctrl+C stops work. NymCode shows the result here. Use /review for the full diff."
                 );
             }
             editor.remember(line);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check local Bolt CLI releases. No executable runs without --run-linux and a trusted --sha256.
+"""Check local NymCode CLI releases. No executable runs without --run-linux and a trusted --sha256.
 
     python3 -EsB scripts/check_package_examples.py "$LINUX_TAR" --siblings
     python3 -EsB scripts/check_package_examples.py "$LINUX_TAR" --sha256 "$TRUSTED" --run-linux
@@ -61,13 +61,13 @@ def identify(path):
         tail = "-" + target + suffix(target)
         if path.name.endswith(tail):
             title = path.name[:-len(tail)]
-            require(re.fullmatch(r"Bolt-[0-9][0-9a-z.-]*", title), "Unexpected release name")
+            require(re.fullmatch(r"NymCode-[0-9][0-9a-z.-]*", title), "Unexpected release name")
             return title, target
-    raise ValueError("Expected a standalone, combined or source Bolt CLI archive")
+    raise ValueError("Expected a standalone, combined or source NymCode CLI archive")
 
 
-def binaries(target):
-    names = {k: "bh.exe" if k.startswith("windows") else "bh" for k in TARGETS}
+def binaries(target, command="nymcode"):
+    names = {k: command + ".exe" if k.startswith("windows") else command for k in TARGETS}
     if target == "all":
         return {f"bin/{k}/{name}": k for k, name in names.items()}
     return {} if target == "source" else {names[target]: target}
@@ -110,7 +110,8 @@ def native(key, data, identity):
 
 def inventory(blob, title, target):
     prefix = f"{title}-{target}/"
-    expected = binaries(target)
+    brand = "Bolt" if title.startswith("Bolt-") else "NymCode"
+    expected = binaries(target, "bh" if brand == "Bolt" else "nymcode")
     retained, common, seen = {}, {}, set()
     total = 0
     for stored, mode, size, stream in members(blob, target):
@@ -125,7 +126,7 @@ def inventory(blob, title, target):
         data = stream.read(size + 1)
         require(len(data) == size, "Incomplete package member")
         if name not in expected:
-            require(name.lower() not in ("bh", "bh.exe") and not name.lower().startswith("bin/"),
+            require(name.lower() not in ("nymcode", "nymcode.exe", "bh", "bh.exe") and not name.lower().startswith("bin/"),
                     "Unexpected CLI path")
             common[name] = sha(data)
         if name in expected or name in REQUIRED or checker_input(name):
@@ -145,7 +146,7 @@ def inventory(blob, title, target):
     identity = source_fingerprint(retained)
     require(build["schema"] == "bolt.distribution/1" and build["version"] == version
             and type(build["checkpoint"]) is bool and build["checker_source"] == identity
-            and title == f"Bolt-{version}" + ("-preview" if build["checkpoint"] else "")
+            and title == f"{brand}-{version}" + ("-preview" if build["checkpoint"] else "")
             and set(build["executables"]) == set(TARGETS), "Wrong version or distribution identity")
     for meta in build["executables"].values():
         require(type(meta["bytes"]) is int and meta["bytes"] > 0 and re.fullmatch("[a-f0-9]{64}", meta["sha256"]),
@@ -161,7 +162,7 @@ def inventory(blob, title, target):
 def terminal(output):
     event = json.loads(output)
     require(event["schema"] == "bolt.event/1" and event["event"] == "terminal"
-            and event["status"] == "answered" and event["exit"] == 0, "Incomplete Bolt answer")
+            and event["status"] == "answered" and event["exit"] == 0, "Incomplete NymCode answer")
     return event["result"]
 
 
@@ -178,35 +179,35 @@ def snapshot(project):
 def smoke(files, version):
     modern = re.fullmatch(r"5\.0\.0-alpha\.([1-9][0-9]*)", version)
     has_profiles = modern is not None and int(modern[1]) >= 8
-    with tempfile.TemporaryDirectory(prefix="bolt example run ") as temp:
+    with tempfile.TemporaryDirectory(prefix="nymcode example run ") as temp:
         home = Path(temp).resolve()
-        root = home / "Bolt CLI"
-        for name in EXAMPLES | {"bh"}:
+        root = home / "NymCode CLI"
+        for name in EXAMPLES | {"nymcode"}:
             dest = root / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(files[name])
-        bh = root / "bh"
-        bh.chmod(0o500)
+        nymcode = root / "nymcode"
+        nymcode.chmod(0o500)
         before = snapshot(root / BASE)
         env = dict(HOME=str(home), TMPDIR=str(home), PATH="", LANG="C.UTF-8", TERM="dumb")
-        if "BOLT_MANAGED_POLICY" in os.environ:
-            policy = os.environ["BOLT_MANAGED_POLICY"]
+        if "NYMCODE_MANAGED_POLICY" in os.environ:
+            policy = os.environ["NYMCODE_MANAGED_POLICY"]
             require(os.path.isabs(policy), "Managed policy must be absolute for the temporary project")
-            env["BOLT_MANAGED_POLICY"] = policy
+            env["NYMCODE_MANAGED_POLICY"] = policy
 
         def run(*command):
             result = subprocess.run(command, cwd=root, env=env, stdin=subprocess.DEVNULL,
                                     capture_output=True, timeout=25)
-            label = "bh " + command[1] if command[0] == bh else command[2].name
+            label = "nymcode " + command[1] if command[0] == nymcode else command[2].name
             require(result.returncode == 0 and not result.stderr,
                     f"Packaged example failed ({label}, exit {result.returncode})")
             return result.stdout
 
         def demo(script, *args):
-            return run(sys.executable, "-ISB", root / script, bh, *args)
+            return run(sys.executable, "-ISB", root / script, nymcode, *args)
 
         preview_command = "addons" if has_profiles else "skills"
-        preview = terminal(run(bh, preview_command, "--json", "--base", BASE, "--skill", SKILL,
+        preview = terminal(run(nymcode, preview_command, "--json", "--base", BASE, "--skill", SKILL,
                                "--extension", PACK, "--code-mode"))
         plan = preview["addons"]
         require([s["name"] for s in plan["skills"]] == ["review-pricing"] and plan["code_mode"] is True
@@ -214,7 +215,7 @@ def smoke(files, version):
                 and [tool["name"] for tool in preview["tools"]] == ["source.definition"],
                 "Missing reviewed skill or extension")
         example = 'return await tools.extension({name:"source.definition", input:{query:"def invoice_total"}});'
-        result = terminal(run(bh, "code", "--json", "--base", BASE, "--read", SOURCE,
+        result = terminal(run(nymcode, "code", "--json", "--base", BASE, "--read", SOURCE,
                               "--extension", PACK, "--program", example))
         span = result["value"]
         require(result["advisory"] is True and result["calls"] == 3 and span["path"] == SOURCE
@@ -222,28 +223,28 @@ def smoke(files, version):
                 and span["text"] == "def invoice_total(items, voucher_cents):\n",
                 "Wrong Code Mode definition or scope")
         if has_profiles:
-            choices = run(bh, "extensions", "--print", "--base", BASE, "--extension", PACK)
+            choices = run(nymcode, "extensions", "--print", "--base", BASE, "--extension", PACK)
             require(b"source.definition" in choices and b"--call" in choices and b"await tools." not in choices,
                     "Plain preview omitted callable names or exposed an implementation")
-            direct = terminal(run(bh, "code", "--json", "--base", BASE, "--read", SOURCE,
+            direct = terminal(run(nymcode, "code", "--json", "--base", BASE, "--read", SOURCE,
                                   "--extension", PACK, "--call", "source.definition",
                                   "--input", '{"query":"def invoice_total"}'))
             require(direct["tool"] == "extension" and direct["name"] == "source.definition"
                     and direct["value"] == span and direct["revision"] == result["revision"]
                     and direct["calls"] == 2 and direct["advisory"] is True
                     and "code_mode" not in direct["addons"], "Wrong named extension result or grants")
-            count = terminal(run(bh, "code", "--json", "--base", BASE, "--read", SOURCE,
+            count = terminal(run(nymcode, "code", "--json", "--base", BASE, "--read", SOURCE,
                                  "--extension", PACK, "--call", "source.definition",
                                  "--input", '{"query":"voucher_cents"}'))
             require(count["calls"] == 1 and count["value"] == dict(matches=2),
                     "Ambiguous terms must not return a line")
-            line = terminal(run(bh, "code", "--json", "--base", BASE, "--read", SOURCE,
+            line = terminal(run(nymcode, "code", "--json", "--base", BASE, "--read", SOURCE,
                                 "--program", "return await tools.read({path:'shop/pricing.py',start:7,end:7});"))
             require(line["value"]["text"] == files[f"{BASE}/{SOURCE}"].decode().splitlines(True)[6]
                     and line["value"]["editable"] is False, "Wrong shipping line in the quickstart")
             require(preview["tools"][0]["description"] == json.loads(files[PACK])["tools"][0]["description"],
                     "Missing extension input description")
-            pair = terminal(run(bh, *RULE_AND_TOTAL, "--json"))
+            pair = terminal(run(nymcode, *RULE_AND_TOTAL, "--json"))
             rule, total = pair["value"]["rule"], pair["value"]["total"]
             require(pair["advisory"] is True and pair["revision"] == direct["revision"]
                     and pair["calls"] == 4 and rule["span"] and total["span"] and rule["span"] != total["span"]
@@ -252,12 +253,12 @@ def smoke(files, version):
                     and rule["start"] == rule["end"] == 5 and total["start"] == total["end"] == 7
                     and rule["text"] == files[f"{BASE}/{SOURCE}"].decode().splitlines(True)[4]
                     and total["text"] == line["value"]["text"], "Wrong voucher rule or calculation")
-            created = terminal(run(bh, "session", "new", "--json", "--base", BASE, "--state", "demo-state"))
-            listed = terminal(run(bh, "sessions", "--json", "--base", BASE, "--state", "demo-state"))
+            created = terminal(run(nymcode, "session", "new", "--json", "--base", BASE, "--state", "demo-state"))
+            listed = terminal(run(nymcode, "sessions", "--json", "--base", BASE, "--state", "demo-state"))
             require(listed["sessions"] == [dict(session=created["session"], turns=0, latest=None, recorded=None)]
                     and not listed["current"] and not listed["context_restored"],
                     "Quickstart session was missing or unexpectedly populated")
-        require(json.loads(demo(SERVER, "--config")) == dict(command=str(bh), args=[
+        require(json.loads(demo(SERVER, "--config")) == dict(command=str(nymcode), args=[
             "mcp", "--bare", "--base", str(root / BASE), "--read", SOURCE]), "Wrong server command")
         require(b"shop/pricing.py:7" in demo(SERVER), "Missing MCP server citation")
         require(json.loads(demo(HANDBOOK, "--probe"))["inventory"] == json.loads(files[PROFILE])["inventory"],
@@ -300,7 +301,7 @@ def check(path, digest=None, run_linux=False, siblings=False):
             reference = common
             if run_linux:
                 # Only bytes already matched to the caller's digest can be executed.
-                selected = {name: data[name] for name in EXAMPLES | {"bh"}}
+                selected = {name: data[name] for name in EXAMPLES | {"nymcode"}}
                 version = package_version(data)
         require(common == reference, f"Shared files differ in {target}")
         del blob, data

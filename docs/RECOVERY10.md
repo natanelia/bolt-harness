@@ -1,8 +1,8 @@
-# Bolt alpha.10 session recovery benchmark
+# NymCode alpha.10 session recovery benchmark
 
 This Linux experiment times four separate operations on two disposable histories. Use the **prompt** measurement for the time to resume typing. A successful recovery gives you historical task references. The next task still needs a fresh selection and authorization. See [session behavior](SESSIONS.md).
 
-| Report key | Work per fresh Bolt process | End of wall interval | Warm p95 target |
+| Report key | Work per fresh NymCode process | End of wall interval | Warm p95 target |
 | --- | --- | --- | --- |
 | **page** | List the newest ten historical rows among 10,000 one-turn sessions in one project. Check the IDs, ordering, statuses and completeness flag. | All JSON received and process reaped | Under 50 ms |
 | **prompt** | Reopen a 5,000-turn checkpoint in a 90 × 24 Linux pseudo-terminal. Match the session, turn, latest task, permissions, entire composer and final cursor position. | Complete ready frame received | Under 150 ms |
@@ -25,24 +25,24 @@ Use a dedicated Linux x86-64 machine with Python 3.11 or later, cgroup v2 counte
 
 | Identity | Required value |
 | --- | --- |
-| Controller | bh 5.0.0-alpha.10 |
+| Controller | nymcode 5.0.0-alpha.10 |
 | Source revision | d893691cdd8aa414b46f7cd577969747e1479185 |
 | Linux SHA-256 | 486de4243c45810ce29954e9798472a3587e0a36422ce394c6a37d27fae2ff10 |
 
-From the repository root, point BH at that build and choose a fresh output directory.
+From the repository root, point NYMCODE at that build and choose a fresh output directory.
 
 ~~~sh
-BH=/path/to/release10/bh
-run=$(mktemp -d /tmp/bolt-recovery.XXXXXXXX)
+NYMCODE=/path/to/release10/nymcode
+run=$(mktemp -d /tmp/nymcode-recovery.XXXXXXXX)
 python3 -ISB scripts/test_recovery10.py
-python3 -ISB scripts/bench_recovery10.py --binary "$BH" --out "$run/smoke.json" --smoke
+python3 -ISB scripts/bench_recovery10.py --binary "$NYMCODE" --out "$run/smoke.json" --smoke
 python3 -ISB scripts/bench_recovery10.py --audit "$run/smoke.json" --smoke
 ~~~
 
 The smoke profile uses 12 sessions, 13 turns and four measured trials per operation. It exercises all controls and never qualifies for the performance targets. Use the following commands for the full condition and its independent offline validation.
 
 ~~~sh
-python3 -ISB scripts/bench_recovery10.py --binary "$BH" --out "$run/recovery10.json"
+python3 -ISB scripts/bench_recovery10.py --binary "$NYMCODE" --out "$run/recovery10.json"
 python3 -ISB scripts/bench_recovery10.py --audit "$run/recovery10.json"
 ~~~
 
@@ -68,4 +68,4 @@ The 13 untimed controls cover these cases.
 * A torn latest task blocks both JSON and chat. Substituting an intact earlier journal at the latest task path also blocks recovery.
 * A torn earliest task leaves the latest-only query available. Full replay must stop on that task. Recovery errors must return exit 6 without a result or an interactive prompt.
 
-Offline replay checks the report digest, driver identities, frozen build identity, ID uniqueness, inventory agreement, trial schedule, complete output fingerprints, control outcomes, counters and recomputed summaries. It runs no Bolt process. Keep the matching benchmark scripts with the report. The digest detects ordinary damage and cannot authenticate a self-reported measurement. The temporary journals are removed after capture, so replay validates the recorded evidence and cannot repeat the disk reads. Cold caches, crash durability, live providers and other operating systems need separate evidence.
+Offline replay checks the report digest, driver identities, frozen build identity, ID uniqueness, inventory agreement, trial schedule, complete output fingerprints, control outcomes, counters and recomputed summaries. It runs no NymCode process. Keep the matching benchmark scripts with the report. The digest detects ordinary damage and cannot authenticate a self-reported measurement. The temporary journals are removed after capture, so replay validates the recorded evidence and cannot repeat the disk reads. Cold caches, crash durability, live providers and other operating systems need separate evidence.

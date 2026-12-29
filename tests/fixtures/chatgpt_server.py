@@ -13,14 +13,14 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 ISSUER = "https://auth.openai.com"
 RESOURCE = "https://api.openai.com/v1"
 SCOPE = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
-CLIENT = "oaiapp_bolt_local_synthetic"
+CLIENT = "oaiapp_nymcode_local_synthetic"
 KEYS_PATH = "/.well-known/jwks.json"
 TOKEN_PATH = "/api/accounts/oauth/token"
 RESPONSES = "/v1/responses"
 MODELS = "/v1/models"
 REVOKE = "/api/accounts/oauth/revoke"
 SECRET = "synthetic-private-value-"
-MODEL = "test-bolt-model"
+MODEL = "test-nymcode-model"
 
 
 def check(condition, label):

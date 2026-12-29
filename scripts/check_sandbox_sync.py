@@ -21,7 +21,7 @@ def decide(state, root):
 
 def verify(binary, root, env, stale):
     args = ["--ignored", "--exact", "agent::sandbox::recheck_after_intent", "--nocapture", "--test-threads", "1"]
-    opts = dict(BOLT_LOCAL_SECRET=env["BOLT_LOCAL_SECRET"], BOLT_SELECTION_TEST="stale" if stale else "unchanged")
+    opts = dict(NYMCODE_LOCAL_SECRET=env["NYMCODE_LOCAL_SECRET"], NYMCODE_SELECTION_TEST="stale" if stale else "unchanged")
     source = root/"other/rate.py"
     with socket.socket(socket.AF_UNIX) as server:
         server.settimeout(12)

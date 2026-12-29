@@ -1,6 +1,6 @@
 # What a chat can learn from a repeated question
 
-Bolt may remember which lines to open or which whole-project search to repeat.
+NymCode may remember which lines to open or which whole-project search to repeat.
 It must inspect the current source and ask for a new answer under the current
 grant. Even a perfectly matching old answer has no evidentiary value.
 

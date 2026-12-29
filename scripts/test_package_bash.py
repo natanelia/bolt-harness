@@ -17,13 +17,13 @@ class Installer(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name) / "home with spaces"
         self.home.mkdir()
-        self.link = self.home/".local/bin/bh"
+        self.link = self.home/".local/bin/nymcode"
         self.out = self.home/"bundle"
-        self.fixture = {"bh": b"fixture", "licenses/example": b"notice"}
+        self.fixture = {"nymcode": b"fixture", "licenses/example": b"notice"}
         self.records = [(x, self.fixture) for x in ("linux-x86_64", "linux-arm64", "macos-universal")]
         with contextlib.redirect_stdout(io.StringIO()):
             build(self.records, self.out)
-        self.src = (self.out/"bolt.sh").read_bytes()
+        self.src = (self.out/"nymcode.sh").read_bytes()
 
     def invoke(self, *args, script=None, ok=True):
         p = subprocess.run(["bash", "-s", "--", *args], input=self.src if script is None else script,
@@ -76,4 +76,4 @@ class Installer(unittest.TestCase):
             build(self.records, self.home/"http", "https://example.org/releases")
         boot = (self.home/"http/install.sh").read_text()
         self.assertIn("--proto =https", boot)
-        self.assertNotIn("<<'BOLT_PAYLOAD'", boot)
+        self.assertNotIn("<<'NYMCODE_PAYLOAD'", boot)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check one file through a trusted bh mcp binary before registering a client.
+"""Check one file through a trusted nymcode mcp binary before registering a client.
 
 Run with Python 3.9+ using -IS from a trusted installation. On success stdout
 contains a reusable stdio server definition. No client profile is accessed.
@@ -15,7 +15,7 @@ import tempfile
 from threading import Timer
 
 VERSION = "2025-11-25"
-TOOLS = {"bolt_start", "bolt_inspect", "bolt_discover", "bolt_finish"}
+TOOLS = {"nymcode_start", "nymcode_inspect", "nymcode_discover", "nymcode_finish"}
 ANSWER = "The selected line was readable."
 
 
@@ -64,28 +64,28 @@ def connect(proc, path, line):
         return json.loads(item["text"], object_pairs_hook=unique)["events"]
 
     info = rpc(1, "initialize", protocolVersion=VERSION, capabilities={},
-               clientInfo=dict(name="bolt-preflight", version="1.0.0"))
-    require(info["protocolVersion"] == VERSION and info["serverInfo"]["name"] == "bolt",
+               clientInfo=dict(name="nymcode-preflight", version="1.0.0"))
+    require(info["protocolVersion"] == VERSION and info["serverInfo"]["name"] == "nymcode",
             "Unexpected MCP server or protocol.")
     rpc(None, "notifications/initialized")
     tools = rpc(2, "tools/list")["tools"]
     require(len(tools) == 4 and {t["name"] for t in tools} == TOOLS,
             "Expected exactly four read-only tools.")
-    plan, first = call(3, "bolt_start", goal="Confirm the selected line is readable.", mode="ask")
+    plan, first = call(3, "nymcode_start", goal="Confirm the selected line is readable.", mode="ask")
     only, = plan["selection"]
     require(plan["event"] == "plan" and plan["intent"] == "ask" and plan["limits"]["bare"] is True
             and only["path"] == path and only["editable"] is False and type(only["bytes"]) is int
             and first["event"] == "decision_required",
             "Unexpected source selection.")
-    seen, second = call(4, "bolt_inspect", path=path, query="", start=line, end=line)
+    seen, second = call(4, "nymcode_inspect", path=path, query="", start=line, end=line)
     span = seen["result"]
     require(seen["event"] == "observation" and seen["op"] == "inspect" and span["path"] == path
             and span["editable"] is False and type(span["start"]) is int and type(span["end"]) is int
             and span["start"] == span["end"] == line
-            and second["event"] == "decision_required", "Bolt did not return the selected line.")
+            and second["event"] == "decision_required", "NymCode did not return the selected line.")
     data = span["text"].encode()
     require(data and b"\n" not in data[:-1], "Expected a single nonempty span.")
-    done, = call(5, "bolt_finish", answer=ANSWER, refs=[span["span"]])
+    done, = call(5, "nymcode_finish", answer=ANSWER, refs=[span["span"]])
 
     receipt = done["receipt"]
     ref, = receipt["references"]
@@ -113,7 +113,7 @@ def connect(proc, path, line):
 
 def check(binary, base, path, line):
     require(binary.is_absolute() and binary.is_file() and (os.name != "nt" or binary.suffix.lower() == ".exe"),
-            "Choose a trusted absolute path to bh or bh.exe.")
+            "Choose a trusted absolute path to nymcode or nymcode.exe.")
     require(base.is_absolute() and ".." not in base.parts, "Choose an absolute project root.")
     require(path and not path.startswith("-") and "\\" not in path and ":" not in path
             and all(p not in ("", ".", "..") for p in path.split("/")) and line > 0,
@@ -121,9 +121,9 @@ def check(binary, base, path, line):
     require(not Path(tempfile.gettempdir()).resolve().is_relative_to(base.resolve(strict=True)),
             "Choose a temporary directory outside the project.")
     args = ["mcp", "--bare", "--base", str(base), "--read", path]
-    with tempfile.TemporaryDirectory(prefix="bolt-mcp-") as folder:
+    with tempfile.TemporaryDirectory(prefix="nymcode-mcp-") as folder:
         home = Path(folder).resolve()
-        env = {k: os.environ[k] for k in ("BOLT_MANAGED_POLICY", "SystemRoot") if k in os.environ}
+        env = {k: os.environ[k] for k in ("NYMCODE_MANAGED_POLICY", "SystemRoot") if k in os.environ}
         env.update(HOME=str(home), LOCALAPPDATA=str(home), PATH="", TERM="dumb")
         with subprocess.Popen([binary, "--state", home/"state", *args], cwd=home, env=env,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
@@ -132,7 +132,7 @@ def check(binary, base, path, line):
             try:
                 connect(proc, path, line)
                 proc.stdin.close()
-                require(proc.wait(timeout=3) == 0, "Bolt did not exit cleanly.")
+                require(proc.wait(timeout=3) == 0, "NymCode did not exit cleanly.")
             finally:
                 deadline.cancel()
                 if proc.poll() is None:

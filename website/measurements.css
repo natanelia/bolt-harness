@@ -17,6 +17,7 @@ h1 span,.evidence-link,.scope span { color: var(--accent); }
 #prompt td:first-of-type { color: var(--accent); }
 #prompt .evidence-link { margin: 0; }
 #prompt p:last-child { margin: 0; }
+#prompt code { overflow-wrap: anywhere; }
 #previous-prompt summary { width: fit-content; color: var(--muted); font-size: 14px; line-height: 1.6; cursor: pointer; padding: 8px 0; }
 #previous-prompt summary:hover { color: var(--accent); }
 .method code,noscript code { overflow-wrap: anywhere; }
@@ -211,7 +212,7 @@ footer .brand img { width: 22px; }
   min-height: clamp(63px,4.8vw,74px);
   --series: #c4c8d0;
 }
-#observations [data-tool="bolt"] { --series: var(--accent); }
+#observations [data-tool="nymcode"] { --series: var(--accent); }
 .tool { font: 530 clamp(15px, 1.13vw, 17px)/1.22 var(--sans); letter-spacing: -.025em; }
 .tool small { display: block; margin-top: 4px; font: 435 12px/1.35 var(--mono); color: var(--secondary); letter-spacing: -.025em; }
 .distribution {
@@ -227,7 +228,7 @@ footer .brand img { width: 22px; }
 .median { fill: currentColor; }
 .high { fill: var(--background); stroke-width: 1.7px; }
 .percentile { text-align: right; color: #eaecf0; font-variant-numeric: tabular-nums; }
-[data-tool="bolt"] .percentile { color: var(--accent); font-weight: 545; }
+[data-tool="nymcode"] .percentile { color: var(--accent); font-weight: 545; }
 .tool :is(.screen-kind, .edit-kind) { display: block; font: 470 13px/1.25 var(--sans); color: #b9bcc3; letter-spacing: -.006em; }
 .unavailable {
   color: #bfc1c5;

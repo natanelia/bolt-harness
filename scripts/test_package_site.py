@@ -13,10 +13,10 @@ import package_site as web
 
 
 VERSION = "5.0.0-alpha.14"
-LABEL = '<span data-study>Bolt 5.0.0-alpha.7 · <code data-measure="revision">53bdf00</code></span>'.encode()
+LABEL = '<span data-study>NymCode 5.0.0-alpha.7 · <code data-measure="revision">53bdf00</code></span>'.encode()
 HOME = LABEL.replace(b"alpha.7", b"alpha.12").replace(b"53bdf00", b"b0ab6b8")
 DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.14</p>'
-PREFIX = f"Bolt-{VERSION}-preview-"
+PREFIX = f"NymCode-{VERSION}-preview-"
 SAMPLES = "evidence/alpha7/cli/pss.jsonl"
 GUIDE = "docs/BENCH_READ_TASK.md"
 CURRENT = "evidence/alpha8/cli/pss.jsonl"
@@ -41,7 +41,7 @@ class SitePackage(unittest.TestCase):
                       "windows-x86_64.zip", "windows-arm64.zip", "macos-universal.tar.gz",
                       "source.zip", "linux-guest.tar.gz")}
         self.site = {"index.html": "".join(f'<a href="downloads/{n}"></a>' for n in sorted(self.names)).encode(),
-                     "measurements.html": b'<a href="downloads/bolt-measurements.zip"></a>'
+                     "measurements.html": b'<a href="downloads/nymcode-measurements.zip"></a>'
                                           b'<a href="downloads/SHA256SUMS"></a>',
                      "assets/script.js": b"live", "measurement-data.js": b"data"}
         self.site["index.html"] += HOME + DOWNLOAD
@@ -107,7 +107,7 @@ class SitePackage(unittest.TestCase):
 
     def archive(self):
         buf = io.BytesIO()
-        metadata = f'name="bolt-harness"\nversion="{VERSION}"\n'.encode()
+        metadata = f'name="nymcode"\nversion="{VERSION}"\n'.encode()
         files = {"Cargo.toml": b"[package]\n" + metadata, "Cargo.lock": b"[[package]]\n" + metadata,
                  "website/.gitignore": b"/downloads/", "website/downloads/old": b"old"}
         with tarfile.open(fileobj=buf, mode="w") as tar:
@@ -121,7 +121,7 @@ class SitePackage(unittest.TestCase):
         return web.package(self.dist, self.data, self.out)
 
     def test_mac_installer_belongs_to_this_release_and_portable_app(self):
-        installer = self.root / f"Bolt-{VERSION}-macos-universal.pkg"
+        installer = self.root / f"NymCode-{VERSION}-macos-universal.pkg"
         installer.write_bytes(b"pkg")
         record = self.root / "evidence/alpha14/downloads/installer.json"
         record.parent.mkdir(parents=True, exist_ok=True)
@@ -183,7 +183,7 @@ class SitePackage(unittest.TestCase):
         (preview / "index.html").write_bytes(b"private draft")
         (preview / ".env").write_bytes(b"untracked")
         prefix = self.build()
-        self.assertEqual(prefix, f"Bolt-{VERSION}-website/")
+        self.assertEqual(prefix, f"NymCode-{VERSION}-website/")
         self.audit.verify_site.assert_called_once_with({"audit": True})
         self.verify_current.assert_called_once_with(self.site)
         self.verify_release.assert_called_once_with(self.site)

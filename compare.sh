@@ -8,7 +8,7 @@ usage() {
 Usage: ./compare.sh [--local | --codex] [--cycles N]
        ./compare.sh --recorded | --recorded-alpha11 | --recorded-alpha10 | --recorded-alpha9 | --recorded-alpha8 | --recorded-alpha7
 
-  --local      Time Bolt alone on four generated file tasks (default).
+  --local      Time NymCode alone on four generated file tasks (default).
   --codex      Also run an installed Codex CLI with ripgrep on shared tasks.
   --cycles N   Measured cycles after warm-up, 1 to 1000 (default 3).
                Use 100 for a longer run on a quiet machine.
@@ -58,27 +58,27 @@ case "$(uname -sm)" in
 esac
 # Never silently benchmark an older release left in dist/.
 binary=
-for candidate in "$here/bh" "$here/bin/$platform/bh" "$here/target/release/bh"; do
+for candidate in "$here/nymcode" "$here/bin/$platform/nymcode" "$here/target/release/nymcode"; do
     if [ -f "$candidate" ] && [ -x "$candidate" ]; then
         binary=$candidate
         break
     fi
 done
 if [ -z "$binary" ]; then
-    printf 'No executable bh for %s. Extract the matching Linux package or run cargo build --locked --release in the source root.\n' "$platform" >&2
+    printf 'No executable nymcode for %s. Extract the matching Linux package or run cargo build --locked --release in the source root.\n' "$platform" >&2
     exit 2
 fi
 command -v python3 >/dev/null 2>&1 || { printf '%s\n' 'Python 3 is required for this benchmark.' >&2; exit 2; }
 if [ "$mode" = codex ] && { ! command -v codex >/dev/null 2>&1 ||
                            ! PATH=/usr/local/bin:/usr/bin:/bin command -v rg >/dev/null 2>&1; }; then
-    printf '%s\n' 'The comparison needs Codex and system ripgrep. Use --local to time Bolt alone.' >&2
+    printf '%s\n' 'The comparison needs Codex and system ripgrep. Use --local to time NymCode alone.' >&2
     exit 2
 fi
 if [ ! -r /sys/fs/cgroup/cpu.max ] || ! grep -q '^model name' /proc/cpuinfo; then
     printf '%s\n' 'This measurement needs cgroup v2 and a model name in /proc/cpuinfo.' >&2
     exit 2
 fi
-lab=$(mktemp -d "$HOME/bolt-files.XXXXXXXX")
+lab=$(mktemp -d "$HOME/nymcode-files.XXXXXXXX")
 printf 'Using %s\nSaving results to %s/files.jsonl\n' "$binary" "$lab"
 export TMPDIR="$lab"
 if [ "$mode" = local ]; then

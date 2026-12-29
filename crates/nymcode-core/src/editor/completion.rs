@@ -482,10 +482,13 @@ mod tests {
             }
         }
         let mut frame = Frame::default();
-        assert!(e.render("bolt", (40, 14), &mut frame).contains("rates.py"));
+        assert!(
+            e.render("nymcode", (40, 14), &mut frame)
+                .contains("rates.py")
+        );
         assert!(e.incremental(b"x", (40, 14), &mut frame).is_none());
         assert!(e.dismiss_panel());
-        let next = e.render("bolt", (40, 14), &mut frame);
+        let next = e.render("nymcode", (40, 14), &mut frame);
         assert!(next.contains("\x1b[J") && !next.contains("rates.py"));
     }
 }

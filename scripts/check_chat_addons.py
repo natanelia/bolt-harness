@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise add-on selection in a real Bolt terminal. No provider or model requests."""
+"""Exercise add-on selection in a real NymCode terminal. No provider or model requests."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -18,7 +18,7 @@ SKILL = (b"---\nname: review-pricing\ndescription: PrivateDescription\n---\n"
          b"Review the calculation with PrivateAdviceA.\n")
 SOURCE = "def fee(): return 518293"
 PRIVATE = ("PrivateDescription", "PrivateAdvice", "FixtureSecret", "await tools.search",
-           "Return the exact line", "bh login")
+           "Return the exact line", "nymcode login")
 NONE = "No add-ons selected."
 CODE = "Code Mode  read-only subset · eight calls per program · no shell"
 DENIED = "Managed policy denied"
@@ -27,7 +27,7 @@ RIGHTS = ["skills", "extensions", "code_mode"]
 
 
 def binding(title, kind, name, body):
-    pin = digest(f"bolt.{kind}/1", body)
+    pin = digest(f"nymcode.{kind}/1", body)
     return f"{title}\n{name} · {len(body)} bytes · {pin[:12]}"
 
 
@@ -68,7 +68,7 @@ def chat(binary, home, rights, *args, selected=""):
 
     before = snapshot(home)
     with terminal(binary, home, ["chat", "--state", home / "state", *args],
-                  BOLT_MANAGED_POLICY=str(policy)) as (_, fd, _):
+                  NYMCODE_MANAGED_POLICY=str(policy)) as (_, fd, _):
         greeting = response()
         require("73 s" in greeting and "0 edits" in greeting, "Managed settings missing")
         if selected:
@@ -86,7 +86,7 @@ def chat(binary, home, rights, *args, selected=""):
 def invalid_profiles(binary, home):
     # A rejected alias must not create the requested new session or appear as trusted UI.
     for flags, reason in [
-        (["--account", "PrivateFixture@"], b"Choose a Bolt account name"),
+        (["--account", "PrivateFixture@"], b"Choose a NymCode account name"),
         (["--model", "PrivateFixture@"], b"Invalid ChatGPT model ID"),
         (["--provider", "codex", "--account", "private-alias"], b"--account is only for ChatGPT"),
     ]:
@@ -224,7 +224,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="bolt-chat-addons-") as folder:
+    with tempfile.TemporaryDirectory(prefix="nymcode-chat-addons-") as folder:
         exercise(args.binary.resolve(strict=True), Path(folder).resolve())
     print("Terminal profiles, add-on selection, pins, clearing and managed permissions passed")
 

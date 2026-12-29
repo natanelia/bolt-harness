@@ -30,7 +30,7 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("scope", "Allow private edits in a folder"),
     ("pick", "Narrow a folder to specific files"),
     ("glob", "Filter a folder by path or name"),
-    ("focus", "Choose which lines Bolt reads first"),
+    ("focus", "Choose which lines NymCode reads first"),
     ("focus-query", "Search first on the next request"),
     ("find-all", "Search for up to four terms"),
     ("follow", "Reopen cited code on the next turn"),
@@ -77,9 +77,9 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("doctor", "Check local setup without going online"),
     ("help-level", "Choose how much guidance to show"),
     ("stop", "Cancel active work"),
-    ("exit", "Leave Bolt"),
+    ("exit", "Leave NymCode"),
     ("explain", "Show task evidence and timing"),
-    ("quit", "Leave Bolt"),
+    ("quit", "Leave NymCode"),
 ];
 
 #[cfg(test)]

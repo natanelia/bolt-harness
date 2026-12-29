@@ -3,9 +3,9 @@
 Run from the repository root with Python 3.11 or later. Capture needs a Unix PTY with standard Ctrl+S, Ctrl+Q and Ctrl+U settings and permission to bind a private Unix socket. The local peer accepts a synthetic request and waits for cancellation. It loads no model and uses no external account.
 
 ```sh
-python3 -EsB scripts/check_chat_flow.py target/release/bh
-python3 -EsB scripts/check_chat_flow.py target/release/bh --samples 100 --out flow.jsonl
-python3 -EsB scripts/check_chat_flow.py target/release/bh --audit flow.jsonl
+python3 -EsB scripts/check_chat_flow.py target/release/nymcode
+python3 -EsB scripts/check_chat_flow.py target/release/nymcode --samples 100 --out flow.jsonl
+python3 -EsB scripts/check_chat_flow.py target/release/nymcode --audit flow.jsonl
 python3 -EsB scripts/test_check_chat_flow.py
 ```
 

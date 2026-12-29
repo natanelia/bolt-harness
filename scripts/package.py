@@ -60,7 +60,7 @@ def notices(zig):
                            "{p}", "-e", "normal,build", "--target", target)
         used.update(" ".join(s.split()[:2]) for s in dep_list.splitlines())
     files = {}
-    summary = ["Bolt third-party notices", "", "Rust crates in the platform builds and their build dependencies", ""]
+    summary = ["NymCode third-party notices", "", "Rust crates in the platform builds and their build dependencies", ""]
     for pkg in sorted(metadata["packages"], key=lambda p: (p["name"], p["version"])):
         key = f"{pkg['name']} v{pkg['version']}"
         if not pkg["source"] or key not in used:
@@ -245,7 +245,7 @@ def universal(binaries):
 
 
 def executable(path):
-    return path.endswith(("/bh", ".exe", ".sh")) or path == "bh"
+    return path.endswith(("/nymcode", "/bh", ".exe", ".sh")) or path in ("nymcode", "bh")
 
 
 def make_archive(out, label, files, epoch, windows=False):
@@ -350,9 +350,9 @@ def package_version(source):
     """Read the controller version independently of a bundle's title or BUILD.json."""
     package = tomllib.loads(source["Cargo.toml"].decode())["package"]
     locked = tomllib.loads(source["Cargo.lock"].decode())["package"]
-    versions = [row["version"] for row in locked if row["name"] == "bolt-harness"]
-    require(package["name"] == "bolt-harness" and versions == [package["version"]],
-            "Controller manifest and lockfile must identify the same Bolt version")
+    versions = [row["version"] for row in locked if row["name"] == package["name"]]
+    require(package["name"] in ("nymcode", "bolt-harness") and versions == [package["version"]],
+            "Controller manifest and lockfile must identify the same NymCode version")
     return package["version"]
 
 
@@ -370,8 +370,11 @@ def check_smoke(source, version, checkpoint, label, binary_sha):
     report = platform_dir(version, checkpoint) + label + ".txt"
     require(report in source, "Missing portable smoke test for " + label)
     lines = source[report].decode().splitlines()
+    # Recorded smoke reports predate the command rename.
+    legacy = "BOLT-PORTABLE-PASS" in lines
+    command = "bh " if legacy else "nymcode "
     mandatory = [
-        "BOLT-PORTABLE-PASS", "Private continuation under fresh grants and checks passed",
+        "BOLT-PORTABLE-PASS" if legacy else "NYMCODE-PORTABLE-PASS", "Private continuation under fresh grants and checks passed",
         "Grouped 128 KiB read and two citations passed",
     ]
     if checkpoint:
@@ -409,7 +412,7 @@ def check_smoke(source, version, checkpoint, label, binary_sha):
     else:
         require(binary_sha in lines or "Executable SHA-256  " + binary_sha in lines,
                 "Wrong portable smoke test executable for " + label)
-    require([line for line in lines if line.startswith("bh ")] == ["bh " + version] and
+    require([line for line in lines if line.startswith(("nymcode ", "bh "))] == [command + version] and
             all(lines.count(marker) == 1 for marker in mandatory),
             "Incomplete or mixed portable smoke test for " + label)
 
@@ -438,7 +441,8 @@ def checked_builds(capture, source, version, checkpoint):
     for row in logs:
         label = row["label"]
         target = TARGETS[label]
-        data = (capture/"bin"/target/("bh.exe" if "windows" in target else "bh")).read_bytes()
+        command = "bh" if tomllib.loads(source["Cargo.toml"].decode())["package"]["name"] == "bolt-harness" else "nymcode"
+        data = (capture/"bin"/target/(command + ".exe" if "windows" in target else command)).read_bytes()
         require(label not in binaries and row["target"] == target and row["sha256"] == sha(data)
                 and row["bytes"] == len(data) and row["exit"] == 0 and row["image_override"] is None,
                 "Unexpected build output for "+label)
@@ -503,7 +507,7 @@ def main():
     evidence = platform_dir(version, args.checkpoint)
     revision, builds = checked_builds(args.capture, source, version, args.checkpoint)
     image_id, identity, checker = controller_identity(source, builds, args.checkpoint)
-    title = f"Bolt-{version}" + ("-preview" if args.checkpoint else "")
+    title = f"NymCode-{version}" + ("-preview" if args.checkpoint else "")
     epoch = int(command("git", "log", "-1", "--format=%ct"))
     items = {k: v for k, v in builds.items() if not k.startswith("macos")}
     items["macos-universal"] = universal(builds)
@@ -525,7 +529,7 @@ def main():
     all_files = dict(common)
     for profile, data in items.items():
         windows = profile.startswith("windows")
-        name = "bh.exe" if windows else "bh"
+        name = "nymcode.exe" if windows else "nymcode"
         all_files[f"bin/{profile}/{name}"] = data
         artifacts.append(make_archive(out, f"{title}-{profile}", {**common, name: data}, epoch, windows))
     artifacts.append(make_archive(out, title+"-all", all_files, epoch, True))

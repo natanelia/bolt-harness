@@ -1,20 +1,20 @@
 # Offline execution and recovery
 
-**The guest runs your project’s code.** Python, JavaScript and TypeScript tests and function contracts run in isolated Linux VMs. Bolt itself runs in your terminal on the host. Chat, local reads, eligible edits and exact text checks can work without this guest.
+**The guest runs your project’s code.** Python, JavaScript and TypeScript tests and function contracts run in isolated Linux VMs. NymCode itself runs in your terminal on the host. Chat, local reads, eligible edits and exact text checks can work without this guest.
 
-Isolated project checks require native Linux x86-64. A missing requirement blocks execution. Bolt never moves a failed guest check to the host. If you explicitly choose [Full access](TERMINAL_GOALS.md), the agent can separately run unsandboxed commands on your machine with your OS privileges and network access. A host command cannot establish a verified guest result.
+Isolated project checks require native Linux x86-64. A missing requirement blocks execution. NymCode never moves a failed guest check to the host. If you explicitly choose [Full access](TERMINAL_GOALS.md), the agent can separately run unsandboxed commands on your machine with your OS privileges and network access. A host command cannot establish a verified guest result.
 
 ## Probe the installed guest
 
-After [installing the separate guest](#install-the-separate-guest), run `./bh --bare doctor --live --probe-guest tests/fixtures/lanes` from the Linux x86-64 package root. You can supply the absolute path to the same directory from elsewhere. Bolt checks the working bytes of the Python source, acceptance cases and patch against its bundled fixture before starting isolation. A changed fixture, denied guest or unsupported host cannot produce a verified result. Keep original LF endings when moving these files between platforms.
+After [installing the separate guest](#install-the-separate-guest), run `./nymcode --bare doctor --live --probe-guest tests/fixtures/lanes` from the Linux x86-64 package root. You can supply the absolute path to the same directory from elsewhere. NymCode checks the working bytes of the Python source, acceptance cases and patch against its bundled fixture before starting isolation. A changed fixture, denied guest or unsupported host cannot produce a verified result. Keep original LF endings when moving these files between platforms.
 
-The doctor sends the approved repair through the independent checker. It preserves both the six baseline observations and the six expected outcomes including the surviving connection, order, duplicates and unchanged input. The task consumes two guest launches and zero model decisions. Its deadline is the smaller of 120 seconds and the task ceiling. The receipt lives in the ordinary private task store and can be reviewed with `bh review ID`. A passing probe says nothing about an unrelated project, model or endpoint. Use `python3 scripts/check_probe.py PATH_TO_BH --out FILE` for an independent comparison of the probe and its durable review.
+The doctor sends the approved repair through the independent checker. It preserves both the six baseline observations and the six expected outcomes including the surviving connection, order, duplicates and unchanged input. The task consumes two guest launches and zero model decisions. Its deadline is the smaller of 120 seconds and the task ceiling. The receipt lives in the ordinary private task store and can be reviewed with `nymcode review ID`. A passing probe says nothing about an unrelated project, model or endpoint. Use `python3 scripts/check_probe.py PATH_TO_NYMCODE --out FILE` for an independent comparison of the probe and its durable review.
 
 ## Install the separate guest
 
-Use a trusted Linux x86-64 host with a **local rootless Docker engine** and seccomp. The profile rejects WSL kernels reporting Microsoft in the OS release. The packaged controller looks for `/usr/local/bin/docker` or `/usr/bin/docker`. It checks `/var/run/docker.sock` first, then `/run/user/<uid>/docker.sock`. A world-writable socket is rejected. A selected system socket pointing to a rootful engine will fail the profile check. Bolt ignores remote Docker contexts and network endpoints. The runner needs Linux support for `close_range` with close-on-exec.
+Use a trusted Linux x86-64 host with a **local rootless Docker engine** and seccomp. The profile rejects WSL kernels reporting Microsoft in the OS release. The packaged controller looks for `/usr/local/bin/docker` or `/usr/bin/docker`. It checks `/var/run/docker.sock` first, then `/run/user/<uid>/docker.sock`. A world-writable socket is rejected. A selected system socket pointing to a rootful engine will fail the profile check. NymCode ignores remote Docker contexts and network endpoints. The runner needs Linux support for `close_range` with close-on-exec.
 
-The controller reads the engine profile through one fixed `GET /v1.47/info` on that same local Unix socket. The daemon must support API v1.47. The peer UID must match the socket owner. Bolt uses no TCP, credentials, URL parameters, redirects, connection pool or alternate endpoint for this probe. It accepts one complete JSON response of at most 64 KiB including headers and framing. An unsupported, ambiguous or incomplete response blocks launch. The temporary buffer is wiped after extracting the profile. All image and container operations continue to use the trusted CLI. In [100 paired readiness commands](../evidence/development/engine/README.md), live median time fell from 195 to 64 ms on one Linux host. Offline readiness was roughly unchanged.
+The controller reads the engine profile through one fixed `GET /v1.47/info` on that same local Unix socket. The daemon must support API v1.47. The peer UID must match the socket owner. NymCode uses no TCP, credentials, URL parameters, redirects, connection pool or alternate endpoint for this probe. It accepts one complete JSON response of at most 64 KiB including headers and framing. An unsupported, ambiguous or incomplete response blocks launch. The temporary buffer is wiped after extracting the profile. All image and container operations continue to use the trusted CLI. In [100 paired readiness commands](../evidence/development/engine/README.md), live median time fell from 195 to 64 ms on one Linux host. Offline readiness was roughly unchanged.
 
 Start in the extracted [Linux x86-64 package](NATIVE_VALIDATION.md). Put the guest archive and a trusted `SHA256SUMS` in its parent directory. The guest is a Docker image backup. Keep the archive intact. Verify it before loading.
 
@@ -23,7 +23,7 @@ guest=Bolt-5.0.0-alpha.11-preview-linux-guest.tar.gz
 (cd .. && grep -F "  $guest" SHA256SUMS && sha256sum "$guest")
 ```
 
-**Stop unless there is exactly one entry for this filename and all 64 digest digits match.** Use the same local socket and Docker CLI that Bolt selects. Substitute `/var/run/docker.sock` if your rootless engine uses the system path.
+**Stop unless there is exactly one entry for this filename and all 64 digest digits match.** Use the same local socket and Docker CLI that NymCode selects. Substitute `/var/run/docker.sock` if your rootless engine uses the system path.
 
 ```sh
 socket="/run/user/$(id -u)/docker.sock"
@@ -34,28 +34,28 @@ Check for `name=rootless` and `name=seccomp`. Then load the verified guest and c
 
 ```sh
 docker --host="unix://$socket" image load -i "../$guest" &&
-  ./bh --bare doctor --live
+  ./nymcode --bare doctor --live
 ```
 
-Compare the loaded image ID with `./bh --bare doctor --json`. This ID identifies the Docker image. The archive digest covers the downloaded bytes. Bolt pins the image at build time and checks it before every isolated task.
+Compare the loaded image ID with `./nymcode --bare doctor --json`. This ID identifies the Docker image. The archive digest covers the downloaded bytes. NymCode pins the image at build time and checks it before every isolated task.
 
 | Profile | Image for the supplied builds |
 | --- | --- |
 | `linux-amd64/qemu-checkpoint/1` · alpha.4 through alpha.11 previews | `sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f` |
 | `linux-amd64/qemu-project/1` · default Cargo build and earlier release | `sha256:0784d784eed4a506814ca9a3a081fc02f7aa47eceb67f3de7c3d9f289f789da3` |
 
-If your rootless engine already has the exact pinned image, you can skip the download and load steps. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `bh doctor --live` checks the engine, image metadata and Bolt’s own ChatGPT registration locally when the relevant permissions allow it. Use `--bare` to skip the account lookup. This readiness check starts no VM or inference. To execute the bundled witness, run the [guest probe](#probe-the-installed-guest). To check a project, use a specific patch and contract.
+If your rootless engine already has the exact pinned image, you can skip the download and load steps. The original image remains usable with its matching build. Keep the original executable for reading its historical tasks. Each checker ID binds the source, policy, guest profile and image. Use a separate `--state` directory when comparing builds. `nymcode doctor --live` checks the engine, image metadata and NymCode’s own ChatGPT registration locally when the relevant permissions allow it. Use `--bare` to skip the account lookup. This readiness check starts no VM or inference. To execute the bundled witness, run the [guest probe](#probe-the-installed-guest). To check a project, use a specific patch and contract.
 
 To build your own guest, see [Build and validation](BUILD.md). The [Dockerfile](../guest/Dockerfile) pins the base image and principal packages. A rebuild may have a different ID. The controller and guest must match. The controller never pulls an image at task time.
 
-A live task pins the engine identity it observed with the rootless, Linux x86-64 and seccomp requirements during setup. The accepted seccomp options are the built-in profile, the default profile and the daemon's unqualified seccomp flag. Each check repeats that identity and profile observation before creation or restart and after that blocking operation, before sending source. It also checks that the original socket is still present. Cleanup requires the original engine and confirms absence by both label and full ID. If the engine changes while a launcher is outstanding, Bolt keeps the task unresolved. These checks assume a trusted local engine and operating system. They cannot authenticate a malicious administrator.
+A live task pins the engine identity it observed with the rootless, Linux x86-64 and seccomp requirements during setup. The accepted seccomp options are the built-in profile, the default profile and the daemon's unqualified seccomp flag. Each check repeats that identity and profile observation before creation or restart and after that blocking operation, before sending source. It also checks that the original socket is still present. Cleanup requires the original engine and confirms absence by both label and full ID. If the engine changes while a launcher is outstanding, NymCode keeps the task unresolved. These checks assume a trusted local engine and operating system. They cannot authenticate a malicious administrator.
 
 ## Verify the installation
 
 From the extracted package directory, run the included JavaScript patch against the supplied function examples. The named test file is included read-only so the selection matches the original task.
 
 ```sh
-./bh --bare check --base examples/web --scope src --read tests/routes.test.mjs \
+./nymcode --bare check --base examples/web --scope src --read tests/routes.test.mjs \
   --patch evidence/release/web-patch/change.patch \
   --contract examples/web/acceptance.json
 ```
@@ -63,7 +63,7 @@ From the extracted package directory, run the included JavaScript patch against 
 The expected case `slash in data` changes from `/products/abc/def?sort=id` to `/products/abc%2Fdef?sort=id`. All five examples must match. To check the original three tests independently, expect one failing assertion on the base and three passes on the patch.
 
 ```sh
-./bh --bare check --base examples/web --scope src --test tests/routes.test.mjs \
+./nymcode --bare check --base examples/web --scope src --test tests/routes.test.mjs \
   --patch evidence/release/web-patch/change.patch
 ```
 
@@ -81,9 +81,9 @@ Each baseline and candidate gets a fresh offline QEMU process and private guest 
 | Project process | UID and GID 65534, clear environment, no new privileges, 4 MiB temporary filesystem, 16 processes, 64 descriptors, 128 KiB file limit, 14 CPU seconds. |
 | Transport | 512 KiB input archive, 64 KiB framed guest response. The host drains stdout and stderr with bounded buffers. Missing or truncated evidence cannot verify a result. |
 
-If a run ends with incomplete observations, the receipt names the first failed validation step. Check the launcher exit, bytes sent, lost ranges and available emulator timings with `bh explain TASK_ID`. A missing emulator report, empty guest stream, malformed frame and invalid response body have separate messages. The controller withholds raw guest diagnostics and parser excerpts. A failed step identifies where evidence stopped, which can leave the underlying cause unknown.
+If a run ends with incomplete observations, the receipt names the first failed validation step. Check the launcher exit, bytes sent, lost ranges and available emulator timings with `nymcode explain TASK_ID`. A missing emulator report, empty guest stream, malformed frame and invalid response body have separate messages. The controller withholds raw guest diagnostics and parser excerpts. A failed step identifies where evidence stopped, which can leave the underlying cause unknown.
 
-The profile uses CPU emulation for portability of the image. Guest boot and test startup can take tens of seconds. `bh explain TASK_ID` reports actual intervals. Controller memory samples, emulator peak RSS and in-guest counters describe different domains. They cannot simply be added together. The task's memory flag controls admission. It is not an aggregate operating-system memory limit for Codex, the Docker daemon and the whole host.
+The profile uses CPU emulation for portability of the image. Guest boot and test startup can take tens of seconds. `nymcode explain TASK_ID` reports actual intervals. Controller memory samples, emulator peak RSS and in-guest counters describe different domains. They cannot simply be added together. The task's memory flag controls admission. It is not an aggregate operating-system memory limit for Codex, the Docker daemon and the whole host.
 
 This alpha trusts the controller binary, engine, local operator, guest image, emulator and host kernel. It has not undergone a production security audit. A hostile module could influence the interpreter collecting its own test results. Review changes and prefer additional external checks for sensitive work.
 
@@ -97,30 +97,30 @@ The sealed kernel state, including its initial address layout and boot identity,
 
 ## Lost acknowledgement
 
-An unresolved task exits 6. Bolt records the effect ID and stops. Review with the original state directory. For a lost local guest reply, inspect the effect first. An inspection can complete the durable record of an earlier removal if the exact container is confirmed absent on the original engine.
+An unresolved task exits 6. NymCode records the effect ID and stops. Review with the original state directory. For a lost local guest reply, inspect the effect first. An inspection can complete the durable record of an earlier removal if the exact container is confirmed absent on the original engine.
 
 ```sh
-bh reconcile TASK_ID
+nymcode reconcile TASK_ID
 ```
 
-For a create request the runner must return a successful exit and one complete 64-character container ID. A nonzero response can carry a bounded hint about storage space or a timeout. Other messages distinguish local deadlines, cancellation, truncation, an invalid ID and a missing process status. Bolt keeps raw stderr and application paths out of these hints. No hint proves that the operation failed before reaching the engine. A missing acknowledgement still prevents execution, retry and verification.
+For a create request the runner must return a successful exit and one complete 64-character container ID. A nonzero response can carry a bounded hint about storage space or a timeout. Other messages distinguish local deadlines, cancellation, truncation, an invalid ID and a missing process status. NymCode keeps raw stderr and application paths out of these hints. No hint proves that the operation failed before reaching the engine. A missing acknowledgement still prevents execution, retry and verification.
 
-If the matching container exists, has never started and has the expected owner, image, task label, name, state, read-only filesystem, isolation settings and zero mounts, Bolt reports its full ID. An inspection alone leaves the operation unresolved. To clean up that exact unused container, deliberately supply the full ID it showed.
+If the matching container exists, has never started and has the expected owner, image, task label, name, state, read-only filesystem, isolation settings and zero mounts, NymCode reports its full ID. An inspection alone leaves the operation unresolved. To clean up that exact unused container, deliberately supply the full ID it showed.
 
 ```sh
-bh reconcile TASK_ID --remove-unstarted FULL_CONTAINER_ID
-bh reconcile TASK_ID
+nymcode reconcile TASK_ID --remove-unstarted FULL_CONTAINER_ID
+nymcode reconcile TASK_ID
 ```
 
 A group or task launcher with a completed, clean exit can remain after an interruption between two checks. For this case the preview reports both its full container ID and an observation digest. A subsequent start changes that digest, even if it reuses the same container ID. A stopped launcher needs both values.
 
 ```sh
-bh reconcile TASK_ID --remove-stopped FULL_CONTAINER_ID --observed STATE_DIGEST
+nymcode reconcile TASK_ID --remove-stopped FULL_CONTAINER_ID --observed STATE_DIGEST
 ```
 
-Bolt accepts only a pinned, same-runtime launcher with a stopped PID, clean exit, no OOM or automatic restart and the expected runtime, isolated storage, image, networking, timestamps, name and labels. A running, paused, restarting, dead, failed or ambiguous launcher requires separate investigation. A creation approval cannot remove a previously started launcher. This path never starts a container or reads its test output.
+NymCode accepts only a pinned, same-runtime launcher with a stopped PID, clean exit, no OOM or automatic restart and the expected runtime, isolated storage, image, networking, timestamps, name and labels. A running, paused, restarting, dead, failed or ambiguous launcher requires separate investigation. A creation approval cannot remove a previously started launcher. This path never starts a container or reads its test output.
 
-Before requesting a new physical guest, Bolt records a digest of the selected engine in the private launch intent. A task launcher stores it once in its lease. Logical starts and provider calls cannot authorize a physical removal. Replay rejects a change of engine between the baseline and candidate, including a mix of bound launches and older unbound launches. Only the effect ID is shown in recovery output. The digest is specific to the daemon and kept out of shared receipts.
+Before requesting a new physical guest, NymCode records a digest of the selected engine in the private launch intent. A task launcher stores it once in its lease. Logical starts and provider calls cannot authorize a physical removal. Replay rejects a change of engine between the baseline and candidate, including a mix of bound launches and older unbound launches. Only the effect ID is shown in recovery output. The digest is specific to the daemon and kept out of shared receipts.
 
 Reconciliation acquires the private-state maintenance lock on Linux. The controller writes a durable cleanup intent bound to the engine identity, rechecks policy, the original pending request and exact container state, removes only that ID without force, confirms absence by label and ID on the same engine and saves a separate resolution. A repeated inspection can read that resolution without a new removal. A changed ID, a running guest, an unavailable engine or a lone observation of absence without an earlier confirmed identity cannot authorize deletion. A torn or damaged journal needs separate investigation.
 
@@ -128,7 +128,7 @@ A cleanup receipt only records the observed absence of the selected guest. An ol
 
 ## Image provenance
 
-The included image is provided separately for this private development workspace. It contains Alpine packages, Linux, QEMU, Python, Node.js and their dependencies under their respective licenses. Build inputs are in [guest](../guest/). Before redistributing a guest, review package licenses, preserve required notices and supply corresponding source for copyleft components as required. The source archive includes Bolt's build recipes and drivers. It does not bundle upstream source distributions.
+The included image is provided separately for this private development workspace. It contains Alpine packages, Linux, QEMU, Python, Node.js and their dependencies under their respective licenses. Build inputs are in [guest](../guest/). Before redistributing a guest, review package licenses, preserve required notices and supply corresponding source for copyleft components as required. The source archive includes NymCode's build recipes and drivers. It does not bundle upstream source distributions.
 
 ## Experimental per-group launcher
 
@@ -136,7 +136,7 @@ The included image is provided separately for this private development workspace
 
 A durable effect identifies the complete ordered group. Each permitted member has its own journal entry, reservation against the group limit, and source, contract, memory and policy checks before launch. A restart requires the exact stopped container, successful prior exit, matching start and finish records, private tmpfs configuration, no persistent mounts, the pinned image and expected user and network isolation. A reused start must produce different process timestamps. The effect remains outstanding until teardown is confirmed. Cancellation, startup failure, missing records or changed source withhold verification.
 
-An abrupt host failure can leave a stopped container because the experiment needs to restart it. Keep the state directory. Use `bh recover TASK_ID` to inspect the latest durable effect. Reconciliation requires the exact never-started or cleanly stopped state and explicit approval. An ambiguous or running container requires operator investigation. This is one reason the experiment is opt-in. A daemon administrator is outside the threat model.
+An abrupt host failure can leave a stopped container because the experiment needs to restart it. Keep the state directory. Use `nymcode recover TASK_ID` to inspect the latest durable effect. Reconciliation requires the exact never-started or cleanly stopped state and explicit approval. An ambiguous or running container requires operator investigation. This is one reason the experiment is opt-in. A daemon administrator is outside the threat model.
 
 ## Experimental per-task launcher
 
@@ -145,13 +145,13 @@ On one scripted [stale-link repair](../experiments/guest/launcher/blocks/README.
 `--task-launcher` can retain the stopped outer container between baseline, model decisions and candidate checks. Use a single language runtime and either a function contract or a selected test suite. Never combine it with `--group-launcher`. Under managed policy both `guest` and `task_launcher` must be allowed. Ordinary tasks still use a new container per check.
 
 ```sh
-bh check --task-launcher --base tests/fixtures/cpython --file Lib/textwrap.py \
+nymcode check --task-launcher --base tests/fixtures/cpython --file Lib/textwrap.py \
   --contract tests/fixtures/cpython/acceptance.json --patch tests/fixtures/cpython/codex.patch
 ```
 
-Each run still starts a new VM and has a distinct request, revision, journal intent and resource check. A stopped launcher consumes storage until the task finishes. No VM or writable scratch survives between starts. Bolt checks the engine, the complete stopped profile and the preceding start and finish timestamps before restarting. A failed observation ends this path. A complete observation of an incorrect result can support another edit within budget. The maximum is the number of test files times the original revision plus the permitted edits, capped at 36 starts. Confirmed removal and a durable retirement record are required before a candidate can be eligible.
+Each run still starts a new VM and has a distinct request, revision, journal intent and resource check. A stopped launcher consumes storage until the task finishes. No VM or writable scratch survives between starts. NymCode checks the engine, the complete stopped profile and the preceding start and finish timestamps before restarting. A failed observation ends this path. A complete observation of an incorrect result can support another edit within budget. The maximum is the number of test files times the original revision plus the permitted edits, capped at 36 starts. Confirmed removal and a durable retirement record are required before a candidate can be eligible.
 
-`bh recover TASK_ID` lists the physical launcher in `launcher` separately from a logical guest run or model dispatch in `pending`. A missing creation reply keeps the hold open. Cleanup never consumes a provider reservation. If a complete unresolved receipt exists, `bh reconcile` inspects only the physical launcher on the original engine. Removing it leaves any independent pending request unresolved. A torn receipt grants no cleanup rights. See the [finite model](../formal/TaskLauncher.tla) for the modeled failure cases.
+`nymcode recover TASK_ID` lists the physical launcher in `launcher` separately from a logical guest run or model dispatch in `pending`. A missing creation reply keeps the hold open. Cleanup never consumes a provider reservation. If a complete unresolved receipt exists, `nymcode reconcile` inspects only the physical launcher on the original engine. Removing it leaves any independent pending request unresolved. A torn receipt grants no cleanup rights. See the [finite model](../formal/TaskLauncher.tla) for the modeled failure cases.
 
 ## Probe evidence
 

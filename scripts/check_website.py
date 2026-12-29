@@ -16,7 +16,7 @@ SITE = ROOT / "website"
 PUBLISHED = "5.0.0-alpha.14"
 INSTALLER = f"Bolt-{PUBLISHED}-macos-universal.pkg"
 PAGES = ("index.html", "measurements.html", "checkout.html")
-HEADLINE = "More agents. Less RAM."
+HEADLINE = "From intent to code."
 EXAMPLES = (("find", "checkout", "A", "Fix a bug"),
             ("fix", "catalog", "Let", "Build a feature"),
             ("review", "web", "Why", "Explore code"))
@@ -98,7 +98,7 @@ class Markup(HTMLParser):
 
 def downloads(names, required):
     version = PUBLISHED
-    require(f'Unsigned preview · {version}<span>' in (SITE/"index.html").read_text(encoding="utf-8"),
+    require(f'Legacy downloads · Unsigned preview · {version}</strong>' in (SITE/"index.html").read_text(encoding="utf-8"),
             "Homepage must disclose the signed status and version of the direct download")
     artifacts = ("app-linux-x86_64.tar.gz", "app-linux-arm64.tar.gz", "app-macos-universal.tar.gz",
                  "app-windows-x86_64.zip", "app-windows-arm64.zip", "source.zip", "linux-guest.tar.gz")
@@ -159,7 +159,7 @@ def check_examples(pages):
     """Each independent request must show only its own evidence and one user turn."""
     for name, page in pages.items():
         text = " ".join("".join(page.parts).split())
-        shell = re.search(r"(?:\.[/\\](?:bh(?:\.exe)?|compare\.sh)\b|\bbh (?:chat|tui|code|doctor|read|fix|sessions)\b"
+        shell = re.search(r"(?:\.[/\\](?:nymcode(?:\.exe)?|compare\.sh)\b|\bnymcode (?:chat|tui|code|doctor|read|fix|sessions)\b"
                           r"|\bpython3 |--(?:base|read|file|recorded|version|help)\b)", text)
         require(not shell, f"Unexpected shell example on {name}")
     for name, count in (("checkout.html", 2), ("measurements.html", 1)):
@@ -169,10 +169,10 @@ def check_examples(pages):
     page = pages["index.html"]
     home = " ".join("".join(page.parts).split())
     require([" ".join("".join(parts).split()) for parts in page.headlines] == [HEADLINE]
-            and "AI coding harness for your terminal" in home, "Missing Bolt headline or harness description")
+            and "AI coding harness for your terminal" in home, "Missing NymCode headline or harness description")
     require("A local script simulated a model" in "".join(pages["checkout.html"].parts),
             "The detailed checkout walkthrough must identify the simulation")
-    require(not any(note in home for note in ("Sample projects, condensed", "Captured offline in Bolt", "No model calls.")),
+    require(not any(note in home for note in ("Sample projects, condensed", "Captured offline in NymCode", "No model calls.")),
             "Keep capture and benchmark methodology in the detailed documentation")
     for name in PAGES:
         markup = (SITE/name).read_text()
@@ -283,8 +283,8 @@ SCREENS = {"start": "welcome", "answer": "answer", "draft": "draft", "change": "
 
 
 def check_screenshots(home, binary):
-    """Verify published dimensions, hashes and outcomes without starting Bolt."""
-    version = PUBLISHED
+    """Verify published dimensions, hashes and outcomes without starting NymCode."""
+    version = "5.0.0-alpha.16"
     driver = hashlib.sha256((ROOT / "scripts/render_chat.py").read_bytes()).hexdigest()
     fingerprints = set()
     for form, columns in (("desktop", 80), ("phone", 52)):
@@ -317,7 +317,7 @@ def check_screenshots(home, binary):
     if binary:
         with binary.open("rb") as stream:
             require(hashlib.file_digest(stream, "sha256").hexdigest() in fingerprints,
-                    "Screenshots do not match the supplied Bolt executable")
+                    "Screenshots do not match the supplied NymCode executable")
     print("Verified eight terminal captures and their evidence.")
 
 
@@ -345,7 +345,7 @@ def static_checks(require_downloads, binary=None):
     guide = "".join(pages["bedrock.html"].parts)
     require(all(x in guide for x in ("/login bedrock", "AWS profile", "SSO", "hidden prompt",
             "AWS charges apply", "/login status", "/logout"))
-            and all(x not in guide for x in ("AWS_BEARER_TOKEN_BEDROCK", "bh chat", "--allow-metered")),
+            and all(x not in guide for x in ("AWS_BEARER_TOKEN_BEDROCK", "nymcode chat", "--allow-metered")),
             "Bedrock setup must explain in-chat profile and key selection, billing and logout")
     require("/login bedrock" in "".join(pages["index.html"].parts), "Missing in-chat Bedrock command")
     check_screenshots(pages["index.html"], binary)
@@ -354,7 +354,7 @@ def static_checks(require_downloads, binary=None):
 
 
 # All routes are intercepted. No web server, signed-in session or OS clipboard.
-ORIGIN = "https://bolt.invalid/"
+ORIGIN = "https://nymcode.invalid/"
 
 
 def fits(page, label):
@@ -380,7 +380,7 @@ def check_bedrock(page):
         fits(page, f"Bedrock guide {width}")
         require(page.locator(".aws-example").evaluate(
                 "node => node.scrollWidth <= node.clientWidth"), "Account choices overflow")
-    page.get_by_role("link", name="Get Bolt").click()
+    page.get_by_role("link", name="Get NymCode").click()
     page.wait_for_url(ORIGIN + "index.html#download")
 
 
@@ -449,7 +449,7 @@ def check_screen(page, key, form):
             and actions.first.get_attribute("rel") == "noopener"
             and "in a new tab" in actions.first.get_attribute("aria-label")
             and "as SVG" in actions.last.get_attribute("aria-label")
-            and actions.last.get_attribute("download") == f"Bolt-{key}-{form}.svg"
+            and actions.last.get_attribute("download") == f"NymCode-{key}-{form}.svg"
             and all(a.get_attribute("href") == path for a in actions.all()), f"Broken image actions for {key}")
 
 
@@ -491,7 +491,7 @@ def check_gallery(page):
             else:
                 print(f"Mock download canceled for {form}. Checking its target and standalone image bytes.")
             require(transfer.value.url == ORIGIN + file.relative_to(SITE).as_posix()
-                    and transfer.value.suggested_filename == f"Bolt-change-{form}.svg",
+                    and transfer.value.suggested_filename == f"NymCode-change-{form}.svg",
                     "Incorrect download target or filename")
             require(page.locator("#screen-change picture").evaluate("""e => {
                 e.scrollIntoView({block: "center"});
@@ -651,10 +651,14 @@ def check_platforms(context):
                              ")) Object.defineProperty(navigator, name, {value});")
         page.goto(ORIGIN + "index.html")
         primary = page.locator("#download-now")
-        require(primary.get_attribute("href").endswith(expected), f"Wrong download for {platform} {agent}")
-        if expected != "#download":
-            chip = page.locator(f'.systems a[href$="{expected}"]').inner_text().strip()
-            require(page.locator("#preview-build").inner_text().endswith(chip), "Missing architecture hint")
+        require(primary.get_attribute("href") == "#download" and not primary.get_attribute("download"),
+                "Never auto-download a legacy binary as NymCode")
+        match = page.locator('#platform-list [data-preferred]')
+        if expected == "#download":
+            require(not match.count(), "Mobile clients must choose a platform")
+        else:
+            require(match.count() == 1 and match.get_attribute("href").endswith(expected),
+                    f"Wrong legacy platform hint for {platform} {agent}")
         page.close()
 
 
@@ -769,7 +773,7 @@ def check_distribution(page, view, metric, stats, samples):
             values: [...row.querySelectorAll(".percentile")].map(cell => cell.textContent)
         };
     })""")
-    names = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
+    names = {"bolt": "NymCode", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
     require({row["tool"]: row["name"] for row in chart} == names and len(chart) == len(names),
             "Unexpected CLI identity or duplicate series")
     for row in chart:
@@ -831,7 +835,7 @@ def check_comparison(page):
             version = json.loads(next(source))["binaries"]["bolt"]["version"].removeprefix("bh ")
         with (folder/"platforms/builds.jsonl").open("rb") as source:
             revision = json.loads(next(source))["revision"][:7]
-        label = f"Bolt {version} · {revision}"
+        label = f"NymCode {version} · {revision}"
         require(picker.locator("option:checked").text_content() == label
                 and label in page.locator("#quantity").text_content(), "Wrong or unannounced CLI study")
         require(page.locator("#tool-study").input_value() == "0", "CLI selection changed the tool study")
@@ -984,7 +988,7 @@ def check_lab(page):
                 source = folder / "files" / (file + ".jsonl")
                 arm, rival = ("group", "codex4") if kind == "search" else ("bolt", "codex")
                 wins = paired_wins(source, arm, rival)
-                subject = "Bolt’s default" if concurrent else "Bolt"
+                subject = "NymCode’s default" if concurrent else "NymCode"
                 require(page.locator("#scope").text_content()
                         == f"{subject} finished ahead of Codex in {wins} of 100 pairs",
                         f"Wrong default pair count in {release} {size}")
@@ -1008,7 +1012,7 @@ def check_lab(page):
                 for key, number in (("ArrowRight", 2), ("End", 100)):
                     reader.press(key)
                     message = reader.get_attribute("aria-valuetext")
-                    require(message.startswith(f"Run {number} · Bolt ") and page.locator("#hover").inner_text() == message,
+                    require(message.startswith(f"Run {number} · NymCode ") and page.locator("#hover").inner_text() == message,
                             f"Keyboard inspection failed for {kind}")
             fits(page, f"lab {kind}")
     page.locator('button[data-kind="search"]').click()

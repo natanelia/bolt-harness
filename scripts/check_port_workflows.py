@@ -27,7 +27,7 @@ LIBS = ("crc32fast", "hex", "libc", "serde_json", "sha2", "tempfile")
 MANIFEST = """[workspace]
 resolver = "3"
 [package]
-name = "bolt-cli-oracles"
+name = "nymcode-cli-oracles"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -71,7 +71,7 @@ def compile_tests(work, jobs):
     shutil.copyfile(ROOT/"Cargo.lock", work/"Cargo.lock")
     env = dict(os.environ, CARGO_TARGET_DIR=str(work/"artifacts"),
                CARGO_PROFILE_DEV_DEBUG="0", CARGO_INCREMENTAL="0",
-               CARGO_BIN_EXE_bh=str(work/"bh"))
+               CARGO_BIN_EXE_nymcode=str(work/"nymcode"))
     cmd = ["cargo", "build", "--offline", "-j", str(jobs), "--message-format=json"]
     p = subprocess.run(cmd, cwd=work, env=env, check=True, stdout=subprocess.PIPE,
                        timeout=360, text=True)
@@ -128,7 +128,7 @@ def run_one(work, name):
 
 def run_all(work, jobs, names, executable):
     # Both runs bind to exactly the same executable path and test code.
-    subject = work/"bh"
+    subject = work/"nymcode"
     staged = work/"candidate"
     shutil.copyfile(executable, staged)
     staged.chmod(0o700)
@@ -182,7 +182,7 @@ def main():
         data = {"schema": SCHEMA, "platform": platform.platform(), "machine": platform.machine(),
                 "rustc": subprocess.check_output(["rustc","--version"], text=True).strip(),
                 "jobs": args.jobs, "timeout_s": 30, "inputs": inventory(), "arms": {}}
-        with tempfile.TemporaryDirectory(dir=args.work, prefix="bolt-oracles.") as d:
+        with tempfile.TemporaryDirectory(dir=args.work, prefix="nymcode-oracles.") as d:
             work = Path(d).resolve()
             data["cases"] = compile_tests(work, args.jobs)
             for arm in ARMS:

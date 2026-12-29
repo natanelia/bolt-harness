@@ -1,7 +1,7 @@
 # Continuing a private draft
 
 “Now test that change” starts a new task against the active proposal. The
-chat retains a task ID and digest. Bolt must reopen the receipt and rebuild
+chat retains a task ID and digest. NymCode must reopen the receipt and rebuild
 every changed file before calling the model. Reconstruction alone gives
 the next guest access to **zero** files.
 

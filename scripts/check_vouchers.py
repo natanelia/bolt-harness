@@ -30,7 +30,7 @@ def exercise(bh, home):
     identity = sha(bh)
     skill = ROOT / "integrations/addons/review-pricing/SKILL.md"
     project = home / "checkout"
-    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "BOLT_MANAGED_POLICY") if k in os.environ}
+    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "NYMCODE_MANAGED_POLICY", "BOLT_MANAGED_POLICY") if k in os.environ}
     env.update(HOME=str(home), USERPROFILE=str(home), LOCALAPPDATA=str(home), PATH="", TERM="dumb")
     files = {name: (ROOT / "examples/checkout" / name).read_bytes() for name in RANGES}
     files["extra.py"] = b"# private-example invoice_total(cart, 3000)\n"

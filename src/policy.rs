@@ -73,7 +73,13 @@ fn denied() -> Problem {
 }
 
 fn read(project: Option<&Path>) -> Result<Option<(String, Managed)>> {
-    let Some(path) = std::env::var_os("BOLT_MANAGED_POLICY").map(PathBuf::from) else {
+    // Never silently drop restrictions when an older managed launcher starts NymCode.
+    if std::env::var_os("BOLT_MANAGED_POLICY").is_some() {
+        return Err(Problem::blocked(
+            "Legacy managed policy detected. Ask your administrator to migrate to NYMCODE_MANAGED_POLICY.",
+        ));
+    }
+    let Some(path) = std::env::var_os("NYMCODE_MANAGED_POLICY").map(PathBuf::from) else {
         return Ok(None);
     };
     if !path.is_absolute() {

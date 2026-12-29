@@ -1,4 +1,4 @@
-//! Bolt. The selected model proposes actions. The harness owns state, effects and acceptance.
+//! NymCode. The selected model proposes actions. The harness owns state, effects and acceptance.
 mod addons;
 mod agent;
 mod chat;
@@ -22,8 +22,8 @@ mod ui;
 mod wire;
 
 use agent::Request;
-use bolt_core::problem;
 use clap::{Args, Parser, Subcommand, error::ErrorKind};
+use nymcode_core::problem;
 use problem::{Problem, Result, Status};
 use provider::{Route, chatgpt};
 use runtime::{Clock, Limits};
@@ -38,11 +38,11 @@ use ui::Ui;
 
 #[derive(Parser)]
 #[command(
-    name = "bh",
+    name = "nymcode",
     version,
-    about = "Bolt · coding agent with ChatGPT and Amazon Bedrock",
-    long_about = "Open bh in a project and describe a task. Sign in with /login or choose a local model. Use /permissions to select Read only, Trusted, Sandboxed or Full access. Trusted can save changes to the project. Sandboxed works across folders on private copies. Full access runs commands directly on your computer. Scripted tasks use explicit file grants and private patches.",
-    after_help = "Examples\n  bh chat --context src\n  bh login\n  bh login status\n  bh models\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy\n  bh logout"
+    about = "NymCode · coding agent with ChatGPT and Amazon Bedrock",
+    long_about = "Open nymcode in a project and describe a task. Sign in with /login or choose a local model. Use /permissions to select Read only, Trusted, Sandboxed or Full access. Trusted can save changes to the project. Sandboxed works across folders on private copies. Full access runs commands directly on your computer. Scripted tasks use explicit file grants and private patches.",
+    after_help = "Examples\n  nymcode chat --context src\n  nymcode login\n  nymcode login status\n  nymcode models\n  nymcode ask \"Where is rounding done?\" --file src/pricing.py\n  nymcode fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  nymcode run \"Correct rounding\" --provider session --file src/pricing.py --json\n  nymcode tasks\n  nymcode review TASK_ID\n  nymcode export TASK_ID --out /absolute/path/review-copy\n  nymcode logout"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -119,7 +119,7 @@ struct Selection {
     /// User-selected JSON acceptance examples. Omit for an explicitly unverified patch.
     #[arg(long, value_name = "FILE")]
     contract: Option<PathBuf>,
-    /// Complete the one missing after value reviewed with bh witness. Shell arguments are visible to the host.
+    /// Complete the one missing after value reviewed with nymcode witness. Shell arguments are visible to the host.
     #[arg(long, requires = "contract", value_name = "ID=JSON")]
     expect: Option<String>,
     /// Existing unittest or node:test file beneath --base. One assertion must fail initially.
@@ -134,7 +134,7 @@ struct Selection {
     /// Start a new goal on a retained patch. Preserve the original checks or append cases.
     #[arg(long, conflicts_with = "from", value_name = "TASK_ID")]
     fork: Option<String>,
-    /// Exact candidate ID from bh revisions, or a task-local rN.
+    /// Exact candidate ID from nymcode revisions, or a task-local rN.
     #[arg(long, requires = "fork", value_name = "REVISION")]
     at: Option<String>,
 }
@@ -198,7 +198,7 @@ struct Setup {
     /// AWS commercial region. Defaults to the selected AWS profile's region.
     #[arg(long)]
     region: Option<String>,
-    /// Choose a model in chat. Batch Bedrock requests require an explicit ID. For ChatGPT, use bh models for choices. Default gpt-6.2-sol.
+    /// Choose a model in chat. Batch Bedrock requests require an explicit ID. For ChatGPT, use nymcode models for choices. Default gpt-6.2-sol.
     #[arg(long, value_name = "MODEL_ID")]
     model: Option<String>,
 }
@@ -367,9 +367,9 @@ enum Command {
     Chat(Setup),
     /// Create or recover a bounded list of task references without restoring permissions.
     Session(store::session::Command),
-    /// Sign in with ChatGPT, or use bh login bedrock for an AWS profile or API key.
+    /// Sign in with ChatGPT, or use nymcode login bedrock for an AWS profile or API key.
     Login(chatgpt::Login),
-    /// End this Bolt session locally and revoke the renewable session at OpenAI.
+    /// End this NymCode session locally and revoke the renewable session at OpenAI.
     Logout {
         #[arg(long, default_value = "default")]
         account: String,
@@ -381,13 +381,13 @@ enum Command {
     },
     /// Investigate approved files and answer with versioned citations. No project execution.
     Ask(Task),
-    /// Give Bolt a goal. Inspect, propose edits and use check failures as feedback.
+    /// Give NymCode a goal. Inspect, propose edits and use check failures as feedback.
     Fix(Task),
     /// Run a bounded agent session noninteractively. Use --json for a client.
     Run(Task),
     /// Inspect MCP tools or check a selected profile on a fresh connection. No tool invocation.
     McpProbe(addons::Probe),
-    /// Offer Bolt tools over MCP stdio to an existing client. One task per process.
+    /// Offer NymCode tools over MCP stdio to an existing client. One task per process.
     Mcp(Selection),
     /// Preview or run a checked, deterministic source operation.
     #[command(subcommand)]
@@ -406,7 +406,7 @@ enum Command {
         /// Recheck a private task. Keep its original checks and append any additional cases.
         #[arg(long, value_name = "TASK_ID", conflicts_with_all = ["from", "fork"])]
         candidate: Option<String>,
-        /// Full expected ID. With --candidate this selects an exact earlier revision from bh revisions.
+        /// Full expected ID. With --candidate this selects an exact earlier revision from nymcode revisions.
         #[arg(long)]
         expected_revision: Option<String>,
     },
@@ -486,7 +486,7 @@ enum Command {
     },
     /// Report local capabilities. Remote and execution probes require an explicit target.
     Doctor {
-        /// Check local Bolt sign-in status and rootless guest configuration.
+        /// Check local NymCode sign-in status and rootless guest configuration.
         #[arg(long)]
         live: bool,
         /// Authenticate a selected local model peer without disclosing a prompt or running inference.
@@ -646,7 +646,7 @@ fn dispatch(
             }
             if !tasks.is_empty() {
                 text.push_str(
-                    "\n\n  Use bh review TASK_ID to recheck freshness and view the patch.",
+                    "\n\n  Use nymcode review TASK_ID to recheck freshness and view the patch.",
                 );
             }
             ui.answer(
@@ -849,7 +849,7 @@ fn dispatch(
                 "not probed"
             };
             let host = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-            ui.answer(&format!("Bolt {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  Bedrock       /login bedrock · AWS profile or API key\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
+            ui.answer(&format!("NymCode {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  Bedrock       /login bedrock · AWS profile or API key\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
                 json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"chatgpt_direct":true,"codex_required":false,"login":login,
                     "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,"guest_profile":guest::PROFILE,
                     "host_memory":runtime::pressure::sample(),"bedrock":true,"aws_profiles":true,"local":cfg!(any(target_os="linux",target_os="macos")),"api_key_route":true,"host_apply":false,"inference":false}))
@@ -913,7 +913,7 @@ fn main() -> ExitCode {
                     let _ = ui.answer("", json!({"text":e.to_string()}));
                 } else {
                     ui.fail(&Problem::blocked(
-                        "Invalid arguments. Run bh --help for the supported commands.",
+                        "Invalid arguments. Run nymcode --help for the supported commands.",
                     ));
                 }
             } else {
@@ -938,7 +938,7 @@ fn claim_mcp(command: &mut Command) -> crate::problem::Result<()> {
         {
             t.addons.claim()
         }
-        _ if std::env::var_os("BOLT_MCP_FD").is_some() => Err(Problem::blocked(
+        _ if std::env::var_os("NYMCODE_MCP_FD").is_some() => Err(Problem::blocked(
             "An inherited MCP connection needs mcp-probe or an explicit --mcp-server profile.",
         )),
         _ => Ok(()),
@@ -1092,7 +1092,7 @@ fn terminal_defaults_match_every_chat_option() {
         panic!("A fresh terminal must open chat");
     };
     for name in ["chat", "tui"] {
-        let parsed = Cli::try_parse_from(["bh", name]).unwrap();
+        let parsed = Cli::try_parse_from(["nymcode", name]).unwrap();
         let Command::Chat(from_cli) = parsed.command else {
             panic!("Expected chat alias");
         };
@@ -1150,7 +1150,7 @@ fn interactive_defaults_leave_only_task_caps_unset() {
     }
     let parse = |args: &[&str]| Cli::try_parse_from(args).unwrap().options.task_limits(true);
     let capped = parse(&[
-        "bh",
+        "nymcode",
         "chat",
         "--timeout",
         "600",
@@ -1162,8 +1162,8 @@ fn interactive_defaults_leave_only_task_caps_unset() {
     assert_eq!(capped, batch);
     assert!(!capped.expired(599_999_999));
     assert!(capped.expired(600_000_000));
-    assert!(parse(&["bh", "tui", "--timeout", "0"]).expired(0));
-    let edits = parse(&["bh", "--max-edits", "2", "chat"]);
+    assert!(parse(&["nymcode", "tui", "--timeout", "0"]).expired(0));
+    let edits = parse(&["nymcode", "--max-edits", "2", "chat"]);
     assert_eq!(edits.max_guest_runs, Some(3));
     assert_eq!(edits.max_changes, Some(2));
     assert!(edits.seconds.is_none() && edits.max_model_calls.is_none());

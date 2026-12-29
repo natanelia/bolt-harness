@@ -19,7 +19,7 @@ struct Cleanup {
 #[derive(clap::Args)]
 pub struct Reconcile {
     id: String,
-    /// Remove only the exact named, never-started Bolt container.
+    /// Remove only the exact named, never-started NymCode container.
     #[arg(
         long,
         value_name = "FULL_CONTAINER_ID",
@@ -47,7 +47,7 @@ impl Reconcile {
             || self.observed.as_ref().is_some_and(|v| !valid_hex(v, 64))
         {
             return Err(Problem::blocked(
-                "Supply the exact full ID and state shown by bh reconcile.",
+                "Supply the exact full ID and state shown by nymcode reconcile.",
             ));
         }
         // Reconciliation can close a lost cleanup acknowledgement, even on a
@@ -82,12 +82,12 @@ impl Cleanup {
     fn instruction(&self) -> String {
         if let Some(state) = &self.stopped {
             format!(
-                "bh reconcile {} --remove-stopped {} --observed {state}",
+                "nymcode reconcile {} --remove-stopped {} --observed {state}",
                 self.task, self.container
             )
         } else {
             format!(
-                "bh reconcile {} --remove-unstarted {}",
+                "nymcode reconcile {} --remove-unstarted {}",
                 self.task, self.container
             )
         }

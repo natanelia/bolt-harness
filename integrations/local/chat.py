@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Open Bolt with one local CPU model. The private peer leaves when chat closes."""
+"""Open NymCode with one local CPU model. The private peer leaves when chat closes."""
 import argparse
 import hashlib
 import json
@@ -207,7 +207,7 @@ class LazyModel:
 
 def private(folder):
     meta = folder.lstat()
-    if (folder.parent != Path("/tmp") or not re.fullmatch("bolt-chat-[A-Za-z0-9_]{8}", folder.name)
+    if (folder.parent != Path("/tmp") or not re.fullmatch("nymcode-chat-[A-Za-z0-9_]{8}", folder.name)
             or not stat.S_ISDIR(meta.st_mode) or stat.S_IMODE(meta.st_mode) != 0o700
             or meta.st_uid != os.geteuid()):
         raise ValueError
@@ -356,7 +356,7 @@ def save_profile(args, binary, fd, model):
             info = os.fstat(fd)
             stamp = [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
         config = dict(schema="bolt.local.launch/1", fixture=args.fixture, python=sys.executable, bridge=str(HERE / "chat.py"),
-                      bolt=str(binary), gguf=str(args.gguf) if fd >= 0 else None, metadata=stamp, model=model,
+                      nymcode=str(binary), gguf=str(args.gguf) if fd >= 0 else None, metadata=stamp, model=model,
                       memory_mib=args.memory_mib, threads=args.threads, guided=args.guided,
                       reuse_prefix=args.reuse_prefix)
         body = (json.dumps(config, sort_keys=True, separators=(",", ":")) + "\n").encode()
@@ -379,9 +379,9 @@ def save_profile(args, binary, fd, model):
 
 
 def launch(args):
-    binary = regular(args.bolt).resolve(strict=True)
+    binary = regular(args.nymcode).resolve(strict=True)
     if not os.access(binary, os.X_OK):
-        raise SystemExit("The selected Bolt application is not executable.")
+        raise SystemExit("The selected NymCode application is not executable.")
     model = None
     fd = -1
     if not args.fixture:
@@ -406,16 +406,16 @@ def launch(args):
     if args.save_profile:
         save_profile(args, binary, fd, model)
         return
-    # The PID, terminal and exit status will pass unchanged to Bolt. The worker
+    # The PID, terminal and exit status will pass unchanged to NymCode. The worker
     # watches this exact process, including SIGKILL, with no polling interval.
     lifetime = os.pidfd_open(os.getpid())
-    folder = Path(tempfile.mkdtemp(prefix="bolt-chat-", dir="/tmp"))
+    folder = Path(tempfile.mkdtemp(prefix="nymcode-chat-", dir="/tmp"))
     original = private(folder)
     proc = None
     try:
         here = Path.cwd()
         if folder.is_relative_to(here):
-            raise SystemExit("Start Bolt inside a project outside the private peer folder.")
+            raise SystemExit("Start NymCode inside a project outside the private peer folder.")
         secret = secrets.token_hex(32)
         config = dict(pid=os.getpid(), model=model, key=secret, threads=args.threads,
                       memory_mib=args.memory_mib, guided=args.guided, reuse_prefix=args.reuse_prefix)
@@ -434,7 +434,7 @@ def launch(args):
                    str(folder / "profile.json"), "--memory-mib", str(args.memory_mib + 1024)]
         if args.guided:
             command.extend(["--help-level", "guided"])
-        os.execve(binary, command, dict(os.environ, BOLT_LOCAL_SECRET=secret))
+        os.execve(binary, command, dict(os.environ, NYMCODE_LOCAL_SECRET=secret))
     finally:
         # exec succeeded => only the worker handles cleanup. This path is for
         # an interrupt, failed handshake or failed exec during setup.
@@ -446,11 +446,11 @@ def launch(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bolt", type=Path, help="Absolute path to a trusted bh executable")
+    parser.add_argument("nymcode", type=Path, help="Absolute path to a trusted nymcode executable")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--gguf", type=Path, help="Absolute path to a trusted, installed CPU GGUF")
     source.add_argument("--fixture", action="store_true", help="Scripted label exercise, no inference")
-    parser.add_argument("--save-profile", type=Path, help="Prepare one new private JSON file for bh-local and exit")
+    parser.add_argument("--save-profile", type=Path, help="Prepare one new private JSON file for nymcode-local and exit")
     parser.add_argument("--sha256", help="Require this trusted model digest")
     parser.add_argument("--threads", type=int, default=2, help="CPU threads (1–16)")
     parser.add_argument("--memory-mib", type=int, default=None, help="Peer address space (default 4096 MiB)")

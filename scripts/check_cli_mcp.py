@@ -125,12 +125,12 @@ def probe(arm, cli):
         require(trace == (expected if live else []), "Unexpected MCP traffic")
         rows.append(dict(operation=operation, outcome=outcome, trace=trace))
 
-    if arm == "bolt":
+    if arm == "nymcode":
         client, server = socket.socketpair()
         with client, server, subprocess.Popen(PEER, stdin=server, stdout=server) as peer:
             server.close()
             result = json.loads(run("mcp-probe", "--base", "/work", "--json", pass_fds=(client.fileno(),),
-                                    env={**os.environ, "BOLT_MCP_FD": str(client.fileno())}))["result"]
+                                    env={**os.environ, "NYMCODE_MCP_FD": str(client.fileno())}))["result"]
             client.close()
             require(peer.wait(timeout=2) == 0 and result["server"] == "fixture"
                     and [tool["name"] for tool in result["tools"]] == ["lookup"]

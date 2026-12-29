@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a verified single-platform Bolt package offline. No account or project required."""
+"""Check a verified single-platform NymCode package offline. No account or project required."""
 import argparse
 import json
 import os
@@ -21,11 +21,11 @@ FIELDS = ("binary_sha256", "bh_version", "bh_target", "host", "machine", "os_rel
 
 
 def package_files(root):
-    binary = root / ("bh.exe" if os.name == "nt" else "bh")
+    binary = root / ("nymcode.exe" if os.name == "nt" else "nymcode")
     manifest = root / "BUILD.json"
     for path in (binary, manifest):
         require(path.is_file() and not path.is_symlink(), f"Missing ordinary package file {path.name}")
-    require(os.access(binary, os.X_OK), "Expected an executable bh")
+    require(os.access(binary, os.X_OK), "Expected an executable nymcode")
     return binary, manifest
 
 
@@ -39,18 +39,18 @@ def citation(binary):
 
 
 def exercise(root):
-    require("BOLT_MANAGED_POLICY" not in os.environ,
+    require("NYMCODE_MANAGED_POLICY" not in os.environ,
             "This disposable installation test is unavailable in a managed session")
-    require("BOLT_MCP_FD" not in os.environ, "Run outside any existing MCP task")
+    require("NYMCODE_MCP_FD" not in os.environ, "Run outside any existing MCP task")
     binary, manifest = package_files(root)
     build, label, identity = host.package(binary, manifest)
     before = binary_id(manifest)
-    with tempfile.TemporaryDirectory(prefix="bolt-host-") as home:
+    with tempfile.TemporaryDirectory(prefix="nymcode-host-") as home:
         portable = host.verify(binary, Path(home).resolve(), manifest)
-    with tempfile.TemporaryDirectory(prefix="bolt-vouchers-") as home:
+    with tempfile.TemporaryDirectory(prefix="nymcode-vouchers-") as home:
         review = vouchers.exercise(binary, Path(home).resolve())
     mcp = citation(binary)
-    with tempfile.TemporaryDirectory(prefix="bolt-cancel-") as home:
+    with tempfile.TemporaryDirectory(prefix="nymcode-cancel-") as home:
         stop = cancel.exercise(binary, Path(home).resolve(), manifest)
     require(stop["manifest_checked"] is True and all(stop[k] == portable[k] for k in FIELDS)
             and portable["binary_sha256"] == identity == review["binary"]
@@ -77,7 +77,7 @@ def main():
     except (KeyError, ValueError, TypeError, OSError, RuntimeError, subprocess.SubprocessError) as err:
         parser.error(f"Installation check stopped. {err}")
     status, mcp = report["host"], report["mcp"]
-    print(f'Bolt {status["bh_version"]} | {status["bh_target"]} | {len(status["passed"])} host checks passed')
+    print(f'NymCode {status["bh_version"]} | {status["bh_target"]} | {len(status["passed"])} host checks passed')
     print(f'Voucher review | {report["vouchers"]["citations"]} citations | '
           f'MCP | {len(mcp["tools"])} read-only tools | {mcp["path"]}:{mcp["line"]}')
     print(f'Interrupt | exit {report["interrupt"]["exit"]} | no grants restored or effects replayed')

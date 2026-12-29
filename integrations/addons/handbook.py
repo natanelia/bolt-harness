@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Try one fixed MCP call plus an exact source read without an account.
 
-    python3 -IS integrations/addons/handbook.py /absolute/path/to/bh
+    python3 -IS integrations/addons/handbook.py /absolute/path/to/nymcode
 
 Both ends are selected here. Never launch a script or read a server command
 from the project being inspected. A real launcher must authenticate the
@@ -57,11 +57,12 @@ def handbook():
 
 
 def launch(binary, home, command, actions=()):
-    """Bind one reviewed service to one Bolt invocation using a fresh pair."""
+    """Bind one reviewed service to one NymCode invocation using a fresh pair."""
     clean = {"HOME": str(home), "PATH": "", "LANG": "C.UTF-8", "TERM": "dumb"}
     env = clean.copy()
-    if "BOLT_MANAGED_POLICY" in os.environ:
-        env["BOLT_MANAGED_POLICY"] = os.environ["BOLT_MANAGED_POLICY"]
+    for key in ("NYMCODE_MANAGED_POLICY", "BOLT_MANAGED_POLICY"):
+        if key in os.environ:
+            env[key] = os.environ[key]
     payload = "".join(json.dumps(a) + "\n" for a in actions).encode()
     client, peer = socket.socketpair()
     with client, peer, subprocess.Popen(
@@ -70,7 +71,7 @@ def launch(binary, home, command, actions=()):
     ) as service:
         peer.close()
         fd = client.fileno()
-        env["BOLT_MCP_FD"] = str(fd)
+        env["NYMCODE_MCP_FD"] = str(fd)
         try:
             with subprocess.Popen(
                 [binary, "--state", home / "state", "--json", *command, "--base", PROJECT],
@@ -95,7 +96,7 @@ def launch(binary, home, command, actions=()):
 
 
 def demo(binary, probe):
-    with TemporaryDirectory(prefix="bh-handbook-") as temp:
+    with TemporaryDirectory(prefix="nymcode-handbook-") as temp:
         home = Path(temp)
         if probe:
             result = launch(binary, home, ["mcp-probe"])[-1]["result"]
@@ -142,9 +143,9 @@ if __name__ == "__main__":
         handbook()
     else:
         parser = argparse.ArgumentParser(description=__doc__)
-        parser.add_argument("bh", type=Path)
+        parser.add_argument("nymcode", type=Path)
         parser.add_argument("--probe", action="store_true", help="List the fixed example tools only.")
         args = parser.parse_args()
         if not sys.platform.startswith(("linux", "darwin")):
             parser.error("The socketpair launcher requires Linux or macOS.")
-        demo(args.bh.resolve(strict=True), args.probe)
+        demo(args.nymcode.resolve(strict=True), args.probe)

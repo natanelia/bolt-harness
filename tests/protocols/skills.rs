@@ -95,7 +95,7 @@ fn no_repository_discovery_duplicate_names_or_unselected_reads() {
     command
         .args(ASK)
         .args(["--skill", s])
-        .env("BOLT_MANAGED_POLICY", &rules);
+        .env("NYMCODE_MANAGED_POLICY", &rules);
     let denied = execute(command, &[]);
     denied.expect("blocked", 2);
     assert_eq!(denied.events.len(), 1);

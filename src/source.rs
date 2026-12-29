@@ -16,13 +16,13 @@ mod selection;
 #[cfg(test)]
 use crate::problem::digest;
 use crate::problem::{Problem, Result, digest_bytes};
-pub(crate) use bolt_core::Screen;
-pub use bolt_core::{FILE_CAP, safe_text};
 use cap_fs_ext::{DirExt, FollowSymlinks, MetadataExt, OpenOptionsFollowExt};
 use cap_std::{
     ambient_authority,
     fs::{Dir, Metadata, OpenOptions},
 };
+pub(crate) use nymcode_core::Screen;
+pub use nymcode_core::{FILE_CAP, safe_text};
 pub use selection::{Approval, Inventory};
 pub(crate) use selection::{ReadSelection, protected_role};
 use serde::{Deserialize, Serialize};
@@ -1432,7 +1432,7 @@ pub(crate) fn install(
     let entry = &scope.entries[path];
     let permissions = entry.manifest.mode;
     with_install_target(scope, path, |folder, leaf, meta| {
-        let tmp = format!("bolt-{}.tmp", crate::store::id()?);
+        let tmp = format!("nymcode-{}.tmp", crate::store::id()?);
         let mut file = crate::store::create_file(folder, &tmp, false)?;
         let write =
             || Problem::recovery(format!("Check {path} and sibling {tmp} before continuing."));

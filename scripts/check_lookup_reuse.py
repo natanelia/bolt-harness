@@ -45,7 +45,7 @@ def check(binary, root):
         os.utime(source, ns=(timestamp, timestamp))
         step("changed_bytes", "/find price", b"price = 17", 2, b"price = 15")
         step("repeat_changed", "/find 15", b"0 matches", 1)
-        step("original_requirement", "/ask Look up the old value", b"Stale evidence", None, b"bh login")
+        step("original_requirement", "/ask Look up the old value", b"Stale evidence", None, b"nymcode login")
         step("unpin", "/require clear", b"cleared")
         step("after_task", "/find 17", b"prices.py:1  17", 2)
         other = project / "replacement.py"

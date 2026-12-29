@@ -1,10 +1,10 @@
 [package]
-name = "bolt-core"
+name = "nymcode-core"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.91"
 publish = false
-description = "Bolt text handling, terminal input and source display policy"
+description = "NymCode text handling, terminal input and source display policy"
 
 [dependencies]
 hex = "0.4"

@@ -1,45 +1,23 @@
-# Install Bolt from Terminal
+# Install NymCode from source
 
-On macOS 13+ or Linux, use Bash, curl and the system archive and checksum tools. The installer selects a universal Mac binary or a Linux x86-64 or ARM64 build. These previews are unsigned. Apple notarization is pending. If macOS blocks launch, keep security settings enabled.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/natanelia/bolt-harness/main/install.sh | bash
-```
-
-Run `~/.local/bin/bh` from a project. If another installation takes priority, use the full path. Optionally add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile. Bolt does not change it. Open `/login` for ChatGPT or Amazon Bedrock. The optional Linux execution guest is separate.
-
-## Inspect before installing
-
-The one-liner executes the current script from GitHub. To review exactly what runs, download it into a new directory, read it, then run the saved file.
+On macOS or Linux, install Rust 1.91 or later, Cargo, a C toolchain and a linker. From a trusted copy of the NymCode source, run these commands as your own user.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/natanelia/bolt-harness/main/install.sh -o install.sh
-less install.sh
 bash install.sh --verify
 bash install.sh
+~/.local/bin/nymcode
 ```
 
-The script checks the archive before extraction and the executable before installation. Both SHA-256 values are embedded in the script. This protects against a mismatched download. You still trust the script's publisher. The verification option leaves no installed application.
+The first command runs Cargo’s locked build check. It can download dependencies and run build scripts. It does not install the CLI or authenticate the publisher. The second command compiles the locked release with checkpoint support and installs it in `~/.local/bin`. Run it again from a newer checkout to update. Cargo manages the installation. To remove it, run `cargo uninstall --root "$HOME/.local" nymcode`.
 
-## Updates and removal
+## Moving from Bolt
 
-Run the original one-liner again to follow the current installer. It switches the link at `~/.local/bin/bh` only after staging a validated version under `~/.local/share/bolt/`. It refuses to replace an unrelated command, a modified binary or a newer version. Previous versions stay on disk. The signed Mac package update channel is separate.
+NymCode uses the command `nymcode`, the `NYMCODE_*` environment variables and the `nymcode_*` MCP tools. Update launchers, client configurations and scripts together. The previous `bh` installation remains separate. Keep it to review old journals and finish pending tasks. Export important work before uninstalling it.
 
-To uninstall, inspect `readlink ~/.local/bin/bh`. If it points into the Bolt installation directory, remove that link and the version directories you no longer need. Project files, settings and credentials are separate.
+NymCode creates a fresh `nymcode` state directory and a separate `~/.nymcode-auth` vault. Sign in with `/login`, review permissions again and configure spending limits before using paid models. Old credentials, permissions, budgets and sessions are not copied. Managed installations must update the launcher to use `NYMCODE_MANAGED_POLICY`. A legacy policy variable blocks startup to prevent an accidental loss of restrictions.
+
+Versioned JSON schemas, digest identifiers and the offline guest protocol keep their original identifiers for compatibility. Historical evidence contains the original command and product names.
 
 ## Release record
 
-The [alpha.16 archives](https://github.com/natanelia/bolt-harness/tree/52772b36a2b926e60910f57a508d62ba28f84f61) correspond to source revision `5c96f5d0a849f63d86fd602c994a0d5696cff6cc`. See the [checksums and Linux smoke tests](../evidence/alpha16/). Linux x86-64 ran natively and ARM64 ran under emulation. Both Mac slices passed static format and source checks. Native Mac installation still needs validation.
-
-To regenerate this installer, supply the reviewed Mac kit and release binaries in the Cargo target tree for both Linux musl targets. Choose a new output directory.
-
-```bash
-python3 -B scripts/package_bash.py --kit Bolt-5.0.0-alpha.16-mac-signing.zip \
-  --target target --out bash-release \
-  --origin https://raw.githubusercontent.com/natanelia/bolt-harness/52772b36a2b926e60910f57a508d62ba28f84f61
-cmp bash-release/install.sh install.sh
-(cd bash-release && sha256sum -c ../evidence/alpha16/SHA256SUMS)
-(cd scripts && python3 -B -m unittest test_package_bash)
-```
-
-Omit `--origin` to stage a single offline `bolt.sh` containing all three archives.
+The [previous alpha.16 downloads](https://github.com/natanelia/bolt-harness/tree/52772b36a2b926e60910f57a508d62ba28f84f61) contain Bolt. Their [checksums](../evidence/alpha16/) apply only to those files. NymCode binaries need a new release. [package_bash.py](../scripts/package_bash.py) builds standalone installers from reviewed Mac and Linux artifacts.

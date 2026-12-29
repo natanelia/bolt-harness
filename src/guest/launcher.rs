@@ -220,7 +220,7 @@ pub(super) fn describe(id: &str, clock: &Clock) -> Result<String> {
             "container",
             "inspect",
             "--format",
-            r#"{{.Id}} {{.Name}} {{.Image}} {{.State.Status}} {{.State.Running}} {{.State.Paused}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.RestartCount}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.AutoRemove}} {{.Config.User}} {{index .Config.Labels "org.bolt.effect"}} {{len .Mounts}} {{index .HostConfig.Tmpfs "/tmp"}} {{index .Config.Cmd 0}} {{.State.Pid}} {{.State.Restarting}} {{.State.Dead}} {{or (eq .HostConfig.RestartPolicy.Name "no") (eq .HostConfig.RestartPolicy.Name "")}} {{.State.StartedAt}} {{.State.FinishedAt}}"#,
+            r#"{{.Id}} {{.Name}} {{.Image}} {{.State.Status}} {{.State.Running}} {{.State.Paused}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.RestartCount}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.AutoRemove}} {{.Config.User}} {{index .Config.Labels "org.nymcode.effect"}} {{len .Mounts}} {{index .HostConfig.Tmpfs "/tmp"}} {{index .Config.Cmd 0}} {{.State.Pid}} {{.State.Restarting}} {{.State.Dead}} {{or (eq .HostConfig.RestartPolicy.Name "no") (eq .HostConfig.RestartPolicy.Name "")}} {{.State.StartedAt}} {{.State.FinishedAt}}"#,
             id,
         ],
         clock,
@@ -231,7 +231,7 @@ pub(super) fn describe(id: &str, clock: &Clock) -> Result<String> {
 pub(super) fn stopped(text: &str, id: &str, effect: &str, python: bool) -> bool {
     let runtime = if python { "py" } else { "js" };
     let prefix = format!(
-        "{id} /bh-{effect} {IMAGE} exited false false 0 false 0 none true false 65534:65534 {effect} 0 rw,noexec,nosuid,nodev,size=64m,mode=1777 {runtime} 0 false false true "
+        "{id} /nymcode-{effect} {IMAGE} exited false false 0 false 0 none true false 65534:65534 {effect} 0 rw,noexec,nosuid,nodev,size=64m,mode=1777 {runtime} 0 false false true "
     );
     let Some(times) = text.strip_prefix(&prefix) else {
         return false;
@@ -292,7 +292,7 @@ mod tests {
         let id = "a".repeat(64);
         let effect = "b".repeat(32);
         let row = format!(
-            "{id} /bh-{effect} {IMAGE} exited false false 0 false 0 none true false 65534:65534 {effect} 0 rw,noexec,nosuid,nodev,size=64m,mode=1777 py 0 false false true 2026-01-01T00:00:01Z 2026-01-01T00:00:02Z"
+            "{id} /nymcode-{effect} {IMAGE} exited false false 0 false 0 none true false 65534:65534 {effect} 0 rw,noexec,nosuid,nodev,size=64m,mode=1777 py 0 false false true 2026-01-01T00:00:01Z 2026-01-01T00:00:02Z"
         );
         assert!(stopped(&row, &id, &effect, true));
         assert!(!stopped(&row, &id, &effect, false));

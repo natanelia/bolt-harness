@@ -124,7 +124,7 @@ fn second_writer_cannot_bypass_an_active_or_crashed_turn() {
         fs::read_dir(&repo.state)
             .unwrap()
             .filter_map(|f| f.ok())
-            .filter(|e| e.path().extension().is_some_and(|p| p == "bolt"))
+            .filter(|e| e.path().extension().is_some_and(|p| p == "nymcode"))
             .count(),
         1
     );
@@ -179,7 +179,7 @@ fn any_damaged_checkpoint_or_tail_is_held_even_after_a_prior_delivery() {
         assert_eq!(fs::read(&path).unwrap(), damaged);
     }
     fs::write(&path, &bytes).unwrap();
-    let journal = repo.state.join(format!("{}.bolt", last.task()));
+    let journal = repo.state.join(format!("{}.nymcode", last.task()));
     let current = fs::read(&journal).unwrap();
     fs::write(&journal, &current[..current.len() - 1]).unwrap();
     let held = repo.run(&["session", &id], &[]);
@@ -329,7 +329,7 @@ fn audit_replays_every_task_and_does_not_need_current_project_bytes() {
     assert_eq!(result["grants_restored"], 0);
     assert!(!audited.text.contains("Grey"));
     for task in [first.task(), second.task()] {
-        let path = r.state.join(format!("{task}.bolt"));
+        let path = r.state.join(format!("{task}.nymcode"));
         let prior = fs::read(&path).unwrap();
         fs::write(&path, &prior[..prior.len() - 1]).unwrap();
         let available = show(&r, &id);

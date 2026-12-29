@@ -41,7 +41,7 @@ choice followed by a busy retry at step 8.
 | 16 | Two fill keys across stable access, grant loss or renewal, and a rejected file |
 | 5 | Disconnection, read failure, timeout, unsafe text or too large a reply |
 
-The [editor](../../crates/bolt-core/src/editor/completion.rs) handles a
+The [editor](../../crates/nymcode-core/src/editor/completion.rs) handles a
 key ready alongside the notification before refreshing. The `QueuedEnter`
 probe keeps the original draft. `EscReply` lets a reply arrive during the
 single-Escape timeout. Both discard the reply. A selection key is consumed
@@ -69,7 +69,7 @@ was busy before the fix and succeeded afterwards within that delay. The
 resize exercise used a visible menu at 114×5 and 21×28. Enter submitted
 the unfinished draft on both old runs. Both Enter and Tab preserved the
 draft on both new runs. Immediate delivery and pending resize also have
-[Rust unit tests](../../crates/bolt-core/src/editor/completion.rs).
+[Rust unit tests](../../crates/nymcode-core/src/editor/completion.rs).
 The separate [file-open exercise](../../scripts/check_sandbox_tab.py)
 recorded no source opens during suggestions, three previews, one explicit
 request to a fake service and no further request after revocation. The

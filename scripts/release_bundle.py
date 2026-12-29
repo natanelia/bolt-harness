@@ -241,7 +241,7 @@ def distribution(release, folder, mac=None):
                 require(common[release.series + "inputs.json.gz"] == release.inputs_sha256, "Different bundled inputs")
         require(shared == common, "Shared files differ in " + label)
         if label == "all":
-            bodies = verify_release.executables(Entries(selected), "", meta)
+            bodies = verify_release.executables(Entries(selected), "", meta, "bh" if release.title.startswith("Bolt-") else "nymcode")
             markers = {key: native(release, key, body) for key, body in bodies.items()}
             del bodies
         del selected
@@ -266,7 +266,7 @@ def llvm_target(release, label, markers):
     row = release.rows[label]
     raw = release.files[release.series + "ir/" + label + ".json"]
     modules = package_ir.check_manifest(release.header, row, raw)
-    indexes = package_ir.local_indexes(modules, package_ir.CORE_MANIFEST in release.files)
+    indexes = package_ir.local_indexes(modules, package_ir.CORE_MANIFEST in release.files or "crates/bolt-core/Cargo.toml" in release.files)
     counts = {k: modules[k]["definitions"] for k in indexes}
     expected = dict(modules=len(modules), indexed=sum(counts.values()), indexes=counts,
                     provider_markers=markers, binary_sha256=row["sha256"],

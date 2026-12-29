@@ -1,6 +1,8 @@
-# Bolt release LLVM IR
+# NymCode release LLVM IR
 
-The IR belongs to the `bh` harness. These builds compile Rust and its dependencies. They do not download a model, send a prompt or execute code from a selected project.
+The IR belongs to the `nymcode` harness. These builds compile Rust and its dependencies. They do not download a model, send a prompt or execute code from a selected project.
+
+These archived inventories use the original Bolt filenames. Build NymCode with the [current toolchain](BUILD.md#build-the-cli-locally).
 
 ## Alpha.14 module inventory
 
@@ -126,24 +128,24 @@ The [archived build records](../evidence/alpha7/platforms/builds.jsonl) and [mod
 
 ## Inspect the emitted code
 
-Open `linux-x86_64/bh.ll` in the IR bundle, or decompress the matching `.ll.gz` file if supplied. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
+Open `linux-x86_64/nymcode.ll` in the IR bundle, or decompress the matching `.ll.gz` file if supplied. Every target has an index called `functions.tsv`. Its columns give the first and last LLVM line, byte offset, byte length, compiler-provided function description and LLVM symbol. Line numbers are one-based and inclusive. Byte offsets start at zero. The range begins at `define` and ends after the closing brace. A function may have been inlined, split or eliminated.
 
-Builds with the `bolt-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/bh.bolt_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The alpha.12, alpha.11, alpha.10, alpha.9, alpha.8 and alpha.7 archives include both indexes for every platform.
+Builds with the `nymcode-core` workspace crate also include `core-functions.tsv`. Its offsets apply to that target's `modules/nymcode.nymcode_core-*.ll` file. Look in both indexes when following a Rust function through a ThinLTO build. The alpha.12, alpha.11, alpha.10, alpha.9, alpha.8 and alpha.7 archives include both indexes for every platform.
 
 ```sh
 cd linux-x86_64
-grep -F 'bolt_core::' functions.tsv core-functions.tsv
+grep -F 'nymcode_core::' functions.tsv core-functions.tsv
 ```
 
-The release reader derives the expected set of indexes from the packaged source, checks the module inventory, reruns LLVM verification and rebuilds each index from its module. It checks the actual bytes at the recorded ranges too. An empty or missing core module blocks packaging when the manifest includes `bolt-core`.
+The release reader derives the expected set of indexes from the packaged source, checks the module inventory, reruns LLVM verification and rebuilds each index from its module. It checks the actual bytes at the recorded ranges too. An empty or missing core module blocks packaging when the manifest includes `nymcode-core`.
 
 Use the controller index to extract `Workspace::search_limited` from the Linux build. Line numbers change with the compiler and source revision.
 
 ```sh
 cd linux-x86_64
-awk -F '\t' '$5=="<bh::edit::Workspace>::search_limited"{print $1, $2}' functions.tsv |
+awk -F '\t' '$5=="<nymcode::edit::Workspace>::search_limited"{print $1, $2}' functions.tsv |
 while read -r first last; do
-    sed -n "$first,$last p" bh.ll
+    sed -n "$first,$last p" nymcode.ll
 done
 ```
 
@@ -157,16 +159,16 @@ A native Rust installation with Cargo is sufficient. Choose trusted sources, fet
 
 ```sh
 cargo fetch --locked
-cargo rustc --release --locked --offline --features checkpoint --bin bh -- --emit=llvm-ir
+cargo rustc --release --locked --offline --features checkpoint --bin nymcode -- --emit=llvm-ir
 ```
 
-Look under `target/release`, or the corresponding directory in `CARGO_TARGET_DIR`. The primary module contains a `source_filename` like `"bh.…-cgu.0"`. Cargo output paths differ between versions. For repeat development builds Cargo can reuse existing work. A directory with previous builds may contain older .ll files. Use a clean, separate target directory for evidence.
+Look under `target/release`, or the corresponding directory in `CARGO_TARGET_DIR`. The primary module contains a `source_filename` like `"nymcode.…-cgu.0"`. Cargo output paths differ between versions. For repeat development builds Cargo can reuse existing work. A directory with previous builds may contain older .ll files. Use a clean, separate target directory for evidence.
 
 ```sh
-find target/release -name 'bh*.ll' -exec grep -l '^source_filename = "bh\.[a-f0-9]*-cgu\.' {} +
+find target/release -name 'nymcode*.ll' -exec grep -l '^source_filename = "nymcode\.[a-f0-9]*-cgu\.' {} +
 ```
 
-On Windows use `Get-ChildItem -Recurse target/release -Filter 'bh*.ll'` in PowerShell. The [build guide](BUILD.md) lists prerequisites.
+On Windows use `Get-ChildItem -Recurse target/release -Filter 'nymcode*.ll'` in PowerShell. The [build guide](BUILD.md) lists prerequisites.
 
 ## Create verified release captures
 
@@ -177,11 +179,11 @@ python3 scripts/build_matrix.py --revision HEAD --checkpoint --llvm-ir \
   --target linux-x86_64 --out /absolute/new-linux-capture
 ```
 
-Omit `--target linux-x86_64` for all six targets. A single-platform capture contains `ir/linux-x86_64.zip` with `bh.ll`, `IR.json` and `modules/`. On the Linux build host, verify the extracted controller and generate an index with the matching Rust toolchain.
+Omit `--target linux-x86_64` for all six targets. A single-platform capture contains `ir/linux-x86_64.zip` with `nymcode.ll`, `IR.json` and `modules/`. On the Linux build host, verify the extracted controller and generate an index with the matching Rust toolchain.
 
 ```sh
-python3 scripts/verify_ir.py /absolute/extracted/bh.ll
-python3 scripts/index_ir.py /absolute/extracted/bh.ll > functions.tsv
+python3 scripts/verify_ir.py /absolute/extracted/nymcode.ll
+python3 scripts/index_ir.py /absolute/extracted/nymcode.ll > functions.tsv
 ```
 
 Combine six successful targets for distribution. Use one full capture, or repeat `--capture` for several disjoint sets from the same revision, compiler and profile. The command validates executable metadata and all module digests before accepting the combined bundle. It also creates a combined input directory suitable for the [packager](BUILD.md).

@@ -263,11 +263,11 @@ pub(super) fn exchange(
                 | "refresh_token_reused",
             ) => (
                 Failure::Invalid,
-                "The ChatGPT authorization is no longer valid. Sign in again with bh login.",
+                "The ChatGPT authorization is no longer valid. Sign in again with nymcode login.",
             ),
             Some("invalid_client") => (
                 Failure::Unavailable,
-                "OpenAI did not recognize this Bolt registration. Check your ChatGPT settings.",
+                "OpenAI did not recognize this NymCode registration. Check your ChatGPT settings.",
             ),
             _ if status == 429 || status >= 500 => (
                 Failure::Unavailable,

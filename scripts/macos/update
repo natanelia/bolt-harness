@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 cd /
-prefs=org.bolt.harness.updates
+prefs=org.nymcode.harness.updates
 current=@BUILD@
 action=${1-}
 case "$action" in
@@ -16,15 +16,15 @@ case "$action" in
     check|install) ;;
     *) exit 2 ;;
 esac
-dir="$HOME/Library/Application Support/Bolt/Updates"
+dir="$HOME/Library/Application Support/NymCode/Updates"
 [[ ! -L "$dir" && ! -L "${dir%/*}" ]]
 if [[ $action != install ]]; then
     # Filenames are hints only. Never run a candidate or read its payload here.
     if [[ -e $dir ]]; then [[ -d $dir && -r $dir && -x $dir ]]; fi
     best=$current
-    for path in "$dir"/Bolt-5.0.0-alpha.*-macos-universal.pkg; do
+    for path in "$dir"/NymCode-5.0.0-alpha.*-macos-universal.pkg; do
         [[ -f $path && ! -L $path && -s $path ]] || continue
-        [[ ${path##*/} =~ ^Bolt-5[.]0[.]0-alpha[.]([1-9][0-9]{0,5})-macos-universal[.]pkg$ ]] || continue
+        [[ ${path##*/} =~ ^NymCode-5[.]0[.]0-alpha[.]([1-9][0-9]{0,5})-macos-universal[.]pkg$ ]] || continue
         n=${BASH_REMATCH[1]}
         if (( n > best )); then best=$n; fi
     done
@@ -34,9 +34,9 @@ fi
 n=${2-}
 [[ $n =~ ^[1-9][0-9]{0,5}$ ]] && (( n > current )) || exit 2
 version=5.0.0-alpha.$n
-work=$(mktemp -d /private/tmp/bolt-update.XXXXXXXX)
+work=$(mktemp -d /private/tmp/nymcode-update.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
-file="Bolt-$version-macos-universal.pkg"
+file="NymCode-$version-macos-universal.pkg"
 src="$dir/$file"
 if [[ ! -f $src || -L $src || ! -s $src ]] ||
    ! (ulimit -f 32768; cat "$src" > "$work/update.pkg") ||
@@ -48,7 +48,7 @@ fi
 # The privileged helper checks the private copy again before installation.
 if /usr/bin/osascript - "$work/update.pkg" "$n" <<'APPLESCRIPT' >/dev/null
 on run argv
-    set helper to "/Library/Application Support/Bolt/5.0.0-alpha.@BUILD@/install"
+    set helper to "/Library/Application Support/NymCode/5.0.0-alpha.@BUILD@/install"
     set cmd to quoted form of helper & " " & quoted form of (item 1 of argv) & " " & quoted form of (item 2 of argv)
     do shell script cmd with administrator privileges
 end run

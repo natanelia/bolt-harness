@@ -37,7 +37,7 @@ PREVIOUS_VERSION = "5.0.0-alpha.11"
 PREVIOUS_REVISION = "364f5ec"
 PROMPT_VERSION = "5.0.0-alpha.9"
 PROMPT_REVISION = "f0a380a"
-NAMES = {"bolt": "Bolt", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
+NAMES = {"bolt": "NymCode", "codex": "Codex", "claude": "Claude Code", "agy": "Antigravity", "pi": "Pi"}
 
 
 def study_scope(version, site):
@@ -46,7 +46,7 @@ def study_scope(version, site):
             "Review the website download and measured versions before packaging")
     for name in ("index.html", "measurements.html", "checkout.html"):
         release, revision = CURRENT_VERSION, CURRENT_REVISION
-        label = (f'<span data-study>Bolt {release} · '
+        label = (f'<span data-study>NymCode {release} · '
                  f'<code data-measure="revision">{revision}</code></span>').encode()
         require(site[name].count(label) == site[name].count(b" data-study") == 1,
                 f"Missing or ambiguous study label in {name}")
@@ -60,7 +60,7 @@ def command_views(path, revision, binary, records):
     """One panel per flag with the same tool order. Preserve measured round order."""
     header, stats = bench_cli.audit(path)
     require(header["cycles"] == 100 and header["binaries"]["bolt"]["sha256"] == binary,
-            "Unexpected command trial count or Bolt build")
+            "Unexpected command trial count or NymCode build")
     check_commands(header)
     views = []
     for flag in bench_cli.FLAGS:
@@ -115,7 +115,7 @@ def scenario_views(cli, revision, commands, reference, read):
          "Each CLI uses its own tool and provider protocol. No live model or coding quality is measured."),
         ("edit-task", "Edit a file", bench_edit_task.audit,
          ["result_ns", "edit_ack_ns", "artifact_ns", "wall_ns", "maxrss_kib"],
-         "Each CLI changes one assignment. Bolt returns a checked private patch. The other clients edit a "
+         "Each CLI changes one assignment. NymCode returns a checked private patch. The other clients edit a "
          "disposable working file. We verify the complete result in each case. No live model is involved."),
         ("terminal", "First screen", bench_first_screen.audit, ["screen_ns", "first_byte_ns", "wait4_maxrss_kib"],
          "A fresh terminal and profile for every launch. The CLI stops after a recognized screen or diagnostic. "
@@ -255,7 +255,7 @@ def startup_views(samples, revision, control):
 
 
 def file_views(folder, trial, reference, read, *, historical=True):
-    """Match every file observation to this same Bolt and Codex pair."""
+    """Match every file observation to this same NymCode and Codex pair."""
     results = {}
     codex = reference["binaries"]["codex"]["sha256"]
     path = folder / "excerpts.jsonl"

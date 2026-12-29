@@ -1,5 +1,7 @@
 # Install Bolt on macOS
 
+> **Legacy release guide.** These instructions use the original Bolt downloads and commands. To install NymCode, follow the [source build and migration guide](BASH_INSTALL.md).
+
 The next Mac build adds [optional updates from chat](MAC_UPDATES.md). The alpha.14 download still needs manual installation.
 
 The [alpha.14 preview](../README.md) includes a universal command for Apple Silicon and Intel Macs running macOS 13 or later. The `.pkg` opens in Apple Installer. The `.tar.gz` is the portable download for anyone who wants to keep the executable in a separate folder.

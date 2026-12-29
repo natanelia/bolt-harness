@@ -1261,7 +1261,7 @@ fn invalid_preselected_search_stops_before_account_or_task() {
         run.expect("blocked", 2);
         assert_eq!(run.events.len(), 1);
         assert!(!run.text.contains("withheld"));
-        assert!(!run.text.contains("bh login"));
+        assert!(!run.text.contains("nymcode login"));
         assert!(!repo.state.exists());
     }
 }

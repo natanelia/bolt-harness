@@ -5,7 +5,7 @@ mod parser;
 mod tests;
 
 use crate::problem::{Problem, Result};
-use bolt_core::safe_text;
+use nymcode_core::safe_text;
 use serde_json::Value;
 
 pub(super) const MAX_PROGRAM: usize = 8 * 1024;

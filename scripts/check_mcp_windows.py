@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Windows MCP client denials in Bolt's offline Wine carriers.
+"""Check Windows MCP client denials in NymCode's offline Wine carriers.
 
 Use a trusted cross-build capture and a fresh output
 file. No external MCP server, provider, credentials, host mounts or network.
@@ -18,7 +18,7 @@ HOSTS = {"windows-x86_64": "windows-x86_64", "windows-arm64": "windows-aarch64"}
 UNAVAILABLE = "The MCP socketpair channel is unavailable on this platform."
 UNSELECTED = "An inherited MCP connection needs mcp-probe or an explicit --mcp-server profile."
 SCRIPT = (WINE + r"""
-unset BOLT_MCP_FD
+unset NYMCODE_MCP_FD
 mkdir checkout
 printf '%s\n' 'export const label = "Grey";' > original
 cp original checkout/view.ts
@@ -28,7 +28,7 @@ run_case() {
   label=$2
   shift 2
   code=0
-  bh --bare --state unused-state --json "$@" </dev/null >"$label.jsonl" || code=$?
+  nymcode --bare --state unused-state --json "$@" </dev/null >"$label.jsonl" || code=$?
   test "$code" = "$expected" || { echo "Unexpected status for $label"; exit 1; }
   test ! -e unused-state
   cmp original checkout/view.ts
@@ -39,13 +39,13 @@ run_case 0 preview addons --base checkout --mcp-server selected.json
 run_case 2 probe mcp-probe --base checkout --mcp-server selected.json
 run_case 2 selected ask 'Find label' --provider session --base checkout --read view.ts --mcp-server selected.json
 # Supply a number only. This is never a grant or an actual pipe.
-export BOLT_MCP_FD=3
+export NYMCODE_MCP_FD=3
 run_case 2 numeric mcp-probe --base checkout --mcp-server selected.json
 run_case 2 stray ask 'Find label' --provider session --base checkout --read view.ts
-unset BOLT_MCP_FD
-echo BOLT-MCP-NEGATIVE-BEGIN
+unset NYMCODE_MCP_FD
+echo NYMCODE-MCP-NEGATIVE-BEGIN
 cat host.jsonl preview.jsonl probe.jsonl selected.jsonl numeric.jsonl stray.jsonl
-echo BOLT-MCP-NEGATIVE-END
+echo NYMCODE-MCP-NEGATIVE-END
 """).encode()
 
 
@@ -61,7 +61,7 @@ def channel(profile, binary, handbook):
             and b"name=seccomp" in info, "Unsupported test engine")
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w") as archive:
-        for path, body in [("bh.exe", binary), ("run.sh", SCRIPT), ("handbook.json", handbook)]:
+        for path, body in [("nymcode.exe", binary), ("run.sh", SCRIPT), ("handbook.json", handbook)]:
             item = tarfile.TarInfo(path)
             item.size, item.mode = len(body), 0o600 if path == "handbook.json" else 0o755
             archive.addfile(item, io.BytesIO(body))
@@ -80,7 +80,7 @@ def channel(profile, binary, handbook):
                           timeout=1600 if arm else 245)
     require(proc.returncode == 0, f"Wine control failed with exit {proc.returncode}")
     lines = proc.stdout.replace(b"\r\n", b"\n").split(b"\n")
-    start, end = b"BOLT-MCP-NEGATIVE-BEGIN", b"BOLT-MCP-NEGATIVE-END"
+    start, end = b"NYMCODE-MCP-NEGATIVE-BEGIN", b"NYMCODE-MCP-NEGATIVE-END"
     require(lines.count(start) == lines.count(end) == 1, "Missing or duplicated control markers")
     return lines[lines.index(start)+1:lines.index(end)]
 
@@ -124,7 +124,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     require(not args.out.exists(), "Select a fresh output file")
-    binary = (args.capture / "bin" / TARGETS[args.profile] / "bh.exe").read_bytes()
+    binary = (args.capture / "bin" / TARGETS[args.profile] / "nymcode.exe").read_bytes()
     inspect_native(args.profile, binary)
     handbook = (ROOT / "integrations/addons/handbook.json").read_bytes()
     validate(args.profile, handbook, channel(args.profile, binary, handbook))

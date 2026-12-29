@@ -199,7 +199,7 @@ impl Watcher {
         let drafts = Drafts::default();
         let running = drafts.clone();
         let worker = std::thread::Builder::new()
-            .name("bh-cancel".into())
+            .name("nymcode-cancel".into())
             .stack_size(192 * 1024)
             .spawn(move || {
                 let mut watching = false;

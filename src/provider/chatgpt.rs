@@ -1,4 +1,4 @@
-//! Direct Sign in with ChatGPT for local open-source clients. Bolt is its
+//! Direct Sign in with ChatGPT for local open-source clients. NymCode is its
 //! own public client. No Codex credential, MCP or API key is involved.
 mod browser;
 mod identity;
@@ -36,7 +36,7 @@ pub const BILLING: &str = "Using ChatGPT plan · subscription or credits may app
 pub struct Login {
     #[command(subcommand)]
     action: Option<LoginAction>,
-    /// Local Bolt profile for this ChatGPT account and workspace.
+    /// Local NymCode profile for this ChatGPT account and workspace.
     #[arg(long, global = true)]
     account: Option<String>,
     /// Display the private sign-in link in this terminal instead of opening the browser.
@@ -60,7 +60,7 @@ pub struct Login {
 enum LoginAction {
     /// Connect to Amazon Bedrock and open chat.
     Bedrock,
-    /// Inspect the local Bolt profile. No network request or credential unlock.
+    /// Inspect the local NymCode profile. No network request or credential unlock.
     Status,
 }
 
@@ -99,7 +99,9 @@ pub(crate) fn supports_prefix(model: &str) -> bool {
 pub fn validate(account: &str, model: &str) -> Result<()> {
     vault::check_name(account)?;
     if model.len() > 80 || !identity::id(model) {
-        return Err(Problem::blocked("Invalid ChatGPT model ID. Run bh models."));
+        return Err(Problem::blocked(
+            "Invalid ChatGPT model ID. Run nymcode models.",
+        ));
     }
     Ok(())
 }
@@ -117,7 +119,7 @@ fn local_status(vault: Option<&Vault>) -> Result<(&'static str, &'static str)> {
     let Some(vault) = vault else {
         return Ok((
             "signed_out",
-            "Signed out. Run bh login to continue with ChatGPT.",
+            "Signed out. Run nymcode login to continue with ChatGPT.",
         ));
     };
     let Some(p) = vault.profile()? else {
@@ -146,12 +148,12 @@ fn local_status(vault: Option<&Vault>) -> Result<(&'static str, &'static str)> {
     Ok(if !s.plan {
         (
             "plan_disabled",
-            "Signed in without plan access. Use bh login --enable-plan to request permission.",
+            "Signed in without plan access. Use nymcode login --enable-plan to request permission.",
         )
     } else if s.expires <= now() && !s.renewable {
         (
             "expired",
-            "ChatGPT access expired. Run bh login --reauthorize.",
+            "ChatGPT access expired. Run nymcode login --reauthorize.",
         )
     } else if s.expires <= now() {
         (
@@ -197,11 +199,11 @@ fn report(ui: &mut Ui, account: &str, vault: Option<&Vault>, chat: bool) -> Resu
     ui.event(
         "terminal",
         json!({"status":status,"exit":status.code(),"result":{
-            "login":login,"account":account,"credential_owner":"bolt","protection":protection,
+            "login":login,"account":account,"credential_owner":"nymcode","protection":protection,
             "direct":true,"entitlement":"unknown","plan_grant":ok,"manage_usage":USAGE,
             "api_key_route":false,"mcp":false,"codex_cli":false,"inference":false
         }}),
-        &format!("Bolt · {account} · {message}"),
+        &format!("NymCode · {account} · {message}"),
     )?;
     Ok(status)
 }
@@ -228,7 +230,7 @@ pub fn login(opts: Login, ui: &mut Ui, clock: &Clock) -> Result<Status> {
         || !io::stderr().is_terminal()
     {
         return Err(Problem::blocked(
-            "Sign-in needs an interactive terminal. Use bh login status --json for a local check.",
+            "Sign-in needs an interactive terminal. Use nymcode login status --json for a local check.",
         ));
     }
     let vault = local_vault(name, true)?.ok_or_else(signed_out)?;
@@ -412,7 +414,7 @@ fn sign_in(
     guard()?;
     locked.save(&profile)?;
     if welcome {
-        ui.event("progress",json!({"operation":"chatgpt_plan"}),&format!("You're using your ChatGPT plan. Eligible requests in Bolt use your plan or credits.\nManage usage at {USAGE}"))?;
+        ui.event("progress",json!({"operation":"chatgpt_plan"}),&format!("You're using your ChatGPT plan. Eligible requests in NymCode use your plan or credits.\nManage usage at {USAGE}"))?;
     }
     report(ui, name, Some(vault), chat)
 }
@@ -421,26 +423,26 @@ pub fn logout(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
     policy(clock)?;
     let Some(vault) = local_vault(account, false)? else {
         return ui.answer(
-            "Already signed out of Bolt.",
+            "Already signed out of NymCode.",
             json!({"login":"signed_out","revocation":"not_required"}),
         );
     };
     let locked = vault.lock(clock)?;
     let Some(mut profile) = vault.profile()? else {
         return ui.answer(
-            "Already signed out of Bolt.",
+            "Already signed out of NymCode.",
             json!({"login":"signed_out","revocation":"not_required"}),
         );
     };
     if profile.session.is_none() && !profile.uncertain {
         return ui.answer(
-            "Already signed out of Bolt.",
+            "Already signed out of NymCode.",
             json!({"login":"signed_out","revocation":"not_required"}),
         );
     }
     let unconfirmed = || {
         Problem::recovery(
-            "Signed out locally. Remote revocation was not confirmed. Disconnect Bolt in ChatGPT settings.",
+            "Signed out locally. Remote revocation was not confirmed. Disconnect NymCode in ChatGPT settings.",
         )
     };
     if profile.session.is_none() {
@@ -474,7 +476,7 @@ pub fn logout(account: &str, ui: &mut Ui, clock: &Clock) -> Result<Status> {
     if revoked {
         locked.retire(&mut profile, false)?;
         return ui.answer(
-            "Signed out of Bolt. ChatGPT confirmed revocation of the renewable session.",
+            "Signed out of NymCode. ChatGPT confirmed revocation of the renewable session.",
             json!({"login":"signed_out","account":account,"revocation":"confirmed"}),
         );
     }
@@ -867,12 +869,12 @@ fn isolated_broker_process() {
             .unwrap()
             .to_str()
             .unwrap()
-            .starts_with("bolt-login-test-")
+            .starts_with("nymcode-login-test-")
     );
     assert_eq!(home, root.join("home"));
     assert!(root.join("temporary-fixture").is_file());
-    let args: Vec<String> = serde_json::from_str(&env::var("BOLT_UNIT_ARGS").unwrap()).unwrap();
-    let port: u16 = env::var("BOLT_UNIT_PORT").unwrap().parse().unwrap();
+    let args: Vec<String> = serde_json::from_str(&env::var("NYMCODE_UNIT_ARGS").unwrap()).unwrap();
+    let port: u16 = env::var("NYMCODE_UNIT_PORT").unwrap().parse().unwrap();
     wire::FIXTURE_PORT.set(port).unwrap();
     let cli = crate::Cli::try_parse_from(args).unwrap();
     // Single-threaded libtest prints "test ... " without a newline before

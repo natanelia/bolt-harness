@@ -191,7 +191,7 @@ impl Store {
         }
         if next < watermark {
             text.push_str(&format!(
-                "\n  More records · bh recover {id} --after {next}"
+                "\n  More records · nymcode recover {id} --after {next}"
             ));
         }
         if blocked {
