@@ -1,5 +1,20 @@
 # Searching 8,192 files and reading 32 MiB
 
+## Alpha.12 terminal comparison
+
+The [100 paired trials](../evidence/alpha12/files/README.md) used a generated tree of 8,192 small TypeScript files totaling 4 MiB. Each arm answered the same four queries with the file cache warm. The terminal was already open. The machine was shared with a separate client study. Absolute times across releases come from different runs.
+
+| Four queries | Median ms | p95 ms | Earlier than Codex |
+| --- | ---: | ---: | ---: |
+| Bolt, one reader | 124.046 | 172.612 | 3 / 100 |
+| Bolt, three readers | 70.458 | 134.246 | 50 / 100 |
+| Codex and four ripgrep workers | 71.056 | 113.101 | — |
+| Direct ripgrep, four workers | 31.750 | 57.576 | — |
+
+The optional reader matched Codex on the median paired ratio to three decimal places. Codex had a shorter tail. Bolt screened and rechecked all files on both paths. Three readers finished before the default in 94 pairs. The [separate Sandboxed trial](../evidence/alpha12/folders/README.md) measures the local command on a neighboring folder and includes worker CPU time.
+
+In the [excerpt trial](../evidence/alpha12/files/excerpts.jsonl), eight disjoint four-line ranges from a 32 MiB file took 41.675 / 57.277 ms on Bolt, 77.751 / 127.137 on Codex and 37.997 / 55.061 with direct `sed`. The separate [child memory trial](../evidence/alpha12/files/read-peak.jsonl) measured median peak RSS of 3,372 KiB on alpha.12 and 3,552 on its paired alpha.11 control. Each build won 50 of the 100 time comparisons.
+
 ## Alpha.11 terminal comparison
 
 The default [grouped search](../evidence/alpha11/files/README.md) was faster at the median than the warm Codex command executor on five of six workloads. The 8,192-file tree remains the exception. Each arm had one warm-up and 100 measured rounds on the same 4 MiB tree.
