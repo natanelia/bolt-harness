@@ -4,6 +4,8 @@
 
 From the root of a [verified single-platform package](../README.md#choose-a-build), use `./bh` on Linux or macOS and `.\bh.exe` in Windows PowerShell.
 
+For a guided look at chat, [follow the three terminal screens](../evidence/alpha12/access/README.md). To try it in your own chat, [connect a model](TERMINAL_GOALS.md#connect-chatgpt) before opening `/permissions`. The local exercises below work while signed out.
+
 ## Find the function
 
 ```sh

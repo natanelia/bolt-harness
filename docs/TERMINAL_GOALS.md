@@ -72,6 +72,8 @@ A normal project request starts with a shortlist of up to 24 approved files and 
 
 ## Project permissions
 
+[See all four choices and the file picker](../evidence/alpha12/access/README.md). Connect a model first. With the default ChatGPT route, use `/login` in a new installation and then `/permissions`. The choice applies to the selected provider.
+
 Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/permissions` to change access or `/untrust` to remove the saved decision. The default bottom bar shows your selection. Change permissions between messages to keep the chat, sign-in and usage totals. This sends no model request. Provider cache reuse is never guaranteed.
 
 **A name in your request.** With `/help-level guided`, a fresh Read only or Trusted project request can start from the exact line that mentions a named symbol. Try “Which integer initializes batch_size?” A single name in backticks also works. Bolt looks in the approved files for one literal occurrence on a short Python, JavaScript or TypeScript line that resembles a definition. The lookup supplies a fresh span, never permission or a verdict. Duplicate hits, multiple names, a prior conversation, a pinned selection or an add-on leave the choice to the model. A miss still costs one lookup. Check `/why` for its time and bytes. Auto waits until a rejected request or repeated lookup leaves the model without a span. It can then try once within the existing budget. Minimal skips both. See [how Bolt adapts](LEARNING.md#starting-from-a-name).
